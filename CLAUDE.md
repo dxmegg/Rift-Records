@@ -20,7 +20,8 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 # Zasady pracy
 
-- Pracuj na `redesign`. Commit i push na polecenie; merge do `main` tylko na wyraźne.
+- Pracuj na `redesign`. Domyślnie sam commit, na polecenie. Push tylko, gdy o niego poproszę;
+  merge do `main` tylko przy wydaniu.
 - Nie dopisuj Claude jako współautora.
 - Nowa logika dostaje mały test w `scripts/`.
 - Przy błędzie napraw przyczynę we wspólnym kodzie i sprawdź wszystkie miejsca, które go wołają.
@@ -32,7 +33,11 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 # Ostrożnie
 
-- `data\matches.db` to prawdziwe dane, części nie da się pobrać ponownie. Testuj na kopii.
+- Pracujemy na bazie wersji deweloperskiej: `data\matches.db`. To prawdziwe dane, części nie da
+  się pobrać ponownie. Testy, które coś zmieniają, rób na kopii.
+- Zainstalowany program (z releases) ma własną bazę w `%APPDATA%\rift-records\data`. Nie używaj
+  jej; wolno ją tylko czytać, gdy trzeba porównać bazy.
+- MCP sqlite działa na `data\matches.db` i umie zapisywać: używaj go tylko do odczytu.
 - Migracje startują same przy uruchomieniu; nowej nie odpalaj na prawdziwej bazie bez zgody.
 - Przed usunięciem danych, publikacją na zewnątrz lub nadpisaniem historii gita zapytaj.
 - Użytkownik często gra: nie steruj myszą ani klawiaturą, a przed restartem aplikacji sprawdź, czy nie trwa gra.
