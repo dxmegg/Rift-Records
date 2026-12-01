@@ -19,6 +19,16 @@ import { MAYHEM_QUEUE_IDS } from "../../shared/queues";
 const EXPORT_PAGE_SIZE = 200;
 const TIMELINE_PAGE_SIZE = 5000;
 const EXPORT_BATCH_LENGTH = 1 << 20;
+// Settings that describe this computer or this database file: never exported, and ignored when an
+// older file still carries them
+const LOCAL_SETTINGS = new Set([
+  "auto_start",
+  "auto_start_path",
+  "minimize_to_tray",
+  "update_attempted",
+  "last_quick_check",
+  "vacuum_pending",
+]);
 // Rough cost of importing one record, for the progress bar: a game costs far more than an event
 const IMPORT_WEIGHTS: Record<string, number> = {
   game: 150,
@@ -84,10 +94,9 @@ export async function writeExportTo(
     const totalFrames = countTimeline("match_timeline_frames");
     const totalEvents = countTimeline("match_timeline_events");
     const summoners = db.prepare("SELECT * FROM summoner").all();
-    const settings = db
-      // A pending compaction belongs to this database's file, not to the one importing it
-      .prepare("SELECT key, value FROM settings WHERE key <> 'vacuum_pending'")
-      .all();
+    const settings = (
+      db.prepare("SELECT key, value FROM settings").all() as { key: string; value: string }[]
+    ).filter((setting) => !LOCAL_SETTINGS.has(setting.key));
     const ignoredGames = db.prepare("SELECT game_id FROM ignored_games").all();
     const riotSyncState = db
       .prepare("SELECT puuid, platform, last_sync_at, last_match_id, complete FROM riot_sync_state")
@@ -396,6 +405,7 @@ function importLegacyData(data: any): ImportResult {
     }
     const restoreSetting = db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)");
     for (const setting of data.settings ?? []) {
+      if (LOCAL_SETTINGS.has(setting?.key)) continue;
       try {
         restoreSetting.run(setting.key, setting.value);
       } catch (err: unknown) {
@@ -775,7 +785,9 @@ export async function importData(
         restoreSummonerFull(record.data);
         break;
       case "setting":
-        restoreSetting.run(record.data.key, record.data.value);
+        if (!LOCAL_SETTINGS.has(record.data.key)) {
+          restoreSetting.run(record.data.key, record.data.value);
+        }
         break;
       case "ignoredGame":
         restoreIgnoredGame.run(record.data.game_id);

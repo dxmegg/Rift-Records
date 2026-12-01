@@ -309,6 +309,31 @@ assert.equal(
   0,
 );
 
+// ---- this computer's settings stay out of the file, and an older file doesn't set them ----
+await openDb("local-source");
+setSetting("auto_start", "true");
+setSetting("hide_remakes", "true");
+const localFile = path.join(base, "export-local.json.gz");
+await writeExportTo(localFile);
+const localLines = zlib.gunzipSync(fs.readFileSync(localFile)).toString("utf8").split("\n");
+assert.ok(!localLines.some((line) => line.includes('"auto_start"')));
+const oldFile = path.join(base, "export-local-old.json.gz");
+const oldSetting = '{"type":"setting","data":{"key":"auto_start","value":"true"}}';
+fs.writeFileSync(
+  oldFile,
+  zlib.gzipSync([localLines[0], oldSetting, ...localLines.slice(1)].join("\n")),
+);
+const oldJson = path.join(base, "export-local-v4.json");
+fs.writeFileSync(
+  oldJson,
+  JSON.stringify({ version: 4, games: [], settings: [{ key: "auto_start", value: "true" }] }),
+);
+await openDb("local-imported");
+setSetting("auto_start", "false");
+for (const file of [oldFile, oldJson]) await importData(file);
+assert.equal(getSetting("auto_start"), "false");
+assert.equal(getSetting("hide_remakes"), "true");
+
 // ---- a game owned by an unsaved account goes to the saved one that played it ----
 await openDb("orphan-source");
 await importData(exportFile);
