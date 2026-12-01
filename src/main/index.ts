@@ -12,6 +12,7 @@ import {
   runScoreBackfillIfNeeded,
   reconcileOwnerPuuids,
   adoptOrphanedRiotRows,
+  handOverOwnedGames,
   reconcileAllParticipantNames,
 } from "./db";
 import { initDatabaseWithRecovery, startBackupSchedule, stopBackupSchedule } from "./backup";
@@ -356,6 +357,7 @@ app
     try {
       reconcileOwnerPuuids();
       adoptOrphanedRiotRows();
+      handOverOwnedGames();
       backfillMissingTrackedRows();
     } catch (err: unknown) {
       console.error("[startup] Failed to run tracked-row diagnostic:", err);

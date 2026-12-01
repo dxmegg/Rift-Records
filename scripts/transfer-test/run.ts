@@ -309,6 +309,25 @@ assert.equal(
   0,
 );
 
+// ---- a game owned by an unsaved account goes to the saved one that played it ----
+await openDb("orphan-source");
+await importData(exportFile);
+// Bob is no longer saved, while the main stats of his game already show Alice
+db.prepare("DELETE FROM summoner WHERE puuid = ?").run(BOB);
+db.prepare("UPDATE player_stats SET champion_id = 15 WHERE game_id = 1003").run();
+const orphanFile = path.join(base, "export-orphan.json.gz");
+await writeExportTo(orphanFile);
+await openDb("orphan-imported");
+await importData(orphanFile);
+assert.deepEqual(
+  db
+    .prepare(
+      "SELECT g.puuid, p.champion_id FROM games g JOIN player_stats p USING (game_id) WHERE game_id = 1003",
+    )
+    .get(),
+  { puuid: ALICE, champion_id: 15 },
+);
+
 // ---- snapshot → delete an account → restore ----
 await openDb("imported");
 const snapshot = await createBackup("manual");

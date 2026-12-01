@@ -145,6 +145,7 @@ export {
   getResolvedPlatform,
   listSavedSummoners,
   deleteSavedSummoner,
+  handOverOwnedGames,
   setRiotSyncState,
 } from "./summoner";
 

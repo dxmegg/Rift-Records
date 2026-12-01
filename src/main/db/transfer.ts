@@ -5,7 +5,7 @@ import { pipeline as pipelineDone } from "stream/promises";
 import { db, type GameSource } from "../db";
 import { unpackRaw } from "./payloads";
 import { insertGameFull, insertTrackedStatsOnly, TELEMETRY_COLUMNS } from "./ingest";
-import { upsertSummoner, restoreSummonerFull, getAllPuuids } from "./summoner";
+import { upsertSummoner, restoreSummonerFull, getAllPuuids, handOverOwnedGames } from "./summoner";
 import { getSetting, setSetting } from "./settings";
 import { rebuildDerivedStats, recalculateAllScores, repairDerivedScores } from "./scoring";
 import { rebuildParticipantsFromPayloads } from "./schema";
@@ -534,6 +534,7 @@ export async function importData(
       throw new Error("That file isn't a Rift Records backup");
     }
     const result = importLegacyData(data);
+    handOverOwnedGames();
     const repairedScores = repairDerivedScores().repaired;
     console.log(`[db] post-import repaired ${repairedScores} derived scores`);
     const done = "Import complete";
@@ -864,6 +865,7 @@ export async function importData(
   // rows here were just rebuilt from payloads, before telemetry and ids were put back
   setSetting("puuid_reconciled_v1", "0");
   reconcileOwnerPuuids();
+  handOverOwnedGames();
   recalculateAllScores();
   const repairedScores = repairDerivedScores().repaired;
   console.log(`[db] post-import repaired ${repairedScores} derived scores`);

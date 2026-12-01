@@ -523,19 +523,21 @@ export function listSavedSummoners(): Array<{
   }>;
 }
 
-// Games this account owned that another saved account also played. Left alone they would keep an
-// owner that no longer exists, which hides them from every owner-based view.
-function handOverOwnedGames(puuid: string): void {
+// Games whose owner is not a saved account, but which a saved account also played, go to that
+// account. Left alone they are hidden from every owner-based view, and an export → import would
+// rebuild their stats for the unsaved owner.
+export function handOverOwnedGames(): number {
   const shared = db
     .prepare(
       `SELECT g.game_id, MIN(t.puuid) AS heir
          FROM games g
          JOIN tracked_game_stats t ON t.game_id = g.game_id
-        WHERE g.puuid = ? AND t.puuid IN (SELECT puuid FROM summoner WHERE puuid != ?)
+        WHERE g.puuid != '' AND g.puuid NOT IN (SELECT puuid FROM summoner)
+          AND t.puuid IN (SELECT puuid FROM summoner)
         GROUP BY g.game_id`,
     )
-    .all(puuid, puuid) as { game_id: number; heir: string }[];
-  if (shared.length === 0) return;
+    .all() as { game_id: number; heir: string }[];
+  if (shared.length === 0) return 0;
 
   // player_stats and tracked_game_stats share every column but the account id
   const columns = (db.pragma("table_info(player_stats)") as { name: string }[])
@@ -546,6 +548,14 @@ function handOverOwnedGames(puuid: string): void {
     `INSERT OR REPLACE INTO player_stats (${columns})
      SELECT ${columns} FROM tracked_game_stats WHERE game_id = ? AND puuid = ?`,
   );
+  // The heir's participant row can still carry another form of its id
+  const alignParticipant = db.prepare(
+    `UPDATE match_participants SET puuid = s.puuid
+       FROM summoner s
+      WHERE s.puuid = ? AND match_participants.game_id = ?
+        AND LOWER(TRIM(match_participants.game_name)) = LOWER(TRIM(s.game_name))
+        AND LOWER(TRIM(match_participants.tag_line)) = LOWER(TRIM(s.tag_line))`,
+  );
   const clearAugments = db.prepare("DELETE FROM game_augments WHERE game_id = ?");
   const setAugments = db.prepare(
     `INSERT OR IGNORE INTO game_augments (game_id, slot, augment_id)
@@ -555,12 +565,17 @@ function handOverOwnedGames(puuid: string): void {
          ON p.game_id = a.game_id AND p.participant_id = a.participant_id
       WHERE a.game_id = ? AND p.puuid = ?`,
   );
-  for (const { game_id, heir } of shared) {
-    setOwner.run(heir, game_id);
-    setStats.run(game_id, heir);
-    clearAugments.run(game_id);
-    setAugments.run(game_id, heir);
-  }
+  db.transaction(() => {
+    for (const { game_id, heir } of shared) {
+      setOwner.run(heir, game_id);
+      setStats.run(game_id, heir);
+      alignParticipant.run(heir, game_id);
+      clearAugments.run(game_id);
+      setAugments.run(game_id, heir);
+    }
+  })();
+  console.log(`[db] handed over ${shared.length} game(s) to a saved account`);
+  return shared.length;
 }
 
 export function deleteSavedSummoner(puuid: string): {
@@ -630,12 +645,11 @@ export function deleteSavedSummoner(puuid: string): {
       deletedGames = orphanIds.length;
     }
 
-    handOverOwnedGames(puuid);
-
     const deletedSummonerRows = db
       .prepare("DELETE FROM summoner WHERE puuid = ?")
       .run(puuid).changes;
     console.log("[db] delete summoner", deletedSummonerRows);
+    handOverOwnedGames();
   });
   tx();
 

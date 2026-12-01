@@ -24,12 +24,87 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
   merge do `main` tylko przy wydaniu.
 - Nie dopisuj Claude jako współautora.
 - Nowa logika dostaje mały test w `scripts/`.
-- Przy błędzie napraw przyczynę we wspólnym kodzie i sprawdź wszystkie miejsca, które go wołają.
 - Instalator buduj tylko do wydania.
 - Gdy proszę o rozplanowanie czegoś, zapisz plan po polsku jako `.md` w `data\Baza Planów\` (poza gitem).
 - Pliki tymczasowe usuwaj od razu, gdy nie są potrzebne.
 - Nie uruchamiaj podagentów ani dodatkowych sesji bez prośby.
 - Mów wprost, czego nie sprawdziłeś i co się nie udało.
+
+# Filozofia
+
+- Rozwiązuj zgłoszony problem. Bez refaktorów przy okazji; istniejący kod niezgodny z tymi zasadami zostaje, dopóki nie poproszę.
+- Błąd zauważony po drodze napraw i napisz, co naprawiłeś; poprawka nie może zepsuć programu. Gdy poprawka rusza dane w bazie lub więcej niż 3 pliki, najpierw zapytaj.
+- Przy błędzie napraw przyczynę we wspólnym kodzie, najmniejszym diffem, który załatwia ją w pełni,
+  i sprawdź wszystkie miejsca, które go wołają. Bez zakomentowanego kodu.
+- Przed usunięciem "martwego" kodu sprawdź wszystkie użycia, też w `scripts/` i kanałach IPC. Wydane migracje i obsługa starych formatów importu to nie martwy kod.
+- Nie dodawaj sprawdzeń na wszelki wypadek. Sprawdzaj dane z zewnątrz i to, co chroni przed utratą danych.
+- Wspólną funkcję wydziel przy trzecim użyciu, a od razu, gdy logika musi działać wszędzie tak samo.
+- Najpierw użyj istniejących funkcji i komponentów (np. `src/renderer/lib/format.ts`).
+- Nowe ustawienie domyślnie zachowuje dotychczasowe działanie.
+- Gdy prośbę da się zrozumieć na dwa sposoby, zapytaj przed zmianą.
+- Nie dodawaj nowych bibliotek bez pytania; elementy shadcn i Tremor są dozwolone.
+
+# TypeScript
+
+- W nowym kodzie nie używaj `any`, `!`, `@ts-ignore` ani `as unknown as`. Istniejących miejsc nie przerabiaj bez prośby.
+
+# IPC
+
+- Zmieniając nazwę kanału, argumenty lub wynik, popraw i sprawdź obie strony: miejsce w procesie głównym i każde użycie w interfejsie.
+
+# Baza
+
+- Zmiana schematu: nowy `migrateToVN`, podbity `SCHEMA_VERSION`, aktualne `createTables`.
+- Nie edytuj wydanych migracji.
+- Pełny eksport przenosi wszystko, co dotyczy League of Legends: po imporcie na nowym komputerze są wszystkie mecze i dane o grze. Nowe takie dane dodaj do eksportu i importu w `db/transfer.ts`.
+- Ustawienia zależne od komputera (start z Windows, foldery bazy i backupów itp.) po imporcie zostają domyślne.
+- Starsze pliki eksportu muszą się dalej importować.
+- Długa operacja pokazuje postęp i nie zamraża okna.
+- Nowa funkcja, która usuwa lub przepisuje dane, najpierw proponuje backup.
+- Nowe zapytanie do bazy sprawdź na kopii prawdziwej bazy, czy nie zacina programu.
+- Po większej zmianie eksportu, importu lub schematu zrób próbę na kopii prawdziwej bazy.
+
+# Dane (Riot API, LCU)
+
+- Brak lub nowy klucz po patchu nie może wywracać importu.
+- Brakującej wartości nie zastępuj po cichu zerem i nie nadpisuj nią dobrych danych.
+- Nie wypisuj, nie zapisuj ani nie loguj tokenów, hasła lobby i `spectatorKey`.
+- Statystyki danego trybu liczą tylko jego mecze (tryb Mayhem liczy Mayhem).
+- W obrębie trybu remake'i, ukryte kolejki i konta licz wszędzie tak samo, wspólnymi filtrami.
+- Zapisane mecze muszą być widoczne bez internetu i bez włączonego League.
+- Nowe pobieranie danych o innych graczach tylko po uzgodnieniu.
+- Dane bierz z klienta League i serwerów Riota, a grafiki i opisy z Data Dragon i CommunityDragon. Nowe źródło tylko po uzgodnieniu.
+- Repo jest publiczne: żadnych kluczy, danych z bazy ani Riot ID (cudzych i własnych) w commitach.
+
+# Interfejs
+
+- Mayhem to tryb główny i domyślny; nowe widoki projektuj przede wszystkim pod niego. Inne tryby mogą mieć inną kolorystykę.
+- Widok pokazuje tylko dane, które mają sens w danym trybie (np. w Mayhem nie ma smoków ani baronów).
+- Zmiana nie może zepsuć żadnego trybu, obecnego ani przyszłego. Kolory akcentów pozostają bez zmian do osobnej rewizji.
+- W nowym kodzie kolory bierz ze wspólnych zmiennych motywu, nie wpisuj ich na sztywno. Tryb zmienia zmienne, a nie pojedyncze widoki.
+- Kilka stałych opcji pokazuj jako przyciski (`FilterChip`), a długą lub rosnącą listę jako rozwijaną (`FilterSelect`).
+- Ten sam rodzaj rzeczy wygląda wszędzie tak samo: panele, kafle, filtry i nagłówki buduj z istniejących komponentów (`Panel`, `StatCard`, `Tile`, `FilterChip`, `SplashHero`).
+- Strony szczegółów mają wspólny układ jak czempion, item i augment. Gdy potrzebny jest nowy wygląd, najpierw zapytaj.
+- Nie dodawaj skrótów klawiszowych bez prośby. Istniejącą obsługę klawiszem Tab zachowaj.
+- Nowy widok ma stan ładowania, pusty i błędu (np. `EmptyState`).
+- Przy procentach pokazuj liczbę gier.
+- Teksty w interfejsie pisz po angielsku.
+- Zmiany widoków sprawdź w działającej aplikacji przez port 9222. Weryfikuję je też sam, chyba że stwierdzę inaczej: napisz mi, co i gdzie obejrzeć.
+
+# Bezpieczeństwo
+
+- Interfejs dostaje dane tylko przez `preload`.
+- Nie osłabiaj zabezpieczeń ani CSP bez pytania.
+
+# Zakazane w nowym kodzie
+
+- `catch` połykający błąd bez komentarza, dlaczego to bezpieczne.
+- Pollowanie, gdy źródło daje niezawodne zdarzenia. Istniejącego pollowania LCU nie przerabiaj bez prośby.
+
+# Commity i PR
+
+- Format commita: `typ — co się zmieniło`; typy: `feat`, `fix`, `chore`, `polish`, `docs`, `refactor`, `test`, `perf`, `revert`.
+- Nie otwieraj PR-ów ani issue bez pytania.
 
 # Ostrożnie
 
@@ -40,8 +115,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 - MCP sqlite działa na `data\matches.db` i umie zapisywać: używaj go tylko do odczytu.
 - Migracje startują same przy uruchomieniu; nowej nie odpalaj na prawdziwej bazie bez zgody.
 - Przed usunięciem danych, publikacją na zewnątrz lub nadpisaniem historii gita zapytaj.
-- Użytkownik często gra: nie steruj myszą ani klawiaturą, a przed restartem aplikacji sprawdź, czy nie trwa gra.
-- Nie wypisuj tokenów.
+- Użytkownik często gra: nie steruj myszą ani klawiaturą. Aplikację możesz restartować także w trakcie gry.
 
 # Wydania
 
