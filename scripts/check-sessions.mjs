@@ -25,4 +25,11 @@ assert.deepEqual(sizes("day"), [1, 1, 1]);
 assert.deepEqual(sizes("week"), [2, 1]);
 assert.deepEqual(sizes("patch"), [1, 2]);
 assert.match(groupDaysAndSessions(matches, "patch")[0].label, /16\.23/);
+// A list not in date order (shown while a new sort loads) still gets unique keys
+for (const grouping of ["day", "week", "patch"]) {
+  const keys = groupDaysAndSessions([matches[0], matches[2], matches[1]], grouping).map(
+    (g) => g.key,
+  );
+  assert.equal(new Set(keys).size, keys.length);
+}
 console.log("session grouping checks passed");

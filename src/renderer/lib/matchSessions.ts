@@ -129,7 +129,12 @@ export function groupDaysAndSessions(
     else byGroup.push({ id, matches: [m] });
   }
 
+  // The list is briefly out of date order while a new sort loads, so one day can form several
+  // groups. Their keys must still differ, or React leaves the old rows on screen.
+  const repeats = new Map<number | string, number>();
   return byGroup.map(({ id, matches: dayMatches }) => {
+    const repeat = repeats.get(id) ?? 0;
+    repeats.set(id, repeat + 1);
     const ordered = [...dayMatches].sort((a, b) => a.game_creation - b.game_creation);
     const chunks: MatchListItem[][] = [];
     for (const m of ordered) {
@@ -158,7 +163,7 @@ export function groupDaysAndSessions(
     }));
     if (newestFirst) sessions.reverse();
     // A patch can come up twice when accounts overlap, so the first game keeps the key unique
-    const key = typeof id === "number" ? id : dayMatches[0].game_id;
+    const key = typeof id === "number" ? id + repeat : dayMatches[0].game_id;
     return { ...stats(dayMatches), key, ...groupLabels(grouping, id), sessions };
   });
 }
