@@ -6,6 +6,14 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 
 ## Recent Changes
 
+**1.0.3**
+
+- **(NEW)** Trends tab rebuilt: seven date ranges, a fixed header with period-over-period changes, and six tabs (Overview, Performance, Habits, When you play, History, Matchups)
+- **(NEW)** Recent form: your last 20 games at a glance
+- **(IMPROVED)** Everything in Trends follows the selected date range, with graded colours and hover details
+- **(CHANGED)** Export and import leave computer-specific settings out
+- Various small fixes
+
 **1.0.2-b**
 
 - **(NEW)** Added an easter egg

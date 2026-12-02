@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.3 (2026-12-02)
+
+- Trends tab rebuilt: seven date ranges (7 days to all time), a fixed header with your key figures and how they changed against the previous period, and six tabs: Overview, Performance, Habits, When you play, History and Matchups
+- Every Trends tab now follows the selected date range, including Matchups, gold-lead results and the hardest and easiest opponents
+- New Recent form view: your last 20 games with champion, result, KDA and score, newest first
+- Clearer charts and colours: win rate, score and KDA are graded on shared scales, with hover details almost everywhere
+- Export and import no longer carry settings that belong to one computer, such as start with Windows
+- Fixed the match list showing stale rows after switching back to date sorting
+- Fixed shared games with a saved account being dropped during import
+
 ## 1.0.2-b (2026-11-28)
 
 - Added an easter egg
