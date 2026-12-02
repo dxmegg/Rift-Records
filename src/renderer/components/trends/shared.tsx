@@ -68,6 +68,46 @@ export function Tile({
   );
 }
 
+// "▲ 3.2 pp above your average (56%)": the arrow and number in the colour of the direction
+export function Delta({
+  value,
+  to,
+  what,
+  unit,
+  digits,
+  shown,
+  good = "up",
+}: {
+  value: number;
+  to: number;
+  what: string;
+  unit: string;
+  digits: number;
+  shown: string;
+  // "none" for figures where more is not better (damage taken): the colour stays neutral
+  good?: "up" | "none";
+}) {
+  const up = value >= to;
+  return (
+    <div>
+      <b
+        style={{
+          color:
+            good === "none"
+              ? "var(--theme-text-bright)"
+              : up
+                ? "var(--theme-win)"
+                : "var(--theme-loss)",
+        }}
+      >
+        {up ? "▲" : "▼"} {Math.abs(value - to).toFixed(digits)}
+        {unit}
+      </b>{" "}
+      {up ? "above" : "below"} {what} <span className="text-lol-text">({shown})</span>
+    </div>
+  );
+}
+
 export function Empty({ text = "Not enough data" }: { text?: string }) {
   return <p className="py-10 text-center text-sm text-lol-text/70">{text}</p>;
 }

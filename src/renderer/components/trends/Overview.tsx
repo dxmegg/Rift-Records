@@ -18,7 +18,7 @@ import {
 import ChampionIcon from "../ChampionIcon";
 import { type SeriesPoint } from "../TimeSeriesChart";
 import { SmoothChart } from "../ui/chart";
-import { Empty, Hover, kdaOf, rate, ROW, Tile } from "./shared";
+import { Delta, Empty, Hover, kdaOf, rate, ROW, Tile } from "./shared";
 
 const shortDate = (date: Date) =>
   date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -43,34 +43,6 @@ const graded = ({ color, glow }: Grade): CSSProperties => ({
   color,
   textShadow: glow ? `0 0 10px ${color}` : undefined,
 });
-
-// "▲ 3.2 pp above your average (56%)": the arrow and number in the colour of the direction
-function Delta({
-  value,
-  to,
-  what,
-  unit,
-  digits,
-  shown,
-}: {
-  value: number;
-  to: number;
-  what: string;
-  unit: string;
-  digits: number;
-  shown: string;
-}) {
-  const up = value >= to;
-  return (
-    <div>
-      <b style={{ color: up ? "var(--theme-win)" : "var(--theme-loss)" }}>
-        {up ? "▲" : "▼"} {Math.abs(value - to).toFixed(digits)}
-        {unit}
-      </b>{" "}
-      {up ? "above" : "below"} {what} <span className="text-lol-text">({shown})</span>
-    </div>
-  );
-}
 
 function GamesDetail({ games, wins }: { games: number; wins: number }) {
   return (

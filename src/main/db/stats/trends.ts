@@ -425,7 +425,7 @@ export function getTrendsData(
     GROUP BY ps.champion_id
     HAVING COUNT(*) >= 10
     ORDER BY (SUM(ps.win) * 1.0 / COUNT(*)) DESC
-    LIMIT 7
+    LIMIT 10
     `)
       .all(...params) as TrendsData["championTop"];
 
@@ -441,7 +441,7 @@ export function getTrendsData(
     ${whereSql}
     GROUP BY ps.champion_id
     ORDER BY games DESC
-    LIMIT 7
+    LIMIT 10
     `)
       .all(...params) as TrendsData["championTop"];
 
