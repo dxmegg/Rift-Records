@@ -26,6 +26,8 @@ import {
   activityStats,
   sittings,
   sittingSummary,
+  opponentLists,
+  matchupMinGames,
 } from "../src/renderer/lib/trendStats.ts";
 
 const HOUR = 3_600_000;
@@ -339,5 +341,34 @@ assert.equal(summary.gamesPerSitting, 8 / 3);
 assert.equal(summary.best?.start, 5 * HOUR);
 assert.equal(summary.longest?.games, 4);
 assert.deepEqual(sittingSummary([]), { count: 0, gamesPerSitting: 0, best: null, longest: null });
+
+// Opponents: halves never overlap, too few games are not judged, most faced ignores the minimum
+const foes = opponentLists(
+  [
+    { championId: 1, games: 10, wins: 8 },
+    { championId: 2, games: 10, wins: 2 },
+    { championId: 3, games: 20, wins: 10 },
+    { championId: 4, games: 3, wins: 3 },
+  ],
+  8,
+  10,
+);
+assert.deepEqual(
+  foes.easiest.map((r) => r.championId),
+  [1, 3],
+);
+assert.deepEqual(
+  foes.hardest.map((r) => r.championId),
+  [2],
+);
+assert.deepEqual(
+  foes.mostFaced.map((r) => r.championId),
+  [3, 1, 2, 4],
+);
+assert.deepEqual(opponentLists([], 8, 10), { easiest: [], hardest: [], mostFaced: [] });
+
+assert.equal(matchupMinGames(0), 3);
+assert.equal(matchupMinGames(200), 5);
+assert.equal(matchupMinGames(2000), 8);
 
 console.log("trend stats ok");

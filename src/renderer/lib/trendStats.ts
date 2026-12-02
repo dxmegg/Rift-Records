@@ -582,3 +582,22 @@ export function activityStats(daily: TrendsDay[], days: number | null, today: Da
     seconds: played.reduce((sum, d) => sum + d.duration_sum, 0),
   };
 }
+
+export type Opponent = { championId: number; games: number; wins: number };
+
+// Hardest, easiest and most faced opponents. Only champions met `minGames` times are judged, and the
+// hardest and easiest halves never share a champion, so a short list is not shown twice.
+export function opponentLists(rows: Opponent[], minGames: number, count: number) {
+  const rated = rows
+    .filter((r) => r.games >= minGames)
+    .sort((a, b) => b.wins / b.games - a.wins / a.games || b.games - a.games);
+  const easiest = rated.slice(0, Math.min(count, Math.ceil(rated.length / 2)));
+  const hardest = rated.slice(easiest.length).reverse().slice(0, count);
+  const mostFaced = [...rows].sort((a, b) => b.games - a.games || b.wins - a.wins).slice(0, count);
+  return { easiest, hardest, mostFaced };
+}
+
+// Games against one champion before it is judged: 8 in a long range, fewer in a short one so a week
+// still has a list (about one game against a champion per 40 played), never under MIN_GAMES
+export const matchupMinGames = (games: number) =>
+  Math.min(8, Math.max(MIN_GAMES, Math.round(games / 40)));

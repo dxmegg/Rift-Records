@@ -2720,11 +2720,14 @@ export interface MatchInsights {
   queues: Array<{
     queueId: number;
     games: number;
+    wins: number;
     goldPerMin: number | null;
     csPerMin: number | null;
     objectiveDamage: number | null;
     turretDamage: number | null;
   }>;
+  // The same queues over the period just before; null when the range reaches back to the first game
+  previousQueues: MatchInsights["queues"] | null;
 }
 
 export interface TimelineData {

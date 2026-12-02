@@ -20,10 +20,8 @@ export function getMatchInsights(
     const params: any[] = account && account !== "all" ? [account] : [];
     applyQueueFilter(where, params, queue);
     where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
-    if (days) {
-      where.push("g.game_creation >= ?");
-      params.push(Date.now() - days * 86400000);
-    }
+    const now = Date.now();
+    const since = days ? now - days * 86400000 : undefined;
     const from = `FROM games g JOIN ${source.table} ${source.alias} ON ${source.alias}.game_id = g.game_id`;
 
     // One row per game and minute: your team's gold minus the other team's, and your CS
@@ -37,12 +35,18 @@ export function getMatchInsights(
         JOIN match_participants mp ON mp.game_id = g.game_id
         JOIN match_timeline_frames f
           ON f.game_id = g.game_id AND f.participant_id = mp.participant_id
-        WHERE ${where.join(" AND ")} AND f.frame_index IN (${MINUTES.join(", ")})
+        WHERE ${where.join(" AND ")} ${since != null ? "AND g.game_creation >= ?" : ""}
+          AND f.frame_index IN (${MINUTES.join(", ")})
           -- The last frame of a game that ended earlier carries the next minute's index
           AND f.timestamp_ms >= f.frame_index * 60000
         GROUP BY g.game_id, me.participant_id, f.frame_index
       `)
-      .all(...params) as Array<{ win: number; minute: number; lead: number; cs: number | null }>;
+      .all(...params, ...(since != null ? [since] : [])) as Array<{
+      win: number;
+      minute: number;
+      lead: number;
+      cs: number | null;
+    }>;
 
     const leads = MINUTES.map((minute) => {
       const at = frames.filter((f) => f.minute === minute);
@@ -63,21 +67,36 @@ export function getMatchInsights(
       };
     });
 
-    const queues = db
-      .prepare(`
-        SELECT g.queue_id AS queueId, COUNT(*) AS games,
-               SUM(me.gold_earned) * 60.0 / NULLIF(SUM(g.game_duration), 0) AS goldPerMin,
-               SUM(me.cs) * 60.0 / NULLIF(SUM(g.game_duration), 0) AS csPerMin,
-               AVG(me.damage_to_objectives) AS objectiveDamage,
-               AVG(me.damage_to_turrets) AS turretDamage
-        ${from}
-        JOIN match_participants me ON me.game_id = g.game_id AND me.puuid = ${owner}
-        WHERE ${where.join(" AND ")}
-        GROUP BY g.queue_id
-        ORDER BY games DESC
-      `)
-      .all(...params) as MatchInsights["queues"];
+    // Every queue's economy between two moments; the previous period lets one queue compare to something
+    const economy = (start: number | undefined, end: number | undefined) => {
+      const bounds = [...where];
+      const args = [...params];
+      if (start != null) {
+        bounds.push("g.game_creation >= ?");
+        args.push(start);
+      }
+      if (end != null) {
+        bounds.push("g.game_creation < ?");
+        args.push(end);
+      }
+      return db
+        .prepare(`
+          SELECT g.queue_id AS queueId, COUNT(*) AS games, SUM(me.win) AS wins,
+                 SUM(me.gold_earned) * 60.0 / NULLIF(SUM(g.game_duration), 0) AS goldPerMin,
+                 SUM(me.cs) * 60.0 / NULLIF(SUM(g.game_duration), 0) AS csPerMin,
+                 AVG(me.damage_to_objectives) AS objectiveDamage,
+                 AVG(me.damage_to_turrets) AS turretDamage
+          ${from}
+          JOIN match_participants me ON me.game_id = g.game_id AND me.puuid = ${owner}
+          WHERE ${bounds.join(" AND ")}
+          GROUP BY g.queue_id
+          ORDER BY games DESC
+        `)
+        .all(...args) as MatchInsights["queues"];
+    };
+    const queues = economy(since, undefined);
+    const previousQueues = since != null && days ? economy(since - days * 86400000, since) : null;
 
-    return { leads, queues };
+    return { leads, queues, previousQueues };
   });
 }

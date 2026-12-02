@@ -4,88 +4,164 @@ import type { ChampionMatchupRow, MatchInsights } from "../../shared/api";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
 import { formatNumber } from "../lib/format";
-import { MIN_GAMES, winRateGrade } from "../lib/trendStats";
+import { matchupMinGames, MIN_GAMES, opponentLists, winRateScale } from "../lib/trendStats";
+import type { Opponent } from "../lib/trendStats";
 import { TRENDS_RANGE_DAYS } from "../../shared/trendsRange";
 import type { TrendsRange } from "../../shared/api";
 import ChampionIcon from "./ChampionIcon";
 import { QUEUE_LABELS } from "../../shared/queues";
-import { Empty, Hover, rate, RateColumns, ROW, Tile } from "./trends/shared";
+import { TipBody } from "./TimeSeriesChart";
+import { rateColor, TrendRate } from "./TrendRate";
+import { Figure } from "./TrendsView";
+import { Delta, Empty, Hover, rate, RateColumns, ROW, Tile, WinLoss } from "./trends/shared";
 
-// Fewer games against one champion say nothing about the matchup
-const MIN_MATCHUP_GAMES = 8;
+const LIST_SIZE = 10;
 const LEAD_STATES = [
   { label: "Behind", sub: "2,000+ gold" },
   { label: "Behind", sub: "under 2,000" },
   { label: "Ahead", sub: "under 2,000" },
   { label: "Ahead", sub: "2,000+ gold" },
 ];
+// The comeback figure reads the 10-minute row, when a lead has had time to grow
+const COMEBACK_MINUTE = 10;
 
-const gradeStyle = (value: number, games: number) =>
-  games < MIN_GAMES ? undefined : { color: winRateGrade(value).color };
+const queueName = (queueId: number) => QUEUE_LABELS[queueId] ?? `Queue ${queueId}`;
+const plural = (games: number) => `${formatNumber(games)} ${games === 1 ? "game" : "games"}`;
+
+function Summary({
+  rows,
+  data,
+  average,
+  games,
+  wins,
+}: {
+  rows: ChampionMatchupRow[];
+  data: MatchInsights | null;
+  average: number;
+  games: number;
+  wins: number;
+}) {
+  const champions = useChampionData();
+  const top = opponentLists(rows, MIN_GAMES, 1).mostFaced[0];
+  const behind = data?.leads.find((l) => l.minute === COMEBACK_MINUTE)?.buckets[0];
+  const comeback = behind ? rate(behind.wins, behind.games) : 0;
+  return (
+    <div className="app-tile @container !px-3 !py-3 xl:col-span-12">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 @3xl:grid-cols-4">
+        <Figure label="champions faced" value={formatNumber(rows.length)} />
+        <Figure
+          label="most faced"
+          value={top ? getChampionName(champions, top.championId) : "—"}
+          note={
+            top ? `${plural(top.games)} · ${rate(top.wins, top.games).toFixed(0)}% won` : undefined
+          }
+        />
+        <Figure
+          label="win rate"
+          value={games ? `${average.toFixed(0)}%` : "—"}
+          note={games ? `${wins}W–${games - wins}L` : undefined}
+          style={games ? { color: rateColor(average, games) } : undefined}
+        />
+        <Figure
+          label="comeback rate"
+          value={behind?.games ? `${comeback.toFixed(0)}%` : "—"}
+          note={
+            behind?.games
+              ? `${behind.wins} of ${plural(behind.games)} · 2k+ behind at ${COMEBACK_MINUTE} min`
+              : "needs saved timelines"
+          }
+          style={behind?.games ? { color: rateColor(comeback, behind.games) } : undefined}
+        />
+      </div>
+    </div>
+  );
+}
 
 // Win rate by the gold lead after 5, 10 and 15 minutes
-function GoldLead({ leads }: { leads: MatchInsights["leads"] }) {
+function GoldLead({ leads, average }: { leads: MatchInsights["leads"]; average: number }) {
   const timed = leads.filter((l) => l.games > 0);
   return (
     <Tile
       title="Does an early gold lead win the game?"
-      note="your team's gold minus the enemy team's"
-      className="xl:col-span-8"
+      info="Share of games won by how far ahead or behind your team was in gold at that minute: your team's gold minus the enemy team's. Only games with a saved timeline count. Cells with fewer than 3 games are faded."
+      className="xl:col-span-7"
     >
       {timed.length === 0 ? (
         <Empty text="No timelines saved yet" />
       ) : (
         <div className="flex flex-1 flex-col justify-center gap-2">
-          <div className="grid grid-cols-[88px_repeat(4,minmax(0,1fr))] gap-2 text-center">
+          <div className="grid grid-cols-[96px_repeat(4,minmax(0,1fr))] gap-2 text-center">
             <span />
             {LEAD_STATES.map((state, i) => (
               <div key={i} className="leading-tight">
                 <div
-                  className={`text-[13px] font-bold ${i < 2 ? "text-lol-loss" : "text-lol-win"}`}
+                  className={`text-[15px] font-bold ${i < 2 ? "text-lol-loss" : "text-lol-win"}`}
                 >
                   {state.label}
                 </div>
-                <div className="text-[12px] text-lol-text">{state.sub}</div>
+                <div className="text-[13px] text-lol-text">{state.sub}</div>
               </div>
             ))}
           </div>
           {timed.map((lead) => (
             <div
               key={lead.minute}
-              className="grid grid-cols-[88px_repeat(4,minmax(0,1fr))] items-stretch gap-2"
+              className="grid grid-cols-[96px_repeat(4,minmax(0,1fr))] items-stretch gap-2"
             >
               <div className="flex flex-col justify-center">
-                <b className="font-display text-[18px] text-lol-text-bright">{lead.minute} min</b>
+                <b className="font-display text-[20px] text-lol-text-bright">{lead.minute} min</b>
                 {lead.avgCs != null && (
-                  <span className="text-[12px] text-lol-text">your CS {lead.avgCs.toFixed(1)}</span>
+                  <span className="text-[13px] text-lol-text">your CS {lead.avgCs.toFixed(1)}</span>
                 )}
               </div>
               {lead.buckets.map((bucket, i) => {
                 const value = rate(bucket.wins, bucket.games);
+                const thin = bucket.games < MIN_GAMES;
                 return (
                   <Hover
                     key={i}
-                    tip={`${bucket.wins}W–${bucket.games - bucket.wins}L over ${bucket.games} games, ${LEAD_STATES[i].label.toLowerCase()} ${LEAD_STATES[i].sub} at ${lead.minute} min`}
+                    tip={
+                      <TipBody
+                        title={`${LEAD_STATES[i].label} ${LEAD_STATES[i].sub} at ${lead.minute} min`}
+                        value={bucket.games ? `${value.toFixed(0)}%` : "—"}
+                        valueColor={bucket.games && !thin ? winRateScale(value) : undefined}
+                        compare={
+                          bucket.games && !thin ? (
+                            <Delta
+                              value={value}
+                              to={average}
+                              what="your win rate"
+                              unit=" pp"
+                              digits={1}
+                              shown={`${average.toFixed(0)}%`}
+                            />
+                          ) : undefined
+                        }
+                        detail={
+                          <>
+                            <WinLoss games={bucket.games} wins={bucket.wins} />
+                            {thin ? " (too few to judge)" : ""}
+                          </>
+                        }
+                      />
+                    }
                   >
                     <div
-                      className={`flex flex-col items-center justify-center py-2 ${ROW} ${bucket.games < MIN_GAMES ? "opacity-50" : ""}`}
+                      className={`flex flex-col items-center justify-center py-3 transition-[filter] hover:brightness-125 ${ROW} ${thin ? "opacity-50" : ""}`}
                     >
                       <b
-                        className="font-display text-[24px] tabular-nums text-lol-text"
-                        style={gradeStyle(value, bucket.games)}
+                        className="font-display text-[28px] leading-tight tabular-nums"
+                        style={{ color: bucket.games ? rateColor(value, bucket.games) : undefined }}
                       >
                         {bucket.games ? `${value.toFixed(0)}%` : "—"}
                       </b>
-                      <span className="text-[12px] text-lol-text">{bucket.games} games</span>
+                      <span className="text-[13px] text-lol-text">{plural(bucket.games)}</span>
                     </div>
                   </Hover>
                 );
               })}
             </div>
           ))}
-          <p className="text-center text-[12px] text-lol-text">
-            share of games won, by how far ahead or behind your team was in gold at that minute
-          </p>
         </div>
       )}
     </Tile>
@@ -100,11 +176,15 @@ function Classes({
   average: number;
 }) {
   return (
-    <Tile title="Against champion classes" note="win rate" className="xl:col-span-4">
+    <Tile
+      title="Against champion classes"
+      info="Your win rate against each class of champion on the enemy team. A game counts once for every enemy of that class, so the games add up to more than you played."
+      className="xl:col-span-5"
+    >
       {classes.length === 0 ? (
         <Empty />
       ) : (
-        <RateColumns rows={classes} average={average} height={170} />
+        <RateColumns rows={classes} average={average} height={190} />
       )}
     </Tile>
   );
@@ -112,92 +192,163 @@ function Classes({
 
 function Opponents({
   title,
-  note,
+  info,
   rows,
+  empty,
 }: {
   title: string;
-  note: string;
-  rows: ChampionMatchupRow[];
+  info: string;
+  rows: Opponent[];
+  empty: string;
 }) {
   const champions = useChampionData();
   return (
-    <Tile title={title} note={note} className="xl:col-span-6">
+    <Tile title={title} info={info} className="xl:col-span-4">
       {rows.length === 0 ? (
-        <Empty text={`No champion faced ${MIN_MATCHUP_GAMES} times yet`} />
+        <Empty text={empty} />
       ) : (
-        <div className="grid flex-1 grid-cols-2 gap-1.5">
-          {rows.map((row) => {
-            const value = rate(row.wins, row.games);
-            return (
-              <Link
-                key={row.championId}
-                to={`/champions/${row.championId}`}
-                className={`flex items-center gap-2 px-2.5 py-1.5 transition-colors hover:bg-white/[0.05] ${ROW}`}
-              >
-                <ChampionIcon championId={row.championId} size={34} className="rounded-lg" />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[13px] font-bold text-lol-text-bright">
-                    {getChampionName(champions, row.championId)}
-                  </div>
-                  <div className="text-[12px] text-lol-text">{row.games} games</div>
+        <div className="scroll-themed flex max-h-[430px] flex-col gap-1.5 overflow-y-auto pr-1">
+          {rows.map((row) => (
+            <Link
+              key={row.championId}
+              to={`/champions/${row.championId}`}
+              className={`flex items-center gap-3 px-2.5 py-1.5 transition-colors hover:bg-white/[0.05] ${ROW}`}
+            >
+              <ChampionIcon championId={row.championId} size={38} className="rounded-lg" />
+              <div className="w-28 min-w-0 shrink-0">
+                <div className="truncate text-[15px] font-bold text-lol-text-bright">
+                  {getChampionName(champions, row.championId)}
                 </div>
-                <b
-                  className="font-display text-[20px] tabular-nums"
-                  style={gradeStyle(value, row.games)}
-                >
-                  {value.toFixed(0)}%
-                </b>
-              </Link>
-            );
-          })}
+                <div className="text-[13px] text-lol-text">{plural(row.games)}</div>
+              </div>
+              <div className="min-w-0 flex-1">
+                <TrendRate wins={row.wins} games={row.games} />
+              </div>
+            </Link>
+          ))}
         </div>
       )}
     </Tile>
   );
 }
 
-function Economy({ queues }: { queues: MatchInsights["queues"] }) {
+type Economy = MatchInsights["queues"][number];
+const METRICS: {
+  label: string;
+  value: (q: Economy) => number | null;
+  format: (v: number) => string;
+}[] = [
+  { label: "Gold / min", value: (q) => q.goldPerMin, format: (v) => v.toFixed(0) },
+  { label: "CS / min", value: (q) => q.csPerMin, format: (v) => v.toFixed(1) },
+  {
+    label: "Damage to objectives",
+    value: (q) => q.objectiveDamage,
+    format: (v) => formatNumber(Math.round(v)),
+  },
+  {
+    label: "Damage to turrets",
+    value: (q) => q.turretDamage,
+    format: (v) => formatNumber(Math.round(v)),
+  },
+];
+
+// Bars per queue side by side; with one queue the period before stands beside it instead
+function EconomyPanel({
+  queues,
+  previous,
+}: {
+  queues: MatchInsights["queues"];
+  previous: MatchInsights["queues"] | null;
+}) {
+  const shown = queues.filter((q) => q.games >= MIN_GAMES);
+  const single = shown.length === 1 ? shown[0] : null;
+  const before = single ? previous?.find((q) => q.queueId === single.queueId) : undefined;
+  const bars: { label: string; games: number; economy: Economy; previous?: boolean }[] = single
+    ? [
+        { label: "This period", games: single.games, economy: single },
+        ...(before
+          ? [{ label: "Period before", games: before.games, economy: before, previous: true }]
+          : []),
+      ]
+    : shown.map((q) => ({ label: queueName(q.queueId), games: q.games, economy: q }));
   return (
-    <Tile title="Economy by queue" note="averages per game" className="xl:col-span-12">
-      <div className="flex flex-col gap-1.5">
-        {queues.map((q) => (
-          <div
-            key={q.queueId}
-            className={`flex flex-wrap items-center gap-x-8 gap-y-1 px-3 py-2 ${ROW}`}
-          >
-            <div className="w-40 shrink-0">
-              <div className="font-display text-[15px] font-bold text-lol-text-bright">
-                {QUEUE_LABELS[q.queueId] ?? `Queue ${q.queueId}`}
-              </div>
-              <div className="text-[12px] text-lol-text">{formatNumber(q.games)} games</div>
-            </div>
-            {(
-              [
-                ["Gold / min", q.goldPerMin?.toFixed(0)],
-                ["CS / min", q.csPerMin?.toFixed(1)],
-                [
-                  "Damage to objectives",
-                  q.objectiveDamage && formatNumber(Math.round(q.objectiveDamage)),
-                ],
-                ["Damage to turrets", q.turretDamage && formatNumber(Math.round(q.turretDamage))],
-              ] as const
-            )
+    <Tile
+      title="Economy by queue"
+      note={single ? queueName(single.queueId) : undefined}
+      info={
+        single
+          ? "Your gold and CS per minute of game time and your average objective and turret damage per game, against the period of the same length just before (when you played then)."
+          : `Your gold and CS per minute of game time and your average objective and turret damage per game in each queue. Queues with fewer than ${MIN_GAMES} games are left out.`
+      }
+      className="xl:col-span-12"
+    >
+      {bars.length === 0 ? (
+        <Empty />
+      ) : (
+        <div className="@container">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-5 @3xl:grid-cols-[repeat(auto-fit,minmax(220px,1fr))]">
+            {METRICS.filter(
               // Where turrets are the only objective (Mayhem) Riot reports the same number twice
-              .filter(
-                ([label]) =>
-                  label !== "Damage to objectives" || q.objectiveDamage !== q.turretDamage,
-              )
-              .map(([label, value]) => (
-                <div key={label} className="flex items-baseline gap-2">
-                  <b className="font-display text-[20px] tabular-nums text-lol-text-bright">
-                    {value ?? "—"}
-                  </b>
-                  <span className="text-[12px] text-lol-text">{label}</span>
+              (metric) =>
+                metric.label !== "Damage to objectives" ||
+                bars.some((b) => b.economy.objectiveDamage !== b.economy.turretDamage),
+            ).map((metric) => {
+              const max = Math.max(...bars.map((b) => metric.value(b.economy) ?? 0), 1e-9);
+              const now = single ? metric.value(single) : null;
+              const then = before ? metric.value(before) : null;
+              return (
+                <div key={metric.label}>
+                  <div className="mb-2 flex items-baseline justify-between gap-2">
+                    <span className="text-[13px] font-bold uppercase tracking-widest text-lol-text">
+                      {metric.label}
+                    </span>
+                    {now != null && then != null && then > 0 && (
+                      <b
+                        className="text-[13px]"
+                        style={{ color: now >= then ? "var(--theme-win)" : "var(--theme-loss)" }}
+                      >
+                        {now >= then ? "▲" : "▼"} {(Math.abs(now / then - 1) * 100).toFixed(0)}%
+                      </b>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {/* A queue without turrets or objectives (Arena) reports 0: left out, not a bar */}
+                    {bars
+                      .filter((bar) => metric.value(bar.economy))
+                      .map((bar) => {
+                        const value = metric.value(bar.economy);
+                        return (
+                          <div key={bar.label} className="flex items-center gap-3">
+                            <div className="w-36 min-w-0 shrink-0">
+                              <div className="text-[14px] font-semibold leading-tight text-lol-text-bright">
+                                {bar.label}
+                              </div>
+                              <div className="text-[13px] text-lol-text">{plural(bar.games)}</div>
+                            </div>
+                            <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+                              <div
+                                className="h-full rounded-full"
+                                style={{
+                                  width: `${((value ?? 0) / max) * 100}%`,
+                                  backgroundColor: bar.previous
+                                    ? "var(--theme-text)"
+                                    : "var(--theme-gold)",
+                                }}
+                              />
+                            </div>
+                            <b className="w-16 text-right font-display text-[18px] tabular-nums text-lol-text-bright">
+                              {value != null ? metric.format(value) : "—"}
+                            </b>
+                          </div>
+                        );
+                      })}
+                  </div>
                 </div>
-              ))}
+              );
+            })}
           </div>
-        ))}
-      </div>
+        </div>
+      )}
     </Tile>
   );
 }
@@ -233,11 +384,12 @@ export function TrendsInsights({
   );
 
   const rows = matchups ?? [];
-  const totalGames = rows.reduce((n, r) => n + r.games, 0);
-  const average = totalGames ? (rows.reduce((n, r) => n + r.wins, 0) / totalGames) * 100 : 0;
-  const faced = rows
-    .filter((r) => r.games >= MIN_MATCHUP_GAMES)
-    .sort((a, b) => rate(b.wins, b.games) - rate(a.wins, a.games) || b.games - a.games);
+  // Real games, not one per enemy as in the matchup rows
+  const games = data?.queues.reduce((n, q) => n + q.games, 0) ?? 0;
+  const wins = data?.queues.reduce((n, q) => n + q.wins, 0) ?? 0;
+  const average = rate(wins, games);
+  const minGames = matchupMinGames(games);
+  const { easiest, hardest, mostFaced } = opponentLists(rows, minGames, LIST_SIZE);
   const classes = new Map<string, { games: number; wins: number }>();
   for (const r of rows) {
     const name = champData?.[r.championId]?.class;
@@ -248,25 +400,32 @@ export function TrendsInsights({
   const classRows = [...classes]
     .map(([label, total]) => ({ label, ...total }))
     .sort((a, b) => b.games - a.games);
+  const judged = `Only champions you met at least ${minGames} times in this range count, and no champion is in both lists.`;
 
   return (
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-      <p className="text-[12px] text-lol-text xl:col-span-12">
-        Games from the selected date range only; opponents need {MIN_MATCHUP_GAMES} games to count.
-      </p>
-      {data && <GoldLead leads={data.leads} />}
+      <Summary rows={rows} data={data} average={average} games={games} wins={wins} />
+      {data && <GoldLead leads={data.leads} average={average} />}
       <Classes classes={classRows} average={average} />
       <Opponents
         title="Hardest opponents"
-        note={`lowest win rate against, min ${MIN_MATCHUP_GAMES} games`}
-        rows={faced.slice(-6).reverse()}
+        info={`The enemy champions you win least against. ${judged}`}
+        rows={hardest}
+        empty={`Needs more champions faced ${minGames}+ times`}
       />
       <Opponents
         title="Easiest opponents"
-        note={`highest win rate against, min ${MIN_MATCHUP_GAMES} games`}
-        rows={faced.slice(0, 6)}
+        info={`The enemy champions you win most against. ${judged}`}
+        rows={easiest}
+        empty={`No champion faced ${minGames}+ times yet`}
       />
-      {data && data.queues.length > 0 && <Economy queues={data.queues} />}
+      <Opponents
+        title="Most faced"
+        info="The enemy champions you met most often in this range, with your win rate against them."
+        rows={mostFaced}
+        empty="No opponents yet"
+      />
+      {data && <EconomyPanel queues={data.queues} previous={data.previousQueues} />}
     </div>
   );
 }
