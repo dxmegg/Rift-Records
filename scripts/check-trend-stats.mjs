@@ -22,6 +22,8 @@ import {
   rarityGroup,
   rarityMix,
   risingFading,
+  activityGrid,
+  activityStats,
 } from "../src/renderer/lib/trendStats.ts";
 
 const HOUR = 3_600_000;
@@ -244,5 +246,58 @@ assert.deepEqual(
 assert.equal(spells.pairs[0].change, 10);
 assert.deepEqual([spells.other?.games, spells.other?.wins], [1, 1]);
 assert.equal(spellShares([], 4).other, null);
+
+// Activity: Wednesday 2 Dec 2026, afternoon
+const today = new Date(2026, 11, 2, 15);
+const dayRow = (day, games, wins, minutes = 20) => ({
+  day,
+  games,
+  wins,
+  kills: 0,
+  deaths: 0,
+  assists: 0,
+  duration_sum: games * minutes * 60,
+  score_sum: null,
+  scored_games: 0,
+});
+const activity = [
+  dayRow("2026-11-20", 2, 1),
+  dayRow("2026-11-25", 6, 4),
+  dayRow("2026-11-26", 1, 0),
+  dayRow("2026-12-02", 3, 3),
+];
+// 7 days back from the afternoon reaches into 25 Nov: 8 day cells in one row
+const week = activityGrid(activity, 7, today);
+assert.equal(week.unit, "day");
+assert.equal(week.rows.length, 1);
+assert.deepEqual(
+  week.rows[0].cells.map((c) => c?.games),
+  [6, 1, 0, 0, 0, 0, 0, 3],
+);
+// A month is a Monday-first calendar: 2 Nov is a Monday, so no padding before it
+const month = activityGrid(activity, 30, today);
+assert.equal(month.columns?.[0], "Mon");
+assert.equal(month.rows[0].cells[0]?.key, "2026-11-02");
+assert.equal(month.rows.at(-1)?.cells.filter((c) => c == null).length, 4);
+// Three months go by week; the 25th and 26th share a week
+const quarter = activityGrid(activity, 90, today);
+assert.equal(quarter.unit, "week");
+assert.equal(quarter.rows[0].cells.find((c) => c?.key === "2026-11-23")?.games, 7);
+// "all" starts at the first game and lays months out in a year row
+const all = activityGrid(activity, null, today);
+assert.equal(all.unit, "month");
+assert.deepEqual(
+  all.rows.map((r) => r.label),
+  ["2026"],
+);
+assert.deepEqual(all.rows[0].cells.map((c) => c?.games ?? null).slice(9), [null, 9, 3]);
+const playStats = activityStats(activity, null, today);
+assert.equal(playStats.busiest?.day, "2026-11-25");
+assert.equal(playStats.activeDays, 4);
+assert.equal(playStats.spanDays, 13);
+assert.equal(playStats.perActiveDay, 3);
+assert.deepEqual(playStats.longestBreak, { days: 5, from: "2026-11-27", to: "2026-12-01" });
+assert.equal(playStats.seconds, 12 * 20 * 60);
+assert.equal(activityStats([], 7, today).busiest, null);
 
 console.log("trend stats ok");

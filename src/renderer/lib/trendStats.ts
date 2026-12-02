@@ -371,3 +371,165 @@ export function spellShares(pairs: SpellPair[], top: number) {
     other: rest.games > 0 ? row(rest) : null,
   };
 }
+
+// ---- When you play: activity ----
+
+const DAY_MS = 86_400_000;
+const localDay = (date: Date) =>
+  [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+// Whole calendar days between two local dates; rounding absorbs daylight-saving hours
+const daysBetween = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / DAY_MS);
+const shortDate = (date: Date) =>
+  date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+export type ActivityCell = {
+  key: string;
+  label: string; // full name for the hover
+  short: string; // what the cell itself prints
+  games: number;
+  wins: number;
+  seconds: number;
+};
+export type ActivityGrid = {
+  unit: PeriodUnit;
+  columns: string[] | null;
+  rows: { label: string; cells: (ActivityCell | null)[] }[];
+};
+
+// First day the range reaches: the range counts back from now, so its first calendar day is
+// partly inside; "all" starts at the first game
+export function activityStart(daily: TrendsDay[], days: number | null, today: Date): Date {
+  if (days != null) return periodStart(localDay(new Date(today.getTime() - days * DAY_MS)), "day");
+  const first = daily.find((d) => d.games > 0);
+  return periodStart(first?.day ?? localDay(today), "day");
+}
+
+// The range cut to fit its length: a week day by day in one row, up to a month as a calendar,
+// three months by week, longer by month in rows of a year
+export function activityGrid(daily: TrendsDay[], days: number | null, today: Date): ActivityGrid {
+  const start = activityStart(daily, days, today);
+  const end = periodStart(localDay(today), "day");
+  const unit: PeriodUnit =
+    days != null && days <= 30 ? "day" : days != null && days <= 90 ? "week" : "month";
+  const totals = new Map<number, ActivityCell>();
+  const cellAt = (date: Date, label: string, short: string) => {
+    const cell = totals.get(date.getTime()) ?? {
+      key: localDay(date),
+      label,
+      short,
+      games: 0,
+      wins: 0,
+      seconds: 0,
+    };
+    totals.set(date.getTime(), cell);
+    return cell;
+  };
+  const steps: Date[] = [];
+  for (let date = periodStart(localDay(start), unit); date <= end; ) {
+    steps.push(date);
+    date = new Date(date);
+    if (unit === "day") date.setDate(date.getDate() + 1);
+    else if (unit === "week") date.setDate(date.getDate() + 7);
+    else date.setMonth(date.getMonth() + 1);
+  }
+  const cells = steps.map((date) => {
+    if (unit === "day") {
+      const weekday = date.toLocaleDateString("en-US", { weekday: "short" });
+      // The calendar names the weekday in its header; a single row has to print it
+      return cellAt(
+        date,
+        date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }),
+        days != null && days <= 7 ? `${weekday} ${date.getDate()}` : String(date.getDate()),
+      );
+    }
+    if (unit === "week") {
+      const sunday = new Date(date);
+      sunday.setDate(date.getDate() + 6);
+      return cellAt(date, `${shortDate(date)} – ${shortDate(sunday)}`, shortDate(date));
+    }
+    return cellAt(
+      date,
+      date.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+      date.toLocaleDateString("en-US", { month: "short" }),
+    );
+  });
+  for (const row of daily) {
+    const cell = totals.get(periodStart(row.day, unit).getTime());
+    if (!cell) continue;
+    cell.games += row.games;
+    cell.wins += row.wins;
+    cell.seconds += row.duration_sum;
+  }
+  if (unit === "week" || (unit === "day" && days != null && days <= 7)) {
+    return { unit, columns: null, rows: [{ label: "", cells }] };
+  }
+  if (unit === "day") {
+    const padded: (ActivityCell | null)[] = [
+      ...Array<null>((start.getDay() + 6) % 7).fill(null),
+      ...cells,
+    ];
+    while (padded.length % 7) padded.push(null);
+    return {
+      unit,
+      columns: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+      rows: Array.from({ length: padded.length / 7 }, (_, i) => ({
+        label: "",
+        cells: padded.slice(i * 7, i * 7 + 7),
+      })),
+    };
+  }
+  const rows = [];
+  for (let year = start.getFullYear(); year <= end.getFullYear(); year++) {
+    rows.push({
+      label: String(year),
+      cells: Array.from(
+        { length: 12 },
+        (_, month) => totals.get(new Date(year, month, 1).getTime()) ?? null,
+      ),
+    });
+  }
+  return {
+    unit,
+    columns: Array.from({ length: 12 }, (_, month) =>
+      new Date(2000, month, 1).toLocaleDateString("en-US", { month: "short" }),
+    ),
+    rows,
+  };
+}
+
+// Figures under the activity map; all of them come from the daily rows of the range
+export function activityStats(daily: TrendsDay[], days: number | null, today: Date) {
+  const played = daily.filter((d) => d.games > 0).sort((a, b) => a.day.localeCompare(b.day));
+  const games = played.reduce((sum, d) => sum + d.games, 0);
+  const busiest = played.reduce<TrendsDay | null>(
+    (best, d) => (best == null || d.games > best.games ? d : best),
+    null,
+  );
+  let longestBreak: { days: number; from: string; to: string } | null = null;
+  for (let i = 1; i < played.length; i++) {
+    const gap =
+      daysBetween(periodStart(played[i - 1].day, "day"), periodStart(played[i].day, "day")) - 1;
+    if (gap > 0 && (longestBreak == null || gap > longestBreak.days)) {
+      // The days off themselves: the day after one played day to the day before the next
+      const from = periodStart(played[i - 1].day, "day");
+      from.setDate(from.getDate() + 1);
+      const to = periodStart(played[i].day, "day");
+      to.setDate(to.getDate() - 1);
+      longestBreak = { days: gap, from: localDay(from), to: localDay(to) };
+    }
+  }
+  const start = activityStart(daily, days, today);
+  return {
+    games,
+    busiest,
+    activeDays: played.length,
+    spanDays: daysBetween(start, periodStart(localDay(today), "day")) + 1,
+    perActiveDay: played.length ? games / played.length : 0,
+    longestBreak,
+    seconds: played.reduce((sum, d) => sum + d.duration_sum, 0),
+  };
+}

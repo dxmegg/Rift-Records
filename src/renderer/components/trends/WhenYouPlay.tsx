@@ -1,14 +1,26 @@
-import type { TrendsData } from "../../../shared/api";
-import { formatNumber, formatTimeAgo } from "../../lib/format";
-import { MIN_GAMES, winRateGrade } from "../../lib/trendStats";
-import { ActivityHeatmap } from "../ActivityHeatmap";
-import { Hover, rate, Tile } from "./shared";
+import type { TrendsData, TrendsRange } from "../../../shared/api";
+import { TRENDS_RANGE_DAYS } from "../../../shared/trendsRange";
+import { formatNumber, formatPlaytime, formatTimeAgo } from "../../lib/format";
+import {
+  activityGrid,
+  activityStats,
+  type ActivityCell,
+  MIN_GAMES,
+  winRateScale,
+} from "../../lib/trendStats";
+import { TipBody } from "../TimeSeriesChart";
+import { Figure } from "../TrendsView";
+import { Delta, Hover, rate, Tile, WinLoss } from "./shared";
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const WEEKDAY_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const BLOCKS = Array.from({ length: 12 }, (_, i) => i * 2);
 const GRID =
   "grid grid-cols-[44px_repeat(12,minmax(0,1fr))_8px_minmax(0,1.2fr)] items-stretch gap-1";
+// Day and hour colour: from SPREAD points under your average to SPREAD over it, faint to full green
+const SPREAD = 15;
+const green = (pct: number) => `color-mix(in srgb, var(--theme-win) ${pct}%, transparent)`;
+const FAINT = "color-mix(in srgb, var(--theme-text) 8%, transparent)";
 
 type Count = { games: number; wins: number };
 const sum = (cells: Count[]) =>
@@ -17,63 +29,30 @@ const sum = (cells: Count[]) =>
     wins: 0,
   });
 
-// Green above 55%, yellow from 48 to 55, red below; only too few games stay grey
-function background({ games, wins }: Count) {
-  if (games < MIN_GAMES) return "rgba(255,255,255,0.06)";
-  const value = rate(wins, games);
-  const color = value > 55 ? "--theme-win" : value >= 48 ? "--theme-yellow" : "--theme-loss";
-  return `color-mix(in srgb, var(${color}) ${color === "--theme-yellow" ? 55 : 70}%, black)`;
+const dateOf = (day: string) =>
+  new Date(`${day}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+// Win rate against the average, or why there is none
+function RateCompare({ count, average }: { count: Count; average: number }) {
+  const value = rate(count.wins, count.games);
+  if (count.games === 0) return null;
+  if (count.games < MIN_GAMES) return <span className="text-lol-text">too few games to judge</span>;
+  return (
+    <Delta
+      value={value}
+      to={average}
+      what="your average"
+      unit=" pp"
+      digits={1}
+      shown={`${average.toFixed(0)}%`}
+    />
+  );
 }
 
-// Everything the box shows for a block of the grid: its result, how it compares and how often
-function Detail({
-  label,
-  count,
-  average,
-  allGames,
-}: {
-  label: string;
-  count: Count;
-  average: number;
-  allGames: number;
-}) {
-  const { games, wins } = count;
-  if (games === 0) {
-    return (
-      <>
-        <b>{label}</b>
-        <div>no games</div>
-      </>
-    );
-  }
-  const value = rate(wins, games);
-  const delta = value - average;
-  return (
-    <div className="flex min-w-[150px] flex-col items-center gap-0.5">
-      <b className="text-[12px] uppercase tracking-widest text-lol-gold">{label}</b>
-      <b
-        className="font-display text-[26px] leading-none tabular-nums"
-        style={{ color: winRateGrade(value).color }}
-      >
-        {value.toFixed(0)}%
-      </b>
-      <span>
-        <b className="text-lol-win">{wins}W</b> – <b className="text-lol-loss">{games - wins}L</b> ·{" "}
-        {formatNumber(games)} games
-      </span>
-      {games >= MIN_GAMES ? (
-        <b className={delta >= 0 ? "text-lol-win" : "text-lol-loss"}>
-          {delta >= 0 ? "+" : ""}
-          {delta.toFixed(0)} points vs your {average.toFixed(0)}%
-        </b>
-      ) : (
-        <span className="text-lol-text">too few games to say much</span>
-      )}
-      <span className="text-lol-text">
-        {((games / allGames) * 100).toFixed(1)}% of all your games
-      </span>
-    </div>
-  );
+function background({ games, wins }: Count, average: number) {
+  if (games < MIN_GAMES) return FAINT;
+  const t = Math.min(1, Math.max(0, (rate(wins, games) - average + SPREAD) / (2 * SPREAD)));
+  return green(10 + t * 75);
 }
 
 function Cell({
@@ -90,16 +69,39 @@ function Cell({
   allGames: number;
 }) {
   const { games, wins } = count;
+  const value = rate(wins, games);
+  const thin = games < MIN_GAMES;
   return (
-    <Hover tip={<Detail label={label} count={count} average={average} allGames={allGames} />}>
+    <Hover
+      tip={
+        <TipBody
+          title={label}
+          value={games ? `${value.toFixed(0)}%` : "No games"}
+          valueColor={games && !thin ? winRateScale(value) : undefined}
+          compare={<RateCompare count={count} average={average} />}
+          detail={
+            games > 0 && (
+              <>
+                <WinLoss games={games} wins={wins} /> · {((games / allGames) * 100).toFixed(1)}% of
+                all your games
+              </>
+            )
+          }
+        />
+      }
+    >
       <div
-        className={`flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-lg hover:ring-2 hover:ring-white/60 ${total ? "border border-white/15" : ""}`}
-        style={{ background: background(count) }}
+        className={`flex h-12 min-w-0 flex-col items-center justify-center rounded-lg leading-tight hover:ring-2 hover:ring-[var(--theme-text-bright)]/60 ${total ? "ring-1 ring-[var(--theme-gold)]/50" : ""}`}
+        style={{ background: background(count, average) }}
       >
         {games > 0 && (
           <>
-            <b className="text-[15px] tabular-nums text-white">{rate(wins, games).toFixed(0)}%</b>
-            <span className="hidden text-[12px] tabular-nums text-white/80 2xl:inline">
+            <b
+              className={`text-[15px] tabular-nums ${thin ? "text-lol-text" : "text-lol-text-bright"}`}
+            >
+              {value.toFixed(0)}%
+            </b>
+            <span className="text-[12px] tabular-nums text-lol-text-bright/75">
               {formatNumber(games)}
             </span>
           </>
@@ -123,78 +125,135 @@ function DayHour({ data }: { data: TrendsData["dayHourMatrix"] }) {
   const span = (start: number) => `${start}–${start + 2}`;
   const props = { average, allGames: Math.max(all.games, 1) };
   return (
-    <div className="overflow-x-auto">
-      <div className="flex min-w-[760px] flex-col gap-1">
-        <div className={`${GRID} text-center text-[12px] text-lol-text`}>
-          <span />
-          {BLOCKS.map((start) => (
-            <span key={start}>{span(start)}</span>
+    <div className="flex flex-col gap-3">
+      <div className="overflow-x-auto scroll-themed">
+        <div className="flex min-w-[760px] flex-col gap-1">
+          <div className={`${GRID} text-center text-[13px] text-lol-text`}>
+            <span />
+            {BLOCKS.map((start) => (
+              <span key={start}>{span(start)}</span>
+            ))}
+            <span />
+            <b className="text-lol-gold">All day</b>
+          </div>
+          {WEEKDAY_ORDER.map((weekday) => (
+            <div key={weekday} className={GRID}>
+              <b className="self-center text-[13px] text-lol-text-bright">
+                {WEEKDAY_FULL[weekday].slice(0, 3)}
+              </b>
+              {BLOCKS.map((start) => (
+                <Cell
+                  key={start}
+                  count={block(weekday, start)}
+                  label={`${WEEKDAY_FULL[weekday]} ${span(start)}:00`}
+                  {...props}
+                />
+              ))}
+              <span />
+              <Cell
+                count={block(weekday, null)}
+                label={`all ${WEEKDAY_FULL[weekday]}s`}
+                total
+                {...props}
+              />
+            </div>
           ))}
-          <span />
-          <b className="text-lol-text-bright">Day</b>
-        </div>
-        {WEEKDAY_ORDER.map((weekday) => (
-          <div key={weekday} className={GRID}>
-            <b className="self-center text-[12px] text-lol-text-bright">
-              {WEEKDAY_FULL[weekday].slice(0, 3)}
-            </b>
+          <div className={`${GRID} mt-2`}>
+            <b className="self-center text-[13px] text-lol-gold">All</b>
             {BLOCKS.map((start) => (
               <Cell
                 key={start}
-                count={block(weekday, start)}
-                label={`${WEEKDAY_FULL[weekday]} ${span(start)}:00`}
+                count={block(null, start)}
+                label={`every day ${span(start)}:00`}
+                total
                 {...props}
               />
             ))}
             <span />
-            <Cell
-              count={block(weekday, null)}
-              label={`all ${WEEKDAY_FULL[weekday]}s`}
-              total
-              {...props}
-            />
+            <Cell count={all} label="every game of the range" total {...props} />
           </div>
-        ))}
-        <div className={GRID}>
-          <b className="self-center text-[12px] text-lol-text-bright">Hour</b>
-          {BLOCKS.map((start) => (
-            <Cell
-              key={start}
-              count={block(null, start)}
-              label={`${span(start)}:00`}
-              total
-              {...props}
-            />
-          ))}
         </div>
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[13px] text-lol-text">
+        <span>win rate (your average {average.toFixed(0)}%)</span>
+        <span className="tabular-nums">{Math.round(average - SPREAD)}% or less</span>
+        <i
+          className="block h-3 w-40 rounded-full"
+          style={{ background: `linear-gradient(to right, ${green(10)}, ${green(85)})` }}
+          aria-hidden="true"
+        />
+        <span className="tabular-nums">{Math.round(average + SPREAD)}% or more</span>
+        <i className="ml-2 block h-3 w-5 rounded" style={{ background: FAINT }} />
+        <span>under {MIN_GAMES} games</span>
       </div>
     </div>
   );
 }
 
-// A few small columns with the winner picked out in gold
+type Column = { label: string; short: string; games: number; wins: number };
+
+// Columns standing on the tile's bottom edge, the winner in gold; hover tells the full story
 function Mini({
-  values,
-  labels,
+  rows,
   winner,
-  format,
+  mode,
+  average,
 }: {
-  values: number[];
-  labels: string[];
+  rows: Column[];
   winner: number;
-  format: (value: number) => string;
+  mode: "rate" | "games";
+  average: number;
 }) {
-  const top = Math.max(...values, 1);
+  const valueOf = (row: Column) =>
+    mode === "games" ? row.games : row.games >= MIN_GAMES ? rate(row.wins, row.games) : 0;
+  const top = Math.max(...rows.map(valueOf), 1);
   return (
-    <div className="mt-2 flex h-9 items-end gap-1">
-      {values.map((v, i) => (
-        <Hover key={labels[i]} tip={`${labels[i]}: ${format(v)}`}>
-          <i
-            className={`min-w-0 flex-1 rounded-sm hover:brightness-125 ${i === winner ? "bg-[var(--theme-gold)]" : "bg-lol-crimson/40"}`}
-            style={{ height: `${Math.max(8, (v / top) * 100)}%` }}
-          />
-        </Hover>
-      ))}
+    <div className="mt-3 flex flex-1 flex-col">
+      <div className="flex min-h-28 flex-1 items-end gap-1">
+        {rows.map((row, i) => {
+          const value = valueOf(row);
+          const thin = mode === "rate" && row.games < MIN_GAMES;
+          return (
+            <Hover
+              key={row.label}
+              tip={
+                <TipBody
+                  title={row.label}
+                  value={
+                    mode === "games"
+                      ? `${formatNumber(row.games)} games`
+                      : row.games
+                        ? `${rate(row.wins, row.games).toFixed(0)}%`
+                        : "No games"
+                  }
+                  valueColor={
+                    mode === "rate" && !thin ? winRateScale(rate(row.wins, row.games)) : undefined
+                  }
+                  compare={
+                    mode === "rate" ? <RateCompare count={row} average={average} /> : undefined
+                  }
+                  detail={row.games > 0 && <WinLoss games={row.games} wins={row.wins} />}
+                />
+              }
+            >
+              <div className="flex h-full min-w-0 flex-1 items-end">
+                <i
+                  className={`block w-full rounded-sm hover:brightness-125 ${i === winner ? "bg-[var(--theme-gold)]" : thin ? "bg-lol-border" : "bg-lol-crimson/50"}`}
+                  style={{ height: `${Math.max(4, (value / top) * 100)}%` }}
+                />
+              </div>
+            </Hover>
+          );
+        })}
+      </div>
+      <div className="mt-1 flex gap-1 text-center text-[12px] text-lol-text">
+        {rows.map((row, i) => (
+          <span key={row.label} className="min-w-0 flex-1 whitespace-nowrap">
+            {/* More than 12 columns: every other label, or they no longer fit a narrow tile */}
+            {rows.length > 12 && i % 2 ? "" : row.short}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -213,111 +272,239 @@ function Highlight({
   return (
     <section className="app-tile flex min-w-0 flex-col !p-4">
       <div className="text-[12px] font-bold uppercase tracking-widest text-lol-gold">{label}</div>
-      <b className="truncate font-display text-[24px] leading-tight text-lol-text-bright">
+      <b className="truncate font-display text-[28px] leading-tight text-lol-text-bright">
         {value}
       </b>
-      <div className="text-[12px] text-lol-text">{detail}</div>
+      <div className="text-[15px] text-lol-text">{detail}</div>
       {children}
     </section>
   );
 }
 
-export function WhenYouPlay({ data }: { data: TrendsData }) {
+// One square per day, week or month of the range, brighter for more games
+function ActivityMap({ data, days }: { data: TrendsData; days: number | null }) {
+  const grid = activityGrid(data.daily, days, new Date());
+  const cells = grid.rows.flatMap((r) => r.cells).filter((c): c is ActivityCell => c != null);
+  const max = Math.max(...cells.map((c) => c.games), 1);
+  const average = rate(
+    cells.reduce((s, c) => s + c.wins, 0),
+    cells.reduce((s, c) => s + c.games, 0),
+  );
+  const width = grid.columns?.length ?? grid.rows[0].cells.length;
+  const labelled = grid.unit === "month";
+  const columns = `${labelled ? "48px " : ""}repeat(${width}, minmax(0, 1fr))`;
+  const height = grid.columns == null ? "h-24" : grid.unit === "month" ? "h-14" : "h-12";
+  const fill = (games: number) =>
+    games
+      ? `color-mix(in srgb, var(--theme-crimson) ${20 + (games / max) * 75}%, transparent)`
+      : FAINT;
+  return (
+    <div className="flex flex-col gap-1">
+      {grid.columns && (
+        <div
+          className="grid gap-1 text-center text-[13px] text-lol-text"
+          style={{ gridTemplateColumns: columns }}
+        >
+          {labelled && <span />}
+          {grid.columns.map((c) => (
+            <span key={c}>{c}</span>
+          ))}
+        </div>
+      )}
+      {grid.rows.map((row, r) => (
+        <div key={r} className="grid gap-1" style={{ gridTemplateColumns: columns }}>
+          {labelled && <b className="self-center text-[13px] text-lol-text-bright">{row.label}</b>}
+          {row.cells.map((cell, i) =>
+            cell == null ? (
+              <span key={i} />
+            ) : (
+              <Hover
+                key={cell.key}
+                tip={
+                  <TipBody
+                    title={cell.label}
+                    value={cell.games ? `${formatNumber(cell.games)} games` : "No games"}
+                    compare={
+                      cell.games > 0 && (
+                        <>
+                          <b
+                            style={{
+                              color:
+                                cell.games >= MIN_GAMES
+                                  ? winRateScale(rate(cell.wins, cell.games))
+                                  : undefined,
+                            }}
+                          >
+                            {rate(cell.wins, cell.games).toFixed(0)}% win rate
+                          </b>
+                          <RateCompare count={cell} average={average} />
+                        </>
+                      )
+                    }
+                    detail={
+                      cell.games > 0 && (
+                        <>
+                          <WinLoss games={cell.games} wins={cell.wins} /> ·{" "}
+                          {formatPlaytime(cell.seconds)} played
+                        </>
+                      )
+                    }
+                  />
+                }
+              >
+                <div
+                  className={`flex ${height} min-w-0 flex-col justify-between rounded-lg px-2 py-1.5 hover:ring-2 hover:ring-[var(--theme-text-bright)]/60`}
+                  style={{ background: fill(cell.games) }}
+                >
+                  <span className="truncate text-[12px] text-lol-text-bright/75">
+                    {grid.unit === "month" ? "" : cell.short}
+                  </span>
+                  <b className="self-end font-display text-[18px] leading-none tabular-nums text-lol-text-bright">
+                    {cell.games || ""}
+                  </b>
+                </div>
+              </Hover>
+            ),
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ActivityFigures({ data, days }: { data: TrendsData; days: number | null }) {
+  const stats = activityStats(data.daily, days, new Date());
+  const { busiest, longestBreak } = stats;
+  return (
+    <div className="mt-5 grid grid-cols-2 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+      <Figure
+        label="Most games in a day"
+        value={busiest ? formatNumber(busiest.games) : "—"}
+        note={busiest ? dateOf(busiest.day) : undefined}
+      />
+      <Figure
+        label="Active days"
+        value={formatNumber(stats.activeDays)}
+        note={`of ${formatNumber(stats.spanDays)}`}
+      />
+      <Figure
+        label="Games per active day"
+        value={stats.perActiveDay ? stats.perActiveDay.toFixed(1) : "—"}
+      />
+      <Figure
+        label="Longest break"
+        value={longestBreak ? `${longestBreak.days}d` : "—"}
+        note={
+          longestBreak
+            ? longestBreak.days === 1
+              ? dateOf(longestBreak.from)
+              : `${dateOf(longestBreak.from)} – ${dateOf(longestBreak.to)}`
+            : "no day off"
+        }
+      />
+      <Figure label="Time played" value={formatPlaytime(stats.seconds)} />
+      <Figure label="Days in a row" value={`${data.summaryStats.longestActiveStreak}d`} />
+    </div>
+  );
+}
+
+export function WhenYouPlay({ data, range }: { data: TrendsData; range: TrendsRange }) {
   const { summaryStats: summary } = data;
   const days = WEEKDAY_ORDER.map((weekday) => {
     const row = data.weekdays.find((w) => w.weekday === weekday);
-    return { weekday, games: row?.games ?? 0, wins: row?.wins ?? 0 };
+    return {
+      label: WEEKDAY_FULL[weekday],
+      short: WEEKDAY_FULL[weekday].slice(0, 2),
+      games: row?.games ?? 0,
+      wins: row?.wins ?? 0,
+    };
   });
-  const dayRates = days.map((d) => (d.games >= MIN_GAMES ? rate(d.wins, d.games) : 0));
-  const bestDay = dayRates.indexOf(Math.max(...dayRates));
+  const total = sum(days);
+  const average = rate(total.wins, total.games);
+  const rateOf = (c: Count) => (c.games >= MIN_GAMES ? rate(c.wins, c.games) : 0);
+  const bestOf = (rows: Count[]) => {
+    const rates = rows.map(rateOf);
+    return rates.indexOf(Math.max(...rates));
+  };
+  const bestDay = bestOf(days);
   const busiest = days.reduce((best, d, i) => (d.games > days[best].games ? i : best), 0);
-  const blocks = BLOCKS.map((start) =>
-    sum(data.hours.filter((h) => h.hour === start || h.hour === start + 1)),
-  );
-  const blockRates = blocks.map((b) => (b.games >= MIN_GAMES ? rate(b.wins, b.games) : 0));
-  const bestBlock = blockRates.indexOf(Math.max(...blockRates));
-  // The last 14 calendar days, each played or not
-  const played = new Set(data.daily.filter((d) => d.games > 0).map((d) => d.day));
-  const recent = Array.from({ length: 14 }, (_, i) => {
+  const blocks = BLOCKS.map((start) => ({
+    label: `${start}–${start + 2}:00`,
+    short: String(start),
+    ...sum(data.hours.filter((h) => h.hour === start || h.hour === start + 1)),
+  }));
+  const bestBlock = bestOf(blocks);
+  // The last 14 calendar days as columns of games, fewer when the range is shorter
+  const rangeDays = TRENDS_RANGE_DAYS[range];
+  const recentDays = rangeDays == null ? 14 : Math.min(14, rangeDays + 1);
+  const byDay = new Map(data.daily.map((d) => [d.day, d]));
+  const recent = Array.from({ length: recentDays }, (_, i) => {
     const date = new Date();
-    date.setDate(date.getDate() - (13 - i));
+    date.setDate(date.getDate() - (recentDays - 1 - i));
     const key = [
       date.getFullYear(),
       String(date.getMonth() + 1).padStart(2, "0"),
       String(date.getDate()).padStart(2, "0"),
     ].join("-");
-    return { key, played: played.has(key) };
+    return {
+      label: date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }),
+      short: String(date.getDate()),
+      games: byDay.get(key)?.games ?? 0,
+      wins: byDay.get(key)?.wins ?? 0,
+    };
   });
-  const dayLabels = days.map((d) => WEEKDAY_FULL[d.weekday]);
-  const blockLabels = BLOCKS.map((start) => `${start}–${start + 2}:00`);
   const noData = "Not enough games";
 
   return (
-    <div className="grid grid-cols-1 gap-3 xl:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
       <Highlight
         label="Strongest day"
-        value={dayRates[bestDay] > 0 ? dayLabels[bestDay] : "—"}
-        detail={dayRates[bestDay] > 0 ? `${dayRates[bestDay].toFixed(0)}% win rate` : noData}
+        value={rateOf(days[bestDay]) > 0 ? days[bestDay].label : "—"}
+        detail={
+          rateOf(days[bestDay]) > 0
+            ? `${rateOf(days[bestDay]).toFixed(0)}% win rate · ${formatNumber(days[bestDay].games)} games`
+            : noData
+        }
       >
-        <Mini
-          values={dayRates}
-          labels={dayLabels}
-          winner={bestDay}
-          format={(v) => `${v.toFixed(0)}% win rate`}
-        />
+        <Mini rows={days} winner={bestDay} mode="rate" average={average} />
       </Highlight>
       <Highlight
         label="Peak hours"
-        value={blockRates[bestBlock] > 0 ? blockLabels[bestBlock] : "—"}
+        value={rateOf(blocks[bestBlock]) > 0 ? blocks[bestBlock].label : "—"}
         detail={
-          blockRates[bestBlock] > 0 ? `${blockRates[bestBlock].toFixed(0)}% win rate` : noData
+          rateOf(blocks[bestBlock]) > 0
+            ? `${rateOf(blocks[bestBlock]).toFixed(0)}% win rate · ${formatNumber(blocks[bestBlock].games)} games`
+            : noData
         }
       >
-        <Mini
-          values={blockRates}
-          labels={blockLabels}
-          winner={bestBlock}
-          format={(v) => `${v.toFixed(0)}% win rate`}
-        />
+        <Mini rows={blocks} winner={bestBlock} mode="rate" average={average} />
       </Highlight>
       <Highlight
         label="Most active day"
-        value={days[busiest].games ? dayLabels[busiest] : "—"}
+        value={days[busiest].games ? days[busiest].label : "—"}
         detail={`${formatNumber(days[busiest].games)} games`}
       >
-        <Mini
-          values={days.map((d) => d.games)}
-          labels={dayLabels}
-          winner={busiest}
-          format={(v) => `${formatNumber(v)} games`}
-        />
+        <Mini rows={days} winner={busiest} mode="games" average={average} />
       </Highlight>
       <Highlight
         label="Last played"
         value={summary.lastPlayed > 0 ? formatTimeAgo(summary.lastPlayed) : "—"}
-        detail={`longest daily streak ${summary.longestActiveStreak} days`}
+        detail={`games in the last ${recentDays} days`}
       >
-        <div className="mt-2 flex h-9 items-end gap-1">
-          {recent.map((day) => (
-            <Hover key={day.key} tip={`${day.key}: ${day.played ? "played" : "not played"}`}>
-              <i
-                className={`min-w-0 flex-1 rounded-sm ${day.played ? "h-full bg-[var(--theme-gold)]" : "h-1/4 bg-white/10"}`}
-              />
-            </Hover>
-          ))}
-        </div>
+        <Mini rows={recent} winner={-1} mode="games" average={average} />
       </Highlight>
       <Tile
         title="Activity"
-        note="games per day, last 12 months · days outside the range stay empty"
-        className="xl:col-span-4"
+        info="Every square is a day, a week or a month of the selected range, depending on its length; the more games, the brighter. Hover a square for its games, win rate and time played."
+        className="md:col-span-2 xl:col-span-4"
       >
-        <ActivityHeatmap daily={data.daily} />
+        <ActivityMap data={data} days={rangeDays} />
+        <ActivityFigures data={data} days={rangeDays} />
       </Tile>
       <Tile
         title="Day and hour"
-        note={`2-hour blocks · green above 55%, yellow 48–55%, red below 48% · grey under ${MIN_GAMES} games`}
-        className="xl:col-span-4"
+        info={`Win rate in 2-hour blocks of each weekday. The greener the block, the higher the win rate: the scale runs from ${SPREAD} points below your average win rate of the range to ${SPREAD} points above it. Blocks under ${MIN_GAMES} games stay grey, too few to judge. The small number is the games played. The "All day" column and the "All" row sum the week and the hours.`}
+        className="md:col-span-2 xl:col-span-4"
       >
         <DayHour data={data.dayHourMatrix} />
       </Tile>

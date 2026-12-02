@@ -344,7 +344,7 @@ export function TrendsView({
       )}
       {tab === "performance" && <Performance data={data} games={games} average={average} />}
       {tab === "habits" && <Habits data={data} average={average} />}
-      {tab === "activity" && <WhenYouPlay data={data} />}
+      {tab === "activity" && <WhenYouPlay data={data} range={timeRange} />}
       {tab === "history" && <History data={data} rangeLabel={rangeLabel} />}
     </>,
   );
