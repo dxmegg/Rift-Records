@@ -377,6 +377,9 @@ const api: ElectronAPI = {
   getTrends: (queue?: number, account?: string, timePeriod?: TrendsRange, patch?: string) =>
     ipcRenderer.invoke("db:trends", queue, account, timePeriod, patch),
 
+  getTrendsAugments: (queue?: number, account?: string, timePeriod?: TrendsRange) =>
+    ipcRenderer.invoke("db:trends-augments", queue, account, timePeriod),
+
   getRecords: (queue?: number, account?: string) =>
     ipcRenderer.invoke("db:records", queue, account),
 

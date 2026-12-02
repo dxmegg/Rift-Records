@@ -1,5 +1,5 @@
 // Pure aggregations behind the Trends page; checked by scripts/check-trend-stats.mjs
-import type { TrendsDay } from "../../shared/api";
+import type { TrendsAugments, TrendsData, TrendsDay, TrendsRange } from "../../shared/api";
 
 export type TimelineGame = {
   owner: string;
@@ -63,6 +63,24 @@ export function byLength(games: TimelineGame[]): Split[] {
   const splits = empty(LENGTHS);
   for (const game of games) {
     add(splits[Math.max(0, Math.min(3, Math.floor(game.duration / 300) - 2))], game.win);
+  }
+  return splits;
+}
+
+// After a streak of two, or of three or more, in the same sitting; the next game's result counts
+export function streakEffects(games: TimelineGame[]) {
+  const splits = empty(["After 2 wins", "After 3+ wins", "After 2 losses", "After 3+ losses"]);
+  for (const list of perOwner(games)) {
+    let run = 0;
+    let previous: TimelineGame | null = null;
+    for (const game of list) {
+      const sameSitting = previous != null && game.time - previous.time <= SESSION_GAP_MS;
+      if (previous != null && sameSitting && run >= 2) {
+        add(splits[(previous.win ? 0 : 2) + (run >= 3 ? 1 : 0)], game.win);
+      }
+      run = previous != null && sameSitting && previous.win === game.win ? run + 1 : 1;
+      previous = game;
+    }
   }
   return splits;
 }
@@ -193,4 +211,163 @@ export function buildPeriods(daily: TrendsDay[], unit: PeriodUnit): Period[] {
     periods.set(start.getTime(), period);
   }
   return [...periods.values()];
+}
+
+// ---- Augments tab ----
+
+export const pickRate = (picks: number, games: number) => (games > 0 ? (picks / games) * 100 : 0);
+
+// Picks an augment needs before its win rate is ranked; a short range has fewer picks to go on
+export const MIN_AUGMENT_PICKS: Record<TrendsRange, number> = {
+  "7d": 4,
+  "14d": 5,
+  "30d": 6,
+  "90d": 8,
+  "180d": 10,
+  "1y": 10,
+  all: 10,
+};
+// A rise or fall of a pick rate needs this many picks in one of the two periods
+const MIN_MOVE_PICKS = 5;
+
+export type AugmentFigure = TrendsAugments["rows"][number] & {
+  rate: number;
+  previousRate: number | null;
+  change: number | null;
+};
+
+// Pick rate = picks / games of the period; the change is in points against the period before
+export function augmentFigures(data: TrendsAugments): AugmentFigure[] {
+  const { games, previousGames } = data;
+  return data.rows.map((row) => {
+    const rate = pickRate(row.picks, games);
+    const previousRate = previousGames ? pickRate(row.previousPicks, previousGames) : null;
+    return {
+      ...row,
+      rate,
+      previousRate,
+      change: previousRate == null ? null : rate - previousRate,
+    };
+  });
+}
+
+export const mostPicked = (figures: AugmentFigure[], count: number) =>
+  figures
+    .filter((f) => f.picks > 0)
+    .sort((a, b) => b.picks - a.picks || a.augmentId - b.augmentId)
+    .slice(0, count);
+
+export const bestWinRate = (figures: AugmentFigure[], range: TrendsRange, count: number) =>
+  figures
+    .filter((f) => f.picks >= MIN_AUGMENT_PICKS[range])
+    .sort((a, b) => b.wins / b.picks - a.wins / a.picks || b.picks - a.picks)
+    .slice(0, count);
+
+export function risingFading(figures: AugmentFigure[], count: number) {
+  const moved = figures.filter(
+    (f) => f.change != null && Math.max(f.picks, f.previousPicks) >= MIN_MOVE_PICKS,
+  );
+  const change = (f: AugmentFigure) => f.change ?? 0;
+  return {
+    rising: moved
+      .filter((f) => change(f) > 0)
+      .sort((a, b) => change(b) - change(a))
+      .slice(0, count),
+    fading: moved
+      .filter((f) => change(f) < 0)
+      .sort((a, b) => change(a) - change(b))
+      .slice(0, count),
+  };
+}
+
+// Augments never taken before the range began; "all" has no before
+export const newInPool = (data: TrendsAugments) =>
+  data.since == null
+    ? null
+    : data.rows.filter((r) => r.picks > 0 && r.firstPlayed >= (data.since ?? 0)).length;
+
+export const RARITY_GROUPS = ["Silver", "Gold", "Prismatic", "Other"] as const;
+export type RarityGroup = (typeof RARITY_GROUPS)[number];
+
+// Event choices and augments the data does not know are "Other"
+export function rarityGroup(rarity: string | undefined): RarityGroup {
+  if (rarity === "kSilver") return "Silver";
+  if (rarity === "kGold") return "Gold";
+  if (rarity === "kPrismatic") return "Prismatic";
+  return "Other";
+}
+
+// Picks per rarity in each period of the unit, oldest first
+export function rarityMix(
+  daily: TrendsAugments["daily"],
+  groupOf: (augmentId: number) => RarityGroup,
+  unit: PeriodUnit,
+) {
+  const periods = new Map<number, { start: Date; picks: Record<RarityGroup, number> }>();
+  for (const row of daily) {
+    const start = periodStart(row.day, unit);
+    const period = periods.get(start.getTime()) ?? {
+      start,
+      picks: { Silver: 0, Gold: 0, Prismatic: 0, Other: 0 },
+    };
+    period.picks[groupOf(row.augmentId)] += row.picks;
+    periods.set(start.getTime(), period);
+  }
+  return [...periods.values()].sort((a, b) => a.start.getTime() - b.start.getTime());
+}
+
+// ---- Multikills ----
+
+export const per100 = (count: number, games: number) => (games > 0 ? (count / games) * 100 : 0);
+
+// Change of a count per 100 games against the period before; null when there is none to compare
+export const per100Change = (
+  count: number,
+  games: number,
+  before: { count: number; games: number } | null,
+) =>
+  before && before.games > 0 ? per100(count, games) - per100(before.count, before.games) : null;
+
+// ---- Sides and summoner spells ----
+
+// Two-proportion z test at 95%: a gap smaller than chance can explain is "no clear difference"
+export function sideVerdict(team1: Split, team2: Split) {
+  if (team1.games === 0 || team2.games === 0) return null;
+  const p1 = team1.wins / team1.games;
+  const p2 = team2.wins / team2.games;
+  const pooled = (team1.wins + team2.wins) / (team1.games + team2.games);
+  const error = Math.sqrt(pooled * (1 - pooled) * (1 / team1.games + 1 / team2.games));
+  if (error === 0 || Math.abs(p1 - p2) / error < 1.96) return "No clear difference";
+  return `${p1 > p2 ? "Team 1" : "Team 2"} +${(Math.abs(p1 - p2) * 100).toFixed(1)} pp`;
+}
+
+export type SpellPair = TrendsData["summonerSpells"][number];
+
+// The most played pairs; the rest of the games are "Other". Share is of the games with both spells known.
+export function spellShares(pairs: SpellPair[], top: number) {
+  const total = pairs.reduce((sum, p) => sum + p.games, 0);
+  const previousTotal = pairs.reduce((sum, p) => sum + p.previousGames, 0);
+  const share = (games: number, of: number) => (of > 0 ? (games / of) * 100 : 0);
+  const row = (p: { games: number; wins: number; previousGames: number }) => ({
+    games: p.games,
+    wins: p.wins,
+    share: share(p.games, total),
+    change:
+      previousTotal > 0 ? share(p.games, total) - share(p.previousGames, previousTotal) : null,
+  });
+  const ranked = pairs
+    .filter((p) => p.games > 0)
+    .sort((a, b) => b.games - a.games || a.spellA - b.spellA || a.spellB - b.spellB);
+  const rest = ranked.slice(top).reduce(
+    (sum, p) => ({
+      games: sum.games + p.games,
+      wins: sum.wins + p.wins,
+      previousGames: sum.previousGames + p.previousGames,
+    }),
+    { games: 0, wins: 0, previousGames: 0 },
+  );
+  return {
+    pairs: ranked.slice(0, top).map((p) => ({ spellA: p.spellA, spellB: p.spellB, ...row(p) })),
+    other: rest.games > 0 ? row(rest) : null,
+  };
 }

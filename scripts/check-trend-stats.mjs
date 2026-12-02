@@ -9,6 +9,19 @@ import {
   winRateScale,
   kdaGrade,
   scoreGrade,
+  augmentFigures,
+  bestWinRate,
+  mostPicked,
+  newInPool,
+  pickRate,
+  per100,
+  sideVerdict,
+  spellShares,
+  streakEffects,
+  per100Change,
+  rarityGroup,
+  rarityMix,
+  risingFading,
 } from "../src/renderer/lib/trendStats.ts";
 
 const HOUR = 3_600_000;
@@ -102,5 +115,128 @@ assert.equal(winRateScale(53.4), "var(--theme-blue)");
 assert.deepEqual(scoreGrade(10), { color: "var(--theme-gold)", glow: true, label: "outstanding" });
 assert.equal(scoreGrade(2.49).color, "var(--theme-text)");
 assert.equal(kdaGrade(3.2).label, "good");
+
+// ---- Augments tab ----
+const pick = (augmentId, picks, wins, previousPicks, previousWins, firstPlayed = 0) => ({
+  augmentId,
+  picks,
+  wins,
+  previousPicks,
+  previousWins,
+  firstPlayed,
+});
+const augments = {
+  games: 50,
+  previousGames: 100,
+  since: 1000,
+  rows: [
+    pick(1, 25, 20, 10, 5),
+    pick(2, 3, 3, 20, 10),
+    pick(3, 10, 4, 0, 0, 1500),
+    pick(4, 5, 0, 5, 0, 900),
+  ],
+  daily: [
+    { day: "2026-03-09", augmentId: 1, picks: 2 },
+    { day: "2026-03-10", augmentId: 2, picks: 1 },
+    { day: "2026-03-10", augmentId: 3, picks: 4 },
+    { day: "2026-03-17", augmentId: 3, picks: 1 },
+  ],
+};
+assert.equal(pickRate(25, 50), 50);
+assert.equal(pickRate(1, 0), 0);
+const figures = augmentFigures(augments);
+// 25 picks in 50 games = 50%, against 10 in 100 = 10%: +40 points
+assert.equal(figures[0].rate, 50);
+assert.equal(figures[0].change, 40);
+assert.deepEqual(
+  mostPicked(figures, 2).map((f) => f.augmentId),
+  [1, 3],
+);
+// Three picks are too few for 30 days (needs 6); augment 4 has 0% and ranks last
+assert.deepEqual(
+  bestWinRate(figures, "30d", 8).map((f) => f.augmentId),
+  [1, 3],
+);
+assert.deepEqual(
+  bestWinRate(figures, "7d", 8).map((f) => f.augmentId),
+  [1, 3, 4],
+);
+// Augment 4: 10% against 5% is a rise; augment 2 fell from 20% to 6%
+const moves = risingFading(figures, 4);
+assert.deepEqual(
+  moves.rising.map((f) => f.augmentId),
+  [1, 3, 4],
+);
+assert.deepEqual(
+  moves.fading.map((f) => f.augmentId),
+  [2],
+);
+// Only augment 3 was first picked after the range began
+assert.equal(newInPool(augments), 1);
+// Without an earlier period there is no change and no "new"
+const everything = { ...augments, previousGames: null, since: null };
+assert.equal(augmentFigures(everything)[0].change, null);
+assert.deepEqual(risingFading(augmentFigures(everything), 4), { rising: [], fading: [] });
+assert.equal(newInPool(everything), null);
+assert.equal(rarityGroup("kGold"), "Gold");
+assert.equal(rarityGroup("kEventChoice"), "Other");
+assert.equal(rarityGroup(undefined), "Other");
+const groupOf = (id) => ["Silver", "Gold", "Prismatic", "Other"][id - 1];
+assert.deepEqual(
+  rarityMix(augments.daily, groupOf, "week").map((p) => [p.start.getDate(), p.picks]),
+  [
+    [9, { Silver: 2, Gold: 1, Prismatic: 4, Other: 0 }],
+    [16, { Silver: 0, Gold: 0, Prismatic: 1, Other: 0 }],
+  ],
+);
+
+// ---- Multikills ----
+assert.equal(per100(3, 60), 5);
+assert.equal(per100(3, 0), 0);
+assert.equal(per100Change(3, 60, { count: 1, games: 50 }), 3);
+assert.equal(per100Change(3, 60, null), null);
+assert.equal(per100Change(3, 60, { count: 0, games: 0 }), null);
+
+// ---- Streaks, sides, spells ----
+// W W W L L L W in one sitting: game 3 follows 2 wins, 4 follows 3 wins, 6 follows 2 losses, 7 follows 3 losses
+const run = [1, 1, 1, 0, 0, 0, 1].map((win, i) => game(i * 0.5, win));
+assert.deepEqual(
+  streakEffects(run).map((s) => [s.games, s.wins]),
+  [
+    [1, 1], // 3rd game after 2 wins: a win
+    [1, 0], // 4th game after 3 wins: a loss
+    [1, 0], // 6th game after 2 losses: a loss
+    [1, 1], // 7th game after 3 losses: a win
+  ],
+);
+// A break of over 2 h starts a new sitting, so a streak does not carry over
+assert.deepEqual(
+  streakEffects([game(0, 1), game(0.5, 1), game(10, 1)]).map((s) => s.games),
+  [0, 0, 0, 0],
+);
+const side = (games, wins) => ({ label: "", games, wins });
+assert.equal(sideVerdict(side(10, 6), side(10, 5)), "No clear difference");
+assert.equal(sideVerdict(side(1000, 600), side(1000, 500)), "Team 1 +10.0 pp");
+assert.equal(sideVerdict(side(1000, 500), side(1000, 600)), "Team 2 +10.0 pp");
+assert.equal(sideVerdict(side(0, 0), side(10, 5)), null);
+const spells = spellShares(
+  [
+    { spellA: 4, spellB: 32, games: 6, wins: 3, previousGames: 2 },
+    { spellA: 4, spellB: 6, games: 3, wins: 1, previousGames: 2 },
+    { spellA: 1, spellB: 4, games: 1, wins: 1, previousGames: 0 },
+  ],
+  2,
+);
+assert.deepEqual(
+  spells.pairs.map((p) => [p.spellA, p.spellB, p.share]),
+  [
+    [4, 32, 60],
+    [4, 6, 30],
+  ],
+);
+// 60% now against 50% of the 4 games before
+assert.equal(spells.pairs[0].change, 10);
+assert.deepEqual([spells.other?.games, spells.other?.wins], [1, 1]);
+assert.equal(spellShares([], 4).other, null);
 
 console.log("trend stats ok");

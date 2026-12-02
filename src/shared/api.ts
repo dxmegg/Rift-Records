@@ -1275,6 +1275,33 @@ export interface TeammateDetail {
 // One row per calendar day with at least one game, local time. The Trends page
 // re-buckets these into weeks/months itself, so this is the only time series
 // the main process has to produce.
+// Multiple kills of the owner over a stretch of games
+export type TrendsMultikills = {
+  games: number;
+  doubles: number;
+  triples: number;
+  quadras: number;
+  pentas: number;
+  pentaGames: number; // games with at least one pentakill
+  longestSpree: number;
+};
+
+// The Augments tab of Trends; the earlier period is empty for "all" (previousGames and since are null)
+export type TrendsAugments = {
+  games: number;
+  previousGames: number | null;
+  since: number | null; // ms, start of the selected range
+  rows: {
+    augmentId: number;
+    picks: number;
+    wins: number;
+    previousPicks: number;
+    previousWins: number;
+    firstPlayed: number; // ms, first pick in the whole scope
+  }[];
+  daily: { day: string; augmentId: number; picks: number }[];
+};
+
 export type TrendsRange = "7d" | "14d" | "30d" | "90d" | "180d" | "1y" | "all";
 
 export interface TrendsDay {
@@ -1317,6 +1344,7 @@ export interface TrendsData {
     vision: number;
     killParticipation: number;
     damageTaken: number;
+    ccTime: number;
   };
   // Chronological by first game played on the patch
   patches: {
@@ -1418,6 +1446,18 @@ export interface TrendsData {
     // Share of games (percent) in which the team drew first blood
     firstBlood: { win: number; loss: number };
   };
+  // The earlier period of the same length, null for "all"
+  multikills: TrendsMultikills & { previous: TrendsMultikills | null };
+  // The owner's results by team: 100 is shown as Team 1, 200 as Team 2
+  sides: { team1: { games: number; wins: number }; team2: { games: number; wins: number } };
+  // Summoner spell pairs (lower id first) in the range; previousGames is the period before, 0 for "all"
+  summonerSpells: {
+    spellA: number;
+    spellB: number;
+    games: number;
+    wins: number;
+    previousGames: number;
+  }[];
   damageByResult: {
     dealt: { win: number; loss: number };
     taken: { win: number; loss: number };
@@ -1432,6 +1472,7 @@ export interface TrendsData {
     vision: number | null;
     killParticipation: number;
     damageTaken: number;
+    ccTime: number;
   }[];
   topDuos: {
     puuid: string;
@@ -2448,6 +2489,11 @@ export interface ElectronAPI {
     timePeriod?: TrendsRange,
     patch?: string,
   ) => Promise<TrendsData>;
+  getTrendsAugments: (
+    queue?: number,
+    account?: string,
+    timePeriod?: TrendsRange,
+  ) => Promise<TrendsAugments>;
   getRecords: (queue?: number, account?: string) => Promise<RecordsData>;
   getGlobalChampionDetail: (
     championId: number | null,

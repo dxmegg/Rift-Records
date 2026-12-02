@@ -971,6 +971,13 @@ export function registerIpcHandlers() {
     },
   );
 
+  ipcMain.handle(
+    "db:trends-augments",
+    (_event, queue?: number, account?: string, timePeriod?: TrendsRange) => {
+      return db.getTrendsAugments(queue, account, timePeriod);
+    },
+  );
+
   ipcMain.handle("db:records", (_event, queue?: number, account?: string) => {
     return db.getRecords(queue, account);
   });

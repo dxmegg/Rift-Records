@@ -119,6 +119,7 @@ export {
   getChampionSkillOrders,
   getChampionRecords,
   getTrendsData,
+  getTrendsAugments,
   getRecords,
   getTeammateStats,
   getTeammateGroups,

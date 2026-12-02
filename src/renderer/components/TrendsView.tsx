@@ -67,14 +67,20 @@ const TABS = [
     about:
       "Whether an early gold lead wins you the game, and how you do against the champions and champion classes you face.",
   },
+  {
+    id: "augments",
+    title: "Augments",
+    about:
+      "The augments you take: what you pick most, which ones win, what is rising or fading against the period before, and how rare your picks are.",
+  },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
 // A month or less is read by day, three months by week, longer by month
-const unitOf = (range: TimeRange): PeriodUnit =>
+export const unitOf = (range: TimeRange): PeriodUnit =>
   range === "7d" || range === "14d" || range === "30d" ? "day" : range === "90d" ? "week" : "month";
 
-function Figure({
+export function Figure({
   label,
   value,
   note,
@@ -105,6 +111,7 @@ export function TrendsView({
   timeRange,
   setTimeRange,
   matchups,
+  augments,
 }: {
   data: TrendsData | null;
   error: string | null;
@@ -113,10 +120,13 @@ export function TrendsView({
   setTimeRange: (timeRange: TimeRange) => void;
   // The panels over all saved games, shown on their own tab
   matchups: ReactNode;
+  // Only in the modes that have augments; null hides the tab
+  augments: ReactNode | null;
 }) {
   const champions = useChampionData();
   const [storedTab, setTab] = useViewState<Tab>("trends.tab", "overview");
-  const tab = TABS.some((t) => t.id === storedTab) ? storedTab : "overview";
+  const tabs = TABS.filter((t) => t.id !== "augments" || augments != null);
+  const tab = tabs.some((t) => t.id === storedTab) ? storedTab : "overview";
   const rangeLabel = TIME_RANGES.find((r) => r.value === timeRange)?.label.toLowerCase() ?? "";
   const ready = !!data && data.daily.length > 0 && !error;
   const total = (pick: (d: TrendsDay) => number) =>
@@ -175,7 +185,7 @@ export function TrendsView({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <nav className="flex flex-wrap gap-0.5" aria-label="Trend tabs">
-          {TABS.map((t) => (
+          {tabs.map((t) => (
             <button
               type="button"
               key={t.id}
@@ -227,6 +237,7 @@ export function TrendsView({
 
   // The matchup panels do not depend on the range, so an empty period must not hide them
   if (tab === "matchups") return frame(matchups);
+  if (tab === "augments") return frame(augments);
 
   if (!ready) {
     return frame(

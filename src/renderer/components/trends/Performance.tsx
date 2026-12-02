@@ -3,7 +3,7 @@ import type { TrendsData } from "../../../shared/api";
 import { useActiveMode } from "../../hooks/useActiveMode";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import { formatNumber } from "../../lib/format";
-import { MIN_GAMES, winRateScale } from "../../lib/trendStats";
+import { MIN_GAMES, per100, per100Change, winRateScale } from "../../lib/trendStats";
 import ChampionIcon from "../ChampionIcon";
 import SummonerIcon from "../SummonerIcon";
 import { rateColor } from "../TrendRate";
@@ -33,9 +33,11 @@ function StatTile({
   months,
   pick,
   format,
+  hint,
 }: {
   label: string;
   value: string;
+  hint?: string;
   months: Month[];
   pick: (m: Month) => number;
   format: (v: number) => string;
@@ -48,7 +50,9 @@ function StatTile({
   const up = latest >= before;
   return (
     <section className="app-tile min-w-0 !p-3">
-      <div className="text-[11px] font-bold uppercase tracking-widest text-lol-text">{label}</div>
+      <div className="text-[11px] font-bold uppercase tracking-widest text-lol-text" title={hint}>
+        {label}
+      </div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
         <b className="font-display text-[20px] tabular-nums text-lol-text-bright">{value}</b>
         {before != null && (
@@ -270,6 +274,71 @@ function Damage({ data, games }: { data: TrendsData; games: number }) {
   );
 }
 
+const MULTIKILLS = [
+  ["Double", "doubles"],
+  ["Triple", "triples"],
+  ["Quadra", "quadras"],
+  ["Penta", "pentas"],
+] as const;
+
+function Multikills({ data, className }: { data: TrendsData; className?: string }) {
+  const { multikills: m } = data;
+  return (
+    <Tile
+      title="Multikills"
+      note={`per 100 games, change against the period before`}
+      className={className}
+    >
+      {m.games === 0 ? (
+        <Empty />
+      ) : (
+        <div className="flex flex-1 flex-col justify-between gap-2">
+          <div className="grid grid-cols-4 gap-2">
+            {MULTIKILLS.map(([label, key]) => {
+              const change = per100Change(
+                m[key],
+                m.games,
+                m.previous && { count: m.previous[key], games: m.previous.games },
+              );
+              return (
+                <Hover
+                  key={key}
+                  tip={`${formatNumber(m[key])} ${key} over ${formatNumber(m.games)} games`}
+                >
+                  <div className={`p-2 text-center ${ROW}`}>
+                    <div className="font-display text-[22px] font-bold tabular-nums text-lol-text-bright">
+                      {per100(m[key], m.games).toFixed(1)}
+                    </div>
+                    <div className="text-[11px] font-bold uppercase tracking-widest text-lol-text-bright">
+                      {label}
+                    </div>
+                    <div className="text-[11px] text-lol-text">{formatNumber(m[key])} total</div>
+                    {change != null && (
+                      <div className="text-[11px] text-lol-text">
+                        {change >= 0 ? "▲ +" : "▼ "}
+                        {Math.abs(change).toFixed(1)}
+                      </div>
+                    )}
+                  </div>
+                </Hover>
+              );
+            })}
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 text-[12px] text-lol-text">
+            <span>
+              Games with a pentakill{" "}
+              <b className="text-lol-text-bright">{formatNumber(m.pentaGames)}</b>
+            </span>
+            <span>
+              Longest killing spree <b className="text-lol-text-bright">{m.longestSpree}</b>
+            </span>
+          </div>
+        </div>
+      )}
+    </Tile>
+  );
+}
+
 function Objectives({ data }: { data: TrendsData }) {
   // A mode without an objective (no dragons in ARAM) shows no row for it
   const rows = (
@@ -316,11 +385,13 @@ export function Performance({
   const decimal = (v: number) => v.toFixed(1);
   const whole = (v: number) => formatNumber(Math.round(v));
   const percent = (v: number) => `${v.toFixed(1)}%`;
+  const seconds = (v: number) => `${v.toFixed(1)} s`;
   const stats: Array<{
     label: string;
     value: number;
     pick: (m: Month) => number;
     format: (v: number) => string;
+    hint?: string;
   }> = combat
     ? [
         { label: "Damage / min", value: combat.dpm, pick: (m) => m.dpm, format: whole },
@@ -340,12 +411,21 @@ export function Performance({
         },
       ]
     : [];
+  // The sixth tile is Vision where the mode has it, otherwise CC time: never a seventh, so the grid has no lone tile
   if (combat && combat.vision >= 0.05) {
     stats.push({
       label: "Vision score",
       value: combat.vision,
       pick: (m) => m.vision ?? 0,
       format: decimal,
+    });
+  } else if (combat) {
+    stats.push({
+      label: "CC time / game",
+      value: combat.ccTime,
+      pick: (m) => m.ccTime,
+      format: seconds,
+      hint: "Depends on the champions you played",
     });
   }
   const roleStats = new Map(
@@ -360,9 +440,7 @@ export function Performance({
   return (
     <div className="flex flex-col gap-3">
       {combat && months.length > 0 && (
-        <div
-          className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${stats.length > 5 ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}
-        >
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
           {stats.map((s) => (
             <StatTile
               key={s.label}
@@ -371,6 +449,7 @@ export function Performance({
               months={months}
               pick={s.pick}
               format={s.format}
+              hint={s.hint}
             />
           ))}
         </div>
@@ -384,31 +463,34 @@ export function Performance({
         <Damage data={data} games={games} />
         <Objectives data={data} />
       </div>
-      {roles.length > 0 && (
-        <Tile title="Roles" note="games with an assigned position">
-          <div className="grid grid-cols-5 gap-2">
-            {roles.map((r) => (
-              <div key={r.role} className={`p-2 text-center ${ROW}`}>
-                <div
-                  className="font-display text-[22px] font-bold tabular-nums"
-                  style={{
-                    color:
-                      r.games < MIN_GAMES
-                        ? "var(--theme-text)"
-                        : winRateScale(rate(r.wins, r.games)),
-                  }}
-                >
-                  {rate(r.wins, r.games).toFixed(0)}%
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+        <Multikills data={data} className={roles.length > 0 ? "" : "xl:col-span-3"} />
+        {roles.length > 0 && (
+          <Tile title="Roles" note="games with an assigned position" className="xl:col-span-2">
+            <div className="grid grid-cols-5 gap-2">
+              {roles.map((r) => (
+                <div key={r.role} className={`p-2 text-center ${ROW}`}>
+                  <div
+                    className="font-display text-[22px] font-bold tabular-nums"
+                    style={{
+                      color:
+                        r.games < MIN_GAMES
+                          ? "var(--theme-text)"
+                          : winRateScale(rate(r.wins, r.games)),
+                    }}
+                  >
+                    {rate(r.wins, r.games).toFixed(0)}%
+                  </div>
+                  <div className="text-[11px] font-bold uppercase tracking-widest text-lol-text-bright">
+                    {r.role}
+                  </div>
+                  <div className="text-[11px] text-lol-text">{r.games} games</div>
                 </div>
-                <div className="text-[11px] font-bold uppercase tracking-widest text-lol-text-bright">
-                  {r.role}
-                </div>
-                <div className="text-[11px] text-lol-text">{r.games} games</div>
-              </div>
-            ))}
-          </div>
-        </Tile>
-      )}
+              ))}
+            </div>
+          </Tile>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { db } from "../../db";
 import { cachedQuery } from "../cache";
-import type { TrendsData, TrendsRange } from "../../../shared/api";
+import type { TrendsData, TrendsMultikills, TrendsRange } from "../../../shared/api";
 import { TRENDS_RANGE_DAYS as RANGE_DAYS } from "../../../shared/trendsRange";
 import { ARENA_QUEUE_IDS, QUEUE_LABELS } from "../../../shared/queues";
 import { applyQueueFilter, statsSource, EXCLUDED_STATS_SQL } from "../filters";
@@ -68,7 +68,8 @@ export function getTrendsData(
              AVG(mp.vision_score) as vision,
              (SUM(ps.kills) + SUM(ps.assists)) * 100.0 /
                MAX(SUM(team_kills.kills), 1) as killParticipation,
-             AVG(ps.total_damage_taken) as damageTaken
+             AVG(ps.total_damage_taken) as damageTaken,
+             AVG(mp.time_cc_others) as ccTime
       ${fromSql}
       JOIN match_participants mp
         ON mp.game_id = g.game_id AND mp.puuid = ${ownerPuuidSql}
@@ -103,7 +104,8 @@ export function getTrendsData(
              AVG(mp.vision_score) as vision,
              (SUM(ps.kills) + SUM(ps.assists)) * 100.0 /
                MAX(SUM(team_kills.kills), 1) as killParticipation,
-             AVG(ps.total_damage_taken) as damageTaken
+             AVG(ps.total_damage_taken) as damageTaken,
+             AVG(mp.time_cc_others) as ccTime
       ${fromSql}
       JOIN match_participants mp
         ON mp.game_id = g.game_id AND mp.puuid = ${ownerPuuidSql}
@@ -125,6 +127,69 @@ export function getTrendsData(
       to: Math.round(seriesStart + (slot + 1) * slice),
       ...figures,
     }));
+
+    const multikillsIn = (whereSql: string, args: Array<string | number>) =>
+      db
+        .prepare(`
+      SELECT COUNT(*) AS games, TOTAL(mp.double_kills) AS doubles, TOTAL(mp.triple_kills) AS triples,
+             TOTAL(mp.quadra_kills) AS quadras, TOTAL(mp.penta_kills) AS pentas,
+             TOTAL(mp.penta_kills > 0) AS pentaGames, MAX(mp.largest_killing_spree) AS longestSpree
+      ${roleFromSql}
+      ${whereSql}
+    `)
+        .get(...args) as TrendsMultikills;
+    const multikills = {
+      ...multikillsIn(whereSql, params),
+      previous:
+        timeDays === null
+          ? null
+          : multikillsIn(
+              `WHERE ${baseWhere.join(" AND ")} AND g.game_creation >= ? AND g.game_creation < ?`,
+              [
+                ...baseParams,
+                Date.now() - 2 * timeDays * 86400000,
+                Date.now() - timeDays * 86400000,
+              ],
+            ),
+    };
+
+    // Teams 100 and 200 are shown as Team 1 and Team 2, as the match page names them
+    const sideRows = db
+      .prepare(`
+      SELECT mp.team_id AS teamId, COUNT(*) AS games, TOTAL(ps.win) AS wins
+      ${roleFromSql}
+      ${whereSql}
+      GROUP BY mp.team_id
+    `)
+      .all(...params) as Array<{ teamId: number; games: number; wins: number }>;
+    const sideOf = (teamId: number) => {
+      const row = sideRows.find((r) => r.teamId === teamId);
+      return { games: row?.games ?? 0, wins: row?.wins ?? 0 };
+    };
+
+    // Games without both spells recorded are left out, not counted as spell 0.
+    // The pair is ordered, so Flash + Ghost and Ghost + Flash are one pair.
+    const spellFrom = timeDays === null ? 0 : Date.now() - timeDays * 86400000;
+    const spellPreviousFrom = timeDays === null ? 0 : Date.now() - 2 * timeDays * 86400000;
+    const spellPairs = db
+      .prepare(`
+      SELECT MIN(mp.spell1, mp.spell2) AS spellA, MAX(mp.spell1, mp.spell2) AS spellB,
+             SUM(g.game_creation >= ?) AS games,
+             SUM(CASE WHEN g.game_creation >= ? THEN ps.win ELSE 0 END) AS wins,
+             SUM(g.game_creation >= ? AND g.game_creation < ?) AS previousGames
+      ${roleFromSql}
+      WHERE ${baseWhere.join(" AND ")} AND mp.spell1 > 0 AND mp.spell2 > 0 AND g.game_creation >= ?
+      GROUP BY spellA, spellB
+      HAVING games > 0 OR previousGames > 0
+    `)
+      .all(
+        spellFrom,
+        spellFrom,
+        spellPreviousFrom,
+        timeDays === null ? 0 : spellFrom,
+        ...baseParams,
+        spellPreviousFrom,
+      ) as TrendsData["summonerSpells"];
 
     const roleBreakdown = db
       .prepare(`
@@ -773,6 +838,9 @@ export function getTrendsData(
       objectiveControl,
       topDuos,
       combatSeries,
+      multikills,
+      sides: { team1: sideOf(100), team2: sideOf(200) },
+      summonerSpells: spellPairs,
       damageByResult: {
         dealt: { win: damageOf(1)?.dealt ?? 0, loss: damageOf(0)?.dealt ?? 0 },
         taken: { win: damageOf(1)?.taken ?? 0, loss: damageOf(0)?.taken ?? 0 },
@@ -784,6 +852,7 @@ export function getTrendsData(
         vision: combatEconomyRow?.vision ?? 0,
         killParticipation: combatEconomyRow?.killParticipation ?? 0,
         damageTaken: combatEconomyRow?.damageTaken ?? 0,
+        ccTime: combatEconomyRow?.ccTime ?? 0,
       },
     };
   });

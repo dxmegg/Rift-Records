@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { TIME_RANGES, TrendsView, type TimeRange } from "../components/TrendsView";
+import { Augments } from "../components/trends/Augments";
 import { TrendsInsights } from "../components/TrendsInsights";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useIpc } from "../hooks/useIpc";
@@ -7,6 +8,7 @@ import { useViewState } from "../hooks/useViewState";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 import type { TrendsData } from "../lib/types";
+import { isAugmentQueue, QUEUE_SCOPE_ARENA, QUEUE_SCOPE_MAYHEM } from "../../shared/queues";
 
 export default function Trends() {
   const [activeAccountRaw] = useActiveAccount();
@@ -19,6 +21,13 @@ export default function Trends() {
     () => window.api.getTrends(scopedQueue, account, timeRange, undefined),
     [scopedQueue, account, timeRange],
   );
+
+  // Every scope with augments: all games, Mayhem, Arena or one of their queues
+  const hasAugments =
+    scopedQueue == null ||
+    scopedQueue === QUEUE_SCOPE_MAYHEM ||
+    scopedQueue === QUEUE_SCOPE_ARENA ||
+    isAugmentQueue(scopedQueue);
 
   useEffect(() => {
     const unsub = window.api.onGamesUpdated(() => refetch());
@@ -33,6 +42,9 @@ export default function Trends() {
         onRetry={refetch}
         timeRange={timeRange}
         setTimeRange={setTimeRange}
+        augments={
+          hasAugments ? <Augments queue={scopedQueue} account={account} range={timeRange} /> : null
+        }
         matchups={<TrendsInsights queue={scopedQueue} account={account} range={timeRange} />}
       />
     </div>

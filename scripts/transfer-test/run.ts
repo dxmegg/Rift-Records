@@ -20,6 +20,7 @@ import {
   setSetting,
   recalculateAllScores,
   getTrendsData,
+  getTrendsAugments,
 } from "../../src/main/db";
 import { MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
 import { restoreSummonerFull } from "../../src/main/db/summoner";
@@ -65,6 +66,7 @@ function game(gameId: number, owner: string, other: string, ownerName = "Player0
       assists: 7,
       goldEarned: 9000 + i,
       totalDamageDealtToChampions: 20000 + i * 100,
+      timeCCingOthers: i === 0 ? gameId % 4 : 5,
       enemyMissingPings: i,
       spell1Casts: 40 + i,
       challenges: { kda: 2.5 + i, snowballsHit: i },
@@ -547,9 +549,92 @@ assert.equal(trends.combatSeries.length, 1);
 assert.deepEqual(getTrendsData(undefined, ALICE, "7d").combatSeries, []);
 assert.equal(trends.recentSessions[0].results.length, trends.recentSessions[0].games);
 assert.ok(trends.damageByResult.dealt.win >= 0);
+// CC time is the owner's average per game; games without CC count as zero, not as missing
+assert.equal(
+  trends.combatEconomy?.ccTime,
+  db
+    .prepare("SELECT AVG(time_cc_others) FROM match_participants WHERE puuid = ?")
+    .pluck()
+    .get(ALICE),
+);
+assert.equal(getTrendsData(undefined, ALICE, "7d").combatEconomy?.ccTime, 0);
 
 // The date range applies to it too: these games are older than a week
 assert.deepEqual(getTrendsData(undefined, ALICE, "7d").streaks.last20Games, []);
+
+// ---- Augments tab: the owner's own augments of Mayhem games, in the range and the one before ----
+await openDb("trends-augments");
+seed();
+const DAY = 86_400_000;
+const mayhemGame = (gameId: number, daysAgo: number, augments: number[]) => {
+  const g = game(gameId, ALICE, "x");
+  g.queueId = MAYHEM_QUEUE_IDS[0];
+  g.gameCreation = Date.now() - daysAgo * DAY;
+  // Two doubles in every game, a pentakill and a spree of 5 only in the first
+  Object.assign(g.participants[0], {
+    doubleKills: 2,
+    pentaKills: gameId === 3001 ? 1 : 0,
+    largestKillingSpree: gameId === 3001 ? 5 : 3,
+    // Flash + Ghost in one order, then the other; the last game has no spells recorded
+    ...(gameId === 3003
+      ? {}
+      : { summoner1Id: gameId === 3001 ? 4 : 6, summoner2Id: gameId === 3001 ? 6 : 4 }),
+  });
+  augments.forEach((id, i) => {
+    (g.participants[0] as Record<string, unknown>)[`playerAugment${i + 1}`] = id;
+  });
+  return g;
+};
+// Augment 11 is taken twice this week and once the week before; 12 only this week; 13 only before
+for (const [id, daysAgo, augments] of [
+  [3001, 1, [11, 12]],
+  [3002, 3, [11]],
+  [3003, 9, [11, 13]],
+] as const) {
+  assert.ok(insertGameFull(mayhemGame(id, daysAgo, [...augments]), ALICE, "lcu"));
+}
+const week = getTrendsAugments(undefined, ALICE, "7d");
+assert.equal(week.games, 2);
+assert.equal(week.previousGames, 1);
+const picksOf = (id: number) => week.rows.find((r) => r.augmentId === id);
+assert.deepEqual([picksOf(11)?.picks, picksOf(11)?.previousPicks], [2, 1]);
+assert.deepEqual([picksOf(12)?.picks, picksOf(12)?.previousPicks], [1, 0]);
+assert.deepEqual([picksOf(13)?.picks, picksOf(13)?.previousPicks], [0, 1]);
+// Only the picks of the range reach the per-day rows
+assert.equal(
+  week.daily.reduce((sum, d) => sum + d.picks, 0),
+  3,
+);
+// Multikills of the same two stretches: two games this week, one the week before
+const { multikills } = getTrendsData(MAYHEM_QUEUE_IDS[0], ALICE, "7d");
+assert.deepEqual(
+  [multikills.games, multikills.doubles, multikills.pentas, multikills.pentaGames],
+  [2, 4, 1, 1],
+);
+assert.equal(multikills.longestSpree, 5);
+assert.deepEqual(
+  [multikills.previous?.games, multikills.previous?.doubles, multikills.previous?.pentaGames],
+  [1, 2, 0],
+);
+assert.equal(getTrendsData(MAYHEM_QUEUE_IDS[0], ALICE, "all").multikills.previous, null);
+// Team 1 is side 100; the owner sits on it in every fixture game. Spell pairs are one pair in any order,
+// and a game without spells is left out
+const mayhemWeek = getTrendsData(MAYHEM_QUEUE_IDS[0], ALICE, "7d");
+assert.deepEqual(mayhemWeek.sides, {
+  team1: { games: 2, wins: 2 },
+  team2: { games: 0, wins: 0 },
+});
+assert.deepEqual(mayhemWeek.summonerSpells, [
+  { spellA: 4, spellB: 6, games: 2, wins: 2, previousGames: 0 },
+]);
+const everything = getTrendsAugments(undefined, ALICE, "all");
+assert.equal(everything.previousGames, null);
+assert.equal(
+  everything.rows.reduce((sum, r) => sum + r.picks, 0),
+  db.prepare("SELECT COUNT(*) FROM match_participant_augments").pluck().get(),
+);
+// ARAM games have no augments and never count as games of the tab
+assert.equal(getTrendsAugments(450, ALICE, "all").games, 0);
 
 closeDatabase();
 console.log("transfer checks passed");
