@@ -151,8 +151,8 @@ export function Ring({
     <div className="flex min-w-0 flex-col items-center gap-2 text-center">
       <svg viewBox="0 0 42 42" className={`${size} max-w-full`} aria-hidden="true">
         <circle cx="21" cy="21" r="17" fill="none" stroke="var(--theme-border)" strokeWidth="5" />
-        {/* No games: an empty track, not a dot from the round line cap */}
-        {games !== 0 && (
+        {/* No games or 0%: an empty track, not a dot from the round line cap */}
+        {games !== 0 && value > 0 && (
           <circle
             cx="21"
             cy="21"
@@ -179,7 +179,9 @@ export function Ring({
       </svg>
       <div className="text-[15px] font-bold text-lol-text-bright">{label}</div>
       {games != null && (
-        <div className="text-[13px] text-lol-text">{formatNumber(games)} games</div>
+        <div className="text-[13px] text-lol-text">
+          {formatNumber(games)} {games === 1 ? "game" : "games"}
+        </div>
       )}
     </div>
   );

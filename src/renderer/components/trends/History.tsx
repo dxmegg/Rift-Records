@@ -11,6 +11,13 @@ import { rateColor, RateTrack } from "../TrendRate";
 import { Figure } from "../TrendsView";
 import { Delta, Empty, Hover, kdaOf, rate, Ring, ROW, Tile, WinLoss } from "./shared";
 
+// "Oct 3", with the year only when it is not this one
+const shortDay = (time: number) =>
+  new Date(time).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: new Date(time).getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+  });
 const dayOf = (time: number) =>
   new Date(time).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 const clockOf = (time: number) =>
@@ -24,40 +31,43 @@ function Summary({ data }: { data: TrendsData }) {
   const streak = data.streaks.currentStreak;
   const bestRate = best ? rate(best.wins, best.games) : 0;
   return (
-    <div className="app-tile flex flex-wrap items-center gap-x-6 gap-y-2 !px-3 !py-2">
-      <Figure label="sessions" value={formatNumber(count)} />
-      <Figure label="games per session" value={gamesPerSitting.toFixed(1)} />
-      <Figure
-        label="best session"
-        value={best ? `${bestRate.toFixed(0)}%` : "—"}
-        note={
-          best
-            ? `${best.wins}W–${best.games - best.wins}L · ${dayOf(best.start)}`
-            : `needs ${MIN_GAMES}+ games`
-        }
-        style={best ? { color: winRateScale(bestRate) } : undefined}
-      />
-      <Figure
-        label="longest session"
-        value={longest ? `${longest.games} games` : "—"}
-        note={
-          longest
-            ? `${formatPlaytime(Math.round((longest.end - longest.start) / 1000))} · ${dayOf(longest.start)}`
-            : undefined
-        }
-      />
-      <Figure
-        label="current streak"
-        value={streak.type ? `${streak.count} ${streak.type === "W" ? "wins" : "losses"}` : "—"}
-        className={
-          streak.type === "W"
-            ? "text-lol-win"
-            : streak.type === "L"
-              ? "text-lol-loss"
-              : "text-lol-text-bright"
-        }
-        note={`best ${data.streaks.maxWinStreak}W · worst ${data.streaks.maxLossStreak}L`}
-      />
+    // An even grid, so a narrower window drops to fewer columns instead of ragged rows
+    <div className="app-tile @container !px-3 !py-3">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-3 @2xl:grid-cols-3 @5xl:grid-cols-5">
+        <Figure label="sessions" value={formatNumber(count)} />
+        <Figure label="games per session" value={gamesPerSitting.toFixed(1)} />
+        <Figure
+          label="best session"
+          value={best ? `${bestRate.toFixed(0)}%` : "—"}
+          note={
+            best
+              ? `${best.wins}W–${best.games - best.wins}L · ${shortDay(best.start)}`
+              : `needs ${MIN_GAMES}+ games`
+          }
+          style={best ? { color: winRateScale(bestRate) } : undefined}
+        />
+        <Figure
+          label="longest session"
+          value={longest ? `${longest.games} games` : "—"}
+          note={
+            longest
+              ? `${formatPlaytime(Math.round((longest.end - longest.start) / 1000))} · ${shortDay(longest.start)}`
+              : undefined
+          }
+        />
+        <Figure
+          label="current streak"
+          value={streak.type ? `${streak.count} ${streak.type === "W" ? "wins" : "losses"}` : "—"}
+          className={
+            streak.type === "W"
+              ? "text-lol-win"
+              : streak.type === "L"
+                ? "text-lol-loss"
+                : "text-lol-text-bright"
+          }
+          note={`best ${data.streaks.maxWinStreak}W · worst ${data.streaks.maxLossStreak}L`}
+        />
+      </div>
     </div>
   );
 }
@@ -67,8 +77,7 @@ function Sessions({ sessions }: { sessions: TrendsData["recentSessions"] }) {
   return (
     <Tile
       title="Recent sessions"
-      info="Your last 10 sessions in this range, newest first. A break of 2 hours starts a new session. Each square is one game, oldest on the left; hover it for the champion."
-      className="xl:col-span-2"
+      info="Your last 10 sessions in this range, newest first. A break of 2 hours starts a new session. Each icon is one game, oldest on the left, framed green for a win and red for a loss."
     >
       {sessions.length === 0 ? (
         <Empty />
@@ -123,9 +132,15 @@ function Sessions({ sessions }: { sessions: TrendsData["recentSessions"] }) {
                         </div>
                       }
                     >
-                      <i
-                        className={`h-5 w-5 rounded hover:brightness-125 ${game.win ? "bg-lol-win" : "bg-lol-loss"}`}
-                      />
+                      <span
+                        className={`block rounded-md border-2 hover:brightness-125 ${game.win ? "border-lol-win" : "border-lol-loss"}`}
+                      >
+                        <ChampionIcon
+                          championId={game.championId}
+                          size={28}
+                          className="rounded-[4px]"
+                        />
+                      </span>
                     </Hover>
                   ))}
                 </div>
@@ -195,34 +210,30 @@ function Queues({ breakdown }: { breakdown: TrendsData["queueBreakdown"] }) {
       {rows.length === 0 ? (
         <Empty />
       ) : (
-        // Beside the sessions the list scrolls instead of stretching the row (mode All has many queues)
-        <div className="relative flex-1">
-          <div
-            className={`scroll-themed flex h-full flex-col gap-4 overflow-y-auto pr-1 xl:absolute xl:inset-0 ${rows.length > 3 ? "" : "justify-around"}`}
-          >
-            {rows.map(([label, q]) => {
-              const kda = kdaOf(q.k, q.d, q.a);
-              const share = rate(q.games, total);
-              return (
-                <div key={label} className="flex items-center gap-4">
-                  <div className={`${rows.length === 1 ? "w-44" : "w-32"} shrink-0`}>
-                    <Ring
-                      label={label}
-                      games={q.games}
-                      value={rate(q.wins, q.games)}
-                      size={rows.length === 1 ? "w-44" : "w-32"}
-                    />
-                  </div>
-                  <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-3">
-                    {stat("of games", share > 0 && share < 1 ? "<1%" : `${share.toFixed(0)}%`)}
-                    {stat("KDA", kda.toFixed(2), kdaGrade(kda).color)}
-                    {stat("avg game", formatDuration(Math.round(q.duration / q.games)))}
-                    {stat("gold/min", formatNumber(Math.round(q.gold / Math.max(q.duration, 1))))}
-                  </div>
+        // As many queues to a line as fit, sharing the width and each centred in its share
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(340px,1fr))] gap-x-6 gap-y-5">
+          {rows.map(([label, q]) => {
+            const kda = kdaOf(q.k, q.d, q.a);
+            const share = rate(q.games, total);
+            return (
+              <div key={label} className="flex items-center gap-4 justify-self-center">
+                <div className={`${rows.length === 1 ? "w-44" : "w-32"} shrink-0`}>
+                  <Ring
+                    label={label}
+                    games={q.games}
+                    value={rate(q.wins, q.games)}
+                    size={rows.length === 1 ? "w-44" : "w-32"}
+                  />
                 </div>
-              );
-            })}
-          </div>
+                <div className="grid min-w-0 grid-cols-2 gap-x-8 gap-y-3">
+                  {stat("of games", share > 0 && share < 1 ? "<1%" : `${share.toFixed(0)}%`)}
+                  {stat("KDA", kda.toFixed(2), kdaGrade(kda).color)}
+                  {stat("avg game", formatDuration(Math.round(q.duration / q.games)))}
+                  {stat("gold/min", formatNumber(Math.round(q.gold / Math.max(q.duration, 1))))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </Tile>
@@ -265,7 +276,6 @@ function Patches({ patches, rangeLabel }: { patches: TrendsData["patches"]; rang
       title="Win rate by patch"
       note={rangeLabel}
       info={`Each column is one patch, oldest on the left. Patches with fewer than ${MIN_GAMES} games are grey: too few to judge, and left out of best and worst.`}
-      className="xl:col-span-3"
     >
       {patches.length === 0 ? (
         <Empty />
@@ -383,11 +393,9 @@ export function History({ data, rangeLabel }: { data: TrendsData; rangeLabel: st
   return (
     <div className="flex flex-col gap-3">
       <Summary data={data} />
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-        <Sessions sessions={data.recentSessions} />
-        <Queues breakdown={data.queueBreakdown} />
-        <Patches patches={data.patches} rangeLabel={rangeLabel} />
-      </div>
+      <Sessions sessions={data.recentSessions} />
+      <Queues breakdown={data.queueBreakdown} />
+      <Patches patches={data.patches} rangeLabel={rangeLabel} />
     </div>
   );
 }
