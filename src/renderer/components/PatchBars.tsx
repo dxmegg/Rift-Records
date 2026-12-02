@@ -1,23 +1,27 @@
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { formatPatch } from "../lib/format";
 import type { TrendsData } from "../lib/types";
+import { rateColor } from "./TrendRate";
 import { HoverTooltip, useContainerWidth } from "./TimeSeriesChart";
 
-function patchBarColor(rate: number): string {
-  if (rate >= 60) return "var(--color-lol-win)";
-  if (rate >= 50) return "#38bdf8";
-  return "var(--color-lol-loss)";
-}
-
-export function PatchBars({ patches }: { patches: TrendsData["patches"] }) {
+export function PatchBars({
+  patches,
+  plotHeight = 110,
+}: {
+  patches: TrendsData["patches"];
+  plotHeight?: number;
+}) {
   const { ref, width } = useContainerWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   // The 16px of side padding comes out of the pitch, or the chart scrolls with nothing to scroll to
   const barPitch = Math.max(56, patches.length > 0 ? (width - 16) / patches.length : 56);
   const chartWidth = Math.max(width, patches.length * barPitch + 16);
   const top = 18;
-  const plotHeight = 110;
   const height = top + plotHeight + 34;
+  // The newest patch is the one worth seeing first
+  useEffect(() => {
+    if (ref.current) ref.current.scrollLeft = ref.current.scrollWidth;
+  }, [ref, width, chartWidth, patches.length]);
   const y = (rate: number) => top + plotHeight - (rate / 100) * plotHeight;
   const barX = (i: number) => i * barPitch + barPitch / 2 + 8;
 
@@ -47,7 +51,7 @@ export function PatchBars({ patches }: { patches: TrendsData["patches"] }) {
               x2={chartWidth}
               y1={y(50)}
               y2={y(50)}
-              stroke="rgba(255,255,255,0.06)"
+              stroke="var(--theme-border)"
               strokeDasharray="4 4"
             />
             {patches.map((p, i) => {
@@ -62,7 +66,7 @@ export function PatchBars({ patches }: { patches: TrendsData["patches"] }) {
                     width={30}
                     height={barHeight}
                     rx={3}
-                    fill={patchBarColor(rate)}
+                    fill={rateColor(rate, p.games)}
                     fillOpacity={hover === i ? 1 : 0.8}
                   />
                   <text
@@ -88,7 +92,7 @@ export function PatchBars({ patches }: { patches: TrendsData["patches"] }) {
                     y={top + plotHeight + 27}
                     textAnchor="middle"
                     fontSize={9}
-                    fill="#8a8f95"
+                    fill="var(--theme-text)"
                   >
                     {p.games} games
                   </text>

@@ -493,13 +493,16 @@ export function getChampionMatchupList(
   queue?: number,
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
+  // Only games from this many days back; replaces the period
+  days?: number,
 ): ChampionMatchupRow[] {
   return cachedQuery(
     "getChampionMatchupList",
-    [championId, patch, queue, account, timePeriod],
+    [championId, patch, queue, account, timePeriod, days],
     30_000,
     () => {
-      const participant = participantFilter(patch, undefined, "owner", timePeriod);
+      const since = days ? Date.now() - days * 86400000 : undefined;
+      const participant = participantFilter(patch, undefined, "owner", timePeriod, since);
       const owner = ownerFilter("owner", account);
       const where = [owner, participant.sql];
       if (championId !== null) where.push("owner.champion_id = ?");

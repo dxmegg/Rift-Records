@@ -195,6 +195,8 @@ export function participantFilter(
   queue?: number,
   alias = "mp",
   timePeriod?: "24h" | "7d" | "30d" | "full",
+  // A start in ms that replaces the period
+  since?: number,
 ) {
   const where = [`${alias}.is_remake = 0`];
   const params: any[] = [];
@@ -205,7 +207,7 @@ export function participantFilter(
   applyQueueFilter(where, params, queue, alias);
   // game_creation lives on games, so the period goes inside the EXISTS; its ? follows the
   // patch and queue params because this clause is appended after them
-  const start = periodStart(timePeriod);
+  const start = since ?? periodStart(timePeriod);
   where.push(
     `EXISTS (SELECT 1 FROM games g WHERE g.game_id = ${alias}.game_id AND ${localGamesFilter("g")} AND g.queue_id NOT IN (${EXCLUDED_STATS_SQL})${start != null ? " AND g.game_creation >= ?" : ""})`,
   );

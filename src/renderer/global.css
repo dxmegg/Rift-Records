@@ -48,8 +48,8 @@
   --color-lol-border: #242c3d;
   --color-lol-gold: #c89b3c;
   --color-lol-gold-light: #f0e6d2;
-  --color-lol-win: #3ecf8e;
-  --color-lol-loss: #e5636e;
+  --color-lol-win: #2f9e6a;
+  --color-lol-loss: #cc4a55;
   --color-lol-text: #94a0b8;
   --color-lol-text-bright: #e8ecf4;
   --color-lol-crimson: var(--theme-crimson, #a50f15);
@@ -86,8 +86,8 @@
   --theme-border: #35222c;
   --theme-gold: #e6bc63;
   --theme-gold-light: #f5e0a8;
-  --theme-win: #38d6a2;
-  --theme-loss: #ff6a4d;
+  --theme-win: #2f9e6a;
+  --theme-loss: #cc4a55;
   --theme-text: #a5939b;
   --theme-text-bright: #f4ebee;
   --theme-bg-deep: #08050a;
@@ -106,10 +106,17 @@
   --theme-crimson-glow: rgba(210, 43, 71, 0.48);
   --theme-border-hover: #4a2e3d;
   --theme-flint: #75646c;
-  --theme-victory: #38d6a2;
-  --theme-defeat: #ff6a4d;
+  --theme-victory: #2f9e6a;
+  --theme-defeat: #cc4a55;
   --theme-assist: #4db8ff;
   --theme-violet: #a98bff;
+  --theme-orange: #e08a3c;
+  --theme-yellow: #d9b53c;
+  --theme-sky: #74c7ff;
+  --theme-blue: #5f86e8;
+  --theme-teal: #3fb6ae;
+  --theme-orange-dark: #c0661f;
+  --theme-brown: #a98262;
   --theme-font-display: "Chakra Petch", "Rajdhani", "Segoe UI", system-ui, sans-serif;
   --theme-font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
 }

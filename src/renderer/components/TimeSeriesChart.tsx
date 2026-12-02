@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { MIN_GAMES, winRateScale } from "../lib/trendStats";
 
 export function useContainerWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
@@ -19,7 +20,9 @@ export function HoverTooltip({
   label,
   detail,
   value,
+  top = 4,
 }: {
+  top?: number;
   x: number;
   width: number;
   label: string;
@@ -28,14 +31,17 @@ export function HoverTooltip({
 }) {
   return (
     <div
-      className="absolute top-1 z-50 pointer-events-none rounded border border-lol-border bg-[var(--theme-card)] p-2 text-xs shadow-xl whitespace-nowrap"
+      className="pointer-events-none absolute z-50 min-w-[130px] whitespace-nowrap rounded-xl border border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] px-3 py-2 text-center text-xs shadow-[0_12px_28px_-10px_rgba(0,0,0,0.9)]"
       style={{
+        top,
         left: Math.min(Math.max(x, 70), Math.max(width - 70, 70)),
         transform: "translateX(-50%)",
       }}
     >
-      <div className="font-medium text-lol-text-bright">{label}</div>
-      {value != null && <div className="text-lol-text">Value: {value}</div>}
+      <div className="text-[10px] font-bold uppercase tracking-widest text-lol-gold">{label}</div>
+      {value != null && (
+        <div className="font-display text-[18px] font-bold text-lol-text-bright">{value}</div>
+      )}
       <div className="text-lol-text">{detail}</div>
     </div>
   );
@@ -47,17 +53,22 @@ export interface SeriesPoint {
   long?: string;
   games: number;
   value: number | null;
-  detail: string;
+  detail: ReactNode;
+  // Too few games to mean much: drawn grey
+  faded?: boolean;
+  // Colour of this point's dot, when it differs from the line
+  color?: string;
 }
 
-export const MIN_PLOTTED_GAMES = 3;
-
 export function clockPoint(label: string, long: string, games: number, wins: number): SeriesPoint {
+  const value = games > 0 ? (wins / games) * 100 : null;
   return {
     label,
     long,
     games,
-    value: games >= MIN_PLOTTED_GAMES ? (wins / games) * 100 : null,
+    value,
+    faded: games < MIN_GAMES,
+    color: value == null ? undefined : winRateScale(value),
     detail: games > 0 ? `${games} games · ${wins}W–${games - wins}L` : "No games",
   };
 }
@@ -71,6 +82,8 @@ export function TimeSeriesChart({
   refLabel,
   format,
   height = 190,
+  lines,
+  area,
 }: {
   points: SeriesPoint[];
   yMin: number;
@@ -80,34 +93,38 @@ export function TimeSeriesChart({
   refLabel?: string;
   format: (v: number) => string;
   height?: number;
+  // Several values per point (kills, deaths, assists) instead of the single `value`
+  lines?: { label: string; color: string; values: (number | null)[] }[];
+  // A filled line with no dots until hovered, instead of dots and bars behind it
+  area?: boolean;
 }) {
+  const fill = useId();
   const { ref, width } = useContainerWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
 
-  const M = { top: 8, right: 8, bottom: 20, left: 38 };
+  const M = { top: 18, right: 26, bottom: 20, left: 38 };
   const iw = Math.max(width - M.left - M.right, 0);
   const ih = height - M.top - M.bottom;
   const n = points.length;
   const step = n > 0 ? iw / n : 0;
   const x = (i: number) => M.left + step * (i + 0.5);
-  const y = (v: number) => M.top + ih - ((v - yMin) / (yMax - yMin)) * ih;
-  const maxGames = Math.max(...points.map((p) => p.games), 1);
-  const barWidth = Math.max(Math.min(step * 0.6, 28), 2);
+  // A thin sample can fall outside a narrowed scale: it stays on the edge
+  const y = (v: number) =>
+    M.top + ih - ((Math.min(yMax, Math.max(yMin, v)) - yMin) / (yMax - yMin)) * ih;
   const labelEvery = Math.max(1, Math.ceil(n / 8));
 
-  // Null values (empty buckets) break the line into segments instead of
-  // interpolating across periods that were never played.
-  const segments: [number, number][][] = [];
-  let current: [number, number][] = [];
-  points.forEach((p, i) => {
-    if (p.value == null) {
-      if (current.length > 0) segments.push(current);
-      current = [];
-    } else {
-      current.push([x(i), y(p.value)]);
-    }
-  });
-  if (current.length > 0) segments.push(current);
+  const series = lines ?? [
+    {
+      label: "",
+      color: area ? "var(--theme-crimson-bright)" : "var(--theme-accent)",
+      values: points.map((p) => p.value),
+    },
+  ];
+  // A bucket without a value is skipped, not a break in the line
+  const plotted = (values: (number | null)[]) =>
+    values.flatMap((v, i) => (v == null ? [] : [{ i, v }]));
+  // Dots on top of each other say nothing
+  const dots = n <= 60;
 
   const handleMove = (e: MouseEvent<SVGSVGElement>) => {
     if (step === 0) return;
@@ -134,9 +151,16 @@ export function TimeSeriesChart({
                 x2={width - M.right}
                 y1={y(t)}
                 y2={y(t)}
-                stroke="rgba(255,255,255,0.06)"
+                stroke="var(--theme-border)"
+                strokeOpacity={0.6}
               />
-              <text x={M.left - 6} y={y(t) + 3} textAnchor="end" fontSize={10} fill="#8a8f95">
+              <text
+                x={M.left - 6}
+                y={y(t) + 3}
+                textAnchor="end"
+                fontSize={10}
+                fill="var(--theme-text)"
+              >
                 {format(t)}
               </text>
             </g>
@@ -148,7 +172,7 @@ export function TimeSeriesChart({
                 x2={width - M.right}
                 y1={y(refValue)}
                 y2={y(refValue)}
-                stroke="#64748b"
+                stroke="var(--theme-text)"
                 strokeDasharray="4 4"
               />
               {refLabel && (
@@ -157,7 +181,7 @@ export function TimeSeriesChart({
                   y={y(refValue) - 4}
                   textAnchor="end"
                   fontSize={9}
-                  fill="#94a3b8"
+                  fill="var(--theme-text)"
                 >
                   {refLabel}
                 </text>
@@ -165,50 +189,62 @@ export function TimeSeriesChart({
             </>
           )}
           {hover != null && (
-            <rect
-              x={x(hover) - step / 2}
-              y={M.top}
-              width={step}
-              height={ih}
-              fill="rgba(255,255,255,0.03)"
+            <line
+              x1={x(hover)}
+              x2={x(hover)}
+              y1={M.top}
+              y2={M.top + ih}
+              stroke="var(--theme-text-bright)"
+              strokeOpacity={0.35}
+              strokeDasharray="3 3"
             />
           )}
-          {points.map((p, i) =>
-            p.games > 0 ? (
-              <rect
-                key={i}
-                x={x(i) - barWidth / 2}
-                y={M.top + ih - (p.games / maxGames) * ih * 0.45}
-                width={barWidth}
-                height={(p.games / maxGames) * ih * 0.45}
-                rx={2}
-                fill={hover === i ? "rgba(165,15,21,0.55)" : "rgba(165,15,21,0.35)"}
+          {area && !lines && (
+            <>
+              <defs>
+                <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="var(--theme-crimson)" stopOpacity="0.8" />
+                  <stop offset="1" stopColor="var(--theme-crimson)" stopOpacity="0.03" />
+                </linearGradient>
+              </defs>
+              {plotted(series[0].values).length > 1 && (
+                <polygon
+                  points={[
+                    `${x(plotted(series[0].values)[0].i)},${M.top + ih}`,
+                    ...plotted(series[0].values).map(({ i, v }) => `${x(i)},${y(v)}`),
+                    `${x(plotted(series[0].values).slice(-1)[0].i)},${M.top + ih}`,
+                  ].join(" ")}
+                  fill={`url(#${fill})`}
+                />
+              )}
+            </>
+          )}
+          {series.map((line) => (
+            <g key={line.label}>
+              <polyline
+                points={plotted(line.values)
+                  .map(({ i, v }) => `${x(i)},${y(v)}`)
+                  .join(" ")}
+                fill="none"
+                stroke={line.color}
+                strokeWidth={area ? 2.5 : 2}
+                strokeLinejoin="round"
               />
-            ) : null,
-          )}
-          {segments.map((seg, i) => (
-            <polyline
-              key={i}
-              points={seg.map(([px, py]) => `${px},${py}`).join(" ")}
-              fill="none"
-              stroke="var(--theme-accent)"
-              strokeWidth={2}
-              strokeLinejoin="round"
-            />
+              {plotted(line.values).map(({ i, v }) =>
+                dots || hover === i ? (
+                  <circle
+                    key={i}
+                    cx={x(i)}
+                    cy={y(v)}
+                    r={hover === i ? 5 : 3}
+                    fill={points[i].faded ? "var(--theme-text)" : (points[i].color ?? line.color)}
+                    stroke="var(--theme-card)"
+                    strokeWidth={1.5}
+                  />
+                ) : null,
+              )}
+            </g>
           ))}
-          {points.map((p, i) =>
-            p.value != null ? (
-              <circle
-                key={i}
-                cx={x(i)}
-                cy={y(p.value)}
-                r={hover === i ? 4 : 2.5}
-                fill="var(--theme-accent-bright)"
-                stroke="var(--color-lol-card)"
-                strokeWidth={1.5}
-              />
-            ) : null,
-          )}
           {points.map((p, i) =>
             i % labelEvery === 0 ? (
               <text
@@ -217,7 +253,7 @@ export function TimeSeriesChart({
                 y={height - 5}
                 textAnchor="middle"
                 fontSize={10}
-                fill="#8a8f95"
+                fill="var(--theme-text)"
               >
                 {p.label}
               </text>
@@ -231,7 +267,7 @@ export function TimeSeriesChart({
           width={width}
           label={hovered.long ?? hovered.label}
           detail={hovered.detail}
-          value={hovered.value != null ? format(hovered.value) : null}
+          value={!lines && hovered.value != null ? format(hovered.value) : null}
         />
       )}
     </div>

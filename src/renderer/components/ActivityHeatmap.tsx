@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { TrendsDay } from "../lib/types";
+import { HoverTooltip } from "./TimeSeriesChart";
 
 interface ActivityHeatmapProps {
   days: Array<{ day: string; games: number }>;
@@ -355,6 +356,13 @@ export function ActivityHeatmap({ daily }: { daily: TrendsDay[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(0);
   const byDay = useMemo(() => new Map(daily.map((d) => [d.day, d])), [daily]);
+  const [hover, setHover] = useState<{
+    x: number;
+    y: number;
+    day: string;
+    games: number;
+    wins: number;
+  } | null>(null);
   const heatmapWeeks = 53;
 
   useEffect(() => {
@@ -404,8 +412,8 @@ export function ActivityHeatmap({ daily }: { daily: TrendsDay[] }) {
       next.setDate(next.getDate() + 7);
       if (!(w === 0 && next.getMonth() !== colDate.getMonth())) {
         monthLabels.push(
-          <text key={w} x={left + w * pitch} y={9} fontSize={9} fill="#8a8f95">
-            {colDate.toLocaleDateString(undefined, { month: "short" })}
+          <text key={w} x={left + w * pitch} y={9} fontSize={9} fill="var(--theme-text)">
+            {colDate.toLocaleDateString("en-US", { month: "short" })}
           </text>,
         );
       }
@@ -420,7 +428,6 @@ export function ActivityHeatmap({ daily }: { daily: TrendsDay[] }) {
       const level = games === 0 ? 0 : Math.min(Math.ceil((games / maxGames) * 4), 4);
       const date = dayKey(d);
       const wins = row?.wins ?? 0;
-      const label = `Date: ${date} | ${games} game${games === 1 ? "" : "s"} (${wins}W - ${games - wins}L)`;
       cells.push(
         <rect
           key={dayKey(d)}
@@ -430,15 +437,23 @@ export function ActivityHeatmap({ daily }: { daily: TrendsDay[] }) {
           height={cellSize}
           rx={2}
           fill={HEATMAP_COLORS[level]}
-        >
-          <title>{label}</title>
-        </rect>,
+          stroke={hover?.day === date ? "var(--theme-text-bright)" : undefined}
+          onMouseEnter={(event) => {
+            const box = containerRef.current?.getBoundingClientRect();
+            const cell = event.currentTarget.getBoundingClientRect();
+            if (box) {
+              const x = cell.x - box.x + cell.width / 2;
+              setHover({ x, y: cell.y - box.y, day: date, games, wins });
+            }
+          }}
+          onMouseLeave={() => setHover(null)}
+        />,
       );
     }
   }
 
   return (
-    <div ref={containerRef} className="w-full overflow-x-auto">
+    <div ref={containerRef} className="relative w-full">
       <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} className="block">
         {monthLabels}
         {(["Mon", "Wed", "Fri"] as const).map((label, i) => (
@@ -448,7 +463,7 @@ export function ActivityHeatmap({ daily }: { daily: TrendsDay[] }) {
             y={top + (i * 2 + 1) * pitch + 9}
             textAnchor="end"
             fontSize={9}
-            fill="#8a8f95"
+            fill="var(--theme-text)"
           >
             {label}
           </text>
@@ -462,6 +477,20 @@ export function ActivityHeatmap({ daily }: { daily: TrendsDay[] }) {
         ))}
         <span className="ml-1">More</span>
       </div>
+      {hover && (
+        <HoverTooltip
+          x={hover.x}
+          top={hover.y + cellSize + 6}
+          width={containerWidth}
+          label={new Date(`${hover.day}T00:00:00`).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          })}
+          value={`${hover.games} game${hover.games === 1 ? "" : "s"}`}
+          detail={hover.games ? `${hover.wins}W–${hover.games - hover.wins}L` : "Not played"}
+        />
+      )}
     </div>
   );
 }

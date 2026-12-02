@@ -7,14 +7,23 @@ import { applyQueueFilter, statsSource, EXCLUDED_STATS_SQL } from "./filters";
 const MINUTES = [5, 10, 15];
 
 // Win rate by gold lead and CS pace out of the timelines, and the economy of every queue
-export function getMatchInsights(queue?: number, account?: string): MatchInsights {
-  return cachedQuery("getMatchInsights", [queue, account], 60_000, () => {
+export function getMatchInsights(
+  queue?: number,
+  account?: string,
+  // Only games from this many days back
+  days?: number,
+): MatchInsights {
+  return cachedQuery("getMatchInsights", [queue, account, days], 60_000, () => {
     const source = statsSource(account);
     const owner = account ? `${source.alias}.puuid` : "g.puuid";
     const where = ["g.is_remake = 0", source.accountFilter];
     const params: any[] = account && account !== "all" ? [account] : [];
     applyQueueFilter(where, params, queue);
     where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
+    if (days) {
+      where.push("g.game_creation >= ?");
+      params.push(Date.now() - days * 86400000);
+    }
     const from = `FROM games g JOIN ${source.table} ${source.alias} ON ${source.alias}.game_id = g.game_id`;
 
     // One row per game and minute: your team's gold minus the other team's, and your CS

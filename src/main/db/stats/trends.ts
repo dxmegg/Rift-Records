@@ -1,6 +1,7 @@
 import { db } from "../../db";
 import { cachedQuery } from "../cache";
-import type { TrendsData } from "../../../shared/api";
+import type { TrendsData, TrendsRange } from "../../../shared/api";
+import { TRENDS_RANGE_DAYS as RANGE_DAYS } from "../../../shared/trendsRange";
 import { ARENA_QUEUE_IDS, QUEUE_LABELS } from "../../../shared/queues";
 import { applyQueueFilter, statsSource, EXCLUDED_STATS_SQL } from "../filters";
 
@@ -12,7 +13,7 @@ import { applyQueueFilter, statsSource, EXCLUDED_STATS_SQL } from "../filters";
 export function getTrendsData(
   queue?: number,
   account?: string,
-  timePeriod: "4w" | "12w" | "6m" | "all" = "all",
+  timePeriod: TrendsRange = "all",
   patch?: string,
 ): TrendsData {
   return cachedQuery("getTrendsData", [queue, account, timePeriod, patch], 60_000, () => {
@@ -28,8 +29,7 @@ export function getTrendsData(
     }
     const baseWhere = [...where];
     const params = [...baseParams];
-    const timeDays =
-      timePeriod === "4w" ? 28 : timePeriod === "12w" ? 84 : timePeriod === "6m" ? 180 : null;
+    const timeDays = RANGE_DAYS[timePeriod];
     if (timeDays !== null) {
       where.push("g.game_creation >= ?");
       params.push(Date.now() - timeDays * 86400000);
@@ -82,6 +82,50 @@ export function getTrendsData(
     `)
       .get(...params) as TrendsData["combatEconomy"];
 
+    // The date range cut into six equal parts, for the small charts of the Performance tab
+    const rangeDays = RANGE_DAYS[timePeriod];
+    const seriesEnd = Date.now();
+    const firstGame = (
+      db
+        .prepare(`SELECT MIN(g.game_creation) as first ${fromSql} WHERE ${baseWhere.join(" AND ")}`)
+        .get(...baseParams) as { first: number | null }
+    ).first;
+    const seriesStart =
+      rangeDays != null ? seriesEnd - rangeDays * 86400000 : (firstGame ?? seriesEnd);
+    const slice = Math.max((seriesEnd - seriesStart) / 6, 1);
+    const combatSeries = (
+      db
+        .prepare(`
+      SELECT MIN(CAST((g.game_creation - ?) / ? AS INTEGER), 5) as slot,
+             SUM(ps.total_damage_dealt) * 60.0 / MAX(SUM(g.game_duration), 1) as dpm,
+             SUM(ps.gold_earned) * 60.0 / MAX(SUM(g.game_duration), 1) as gpm,
+             SUM(ps.cs) * 60.0 / MAX(SUM(g.game_duration), 1) as cspm,
+             AVG(mp.vision_score) as vision,
+             (SUM(ps.kills) + SUM(ps.assists)) * 100.0 /
+               MAX(SUM(team_kills.kills), 1) as killParticipation,
+             AVG(ps.total_damage_taken) as damageTaken
+      ${fromSql}
+      JOIN match_participants mp
+        ON mp.game_id = g.game_id AND mp.puuid = ${ownerPuuidSql}
+      JOIN (
+        SELECT game_id, team_id, SUM(kills) as kills
+        FROM match_participants
+        GROUP BY game_id, team_id
+      ) team_kills
+        ON team_kills.game_id = mp.game_id AND team_kills.team_id = mp.team_id
+      WHERE ${baseWhere.join(" AND ")} AND g.game_creation >= ?
+      GROUP BY slot
+      ORDER BY slot
+    `)
+        .all(seriesStart, slice, ...baseParams, seriesStart) as Array<
+        { slot: number } & Omit<TrendsData["combatSeries"][number], "from" | "to">
+      >
+    ).map(({ slot, ...figures }) => ({
+      from: Math.round(seriesStart + slot * slice),
+      to: Math.round(seriesStart + (slot + 1) * slice),
+      ...figures,
+    }));
+
     const roleBreakdown = db
       .prepare(`
     WITH roles(role) AS (
@@ -133,10 +177,12 @@ export function getTrendsData(
       .prepare(`
     SELECT g.game_creation as date,
            g.queue_id as queueId,
+           ps.champion_id as championId,
            ps.win as win,
            ps.kills as kills,
            ps.deaths as deaths,
-           ps.assists as assists
+           ps.assists as assists,
+           ps.score as score
     ${fromSql}
     ${whereSql}
     ORDER BY g.game_creation DESC, g.game_id DESC
@@ -145,11 +191,15 @@ export function getTrendsData(
       .all(...params) as Array<{
       date: number;
       queueId: number;
+      championId: number;
       win: number;
       kills: number;
       deaths: number;
       assists: number;
+      score: number | null;
     }>;
+    const queueNameOf = (queueId: number) =>
+      ARENA_QUEUE_IDS.includes(queueId) ? "Arena" : (QUEUE_LABELS[queueId] ?? `Queue ${queueId}`);
     type RecentSessionGame = (typeof recentSessionGames)[number];
     type RecentSession = { games: RecentSessionGame[] };
     const sessionGroups: RecentSession[] = [];
@@ -179,16 +229,20 @@ export function getTrendsData(
           assists += game.assists;
         }
         const queueId = [...queueCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-        const queueName =
-          queueId != null && ARENA_QUEUE_IDS.includes(queueId)
-            ? "Arena"
-            : queueId != null
-              ? (QUEUE_LABELS[queueId] ?? `Queue ${queueId}`)
-              : "Unknown";
+        const queueName = queueId != null ? queueNameOf(queueId) : "Unknown";
         return {
           date: session.games[0].date,
           queueName,
           games: session.games.length,
+          results: session.games.map((g) => ({
+            championId: g.championId,
+            win: g.win === 1,
+            kills: g.kills,
+            deaths: g.deaths,
+            assists: g.assists,
+            score: g.score,
+            queueName: queueNameOf(g.queueId),
+          })),
           wins,
           avgKda: (kills + assists) / Math.max(deaths, 1),
         };
@@ -208,12 +262,29 @@ export function getTrendsData(
       trueDamage: number;
     };
 
+    const resultDamage = db
+      .prepare(`
+    SELECT ps.win as win,
+           AVG(ps.total_damage_dealt) as dealt,
+           AVG(ps.total_damage_taken) as taken
+    ${fromSql}
+    ${whereSql}
+    GROUP BY ps.win
+    `)
+      .all(...params) as Array<{ win: number; dealt: number; taken: number }>;
+    const damageOf = (win: number) => resultDamage.find((row) => row.win === win);
+
     const objectiveRows = db
       .prepare(`
     SELECT ps.win as win,
            COALESCE(AVG(mt.dragon_kills), 0) as dragons,
            COALESCE(AVG(mt.baron_kills), 0) as barons,
-           COALESCE(AVG(mt.tower_kills), 0) as towers
+           COALESCE(AVG(mt.tower_kills), 0) as towers,
+           COALESCE(AVG(mt.inhibitor_kills), 0) as inhibitors,
+           100.0 * AVG(EXISTS (
+             SELECT 1 FROM match_participants fb
+             WHERE fb.game_id = g.game_id AND fb.team_id = mp.team_id AND fb.first_blood_kill = 1
+           )) as firstBlood
     ${roleFromSql}
     JOIN match_teams mt ON mt.game_id = g.game_id AND mt.team_id = mp.team_id
     ${whereSql}
@@ -224,6 +295,8 @@ export function getTrendsData(
       dragons: number;
       barons: number;
       towers: number;
+      inhibitors: number;
+      firstBlood: number;
     }>;
     const objectiveRow = (win: number) => objectiveRows.find((row) => row.win === win);
     const objectiveControl: TrendsData["objectiveControl"] = {
@@ -238,6 +311,14 @@ export function getTrendsData(
       towers: {
         win: objectiveRow(1)?.towers ?? 0,
         loss: objectiveRow(0)?.towers ?? 0,
+      },
+      inhibitors: {
+        win: objectiveRow(1)?.inhibitors ?? 0,
+        loss: objectiveRow(0)?.inhibitors ?? 0,
+      },
+      firstBlood: {
+        win: objectiveRow(1)?.firstBlood ?? 0,
+        loss: objectiveRow(0)?.firstBlood ?? 0,
       },
     };
 
@@ -279,7 +360,7 @@ export function getTrendsData(
     GROUP BY ps.champion_id
     HAVING COUNT(*) >= 10
     ORDER BY (SUM(ps.win) * 1.0 / COUNT(*)) DESC
-    LIMIT 6
+    LIMIT 7
     `)
       .all(...params) as TrendsData["championTop"];
 
@@ -295,7 +376,7 @@ export function getTrendsData(
     ${whereSql}
     GROUP BY ps.champion_id
     ORDER BY games DESC
-    LIMIT 6
+    LIMIT 7
     `)
       .all(...params) as TrendsData["championTop"];
 
@@ -342,9 +423,7 @@ export function getTrendsData(
       .all(...params) as TrendsData["dayHourMatrix"];
 
     const now = Date.now();
-    const windowMs =
-      (timePeriod === "4w" ? 28 : timePeriod === "12w" ? 84 : timePeriod === "6m" ? 180 : 180) *
-      86400000;
+    const windowMs = (RANGE_DAYS[timePeriod] ?? 180) * 86400000;
     const recentCutoff = now - windowMs;
     const previousCutoff = now - 2 * windowMs;
     const comparisonRow = db
@@ -399,17 +478,23 @@ export function getTrendsData(
 
     const last20Rows = db
       .prepare(`
-      SELECT ps.win as win, ps.kills as kills, ps.deaths as deaths, ps.assists as assists
+      SELECT g.game_id as gameId, ps.champion_id as championId, g.game_creation as playedAt,
+        ps.win as win, ps.kills as kills, ps.deaths as deaths, ps.assists as assists,
+        ps.score as score
       ${fromSql}
-      WHERE ${baseWhere.join(" AND ")}
+      ${whereSql}
       ORDER BY g.game_creation DESC, g.game_id DESC
       LIMIT 20
     `)
-      .all(...baseParams) as {
+      .all(...params) as {
+      gameId: number;
+      championId: number;
+      playedAt: number;
       win: number;
       kills: number;
       deaths: number;
       assists: number;
+      score: number | null;
     }[];
     const last20AvgKda =
       last20Rows.reduce((sum, game) => sum + game.kills + game.assists, 0) /
@@ -417,7 +502,7 @@ export function getTrendsData(
         last20Rows.reduce((sum, game) => sum + game.deaths, 0),
         1,
       );
-    const last20Games = last20Rows.reverse().map((game) => game.win === 1);
+    const last20Games = last20Rows.reverse().map((game) => ({ ...game, win: game.win === 1 }));
 
     const peakWindow = Array.from({ length: 24 }, (_, startHour) => {
       const nextHour = (startHour + 1) % 24;
@@ -687,6 +772,11 @@ export function getTrendsData(
       },
       objectiveControl,
       topDuos,
+      combatSeries,
+      damageByResult: {
+        dealt: { win: damageOf(1)?.dealt ?? 0, loss: damageOf(0)?.dealt ?? 0 },
+        taken: { win: damageOf(1)?.taken ?? 0, loss: damageOf(0)?.taken ?? 0 },
+      },
       combatEconomy: {
         dpm: combatEconomyRow?.dpm ?? 0,
         gpm: combatEconomyRow?.gpm ?? 0,

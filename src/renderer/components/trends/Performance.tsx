@@ -1,0 +1,414 @@
+import { Link } from "react-router-dom";
+import type { TrendsData } from "../../../shared/api";
+import { useActiveMode } from "../../hooks/useActiveMode";
+import { getChampionName, useChampionData } from "../../hooks/useChampions";
+import { formatNumber } from "../../lib/format";
+import { MIN_GAMES, winRateScale } from "../../lib/trendStats";
+import ChampionIcon from "../ChampionIcon";
+import SummonerIcon from "../SummonerIcon";
+import { rateColor } from "../TrendRate";
+import { Empty, Hover, kdaOf, rate, ROW, Tile, Versus } from "./shared";
+
+const ROLE_ORDER = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"];
+const thousands = (v: number) => `${(v / 1000).toFixed(1)}k`;
+
+type Month = TrendsData["combatSeries"][number];
+const DAY = 86400000;
+const dayText = (ms: number) =>
+  new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+// A short part reads as a date, a long one as a month
+const partLabel = (m: Month) =>
+  m.to - m.from < 20 * DAY
+    ? dayText(m.from + (m.to - m.from) / 2)
+    : new Date(m.from + (m.to - m.from) / 2).toLocaleDateString("en-US", {
+        month: "short",
+        year: m.to - m.from > 200 * DAY ? "2-digit" : undefined,
+      });
+const partRange = (m: Month) => `${dayText(m.from)} – ${dayText(m.to)}`;
+
+// One figure of the period, with the last six months as labelled columns
+function StatTile({
+  label,
+  value,
+  months,
+  pick,
+  format,
+}: {
+  label: string;
+  value: string;
+  months: Month[];
+  pick: (m: Month) => number;
+  format: (v: number) => string;
+}) {
+  const series = months.map(pick);
+  const low = Math.min(...series) * 0.9;
+  const high = Math.max(...series);
+  const latest = series[series.length - 1];
+  const before = series[series.length - 2];
+  const up = latest >= before;
+  return (
+    <section className="app-tile min-w-0 !p-3">
+      <div className="text-[11px] font-bold uppercase tracking-widest text-lol-text">{label}</div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <b className="font-display text-[20px] tabular-nums text-lol-text-bright">{value}</b>
+        {before != null && (
+          <span
+            className="text-[12px] text-lol-text"
+            title="The latest part of the range against the one before it"
+          >
+            {up ? "▲" : "▼"} {format(Math.abs(latest - before))}
+          </span>
+        )}
+      </div>
+      <div className="flex h-[46px] items-stretch gap-1">
+        {months.map((month, i) => (
+          <Hover
+            key={month.from}
+            tip={
+              <>
+                <b>{partRange(month)}</b>
+                <div>{format(series[i])}</div>
+              </>
+            }
+          >
+            <div className="flex min-w-0 flex-1 flex-col items-center justify-end">
+              <span className="truncate text-[11px] tabular-nums text-lol-text-bright">
+                {format(series[i])}
+              </span>
+              <div
+                className={`w-full rounded ${i === months.length - 1 ? "bg-lol-crimson" : "bg-lol-crimson/35"}`}
+                style={{ height: 3 + ((series[i] - low) / (high - low || 1)) * 12 }}
+              />
+              <span className="text-[11px] text-lol-text">{partLabel(month)}</span>
+            </div>
+          </Hover>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// The first three as a podium, the next two as rows; the rest lives on the Champions page
+function Champions({
+  title,
+  note,
+  rows,
+}: {
+  title: string;
+  note: string;
+  rows: TrendsData["championTop"];
+}) {
+  const champions = useChampionData();
+  return (
+    <Tile
+      title={title}
+      note={
+        <span>
+          {note} ·{" "}
+          <Link to="/champions" className="text-lol-gold hover:underline">
+            all champions
+          </Link>
+        </span>
+      }
+    >
+      {rows.length === 0 ? (
+        <Empty />
+      ) : (
+        <div className="flex flex-col gap-1.5">
+          <div className="grid grid-cols-3 gap-2">
+            {rows.slice(0, 3).map((c, i) => (
+              <Link
+                key={c.championId}
+                to={`/champions/${c.championId}`}
+                className={`relative flex min-w-0 flex-col items-center gap-0 bg-[linear-gradient(165deg,color-mix(in_srgb,var(--theme-crimson)_28%,transparent),transparent_75%)] p-2 transition-[filter] hover:brightness-125 ${ROW}`}
+              >
+                <span className="absolute right-2 top-1 font-display text-[18px] font-bold text-lol-text/60">
+                  #{i + 1}
+                </span>
+                <ChampionIcon championId={c.championId} size={32} className="rounded-lg" />
+                <span className="max-w-full truncate font-display text-[14px] font-bold text-lol-text-bright">
+                  {getChampionName(champions, c.championId)}
+                </span>
+                <b
+                  className="font-display text-[18px] leading-tight tabular-nums"
+                  style={{ color: rateColor(rate(c.wins, c.games), c.games) }}
+                >
+                  {rate(c.wins, c.games).toFixed(0)}%
+                </b>
+                <span className="text-[11px] text-lol-text">
+                  {c.games} games · {kdaOf(c.kills, c.deaths, c.assists).toFixed(2)} KDA
+                </span>
+              </Link>
+            ))}
+          </div>
+          {rows.slice(3, 7).map((c) => (
+            <Link
+              key={c.championId}
+              to={`/champions/${c.championId}`}
+              className={`flex items-center gap-2 px-3 py-1 hover:bg-white/[0.04] ${ROW}`}
+            >
+              <ChampionIcon championId={c.championId} size={24} />
+              <span className="min-w-0 flex-1 truncate text-[13px] text-lol-text-bright">
+                {getChampionName(champions, c.championId)}
+              </span>
+              <span className="text-[11px] text-lol-text">{c.games} games</span>
+              <b
+                className="w-11 text-right text-[14px] tabular-nums"
+                style={{ color: rateColor(rate(c.wins, c.games), c.games) }}
+              >
+                {rate(c.wins, c.games).toFixed(0)}%
+              </b>
+            </Link>
+          ))}
+        </div>
+      )}
+    </Tile>
+  );
+}
+
+// How far playing with each partner sits from your own average
+function Duos({ duos, average }: { duos: TrendsData["topDuos"]; average: number }) {
+  return (
+    <Tile
+      title="Duo partners"
+      note={
+        <span>
+          vs your {average.toFixed(0)}% ·{" "}
+          <Link to="/friends" className="text-lol-gold hover:underline">
+            all friends
+          </Link>
+        </span>
+      }
+    >
+      {duos.length === 0 ? (
+        <Empty text="No duo data" />
+      ) : (
+        <div className="flex flex-1 flex-col gap-1.5">
+          {duos.slice(0, 4).map((duo) => {
+            const delta = duo.winRate - average;
+            // 20 points either way fills the half
+            const width = Math.min(50, Math.abs(delta) * 2.5);
+            return (
+              <div key={duo.puuid} className={`flex flex-1 items-center gap-2 px-2.5 py-1 ${ROW}`}>
+                <SummonerIcon iconId={duo.profileIcon} size={28} />
+                <div className="w-32 shrink-0">
+                  <div className="truncate text-[13px] font-bold text-lol-text-bright">
+                    {duo.gameName}
+                  </div>
+                  <div className="text-[11px] text-lol-text">{duo.games} games</div>
+                </div>
+                <div className="relative h-3 flex-1 overflow-hidden rounded bg-white/[0.06]">
+                  <div
+                    className={`absolute inset-y-0.5 rounded ${delta >= 0 ? "bg-lol-win" : "bg-lol-loss"}`}
+                    style={
+                      delta >= 0
+                        ? { left: "50%", width: `${width}%` }
+                        : { right: "50%", width: `${width}%` }
+                    }
+                  />
+                  <i className="absolute inset-y-0 left-1/2 w-px bg-white/60" />
+                </div>
+                <b
+                  className="w-11 text-right font-display text-[15px] tabular-nums"
+                  style={{ color: rateColor(duo.winRate, duo.games) }}
+                >
+                  {duo.winRate.toFixed(0)}%
+                </b>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Tile>
+  );
+}
+
+function Damage({ data, games }: { data: TrendsData; games: number }) {
+  const types = [
+    { label: "Physical", value: data.damageSplit.physical, color: "var(--theme-orange)" },
+    { label: "Magic", value: data.damageSplit.magic, color: "var(--theme-assist)" },
+    { label: "True", value: data.damageSplit.true, color: "var(--theme-text-bright)" },
+  ];
+  const total = types.reduce((sum, t) => sum + t.value, 0);
+  const { dealt, taken } = data.damageByResult;
+  return (
+    <Tile
+      title="Damage"
+      note={`${formatNumber(Math.round(total / Math.max(games, 1)))} dealt per game`}
+    >
+      {total === 0 ? (
+        <Empty />
+      ) : (
+        <div className="flex flex-1 flex-col justify-between gap-1.5">
+          <div className="flex h-5 overflow-hidden rounded-md">
+            {types.map((t) => (
+              <Hover
+                key={t.label}
+                tip={`${t.label}: ${formatNumber(Math.round(t.value / Math.max(games, 1)))} per game`}
+              >
+                <div
+                  className="h-full hover:brightness-125"
+                  style={{ width: `${(t.value / total) * 100}%`, backgroundColor: t.color }}
+                />
+              </Hover>
+            ))}
+          </div>
+          <div className="flex flex-wrap justify-between gap-2 text-[12px] text-lol-text">
+            {types.map((t) => (
+              <span key={t.label} className="inline-flex items-center gap-1.5">
+                <i className="h-2 w-2 rounded-full" style={{ backgroundColor: t.color }} />
+                {t.label}{" "}
+                <b className="text-lol-text-bright">{((t.value / total) * 100).toFixed(0)}%</b>
+              </span>
+            ))}
+          </div>
+          <Versus label="To champions" win={dealt.win} loss={dealt.loss} format={thousands} />
+          <Versus label="Taken" win={taken.win} loss={taken.loss} format={thousands} />
+        </div>
+      )}
+    </Tile>
+  );
+}
+
+function Objectives({ data }: { data: TrendsData }) {
+  // A mode without an objective (no dragons in ARAM) shows no row for it
+  const rows = (
+    [
+      ["Dragons", data.objectiveControl.dragons],
+      ["Barons", data.objectiveControl.barons],
+      ["Towers", data.objectiveControl.towers],
+      ["Inhibitors", data.objectiveControl.inhibitors],
+      ["First blood", data.objectiveControl.firstBlood],
+    ] as const
+  ).filter(([, v]) => Number(v.win) + Number(v.loss) > 0);
+  return (
+    <Tile title="Objectives" note="wins vs losses">
+      {rows.length === 0 ? (
+        <Empty />
+      ) : (
+        <div className="flex flex-1 flex-col justify-around gap-2">
+          {rows.map(([label, values]) => (
+            <Versus
+              key={label}
+              label={label}
+              win={Number(values.win)}
+              loss={Number(values.loss)}
+              format={(v) => (label === "First blood" ? `${v.toFixed(0)}%` : v.toFixed(2))}
+            />
+          ))}
+        </div>
+      )}
+    </Tile>
+  );
+}
+
+export function Performance({
+  data,
+  games,
+  average,
+}: {
+  data: TrendsData;
+  games: number;
+  average: number;
+}) {
+  const [mode] = useActiveMode();
+  const { combatEconomy: combat, combatSeries: months } = data;
+  const decimal = (v: number) => v.toFixed(1);
+  const whole = (v: number) => formatNumber(Math.round(v));
+  const percent = (v: number) => `${v.toFixed(1)}%`;
+  const stats: Array<{
+    label: string;
+    value: number;
+    pick: (m: Month) => number;
+    format: (v: number) => string;
+  }> = combat
+    ? [
+        { label: "Damage / min", value: combat.dpm, pick: (m) => m.dpm, format: whole },
+        { label: "Gold / min", value: combat.gpm, pick: (m) => m.gpm, format: whole },
+        { label: "CS / min", value: combat.cspm, pick: (m) => m.cspm, format: decimal },
+        {
+          label: "Kill participation",
+          value: combat.killParticipation,
+          pick: (m) => m.killParticipation,
+          format: percent,
+        },
+        {
+          label: "Damage taken",
+          value: combat.damageTaken,
+          pick: (m) => m.damageTaken,
+          format: thousands,
+        },
+      ]
+    : [];
+  if (combat && combat.vision >= 0.05) {
+    stats.push({
+      label: "Vision score",
+      value: combat.vision,
+      pick: (m) => m.vision ?? 0,
+      format: decimal,
+    });
+  }
+  const roleStats = new Map(
+    data.roleBreakdown.map((r) => [r.role === "UTILITY" ? "SUPPORT" : r.role, r]),
+  );
+  // ARAM Mayhem has no positions
+  const roles = (mode === "mayhem" ? [] : ROLE_ORDER).flatMap((role) => {
+    const found = roleStats.get(role);
+    return found && found.games > 0 ? [{ ...found, role }] : [];
+  });
+
+  return (
+    <div className="flex flex-col gap-3">
+      {combat && months.length > 0 && (
+        <div
+          className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${stats.length > 5 ? "xl:grid-cols-6" : "xl:grid-cols-5"}`}
+        >
+          {stats.map((s) => (
+            <StatTile
+              key={s.label}
+              label={s.label}
+              value={s.format(s.value)}
+              months={months}
+              pick={s.pick}
+              format={s.format}
+            />
+          ))}
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <Champions title="Most played" note="this period" rows={data.championMost} />
+        <Champions title="Best win rate" note="min 10 games" rows={data.championTop} />
+      </div>
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+        <Duos duos={data.topDuos} average={average} />
+        <Damage data={data} games={games} />
+        <Objectives data={data} />
+      </div>
+      {roles.length > 0 && (
+        <Tile title="Roles" note="games with an assigned position">
+          <div className="grid grid-cols-5 gap-2">
+            {roles.map((r) => (
+              <div key={r.role} className={`p-2 text-center ${ROW}`}>
+                <div
+                  className="font-display text-[22px] font-bold tabular-nums"
+                  style={{
+                    color:
+                      r.games < MIN_GAMES
+                        ? "var(--theme-text)"
+                        : winRateScale(rate(r.wins, r.games)),
+                  }}
+                >
+                  {rate(r.wins, r.games).toFixed(0)}%
+                </div>
+                <div className="text-[11px] font-bold uppercase tracking-widest text-lol-text-bright">
+                  {r.role}
+                </div>
+                <div className="text-[11px] text-lol-text">{r.games} games</div>
+              </div>
+            ))}
+          </div>
+        </Tile>
+      )}
+    </div>
+  );
+}

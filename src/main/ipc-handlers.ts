@@ -33,6 +33,7 @@ import type {
   OwnedItemStats,
   OwnedItemStatsResult,
   RecordsData,
+  TrendsRange,
 } from "../shared/api";
 
 // The settings table doubles as internal bookkeeping — sgp_host, the
@@ -418,8 +419,9 @@ export function registerIpcHandlers() {
       queue?: number,
       account?: string,
       timePeriod?: HomeTimePeriod,
+      days?: number,
     ) => {
-      return db.getChampionMatchupList(championId, patch, queue, account, timePeriod);
+      return db.getChampionMatchupList(championId, patch, queue, account, timePeriod, days);
     },
   );
 
@@ -919,8 +921,8 @@ export function registerIpcHandlers() {
 
   ipcMain.handle("db:teammate-groups", (_event, queue?: number) => db.getTeammateGroups(queue));
 
-  ipcMain.handle("db:match-insights", (_event, queue?: number, account?: string) =>
-    db.getMatchInsights(queue, account),
+  ipcMain.handle("db:match-insights", (_event, queue?: number, account?: string, days?: number) =>
+    db.getMatchInsights(queue, account, days),
   );
 
   ipcMain.handle(
@@ -964,13 +966,7 @@ export function registerIpcHandlers() {
 
   ipcMain.handle(
     "db:trends",
-    (
-      _event,
-      queue?: number,
-      account?: string,
-      timePeriod?: "4w" | "12w" | "6m" | "all",
-      patch?: string,
-    ) => {
+    (_event, queue?: number, account?: string, timePeriod?: TrendsRange, patch?: string) => {
       return db.getTrendsData(queue, account, timePeriod, patch);
     },
   );

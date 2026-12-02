@@ -29,6 +29,7 @@ import type {
   BackfillTeamsLocalResult,
   BackfillTimelineLocalResult,
   ChampionTeamObjectives,
+  TrendsRange,
 } from "../shared/api";
 
 // Annotated rather than inferred, so the compiler checks this object against
@@ -199,8 +200,17 @@ const api: ElectronAPI = {
     queue?: number,
     account?: string,
     timePeriod?: HomeTimePeriod,
+    days?: number,
   ) =>
-    ipcRenderer.invoke("db:champion-matchup-list", championId, patch, queue, account, timePeriod),
+    ipcRenderer.invoke(
+      "db:champion-matchup-list",
+      championId,
+      patch,
+      queue,
+      account,
+      timePeriod,
+      days,
+    ),
 
   getChampionAllyStats: (
     championId: number | null,
@@ -343,8 +353,8 @@ const api: ElectronAPI = {
   getTeammateStats: (queue?: number, relation?: "friends" | "enemies") =>
     ipcRenderer.invoke("db:teammate-stats", queue, relation),
   getTeammateGroups: (queue?: number) => ipcRenderer.invoke("db:teammate-groups", queue),
-  getMatchInsights: (queue?: number, account?: string) =>
-    ipcRenderer.invoke("db:match-insights", queue, account),
+  getMatchInsights: (queue?: number, account?: string, days?: number) =>
+    ipcRenderer.invoke("db:match-insights", queue, account, days),
 
   getTeammateChampions: (queue?: number, relation?: "friends" | "enemies") =>
     ipcRenderer.invoke("db:get-teammate-champions", queue, relation),
@@ -364,12 +374,8 @@ const api: ElectronAPI = {
   getOwnedItemDetail: (itemIds: number[], patch?: string, queue?: number, account?: string) =>
     ipcRenderer.invoke("db:owned-item-detail", itemIds, patch, queue, account),
 
-  getTrends: (
-    queue?: number,
-    account?: string,
-    timePeriod?: "4w" | "12w" | "6m" | "all",
-    patch?: string,
-  ) => ipcRenderer.invoke("db:trends", queue, account, timePeriod, patch),
+  getTrends: (queue?: number, account?: string, timePeriod?: TrendsRange, patch?: string) =>
+    ipcRenderer.invoke("db:trends", queue, account, timePeriod, patch),
 
   getRecords: (queue?: number, account?: string) =>
     ipcRenderer.invoke("db:records", queue, account),

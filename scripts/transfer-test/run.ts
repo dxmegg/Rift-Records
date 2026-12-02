@@ -19,6 +19,7 @@ import {
   getSetting,
   setSetting,
   recalculateAllScores,
+  getTrendsData,
 } from "../../src/main/db";
 import { MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
 import { restoreSummonerFull } from "../../src/main/db/summoner";
@@ -517,6 +518,38 @@ assert.equal(asked, false);
 assert.equal(db.pragma("user_version", { simple: true }), 34);
 assert.deepEqual(await restoreBackup(oldSnapshot.file), { games: 4 });
 assert.deepEqual(fingerprint(), beforeUpgrade);
+
+// ---- Recent form: the 20 latest games, oldest first ----
+await openDb("recent-form");
+seed();
+for (let gameId = 2001; gameId <= 2022; gameId++) {
+  assert.ok(insertGameFull(game(gameId, ALICE, "x"), ALICE, "lcu"));
+}
+const recent = getTrendsData(undefined, ALICE).streaks.last20Games;
+assert.deepEqual(
+  recent.map((g) => g.gameId),
+  Array.from({ length: 20 }, (_, i) => 2003 + i),
+);
+assert.deepEqual(recent[19], {
+  gameId: 2022,
+  championId: 10,
+  playedAt: 1_760_000_000_000 + 2022,
+  win: true,
+  kills: 0,
+  deaths: 3,
+  assists: 7,
+  score: recent[19].score,
+});
+// The data behind the month charts and the session squares
+const trends = getTrendsData(undefined, ALICE);
+// The six parts of the range: all seeded games fall into the first, a week reaches none
+assert.equal(trends.combatSeries.length, 1);
+assert.deepEqual(getTrendsData(undefined, ALICE, "7d").combatSeries, []);
+assert.equal(trends.recentSessions[0].results.length, trends.recentSessions[0].games);
+assert.ok(trends.damageByResult.dealt.win >= 0);
+
+// The date range applies to it too: these games are older than a week
+assert.deepEqual(getTrendsData(undefined, ALICE, "7d").streaks.last20Games, []);
 
 closeDatabase();
 console.log("transfer checks passed");

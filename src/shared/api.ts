@@ -1275,6 +1275,8 @@ export interface TeammateDetail {
 // One row per calendar day with at least one game, local time. The Trends page
 // re-buckets these into weeks/months itself, so this is the only time series
 // the main process has to produce.
+export type TrendsRange = "7d" | "14d" | "30d" | "90d" | "180d" | "1y" | "all";
+
 export interface TrendsDay {
   day: string; // YYYY-MM-DD
   games: number;
@@ -1367,7 +1369,17 @@ export interface TrendsData {
     maxWinStreak: number;
     maxLossStreak: number;
     avgSessionKda: number;
-    last20Games: boolean[];
+    // Oldest first
+    last20Games: {
+      gameId: number;
+      win: boolean;
+      championId: number;
+      kills: number;
+      deaths: number;
+      assists: number;
+      playedAt: number;
+      score: number | null;
+    }[];
     last20AvgKda: number;
     currentStreak: { type: "W" | "L" | null; count: number };
   };
@@ -1378,6 +1390,16 @@ export interface TrendsData {
   };
   recentSessions: {
     date: number;
+    // Oldest first
+    results: {
+      championId: number;
+      win: boolean;
+      kills: number;
+      deaths: number;
+      assists: number;
+      score: number | null;
+      queueName: string;
+    }[];
     queueName: string;
     games: number;
     wins: number;
@@ -1392,7 +1414,25 @@ export interface TrendsData {
     dragons: { win: number; loss: number };
     barons: { win: number; loss: number };
     towers: { win: number; loss: number };
+    inhibitors: { win: number; loss: number };
+    // Share of games (percent) in which the team drew first blood
+    firstBlood: { win: number; loss: number };
   };
+  damageByResult: {
+    dealt: { win: number; loss: number };
+    taken: { win: number; loss: number };
+  };
+  // The date range cut into six equal parts, oldest first; parts without games are left out
+  combatSeries: {
+    from: number; // ms
+    to: number; // ms
+    dpm: number;
+    gpm: number;
+    cspm: number;
+    vision: number | null;
+    killParticipation: number;
+    damageTaken: number;
+  }[];
   topDuos: {
     puuid: string;
     gameName: string;
@@ -2307,6 +2347,8 @@ export interface ElectronAPI {
     queue?: number,
     account?: string,
     timePeriod?: HomeTimePeriod,
+    // Only games from this many days back; replaces the period
+    days?: number,
   ) => Promise<ChampionMatchupRow[]>;
   getChampionAllyStats: (
     championId: number | null,
@@ -2376,7 +2418,7 @@ export interface ElectronAPI {
   ) => Promise<ChampionSkillOrdersResult>;
   getTeammateStats: (queue?: number, relation?: "friends" | "enemies") => Promise<TeammateStats[]>;
   getTeammateGroups: (queue?: number) => Promise<import("./groups").TeammateGroup[]>;
-  getMatchInsights: (queue?: number, account?: string) => Promise<MatchInsights>;
+  getMatchInsights: (queue?: number, account?: string, days?: number) => Promise<MatchInsights>;
   getTeammateChampions: (
     queue?: number,
     relation?: "friends" | "enemies",
@@ -2403,7 +2445,7 @@ export interface ElectronAPI {
   getTrends: (
     queue?: number,
     account?: string,
-    timePeriod?: "4w" | "12w" | "6m" | "all",
+    timePeriod?: TrendsRange,
     patch?: string,
   ) => Promise<TrendsData>;
   getRecords: (queue?: number, account?: string) => Promise<RecordsData>;
