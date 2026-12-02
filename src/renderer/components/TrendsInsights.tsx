@@ -175,10 +175,15 @@ function Economy({ queues }: { queues: MatchInsights["queues"] }) {
               [
                 ["Gold / min", q.goldPerMin?.toFixed(0)],
                 ["CS / min", q.csPerMin?.toFixed(1)],
-                [
-                  "Damage to objectives",
-                  q.objectiveDamage && formatNumber(Math.round(q.objectiveDamage)),
-                ],
+                // Where turrets are the only objective (Mayhem) Riot reports the same number twice
+                ...(q.objectiveDamage === q.turretDamage
+                  ? []
+                  : [
+                      [
+                        "Damage to objectives",
+                        q.objectiveDamage && formatNumber(Math.round(q.objectiveDamage)),
+                      ] as const,
+                    ]),
                 ["Damage to turrets", q.turretDamage && formatNumber(Math.round(q.turretDamage))],
               ] as const
             ).map(([label, value]) => (
