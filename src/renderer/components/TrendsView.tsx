@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { TrendsRange } from "../../shared/api";
 import type { TrendsData, TrendsDay } from "../lib/types";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
@@ -86,15 +86,21 @@ export function Figure({
   value,
   note,
   className = "text-lol-text-bright",
+  style,
 }: {
   label: string;
   value: ReactNode;
   note?: string;
   className?: string;
+  // The value's colour when it comes from a scale rather than a class
+  style?: CSSProperties;
 }) {
   return (
     <div className="border-l-[3px] border-lol-crimson px-3">
-      <div className={`font-display text-[22px] font-bold leading-tight tabular-nums ${className}`}>
+      <div
+        className={`font-display text-[22px] font-bold leading-tight tabular-nums ${className}`}
+        style={style}
+      >
         {value}
       </div>
       <div className="text-[12px] uppercase tracking-widest text-lol-text">

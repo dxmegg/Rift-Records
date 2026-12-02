@@ -1366,6 +1366,7 @@ export interface TrendsData {
     deaths: number;
     assists: number;
     avgDuration: number;
+    goldPerMin: number;
   }[];
   championTop: {
     championId: number;
@@ -1418,6 +1419,8 @@ export interface TrendsData {
   };
   recentSessions: {
     date: number;
+    // Seconds from the first game's start to the last game's end
+    duration: number;
     // Oldest first
     results: {
       championId: number;

@@ -134,11 +134,22 @@ export function Hover({ tip, children }: { tip: ReactNode; children: ReactElemen
   );
 }
 
-export function Ring({ value, games, label }: { value: number; games?: number; label: string }) {
+export function Ring({
+  value,
+  games,
+  label,
+  size = "w-32",
+}: {
+  value: number;
+  games?: number;
+  label: string;
+  // Width class of the ring
+  size?: string;
+}) {
   const color = games != null && games < MIN_GAMES ? "var(--theme-text)" : winRateScale(value);
   return (
     <div className="flex min-w-0 flex-col items-center gap-2 text-center">
-      <svg viewBox="0 0 42 42" className="w-32 max-w-full" aria-hidden="true">
+      <svg viewBox="0 0 42 42" className={`${size} max-w-full`} aria-hidden="true">
         <circle cx="21" cy="21" r="17" fill="none" stroke="var(--theme-border)" strokeWidth="5" />
         {/* No games: an empty track, not a dot from the round line cap */}
         {games !== 0 && (

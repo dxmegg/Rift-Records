@@ -24,6 +24,8 @@ import {
   risingFading,
   activityGrid,
   activityStats,
+  sittings,
+  sittingSummary,
 } from "../src/renderer/lib/trendStats.ts";
 
 const HOUR = 3_600_000;
@@ -299,5 +301,43 @@ assert.equal(playStats.perActiveDay, 3);
 assert.deepEqual(playStats.longestBreak, { days: 5, from: "2026-11-27", to: "2026-12-01" });
 assert.equal(playStats.seconds, 12 * 20 * 60);
 assert.equal(activityStats([], 7, today).busiest, null);
+
+// Sittings: a 2-hour break between starts splits them, accounts never share one
+const sat = sittings([
+  game(0, 1),
+  game(0.5, 1),
+  game(1, 0),
+  game(1.2, 1, "b"),
+  game(5, 1),
+  game(5.5, 1),
+  game(6, 1),
+  game(6.5, 0),
+]);
+assert.deepEqual(
+  sat.map((s) => [s.start / HOUR, s.games, s.wins]),
+  [
+    [0, 3, 2],
+    [1.2, 1, 1],
+    [5, 4, 3],
+  ],
+);
+// The end is the last game's finish
+assert.equal(sat[0].end, 1 * HOUR + 18 * 60_000);
+const summary = sittingSummary([
+  game(0, 1),
+  game(0.5, 1),
+  game(1, 0),
+  game(1.2, 1, "b"),
+  game(5, 1),
+  game(5.5, 1),
+  game(6, 1),
+  game(6.5, 0),
+]);
+assert.equal(summary.count, 3);
+assert.equal(summary.gamesPerSitting, 8 / 3);
+// The one-game 100% sitting is too short to be the best; 3 of 4 beats 2 of 3
+assert.equal(summary.best?.start, 5 * HOUR);
+assert.equal(summary.longest?.games, 4);
+assert.deepEqual(sittingSummary([]), { count: 0, gamesPerSitting: 0, best: null, longest: null });
 
 console.log("trend stats ok");

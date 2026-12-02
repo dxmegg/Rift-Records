@@ -5,6 +5,9 @@ import { TRENDS_RANGE_DAYS as RANGE_DAYS } from "../../../shared/trendsRange";
 import { ARENA_QUEUE_IDS, QUEUE_LABELS } from "../../../shared/queues";
 import { applyQueueFilter, statsSource, EXCLUDED_STATS_SQL } from "../filters";
 
+// Enough games for the ten recent sessions the History tab lists
+const RECENT_SESSION_GAMES = 200;
+
 // Everything the Trends page draws, in one round trip. Days are the finest
 // grain the page uses, so the renderer re-buckets them into weeks or months
 // itself instead of asking again; patches and clock buckets can't be derived
@@ -230,7 +233,8 @@ export function getTrendsData(
            SUM(ps.kills) as kills,
            SUM(ps.deaths) as deaths,
            SUM(ps.assists) as assists,
-           AVG(g.game_duration) as avgDuration
+           AVG(g.game_duration) as avgDuration,
+           SUM(ps.gold_earned) * 60.0 / MAX(SUM(g.game_duration), 1) as goldPerMin
     ${fromSql}
     ${whereSql}
     GROUP BY g.queue_id
@@ -247,11 +251,12 @@ export function getTrendsData(
            ps.kills as kills,
            ps.deaths as deaths,
            ps.assists as assists,
-           ps.score as score
+           ps.score as score,
+           g.game_duration as duration
     ${fromSql}
     ${whereSql}
     ORDER BY g.game_creation DESC, g.game_id DESC
-    LIMIT 100
+    LIMIT ${RECENT_SESSION_GAMES}
     `)
       .all(...params) as Array<{
       date: number;
@@ -262,6 +267,7 @@ export function getTrendsData(
       deaths: number;
       assists: number;
       score: number | null;
+      duration: number;
     }>;
     const queueNameOf = (queueId: number) =>
       ARENA_QUEUE_IDS.includes(queueId) ? "Arena" : (QUEUE_LABELS[queueId] ?? `Queue ${queueId}`);
@@ -277,9 +283,11 @@ export function getTrendsData(
         current.games.push(game);
       }
     }
+    // The limit may have cut the oldest session short; it is dropped rather than shown partial
+    if (recentSessionGames.length === RECENT_SESSION_GAMES) sessionGroups.shift();
     const recentSessions: TrendsData["recentSessions"] = sessionGroups
       .reverse()
-      .slice(0, 5)
+      .slice(0, 10)
       .map((session) => {
         const queueCounts = new Map<number, number>();
         let wins = 0;
@@ -297,6 +305,11 @@ export function getTrendsData(
         const queueName = queueId != null ? queueNameOf(queueId) : "Unknown";
         return {
           date: session.games[0].date,
+          // From the first start to the last game's end, in seconds
+          duration: Math.round(
+            (session.games[session.games.length - 1].date - session.games[0].date) / 1000 +
+              session.games[session.games.length - 1].duration,
+          ),
           queueName,
           games: session.games.length,
           results: session.games.map((g) => ({

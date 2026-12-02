@@ -1,67 +1,156 @@
+import { useEffect, useMemo, useRef } from "react";
 import type { TrendsData } from "../../../shared/api";
 import { isArenaQueue } from "../../../shared/queues";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
-import { formatDuration } from "../../lib/format";
+import { formatDuration, formatNumber, formatPatch, formatPlaytime } from "../../lib/format";
+import { kdaGrade, MIN_GAMES, sittingSummary, winRateScale } from "../../lib/trendStats";
 import ChampionIcon from "../ChampionIcon";
-import { PatchBars } from "../PatchBars";
 import { queueLabel } from "../QueueSelect";
-import { Empty, Hover, kdaOf, rate, Ring, ROW, Tile } from "./shared";
+import { TipBody } from "../TimeSeriesChart";
+import { rateColor, RateTrack } from "../TrendRate";
+import { Figure } from "../TrendsView";
+import { Delta, Empty, Hover, kdaOf, rate, Ring, ROW, Tile, WinLoss } from "./shared";
+
+const dayOf = (time: number) =>
+  new Date(time).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+const clockOf = (time: number) =>
+  new Date(time).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
+
+function Summary({ data }: { data: TrendsData }) {
+  const { count, gamesPerSitting, best, longest } = useMemo(
+    () => sittingSummary(data.timeline),
+    [data.timeline],
+  );
+  const streak = data.streaks.currentStreak;
+  const bestRate = best ? rate(best.wins, best.games) : 0;
+  return (
+    <div className="app-tile flex flex-wrap items-center gap-x-6 gap-y-2 !px-3 !py-2">
+      <Figure label="sessions" value={formatNumber(count)} />
+      <Figure label="games per session" value={gamesPerSitting.toFixed(1)} />
+      <Figure
+        label="best session"
+        value={best ? `${bestRate.toFixed(0)}%` : "—"}
+        note={
+          best
+            ? `${best.wins}W–${best.games - best.wins}L · ${dayOf(best.start)}`
+            : `needs ${MIN_GAMES}+ games`
+        }
+        style={best ? { color: winRateScale(bestRate) } : undefined}
+      />
+      <Figure
+        label="longest session"
+        value={longest ? `${longest.games} games` : "—"}
+        note={
+          longest
+            ? `${formatPlaytime(Math.round((longest.end - longest.start) / 1000))} · ${dayOf(longest.start)}`
+            : undefined
+        }
+      />
+      <Figure
+        label="current streak"
+        value={streak.type ? `${streak.count} ${streak.type === "W" ? "wins" : "losses"}` : "—"}
+        className={
+          streak.type === "W"
+            ? "text-lol-win"
+            : streak.type === "L"
+              ? "text-lol-loss"
+              : "text-lol-text-bright"
+        }
+        note={`best ${data.streaks.maxWinStreak}W · worst ${data.streaks.maxLossStreak}L`}
+      />
+    </div>
+  );
+}
 
 function Sessions({ sessions }: { sessions: TrendsData["recentSessions"] }) {
   const champions = useChampionData();
   return (
-    <Tile title="Recent sessions" note="each square is one game" className="xl:col-span-2">
+    <Tile
+      title="Recent sessions"
+      info="Your last 10 sessions in this range, newest first. A break of 2 hours starts a new session. Each square is one game, oldest on the left; hover it for the champion."
+      className="xl:col-span-2"
+    >
       {sessions.length === 0 ? (
         <Empty />
       ) : (
-        <div className="flex flex-col gap-1.5">
-          {sessions.map((s) => (
-            <div key={s.date} className={`flex items-center gap-3 px-3 py-2 ${ROW}`}>
-              <div className="w-20 shrink-0">
-                <div className="font-display text-[14px] font-bold text-lol-text-bright">
-                  {new Date(s.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+        <div className="@container flex flex-col gap-1.5">
+          {sessions.map((s) => {
+            const value = rate(s.wins, s.games);
+            const color = rateColor(value, s.games);
+            return (
+              <div
+                key={s.date}
+                className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 ${ROW}`}
+              >
+                <div className="min-w-0 flex-1 @2xl:w-40 @2xl:flex-none">
+                  <div className="font-display text-[16px] font-bold text-lol-text-bright">
+                    {dayOf(s.date)}
+                  </div>
+                  <div className="truncate text-[14px] text-lol-text">
+                    {clockOf(s.date)} · {s.queueName}
+                  </div>
                 </div>
-                <div className="truncate text-[12px] text-lol-text">{s.queueName}</div>
-              </div>
-              <div className="flex min-w-0 flex-1 flex-wrap gap-1">
-                {s.results.map((game, i) => (
-                  <Hover
-                    key={i}
-                    tip={
-                      <div className="flex flex-col items-center gap-1">
-                        <span className="flex items-center gap-2">
-                          <ChampionIcon championId={game.championId} size={28} />
-                          <b className="text-[13px]">
-                            {getChampionName(champions, game.championId)}
+                {/* In a narrow tile the squares take their own line under the figures */}
+                <div className="order-last flex basis-full flex-wrap gap-1 @2xl:order-none @2xl:min-w-0 @2xl:flex-1 @2xl:basis-0">
+                  {s.results.map((game, i) => (
+                    <Hover
+                      key={i}
+                      tip={
+                        <div className="flex flex-col items-center gap-1">
+                          <span className="flex items-center gap-2">
+                            <ChampionIcon championId={game.championId} size={32} />
+                            <b className="text-[14px]">
+                              {getChampionName(champions, game.championId)}
+                            </b>
+                          </span>
+                          <b className={game.win ? "text-lol-win" : "text-lol-loss"}>
+                            {game.win ? "Victory" : "Defeat"}
                           </b>
-                        </span>
-                        <b className={game.win ? "text-lol-win" : "text-lol-loss"}>
-                          {game.win ? "Victory" : "Defeat"}
-                        </b>
-                        <span>
-                          {game.kills}/{game.deaths}/{game.assists} ·{" "}
-                          {kdaOf(game.kills, game.deaths, game.assists).toFixed(2)} KDA
-                          {game.score != null && ` · score ${game.score.toFixed(1)}`}
-                        </span>
-                        <span className="text-lol-text">{game.queueName}</span>
-                      </div>
-                    }
-                  >
-                    <i
-                      className={`h-4 w-4 rounded hover:brightness-125 ${game.win ? "bg-lol-win" : "bg-lol-loss"}`}
-                    />
-                  </Hover>
-                ))}
+                          <span>
+                            {game.kills}/{game.deaths}/{game.assists} ·{" "}
+                            <b
+                              style={{
+                                color: kdaGrade(kdaOf(game.kills, game.deaths, game.assists)).color,
+                              }}
+                            >
+                              {kdaOf(game.kills, game.deaths, game.assists).toFixed(2)} KDA
+                            </b>
+                            {game.score != null && ` · score ${game.score.toFixed(1)}`}
+                          </span>
+                          <span className="text-lol-text">
+                            Game {i + 1} of {s.games} · {game.queueName}
+                          </span>
+                        </div>
+                      }
+                    >
+                      <i
+                        className={`h-5 w-5 rounded hover:brightness-125 ${game.win ? "bg-lol-win" : "bg-lol-loss"}`}
+                      />
+                    </Hover>
+                  ))}
+                </div>
+                <div className="w-32 shrink-0">
+                  <div className="flex items-baseline justify-between text-[14px] tabular-nums">
+                    <b className="font-display text-[17px]" style={{ color }}>
+                      {value.toFixed(0)}%
+                    </b>
+                    <span>
+                      <b className="text-lol-win">{s.wins}W</b>{" "}
+                      <b className="text-lol-loss">{s.games - s.wins}L</b>
+                    </span>
+                  </div>
+                  <RateTrack value={value} color={color} />
+                </div>
+                <span className="w-16 shrink-0 text-right text-[14px] tabular-nums text-lol-text-bright">
+                  {formatPlaytime(s.duration)}
+                </span>
+                <span className="w-24 shrink-0 text-right text-[14px] tabular-nums">
+                  <b style={{ color: kdaGrade(s.avgKda).color }}>{s.avgKda.toFixed(2)}</b>{" "}
+                  <span className="text-lol-text">KDA</span>
+                </span>
               </div>
-              <span className="text-[13px] tabular-nums">
-                <b className="text-lol-win">{s.wins}W</b>{" "}
-                <b className="text-lol-loss">{s.games - s.wins}L</b>
-              </span>
-              <span className="w-20 text-right text-[12px] tabular-nums text-lol-text">
-                {s.avgKda.toFixed(2)} KDA
-              </span>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </Tile>
@@ -72,46 +161,233 @@ function Queues({ breakdown }: { breakdown: TrendsData["queueBreakdown"] }) {
   // Arena has several queue ids; they read as one
   const queues = new Map<
     string,
-    { games: number; wins: number; k: number; d: number; a: number; duration: number }
+    { games: number; wins: number; k: number; d: number; a: number; duration: number; gold: number }
   >();
+  let total = 0;
   for (const q of breakdown) {
     const label = isArenaQueue(q.queueId) ? "Arena" : queueLabel(q.queueId);
-    const row = queues.get(label) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0, duration: 0 };
+    const row = queues.get(label) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0, duration: 0, gold: 0 };
     row.games += q.games;
     row.wins += q.wins;
     row.k += q.kills;
     row.d += q.deaths;
     row.a += q.assists;
     row.duration += q.avgDuration * q.games;
+    // Gold per minute weighted by the queue's minutes played
+    row.gold += q.goldPerMin * q.avgDuration * q.games;
+    total += q.games;
     queues.set(label, row);
   }
+  const rows = [...queues.entries()].sort((a, b) => b[1].games - a[1].games);
+  const stat = (label: string, value: string, color?: string) => (
+    <div>
+      <div
+        className="font-display text-[20px] font-bold tabular-nums text-lol-text-bright"
+        style={color ? { color } : undefined}
+      >
+        {value}
+      </div>
+      <div className="text-[13px] text-lol-text">{label}</div>
+    </div>
+  );
   return (
-    <Tile title="Queues">
-      <div className="flex flex-1 flex-wrap items-center justify-around gap-3">
-        {[...queues.entries()]
-          .sort((a, b) => b[1].games - a[1].games)
-          .map(([label, q]) => (
-            <div key={label} className="flex flex-col items-center text-center">
-              <Ring label={label} games={q.games} value={rate(q.wins, q.games)} />
-              <div className="text-[12px] text-lol-text">
-                {kdaOf(q.k, q.d, q.a).toFixed(2)} KDA ·{" "}
-                {formatDuration(Math.round(q.duration / q.games))} avg
+    <Tile title="Queues" info="Win rate, share of your games and averages per queue in this range.">
+      {rows.length === 0 ? (
+        <Empty />
+      ) : (
+        // Beside the sessions the list scrolls instead of stretching the row (mode All has many queues)
+        <div className="relative flex-1">
+          <div
+            className={`scroll-themed flex h-full flex-col gap-4 overflow-y-auto pr-1 xl:absolute xl:inset-0 ${rows.length > 3 ? "" : "justify-around"}`}
+          >
+            {rows.map(([label, q]) => {
+              const kda = kdaOf(q.k, q.d, q.a);
+              const share = rate(q.games, total);
+              return (
+                <div key={label} className="flex items-center gap-4">
+                  <div className={`${rows.length === 1 ? "w-44" : "w-32"} shrink-0`}>
+                    <Ring
+                      label={label}
+                      games={q.games}
+                      value={rate(q.wins, q.games)}
+                      size={rows.length === 1 ? "w-44" : "w-32"}
+                    />
+                  </div>
+                  <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-3">
+                    {stat("of games", share > 0 && share < 1 ? "<1%" : `${share.toFixed(0)}%`)}
+                    {stat("KDA", kda.toFixed(2), kdaGrade(kda).color)}
+                    {stat("avg game", formatDuration(Math.round(q.duration / q.games)))}
+                    {stat("gold/min", formatNumber(Math.round(q.gold / Math.max(q.duration, 1))))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </Tile>
+  );
+}
+
+function Patches({ patches, rangeLabel }: { patches: TrendsData["patches"]; rangeLabel: string }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  // The newest patch is the one worth seeing first
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth;
+  }, [patches.length]);
+  const games = patches.reduce((sum, p) => sum + p.games, 0);
+  const average = rate(
+    patches.reduce((sum, p) => sum + p.wins, 0),
+    games,
+  );
+  const judged = patches.filter((p) => p.games >= MIN_GAMES);
+  const byRate = [...judged].sort((a, b) => rate(b.wins, b.games) - rate(a.wins, a.games));
+  // Best and worst only mean something between two or more patches
+  const ranked = byRate.length > 1;
+  const values = judged.map((p) => rate(p.wins, p.games));
+  // As in RateColumns: the scale starts below the lowest column, so the differences show
+  const low = Math.max(0, Math.min(40, ...values.map((v) => Math.floor(v / 10) * 10 - 10)));
+  const high = Math.max(75, ...values.map((v) => v + 5));
+  const at = (v: number) => Math.min(100, Math.max(2, ((v - low) / (high - low)) * 100));
+  const standout = (label: string, p: (typeof patches)[number]) => {
+    const value = rate(p.wins, p.games);
+    return (
+      <Figure
+        label={label}
+        value={`${formatPatch(p.patch)} · ${value.toFixed(0)}%`}
+        style={{ color: winRateScale(value) }}
+        note={`${formatNumber(p.games)} games`}
+      />
+    );
+  };
+  return (
+    <Tile
+      title="Win rate by patch"
+      note={rangeLabel}
+      info={`Each column is one patch, oldest on the left. Patches with fewer than ${MIN_GAMES} games are grey: too few to judge, and left out of best and worst.`}
+      className="xl:col-span-3"
+    >
+      {patches.length === 0 ? (
+        <Empty />
+      ) : (
+        <>
+          <div className="mb-3 flex flex-wrap gap-x-6 gap-y-2">
+            {ranked && standout("best patch", byRate[0])}
+            {ranked && standout("worst patch", byRate[byRate.length - 1])}
+            <Figure label="patches played" value={formatNumber(patches.length)} />
+          </div>
+          <div ref={scroller} className="scroll-themed overflow-x-auto pb-1">
+            <div className="flex min-w-full flex-col" style={{ width: patches.length * 76 }}>
+              <div
+                className="relative flex justify-center gap-2"
+                style={{ height: 210, marginTop: 28 }}
+              >
+                <div
+                  className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[var(--theme-text)]/30"
+                  style={{ bottom: `${at(average)}%` }}
+                />
+                {patches.map((p, i) => {
+                  const value = rate(p.wins, p.games);
+                  const thin = p.games < MIN_GAMES;
+                  const before = patches[i - 1];
+                  return (
+                    <Hover
+                      key={p.patch}
+                      tip={
+                        <TipBody
+                          title={`Patch ${formatPatch(p.patch)}`}
+                          value={`${value.toFixed(0)}%`}
+                          valueColor={thin ? undefined : winRateScale(value)}
+                          compare={
+                            <>
+                              {!thin && (
+                                <Delta
+                                  value={value}
+                                  to={average}
+                                  what="your average"
+                                  unit=" pp"
+                                  digits={1}
+                                  shown={`${average.toFixed(0)}%`}
+                                />
+                              )}
+                              {before && (
+                                <Delta
+                                  value={value}
+                                  to={rate(before.wins, before.games)}
+                                  what={`patch ${formatPatch(before.patch)}`}
+                                  unit=" pp"
+                                  digits={1}
+                                  shown={`${rate(before.wins, before.games).toFixed(0)}%, ${formatNumber(before.games)} games`}
+                                />
+                              )}
+                            </>
+                          }
+                          detail={
+                            <>
+                              <WinLoss games={p.games} wins={p.wins} />
+                              {thin ? " (too few to judge)" : ""}
+                              {p.avg_score != null && <div>avg score {p.avg_score.toFixed(1)}</div>}
+                            </>
+                          }
+                        />
+                      }
+                    >
+                      <div className="relative min-w-0 max-w-24 flex-1">
+                        <div
+                          className="absolute inset-x-1 bottom-0 rounded-md transition-[filter] hover:brightness-125"
+                          style={{
+                            height: `${at(value)}%`,
+                            backgroundColor: thin ? "var(--theme-border)" : winRateScale(value),
+                          }}
+                        >
+                          <b
+                            className={`absolute inset-x-0 -top-6 text-center font-display text-[15px] tabular-nums ${thin ? "text-lol-text" : "text-lol-text-bright"}`}
+                          >
+                            {value.toFixed(0)}%
+                          </b>
+                        </div>
+                      </div>
+                    </Hover>
+                  );
+                })}
+              </div>
+              <div className="mt-2 flex justify-center gap-2 text-center">
+                {patches.map((p) => (
+                  <div key={p.patch} className="min-w-0 max-w-24 flex-1">
+                    <div className="truncate text-[14px] font-semibold text-lol-text-bright">
+                      {formatPatch(p.patch)}
+                    </div>
+                    <div className="whitespace-nowrap text-[13px] text-lol-text">
+                      {formatNumber(p.games)} {p.games === 1 ? "game" : "games"}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
-          ))}
-      </div>
+          </div>
+          <div className="mt-2 flex items-center justify-end gap-2 text-[13px] text-lol-text">
+            <i
+              className="block w-5 border-t border-dashed border-[var(--theme-text)]/60"
+              aria-hidden="true"
+            />
+            your win rate over the whole range:{" "}
+            <b className="text-lol-text-bright">{average.toFixed(0)}%</b>
+          </div>
+        </>
+      )}
     </Tile>
   );
 }
 
 export function History({ data, rangeLabel }: { data: TrendsData; rangeLabel: string }) {
   return (
-    <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-      <Sessions sessions={data.recentSessions} />
-      <Queues breakdown={data.queueBreakdown} />
-      <Tile title="Win rate by patch" note={rangeLabel} className="xl:col-span-3">
-        <PatchBars patches={data.patches} plotHeight={220} />
-      </Tile>
+    <div className="flex flex-col gap-3">
+      <Summary data={data} />
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+        <Sessions sessions={data.recentSessions} />
+        <Queues breakdown={data.queueBreakdown} />
+        <Patches patches={data.patches} rangeLabel={rangeLabel} />
+      </div>
     </div>
   );
 }

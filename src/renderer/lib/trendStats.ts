@@ -59,6 +59,55 @@ export function sessionEffects(games: TimelineGame[]) {
   return { slots, after };
 }
 
+export type Sitting = { start: number; end: number; games: number; wins: number };
+
+// Every sitting of the period with its totals; the end is the last game's finish
+export function sittings(games: TimelineGame[]): Sitting[] {
+  const list: Sitting[] = [];
+  for (const owned of perOwner(games)) {
+    let current: Sitting | null = null;
+    let lastStart = 0;
+    for (const game of owned) {
+      if (!current || game.time - lastStart > SESSION_GAP_MS) {
+        current = { start: game.time, end: game.time, games: 0, wins: 0 };
+        list.push(current);
+      }
+      current.games++;
+      current.wins += game.win;
+      current.end = game.time + game.duration * 1000;
+      lastStart = game.time;
+    }
+  }
+  return list.sort((a, b) => a.start - b.start);
+}
+
+// Count, games per sitting, the best one (by win rate, from MIN_GAMES games) and the longest
+export function sittingSummary(games: TimelineGame[]) {
+  const list = sittings(games);
+  const rateOf = (s: Sitting) => s.wins / s.games;
+  let best: Sitting | null = null;
+  let longest: Sitting | null = null;
+  for (const s of list) {
+    if (
+      s.games >= MIN_GAMES &&
+      (!best || rateOf(s) > rateOf(best) || (rateOf(s) === rateOf(best) && s.games > best.games))
+    )
+      best = s;
+    if (
+      !longest ||
+      s.games > longest.games ||
+      (s.games === longest.games && s.end - s.start > longest.end - longest.start)
+    )
+      longest = s;
+  }
+  return {
+    count: list.length,
+    gamesPerSitting: list.length ? games.length / list.length : 0,
+    best,
+    longest,
+  };
+}
+
 export function byLength(games: TimelineGame[]): Split[] {
   const splits = empty(LENGTHS);
   for (const game of games) {
