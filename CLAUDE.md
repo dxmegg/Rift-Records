@@ -17,6 +17,8 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 - `npm run dev -- --remoteDebuggingPort 9222`: aplikacja deweloperska.
 - `npm test`, `npm run typecheck`, `npm run lint`, `npm run format:check`: przed każdym commitem.
 - `npm run format`: formatowanie (oxfmt, nie Prettier).
+- Kod bazy poza aplikacją (testy, pomiary): `better-sqlite3` jest pod Electrona, więc buduj Vite'em i uruchamiaj w Node Electrona (`ELECTRON_RUN_AS_NODE=1`), wzór: `scripts/check-transfer.mjs`.
+- Zmiana w `src/main` wymaga restartu dev (ubij procesy na portach 9222 i 5173/5174, odpal `npm run dev -- --remoteDebuggingPort 9222`); drugi start przy żyjącej instancji kończy się sam.
 
 # Zasady pracy
 
@@ -43,6 +45,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 - Nowe ustawienie domyślnie zachowuje dotychczasowe działanie.
 - Gdy prośbę da się zrozumieć na dwa sposoby, zapytaj przed zmianą.
 - Nie dodawaj nowych bibliotek bez pytania; elementy shadcn i Tremor są dozwolone.
+- Elementy shadcn i Tremor są mile widziane: gdy pasuje gotowy komponent (przełącznik, suwak, dialog, tabela, wykres itd.), użyj go zamiast pisać własny. Dodawaj przez shadcn MCP do `src/renderer/components/ui` i dostosuj do motywu.
 
 # TypeScript
 
@@ -83,7 +86,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 - Zmiana nie może zepsuć żadnego trybu, obecnego ani przyszłego. Kolory akcentów pozostają bez zmian do osobnej rewizji.
 - W nowym kodzie kolory bierz ze wspólnych zmiennych motywu, nie wpisuj ich na sztywno. Tryb zmienia zmienne, a nie pojedyncze widoki.
 - Kilka stałych opcji pokazuj jako przyciski (`FilterChip`), a długą lub rosnącą listę jako rozwijaną (`FilterSelect`).
-- Ten sam rodzaj rzeczy wygląda wszędzie tak samo: panele, kafle, filtry i nagłówki buduj z istniejących komponentów (`Panel`, `StatCard`, `Tile`, `FilterChip`, `SplashHero`).
+- Ten sam rodzaj rzeczy wygląda wszędzie tak samo: panele, kafle, filtry i nagłówki buduj z istniejących komponentów (`Panel`, `StatCard`, `Tile`, `FilterChip`, `SplashHero`). Są dwa `Tile`: `components/Tile.tsx` i `components/trends/shared.tsx` (kafel z tytułem, `?` i `note`, używany w widokach Trends).
 - Strony szczegółów mają wspólny układ jak czempion, item i augment. Gdy potrzebny jest nowy wygląd, najpierw zapytaj.
 - Nie dodawaj skrótów klawiszowych bez prośby. Istniejącą obsługę klawiszem Tab zachowaj.
 - Nowy widok ma stan ładowania, pusty i błędu (np. `EmptyState`).
@@ -114,6 +117,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
   się pobrać ponownie. Testy, które coś zmieniają, rób na kopii.
 - Zainstalowany program (z releases) ma własną bazę w `%APPDATA%\rift-records\data`. Nie używaj
   jej; wolno ją tylko czytać, gdy trzeba porównać bazy.
+- Hook blokuje kopiowanie z `data\`. Kopię `matches.db` do testu (np. `%TEMP%\rr-bench\data\`) robi użytkownik; usuń ją po teście.
 - MCP sqlite działa na `data\matches.db` i umie zapisywać: używaj go tylko do odczytu.
 - Migracje startują same przy uruchomieniu; nowej nie odpalaj na prawdziwej bazie bez zgody.
 - Przed usunięciem danych, publikacją na zewnątrz lub nadpisaniem historii gita zapytaj.
