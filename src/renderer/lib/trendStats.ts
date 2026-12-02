@@ -338,7 +338,7 @@ export function sideVerdict(team1: Split, team2: Split) {
   const pooled = (team1.wins + team2.wins) / (team1.games + team2.games);
   const error = Math.sqrt(pooled * (1 - pooled) * (1 / team1.games + 1 / team2.games));
   if (error === 0 || Math.abs(p1 - p2) / error < 1.96) return "No clear difference";
-  return `${p1 > p2 ? "Team 1" : "Team 2"} +${(Math.abs(p1 - p2) * 100).toFixed(1)} pp`;
+  return `${p1 > p2 ? team1.label : team2.label} +${(Math.abs(p1 - p2) * 100).toFixed(1)} pp`;
 }
 
 export type SpellPair = TrendsData["summonerSpells"][number];

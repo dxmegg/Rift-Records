@@ -214,10 +214,16 @@ assert.deepEqual(
   streakEffects([game(0, 1), game(0.5, 1), game(10, 1)]).map((s) => s.games),
   [0, 0, 0, 0],
 );
-const side = (games, wins) => ({ label: "", games, wins });
+const side = (games, wins, label = "") => ({ label, games, wins });
 assert.equal(sideVerdict(side(10, 6), side(10, 5)), "No clear difference");
-assert.equal(sideVerdict(side(1000, 600), side(1000, 500)), "Team 1 +10.0 pp");
-assert.equal(sideVerdict(side(1000, 500), side(1000, 600)), "Team 2 +10.0 pp");
+assert.equal(
+  sideVerdict(side(1000, 600, "Blue side"), side(1000, 500, "Red side")),
+  "Blue side +10.0 pp",
+);
+assert.equal(
+  sideVerdict(side(1000, 500, "Blue side"), side(1000, 600, "Red side")),
+  "Red side +10.0 pp",
+);
 assert.equal(sideVerdict(side(0, 0), side(10, 5)), null);
 const spells = spellShares(
   [

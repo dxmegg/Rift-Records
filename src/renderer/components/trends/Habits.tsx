@@ -204,7 +204,7 @@ export function Habits({ data, average }: { data: TrendsData; average: number })
     ["KDA above 3.0", winningConditions.kda3Wr],
     ["Score 7.0 or more", winningConditions.score7Wr],
   ] as const;
-  const verdict = sideVerdict({ label: "Team 1", ...team1 }, { label: "Team 2", ...team2 });
+  const verdict = sideVerdict({ label: "Blue side", ...team1 }, { label: "Red side", ...team2 });
   const short = (label: string) => label.replace(" game", "").replace(" and later", "+");
 
   return (
@@ -255,13 +255,13 @@ export function Habits({ data, average }: { data: TrendsData; average: number })
       </Tile>
       <Spells data={data} average={average} />
       <Tile
-        title="Team 1 vs Team 2"
-        info="Win rate on each side of the map. The verdict uses a two-proportion test at 95%: a gap that chance alone could explain is shown as no clear difference."
+        title="Blue side vs Red side"
+        info="Win rate on each side of the map: blue starts at the bottom, red at the top. The verdict uses a two-proportion test at 95%: a gap that chance alone could explain is shown as no clear difference."
       >
         <div className="flex flex-1 flex-col items-center justify-center gap-3">
           <div className="flex w-full items-center justify-around gap-2">
-            <RateRing label="Team 1" games={team1.games} wins={team1.wins} average={average} />
-            <RateRing label="Team 2" games={team2.games} wins={team2.wins} average={average} />
+            <RateRing label="Blue side" games={team1.games} wins={team1.wins} average={average} />
+            <RateRing label="Red side" games={team2.games} wins={team2.wins} average={average} />
           </div>
           <span
             className={`rounded-lg border px-3 py-1.5 font-display text-[15px] font-bold ${
