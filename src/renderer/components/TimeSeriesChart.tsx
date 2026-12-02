@@ -1,4 +1,13 @@
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { MIN_GAMES, winRateScale } from "../lib/trendStats";
 
 export function useContainerWidth<T extends HTMLElement>() {
@@ -14,12 +23,44 @@ export function useContainerWidth<T extends HTMLElement>() {
   return { ref, width };
 }
 
+export const TIP_CLASS =
+  "rounded-xl border border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] px-3.5 py-2.5 text-center shadow-[0_12px_28px_-10px_rgba(0,0,0,0.9)]";
+
+// The one layout of every Trends hover: title, big value, comparison, detail
+export function TipBody({
+  title,
+  value,
+  compare,
+  detail,
+}: {
+  title: ReactNode;
+  value?: ReactNode;
+  compare?: ReactNode;
+  detail?: ReactNode;
+}) {
+  return (
+    <>
+      <div className="text-[12px] font-bold uppercase tracking-widest text-lol-gold">{title}</div>
+      {value != null && (
+        <div className="font-display text-[22px] font-bold leading-tight text-lol-text-bright">
+          {value}
+        </div>
+      )}
+      {compare && <div className="text-[13px] text-lol-text-bright">{compare}</div>}
+      {detail && <div className="text-[13px] text-lol-text">{detail}</div>}
+    </>
+  );
+}
+
+// Positioned like the old in-chart box (x, top inside the parent), but drawn through a portal:
+// a tile's backdrop-filter makes its own stacking context, which let the next tile cover the box
 export function HoverTooltip({
   x,
   width,
   label,
   detail,
   value,
+  compare,
   top = 4,
 }: {
   top?: number;
@@ -28,22 +69,49 @@ export function HoverTooltip({
   label: string;
   detail: ReactNode;
   value?: string | null;
+  compare?: ReactNode;
 }) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const left = Math.min(Math.max(x, 70), Math.max(width - 70, 70));
+  useLayoutEffect(() => {
+    const a = anchor.current?.getBoundingClientRect();
+    const b = box.current?.getBoundingClientRect();
+    if (!a || !b) return;
+    const half = b.width / 2;
+    let y = a.top;
+    // Flip above the point when the box would leave the window
+    if (y + b.height > window.innerHeight - 8) y = Math.max(8, a.top - b.height - 36);
+    setPlace({
+      left: Math.min(Math.max(a.left, half + 8), window.innerWidth - half - 8),
+      top: y,
+    });
+  }, [left, top, label, value, detail, compare]);
   return (
-    <div
-      className="pointer-events-none absolute z-50 min-w-[130px] whitespace-nowrap rounded-xl border border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] px-3 py-2 text-center text-xs shadow-[0_12px_28px_-10px_rgba(0,0,0,0.9)]"
-      style={{
-        top,
-        left: Math.min(Math.max(x, 70), Math.max(width - 70, 70)),
-        transform: "translateX(-50%)",
-      }}
-    >
-      <div className="text-[10px] font-bold uppercase tracking-widest text-lol-gold">{label}</div>
-      {value != null && (
-        <div className="font-display text-[18px] font-bold text-lol-text-bright">{value}</div>
+    <>
+      <span
+        ref={anchor}
+        aria-hidden="true"
+        className="pointer-events-none absolute h-0 w-0"
+        style={{ top, left }}
+      />
+      {createPortal(
+        <div
+          ref={box}
+          className={`${TIP_CLASS} pointer-events-none fixed z-[100] min-w-[150px] whitespace-nowrap`}
+          style={{
+            left: place?.left ?? 0,
+            top: place?.top ?? 0,
+            transform: "translateX(-50%)",
+            visibility: place ? "visible" : "hidden",
+          }}
+        >
+          <TipBody title={label} value={value} compare={compare} detail={detail} />
+        </div>,
+        document.body,
       )}
-      <div className="text-lol-text">{detail}</div>
-    </div>
+    </>
   );
 }
 
@@ -102,12 +170,13 @@ export function TimeSeriesChart({
   const { ref, width } = useContainerWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
 
-  const M = { top: 18, right: 26, bottom: 20, left: 38 };
+  const M = { top: 18, right: 30, bottom: 24, left: 42 };
   const iw = Math.max(width - M.left - M.right, 0);
   const ih = height - M.top - M.bottom;
   const n = points.length;
-  const step = n > 0 ? iw / n : 0;
-  const x = (i: number) => M.left + step * (i + 0.5);
+  // First and last point sit on the edges, so every metric spans the whole panel
+  const step = n > 1 ? iw / (n - 1) : 0;
+  const x = (i: number) => (n > 1 ? M.left + step * i : M.left + iw / 2);
   // A thin sample can fall outside a narrowed scale: it stays on the edge
   const y = (v: number) =>
     M.top + ih - ((Math.min(yMax, Math.max(yMin, v)) - yMin) / (yMax - yMin)) * ih;
@@ -127,10 +196,9 @@ export function TimeSeriesChart({
   const dots = n <= 60;
 
   const handleMove = (e: MouseEvent<SVGSVGElement>) => {
-    if (step === 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const i = Math.floor((e.clientX - rect.left - M.left) / step);
-    setHover(i >= 0 && i < n ? i : null);
+    const i = step === 0 ? 0 : Math.round((e.clientX - rect.left - M.left) / step);
+    setHover(n > 0 && i >= 0 && i < n ? i : null);
   };
 
   const hovered = hover != null ? points[hover] : null;
@@ -158,7 +226,7 @@ export function TimeSeriesChart({
                 x={M.left - 6}
                 y={y(t) + 3}
                 textAnchor="end"
-                fontSize={10}
+                fontSize={12}
                 fill="var(--theme-text)"
               >
                 {format(t)}
@@ -180,7 +248,7 @@ export function TimeSeriesChart({
                   x={width - M.right}
                   y={y(refValue) - 4}
                   textAnchor="end"
-                  fontSize={9}
+                  fontSize={11}
                   fill="var(--theme-text)"
                 >
                   {refLabel}
@@ -250,9 +318,9 @@ export function TimeSeriesChart({
               <text
                 key={i}
                 x={x(i)}
-                y={height - 5}
+                y={height - 6}
                 textAnchor="middle"
-                fontSize={10}
+                fontSize={12}
                 fill="var(--theme-text)"
               >
                 {p.label}

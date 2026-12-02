@@ -45,7 +45,7 @@ function GoldLead({ leads }: { leads: MatchInsights["leads"] }) {
                 >
                   {state.label}
                 </div>
-                <div className="text-[11px] text-lol-text">{state.sub}</div>
+                <div className="text-[12px] text-lol-text">{state.sub}</div>
               </div>
             ))}
           </div>
@@ -57,7 +57,7 @@ function GoldLead({ leads }: { leads: MatchInsights["leads"] }) {
               <div className="flex flex-col justify-center">
                 <b className="font-display text-[18px] text-lol-text-bright">{lead.minute} min</b>
                 {lead.avgCs != null && (
-                  <span className="text-[11px] text-lol-text">your CS {lead.avgCs.toFixed(1)}</span>
+                  <span className="text-[12px] text-lol-text">your CS {lead.avgCs.toFixed(1)}</span>
                 )}
               </div>
               {lead.buckets.map((bucket, i) => {
@@ -76,14 +76,14 @@ function GoldLead({ leads }: { leads: MatchInsights["leads"] }) {
                       >
                         {bucket.games ? `${value.toFixed(0)}%` : "—"}
                       </b>
-                      <span className="text-[11px] text-lol-text">{bucket.games} games</span>
+                      <span className="text-[12px] text-lol-text">{bucket.games} games</span>
                     </div>
                   </Hover>
                 );
               })}
             </div>
           ))}
-          <p className="text-center text-[11px] text-lol-text">
+          <p className="text-center text-[12px] text-lol-text">
             share of games won, by how far ahead or behind your team was in gold at that minute
           </p>
         </div>
@@ -139,7 +139,7 @@ function Opponents({
                   <div className="truncate text-[13px] font-bold text-lol-text-bright">
                     {getChampionName(champions, row.championId)}
                   </div>
-                  <div className="text-[11px] text-lol-text">{row.games} games</div>
+                  <div className="text-[12px] text-lol-text">{row.games} games</div>
                 </div>
                 <b
                   className="font-display text-[20px] tabular-nums"
@@ -169,7 +169,7 @@ function Economy({ queues }: { queues: MatchInsights["queues"] }) {
               <div className="font-display text-[15px] font-bold text-lol-text-bright">
                 {QUEUE_LABELS[q.queueId] ?? `Queue ${q.queueId}`}
               </div>
-              <div className="text-[11px] text-lol-text">{formatNumber(q.games)} games</div>
+              <div className="text-[12px] text-lol-text">{formatNumber(q.games)} games</div>
             </div>
             {(
               [

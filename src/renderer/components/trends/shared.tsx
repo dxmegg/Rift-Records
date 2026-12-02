@@ -1,8 +1,10 @@
 // Building blocks shared by the Trends tabs
+import { CircleHelp } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import { formatNumber } from "../../lib/format";
 import { winRateScale, MIN_GAMES } from "../../lib/trendStats";
 import { Title } from "../live/shared";
+import { TIP_CLASS, TipBody } from "../TimeSeriesChart";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 export const ROW = "rounded-xl border border-lol-border/40 bg-black/25";
@@ -11,20 +13,54 @@ export const rate = (wins: number, games: number) => (games > 0 ? (wins / games)
 export const kdaOf = (kills: number, deaths: number, assists: number) =>
   (kills + assists) / Math.max(deaths, 1);
 
+// A small "?" whose hover carries the explanation a panel would otherwise print as fine text
+export function InfoTip({ children }: { children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label="More info"
+          className="inline-flex text-lol-text transition-colors hover:text-lol-text-bright"
+        >
+          <CircleHelp className="size-[18px]" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent
+        className={`${TIP_CLASS} max-w-xs whitespace-normal text-[13px] text-lol-text-bright`}
+      >
+        {children}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function Tile({
   title,
   note,
+  info,
   className = "",
   children,
 }: {
   title: string;
+  // A short, essential label (the range); longer explanations go in `info`
   note?: ReactNode;
+  info?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <section className={`app-tile flex min-w-0 flex-col !p-4 ${className}`}>
-      <Title aside={note && <span className="text-[12px] text-lol-text">{note}</span>}>
+      <Title
+        aside={
+          (note || info) && (
+            <span className="flex items-center gap-2 text-[13px] text-lol-text">
+              {note}
+              {info && <InfoTip>{info}</InfoTip>}
+            </span>
+          )
+        }
+      >
         {title}
       </Title>
       {children}
@@ -41,7 +77,7 @@ export function Hover({ tip, children }: { tip: ReactNode; children: ReactElemen
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent className="rounded-xl border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] px-3 py-2 text-center text-xs text-lol-text-bright">
+      <TooltipContent className={`${TIP_CLASS} text-[13px] text-lol-text-bright`}>
         {tip}
       </TooltipContent>
     </Tooltip>
@@ -77,15 +113,16 @@ export function Ring({ value, games, label }: { value: number; games?: number; l
           {value.toFixed(0)}%
         </text>
       </svg>
-      <div className="text-[14px] font-bold text-lol-text-bright">{label}</div>
+      <div className="text-[15px] font-bold text-lol-text-bright">{label}</div>
       {games != null && (
-        <div className="text-[12px] text-lol-text">{formatNumber(games)} games</div>
+        <div className="text-[13px] text-lol-text">{formatNumber(games)} games</div>
       )}
     </div>
   );
 }
 
-// Win rate per group as columns, with the period's average as a line across them
+// Win rate per group as columns standing on the panel's bottom edge, with the period's average
+// as a thin grey line behind them. The tile stretches the plot; `height` is its minimum.
 export function RateColumns({
   rows,
   average,
@@ -102,14 +139,29 @@ export function RateColumns({
   const at = (v: number) => Math.min(100, Math.max(2, ((v - low) / (high - low)) * 100));
   return (
     <div className="flex flex-1 flex-col">
-      <div className="relative flex items-stretch gap-2 pt-5" style={{ height }}>
+      <div className="relative flex flex-1 items-stretch gap-2 pt-7" style={{ minHeight: height }}>
+        <div
+          className="pointer-events-none absolute inset-x-0 border-t border-[var(--theme-text)]/50"
+          style={{ bottom: `${at(average)}%` }}
+        />
         {rows.map((row) => {
           const value = rate(row.wins, row.games);
           const thin = row.games < MIN_GAMES;
           return (
             <Hover
               key={row.label}
-              tip={`${row.label}: ${row.wins}W–${row.games - row.wins}L over ${row.games} games`}
+              tip={
+                <TipBody
+                  title={row.label}
+                  value={row.games ? `${value.toFixed(0)}%` : "—"}
+                  compare={
+                    row.games && !thin
+                      ? `${value >= average ? "▲" : "▼"} ${Math.abs(value - average).toFixed(1)} pp vs your ${average.toFixed(0)}%`
+                      : undefined
+                  }
+                  detail={`${row.wins}W–${row.games - row.wins}L · ${formatNumber(row.games)} games${thin ? " (too few to judge)" : ""}`}
+                />
+              }
             >
               <div className="relative min-w-0 flex-1">
                 <div
@@ -119,7 +171,7 @@ export function RateColumns({
                     backgroundColor: thin ? "var(--theme-border)" : winRateScale(value),
                   }}
                 >
-                  <b className="absolute inset-x-0 -top-5 text-center font-display text-[14px] tabular-nums text-lol-text-bright">
+                  <b className="absolute inset-x-0 -top-6 text-center font-display text-[16px] tabular-nums text-lol-text-bright">
                     {row.games ? `${value.toFixed(0)}%` : "—"}
                   </b>
                 </div>
@@ -127,22 +179,20 @@ export function RateColumns({
             </Hover>
           );
         })}
-        <div
-          className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[var(--theme-gold)]"
-          style={{ bottom: `calc((100% - 1.25rem) * ${at(average) / 100})` }}
-        >
-          <span className="absolute -top-4 right-0 text-[11px] text-lol-gold">
-            your {average.toFixed(0)}%
-          </span>
-        </div>
       </div>
       <div className="mt-2 flex gap-2 text-center">
         {rows.map((row) => (
           <div key={row.label} className="min-w-0 flex-1">
-            <div className="truncate text-[12px] text-lol-text-bright">{row.label}</div>
-            <div className="text-[11px] text-lol-text">{row.games} games</div>
+            <div className="truncate text-[13px] font-semibold text-lol-text-bright">
+              {row.label}
+            </div>
+            <div className="text-[13px] text-lol-text">{formatNumber(row.games)} games</div>
           </div>
         ))}
+      </div>
+      <div className="mt-2 flex items-center justify-end gap-2 text-[13px] text-lol-text">
+        <i className="block w-5 border-t border-[var(--theme-text)]/50" aria-hidden="true" />
+        your average {average.toFixed(0)}%
       </div>
     </div>
   );

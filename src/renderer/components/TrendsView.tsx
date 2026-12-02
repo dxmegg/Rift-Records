@@ -16,7 +16,7 @@ import { Habits } from "./trends/Habits";
 import { History } from "./trends/History";
 import { Overview, type Takeaway } from "./trends/Overview";
 import { Performance } from "./trends/Performance";
-import { kdaOf, rate } from "./trends/shared";
+import { InfoTip, kdaOf, rate } from "./trends/shared";
 import { WhenYouPlay } from "./trends/WhenYouPlay";
 
 export type TimeRange = TrendsRange;
@@ -93,12 +93,12 @@ export function Figure({
 }) {
   return (
     <div className="border-l-[3px] border-lol-crimson px-3">
-      <div className={`font-display text-[18px] font-bold leading-tight tabular-nums ${className}`}>
+      <div className={`font-display text-[22px] font-bold leading-tight tabular-nums ${className}`}>
         {value}
       </div>
-      <div className="text-[10px] uppercase tracking-widest text-lol-text">
+      <div className="text-[12px] uppercase tracking-widest text-lol-text">
         {label}
-        {note && <span className="normal-case tracking-normal"> {note}</span>}
+        {note && <span className="text-[13px] normal-case tracking-normal"> {note}</span>}
       </div>
     </div>
   );
@@ -153,7 +153,7 @@ export function TrendsView({
   const bar = (
     <div className="app-tile flex shrink-0 flex-col gap-1.5 !px-3 !py-2">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-[20px] font-bold text-lol-text-bright">Trends</h1>
+        <h1 className="font-display text-[24px] font-bold text-lol-text-bright">Trends</h1>
         <Figure label="matches" value={ready ? formatNumber(games) : "—"} />
         <Figure
           label="win rate"
@@ -191,7 +191,7 @@ export function TrendsView({
               key={t.id}
               aria-pressed={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`rounded-lg px-2.5 py-1 font-display text-[13px] font-bold transition-colors ${
+              className={`rounded-lg px-3 py-1 font-display text-[15px] font-bold transition-colors ${
                 tab === t.id
                   ? "bg-lol-crimson text-white"
                   : "text-lol-text-bright hover:bg-white/[0.08]"
@@ -201,7 +201,7 @@ export function TrendsView({
             </button>
           ))}
         </nav>
-        <p className="px-1 text-[12px] text-lol-text">{TABS.find((t) => t.id === tab)?.about}</p>
+        <InfoTip>{TABS.find((t) => t.id === tab)?.about}</InfoTip>
         <div
           className="ml-auto inline-flex flex-wrap gap-1 rounded-lg border-2 border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] p-0.5"
           role="group"
@@ -213,7 +213,7 @@ export function TrendsView({
               key={range.value}
               aria-pressed={timeRange === range.value}
               onClick={() => setTimeRange(range.value)}
-              className={`rounded-md px-2 py-0.5 font-display text-[12px] font-bold transition-colors ${
+              className={`rounded-md px-2.5 py-1 font-display text-[13px] font-bold transition-colors ${
                 timeRange === range.value
                   ? "bg-lol-crimson text-white"
                   : "text-lol-text-bright hover:bg-white/[0.08]"
@@ -231,7 +231,9 @@ export function TrendsView({
   const frame = (body: ReactNode) => (
     <div className="flex min-h-0 w-full flex-1 flex-col gap-3">
       {bar}
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">{body}</div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 scroll-themed overflow-y-auto pr-1">
+        {body}
+      </div>
     </div>
   );
 

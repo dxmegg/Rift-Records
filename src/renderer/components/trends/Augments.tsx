@@ -96,7 +96,7 @@ function AugmentRow({
             />
             <span className="truncate text-[13px] font-bold text-lol-text-bright">{name}</span>
           </div>
-          <div className="truncate text-[11px] text-lol-text">
+          <div className="truncate text-[12px] text-lol-text">
             {figure.picks} picks · {showWinRate ? "in " : ""}
             {figure.rate.toFixed(1)}%{showWinRate ? " of games" : ""}
           </div>
@@ -127,7 +127,7 @@ function Moves({
 }) {
   return (
     <div className="flex flex-1 flex-col gap-1">
-      <div className="text-[11px] font-bold uppercase tracking-widest text-lol-text">{title}</div>
+      <div className="text-[12px] font-bold uppercase tracking-widest text-lol-text">{title}</div>
       {figures.length === 0 ? (
         <Empty text="Nothing moved much" />
       ) : (

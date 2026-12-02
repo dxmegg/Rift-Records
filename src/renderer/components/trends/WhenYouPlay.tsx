@@ -50,7 +50,7 @@ function Detail({
   const delta = value - average;
   return (
     <div className="flex min-w-[150px] flex-col items-center gap-0.5">
-      <b className="text-[11px] uppercase tracking-widest text-lol-gold">{label}</b>
+      <b className="text-[12px] uppercase tracking-widest text-lol-gold">{label}</b>
       <b
         className="font-display text-[26px] leading-none tabular-nums"
         style={{ color: winRateGrade(value).color }}
@@ -99,7 +99,7 @@ function Cell({
         {games > 0 && (
           <>
             <b className="text-[15px] tabular-nums text-white">{rate(wins, games).toFixed(0)}%</b>
-            <span className="hidden text-[11px] tabular-nums text-white/80 2xl:inline">
+            <span className="hidden text-[12px] tabular-nums text-white/80 2xl:inline">
               {formatNumber(games)}
             </span>
           </>
@@ -125,7 +125,7 @@ function DayHour({ data }: { data: TrendsData["dayHourMatrix"] }) {
   return (
     <div className="overflow-x-auto">
       <div className="flex min-w-[760px] flex-col gap-1">
-        <div className={`${GRID} text-center text-[11px] text-lol-text`}>
+        <div className={`${GRID} text-center text-[12px] text-lol-text`}>
           <span />
           {BLOCKS.map((start) => (
             <span key={start}>{span(start)}</span>

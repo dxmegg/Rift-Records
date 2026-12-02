@@ -21,7 +21,7 @@ function Sessions({ sessions }: { sessions: TrendsData["recentSessions"] }) {
                 <div className="font-display text-[14px] font-bold text-lol-text-bright">
                   {new Date(s.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
                 </div>
-                <div className="truncate text-[11px] text-lol-text">{s.queueName}</div>
+                <div className="truncate text-[12px] text-lol-text">{s.queueName}</div>
               </div>
               <div className="flex min-w-0 flex-1 flex-wrap gap-1">
                 {s.results.map((game, i) => (

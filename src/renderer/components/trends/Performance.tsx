@@ -50,7 +50,7 @@ function StatTile({
   const up = latest >= before;
   return (
     <section className="app-tile min-w-0 !p-3">
-      <div className="text-[11px] font-bold uppercase tracking-widest text-lol-text" title={hint}>
+      <div className="text-[12px] font-bold uppercase tracking-widest text-lol-text" title={hint}>
         {label}
       </div>
       <div className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -76,14 +76,14 @@ function StatTile({
             }
           >
             <div className="flex min-w-0 flex-1 flex-col items-center justify-end">
-              <span className="truncate text-[11px] tabular-nums text-lol-text-bright">
+              <span className="truncate text-[12px] tabular-nums text-lol-text-bright">
                 {format(series[i])}
               </span>
               <div
                 className={`w-full rounded ${i === months.length - 1 ? "bg-lol-crimson" : "bg-lol-crimson/35"}`}
                 style={{ height: 3 + ((series[i] - low) / (high - low || 1)) * 12 }}
               />
-              <span className="text-[11px] text-lol-text">{partLabel(month)}</span>
+              <span className="text-[12px] text-lol-text">{partLabel(month)}</span>
             </div>
           </Hover>
         ))}
@@ -139,7 +139,7 @@ function Champions({
                 >
                   {rate(c.wins, c.games).toFixed(0)}%
                 </b>
-                <span className="text-[11px] text-lol-text">
+                <span className="text-[12px] text-lol-text">
                   {c.games} games · {kdaOf(c.kills, c.deaths, c.assists).toFixed(2)} KDA
                 </span>
               </Link>
@@ -155,7 +155,7 @@ function Champions({
               <span className="min-w-0 flex-1 truncate text-[13px] text-lol-text-bright">
                 {getChampionName(champions, c.championId)}
               </span>
-              <span className="text-[11px] text-lol-text">{c.games} games</span>
+              <span className="text-[12px] text-lol-text">{c.games} games</span>
               <b
                 className="w-11 text-right text-[14px] tabular-nums"
                 style={{ color: rateColor(rate(c.wins, c.games), c.games) }}
@@ -199,7 +199,7 @@ function Duos({ duos, average }: { duos: TrendsData["topDuos"]; average: number 
                   <div className="truncate text-[13px] font-bold text-lol-text-bright">
                     {duo.gameName}
                   </div>
-                  <div className="text-[11px] text-lol-text">{duo.games} games</div>
+                  <div className="text-[12px] text-lol-text">{duo.games} games</div>
                 </div>
                 <div className="relative h-3 flex-1 overflow-hidden rounded bg-white/[0.06]">
                   <div
@@ -309,12 +309,12 @@ function Multikills({ data, className }: { data: TrendsData; className?: string 
                     <div className="font-display text-[22px] font-bold tabular-nums text-lol-text-bright">
                       {per100(m[key], m.games).toFixed(1)}
                     </div>
-                    <div className="text-[11px] font-bold uppercase tracking-widest text-lol-text-bright">
+                    <div className="text-[12px] font-bold uppercase tracking-widest text-lol-text-bright">
                       {label}
                     </div>
-                    <div className="text-[11px] text-lol-text">{formatNumber(m[key])} total</div>
+                    <div className="text-[12px] text-lol-text">{formatNumber(m[key])} total</div>
                     {change != null && (
-                      <div className="text-[11px] text-lol-text">
+                      <div className="text-[12px] text-lol-text">
                         {change >= 0 ? "▲ +" : "▼ "}
                         {Math.abs(change).toFixed(1)}
                       </div>
@@ -481,10 +481,10 @@ export function Performance({
                   >
                     {rate(r.wins, r.games).toFixed(0)}%
                   </div>
-                  <div className="text-[11px] font-bold uppercase tracking-widest text-lol-text-bright">
+                  <div className="text-[12px] font-bold uppercase tracking-widest text-lol-text-bright">
                     {r.role}
                   </div>
-                  <div className="text-[11px] text-lol-text">{r.games} games</div>
+                  <div className="text-[12px] text-lol-text">{r.games} games</div>
                 </div>
               ))}
             </div>

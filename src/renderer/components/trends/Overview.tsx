@@ -125,7 +125,7 @@ function OverTime({
               key={m.value}
               aria-pressed={metric === m.value}
               onClick={() => setMetric(m.value)}
-              className={`rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+              className={`rounded-md px-2 py-1 text-[12px] font-semibold transition-colors ${
                 metric === m.value
                   ? "bg-lol-crimson text-white"
                   : "text-lol-text hover:text-lol-text-bright"
@@ -183,7 +183,7 @@ function OverTime({
           area
         />
       )}
-      <div className="mt-1 flex flex-wrap justify-center gap-4 text-[11px] text-lol-text">
+      <div className="mt-1 flex flex-wrap justify-center gap-4 text-[12px] text-lol-text">
         {metric === "kills" &&
           lines.map((line) => (
             <span key={line.label} className="inline-flex items-center gap-1.5">
@@ -245,7 +245,7 @@ function Takeaways({ items, average }: { items: Takeaway[]; average: number }) {
                 className={`flex min-w-0 flex-col justify-center px-3 py-2 ${ROW}`}
                 style={{ boxShadow: `inset 5px 0 0 var(${good ? "--theme-win" : "--theme-loss"})` }}
               >
-                <span className="text-[11px] uppercase tracking-wider text-lol-gold">
+                <span className="text-[12px] uppercase tracking-wider text-lol-gold">
                   {item.kind}
                 </span>
                 <b className="truncate font-display text-[16px] text-lol-text-bright">
@@ -371,7 +371,7 @@ function RecentForm({ data }: { data: TrendsData }) {
                 } ${index === 0 ? "border-[var(--theme-gold)]" : "border-transparent"}`}
               >
                 <span
-                  className={`w-full py-0.5 text-center font-display text-[11px] font-bold tracking-[0.2em] text-white ${
+                  className={`w-full py-0.5 text-center font-display text-[12px] font-bold tracking-[0.2em] text-white ${
                     game.win ? "bg-lol-win" : "bg-lol-loss"
                   }`}
                 >
