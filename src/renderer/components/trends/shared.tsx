@@ -168,13 +168,17 @@ export function Ring({
         )}
         <text
           x="21"
-          y="24.5"
+          y="22.5"
           textAnchor="middle"
           fill="var(--theme-text-bright)"
           fontSize="9"
           fontWeight="700"
         >
           {games === 0 ? "—" : `${value.toFixed(0)}%`}
+        </text>
+        {/* The number is a win rate, not a share of games: rings of one list do not add up to 100% */}
+        <text x="21" y="28" textAnchor="middle" fill="var(--theme-text)" fontSize="3.6">
+          win rate
         </text>
       </svg>
       <div className="text-[15px] font-bold text-lol-text-bright">{label}</div>
