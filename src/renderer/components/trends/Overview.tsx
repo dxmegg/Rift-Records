@@ -16,7 +16,8 @@ import {
   type PeriodUnit,
 } from "../../lib/trendStats";
 import ChampionIcon from "../ChampionIcon";
-import { TimeSeriesChart, type SeriesPoint } from "../TimeSeriesChart";
+import { type SeriesPoint } from "../TimeSeriesChart";
+import { SmoothChart } from "../ui/chart";
 import { Empty, Hover, kdaOf, rate, ROW, Tile } from "./shared";
 
 const shortDate = (date: Date) =>
@@ -197,7 +198,7 @@ function OverTime({
         rolling.length < 2 ? (
           <Empty text={`Needs more than ${ROLLING_GAMES} games in this period`} />
         ) : (
-          <TimeSeriesChart
+          <SmoothChart
             points={rolling.map((p) => ({
               label: shortDate(new Date(p.time)),
               games: 0,
@@ -216,7 +217,7 @@ function OverTime({
           />
         )
       ) : metric === "kills" ? (
-        <TimeSeriesChart
+        <SmoothChart
           points={linePoints}
           lines={lines}
           yMin={0}
@@ -226,7 +227,7 @@ function OverTime({
           height={CHART_HEIGHT}
         />
       ) : (
-        <TimeSeriesChart
+        <SmoothChart
           points={points}
           yMin={yMin}
           yMax={yMax}
