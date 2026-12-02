@@ -548,6 +548,15 @@ const trends = getTrendsData(undefined, ALICE);
 assert.equal(trends.combatSeries.length, 1);
 assert.deepEqual(getTrendsData(undefined, ALICE, "7d").combatSeries, []);
 assert.equal(trends.recentSessions[0].results.length, trends.recentSessions[0].games);
+// The ranked session lists cover the whole range, each sorted by its own measure
+const { best, mostGames, longest } = trends.sessionRanks;
+assert.ok(mostGames.length > 0 && mostGames.length <= 10);
+assert.ok(mostGames.every((s, i) => i === 0 || mostGames[i - 1].games >= s.games));
+assert.ok(longest.every((s, i) => i === 0 || longest[i - 1].duration >= s.duration));
+assert.ok(best.every((s) => s.games >= 3));
+assert.ok(
+  best.every((s, i) => i === 0 || best[i - 1].wins / best[i - 1].games >= s.wins / s.games),
+);
 assert.ok(trends.damageByResult.dealt.win >= 0);
 // CC time is the owner's average per game; games without CC count as zero, not as missing
 assert.equal(

@@ -1323,6 +1323,26 @@ export interface TrendsDay {
   scored_games: number;
 }
 
+export interface TrendsSession {
+  date: number;
+  // Seconds from the first game's start to the last game's end
+  duration: number;
+  // Oldest first
+  results: {
+    championId: number;
+    win: boolean;
+    kills: number;
+    deaths: number;
+    assists: number;
+    score: number | null;
+    queueName: string;
+  }[];
+  queueName: string;
+  games: number;
+  wins: number;
+  avgKda: number;
+}
+
 export interface TrendsData {
   daily: TrendsDay[];
   summaryStats: {
@@ -1422,25 +1442,14 @@ export interface TrendsData {
     kda3Wr: number | null;
     score7Wr: number | null;
   };
-  recentSessions: {
-    date: number;
-    // Seconds from the first game's start to the last game's end
-    duration: number;
-    // Oldest first
-    results: {
-      championId: number;
-      win: boolean;
-      kills: number;
-      deaths: number;
-      assists: number;
-      score: number | null;
-      queueName: string;
-    }[];
-    queueName: string;
-    games: number;
-    wins: number;
-    avgKda: number;
-  }[];
+  // Newest first
+  recentSessions: TrendsSession[];
+  // The ten sessions of the range with the best win rate, most games and longest time played
+  sessionRanks: {
+    best: TrendsSession[];
+    mostGames: TrendsSession[];
+    longest: TrendsSession[];
+  };
   damageSplit: {
     physical: number;
     magic: number;

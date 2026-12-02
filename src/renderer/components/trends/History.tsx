@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { TrendsData } from "../../../shared/api";
 import { isArenaQueue } from "../../../shared/queues";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import { formatDuration, formatNumber, formatPatch, formatPlaytime } from "../../lib/format";
 import { kdaGrade, MIN_GAMES, sittingSummary, winRateScale } from "../../lib/trendStats";
 import ChampionIcon from "../ChampionIcon";
+import { FilterChip } from "../FilterChip";
 import { queueLabel } from "../QueueSelect";
 import { TipBody } from "../TimeSeriesChart";
 import { rateColor, RateTrack } from "../TrendRate";
@@ -72,12 +73,43 @@ function Summary({ data }: { data: TrendsData }) {
   );
 }
 
-function Sessions({ sessions }: { sessions: TrendsData["recentSessions"] }) {
+const SESSION_VIEWS = {
+  recent: {
+    label: "Recent",
+    about: "Your last 10 sessions in this range, newest first.",
+  },
+  best: {
+    label: "Best",
+    about: `The 10 sessions in this range with the best win rate, from ${MIN_GAMES}+ games.`,
+  },
+  mostGames: {
+    label: "Most games",
+    about: "The 10 sessions in this range with the most games.",
+  },
+  longest: {
+    label: "Longest",
+    about: "The 10 sessions in this range that lasted longest, from first game to last.",
+  },
+} as const;
+type SessionView = keyof typeof SESSION_VIEWS;
+
+function Sessions({ data }: { data: TrendsData }) {
   const champions = useChampionData();
+  const [view, setView] = useState<SessionView>("recent");
+  const sessions = view === "recent" ? data.recentSessions : data.sessionRanks[view];
   return (
     <Tile
-      title="Recent sessions"
-      info="Your last 10 sessions in this range, newest first. A break of 2 hours starts a new session. Each icon is one game, oldest on the left, framed green for a win and red for a loss."
+      title="Sessions"
+      note={
+        <span className="flex flex-wrap gap-1.5">
+          {(Object.keys(SESSION_VIEWS) as SessionView[]).map((key) => (
+            <FilterChip key={key} active={view === key} onClick={() => setView(key)}>
+              {SESSION_VIEWS[key].label}
+            </FilterChip>
+          ))}
+        </span>
+      }
+      info={`${SESSION_VIEWS[view].about} A break of 2 hours starts a new session. Each icon is one game, oldest on the left, framed green for a win and red for a loss.`}
     >
       {sessions.length === 0 ? (
         <Empty />
@@ -105,53 +137,71 @@ function Sessions({ sessions }: { sessions: TrendsData["recentSessions"] }) {
                     <Hover
                       key={i}
                       tip={
-                        <div className="flex flex-col items-center gap-1">
-                          <span className="flex items-center gap-2">
-                            <ChampionIcon championId={game.championId} size={32} />
-                            <b className="text-[14px]">
-                              {getChampionName(champions, game.championId)}
-                            </b>
-                          </span>
-                          <b className={game.win ? "text-lol-win" : "text-lol-loss"}>
-                            {game.win ? "Victory" : "Defeat"}
-                          </b>
-                          <span>
-                            {game.kills}/{game.deaths}/{game.assists} ·{" "}
-                            <b
-                              style={{
-                                color: kdaGrade(kdaOf(game.kills, game.deaths, game.assists)).color,
-                              }}
-                            >
-                              {kdaOf(game.kills, game.deaths, game.assists).toFixed(2)} KDA
-                            </b>
-                            {game.score != null && ` · score ${game.score.toFixed(1)}`}
-                          </span>
-                          <span className="text-lol-text">
-                            Game {i + 1} of {s.games} · {game.queueName}
-                          </span>
+                        <div className="flex min-w-64 flex-col gap-2 p-1">
+                          <div className="flex items-center gap-3">
+                            <ChampionIcon
+                              championId={game.championId}
+                              size={52}
+                              className="rounded-lg"
+                            />
+                            <div className="min-w-0">
+                              <TipBody
+                                title={getChampionName(champions, game.championId)}
+                                value={game.win ? "Victory" : "Defeat"}
+                                valueColor={
+                                  game.win ? "var(--color-lol-win)" : "var(--color-lol-loss)"
+                                }
+                              />
+                            </div>
+                          </div>
+                          <TipBody
+                            title="KDA"
+                            value={
+                              <>
+                                {game.kills}/{game.deaths}/{game.assists}
+                              </>
+                            }
+                            compare={
+                              <b
+                                style={{
+                                  color: kdaGrade(kdaOf(game.kills, game.deaths, game.assists))
+                                    .color,
+                                }}
+                              >
+                                {kdaOf(game.kills, game.deaths, game.assists).toFixed(2)} KDA
+                              </b>
+                            }
+                            detail={
+                              <>
+                                {game.score != null && <div>score {game.score.toFixed(1)}</div>}
+                                <div>
+                                  Game {i + 1} of {s.games} · {game.queueName}
+                                </div>
+                              </>
+                            }
+                          />
                         </div>
                       }
                     >
                       <span
-                        className={`block rounded-md border-2 hover:brightness-125 ${game.win ? "border-lol-win" : "border-lol-loss"}`}
+                        className={`block rounded-lg border-[1.5px] hover:brightness-125 ${game.win ? "border-lol-win/70" : "border-lol-loss/70"}`}
                       >
                         <ChampionIcon
                           championId={game.championId}
-                          size={28}
-                          className="rounded-[4px]"
+                          size={36}
+                          className="!flex rounded-[6px]"
                         />
                       </span>
                     </Hover>
                   ))}
                 </div>
-                <div className="w-32 shrink-0">
+                <div className="w-48 shrink-0">
                   <div className="flex items-baseline justify-between text-[14px] tabular-nums">
                     <b className="font-display text-[17px]" style={{ color }}>
                       {value.toFixed(0)}%
                     </b>
                     <span>
-                      <b className="text-lol-win">{s.wins}W</b>{" "}
-                      <b className="text-lol-loss">{s.games - s.wins}L</b>
+                      <WinLoss games={s.games} wins={s.wins} />
                     </span>
                   </div>
                   <RateTrack value={value} color={color} />
@@ -393,7 +443,7 @@ export function History({ data, rangeLabel }: { data: TrendsData; rangeLabel: st
   return (
     <div className="flex flex-col gap-3">
       <Summary data={data} />
-      <Sessions sessions={data.recentSessions} />
+      <Sessions data={data} />
       <Queues breakdown={data.queueBreakdown} />
       <Patches patches={data.patches} rangeLabel={rangeLabel} />
     </div>

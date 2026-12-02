@@ -1,12 +1,14 @@
 import { db } from "../../db";
 import { cachedQuery } from "../cache";
-import type { TrendsData, TrendsMultikills, TrendsRange } from "../../../shared/api";
+import type { TrendsData, TrendsMultikills, TrendsRange, TrendsSession } from "../../../shared/api";
 import { TRENDS_RANGE_DAYS as RANGE_DAYS } from "../../../shared/trendsRange";
 import { ARENA_QUEUE_IDS, QUEUE_LABELS } from "../../../shared/queues";
 import { applyQueueFilter, statsSource, EXCLUDED_STATS_SQL } from "../filters";
 
-// Enough games for the ten recent sessions the History tab lists
-const RECENT_SESSION_GAMES = 200;
+// Sessions a History list shows; a session needs this many games to count as one of the best
+// (the same bar as MIN_GAMES in the renderer's trendStats)
+const SESSIONS_SHOWN = 10;
+const BEST_SESSION_MIN_GAMES = 3;
 
 // Everything the Trends page draws, in one round trip. Days are the finest
 // grain the page uses, so the renderer re-buckets them into weeks or months
@@ -256,7 +258,6 @@ export function getTrendsData(
     ${fromSql}
     ${whereSql}
     ORDER BY g.game_creation DESC, g.game_id DESC
-    LIMIT ${RECENT_SESSION_GAMES}
     `)
       .all(...params) as Array<{
       date: number;
@@ -283,48 +284,58 @@ export function getTrendsData(
         current.games.push(game);
       }
     }
-    // The limit may have cut the oldest session short; it is dropped rather than shown partial
-    if (recentSessionGames.length === RECENT_SESSION_GAMES) sessionGroups.shift();
-    const recentSessions: TrendsData["recentSessions"] = sessionGroups
-      .reverse()
-      .slice(0, 10)
-      .map((session) => {
-        const queueCounts = new Map<number, number>();
-        let wins = 0;
-        let kills = 0;
-        let deaths = 0;
-        let assists = 0;
-        for (const game of session.games) {
-          queueCounts.set(game.queueId, (queueCounts.get(game.queueId) ?? 0) + 1);
-          wins += game.win;
-          kills += game.kills;
-          deaths += game.deaths;
-          assists += game.assists;
-        }
-        const queueId = [...queueCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-        const queueName = queueId != null ? queueNameOf(queueId) : "Unknown";
-        return {
-          date: session.games[0].date,
-          // From the first start to the last game's end, in seconds
-          duration: Math.round(
-            (session.games[session.games.length - 1].date - session.games[0].date) / 1000 +
-              session.games[session.games.length - 1].duration,
-          ),
-          queueName,
-          games: session.games.length,
-          results: session.games.map((g) => ({
-            championId: g.championId,
-            win: g.win === 1,
-            kills: g.kills,
-            deaths: g.deaths,
-            assists: g.assists,
-            score: g.score,
-            queueName: queueNameOf(g.queueId),
-          })),
-          wins,
-          avgKda: (kills + assists) / Math.max(deaths, 1),
-        };
-      });
+    const describeSession = (session: RecentSession): TrendsSession => {
+      const queueCounts = new Map<number, number>();
+      let wins = 0;
+      let kills = 0;
+      let deaths = 0;
+      let assists = 0;
+      for (const game of session.games) {
+        queueCounts.set(game.queueId, (queueCounts.get(game.queueId) ?? 0) + 1);
+        wins += game.win;
+        kills += game.kills;
+        deaths += game.deaths;
+        assists += game.assists;
+      }
+      const queueId = [...queueCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+      const queueName = queueId != null ? queueNameOf(queueId) : "Unknown";
+      return {
+        date: session.games[0].date,
+        // From the first start to the last game's end, in seconds
+        duration: Math.round(
+          (session.games[session.games.length - 1].date - session.games[0].date) / 1000 +
+            session.games[session.games.length - 1].duration,
+        ),
+        queueName,
+        games: session.games.length,
+        results: session.games.map((g) => ({
+          championId: g.championId,
+          win: g.win === 1,
+          kills: g.kills,
+          deaths: g.deaths,
+          assists: g.assists,
+          score: g.score,
+          queueName: queueNameOf(g.queueId),
+        })),
+        wins,
+        avgKda: (kills + assists) / Math.max(deaths, 1),
+      };
+    };
+    const allSessions = sessionGroups.reverse().map(describeSession);
+    const topSessions = (compare: (a: TrendsSession, b: TrendsSession) => number, min = 1) =>
+      allSessions
+        .filter((s) => s.games >= min)
+        .sort((a, b) => compare(a, b) || b.date - a.date)
+        .slice(0, SESSIONS_SHOWN);
+    const recentSessions = allSessions.slice(0, SESSIONS_SHOWN);
+    const sessionRanks: TrendsData["sessionRanks"] = {
+      best: topSessions(
+        (a, b) => b.wins / b.games - a.wins / a.games || b.games - a.games,
+        BEST_SESSION_MIN_GAMES,
+      ),
+      mostGames: topSessions((a, b) => b.games - a.games || b.duration - a.duration),
+      longest: topSessions((a, b) => b.duration - a.duration),
+    };
 
     const damageSplitRow = db
       .prepare(`
@@ -843,6 +854,7 @@ export function getTrendsData(
         score7Wr: winningConditionsRow?.score7Wr ?? null,
       },
       recentSessions,
+      sessionRanks,
       damageSplit: {
         physical: damageSplitRow?.physical ?? 0,
         magic: damageSplitRow?.magic ?? 0,
