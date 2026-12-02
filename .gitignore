@@ -10,3 +10,6 @@ HANDOFF*
 
 # Local Claude Code files (briefs, worktrees)
 .claude/
+
+# Playwright MCP session logs
+.playwright-mcp/
