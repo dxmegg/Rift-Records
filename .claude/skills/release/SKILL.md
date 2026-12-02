@@ -28,7 +28,7 @@ Show the user the version and both texts and wait for a yes. That yes covers the
 
 ## 3. Check, bump, build
 
-Quit the dev app first: `npm run rebuild` cannot replace a native module in use. The user may be mid-game, so ask before closing it.
+Quit the dev app first: `npm run rebuild` cannot replace a native module in use. Restarting or closing the app mid-game is fine (project rule), so no need to ask.
 
 ```powershell
 npm version X.Y.Z --no-git-tag-version
