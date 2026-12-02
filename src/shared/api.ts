@@ -1290,6 +1290,7 @@ export type TrendsMultikills = {
 export type TrendsAugments = {
   games: number;
   previousGames: number | null;
+  recentGames: number; // games of the last 30 days of the range
   since: number | null; // ms, start of the selected range
   rows: {
     augmentId: number;
@@ -1297,9 +1298,13 @@ export type TrendsAugments = {
     wins: number;
     previousPicks: number;
     previousWins: number;
+    recentPicks: number; // picks of the last 30 days of the range
+    recentWins: number;
     firstPlayed: number; // ms, first pick in the whole scope
   }[];
   daily: { day: string; augmentId: number; picks: number }[];
+  // Pairs of augments taken together in one game of the range, at least 2 games
+  combos: { augmentA: number; augmentB: number; games: number; wins: number }[];
 };
 
 export type TrendsRange = "7d" | "14d" | "30d" | "90d" | "180d" | "1y" | "all";

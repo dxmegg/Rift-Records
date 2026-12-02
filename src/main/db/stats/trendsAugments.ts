@@ -31,17 +31,21 @@ export function getTrendsAugments(
     const from = days === null ? 0 : now - days * DAY;
     const previousFrom = days === null ? 0 : now - 2 * days * DAY;
     const previousTo = days === null ? 0 : from;
+    // The last 30 days of the range, compared against the rest when there is no period before
+    const recentFrom = Math.max(from, now - 30 * DAY);
 
     const gamesRow = db
       .prepare(`
       SELECT SUM(g.game_creation >= ?) AS games,
-             SUM(g.game_creation >= ? AND g.game_creation < ?) AS previousGames
+             SUM(g.game_creation >= ? AND g.game_creation < ?) AS previousGames,
+             SUM(g.game_creation >= ?) AS recentGames
       FROM games g JOIN ${source.table} ps ON g.game_id = ps.game_id
       WHERE ${whereSql}
     `)
-      .get(from, previousFrom, previousTo, ...params) as {
+      .get(from, previousFrom, previousTo, recentFrom, ...params) as {
       games: number | null;
       previousGames: number | null;
+      recentGames: number | null;
     };
 
     const augmentId = account ? "mpa.augment_id" : "ga.augment_id";
@@ -65,6 +69,8 @@ export function getTrendsAugments(
              SUM(CASE WHEN g.game_creation >= ? THEN ps.win ELSE 0 END) AS wins,
              SUM(g.game_creation >= ? AND g.game_creation < ?) AS previousPicks,
              SUM(CASE WHEN g.game_creation >= ? AND g.game_creation < ? THEN ps.win ELSE 0 END) AS previousWins,
+             SUM(g.game_creation >= ?) AS recentPicks,
+             SUM(CASE WHEN g.game_creation >= ? THEN ps.win ELSE 0 END) AS recentWins,
              MIN(g.game_creation) AS firstPlayed
       ${augmentSource}
       WHERE ${whereSql}
@@ -78,6 +84,8 @@ export function getTrendsAugments(
         previousTo,
         previousFrom,
         previousTo,
+        recentFrom,
+        recentFrom,
         ...params,
       ) as TrendsAugments["rows"];
 
@@ -92,12 +100,42 @@ export function getTrendsAugments(
     `)
       .all(...params, from) as TrendsAugments["daily"];
 
+    // Two different augments one player took in the same game; the renderer applies the minimum of games
+    const pairSource = account
+      ? `FROM match_participant_augments a
+         JOIN match_participant_augments b
+           ON b.game_id = a.game_id
+          AND b.participant_id = a.participant_id
+          AND b.augment_id > a.augment_id
+         JOIN match_participants mp
+           ON mp.game_id = a.game_id
+          AND mp.participant_id = a.participant_id
+          AND mp.puuid = ps.puuid
+         JOIN ${source.table} ps ON a.game_id = ps.game_id
+         JOIN games g ON a.game_id = g.game_id`
+      : `FROM game_augments a
+         JOIN game_augments b ON b.game_id = a.game_id AND b.augment_id > a.augment_id
+         JOIN ${source.table} ps ON a.game_id = ps.game_id
+         JOIN games g ON a.game_id = g.game_id`;
+    const combos = db
+      .prepare(`
+      SELECT a.augment_id AS augmentA, b.augment_id AS augmentB,
+             COUNT(*) AS games, SUM(ps.win) AS wins
+      ${pairSource}
+      WHERE ${whereSql} AND g.game_creation >= ?
+      GROUP BY a.augment_id, b.augment_id
+      HAVING games >= 2
+    `)
+      .all(...params, from) as TrendsAugments["combos"];
+
     return {
       games: gamesRow.games ?? 0,
+      recentGames: gamesRow.recentGames ?? 0,
       previousGames: days === null ? null : (gamesRow.previousGames ?? 0),
       since: days === null ? null : from,
       rows,
       daily,
+      combos,
     };
   });
 }

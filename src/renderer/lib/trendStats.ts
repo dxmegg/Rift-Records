@@ -329,11 +329,35 @@ export function risingFading(figures: AugmentFigure[], count: number) {
   };
 }
 
-// Augments never taken before the range began; "all" has no before
-export const newInPool = (data: TrendsAugments) =>
-  data.since == null
-    ? null
-    : data.rows.filter((r) => r.picks > 0 && r.firstPlayed >= (data.since ?? 0)).length;
+// A year or everything has no useful period before, so Rising and fading compares the last 30 days
+export const comparesRecent = (range: TrendsRange) => range === "1y" || range === "all";
+
+// The last 30 days of the range as the figures, the rest of the range as the period before
+export function recentFigures(data: TrendsAugments): AugmentFigure[] {
+  const restGames = data.games - data.recentGames;
+  return data.rows.map((row) => {
+    const previousPicks = row.picks - row.recentPicks;
+    const rate = pickRate(row.recentPicks, data.recentGames);
+    const previousRate = data.recentGames && restGames ? pickRate(previousPicks, restGames) : null;
+    return {
+      ...row,
+      picks: row.recentPicks,
+      wins: row.recentWins,
+      previousPicks,
+      previousWins: row.wins - row.recentWins,
+      rate,
+      previousRate,
+      change: previousRate == null ? null : rate - previousRate,
+    };
+  });
+}
+
+// Augment pairs with enough games, best win rate first
+export const bestCombos = (combos: TrendsAugments["combos"], range: TrendsRange, count: number) =>
+  combos
+    .filter((c) => c.games >= MIN_AUGMENT_PICKS[range])
+    .sort((a, b) => b.wins / b.games - a.wins / a.games || b.games - a.games)
+    .slice(0, count);
 
 export const RARITY_GROUPS = ["Silver", "Gold", "Prismatic", "Other"] as const;
 export type RarityGroup = (typeof RARITY_GROUPS)[number];
@@ -344,6 +368,24 @@ export function rarityGroup(rarity: string | undefined): RarityGroup {
   if (rarity === "kGold") return "Gold";
   if (rarity === "kPrismatic") return "Prismatic";
   return "Other";
+}
+
+// Picks and wins per rarity in the range and in the period before
+export function rarityRates(figures: AugmentFigure[], groupOf: (augmentId: number) => RarityGroup) {
+  const rates = Object.fromEntries(
+    RARITY_GROUPS.map((g) => [g, { picks: 0, wins: 0, previousPicks: 0, previousWins: 0 }]),
+  ) as Record<
+    RarityGroup,
+    { picks: number; wins: number; previousPicks: number; previousWins: number }
+  >;
+  for (const f of figures) {
+    const r = rates[groupOf(f.augmentId)];
+    r.picks += f.picks;
+    r.wins += f.wins;
+    r.previousPicks += f.previousPicks;
+    r.previousWins += f.previousWins;
+  }
+  return rates;
 }
 
 // Picks per rarity in each period of the unit, oldest first

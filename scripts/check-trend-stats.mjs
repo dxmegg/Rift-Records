@@ -12,7 +12,10 @@ import {
   augmentFigures,
   bestWinRate,
   mostPicked,
-  newInPool,
+  bestCombos,
+  comparesRecent,
+  rarityRates,
+  recentFigures,
   pickRate,
   per100,
   sideVerdict,
@@ -123,29 +126,45 @@ assert.equal(scoreGrade(2.49).color, "var(--theme-text)");
 assert.equal(kdaGrade(3.2).label, "good");
 
 // ---- Augments tab ----
-const pick = (augmentId, picks, wins, previousPicks, previousWins, firstPlayed = 0) => ({
+const pick = (
   augmentId,
   picks,
   wins,
   previousPicks,
   previousWins,
-  firstPlayed,
+  recentPicks = 0,
+  recentWins = 0,
+) => ({
+  augmentId,
+  picks,
+  wins,
+  previousPicks,
+  previousWins,
+  recentPicks,
+  recentWins,
+  firstPlayed: 0,
 });
 const augments = {
   games: 50,
   previousGames: 100,
+  recentGames: 10,
   since: 1000,
   rows: [
-    pick(1, 25, 20, 10, 5),
+    pick(1, 25, 20, 10, 5, 5, 4),
     pick(2, 3, 3, 20, 10),
-    pick(3, 10, 4, 0, 0, 1500),
-    pick(4, 5, 0, 5, 0, 900),
+    pick(3, 10, 4, 0, 0, 8, 3),
+    pick(4, 5, 0, 5, 0),
   ],
   daily: [
     { day: "2026-03-09", augmentId: 1, picks: 2 },
     { day: "2026-03-10", augmentId: 2, picks: 1 },
     { day: "2026-03-10", augmentId: 3, picks: 4 },
     { day: "2026-03-17", augmentId: 3, picks: 1 },
+  ],
+  combos: [
+    { augmentA: 1, augmentB: 3, games: 8, wins: 6 },
+    { augmentA: 1, augmentB: 2, games: 3, wins: 3 },
+    { augmentA: 2, augmentB: 3, games: 6, wins: 6 },
   ],
 };
 assert.equal(pickRate(25, 50), 50);
@@ -177,17 +196,50 @@ assert.deepEqual(
   moves.fading.map((f) => f.augmentId),
   [2],
 );
-// Only augment 3 was first picked after the range began
-assert.equal(newInPool(augments), 1);
-// Without an earlier period there is no change and no "new"
+// Without an earlier period there is no change
 const everything = { ...augments, previousGames: null, since: null };
 assert.equal(augmentFigures(everything)[0].change, null);
 assert.deepEqual(risingFading(augmentFigures(everything), 4), { rising: [], fading: [] });
-assert.equal(newInPool(everything), null);
+// Last 30 days (10 games) against the rest (40): augment 3 went from 2 in 40 (5%) to 8 in 10 (80%),
+// augment 1 from 20 in 40 (50%) to 5 in 10 (50%), augment 2 from 3 in 40 to none
+assert.ok(comparesRecent("all") && comparesRecent("1y") && !comparesRecent("180d"));
+const recent = recentFigures(everything);
+assert.deepEqual(
+  recent.map((f) => [f.augmentId, f.picks, f.wins, f.previousPicks, f.previousWins, f.change]),
+  [
+    [1, 5, 4, 20, 16, 0],
+    [2, 0, 0, 3, 3, -7.5],
+    [3, 8, 3, 2, 1, 75],
+    [4, 0, 0, 5, 0, -12.5],
+  ],
+);
+assert.deepEqual(
+  risingFading(recent, 4).rising.map((f) => f.augmentId),
+  [3],
+);
+// No games in the last 30 days: nothing to compare
+assert.ok(recentFigures({ ...everything, recentGames: 0 }).every((f) => f.change == null));
+// Pairs need the range's minimum (6 for 30 days); a tie in win rate goes to more games
+assert.deepEqual(
+  bestCombos(augments.combos, "30d", 5).map((c) => [c.augmentA, c.augmentB]),
+  [
+    [2, 3],
+    [1, 3],
+  ],
+);
+assert.equal(bestCombos(augments.combos, "7d", 5).length, 2);
+assert.deepEqual(
+  bestCombos(augments.combos, "7d", 5).map((c) => c.games),
+  [6, 8],
+);
 assert.equal(rarityGroup("kGold"), "Gold");
 assert.equal(rarityGroup("kEventChoice"), "Other");
 assert.equal(rarityGroup(undefined), "Other");
 const groupOf = (id) => ["Silver", "Gold", "Prismatic", "Other"][id - 1];
+const byRarity = rarityRates(figures, (id) => (id === 2 ? "Gold" : "Silver"));
+assert.deepEqual(byRarity.Silver, { picks: 40, wins: 24, previousPicks: 15, previousWins: 5 });
+assert.deepEqual(byRarity.Gold, { picks: 3, wins: 3, previousPicks: 20, previousWins: 10 });
+assert.deepEqual(byRarity.Other, { picks: 0, wins: 0, previousPicks: 0, previousWins: 0 });
 assert.deepEqual(
   rarityMix(augments.daily, groupOf, "week").map((p) => [p.start.getDate(), p.picks]),
   [
