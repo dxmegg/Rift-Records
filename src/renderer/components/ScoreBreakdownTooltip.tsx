@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   scoreColor,
@@ -89,8 +90,14 @@ export function ScoreBreakdownTooltip({
     (breakdown.win > 0 ? 1 : 0) +
     breakdown.extras.length +
     (adjust ? 1 : 0);
-  const height =
-    130 + breakdown.components.length * 40 + (chips ? 44 : 0) + breakdown.flags.length * 22;
+  const ref = useRef<HTMLDivElement>(null);
+  // Estimate for the first paint; the measured height below replaces it
+  const [height, setHeight] = useState(
+    130 + breakdown.components.length * 48 + (chips ? 44 : 0) + breakdown.flags.length * 22,
+  );
+  useLayoutEffect(() => {
+    if (ref.current) setHeight(ref.current.offsetHeight);
+  }, [breakdown]);
 
   // Opens to the right of the cell, or to the left when there is no room; clamped to the viewport
   const room = window.innerWidth - anchor.right - 12 - 8;
@@ -107,6 +114,7 @@ export function ScoreBreakdownTooltip({
   // `fixed` into "relative to that ancestor" and the card's overflow then clips it
   return createPortal(
     <div
+      ref={ref}
       className="pointer-events-none fixed z-[1000] rounded-2xl border border-t-[3px] border-lol-border bg-[#0d0a10]/95 p-4 text-left shadow-[0_28px_70px_-18px_rgba(0,0,0,0.95)] backdrop-blur-xl"
       style={{
         left,
