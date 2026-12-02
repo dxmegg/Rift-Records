@@ -31,6 +31,7 @@ const MatchHistory = lazy(() => import("./pages/MatchHistory"));
 const DebugTesting = lazy(() => import("./pages/DebugTesting"));
 const Wip = lazy(() => import("./pages/Wip"));
 const WipRandom = lazy(() => import("./pages/WipRandom"));
+const WipPostGame = lazy(() => import("./pages/WipPostGame"));
 const WipSettings = lazy(() => import("./pages/WipSettings"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew"));
 
@@ -111,6 +112,14 @@ export default function App() {
             element={
               <DevOnly>
                 <WipRandom />
+              </DevOnly>
+            }
+          />
+          <Route
+            path="/wip/post-game"
+            element={
+              <DevOnly>
+                <WipPostGame />
               </DevOnly>
             }
           />

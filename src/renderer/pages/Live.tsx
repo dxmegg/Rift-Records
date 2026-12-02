@@ -3,7 +3,6 @@ import type { LiveFull } from "../../shared/api";
 import { LiveEvents } from "../components/live/LiveEvents";
 import { LiveLastGame } from "../components/live/LiveLastGame";
 import { LiveMe } from "../components/live/LiveMe";
-import { LivePostGame } from "../components/live/LivePostGame";
 import { LivePulse } from "../components/live/LivePulse";
 import { LiveScouting } from "../components/live/LiveScouting";
 import { LiveTeamStrip, LiveTeamTable } from "../components/live/LiveTeams";
@@ -293,7 +292,6 @@ export default function Live() {
         <>
           <ClientStatePanel session={session} />
           <LiveLastGame />
-          {devMode && <LivePostGame />}
         </>
       ) : (
         <>
@@ -321,7 +319,6 @@ export default function Live() {
           <LiveTeamTable team={enemy} ally={false} clockSec={clockSec} />
           <LiveEvents events={snapshot.events} players={snapshot.players} allyTeam={allyTeam} />
           <RawPanel snapshot={snapshot} />
-          {devMode && <LivePostGame />}
           <p className="pb-2 text-center text-[11.5px] text-lol-text/60">
             Source: Live Client Data API (127.0.0.1:2999) and the client&apos;s gameflow session ·
             refreshed every few seconds, CS in steps of 2 · last update{" "}
