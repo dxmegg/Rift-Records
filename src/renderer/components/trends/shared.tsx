@@ -1,5 +1,6 @@
 // Building blocks shared by the Trends tabs
 import type { ReactElement, ReactNode } from "react";
+import { formatNumber } from "../../lib/format";
 import { winRateScale, MIN_GAMES } from "../../lib/trendStats";
 import { Title } from "../live/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
@@ -77,7 +78,9 @@ export function Ring({ value, games, label }: { value: number; games?: number; l
         </text>
       </svg>
       <div className="text-[14px] font-bold text-lol-text-bright">{label}</div>
-      {games != null && <div className="text-[12px] text-lol-text">{games} games</div>}
+      {games != null && (
+        <div className="text-[12px] text-lol-text">{formatNumber(games)} games</div>
+      )}
     </div>
   );
 }

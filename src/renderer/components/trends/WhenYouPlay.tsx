@@ -59,7 +59,7 @@ function Detail({
       </b>
       <span>
         <b className="text-lol-win">{wins}W</b> – <b className="text-lol-loss">{games - wins}L</b> ·{" "}
-        {games} games
+        {formatNumber(games)} games
       </span>
       {games >= MIN_GAMES ? (
         <b className={delta >= 0 ? "text-lol-win" : "text-lol-loss"}>
@@ -100,7 +100,7 @@ function Cell({
           <>
             <b className="text-[15px] tabular-nums text-white">{rate(wins, games).toFixed(0)}%</b>
             <span className="hidden text-[11px] tabular-nums text-white/80 2xl:inline">
-              {games}
+              {formatNumber(games)}
             </span>
           </>
         )}

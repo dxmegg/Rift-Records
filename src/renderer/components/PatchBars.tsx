@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from "react";
-import { formatPatch } from "../lib/format";
+import { formatNumber, formatPatch } from "../lib/format";
 import type { TrendsData } from "../lib/types";
 import { rateColor } from "./TrendRate";
 import { HoverTooltip, useContainerWidth } from "./TimeSeriesChart";
@@ -94,7 +94,7 @@ export function PatchBars({
                     fontSize={9}
                     fill="var(--theme-text)"
                   >
-                    {p.games} games
+                    {formatNumber(p.games)} games
                   </text>
                 </g>
               );
@@ -107,7 +107,7 @@ export function PatchBars({
               label={`Patch ${formatPatch(hovered.patch)}`}
               detail={
                 <>
-                  <div>{`${hovered.games} games · ${hovered.wins}W–${hovered.games - hovered.wins}L`}</div>
+                  <div>{`${formatNumber(hovered.games)} games · ${hovered.wins}W–${hovered.games - hovered.wins}L`}</div>
                   {hovered.avg_score != null && <div>avg score {hovered.avg_score.toFixed(1)}</div>}
                 </>
               }
