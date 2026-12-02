@@ -21,14 +21,15 @@ import { WhenYouPlay } from "./trends/WhenYouPlay";
 
 export type TimeRange = TrendsRange;
 
-export const TIME_RANGES: { value: TimeRange; label: string }[] = [
-  { value: "7d", label: "7 days" },
-  { value: "14d", label: "14 days" },
-  { value: "30d", label: "1 month" },
-  { value: "90d", label: "3 months" },
-  { value: "180d", label: "6 months" },
-  { value: "1y", label: "1 year" },
-  { value: "all", label: "All time" },
+// `short` keeps the range on the tabs' line in a mid-width bar; a narrow bar gives it a full line
+export const TIME_RANGES: { value: TimeRange; label: string; short: string }[] = [
+  { value: "7d", label: "7 days", short: "7D" },
+  { value: "14d", label: "14 days", short: "14D" },
+  { value: "30d", label: "1 month", short: "1M" },
+  { value: "90d", label: "3 months", short: "3M" },
+  { value: "180d", label: "6 months", short: "6M" },
+  { value: "1y", label: "1 year", short: "1Y" },
+  { value: "all", label: "All time", short: "All" },
 ];
 const WEEKDAY_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const TABS = [
@@ -151,7 +152,7 @@ export function TrendsView({
   };
 
   const bar = (
-    <div className="app-tile flex shrink-0 flex-col gap-1.5 !px-3 !py-2">
+    <div className="app-tile @container flex shrink-0 flex-col gap-1.5 !px-3 !py-2">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="font-display text-[24px] font-bold text-lol-text-bright">Trends</h1>
         <Figure label="matches" value={ready ? formatNumber(games) : "—"} />
@@ -191,7 +192,7 @@ export function TrendsView({
               key={t.id}
               aria-pressed={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`rounded-lg px-3 py-1 font-display text-[15px] font-bold transition-colors ${
+              className={`rounded-lg px-2.5 py-1 font-display text-[15px] @min-[1250px]:px-3 font-bold transition-colors ${
                 tab === t.id
                   ? "bg-lol-crimson text-white"
                   : "text-lol-text-bright hover:bg-white/[0.08]"
@@ -203,7 +204,7 @@ export function TrendsView({
         </nav>
         <InfoTip>{TABS.find((t) => t.id === tab)?.about}</InfoTip>
         <div
-          className="ml-auto inline-flex flex-wrap gap-1 rounded-lg border-2 border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] p-0.5"
+          className="ml-auto inline-flex flex-wrap gap-1 @max-[979px]:ml-0 @max-[979px]:w-full rounded-lg border-2 border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] p-0.5"
           role="group"
           aria-label="Time range"
         >
@@ -212,14 +213,17 @@ export function TrendsView({
               type="button"
               key={range.value}
               aria-pressed={timeRange === range.value}
+              aria-label={range.label}
+              title={range.label}
               onClick={() => setTimeRange(range.value)}
-              className={`rounded-md px-2.5 py-1 font-display text-[13px] font-bold transition-colors ${
+              className={`rounded-md px-2.5 py-1 font-display text-[13px] @max-[979px]:flex-1 font-bold transition-colors ${
                 timeRange === range.value
                   ? "bg-lol-crimson text-white"
                   : "text-lol-text-bright hover:bg-white/[0.08]"
               }`}
             >
-              {range.label}
+              <span className="hidden @max-[979px]:inline @min-[1250px]:inline">{range.label}</span>
+              <span className="@max-[979px]:hidden @min-[1250px]:hidden">{range.short}</span>
             </button>
           ))}
         </div>
