@@ -629,19 +629,21 @@ assert.deepEqual(mayhemWeek.summonerSpells, [
 ]);
 // A game 40 days ago repeats the pair 11 + 12: the only pair taken twice, outside the last 30 days
 assert.ok(insertGameFull(mayhemGame(3004, 40, [11, 12]), ALICE, "lcu"));
+// An event augment can fill two slots: the pair still counts that game once
+assert.ok(insertGameFull(mayhemGame(3005, 50, [12, 12, 11]), ALICE, "lcu"));
 const everything = getTrendsAugments(undefined, ALICE, "all");
 assert.equal(everything.previousGames, null);
-assert.deepEqual([everything.games, everything.recentGames], [4, 3]);
+assert.deepEqual([everything.games, everything.recentGames], [5, 3]);
 assert.deepEqual(
   [
     everything.rows.find((r) => r.augmentId === 11)?.picks,
     everything.rows.find((r) => r.augmentId === 11)?.recentPicks,
   ],
-  [4, 3],
+  [5, 3],
 );
 assert.deepEqual(
   everything.combos.map((c) => [c.augmentA, c.augmentB, c.games]),
-  [[11, 12, 2]],
+  [[11, 12, 3]],
 );
 assert.deepEqual(week.combos, []);
 assert.equal(

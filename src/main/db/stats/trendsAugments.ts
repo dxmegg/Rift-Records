@@ -100,7 +100,9 @@ export function getTrendsAugments(
     `)
       .all(...params, from) as TrendsAugments["daily"];
 
-    // Two different augments one player took in the same game; the renderer applies the minimum of games
+    // Two different augments one player took in the same game; the renderer applies the minimum of games.
+    // An augment can sit in two slots (event choices), so a pick counts once per player and game.
+    const pickKey = account ? "a.game_id * 100 + a.participant_id" : "a.game_id";
     const pairSource = account
       ? `FROM match_participant_augments a
          JOIN match_participant_augments b
@@ -120,7 +122,8 @@ export function getTrendsAugments(
     const combos = db
       .prepare(`
       SELECT a.augment_id AS augmentA, b.augment_id AS augmentB,
-             COUNT(*) AS games, SUM(ps.win) AS wins
+             COUNT(DISTINCT ${pickKey}) AS games,
+             COUNT(DISTINCT CASE WHEN ps.win = 1 THEN ${pickKey} END) AS wins
       ${pairSource}
       WHERE ${whereSql} AND g.game_creation >= ?
       GROUP BY a.augment_id, b.augment_id
