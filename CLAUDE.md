@@ -90,6 +90,8 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 - Przy procentach pokazuj liczbę gier.
 - Teksty w interfejsie pisz po angielsku.
 - Zmiany widoków sprawdź w działającej aplikacji przez port 9222. Weryfikuję je też sam, chyba że stwierdzę inaczej: napisz mi, co i gdzie obejrzeć.
+- Przy większej zmianie widoku najpierw zapisz krótką listę, co ma być widać (dane, zakresy, ile przewijania), i poczekaj na akceptację.
+- Przed „gotowe” sprawdź: każda liczba w widoku z zakresem dat go respektuje, etykiety nie są obcięte w wąskim oknie, hover pokazuje pełne dane.
 
 # Bezpieczeństwo
 
