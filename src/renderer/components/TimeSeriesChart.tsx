@@ -30,11 +30,14 @@ export const TIP_CLASS =
 export function TipBody({
   title,
   value,
+  valueColor,
   compare,
   detail,
 }: {
   title: ReactNode;
   value?: ReactNode;
+  // The value in the colour of its grade
+  valueColor?: string;
   compare?: ReactNode;
   detail?: ReactNode;
 }) {
@@ -42,7 +45,10 @@ export function TipBody({
     <>
       <div className="text-[12px] font-bold uppercase tracking-widest text-lol-gold">{title}</div>
       {value != null && (
-        <div className="font-display text-[22px] font-bold leading-tight text-lol-text-bright">
+        <div
+          className="font-display text-[22px] font-bold leading-tight text-lol-text-bright"
+          style={valueColor ? { color: valueColor } : undefined}
+        >
           {value}
         </div>
       )}
@@ -61,6 +67,7 @@ export function HoverTooltip({
   detail,
   value,
   compare,
+  valueColor,
   top = 4,
 }: {
   top?: number;
@@ -70,6 +77,7 @@ export function HoverTooltip({
   detail: ReactNode;
   value?: string | null;
   compare?: ReactNode;
+  valueColor?: string;
 }) {
   const anchor = useRef<HTMLSpanElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -107,7 +115,13 @@ export function HoverTooltip({
             visibility: place ? "visible" : "hidden",
           }}
         >
-          <TipBody title={label} value={value} compare={compare} detail={detail} />
+          <TipBody
+            title={label}
+            value={value}
+            valueColor={valueColor}
+            compare={compare}
+            detail={detail}
+          />
         </div>,
         document.body,
       )}

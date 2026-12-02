@@ -1,48 +1,59 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
   Area,
   CartesianGrid,
   ComposedChart,
   Line,
-  ReferenceDot,
   ReferenceLine,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
-import { HoverTooltip, useContainerWidth, type SeriesPoint } from "../TimeSeriesChart";
+import { HoverTooltip, type SeriesPoint } from "../TimeSeriesChart";
 
 // A smooth line chart (shadcn chart style, recharts) in the program's colours.
 // Takes the same data as TimeSeriesChart; the hover box is the shared portal one.
+// Width of the value axis and the room kept right of the last point
+const AXIS = 42;
+const RIGHT = 30;
+
 export function SmoothChart({
   points,
   yMin,
   yMax,
   ticks,
   refValue,
-  refLabel,
   format,
+  // Minimum height; the chart grows to the room its tile gives it
   height = 190,
   lines,
   area,
-  marks,
 }: {
   points: SeriesPoint[];
   yMin: number;
   yMax: number;
   ticks: number[];
   refValue?: number;
-  refLabel?: string;
   format: (v: number) => string;
   height?: number;
   // Several values per point (kills, deaths, assists) instead of the single `value`
   lines?: { label: string; color: string; values: (number | null)[] }[];
   // A filled line with no dots until hovered
   area?: boolean;
-  marks?: { index: number; label: string; color: string; below?: boolean }[];
 }) {
   const fill = useId();
-  const { ref, width } = useContainerWidth<HTMLDivElement>();
+  const ref = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setSize({ width: entry.contentRect.width, height: entry.contentRect.height }),
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const { width } = size;
   const [hover, setHover] = useState<{ index: number; x: number } | null>(null);
 
   const series = lines ?? [
@@ -58,164 +69,141 @@ export function SmoothChart({
     i,
     ...Object.fromEntries(series.map((s, k) => [`s${k}`, clamp(s.values[i])])),
   }));
+  // Room above and below, so a value on the edge is not cut off
+  const pad = (yMax - yMin) * 0.06;
   const dots = points.length <= 60;
   const every = Math.max(1, Math.ceil(points.length / 8));
   const hovered = hover ? points[hover.index] : null;
 
   return (
-    <div ref={ref} className="relative">
-      {width > 0 && (
-        <ComposedChart
-          width={width}
-          height={height}
-          data={rows}
-          margin={{ top: 18, right: 30, bottom: 0, left: 0 }}
-          onMouseMove={(s) => {
-            const index = Number(s.activeTooltipIndex);
-            setHover(
-              s.activeCoordinate && Number.isInteger(index) && index >= 0 && index < points.length
-                ? { index, x: s.activeCoordinate.x }
-                : null,
-            );
-          }}
-          onMouseLeave={() => setHover(null)}
-        >
-          <defs>
-            <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="var(--theme-crimson)" stopOpacity="0.8" />
-              <stop offset="1" stopColor="var(--theme-crimson)" stopOpacity="0.03" />
-            </linearGradient>
-          </defs>
-          <CartesianGrid
-            vertical={false}
-            horizontalValues={ticks}
-            stroke="var(--theme-border)"
-            strokeOpacity={0.6}
-          />
-          <XAxis
-            dataKey="i"
-            padding={{ left: 0, right: 0 }}
-            interval={every - 1}
-            tickLine={false}
-            axisLine={false}
-            tickMargin={6}
-            tick={{ fontSize: 12, fill: "var(--theme-text)" }}
-            tickFormatter={(i: number) => points[i]?.label ?? ""}
-          />
-          <YAxis
-            width={42}
-            domain={[yMin, yMax]}
-            ticks={ticks}
-            allowDataOverflow
-            tickLine={false}
-            axisLine={false}
-            tick={{ fontSize: 12, fill: "var(--theme-text)" }}
-            tickFormatter={format}
-          />
-          {refValue != null && (
-            <ReferenceLine
-              y={refValue}
-              stroke="var(--theme-text)"
-              strokeDasharray="4 4"
-              label={
-                refLabel
-                  ? {
-                      value: refLabel,
-                      position: "insideTopRight",
-                      fontSize: 11,
-                      fill: "var(--theme-text)",
-                    }
-                  : undefined
-              }
-            />
-          )}
-          <Tooltip
-            content={() => null}
-            cursor={{
-              stroke: "var(--theme-text-bright)",
-              strokeOpacity: 0.35,
-              strokeDasharray: "3 3",
+    <div ref={ref} className="relative flex-1" style={{ minHeight: height }}>
+      <div className="absolute inset-0">
+        {width > 0 && (
+          <ComposedChart
+            width={width}
+            height={size.height}
+            data={rows}
+            margin={{ top: 18, right: RIGHT, bottom: 0, left: 0 }}
+            onMouseMove={(s) => {
+              // Past the last point the chart reports the first one, so the index comes from x
+              const x = s.activeCoordinate?.x;
+              const n = points.length;
+              const step = n > 1 ? (width - AXIS - RIGHT) / (n - 1) : 0;
+              const index = x == null ? -1 : n === 1 ? 0 : Math.round((x - AXIS) / step);
+              setHover(
+                x != null && x >= AXIS && x <= width - RIGHT && index >= 0 && index < n
+                  ? { index, x: AXIS + index * step }
+                  : null,
+              );
             }}
-          />
-          {area && !lines && (
-            <Area
-              dataKey="s0"
-              type="monotone"
-              baseValue={yMin}
-              stroke="none"
-              fill={`url(#${fill})`}
-              connectNulls
-              isAnimationActive={false}
-              activeDot={false}
+            onMouseLeave={() => setHover(null)}
+          >
+            <defs>
+              <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="var(--theme-crimson)" stopOpacity="0.8" />
+                <stop offset="1" stopColor="var(--theme-crimson)" stopOpacity="0.03" />
+              </linearGradient>
+            </defs>
+            <CartesianGrid
+              vertical={false}
+              horizontalValues={ticks}
+              stroke="var(--theme-border)"
+              strokeOpacity={0.6}
             />
-          )}
-          {series.map((line, k) => (
-            <Line
-              key={line.label}
-              dataKey={`s${k}`}
-              type="monotone"
-              stroke={line.color}
-              strokeWidth={area ? 2.5 : 2}
-              connectNulls
-              isAnimationActive={false}
-              dot={
-                dots
-                  ? ({ cx, cy, payload }) => (
-                      <circle
-                        key={payload.i}
-                        cx={cx}
-                        cy={cy}
-                        r={3}
-                        fill={
-                          points[payload.i]?.faded
-                            ? "var(--theme-text)"
-                            : (points[payload.i]?.color ?? line.color)
-                        }
-                        stroke="var(--theme-card)"
-                        strokeWidth={1.5}
-                      />
-                    )
-                  : false
-              }
-              activeDot={{ r: 5, stroke: "var(--theme-card)", strokeWidth: 1.5 }}
+            <XAxis
+              dataKey="i"
+              padding={{ left: 0, right: 0 }}
+              interval={every - 1}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={6}
+              tick={{ fontSize: 12, fill: "var(--theme-text)" }}
+              tickFormatter={(i: number) => points[i]?.label ?? ""}
             />
-          ))}
-          {marks?.map(({ index, label, color, below }) => {
-            const v = clamp(points[index]?.value ?? null);
-            if (v == null) return null;
-            return (
-              <ReferenceDot
-                key={`${label}-${index}`}
-                x={index}
-                y={v}
-                r={9}
-                fill="none"
-                stroke={color}
-                strokeWidth={2}
-                ifOverflow="visible"
-                label={{
-                  value: label,
-                  position: below ? "bottom" : "top",
-                  offset: 8,
-                  fontSize: 12,
-                  fontWeight: 700,
-                  fill: color,
-                }}
+            <YAxis
+              width={AXIS}
+              domain={[yMin - pad, yMax + pad]}
+              ticks={ticks}
+              allowDataOverflow
+              tickLine={false}
+              axisLine={false}
+              tick={{ fontSize: 12, fill: "var(--theme-text)" }}
+              tickFormatter={format}
+            />
+            {refValue != null && (
+              <ReferenceLine
+                y={refValue}
+                zIndex={50}
+                stroke="var(--theme-text)"
+                strokeOpacity={0.3}
+                strokeDasharray="4 4"
               />
-            );
-          })}
-        </ComposedChart>
-      )}
-      {hovered && hover && (
-        <HoverTooltip
-          x={hover.x}
-          width={width}
-          label={hovered.long ?? hovered.label}
-          detail={hovered.detail}
-          compare={hovered.compare}
-          value={!lines && hovered.value != null ? format(hovered.value) : null}
-        />
-      )}
+            )}
+            <Tooltip
+              content={() => null}
+              cursor={{
+                stroke: "var(--theme-text-bright)",
+                strokeOpacity: 0.35,
+                strokeDasharray: "3 3",
+              }}
+            />
+            {area && !lines && (
+              <Area
+                dataKey="s0"
+                type="monotone"
+                baseValue={yMin}
+                stroke="none"
+                fill={`url(#${fill})`}
+                connectNulls
+                isAnimationActive={false}
+                activeDot={false}
+              />
+            )}
+            {series.map((line, k) => (
+              <Line
+                key={line.label}
+                dataKey={`s${k}`}
+                type="monotone"
+                stroke={line.color}
+                strokeWidth={area ? 2.5 : 2}
+                connectNulls
+                isAnimationActive={false}
+                dot={
+                  dots
+                    ? ({ cx, cy, payload }) => (
+                        <circle
+                          key={payload.i}
+                          cx={cx}
+                          cy={cy}
+                          r={3}
+                          fill={
+                            points[payload.i]?.faded
+                              ? "var(--theme-text)"
+                              : (points[payload.i]?.color ?? line.color)
+                          }
+                          stroke="var(--theme-card)"
+                          strokeWidth={1.5}
+                        />
+                      )
+                    : false
+                }
+                activeDot={{ r: 5, stroke: "var(--theme-card)", strokeWidth: 1.5 }}
+              />
+            ))}
+          </ComposedChart>
+        )}
+        {hovered && hover && (
+          <HoverTooltip
+            x={hover.x}
+            width={width}
+            label={hovered.long ?? hovered.label}
+            detail={hovered.detail}
+            compare={hovered.compare}
+            value={!lines && hovered.value != null ? format(hovered.value) : null}
+            valueColor={hovered.color}
+          />
+        )}
+      </div>
     </div>
   );
 }
