@@ -126,6 +126,8 @@ export interface SeriesPoint {
   faded?: boolean;
   // Colour of this point's dot, when it differs from the line
   color?: string;
+  // Difference to the average and the previous period, shown under the value
+  compare?: ReactNode;
 }
 
 export function clockPoint(label: string, long: string, games: number, wins: number): SeriesPoint {
@@ -152,6 +154,7 @@ export function TimeSeriesChart({
   height = 190,
   lines,
   area,
+  marks,
 }: {
   points: SeriesPoint[];
   yMin: number;
@@ -165,6 +168,8 @@ export function TimeSeriesChart({
   lines?: { label: string; color: string; values: (number | null)[] }[];
   // A filled line with no dots until hovered, instead of dots and bars behind it
   area?: boolean;
+  // Points called out on the line, e.g. the best and the worst period
+  marks?: { index: number; label: string; color: string; below?: boolean }[];
 }) {
   const fill = useId();
   const { ref, width } = useContainerWidth<HTMLDivElement>();
@@ -313,6 +318,25 @@ export function TimeSeriesChart({
               )}
             </g>
           ))}
+          {marks?.map(({ index, label, color, below }) => {
+            const v = points[index]?.value;
+            if (v == null) return null;
+            return (
+              <g key={`${label}-${index}`}>
+                <circle cx={x(index)} cy={y(v)} r={9} fill="none" stroke={color} strokeWidth={2} />
+                <text
+                  x={x(index)}
+                  y={below ? y(v) + 25 : y(v) - 15}
+                  textAnchor="middle"
+                  fontSize={12}
+                  fontWeight={700}
+                  fill={color}
+                >
+                  {label}
+                </text>
+              </g>
+            );
+          })}
           {points.map((p, i) =>
             i % labelEvery === 0 ? (
               <text
@@ -335,6 +359,7 @@ export function TimeSeriesChart({
           width={width}
           label={hovered.long ?? hovered.label}
           detail={hovered.detail}
+          compare={hovered.compare}
           value={!lines && hovered.value != null ? format(hovered.value) : null}
         />
       )}

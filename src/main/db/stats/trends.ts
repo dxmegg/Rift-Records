@@ -541,7 +541,7 @@ export function getTrendsData(
       }
     }
 
-    const last20Rows = db
+    const recentRows = db
       .prepare(`
       SELECT g.game_id as gameId, ps.champion_id as championId, g.game_creation as playedAt,
         ps.win as win, ps.kills as kills, ps.deaths as deaths, ps.assists as assists,
@@ -549,7 +549,7 @@ export function getTrendsData(
       ${fromSql}
       ${whereSql}
       ORDER BY g.game_creation DESC, g.game_id DESC
-      LIMIT 20
+      LIMIT 30
     `)
       .all(...params) as {
       gameId: number;
@@ -561,13 +561,13 @@ export function getTrendsData(
       assists: number;
       score: number | null;
     }[];
-    const last20AvgKda =
-      last20Rows.reduce((sum, game) => sum + game.kills + game.assists, 0) /
+    const recentAvgKda =
+      recentRows.reduce((sum, game) => sum + game.kills + game.assists, 0) /
       Math.max(
-        last20Rows.reduce((sum, game) => sum + game.deaths, 0),
+        recentRows.reduce((sum, game) => sum + game.deaths, 0),
         1,
       );
-    const last20Games = last20Rows.reverse().map((game) => ({ ...game, win: game.win === 1 }));
+    const recentGames = recentRows.reverse().map((game) => ({ ...game, win: game.win === 1 }));
 
     const peakWindow = Array.from({ length: 24 }, (_, startHour) => {
       const nextHour = (startHour + 1) % 24;
@@ -804,8 +804,8 @@ export function getTrendsData(
       maxWinStreak,
       maxLossStreak,
       avgSessionKda: avgKdaAll,
-      last20Games,
-      last20AvgKda,
+      recentGames,
+      recentAvgKda,
       currentStreak,
     };
 

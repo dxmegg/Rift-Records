@@ -521,26 +521,26 @@ assert.equal(db.pragma("user_version", { simple: true }), 34);
 assert.deepEqual(await restoreBackup(oldSnapshot.file), { games: 4 });
 assert.deepEqual(fingerprint(), beforeUpgrade);
 
-// ---- Recent form: the 20 latest games, oldest first ----
+// ---- Recent form: the 30 latest games, oldest first ----
 await openDb("recent-form");
 seed();
-for (let gameId = 2001; gameId <= 2022; gameId++) {
+for (let gameId = 2001; gameId <= 2032; gameId++) {
   assert.ok(insertGameFull(game(gameId, ALICE, "x"), ALICE, "lcu"));
 }
-const recent = getTrendsData(undefined, ALICE).streaks.last20Games;
+const recent = getTrendsData(undefined, ALICE).streaks.recentGames;
 assert.deepEqual(
   recent.map((g) => g.gameId),
-  Array.from({ length: 20 }, (_, i) => 2003 + i),
+  Array.from({ length: 30 }, (_, i) => 2003 + i),
 );
-assert.deepEqual(recent[19], {
-  gameId: 2022,
+assert.deepEqual(recent[29], {
+  gameId: 2032,
   championId: 10,
-  playedAt: 1_760_000_000_000 + 2022,
+  playedAt: 1_760_000_000_000 + 2032,
   win: true,
   kills: 0,
   deaths: 3,
   assists: 7,
-  score: recent[19].score,
+  score: recent[29].score,
 });
 // The data behind the month charts and the session squares
 const trends = getTrendsData(undefined, ALICE);
@@ -560,7 +560,7 @@ assert.equal(
 assert.equal(getTrendsData(undefined, ALICE, "7d").combatEconomy?.ccTime, 0);
 
 // The date range applies to it too: these games are older than a week
-assert.deepEqual(getTrendsData(undefined, ALICE, "7d").streaks.last20Games, []);
+assert.deepEqual(getTrendsData(undefined, ALICE, "7d").streaks.recentGames, []);
 
 // ---- Augments tab: the owner's own augments of Mayhem games, in the range and the one before ----
 await openDb("trends-augments");

@@ -1398,7 +1398,7 @@ export interface TrendsData {
     maxLossStreak: number;
     avgSessionKda: number;
     // Oldest first
-    last20Games: {
+    recentGames: {
       gameId: number;
       win: boolean;
       championId: number;
@@ -1408,7 +1408,7 @@ export interface TrendsData {
       playedAt: number;
       score: number | null;
     }[];
-    last20AvgKda: number;
+    recentAvgKda: number;
     currentStreak: { type: "W" | "L" | null; count: number };
   };
   winningConditions: {

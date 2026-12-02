@@ -9,6 +9,7 @@ import {
   MIN_GAMES,
   rollingWinRate,
   scoreGrade,
+  standouts,
   winRateGrade,
   type Grade,
   type Period,
@@ -72,9 +73,42 @@ function OverTime({
   const best = extreme(1);
   const worst = extreme(-1);
 
-  const points: SeriesPoint[] = periods.map((p) => {
+  const scoredTotal = periods.reduce((sum, p) => sum + p.scored, 0);
+  const overall =
+    metric === "winRate"
+      ? average
+      : metric === "score"
+        ? scoredTotal
+          ? periods.reduce((sum, p) => sum + p.scoreSum, 0) / scoredTotal
+          : null
+        : kdaOf(
+            periods.reduce((sum, p) => sum + p.kills, 0),
+            periods.reduce((sum, p) => sum + p.deaths, 0),
+            periods.reduce((sum, p) => sum + p.assists, 0),
+          );
+  const unitText = metric === "winRate" ? " pp" : "";
+  const digits = metric === "winRate" ? 1 : metric === "score" ? 1 : 2;
+  const points: SeriesPoint[] = periods.map((p, i) => {
     const value = valueOf(p);
+    const before = i > 0 ? valueOf(periods[i - 1]) : null;
+    const arrow = (v: number, to: number) =>
+      `${v >= to ? "▲" : "▼"} ${Math.abs(v - to).toFixed(digits)}${unitText}`;
     return {
+      compare:
+        value == null ? undefined : (
+          <>
+            {overall != null && (
+              <div>
+                {arrow(value, overall)} vs your {format(overall)}
+              </div>
+            )}
+            {before != null && periods[i - 1].games > 0 && (
+              <div className="text-lol-text">
+                {arrow(value, before)}, was {format(before)}
+              </div>
+            )}
+          </>
+        ),
       label: periodLabel(p, unit),
       games: p.games,
       value,
@@ -91,6 +125,21 @@ function OverTime({
     ? Math.min(metric === "winRate" ? 100 : 30, Math.ceil(Math.max(...values) + margin))
     : 1;
 
+  const marksOf = () => [
+    ...(best
+      ? [{ index: periods.indexOf(best.period), label: "Best", color: "var(--theme-win)" }]
+      : []),
+    ...(worst
+      ? [
+          {
+            index: periods.indexOf(worst.period),
+            label: "Worst",
+            color: "var(--theme-loss)",
+            below: true,
+          },
+        ]
+      : []),
+  ];
   const perGame = (pick: (p: Period) => number) => periods.map((p) => pick(p) / p.games);
   const lines = [
     { label: "Kills", color: "var(--theme-win)", values: perGame((p) => p.kills) },
@@ -117,6 +166,11 @@ function OverTime({
     <Tile
       title="Over time"
       className="xl:col-span-7"
+      info={
+        metric === "rolling"
+          ? `Win rate of the last ${ROLLING_GAMES} games after every game. Hover a point for the details.`
+          : `Hover a point for the games behind it, the difference to your average and the previous ${unit}. The ring marks your best and worst ${unit} with at least ${MIN_GAMES} games.`
+      }
       note={
         <span className="flex flex-wrap gap-1">
           {METRICS.map((m) => (
@@ -125,7 +179,7 @@ function OverTime({
               key={m.value}
               aria-pressed={metric === m.value}
               onClick={() => setMetric(m.value)}
-              className={`rounded-md px-2 py-1 text-[12px] font-semibold transition-colors ${
+              className={`rounded-md px-2.5 py-1 text-[14px] font-semibold transition-colors ${
                 metric === m.value
                   ? "bg-lol-crimson text-white"
                   : "text-lol-text hover:text-lol-text-bright"
@@ -149,6 +203,7 @@ function OverTime({
               games: 0,
               value: p.rate,
               detail: `last ${ROLLING_GAMES} games`,
+              compare: `${p.rate >= average ? "▲" : "▼"} ${Math.abs(p.rate - average).toFixed(1)} pp vs your ${average.toFixed(0)}%`,
             }))}
             yMin={0}
             yMax={100}
@@ -176,6 +231,7 @@ function OverTime({
           yMin={yMin}
           yMax={yMax}
           ticks={[yMin, (yMin + yMax) / 2, yMax]}
+          marks={marksOf()}
           refValue={metric === "winRate" ? average : undefined}
           refLabel={metric === "winRate" ? `average ${average.toFixed(0)}%` : undefined}
           format={format}
@@ -183,33 +239,28 @@ function OverTime({
           area
         />
       )}
-      <div className="mt-1 flex flex-wrap justify-center gap-4 text-[12px] text-lol-text">
+      <div className="mt-2 flex flex-wrap justify-center gap-x-6 gap-y-1 text-[14px] text-lol-text">
         {metric === "kills" &&
           lines.map((line) => (
             <span key={line.label} className="inline-flex items-center gap-1.5">
-              <i className="h-2 w-2 rounded-full" style={{ backgroundColor: line.color }} />
+              <i className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: line.color }} />
               {line.label} per game
             </span>
           ))}
-        {metric === "rolling" ? (
-          <span>win rate of the last {ROLLING_GAMES} games after every game</span>
-        ) : (
+        {metric !== "rolling" && metric !== "kills" && (
           <>
             {best && (
               <span>
-                best {unit}:{" "}
-                <b className="text-lol-text-bright">{periodLabel(best.period, unit)}</b>{" "}
-                {format(best.value)}
+                best {unit}: <b className="text-lol-win">{periodLabel(best.period, unit)}</b>{" "}
+                <b className="text-lol-text-bright">{format(best.value)}</b>
               </span>
             )}
             {worst && (
               <span>
-                worst {unit}:{" "}
-                <b className="text-lol-text-bright">{periodLabel(worst.period, unit)}</b>{" "}
-                {format(worst.value)}
+                worst {unit}: <b className="text-lol-loss">{periodLabel(worst.period, unit)}</b>{" "}
+                <b className="text-lol-text-bright">{format(worst.value)}</b>
               </span>
             )}
-            <span>hover a point for the games behind it</span>
           </>
         )}
       </div>
@@ -275,11 +326,11 @@ function Takeaways({ items, average }: { items: Takeaway[]; average: number }) {
   );
 }
 
-function RecentForm({ data }: { data: TrendsData }) {
+function RecentForm({ data, average }: { data: TrendsData; average: number }) {
   const { streaks } = data;
   const champData = useChampionData();
   const navigate = useNavigate();
-  const games = [...streaks.last20Games].reverse();
+  const games = [...streaks.recentGames].reverse();
   const wins = games.filter((game) => game.win).length;
   const winRate = rate(wins, games.length);
   const current = streaks.currentStreak;
@@ -288,20 +339,37 @@ function RecentForm({ data }: { data: TrendsData }) {
   const picks = new Map<number, number>();
   for (const g of games) picks.set(g.championId, (picks.get(g.championId) ?? 0) + 1);
   const favourite = [...picks].sort((a, b) => b[1] - a[1])[0];
+  const perChampion = new Map<number, { games: number; wins: number }>();
+  for (const g of games) {
+    const row = perChampion.get(g.championId) ?? { games: 0, wins: 0 };
+    perChampion.set(g.championId, { games: row.games + 1, wins: row.wins + (g.win ? 1 : 0) });
+  }
+  // Two games is the least that says anything about a champion in a stretch this short
+  const { best, worst } = standouts(
+    [...perChampion].map(([id, row]) => ({ label: getChampionName(champData, id), ...row })),
+    winRate,
+    2,
+  );
+  const running = rollingWinRate(
+    games.map((g) => ({ owner: "", time: g.playedAt, duration: 0, win: g.win ? 1 : 0 })),
+    10,
+  );
 
   const figure = (label: string, value: string, style?: CSSProperties, hint?: string) => (
     <div className="flex items-baseline gap-2" title={hint}>
       <b className="font-display text-[24px] tabular-nums text-lol-text-bright" style={style}>
         {value}
       </b>
-      <span className="text-[12px] text-lol-text">{label}</span>
+      <span className="text-[14px] text-lol-text">{label}</span>
     </div>
   );
+  const vsPeriod = winRate - average;
 
   return (
     <Tile
       title="Recent form"
-      note={`last ${games.length} games · newest first (gold frame)`}
+      note={`last ${games.length} games`}
+      info="Newest first; the gold frame is the latest game. Win rate is compared with the whole selected range. Best and worst champion need at least 2 games in this stretch."
       className="xl:col-span-12"
     >
       <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
@@ -317,9 +385,9 @@ function RecentForm({ data }: { data: TrendsData }) {
           avgScore == null ? undefined : scoreGrade(avgScore).label,
         )}
         {figure(
-          `KDA · ${kdaGrade(streaks.last20AvgKda).label}`,
-          streaks.last20AvgKda.toFixed(2),
-          graded(kdaGrade(streaks.last20AvgKda)),
+          `KDA · ${kdaGrade(streaks.recentAvgKda).label}`,
+          streaks.recentAvgKda.toFixed(2),
+          graded(kdaGrade(streaks.recentAvgKda)),
         )}
         {figure(
           "current streak",
@@ -332,6 +400,46 @@ function RecentForm({ data }: { data: TrendsData }) {
         <div className="flex h-2.5 min-w-[120px] flex-1 overflow-hidden rounded-full bg-lol-loss">
           <div className="bg-lol-win" style={{ width: `${winRate}%` }} />
         </div>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2 text-[15px] text-lol-text">
+        <span>
+          <b className={vsPeriod >= 0 ? "text-lol-win" : "text-lol-loss"}>
+            {vsPeriod >= 0 ? "▲" : "▼"} {Math.abs(vsPeriod).toFixed(1)} pp
+          </b>{" "}
+          vs the range ({average.toFixed(0)}%)
+        </span>
+        {best && (
+          <span>
+            best: <b className="text-lol-win">{best.label}</b> {best.wins}/{best.games}
+          </span>
+        )}
+        {worst && (
+          <span>
+            worst: <b className="text-lol-loss">{worst.label}</b> {worst.wins}/{worst.games}
+          </span>
+        )}
+        {running.length > 1 && (
+          <span className="flex items-center gap-2">
+            rolling 10
+            <svg
+              viewBox="0 0 100 24"
+              preserveAspectRatio="none"
+              className="h-8 w-40"
+              aria-hidden="true"
+            >
+              <polyline
+                fill="none"
+                stroke="var(--theme-accent)"
+                strokeWidth="2"
+                vectorEffect="non-scaling-stroke"
+                points={running
+                  .map((p, i) => `${(i / (running.length - 1)) * 100},${24 - (p.rate / 100) * 24}`)
+                  .join(" ")}
+              />
+            </svg>
+            <b className="text-lol-text-bright">{running[running.length - 1].rate.toFixed(0)}%</b>
+          </span>
+        )}
       </div>
       <div
         className="mt-4 grid grid-cols-5 gap-2.5 xl:grid-cols-10"
@@ -428,7 +536,7 @@ export function Overview({
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
       <OverTime periods={periods} unit={unit} data={data} average={average} />
       <Takeaways items={takeaways} average={average} />
-      <RecentForm data={data} />
+      <RecentForm data={data} average={average} />
     </div>
   );
 }
