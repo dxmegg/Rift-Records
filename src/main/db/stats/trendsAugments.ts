@@ -49,6 +49,11 @@ export function getTrendsAugments(
     };
 
     const augmentId = account ? "mpa.augment_id" : "ga.augment_id";
+    // An augment can sit in two slots (event choices): a pick counts once per player and game
+    const rowKey = account ? "mpa.game_id * 100 + mpa.participant_id" : "ga.game_id";
+    const picksIn = (cond: string) => `COUNT(DISTINCT CASE WHEN ${cond} THEN ${rowKey} END)`;
+    const winsIn = (cond: string) =>
+      `COUNT(DISTINCT CASE WHEN ${cond} AND ps.win = 1 THEN ${rowKey} END)`;
     const augmentSource = account
       ? `FROM match_participant_augments mpa
          JOIN match_participants mp
@@ -65,12 +70,12 @@ export function getTrendsAugments(
     const rows = db
       .prepare(`
       SELECT ${augmentId} AS augmentId,
-             SUM(g.game_creation >= ?) AS picks,
-             SUM(CASE WHEN g.game_creation >= ? THEN ps.win ELSE 0 END) AS wins,
-             SUM(g.game_creation >= ? AND g.game_creation < ?) AS previousPicks,
-             SUM(CASE WHEN g.game_creation >= ? AND g.game_creation < ? THEN ps.win ELSE 0 END) AS previousWins,
-             SUM(g.game_creation >= ?) AS recentPicks,
-             SUM(CASE WHEN g.game_creation >= ? THEN ps.win ELSE 0 END) AS recentWins,
+             ${picksIn("g.game_creation >= ?")} AS picks,
+             ${winsIn("g.game_creation >= ?")} AS wins,
+             ${picksIn("g.game_creation >= ? AND g.game_creation < ?")} AS previousPicks,
+             ${winsIn("g.game_creation >= ? AND g.game_creation < ?")} AS previousWins,
+             ${picksIn("g.game_creation >= ?")} AS recentPicks,
+             ${winsIn("g.game_creation >= ?")} AS recentWins,
              MIN(g.game_creation) AS firstPlayed
       ${augmentSource}
       WHERE ${whereSql}
@@ -93,7 +98,7 @@ export function getTrendsAugments(
       .prepare(`
       SELECT date(g.game_creation / 1000, 'unixepoch', 'localtime') AS day,
              ${augmentId} AS augmentId,
-             COUNT(*) AS picks
+             COUNT(DISTINCT ${rowKey}) AS picks
       ${augmentSource}
       WHERE ${whereSql} AND g.game_creation >= ?
       GROUP BY day, ${augmentId}
@@ -101,7 +106,6 @@ export function getTrendsAugments(
       .all(...params, from) as TrendsAugments["daily"];
 
     // Two different augments one player took in the same game; the renderer applies the minimum of games.
-    // An augment can sit in two slots (event choices), so a pick counts once per player and game.
     const pickKey = account ? "a.game_id * 100 + a.participant_id" : "a.game_id";
     const pairSource = account
       ? `FROM match_participant_augments a

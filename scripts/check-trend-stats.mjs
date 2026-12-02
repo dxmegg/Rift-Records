@@ -16,7 +16,7 @@ import {
   comparesRecent,
   rarityRates,
   recentFigures,
-  pickRate,
+  rate,
   per100,
   sideVerdict,
   spellShares,
@@ -167,8 +167,8 @@ const augments = {
     { augmentA: 2, augmentB: 3, games: 6, wins: 6 },
   ],
 };
-assert.equal(pickRate(25, 50), 50);
-assert.equal(pickRate(1, 0), 0);
+assert.equal(rate(25, 50), 50);
+assert.equal(rate(1, 0), 0);
 const figures = augmentFigures(augments);
 // 25 picks in 50 games = 50%, against 10 in 100 = 10%: +40 points
 assert.equal(figures[0].rate, 50);
@@ -283,25 +283,22 @@ assert.equal(
   "Red side +10.0 pp",
 );
 assert.equal(sideVerdict(side(0, 0), side(10, 5)), null);
-const spells = spellShares(
-  [
-    { spellA: 4, spellB: 32, games: 6, wins: 3, previousGames: 2 },
-    { spellA: 4, spellB: 6, games: 3, wins: 1, previousGames: 2 },
-    { spellA: 1, spellB: 4, games: 1, wins: 1, previousGames: 0 },
-  ],
-  2,
-);
+const spells = spellShares([
+  { spellA: 4, spellB: 32, games: 6, wins: 3, previousGames: 2 },
+  { spellA: 4, spellB: 6, games: 3, wins: 1, previousGames: 2 },
+  { spellA: 1, spellB: 4, games: 1, wins: 1, previousGames: 0 },
+]);
 assert.deepEqual(
-  spells.pairs.map((p) => [p.spellA, p.spellB, p.share]),
+  spells.map((p) => [p.spellA, p.spellB, p.share]),
   [
     [4, 32, 60],
     [4, 6, 30],
+    [1, 4, 10],
   ],
 );
 // 60% now against 50% of the 4 games before
-assert.equal(spells.pairs[0].change, 10);
-assert.deepEqual([spells.other?.games, spells.other?.wins], [1, 1]);
-assert.equal(spellShares([], 4).other, null);
+assert.equal(spells[0].change, 10);
+assert.deepEqual(spellShares([]), []);
 
 // Activity: Wednesday 2 Dec 2026, afternoon
 const today = new Date(2026, 11, 2, 15);

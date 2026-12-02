@@ -20,7 +20,7 @@ const NEUTRAL_PP = 2;
 // Every pair of the range in a scrolling list, with its share against the period before
 function Spells({ data, average }: { data: TrendsData; average: number }) {
   const names = useSummonerSpellData();
-  const { pairs } = spellShares(data.summonerSpells, Infinity);
+  const pairs = spellShares(data.summonerSpells);
   const name = (id: number) => names[id]?.name ?? "Unknown";
   return (
     <Tile

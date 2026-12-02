@@ -646,9 +646,16 @@ assert.deepEqual(
   [[11, 12, 3]],
 );
 assert.deepEqual(week.combos, []);
+// Augment 12 fills two slots of game 3005 but is one pick there
+assert.equal(everything.rows.find((r) => r.augmentId === 12)?.picks, 3);
 assert.equal(
   everything.rows.reduce((sum, r) => sum + r.picks, 0),
-  db.prepare("SELECT COUNT(*) FROM match_participant_augments").pluck().get(),
+  db
+    .prepare(
+      "SELECT COUNT(*) FROM (SELECT DISTINCT game_id, participant_id, augment_id FROM match_participant_augments)",
+    )
+    .pluck()
+    .get(),
 );
 // ARAM games have no augments and never count as games of the tab
 assert.equal(getTrendsAugments(450, ALICE, "all").games, 0);

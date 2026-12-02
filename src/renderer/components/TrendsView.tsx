@@ -72,7 +72,7 @@ const TABS = [
     id: "augments",
     title: "Augments",
     about:
-      "The augments you take: what you pick most, which ones win, what is rising or fading against the period before, and how rare your picks are.",
+      "The augments you take: what you pick most, which ones win, what is rising or fading (against the period before, or the last 30 days for a year or all time), and how rare your picks are.",
   },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
@@ -247,7 +247,7 @@ export function TrendsView({
     </div>
   );
 
-  // The matchup panels do not depend on the range, so an empty period must not hide them
+  // The matchup panels run their own queries, so a period without games must not hide them
   if (tab === "matchups") return frame(matchups);
   if (tab === "augments") return frame(augments);
 

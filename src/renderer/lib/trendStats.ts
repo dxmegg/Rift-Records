@@ -264,7 +264,8 @@ export function buildPeriods(daily: TrendsDay[], unit: PeriodUnit): Period[] {
 
 // ---- Augments tab ----
 
-export const pickRate = (picks: number, games: number) => (games > 0 ? (picks / games) * 100 : 0);
+// Percentage of `total`; 0 when there is nothing to divide by
+export const rate = (part: number, total: number) => (total > 0 ? (part / total) * 100 : 0);
 
 // Picks an augment needs before its win rate is ranked; a short range has fewer picks to go on
 export const MIN_AUGMENT_PICKS: Record<TrendsRange, number> = {
@@ -289,13 +290,13 @@ export type AugmentFigure = TrendsAugments["rows"][number] & {
 export function augmentFigures(data: TrendsAugments): AugmentFigure[] {
   const { games, previousGames } = data;
   return data.rows.map((row) => {
-    const rate = pickRate(row.picks, games);
-    const previousRate = previousGames ? pickRate(row.previousPicks, previousGames) : null;
+    const pick = rate(row.picks, games);
+    const previousRate = previousGames ? rate(row.previousPicks, previousGames) : null;
     return {
       ...row,
-      rate,
+      rate: pick,
       previousRate,
-      change: previousRate == null ? null : rate - previousRate,
+      change: previousRate == null ? null : pick - previousRate,
     };
   });
 }
@@ -337,17 +338,17 @@ export function recentFigures(data: TrendsAugments): AugmentFigure[] {
   const restGames = data.games - data.recentGames;
   return data.rows.map((row) => {
     const previousPicks = row.picks - row.recentPicks;
-    const rate = pickRate(row.recentPicks, data.recentGames);
-    const previousRate = data.recentGames && restGames ? pickRate(previousPicks, restGames) : null;
+    const pick = rate(row.recentPicks, data.recentGames);
+    const previousRate = data.recentGames && restGames ? rate(previousPicks, restGames) : null;
     return {
       ...row,
       picks: row.recentPicks,
       wins: row.recentWins,
       previousPicks,
       previousWins: row.wins - row.recentWins,
-      rate,
+      rate: pick,
       previousRate,
-      change: previousRate == null ? null : rate - previousRate,
+      change: previousRate == null ? null : pick - previousRate,
     };
   });
 }
@@ -434,33 +435,23 @@ export function sideVerdict(team1: Split, team2: Split) {
 
 export type SpellPair = TrendsData["summonerSpells"][number];
 
-// The most played pairs; the rest of the games are "Other". Share is of the games with both spells known.
-export function spellShares(pairs: SpellPair[], top: number) {
+// Every pair played, most played first. Share is of the games with both spells known.
+export function spellShares(pairs: SpellPair[]) {
   const total = pairs.reduce((sum, p) => sum + p.games, 0);
   const previousTotal = pairs.reduce((sum, p) => sum + p.previousGames, 0);
   const share = (games: number, of: number) => (of > 0 ? (games / of) * 100 : 0);
-  const row = (p: { games: number; wins: number; previousGames: number }) => ({
-    games: p.games,
-    wins: p.wins,
-    share: share(p.games, total),
-    change:
-      previousTotal > 0 ? share(p.games, total) - share(p.previousGames, previousTotal) : null,
-  });
-  const ranked = pairs
+  return pairs
     .filter((p) => p.games > 0)
-    .sort((a, b) => b.games - a.games || a.spellA - b.spellA || a.spellB - b.spellB);
-  const rest = ranked.slice(top).reduce(
-    (sum, p) => ({
-      games: sum.games + p.games,
-      wins: sum.wins + p.wins,
-      previousGames: sum.previousGames + p.previousGames,
-    }),
-    { games: 0, wins: 0, previousGames: 0 },
-  );
-  return {
-    pairs: ranked.slice(0, top).map((p) => ({ spellA: p.spellA, spellB: p.spellB, ...row(p) })),
-    other: rest.games > 0 ? row(rest) : null,
-  };
+    .sort((a, b) => b.games - a.games || a.spellA - b.spellA || a.spellB - b.spellB)
+    .map((p) => ({
+      spellA: p.spellA,
+      spellB: p.spellB,
+      games: p.games,
+      wins: p.wins,
+      share: share(p.games, total),
+      change:
+        previousTotal > 0 ? share(p.games, total) - share(p.previousGames, previousTotal) : null,
+    }));
 }
 
 // ---- When you play: activity ----

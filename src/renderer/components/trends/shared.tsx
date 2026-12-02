@@ -2,14 +2,14 @@
 import { CircleHelp } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import { formatNumber } from "../../lib/format";
-import { winRateScale, MIN_GAMES } from "../../lib/trendStats";
+import { rate, winRateScale, MIN_GAMES } from "../../lib/trendStats";
 import { Title } from "../live/shared";
 import { TIP_CLASS, TipBody } from "../TimeSeriesChart";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 export const ROW = "rounded-xl border border-lol-border/40 bg-black/25";
 
-export const rate = (wins: number, games: number) => (games > 0 ? (wins / games) * 100 : 0);
+export { rate };
 export const kdaOf = (kills: number, deaths: number, assists: number) =>
   (kills + assists) / Math.max(deaths, 1);
 
