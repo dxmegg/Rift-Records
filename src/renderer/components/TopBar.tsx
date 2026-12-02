@@ -40,7 +40,7 @@ const PAGE_TITLES: Record<string, string> = {
   data: "Storage",
   settings: "Settings",
   "whats-new": "What's new",
-  wip: "Work in progress",
+  wip: "Dev tab",
   debug: "Your Profile Redesign",
   "season-recap": "Season recap",
   history: "History",

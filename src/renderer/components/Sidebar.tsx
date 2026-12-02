@@ -63,7 +63,7 @@ const NAV_GROUPS = [
   },
 ];
 
-// The pages reached through Work in progress keep its link lit
+// The pages reached through the Dev tab keep its link lit
 const WIP_PATHS = ["/wip", "/debug", "/challenges", "/runes", "/season-recap"];
 
 export function Sidebar() {
@@ -131,7 +131,7 @@ export function Sidebar() {
             }`}
           >
             <HourglassIcon className="h-[15px] w-[15px] shrink-0" />
-            <span>WORK IN PROGRESS</span>
+            <span>DEV TAB</span>
           </NavLink>
         )}
       </div>

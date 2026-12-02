@@ -373,23 +373,16 @@ export function AboutSection() {
 
       <section className="app-tile flex min-w-0 items-center justify-between gap-4 lg:col-span-2">
         <div>
-          <h3 className="font-display text-[15px] font-bold text-lol-text-bright">
-            See what I&apos;m working on
-          </h3>
+          <h3 className="font-display text-[15px] font-bold text-lol-text-bright">Dev tab</h3>
           <p className="text-[12.5px] text-lol-text">
-            Adds a Work in progress tab with things that are unfinished or broken, and sample data
-            on Live Game.
+            Adds a Dev tab with things that are unfinished or broken, and sample data on Live Game.
           </p>
           <p className="mt-1 text-[12.5px] text-lol-gold">
             Warning: some of these tools change your database. Backing it up first is recommended;
             switching this on does not make a backup.
           </p>
         </div>
-        <Switch
-          label="See what I'm working on"
-          checked={devMode}
-          onChange={() => setDevMode(!devMode)}
-        />
+        <Switch label="Dev tab" checked={devMode} onChange={() => setDevMode(!devMode)} />
       </section>
     </div>
   );

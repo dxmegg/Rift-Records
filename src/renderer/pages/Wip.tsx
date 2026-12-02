@@ -17,7 +17,7 @@ export default function Wip() {
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
       <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
-        Work in progress
+        Dev tab
       </h1>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
         {/* Mayhem has no runes */}
