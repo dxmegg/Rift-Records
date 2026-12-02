@@ -175,25 +175,26 @@ function Economy({ queues }: { queues: MatchInsights["queues"] }) {
               [
                 ["Gold / min", q.goldPerMin?.toFixed(0)],
                 ["CS / min", q.csPerMin?.toFixed(1)],
-                // Where turrets are the only objective (Mayhem) Riot reports the same number twice
-                ...(q.objectiveDamage === q.turretDamage
-                  ? []
-                  : [
-                      [
-                        "Damage to objectives",
-                        q.objectiveDamage && formatNumber(Math.round(q.objectiveDamage)),
-                      ] as const,
-                    ]),
+                [
+                  "Damage to objectives",
+                  q.objectiveDamage && formatNumber(Math.round(q.objectiveDamage)),
+                ],
                 ["Damage to turrets", q.turretDamage && formatNumber(Math.round(q.turretDamage))],
               ] as const
-            ).map(([label, value]) => (
-              <div key={label} className="flex items-baseline gap-2">
-                <b className="font-display text-[20px] tabular-nums text-lol-text-bright">
-                  {value ?? "—"}
-                </b>
-                <span className="text-[12px] text-lol-text">{label}</span>
-              </div>
-            ))}
+            )
+              // Where turrets are the only objective (Mayhem) Riot reports the same number twice
+              .filter(
+                ([label]) =>
+                  label !== "Damage to objectives" || q.objectiveDamage !== q.turretDamage,
+              )
+              .map(([label, value]) => (
+                <div key={label} className="flex items-baseline gap-2">
+                  <b className="font-display text-[20px] tabular-nums text-lol-text-bright">
+                    {value ?? "—"}
+                  </b>
+                  <span className="text-[12px] text-lol-text">{label}</span>
+                </div>
+              ))}
           </div>
         ))}
       </div>
