@@ -9,77 +9,179 @@ import {
   winRateScale,
   MIN_GAMES,
 } from "../../lib/trendStats";
+import { useSummonerSpellData } from "../../hooks/useChampions";
 import SummonerSpellIcon from "../SummonerSpellIcon";
-import { Empty, Hover, rate, RateColumns, Ring, ROW, Tile } from "./shared";
+import { TipBody } from "../TimeSeriesChart";
+import { Delta, Empty, Hover, rate, RateColumns, Ring, ROW, Tile, WinLoss } from "./shared";
 
-const SPELL_ROWS = 4;
 // A move under two points is noise, as everywhere on Trends
 const NEUTRAL_PP = 2;
 
+// Every pair of the range in a scrolling list, with its share against the period before
 function Spells({ data, average }: { data: TrendsData; average: number }) {
-  const { pairs, other } = spellShares(data.summonerSpells, SPELL_ROWS);
-  const rows = [...pairs, ...(other ? [{ ...other, spellA: 0, spellB: 0 }] : [])];
+  const names = useSummonerSpellData();
+  const { pairs } = spellShares(data.summonerSpells, Infinity);
+  const name = (id: number) => names[id]?.name ?? "Unknown";
   return (
     <Tile
       title="Summoner spells"
-      note="most played pairs, share against the period before"
+      info="Every pair you played in this range. Share is the part of your games with this pair; the arrow compares it with the period before. Pairs depend on the champion."
       className="xl:col-span-2"
     >
-      {rows.length === 0 ? (
+      {pairs.length === 0 ? (
         <Empty text="No summoner spells saved for this range" />
       ) : (
-        <div className="flex flex-1 flex-col justify-center gap-1.5">
-          {rows.map((row) => {
-            const value = rate(row.wins, row.games);
-            const diff = value - average;
-            return (
-              <Hover
-                key={`${row.spellA}-${row.spellB}`}
-                tip={`${row.spellA ? "" : "All other pairs: "}${formatNumber(row.games)} games, ${row.wins}W–${row.games - row.wins}L. Pairs depend on the champion.`}
-              >
-                <div
-                  className={`grid grid-cols-[56px_minmax(0,1fr)_auto_auto] items-center gap-3 px-3 py-1.5 ${ROW}`}
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="grid grid-cols-[minmax(0,1fr)_150px_90px_70px_70px] gap-3 px-3 pb-1 text-[12px] font-bold uppercase tracking-widest text-lol-text">
+            <span>Pair</span>
+            <span>Share</span>
+            <span className="text-right">Games</span>
+            <span className="text-right">Win rate</span>
+            <span className="text-right">vs avg</span>
+          </div>
+          <div className="scroll-themed flex max-h-[300px] flex-col gap-1.5 overflow-y-auto pr-1">
+            {pairs.map((row) => {
+              const value = rate(row.wins, row.games);
+              // Rounded first, so a tiny gap never reads "−0"
+              const diff = Math.round(value - average);
+              const thin = row.games < MIN_GAMES;
+              const before = row.change == null ? null : row.share - row.change;
+              const title = `${name(row.spellA)} + ${name(row.spellB)}`;
+              return (
+                <Hover
+                  key={`${row.spellA}-${row.spellB}`}
+                  tip={
+                    <TipBody
+                      title={title}
+                      value={`${value.toFixed(0)}%`}
+                      valueColor={thin ? undefined : winRateScale(value)}
+                      compare={
+                        thin ? undefined : (
+                          <Delta
+                            value={value}
+                            to={average}
+                            what="your average"
+                            unit=" pp"
+                            digits={1}
+                            shown={`${average.toFixed(0)}%`}
+                          />
+                        )
+                      }
+                      detail={
+                        <>
+                          <WinLoss games={row.games} wins={row.wins} />
+                          {thin ? " (too few to judge)" : ""}
+                        </>
+                      }
+                    />
+                  }
                 >
-                  <div className="flex gap-1">
-                    {row.spellA ? (
-                      <>
-                        <SummonerSpellIcon spellId={row.spellA} size={24} />
-                        <SummonerSpellIcon spellId={row.spellB} size={24} />
-                      </>
-                    ) : (
-                      <span className="text-[13px] font-bold text-lol-text">Other</span>
-                    )}
-                  </div>
-                  <div className="text-[12px] text-lol-text">
-                    <b className="text-lol-text-bright">{row.share.toFixed(0)}%</b> of games ·{" "}
-                    {formatNumber(row.games)} games
-                    {row.change != null && Math.abs(row.change) >= NEUTRAL_PP && (
-                      <span className={row.change > 0 ? " text-lol-win" : " text-lol-loss"}>
-                        {" "}
-                        {row.change > 0 ? "▲ +" : "▼ "}
-                        {Math.abs(row.change).toFixed(0)} pp
-                      </span>
-                    )}
-                  </div>
-                  <b
-                    className="font-display text-[16px] tabular-nums"
-                    style={{
-                      color: row.games < MIN_GAMES ? "var(--theme-text)" : winRateScale(value),
-                    }}
+                  <div
+                    className={`grid grid-cols-[minmax(0,1fr)_150px_90px_70px_70px] items-center gap-3 px-3 py-2 ${ROW}`}
                   >
-                    {value.toFixed(0)}%
-                  </b>
-                  <span className="w-16 text-right text-[12px] text-lol-text">
-                    {diff >= 0 ? "+" : ""}
-                    {diff.toFixed(0)} pp avg
-                  </span>
-                </div>
-              </Hover>
-            );
-          })}
+                    <div className="flex min-w-0 items-center gap-2">
+                      <SummonerSpellIcon spellId={row.spellA} size={30} />
+                      <SummonerSpellIcon spellId={row.spellB} size={30} />
+                      <span className="truncate text-[15px] font-semibold text-lol-text-bright">
+                        {title}
+                      </span>
+                    </div>
+                    <div className="leading-tight">
+                      <b className="font-display text-[16px] tabular-nums text-lol-text-bright">
+                        {row.share.toFixed(0)}%
+                      </b>
+                      {before != null && row.change != null && (
+                        <div className="text-[13px] text-lol-text">
+                          {Math.abs(row.change) >= NEUTRAL_PP ? (
+                            <b className={row.change > 0 ? "text-lol-win" : "text-lol-loss"}>
+                              {row.change > 0 ? "▲" : "▼"} {Math.abs(row.change).toFixed(0)} pp
+                            </b>
+                          ) : (
+                            "no change"
+                          )}
+                          , was {before.toFixed(0)}%
+                        </div>
+                      )}
+                    </div>
+                    <span className="text-right text-[14px] tabular-nums text-lol-text-bright">
+                      {formatNumber(row.games)}
+                    </span>
+                    <b
+                      className="text-right font-display text-[17px] tabular-nums"
+                      style={{ color: thin ? "var(--theme-text)" : winRateScale(value) }}
+                    >
+                      {value.toFixed(0)}%
+                    </b>
+                    <span
+                      className="text-right text-[14px] font-semibold tabular-nums"
+                      style={{
+                        color: thin
+                          ? "var(--theme-text)"
+                          : diff >= 0
+                            ? "var(--theme-win)"
+                            : "var(--theme-loss)",
+                      }}
+                    >
+                      {diff > 0 ? "+" : diff < 0 ? "−" : ""}
+                      {Math.abs(diff)} pp
+                    </span>
+                  </div>
+                </Hover>
+              );
+            })}
+          </div>
         </div>
       )}
     </Tile>
+  );
+}
+
+// A ring with the shared hover: win rate, the difference to the average and the games
+function RateRing({
+  label,
+  games,
+  wins,
+  average,
+}: {
+  label: string;
+  games: number;
+  wins: number;
+  average: number;
+}) {
+  const value = rate(wins, games);
+  const thin = games < MIN_GAMES;
+  return (
+    <Hover
+      tip={
+        <TipBody
+          title={label}
+          value={games ? `${value.toFixed(0)}%` : "—"}
+          valueColor={games && !thin ? winRateScale(value) : undefined}
+          compare={
+            games && !thin ? (
+              <Delta
+                value={value}
+                to={average}
+                what="your average"
+                unit=" pp"
+                digits={1}
+                shown={`${average.toFixed(0)}%`}
+              />
+            ) : undefined
+          }
+          detail={
+            <>
+              <WinLoss games={games} wins={wins} />
+              {thin ? " (too few to judge)" : ""}
+            </>
+          }
+        />
+      }
+    >
+      <div className="flex justify-center">
+        <Ring label={label} games={games} value={value} />
+      </div>
+    </Hover>
   );
 }
 
@@ -102,33 +204,49 @@ export function Habits({ data, average }: { data: TrendsData; average: number })
     ["KDA above 3.0", winningConditions.kda3Wr],
     ["Score 7.0 or more", winningConditions.score7Wr],
   ] as const;
+  const verdict = sideVerdict({ label: "Team 1", ...team1 }, { label: "Team 2", ...team2 });
   const short = (label: string) => label.replace(" game", "").replace(" and later", "+");
 
   return (
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
-      <Tile title="Game in a sitting" note="a 2 h break starts a new one" className="xl:col-span-2">
+      <Tile
+        title="Game in a sitting"
+        info="Your win rate in the first, second, third… game of one sitting. A break of 2 hours starts a new sitting."
+        className="xl:col-span-2"
+      >
         <RateColumns
           rows={sessions.slots.map((s) => ({ ...s, label: short(s.label) }))}
           average={average}
           height={185}
         />
       </Tile>
-      <Tile title="After the previous game" note="same sitting">
+      <Tile
+        title="After the previous game"
+        info="Win rate of the next game after a win, a loss or a streak, within the same sitting."
+      >
         <div className="grid flex-1 grid-cols-3 content-center gap-3">
           {afterGames.map((split) => (
-            <Ring
+            <RateRing
               key={split.label}
               label={split.label}
               games={split.games}
-              value={split.games ? (split.wins / split.games) * 100 : 0}
+              wins={split.wins}
+              average={average}
             />
           ))}
         </div>
       </Tile>
-      <Tile title="Game length" className="xl:col-span-2">
+      <Tile
+        title="Game length"
+        info="Your win rate by how long the match lasted."
+        className="xl:col-span-2"
+      >
         <RateColumns rows={byLength(data.timeline)} average={average} height={165} />
       </Tile>
-      <Tile title="Winning conditions" note="win rate when…">
+      <Tile
+        title="Winning conditions"
+        info="Your win rate in the games where each of these happened."
+      >
         <div className="flex flex-1 items-center justify-around gap-2">
           {conditions.map(([label, value]) =>
             value == null ? null : <Ring key={label} label={label} value={value} />,
@@ -136,16 +254,24 @@ export function Habits({ data, average }: { data: TrendsData; average: number })
         </div>
       </Tile>
       <Spells data={data} average={average} />
-      <Tile title="Team 1 vs Team 2" note="win rate by side of the map">
-        <div className="flex flex-1 flex-col items-center justify-center gap-2">
+      <Tile
+        title="Team 1 vs Team 2"
+        info="Win rate on each side of the map. The verdict uses a two-proportion test at 95%: a gap that chance alone could explain is shown as no clear difference."
+      >
+        <div className="flex flex-1 flex-col items-center justify-center gap-3">
           <div className="flex w-full items-center justify-around gap-2">
-            <Ring label="Team 1" games={team1.games} value={rate(team1.wins, team1.games)} />
-            <Ring label="Team 2" games={team2.games} value={rate(team2.wins, team2.games)} />
+            <RateRing label="Team 1" games={team1.games} wins={team1.wins} average={average} />
+            <RateRing label="Team 2" games={team2.games} wins={team2.wins} average={average} />
           </div>
-          <p className="text-center text-[12px] text-lol-text">
-            {sideVerdict({ label: "Team 1", ...team1 }, { label: "Team 2", ...team2 }) ??
-              "No games yet"}
-          </p>
+          <span
+            className={`rounded-lg border px-3 py-1.5 font-display text-[15px] font-bold ${
+              verdict && verdict !== "No clear difference"
+                ? "border-lol-win/50 bg-lol-win/10 text-lol-win"
+                : "border-lol-border/60 bg-white/[0.04] text-lol-text-bright"
+            }`}
+          >
+            {verdict ?? "No games yet"}
+          </span>
         </div>
       </Tile>
     </div>

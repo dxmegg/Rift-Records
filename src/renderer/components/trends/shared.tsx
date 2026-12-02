@@ -108,6 +108,16 @@ export function Delta({
   );
 }
 
+// "120 games · 70W–50L" with the wins and losses in their colours
+export function WinLoss({ games, wins }: { games: number; wins: number }) {
+  return (
+    <>
+      {formatNumber(games)} games · <b className="text-lol-win">{wins}W</b>–
+      <b className="text-lol-loss">{games - wins}L</b>
+    </>
+  );
+}
+
 export function Empty({ text = "Not enough data" }: { text?: string }) {
   return <p className="py-10 text-center text-sm text-lol-text/70">{text}</p>;
 }
@@ -130,18 +140,21 @@ export function Ring({ value, games, label }: { value: number; games?: number; l
     <div className="flex min-w-0 flex-col items-center gap-2 text-center">
       <svg viewBox="0 0 42 42" className="w-32 max-w-full" aria-hidden="true">
         <circle cx="21" cy="21" r="17" fill="none" stroke="var(--theme-border)" strokeWidth="5" />
-        <circle
-          cx="21"
-          cy="21"
-          r="17"
-          fill="none"
-          stroke={color}
-          strokeWidth="5"
-          strokeLinecap="round"
-          // The circle is 106.8 long
-          strokeDasharray={`${value * 1.068} 107`}
-          transform="rotate(-90 21 21)"
-        />
+        {/* No games: an empty track, not a dot from the round line cap */}
+        {games !== 0 && (
+          <circle
+            cx="21"
+            cy="21"
+            r="17"
+            fill="none"
+            stroke={color}
+            strokeWidth="5"
+            strokeLinecap="round"
+            // The circle is 106.8 long
+            strokeDasharray={`${value * 1.068} 107`}
+            transform="rotate(-90 21 21)"
+          />
+        )}
         <text
           x="21"
           y="24.5"
@@ -150,7 +163,7 @@ export function Ring({ value, games, label }: { value: number; games?: number; l
           fontSize="9"
           fontWeight="700"
         >
-          {value.toFixed(0)}%
+          {games === 0 ? "—" : `${value.toFixed(0)}%`}
         </text>
       </svg>
       <div className="text-[15px] font-bold text-lol-text-bright">{label}</div>
@@ -181,7 +194,7 @@ export function RateColumns({
     <div className="flex flex-1 flex-col">
       <div className="relative flex flex-1 items-stretch gap-2 pt-7" style={{ minHeight: height }}>
         <div
-          className="pointer-events-none absolute inset-x-0 border-t border-[var(--theme-text)]/50"
+          className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[var(--theme-text)]/30"
           style={{ bottom: `${at(average)}%` }}
         />
         {rows.map((row) => {
@@ -194,12 +207,25 @@ export function RateColumns({
                 <TipBody
                   title={row.label}
                   value={row.games ? `${value.toFixed(0)}%` : "—"}
+                  valueColor={row.games && !thin ? winRateScale(value) : undefined}
                   compare={
-                    row.games && !thin
-                      ? `${value >= average ? "▲" : "▼"} ${Math.abs(value - average).toFixed(1)} pp vs your ${average.toFixed(0)}%`
-                      : undefined
+                    row.games && !thin ? (
+                      <Delta
+                        value={value}
+                        to={average}
+                        what="your average"
+                        unit=" pp"
+                        digits={1}
+                        shown={`${average.toFixed(0)}%`}
+                      />
+                    ) : undefined
                   }
-                  detail={`${row.wins}W–${row.games - row.wins}L · ${formatNumber(row.games)} games${thin ? " (too few to judge)" : ""}`}
+                  detail={
+                    <>
+                      <WinLoss games={row.games} wins={row.wins} />
+                      {thin ? " (too few to judge)" : ""}
+                    </>
+                  }
                 />
               }
             >
@@ -231,8 +257,12 @@ export function RateColumns({
         ))}
       </div>
       <div className="mt-2 flex items-center justify-end gap-2 text-[13px] text-lol-text">
-        <i className="block w-5 border-t border-[var(--theme-text)]/50" aria-hidden="true" />
-        your average {average.toFixed(0)}%
+        <i
+          className="block w-5 border-t border-dashed border-[var(--theme-text)]/60"
+          aria-hidden="true"
+        />
+        your win rate over the whole range:{" "}
+        <b className="text-lol-text-bright">{average.toFixed(0)}%</b>
       </div>
     </div>
   );

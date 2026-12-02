@@ -18,7 +18,7 @@ import {
 import ChampionIcon from "../ChampionIcon";
 import { type SeriesPoint } from "../TimeSeriesChart";
 import { SmoothChart } from "../ui/chart";
-import { Delta, Empty, Hover, kdaOf, rate, ROW, Tile } from "./shared";
+import { Delta, Empty, Hover, kdaOf, rate, ROW, Tile, WinLoss } from "./shared";
 
 const shortDate = (date: Date) =>
   date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -43,15 +43,6 @@ const graded = ({ color, glow }: Grade): CSSProperties => ({
   color,
   textShadow: glow ? `0 0 10px ${color}` : undefined,
 });
-
-function GamesDetail({ games, wins }: { games: number; wins: number }) {
-  return (
-    <>
-      {formatNumber(games)} games · <b className="text-lol-win">{wins}W</b>–
-      <b className="text-lol-loss">{games - wins}L</b>
-    </>
-  );
-}
 
 function Stat({
   label,
@@ -147,7 +138,7 @@ function OverTime({
       value,
       faded: p.games < MIN_GAMES,
       color: value == null ? undefined : gradeFor(value).color,
-      detail: <GamesDetail games={p.games} wins={p.wins} />,
+      detail: <WinLoss games={p.games} wins={p.wins} />,
     };
   });
   const values = points.map((p) => p.value).filter((v): v is number => v != null);
