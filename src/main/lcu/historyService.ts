@@ -3,6 +3,7 @@ import { markFailure, markSuccess } from "../last-success";
 import { logNetwork } from "../logger";
 import { frameCount, parseTimeline } from "../timeline";
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM } from "../../shared/queues";
+import { fullDataMiss } from "../../shared/full-data";
 import { lcuRequest, getCurrentSummoner, isInGame } from "./connection";
 
 // --- Deep history (SGP) ---------------------------------------------------
@@ -136,16 +137,36 @@ const FULL_DATA_BATCH = 25;
 // Asked this session; asked again after a restart instead of on every poll
 const fullDataTried = new Set<number>();
 
+// A round asks for every game still lacking full data once: at start, then every 2.5 h, to go
+// easy on the rate limits. A new game gets its data right after it is stored, not from here.
+const FULL_DATA_ROUND_EVERY = 2.5 * 60 * 60 * 1000;
+let nextRoundAt = 0;
+// Games asked in the round under way, or null between rounds
+let round: Set<number> | null = null;
+
 // Catches up stored games of every queue a few per poll, since the service may drop old ones
 export async function syncFullMatchData(): Promise<void> {
+  if (!round) {
+    if (Date.now() < nextRoundAt) return;
+    round = new Set();
+  }
+  const asked = round;
   const ignored = db.getIgnoredGameIds();
   const pending = db
     .listGamesMissingFullData()
-    .filter((g) => !fullDataTried.has(g.game_id) && !ignored.has(g.game_id))
+    .filter(
+      (g) => !fullDataTried.has(g.game_id) && !ignored.has(g.game_id) && !asked.has(g.game_id),
+    )
     .slice(0, FULL_DATA_BATCH);
+  if (pending.length === 0) {
+    round = null;
+    nextRoundAt = Date.now() + FULL_DATA_ROUND_EVERY;
+    return;
+  }
 
   for (const { game_id: gameId, game_creation: created, queue_id: queueId } of pending) {
     if (await isInGame()) return;
+    asked.add(gameId);
     try {
       await fetchMatchData(gameId, queueId);
       // An answer without everything would otherwise be downloaded again on every poll
@@ -153,16 +174,18 @@ export async function syncFullMatchData(): Promise<void> {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.log(`[timeline] full data fetch failed for game ${gameId}: ${message}`);
-      // Throttled or down says nothing about this game: leave the rest for a later poll
-      if (err instanceof SgpHttpError && (err.status === 429 || err.status >= 500)) return;
-      // A fresh game can be missing until Riot has written it, so only old ones are set aside
-      const age = Date.now() - created;
-      if (age > 24 * 60 * 60 * 1000) fullDataTried.add(gameId);
-      // Not there for good: set aside like the downloader does, so restarts stop asking. Three
-      // days, so a game played while the app was off still gets its chance after a later start
-      if (age > 72 * 60 * 60 * 1000 && err instanceof SgpHttpError && err.status === 404) {
-        db.markIgnoredGame(gameId);
+      const miss = fullDataMiss(
+        err instanceof SgpHttpError ? err.status : null,
+        Date.now() - created,
+      );
+      if (miss === "later") {
+        // The rest of the round waits for a later poll
+        asked.delete(gameId);
+        return;
       }
+      if (miss !== "next-round") fullDataTried.add(gameId);
+      // Like the downloader does, so restarts stop asking
+      if (miss === "set-aside") db.markIgnoredGame(gameId);
     }
   }
 }
