@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { ItemDetail } from "../lib/types";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { formatDuration, formatNumber, formatTimeAgo, kdaRatio } from "../lib/format";
+import { formatDuration, formatNumber, formatTimeAgo, gameEndedAt, kdaRatio } from "../lib/format";
 import { byGameLength, byMonth, byQueue, winRateBoost, type Bucket } from "../lib/itemStats";
 import { scoreColor } from "../../shared/opScore";
 import ChampionIcon from "./ChampionIcon";
@@ -258,7 +258,7 @@ function RecentGames({ games, noun }: { games: Games; noun: string }) {
                 {getChampionName(champions, g.champion_id)}
               </div>
               <div className="truncate text-[11px] text-lol-text">
-                {queueLabel(g.queue_id)} · {formatTimeAgo(g.game_creation)}
+                {queueLabel(g.queue_id)} · {formatTimeAgo(gameEndedAt(g))}
               </div>
             </div>
             <div className="w-24 text-center">

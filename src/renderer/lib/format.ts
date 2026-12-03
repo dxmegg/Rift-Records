@@ -30,6 +30,12 @@ export function formatPlaytime(seconds: number): string {
   return `${hours}h ${mins}m`;
 }
 
+// When a game ended, for "… ago": game_creation is the start, game_duration in seconds.
+// shortcut: ends a minute or two early (creation is before the loading screen); the raw payload's end time would be exact
+export function gameEndedAt(game: { game_creation: number; game_duration: number }): number {
+  return game.game_creation + game.game_duration * 1000;
+}
+
 export function formatTimeAgo(timestamp: number): string {
   const diff = Date.now() - timestamp;
   const minutes = Math.floor(diff / 60000);

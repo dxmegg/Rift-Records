@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { MatchListItem } from "../../../shared/api";
 import { QUEUE_LABELS } from "../../../shared/queues";
-import { formatNumber, formatTimeAgo } from "../../lib/format";
+import { formatNumber, formatTimeAgo, gameEndedAt } from "../../lib/format";
 import { fmtClock, kdaRatio } from "../../lib/live";
 import { PeakStats } from "./PeakStats";
 import AugmentIcon from "../AugmentIcon";
@@ -68,7 +68,7 @@ export function LiveLastGame() {
         aside={
           <span className="text-[13px] text-lol-text">
             {QUEUE_LABELS[match.queue_id] ?? `Queue ${match.queue_id}`} ·{" "}
-            {formatTimeAgo(match.game_creation)}
+            {formatTimeAgo(gameEndedAt(match))}
           </span>
         }
       >

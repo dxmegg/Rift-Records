@@ -15,7 +15,7 @@ import MatchScoreboard from "../components/MatchScoreboard";
 import { MatchTimeline } from "../components/MatchTimeline";
 import { queueLabel } from "../components/QueueSelect";
 import { computeMatchScoreBreakdowns, scoreColor } from "../../shared/opScore";
-import { formatDuration, formatNumber, formatTimeAgo, kdaRatio } from "../lib/format";
+import { formatDuration, formatNumber, formatTimeAgo, gameEndedAt, kdaRatio } from "../lib/format";
 import { parseParticipants, scoreInputsFor } from "../lib/participants";
 import type { MatchDetail } from "../lib/types";
 
@@ -150,7 +150,7 @@ export default function MatchDetailPage() {
                   </div>
                   <div className="text-[12.5px] text-lol-text">
                     {new Date(detail.game.game_creation).toLocaleString("pl-PL")} ·{" "}
-                    {formatTimeAgo(detail.game.game_creation)}
+                    {formatTimeAgo(gameEndedAt(detail.game))}
                   </div>
                 </div>
               </div>

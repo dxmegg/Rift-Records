@@ -6,7 +6,7 @@ import { isArenaQueue, isAugmentQueue } from "../../shared/queues";
 import { useChampionData, useRuneData } from "../hooks/useChampions";
 import { parseParticipants, scoreInputsFor } from "../lib/participants";
 import { ScoreBreakdownTooltip } from "./ScoreBreakdownTooltip";
-import { formatDuration, formatNumber, formatTimeAgo, kdaRatio } from "../lib/format";
+import { formatDuration, formatNumber, formatTimeAgo, gameEndedAt, kdaRatio } from "../lib/format";
 import { parseRuneIds, splitRuneSelections } from "../lib/runes";
 import { parseAugmentIds } from "./AugmentGrid";
 import AugmentIcon from "./AugmentIcon";
@@ -246,7 +246,7 @@ export function MatchCard({
         <span className="font-display text-[14px] font-semibold tabular-nums text-lol-text-bright">
           {formatDuration(match.game_duration)}
         </span>
-        <span className="text-[11.5px] text-lol-text">{formatTimeAgo(match.game_creation)}</span>
+        <span className="text-[11.5px] text-lol-text">{formatTimeAgo(gameEndedAt(match))}</span>
       </div>
 
       <div className="flex min-w-0 items-center gap-3 py-3">

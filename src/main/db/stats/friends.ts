@@ -26,6 +26,8 @@ export function teammateName(
 interface TeammateRow {
   game_id: number;
   game_creation: number;
+  // When the game ended, for "last played"
+  ended_at: number;
   participant_id: number;
   puuid: string | null;
   game_name: string | null;
@@ -70,7 +72,8 @@ export function teammateRows(
         SELECT DISTINCT game_id, team_id FROM match_participants WHERE puuid IN (${ours})
       ),
       scoped_rows AS (
-        SELECT o.game_id, g.game_creation, o.participant_id, o.puuid, o.game_name, o.tag_line,
+        SELECT o.game_id, g.game_creation, g.game_creation + g.game_duration * 1000 AS ended_at,
+               o.participant_id, o.puuid, o.game_name, o.tag_line,
                o.profile_icon, o.champion_id, o.win, o.kills, o.deaths, o.assists
         FROM our_teams t
         JOIN match_participants o ON o.game_id = t.game_id
@@ -143,7 +146,7 @@ export function getTeammateStats(
 
       const entry = playerMap.get(key)!;
       // Update name and icon to the most recent version
-      if (row.game_creation > entry.lastPlayed) {
+      if (row.ended_at > entry.lastPlayed) {
         entry.name = name;
         if (row.profile_icon != null) entry.profileIcon = row.profile_icon;
       }
@@ -152,7 +155,7 @@ export function getTeammateStats(
       entry.kills += row.kills;
       entry.deaths += row.deaths;
       entry.assists += row.assists;
-      entry.lastPlayed = Math.max(entry.lastPlayed, row.game_creation);
+      entry.lastPlayed = Math.max(entry.lastPlayed, row.ended_at);
       entry.champions.set(row.champion_id, (entry.champions.get(row.champion_id) || 0) + 1);
     }
 
@@ -327,7 +330,7 @@ ${GAME_MAX_STATS_SQL}
       deaths: 0,
       assists: 0,
       champions: [] as ({ champion_id: number } & ChampionTotals)[],
-      lastPlayed: first.game_creation,
+      lastPlayed: first.ended_at,
     };
 
     for (const row of ourMatches) {

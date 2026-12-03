@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { MatchListItem } from "../../../shared/api";
 import { QUEUE_LABELS } from "../../../shared/queues";
-import { formatNumber, formatTimeAgo } from "../../lib/format";
+import { formatNumber, formatTimeAgo, gameEndedAt } from "../../lib/format";
 import { fmtClock, kdaRatio } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import { Panel } from "../Panel";
@@ -69,7 +69,7 @@ export function LiveSavedGames() {
                 </span>
                 <span className="ml-auto text-[12px] text-lol-text">
                   {QUEUE_LABELS[m.queue_id] ?? `Queue ${m.queue_id}`} ·{" "}
-                  {formatTimeAgo(m.game_creation)}
+                  {formatTimeAgo(gameEndedAt(m))}
                 </span>
               </Link>
             );

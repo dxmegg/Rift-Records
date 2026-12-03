@@ -34,7 +34,7 @@ import { useLcuStatus } from "../hooks/useLcuStatus";
 import { useLiveGame } from "../hooks/useLiveGame";
 import { PRESENCE_LABEL } from "./live/ClientState";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
-import { formatNumber, formatTimeAgo } from "../lib/format";
+import { formatNumber, formatTimeAgo, gameEndedAt } from "../lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1038,7 +1038,7 @@ export function HomeDashboard({
                   </div>
                   <div className="text-[11.5px] text-lol-text">
                     {formatDuration(lastMatch.game_duration)} ·{" "}
-                    {formatTimeAgo(lastMatch.game_creation)}
+                    {formatTimeAgo(gameEndedAt(lastMatch))}
                   </div>
                 </div>
               </div>

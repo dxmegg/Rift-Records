@@ -8,7 +8,14 @@ import MatchScoreboard from "./MatchScoreboard";
 import { RuneCompact } from "./RuneSetup";
 import RuneIcon from "./RuneIcon";
 import { useRuneData } from "../hooks/useChampions";
-import { formatDuration, formatKDA, formatNumber, formatTimeAgo, kdaRatio } from "../lib/format";
+import {
+  formatDuration,
+  formatKDA,
+  formatNumber,
+  formatTimeAgo,
+  gameEndedAt,
+  kdaRatio,
+} from "../lib/format";
 import { parseRuneIds, splitRuneSelections } from "../lib/runes";
 
 const STYLE = `
@@ -356,7 +363,7 @@ export function MatchRow({
 
         <div className="m-time">
           <b>{formatDuration(match.game_duration)}</b>
-          <span>{formatTimeAgo(match.game_creation)}</span>
+          <span>{formatTimeAgo(gameEndedAt(match))}</span>
         </div>
       </article>
 

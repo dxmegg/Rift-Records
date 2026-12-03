@@ -710,7 +710,7 @@ export function getTrendsData(
       .prepare(`
       SELECT
         COUNT(*) as totalGames,
-        MAX(g.game_creation) as lastPlayed,
+        MAX(g.game_creation + g.game_duration * 1000) as lastPlayed,
         100.0 * COUNT(CASE WHEN (ps.kills + ps.assists) / MAX(ps.deaths, 1) > 3 THEN 1 END) / NULLIF(COUNT(*), 0) as kdaOver3Percent
       ${fromSql}
       ${whereSql}
