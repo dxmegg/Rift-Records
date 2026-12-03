@@ -38,6 +38,7 @@ import { AccountPicker } from "../../components/settings/BulkDownload";
 import { ManagerHeader } from "./Header";
 import { DownloadTargets } from "./DownloadTargets";
 import { DownloadCheck, type CheckResult } from "./DownloadCheck";
+import { SourceCapabilities } from "./SourceCapabilities";
 import { Button, formatDuration } from "../../components/settings/parts";
 
 // Database Manager: every way the app can download match data, one at a time, run as a job of
@@ -492,6 +493,7 @@ export default function Downloader() {
       </Panel>
 
       <DownloadCheck result={check} loading={checking} />
+      <SourceCapabilities />
 
       {failed ? (
         <EmptyState variant="roomy" text={`Could not load the download state: ${failed}`} />
