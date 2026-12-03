@@ -306,6 +306,8 @@ export type DataDownloadProgress = {
   waitUntil: number | null;
   cancelled: boolean;
   riot: RiotPacing | null;
+  // Each finished or stopped step's own counts, for the report
+  stepResults: Array<DownloadStep & { done: number; skipped: number; failed: number }>;
 };
 
 // The run's games checked again at its end, as the scanner counts gaps. label: the scanner's.
@@ -465,4 +467,72 @@ export function targetsFilter(
     if (input.queueId !== undefined) filter.queueId = input.queueId;
   }
   return { filter: Object.keys(filter).length > 0 ? filter : undefined, invalid, error };
+}
+
+const MAX_REPORT_IDS = 50;
+
+function durationText(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  const minutes = Math.floor(seconds / 60);
+  return minutes > 0 ? `${minutes} min ${seconds % 60} s` : `${seconds} s`;
+}
+
+// A run's report to paste anywhere: no player names or ids. Account names become "Account N" in
+// the order given; anything as long as a PUUID is cut out. Game ids stay, as in the logs.
+export function buildReport(state: DataDownloadState, accountNames: string[]): string {
+  const { progress, rows, options, verify } = state;
+  if (!progress) return "No download has run in this session.";
+  const end = progress.endedAt ?? Date.now();
+  const status = progress.cancelled
+    ? "Stopped"
+    : progress.phase === "error"
+      ? "Failed"
+      : progress.endedAt
+        ? "Done"
+        : "Running";
+  const runRows = rows.filter((row) => row.at >= progress.startedAt);
+  const reasons = new Map<string, number>();
+  for (const row of runRows) {
+    if (row.reason) reasons.set(row.reason, (reasons.get(row.reason) ?? 0) + 1);
+  }
+  const failed = failedGameIds(rows, progress.startedAt);
+  const lines = [
+    "Rift Records download report",
+    `Started: ${new Date(progress.startedAt).toLocaleString("en-GB")}`,
+    `Status: ${status} after ${durationText(end - progress.startedAt)}, ${(progress.bytes / 1024 / 1024).toFixed(1)} MB`,
+    `Accounts: ${progress.accountCount}${options ? ` (${options.scope})` : ""}, ${describeFilter(options?.filter)}`,
+    `In all: ${progress.done} saved, ${progress.skipped} skipped, ${progress.failed} failed of ${progress.total}`,
+    "Steps:",
+    ...progress.stepResults.map(
+      (step, index) =>
+        `${index + 1}. ${SOURCE_LABELS[step.source]} · ${MODE_LABELS[step.mode]}: ` +
+        `${step.done} saved, ${step.skipped} skipped, ${step.failed} failed`,
+    ),
+  ];
+  if (reasons.size > 0) {
+    lines.push(`Reasons (last ${MAX_ROWS} games):`);
+    for (const [reason, count] of [...reasons].sort((a, b) => b[1] - a[1])) {
+      lines.push(`${reason} · ${count}`);
+    }
+  }
+  if (verify) {
+    lines.push(
+      `Verify (${verify.games} games): ` +
+        (verify.lines
+          .map((l) => `${l.label} ${l.before === null ? "" : `${l.before} → `}${l.after}`)
+          .join(", ") || "no gaps"),
+    );
+  }
+  if (failed.length > 0) {
+    const shown = failed.slice(-MAX_REPORT_IDS);
+    const more = failed.length > shown.length ? ` (last ${shown.length} of ${failed.length})` : "";
+    lines.push(`Failed games${more}: ${shown.join(", ")}`);
+  }
+  let text = lines.join("\n");
+  // Longest names first, so one that contains another is replaced whole
+  const named = accountNames.map((name, index) => ({ name, label: `Account ${index + 1}` }));
+  for (const { name, label } of named.sort((a, b) => b.name.length - a.name.length)) {
+    if (name) text = text.split(name).join(label);
+  }
+  return text.replace(/[A-Za-z0-9_-]{60,}/g, "(id)");
 }

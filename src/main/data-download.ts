@@ -740,6 +740,7 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
     waitUntil: null,
     cancelled: false,
     riot: null,
+    stepResults: [],
   };
   progress = current;
   lastVerify = null;
@@ -772,6 +773,7 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
       current.accountIndex = 0;
       stepHandled = new Set();
       const skip = step.skipIds ? new Set(step.skipIds) : null;
+      const before = { done: current.done, skipped: current.skipped, failed: current.failed };
       if (steps.length > 1)
         log("info", `Step ${stepIndex + 1} of ${steps.length}: ${stepLabel(step)}`);
       // Riot pacing only while a Riot step runs
@@ -798,6 +800,13 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
           });
         }
       } finally {
+        current.stepResults.push({
+          source: step.source,
+          mode: step.mode,
+          done: current.done - before.done,
+          skipped: current.skipped - before.skipped,
+          failed: current.failed - before.failed,
+        });
         if (riotStep) {
           current.bytes = snapshot(current).bytes;
           riot.setRiotPacing(null);

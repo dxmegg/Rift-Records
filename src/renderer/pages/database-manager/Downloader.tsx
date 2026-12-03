@@ -12,6 +12,7 @@ import {
   preflightBlocks,
   pushCapped,
   riotGamesPerMinute,
+  buildReport,
   targetsFilter,
   type AccountScope,
   type DataDownloadOptions,
@@ -272,6 +273,7 @@ export default function Downloader() {
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkingText, setCheckingText] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   // From a click on Start until the backup question or a refusal: the checks take up to 10 s
   const [starting, setStarting] = useState(false);
   const downloads = useMemo(() => jobs.filter((job) => job.kind === "download"), [jobs]);
@@ -402,15 +404,31 @@ export default function Downloader() {
   };
 
   const progress = state?.progress ?? null;
+  // "Copied" belongs to the run it was copied from
+  const runStart = progress?.startedAt;
+  useEffect(() => setCopied(false), [runStart]);
   const failed = loadError ?? jobsError;
   const lastOptions = state?.options ?? null;
   const retryIds =
     !active && progress && progress.endedAt !== null && state
       ? failedGameIds(state.rows, progress.startedAt)
       : [];
+  const copyReport = async () => {
+    if (!state) return;
+    const names = [...new Set(state.rows.map((row) => row.account))];
+    try {
+      await window.api.copyText(buildReport(state, names));
+      setMessage(null);
+      setCopied(true);
+    } catch (err: unknown) {
+      setMessage(`Could not copy the report: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+
   const canRetry = lastOptions !== null && retryIds.length > 0;
   const canContinue = !active && state?.canContinue === true;
-  const retry = (canRetry || canContinue) && (
+  const ended = !active && progress !== null && progress.endedAt !== null;
+  const retry = (canRetry || canContinue || ended) && (
     <div className="flex flex-wrap items-center gap-3">
       {canRetry && (
         <Button
@@ -429,6 +447,11 @@ export default function Downloader() {
           onClick={() => void continueRun()}
         >
           Continue
+        </Button>
+      )}
+      {ended && (
+        <Button variant="secondary" onClick={() => void copyReport()}>
+          {copied ? "Copied" : "Copy report"}
         </Button>
       )}
       {canRetry && progress && progress.failed > retryIds.length && (
