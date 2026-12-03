@@ -29,6 +29,7 @@ import {
   type DataDownloadState,
   type DataMode,
   type DataSource,
+  type DownloadVerify,
   type LogLevel,
   type RowResult,
   type TargetFilter,
@@ -37,6 +38,7 @@ import { jobs } from "./jobs";
 import type { JobContext, StartResult } from "./jobs/engine";
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM } from "../shared/queues";
 import { splitSmartFill, type SmartFillPlan } from "../shared/source-capabilities";
+import { verifySummary, type ScanCounts } from "../shared/scan";
 import { notifyGamesUpdated } from "./lcu/backfill";
 import {
   fetchSgpBatch,
@@ -88,6 +90,12 @@ let progress: DataDownloadProgress | null = null;
 let lastOptions: DataDownloadOptions | null = null;
 let win: BrowserWindow | null = null;
 const rows: DataDownloadRow[] = [];
+let lastVerify: DownloadVerify | null = null;
+// Verify: per account, the stored games counted before the run worked on them, and every game a
+// row saved or failed. The gaps before are summed as each account's targets are first listed.
+let verifyCounted = new Map<string, Set<number>>();
+let verifyTouched = new Map<string, Set<number>>();
+let verifyBefore: ScanCounts = {};
 let newRows: DataDownloadRow[] = [];
 let emitTimer: ReturnType<typeof setTimeout> | null = null;
 // Where a Riot step began: its bytes are counted from the API's own total
@@ -104,7 +112,12 @@ function snapshot(current: DataDownloadProgress): DataDownloadProgress {
 }
 
 export function getDataDownloadState(): DataDownloadState {
-  return { progress: progress && snapshot(progress), rows: [...rows], options: lastOptions };
+  return {
+    progress: progress && snapshot(progress),
+    rows: [...rows],
+    options: lastOptions,
+    verify: lastVerify,
+  };
 }
 
 // The runners keep counting in `current`; this hands the counts on to the engine's job
@@ -134,6 +147,7 @@ function flush(): void {
     progress: snapshot(progress),
     rows: newRows,
     options: lastOptions,
+    verify: lastVerify,
   };
   newRows = [];
   if (win && !win.isDestroyed()) win.webContents.send("data-download:update", update);
@@ -185,6 +199,7 @@ function addRow(
   };
   pushCapped(rows, [row], MAX_ROWS);
   newRows.push(row);
+  if (result !== "skipped") idsOf(verifyTouched, run.account.puuid).add(gameId);
   emitSoon();
 }
 
@@ -334,6 +349,43 @@ function toRefs(games: Array<{ game_id: number; queue_id: number }>): GameRef[] 
   return games.map((game) => ({ gameId: game.game_id, queueId: game.queue_id }));
 }
 
+function idsOf(map: Map<string, Set<number>>, puuid: string): Set<number> {
+  let ids = map.get(puuid);
+  if (!ids) map.set(puuid, (ids = new Set()));
+  return ids;
+}
+
+// Gaps of the games before the run works on them, once per game across steps
+function countBefore(puuid: string, gameIds: number[]): void {
+  const counted = idsOf(verifyCounted, puuid);
+  const fresh = gameIds.filter((id) => !counted.has(id));
+  if (fresh.length === 0) return;
+  for (const id of fresh) counted.add(id);
+  for (const [id, n] of Object.entries(db.countMissing({ puuid, gameIds: fresh }))) {
+    verifyBefore[id] = (verifyBefore[id] ?? 0) + n;
+  }
+}
+
+// The run's games checked again: those counted before and those it brought in. Games a step
+// skipped stay in both counts, so before → after shows only what the run changed.
+function verifyRun(hadNewGames: boolean): DownloadVerify {
+  const after: ScanCounts = {};
+  let games = 0;
+  for (const puuid of new Set([...verifyCounted.keys(), ...verifyTouched.keys()])) {
+    const ids = [...new Set([...idsOf(verifyCounted, puuid), ...idsOf(verifyTouched, puuid)])];
+    games += ids.length;
+    for (const [id, n] of Object.entries(db.countMissing({ puuid, gameIds: ids }))) {
+      after[id] = (after[id] ?? 0) + n;
+    }
+  }
+  // New games were not stored before the run: there is no before to show
+  const lines = verifySummary(hadNewGames ? null : verifyBefore, after).map((line) => ({
+    ...line,
+    label: db.checkLabel(line.id),
+  }));
+  return { lines, games };
+}
+
 // The run's stored games, saying in the log why some are left out
 function storedTargets(run: Run): GameRef[] {
   const { games, setAside } = db.listDownloadTargets(
@@ -346,6 +398,10 @@ function storedTargets(run: Run): GameRef[] {
     log("info", `${run.account.name}: ${setAside.length} games set aside earlier`);
   if (run.filter && games.length === 0)
     log("info", `${run.account.name}: 0 games match the targets`);
+  countBefore(
+    run.account.puuid,
+    games.map((game) => game.game_id),
+  );
   return toRefs(games);
 }
 
@@ -662,6 +718,10 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
     riot: null,
   };
   progress = current;
+  lastVerify = null;
+  verifyCounted = new Map();
+  verifyTouched = new Map();
+  verifyBefore = {};
   // The rate windows empty out between requests, so the panel is refreshed while running
   const heartbeat = setInterval(emitSoon, 1_000);
   log(
@@ -724,6 +784,21 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
     throw err;
   } finally {
     clearInterval(heartbeat);
+    // Also after a stop or an error, for what the run got to
+    try {
+      const verify = verifyRun(steps.some((step) => step.mode === "new"));
+      // A run that never reached a game has nothing to show
+      lastVerify = verify.games > 0 ? verify : null;
+      const text = verify.lines
+        .map(
+          (line) => `${line.label} ${line.before === null ? "" : `${line.before} → `}${line.after}`,
+        )
+        .join(", ");
+      log("info", `Verify (${verify.games} games): ${text || "no gaps"}`);
+    } catch (err) {
+      // Only a read: the run's own result stands
+      log("warn", `Verify failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
     current.cancelled = signal.aborted;
     current.waitUntil = null;
     current.endedAt = Date.now();

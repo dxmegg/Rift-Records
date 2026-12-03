@@ -378,4 +378,4 @@ function fileBytes(file: string): number {
   }
 }
 export { getMatchInsights } from "./insights";
-export { countMissing, inspectGame, scanMissingData } from "./scanner";
+export { checkLabel, countMissing, inspectGame, scanMissingData } from "./scanner";

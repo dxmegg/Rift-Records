@@ -271,11 +271,19 @@ export type DataDownloadProgress = {
   riot: RiotPacing | null;
 };
 
+// The run's games checked again at its end, as the scanner counts gaps. label: the scanner's.
+export type DownloadVerify = {
+  lines: Array<{ id: string; label: string; before: number | null; after: number }>;
+  games: number;
+};
+
 export type DataDownloadState = {
   progress: DataDownloadProgress | null;
   rows: DataDownloadRow[];
   // The current or last run's options, as checked; Retry failed starts from them
   options: DataDownloadOptions | null;
+  // null until a run has ended
+  verify: DownloadVerify | null;
 };
 
 // What changed since the last update: the progress, plus rows that are new

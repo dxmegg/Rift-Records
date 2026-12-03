@@ -325,6 +325,10 @@ export function scanMissingData(
   return { games, checks, tookMs: Math.round(performance.now() - startedAt), at: Date.now() };
 }
 
+export function checkLabel(id: string): string {
+  return CHECKS.find((check) => check.id === id)?.label ?? id;
+}
+
 // Gaps per check at once, without a job: for a download's games (usually hundreds)
 export function countMissing(options: ScanOptions): ScanCounts {
   return Object.fromEntries(

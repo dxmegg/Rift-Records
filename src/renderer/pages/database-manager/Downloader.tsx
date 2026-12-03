@@ -39,6 +39,7 @@ import { AccountPicker } from "../../components/settings/BulkDownload";
 import { ManagerHeader } from "./Header";
 import { DownloadTargets } from "./DownloadTargets";
 import { DownloadCheck, type CheckResult } from "./DownloadCheck";
+import { VerifyPanel } from "./DownloadVerify";
 import { SourceCapabilities } from "./SourceCapabilities";
 import { Button, formatDuration } from "../../components/settings/parts";
 
@@ -283,7 +284,7 @@ export default function Downloader() {
     const apply = (base: DataDownloadState, update: DataDownloadState): DataDownloadState => {
       const rows = [...base.rows];
       pushCapped(rows, update.rows, MAX_ROWS);
-      return { progress: update.progress, rows, options: update.options };
+      return { progress: update.progress, rows, options: update.options, verify: update.verify };
     };
     const off = window.api.onDataDownloadUpdate((update) => {
       if (!mounted) return;
@@ -298,7 +299,11 @@ export default function Downloader() {
         // Updates sent before the full state are already part of it, apart from the progress
         const last = pending.at(-1);
         pending = [];
-        setState(last ? { ...full, progress: last.progress, options: last.options } : full);
+        setState(
+          last
+            ? { ...full, progress: last.progress, options: last.options, verify: last.verify }
+            : full,
+        );
       })
       .catch((err: unknown) => {
         if (mounted) setLoadError(err instanceof Error ? err.message : String(err));
@@ -529,6 +534,7 @@ export default function Downloader() {
           ) : (
             <EmptyState variant="roomy" text="Nothing has run yet in this session." />
           )}
+          {state.verify && !active && <VerifyPanel verify={state.verify} />}
           <RowsPanel rows={state.rows} retry={retry} />
           <JobLogView logs={downloadLogs} />
         </>
