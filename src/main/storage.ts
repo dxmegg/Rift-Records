@@ -15,6 +15,7 @@ import {
   setLocations,
 } from "./paths";
 import { DB_FILE, deleteDataFiles, moveBackupFiles, samePath } from "./storage-files";
+import { confirm } from "./confirm";
 import type { StorageInfo, StorageResult } from "../shared/api";
 
 let busy = false;
@@ -74,8 +75,8 @@ async function pickFolder(win: BrowserWindow, title: string, current: string) {
 // Sync clients and network shares can corrupt a database that is being written
 async function confirmRiskyFolder(win: BrowserWindow, dir: string): Promise<boolean> {
   if (!/^\\\\|\\(OneDrive|Dropbox|Google Drive)/i.test(dir)) return true;
-  const { response } = await dialog.showMessageBox(win, {
-    type: "warning",
+  const response = await confirm(win, {
+    tone: "warning",
     message: "This folder is synchronised or on the network",
     detail: "A database kept there can be damaged while the program writes to it.",
     buttons: ["Cancel", "Use it anyway"],
@@ -119,8 +120,8 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
     const dest = path.join(target, DB_FILE);
     let copy = true;
     if (fs.existsSync(dest)) {
-      const { response } = await dialog.showMessageBox(win, {
-        type: "question",
+      const response = await confirm(win, {
+        tone: "question",
         message: "There is already a database in that folder",
         detail: "Replacing it keeps the old file under a new name.",
         buttons: ["Cancel", "Use the one found there", "Replace it with the current one"],
@@ -155,11 +156,13 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
       ...locations,
       dbDir: samePath(target, getDataDir()) ? undefined : target,
     });
-    await dialog.showMessageBox(win, {
-      type: "info",
+    await confirm(win, {
+      tone: "info",
       message: "The program will restart now",
       detail: `The previous database stays in ${current}. Delete it yourself once everything looks right.`,
       buttons: ["Restart"],
+      defaultId: 0,
+      cancelId: 0,
     });
     app.relaunch();
     app.quit();

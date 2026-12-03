@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { BulkDownloadProgress } from "../shared/bulk-download";
 import type { DataDownloadOptions, DataDownloadState } from "../shared/data-download";
 import type { JobsUpdate } from "../shared/jobs";
+import type { ConfirmRequest } from "../shared/confirm";
 import type {
   BackfillProgress,
   GamesUpdate,
@@ -453,6 +454,15 @@ const api: ElectronAPI = {
     ipcRenderer.on("lcu:games-updated", handler);
     return () => ipcRenderer.removeListener("lcu:games-updated", handler);
   },
+
+  onConfirmAsk: (callback: (request: ConfirmRequest) => void) => {
+    const handler = (_event: unknown, request: ConfirmRequest) => callback(request);
+    ipcRenderer.on("confirm:ask", handler);
+    return () => ipcRenderer.removeListener("confirm:ask", handler);
+  },
+  answerConfirm: (id: number, response: number) =>
+    ipcRenderer.invoke("confirm:answer", id, response),
+  confirmReady: () => ipcRenderer.send("confirm:ready"),
 
   getSetting: (key: string) => ipcRenderer.invoke("settings:get", key),
 

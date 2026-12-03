@@ -10,6 +10,8 @@ import * as dataDownload from "./data-download";
 import { attachJobsWindow, jobs, setOutsideWriter, writeBlocker } from "./jobs";
 import type { DataDownloadOptions } from "../shared/data-download";
 import { backupFirst } from "./backup-choice";
+import { confirm, registerConfirmIpc } from "./confirm";
+import type { ConfirmOptions } from "../shared/confirm";
 import { cacheDragonAsset } from "./dragon-assets";
 import { getBackupDir, getDbDir } from "./paths";
 import { databaseFacts, getDiagnostics } from "./diagnostics";
@@ -79,19 +81,16 @@ function askBackupFirst(
   reason: backup.BackupReason,
   mayContinue: boolean,
 ): Promise<boolean> {
-  const box = async (options: Electron.MessageBoxOptions) =>
-    (win ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options))
-      .response;
+  const box = (options: ConfirmOptions) => confirm(win, options);
   return backupFirst(
     async () => {
       const response = await box({
-        type: "question",
+        tone: "question",
         message: `Back up the database before ${action}?`,
         detail: "The new backup replaces the previous manual one.",
         buttons: ["Back up first", "Continue without backup", "Cancel"],
         defaultId: 0,
         cancelId: 2,
-        noLink: true,
       });
       return (["backup", "skip", "cancel"] as const)[response];
     },
@@ -99,13 +98,12 @@ function askBackupFirst(
     async (error) => {
       if (!mayContinue) throw new Error(`Backup failed, nothing was changed: ${error}`);
       const response = await box({
-        type: "warning",
+        tone: "warning",
         message: "The backup failed. Continue without it?",
         detail: error,
         buttons: ["Continue anyway", "Cancel"],
         defaultId: 1,
         cancelId: 1,
-        noLink: true,
       });
       return response === 0;
     },
@@ -139,6 +137,7 @@ function assertQueueFilter(queue: number | number[] | undefined) {
 }
 
 export function registerIpcHandlers() {
+  registerConfirmIpc();
   ipcMain.handle(
     "db:match-history",
     (

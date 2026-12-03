@@ -7,6 +7,7 @@
 import type { BulkDownloadProgress } from "./bulk-download";
 import type { DataDownloadOptions, DataDownloadState } from "./data-download";
 import type { JobsState, JobsUpdate } from "./jobs";
+import type { ConfirmRequest } from "./confirm";
 
 export interface GameRecord {
   game_id: number;
@@ -2682,6 +2683,10 @@ export interface ElectronAPI {
   getSummonerSpellData: () => Promise<SummonerSpellData>;
   onStatusChanged: (callback: (status: LcuStatus) => void) => () => void;
   onGamesUpdated: (callback: (update: GamesUpdate) => void) => () => void;
+  // Questions the main process asks in the window (backup, storage); the answer is a button index
+  onConfirmAsk: (callback: (request: ConfirmRequest) => void) => () => void;
+  answerConfirm: (id: number, response: number) => Promise<void>;
+  confirmReady: () => void;
   getSetting: (key: string) => Promise<string | null>;
   isAutoStartSupported: () => Promise<boolean>;
   setSetting: (key: string, value: string) => Promise<void>;

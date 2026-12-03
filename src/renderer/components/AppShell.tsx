@@ -5,6 +5,7 @@ import RecoveryBanner from "./RecoveryBanner";
 import { Rail } from "./Rail";
 import { TopBar } from "./TopBar";
 import { NewGameToasts } from "./NewGameToasts";
+import { ConfirmHost } from "./ConfirmHost";
 import { startUpdater } from "../hooks/useUpdater";
 
 export function AppShell() {
@@ -32,6 +33,7 @@ export function AppShell() {
         </main>
       </div>
       <NewGameToasts />
+      <ConfirmHost />
     </div>
   );
 }
