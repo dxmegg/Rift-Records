@@ -48,15 +48,43 @@ export function isRiotSource(source: DataSource): boolean {
   return source === "match-v5" || source === "match-v5-ids";
 }
 
+export type DownloadStep = { source: DataSource; mode: DataMode };
+
+export const MAX_STEPS = 6;
+
 export type DataDownloadOptions = {
+  // The first step when there are several
   source: DataSource;
   mode: DataMode;
+  // Run one after another over the same accounts; absent means one step from source and mode
+  steps?: DownloadStep[];
   scope: AccountScope;
   // Only for the "picked" scope
   puuids?: string[];
   // Narrows the games each account works through; none means all
   filter?: TargetFilter;
 };
+
+export function stepsOf(options: DataDownloadOptions): DownloadStep[] {
+  return options.steps ?? [{ source: options.source, mode: options.mode }];
+}
+
+// Steps as they come from the window: null when anything is malformed. New games only first:
+// later steps work from stored games.
+export function checkSteps(raw: unknown): DownloadStep[] | null {
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_STEPS) return null;
+  const steps: DownloadStep[] = [];
+  for (const [index, entry] of raw.entries()) {
+    if (typeof entry !== "object" || entry === null) return null;
+    const { source, mode } = entry as Record<string, unknown>;
+    if (typeof source !== "string" || !Object.hasOwn(SOURCE_MODES, source)) return null;
+    const known = source as DataSource;
+    if (!SOURCE_MODES[known].some((allowed) => allowed === mode)) return null;
+    if (mode === "new" && index > 0) return null;
+    steps.push({ source: known, mode: mode as DataMode });
+  }
+  return steps;
+}
 
 // Download targets. from/to are ms, both ends included.
 export type TargetFilter = {
@@ -217,8 +245,12 @@ export type DataDownloadPhase = "preparing" | "downloading" | "done" | "error";
 
 export type DataDownloadProgress = {
   phase: DataDownloadPhase;
+  // The current step's
   source: DataSource;
   mode: DataMode;
+  // 1-based; 0 before the first step
+  stepIndex: number;
+  stepCount: number;
   step: string;
   account: string | null;
   accountIndex: number;
@@ -325,6 +357,10 @@ export type DownloadPlan = {
   total: number | null;
   riotMinutes: number | null;
 };
+
+// One step's plan in a run of several. Gap fills count what is missing now, so a later step's
+// count includes games an earlier step may fill first.
+export type StepPlan = DownloadPlan & { step: DownloadStep };
 
 export function planTotals(accounts: PlanAccount[], riotPerMinute: number | null): DownloadPlan {
   const total = accounts.some((a) => a.games === null)

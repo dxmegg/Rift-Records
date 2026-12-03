@@ -11,6 +11,7 @@ import {
   SOURCE_MODES,
   describeFilter,
   isRiotSource,
+  stepsOf,
   onlyIdFilter,
   jobProgress,
   planTotals,
@@ -18,7 +19,9 @@ import {
   riotGamesPerMinute,
   riotRequestsPerGame,
   type DownloadPlan,
+  type DownloadStep,
   type PlanAccount,
+  type StepPlan,
   type PreflightCheck,
   type DataDownloadOptions,
   type DataDownloadProgress,
@@ -86,12 +89,13 @@ let win: BrowserWindow | null = null;
 const rows: DataDownloadRow[] = [];
 let newRows: DataDownloadRow[] = [];
 let emitTimer: ReturnType<typeof setTimeout> | null = null;
-let riotBytesAtStart = 0;
+// Where a Riot step began: its bytes are counted from the API's own total
+let riotStepStart = { bytes: 0, received: 0 };
 
 function snapshot(current: DataDownloadProgress): DataDownloadProgress {
   if (!isRiotSource(current.source)) return { ...current };
   const pacing = riot.getRiotPacing();
-  if (running) current.bytes = pacing.receivedBytes - riotBytesAtStart;
+  if (running) current.bytes = riotStepStart.bytes + pacing.receivedBytes - riotStepStart.received;
   return {
     ...current,
     riot: { windows: pacing.windows, pausedUntil: pacing.pausedUntil, limitSource: LIMIT_SOURCE },
@@ -104,7 +108,10 @@ export function getDataDownloadState(): DataDownloadState {
 
 // The runners keep counting in `current`; this hands the counts on to the engine's job
 function relay(current: DataDownloadProgress, ctx: JobContext): void {
-  const phaseIndex = Math.max(0, current.accountIndex - 1);
+  // One phase per step and account
+  const phaseIndex =
+    Math.max(0, current.stepIndex - 1) * current.accountCount +
+    Math.max(0, current.accountIndex - 1);
   if (current.accountIndex > 0) ctx.phase(phaseIndex, current.step);
   else ctx.step(current.step);
   const { done, total } = jobProgress(current);
@@ -189,7 +196,8 @@ function errorText(err: unknown): string {
 function accountStep(run: Run): string {
   const { current } = run;
   const of = current.accountCount > 1 ? ` (${current.accountIndex}/${current.accountCount})` : "";
-  return `${SOURCE_LABELS[current.source]} · ${run.account.name}${of}`;
+  const step = current.stepCount > 1 ? `Step ${current.stepIndex} of ${current.stepCount} · ` : "";
+  return `${step}${SOURCE_LABELS[current.source]} · ${run.account.name}${of}`;
 }
 
 // Only accounts that have been signed in to this program: never other players
@@ -592,16 +600,22 @@ const RUNNERS: Record<DataSource, (run: Run) => Promise<void>> = {
 export function checkDataDownload(
   options: DataDownloadOptions,
 ): "unsupported" | "unsupported-filter" | null {
-  if (!SOURCE_MODES[options.source]?.includes(options.mode)) return "unsupported";
-  return options.mode === "new" && !onlyIdFilter(options.filter) ? "unsupported-filter" : null;
+  const steps = stepsOf(options);
+  if (steps.some((step) => !SOURCE_MODES[step.source]?.includes(step.mode))) return "unsupported";
+  return steps.some((step) => step.mode === "new") && !onlyIdFilter(options.filter)
+    ? "unsupported-filter"
+    : null;
 }
+
+const stepLabel = (step: DownloadStep) =>
+  `${SOURCE_LABELS[step.source]} · ${MODE_LABELS[step.mode]}`;
 
 // The engine checks again, since something may have started while the backup question was open
 export function startDataDownload(
   options: DataDownloadOptions,
   window: BrowserWindow | null,
 ): StartResult {
-  const label = `${SOURCE_LABELS[options.source]} · ${MODE_LABELS[options.mode]}`;
+  const label = stepsOf(options).map(stepLabel).join(" → ");
   const started = jobs.start({
     kind: "download",
     title: label,
@@ -622,10 +636,13 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
   jobCtx = ctx;
   sgpSession = null;
   const { signal } = ctx;
+  const steps = stepsOf(options);
   const current: DataDownloadProgress = {
     phase: "preparing",
-    source: options.source,
-    mode: options.mode,
+    source: steps[0].source,
+    mode: steps[0].mode,
+    stepIndex: 0,
+    stepCount: steps.length,
     step: "Finding the accounts",
     account: null,
     accountIndex: 0,
@@ -643,16 +660,11 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
     riot: null,
   };
   progress = current;
-  const riotSource = isRiotSource(options.source);
-  if (riotSource) {
-    riot.setRiotPacing(RIOT_SHARE);
-    riotBytesAtStart = riot.getRiotPacing().receivedBytes;
-  }
   // The rate windows empty out between requests, so the panel is refreshed while running
   const heartbeat = setInterval(emitSoon, 1_000);
   log(
     "info",
-    `Started: ${SOURCE_LABELS[options.source]}, mode ${options.mode}, ${options.scope}, ` +
+    `Started: ${steps.map(stepLabel).join(" → ")}, ${options.scope}, ` +
       describeFilter(options.filter),
   );
   try {
@@ -660,20 +672,48 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
     if (accounts.length === 0) throw new Error("No saved account to download for");
     current.accountCount = accounts.length;
     ctx.setPhases(
-      accounts.map((account, index) => ({ id: `account-${index}`, label: account.name })),
+      steps.flatMap((step, stepIndex) =>
+        accounts.map((account, index) => ({
+          id: `step-${stepIndex}-account-${index}`,
+          label: `${SOURCE_LABELS[step.source]} · ${account.name}`,
+        })),
+      ),
     );
-    for (const [index, account] of accounts.entries()) {
-      await ctx.checkpoint();
-      current.accountIndex = index + 1;
-      current.account = account.name;
-      await RUNNERS[options.source]({
-        current,
-        ctx,
-        signal,
-        mode: options.mode,
-        account,
-        filter: options.filter,
-      });
+    for (const [stepIndex, step] of steps.entries()) {
+      current.stepIndex = stepIndex + 1;
+      current.source = step.source;
+      current.mode = step.mode;
+      current.accountIndex = 0;
+      if (steps.length > 1)
+        log("info", `Step ${stepIndex + 1} of ${steps.length}: ${stepLabel(step)}`);
+      // Riot pacing only while a Riot step runs
+      const riotStep = isRiotSource(step.source);
+      if (riotStep) {
+        riot.setRiotPacing(RIOT_SHARE);
+        riotStepStart = { bytes: current.bytes, received: riot.getRiotPacing().receivedBytes };
+      }
+      try {
+        for (const [index, account] of accounts.entries()) {
+          await ctx.checkpoint();
+          current.accountIndex = index + 1;
+          current.account = account.name;
+          await RUNNERS[step.source]({
+            current,
+            ctx,
+            signal,
+            mode: step.mode,
+            account,
+            filter: options.filter,
+          });
+        }
+      } finally {
+        if (riotStep) {
+          current.bytes = snapshot(current).bytes;
+          riot.setRiotPacing(null);
+        }
+      }
+      // Open views show what each step brought in
+      notifyGamesUpdated(win);
     }
     current.phase = "done";
   } catch (err) {
@@ -682,8 +722,6 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
     throw err;
   } finally {
     clearInterval(heartbeat);
-    current.bytes = snapshot(current).bytes;
-    if (riotSource) riot.setRiotPacing(null);
     current.cancelled = signal.aborted;
     current.waitUntil = null;
     current.endedAt = Date.now();
@@ -699,11 +737,22 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
   }
 }
 
-// What a run would work through, from the database only: no source is asked
-export async function planDataDownload(options: DataDownloadOptions): Promise<DownloadPlan> {
+// What a run would work through, step by step, from the database only: no source is asked
+export async function planDataDownload(options: DataDownloadOptions): Promise<StepPlan[]> {
   const accounts = await resolveAccounts(options);
+  return stepsOf(options).map((step) => ({
+    ...planStep(step, accounts, options.filter),
+    step,
+  }));
+}
+
+function planStep(
+  { source, mode }: DownloadStep,
+  accounts: Account[],
+  filter: TargetFilter | undefined,
+): DownloadPlan {
   const plan: PlanAccount[] = accounts.map((account) => {
-    if (options.mode === "new") {
+    if (mode === "new") {
       return {
         account: account.name,
         games: null,
@@ -712,13 +761,8 @@ export async function planDataDownload(options: DataDownloadOptions): Promise<Do
         note: "Known after listing the games on the source",
       };
     }
-    const { games, setAside } = db.listDownloadTargets(
-      account.puuid,
-      options.source,
-      options.mode,
-      options.filter,
-    );
-    const notOnSource = isRiotSource(options.source)
+    const { games, setAside } = db.listDownloadTargets(account.puuid, source, mode, filter);
+    const notOnSource = isRiotSource(source)
       ? games.filter((game) => NOT_ON_MATCH_V5.has(game.queue_id)).length
       : 0;
     return {
@@ -726,14 +770,11 @@ export async function planDataDownload(options: DataDownloadOptions): Promise<Do
       games: games.length - notOnSource,
       setAside,
       notOnSource,
-      note:
-        options.source === "sgp-bulk"
-          ? "Games not on the service's list show up when it runs"
-          : null,
+      note: source === "sgp-bulk" ? "Games not on the service's list show up when it runs" : null,
     };
   });
-  const perMinute = isRiotSource(options.source)
-    ? riotGamesPerMinute(scaleLimits(RIOT_LIMITS, RIOT_SHARE), options.mode)
+  const perMinute = isRiotSource(source)
+    ? riotGamesPerMinute(scaleLimits(RIOT_LIMITS, RIOT_SHARE), mode)
     : null;
   return planTotals(plan, perMinute);
 }
@@ -759,9 +800,13 @@ export async function runPreflight(options: DataDownloadOptions): Promise<Prefli
       checks.push({ id, label, status: "fail", detail: errorText(err) });
     }
   };
-  const { source } = options;
-  const riotSource = isRiotSource(source);
-  const needsClient = !riotSource || options.scope === "current";
+  const sources = stepsOf(options).map((step) => step.source);
+  const riotSource = sources.some(isRiotSource);
+  // One check for all steps: the client is needed when any step needs it
+  const needsClient = options.scope === "current" || !sources.every(isRiotSource);
+  // Only Match-V5 old IDs can do without the service (it only compares with its list)
+  const needsSgp = sources.some((s) => s.startsWith("sgp-") || s === "lcu-details");
+  const usesSgp = needsSgp || sources.includes("match-v5-ids");
 
   await add("writer", "Database", async () => {
     const by = writeBlocker();
@@ -783,13 +828,13 @@ export async function runPreflight(options: DataDownloadOptions): Promise<Prefli
     }
     return { status: "ok", detail: "Connected" };
   });
-  if (source.startsWith("sgp-") || source === "lcu-details" || source === "match-v5-ids") {
+  if (usesSgp) {
     await add("sgp", "Match history service", async () => {
       try {
         await fetchSgpToken();
         return { status: "ok", detail: "Signed in" };
       } catch (err) {
-        if (source !== "match-v5-ids") throw err;
+        if (needsSgp) throw err;
         return {
           status: "warn",
           detail: `Comparing with the service's list will be skipped: ${errorText(err)}`,

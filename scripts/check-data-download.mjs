@@ -235,3 +235,29 @@ assert.equal(
   targetsFilter({ ...NO_TARGETS, from: "2026-11-11", to: "2026-11-10" }, false).error,
   "The start date is after the end date.",
 );
+
+// ---- several steps in one run ----
+import { MAX_STEPS, checkSteps, stepsOf } from "../src/shared/data-download.ts";
+
+const bulk = { source: "sgp-bulk", mode: "missing" };
+const lcu = { source: "lcu-timeline", mode: "missing" };
+assert.equal(checkSteps([]), null);
+assert.equal(checkSteps("x"), null);
+assert.equal(checkSteps(Array.from({ length: MAX_STEPS + 1 }, () => bulk)), null);
+assert.equal(MAX_STEPS, 6);
+// A mode the source cannot do, or an unknown source
+assert.equal(checkSteps([{ source: "lcu-timeline", mode: "refresh" }]), null);
+assert.equal(checkSteps([{ source: "toString", mode: "missing" }]), null);
+// New games only as the first step
+assert.equal(checkSteps([bulk, { source: "match-v5", mode: "new" }]), null);
+assert.deepEqual(checkSteps([{ source: "lcu-details", mode: "new" }, bulk]), [
+  { source: "lcu-details", mode: "new" },
+  bulk,
+]);
+// Unknown keys are dropped
+assert.deepEqual(checkSteps([{ ...bulk, extra: 1 }, lcu]), [bulk, lcu]);
+// Without steps the run is the one source and mode it names
+assert.deepEqual(stepsOf({ source: "sgp-single", mode: "refresh", scope: "all" }), [
+  { source: "sgp-single", mode: "refresh" },
+]);
+assert.deepEqual(stepsOf({ ...bulk, scope: "all", steps: [bulk, lcu] }), [bulk, lcu]);

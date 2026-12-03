@@ -1,4 +1,11 @@
-import type { DownloadPlan, PreflightCheck, PreflightStatus } from "../../../shared/data-download";
+import {
+  MODE_LABELS,
+  SOURCE_LABELS,
+  type DownloadPlan,
+  type PreflightCheck,
+  type PreflightStatus,
+  type StepPlan,
+} from "../../../shared/data-download";
 import { EmptyState } from "../../components/EmptyState";
 import { Panel } from "../../components/Panel";
 import { TransferProgress } from "../../components/TransferProgress";
@@ -13,7 +20,7 @@ const STATUS: Record<PreflightStatus, { label: string; className: string }> = {
 export type CheckResult = {
   checks: PreflightCheck[] | null;
   // null: not asked (a start that the checks stopped)
-  plan: DownloadPlan | { error: string } | null;
+  plan: StepPlan[] | { error: string } | null;
   filtered: boolean;
 };
 
@@ -49,7 +56,26 @@ export function DownloadCheck({
       {plan && "error" in plan && (
         <EmptyState text={`Could not plan the download: ${plan.error}`} />
       )}
-      {plan && !("error" in plan) && <PlanTable plan={plan} filtered={filtered} />}
+      {plan &&
+        !("error" in plan) &&
+        (plan.length === 1 ? (
+          <PlanTable plan={plan[0]} filtered={filtered} />
+        ) : (
+          <>
+            {plan.map((step, index) => (
+              <div key={index} className="space-y-2">
+                <h3 className="text-[13px] font-semibold text-lol-text-bright">
+                  {index + 1}. {SOURCE_LABELS[step.step.source]} · {MODE_LABELS[step.step.mode]}
+                </h3>
+                <PlanTable plan={step} filtered={filtered} />
+              </div>
+            ))}
+            <p className="text-[11.5px] text-lol-text">
+              Each step counts what is missing now: games an earlier step fills are not asked for
+              again, so later steps usually do fewer.
+            </p>
+          </>
+        ))}
     </Panel>
   );
 }

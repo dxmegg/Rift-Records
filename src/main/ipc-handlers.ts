@@ -9,6 +9,7 @@ import * as backup from "./backup";
 import * as dataDownload from "./data-download";
 import { attachJobsWindow, jobs, setOutsideWriter, writeBlocker } from "./jobs";
 import {
+  checkSteps,
   checkTargetFilter,
   type DataDownloadOptions,
   type TargetFilter,
@@ -97,7 +98,11 @@ function downloadOptions(raw: unknown): DataDownloadOptions | null {
     // An empty filter means all games
     if (Object.keys(valid).length > 0) filter = valid;
   }
-  return { ...(options as DataDownloadOptions), filter };
+  if (options.steps === undefined) return { ...(options as DataDownloadOptions), filter };
+  const steps = checkSteps(options.steps);
+  if (!steps) return null;
+  // The first step stands for the run where one source is expected
+  return { ...(options as DataDownloadOptions), ...steps[0], steps, filter };
 }
 
 // Offers a snapshot before an operation that overwrites or removes data. False means don't do it.
@@ -849,7 +854,7 @@ export function registerIpcHandlers() {
     const options = downloadOptions(raw);
     if (!options) return { error: "The download options are not valid." };
     const refusal = dataDownload.checkDataDownload(options);
-    if (refusal === "unsupported") return { error: "This source cannot run in that mode." };
+    if (refusal === "unsupported") return { error: "A source cannot run in that mode." };
     if (refusal) return { error: "New games can only be narrowed by game id." };
     try {
       return await dataDownload.planDataDownload(options);
