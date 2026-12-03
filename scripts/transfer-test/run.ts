@@ -21,6 +21,7 @@ import {
   listDownloadTargets,
   markIgnoredGame,
   scanMissingData,
+  countMissing,
   inspectGame,
   setSetting,
   recalculateAllScores,
@@ -278,6 +279,20 @@ assert.deepEqual(
 assert.equal(check("participants")?.missing, 0);
 assert.equal(check("raw")?.missing, 0);
 assert.equal(scanMissingData("someone-else").games, 0);
+// A download's games only: an empty list checks none, not the whole database
+assert.equal(scanMissingData(ALICE, { gameIds: [] }).games, 0);
+assert.equal(scanMissingData(ALICE, { gameIds: [7002, 7003, 999] }).games, 2);
+assert.equal(
+  scanMissingData(ALICE, { gameIds: [7002] }).checks.some((c) => c.id === "accounts"),
+  false,
+);
+assert.deepEqual(
+  [
+    countMissing({ puuid: ALICE, gameIds: [7002] }).timeline,
+    countMissing({ puuid: ALICE, gameIds: [7001] }).timeline,
+  ],
+  [1, 0],
+);
 // The views' queue scopes apply, and the consistency checks find what disagrees
 assert.equal(scanMissingData(ALICE, { queue: 900 }).games, 1);
 db.prepare(

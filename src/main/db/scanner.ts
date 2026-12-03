@@ -5,6 +5,7 @@ import type {
   ScanGroup,
   ScanSeverity,
 } from "../../shared/api";
+import type { ScanCounts } from "../../shared/scan";
 import {
   ARENA_QUEUE_IDS,
   MAYHEM_QUEUE_IDS,
@@ -214,6 +215,8 @@ export type ScanOptions = {
   // Only this check
   only?: string;
   knownChampions?: readonly number[];
+  // Only these games (an empty list checks none); the accounts check is left out
+  gameIds?: number[];
 };
 
 type Step = { id: string; label: string; run: () => MissingDataCheck };
@@ -226,6 +229,11 @@ export function planScan(options: ScanOptions): { games: number; steps: Step[] }
     : [localGamesFilter("g")];
   const params: unknown[] = options.puuid ? [options.puuid] : [];
   applyQueueFilter(where, params, options.queue);
+  if (options.gameIds) {
+    // One bound JSON list: thousands of ids stay out of the SQL text
+    where.push("g.game_id IN (SELECT value FROM json_each(?))");
+    params.push(JSON.stringify(options.gameIds));
+  }
   const scope = where.join(" AND ");
   const games = (
     db.prepare(`SELECT COUNT(*) AS n FROM games g WHERE ${scope}`).get(...params) as { n: number }
@@ -239,7 +247,7 @@ export function planScan(options: ScanOptions): { games: number; steps: Step[] }
     label: check.label,
     run: () => runCheck(check, scope, params),
   }));
-  if (!options.only || options.only === "accounts") {
+  if (!options.gameIds && (!options.only || options.only === "accounts")) {
     steps.push({ id: "accounts", label: "Accounts", run: () => accountsCheck(options.puuid) });
   }
   return { games, steps };
@@ -315,6 +323,16 @@ export function scanMissingData(
   const { games, steps } = planScan({ ...options, puuid });
   const checks = steps.map((step) => step.run());
   return { games, checks, tookMs: Math.round(performance.now() - startedAt), at: Date.now() };
+}
+
+// Gaps per check at once, without a job: for a download's games (usually hundreds)
+export function countMissing(options: ScanOptions): ScanCounts {
+  return Object.fromEntries(
+    planScan(options).steps.map((step) => {
+      const check = step.run();
+      return [check.id, check.missing];
+    }),
+  );
 }
 
 // Everything stored about one game, and how it fares in each check. Read-only.

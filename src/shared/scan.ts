@@ -17,3 +17,14 @@ export function scanDelta(
   }
   return { added, fixed };
 }
+
+// One check's gaps among the games a download touched. before is null when the games were not
+// stored before the run (New games).
+export type VerifyLine = { id: string; before: number | null; after: number };
+
+// Only checks with gaps before or after the run
+export function verifySummary(before: ScanCounts | null, after: ScanCounts): VerifyLine[] {
+  return Object.entries(after)
+    .map(([id, now]) => ({ id, before: before ? (before[id] ?? 0) : null, after: now }))
+    .filter((line) => (line.before ?? 0) > 0 || line.after > 0);
+}
