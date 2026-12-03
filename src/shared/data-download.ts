@@ -54,7 +54,141 @@ export type DataDownloadOptions = {
   scope: AccountScope;
   // Only for the "picked" scope
   puuids?: string[];
+  // Narrows the games each account works through; none means all
+  filter?: TargetFilter;
 };
+
+// Download targets. from/to are ms, both ends included.
+export type TargetFilter = {
+  gameIds?: number[];
+  from?: number;
+  to?: number;
+  patch?: string;
+  queueId?: number;
+};
+
+export type TargetGame = {
+  game_id: number;
+  game_creation: number;
+  queue_id: number;
+  game_version: string | null;
+};
+
+export const MAX_TARGET_IDS = 5000;
+
+// "16.23.734.1234" → "16.23"
+export function patchOf(version: string | null): string | null {
+  if (!version) return null;
+  const [major, minor] = version.split(".");
+  return minor === undefined ? null : `${major}.${minor}`;
+}
+
+export function applyTargetFilter<T extends TargetGame>(
+  games: T[],
+  filter: TargetFilter | undefined,
+): T[] {
+  if (!filter) return games;
+  const ids = filter.gameIds ? new Set(filter.gameIds) : null;
+  return games.filter(
+    (game) =>
+      (!ids || ids.has(game.game_id)) &&
+      (filter.from === undefined || game.game_creation >= filter.from) &&
+      (filter.to === undefined || game.game_creation <= filter.to) &&
+      (filter.patch === undefined || patchOf(game.game_version) === filter.patch) &&
+      (filter.queueId === undefined || game.queue_id === filter.queueId),
+  );
+}
+
+// New games are known only by id until the source lists them
+export function onlyIdFilter(filter: TargetFilter | undefined): boolean {
+  return (
+    !filter ||
+    (filter.from === undefined &&
+      filter.to === undefined &&
+      filter.patch === undefined &&
+      filter.queueId === undefined)
+  );
+}
+
+// Pasted ids: plain numbers or with the platform prefix (EUN1_4030158133), any separator
+export function parseGameIds(text: string): { ids: number[]; invalid: string[] } {
+  const ids: number[] = [];
+  const invalid: string[] = [];
+  for (const part of text.split(/[\s,;]+/)) {
+    if (!part) continue;
+    const match = /^(?:[a-z0-9]+_)?(\d+)$/i.exec(part);
+    const id = match ? Number(match[1]) : NaN;
+    if (Number.isSafeInteger(id) && id > 0) {
+      if (!ids.includes(id)) ids.push(id);
+    } else invalid.push(part);
+  }
+  return { ids, invalid };
+}
+
+// Targets as they come from the window: null when anything is malformed, unknown keys dropped
+export function checkTargetFilter(raw: unknown): TargetFilter | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const input = raw as Record<string, unknown>;
+  const filter: TargetFilter = {};
+  const { gameIds, from, to, patch, queueId } = input;
+  if (gameIds !== undefined) {
+    if (
+      !Array.isArray(gameIds) ||
+      gameIds.length > MAX_TARGET_IDS ||
+      !gameIds.every((id) => Number.isSafeInteger(id) && id > 0)
+    )
+      return null;
+    filter.gameIds = gameIds;
+  }
+  for (const [key, value] of [
+    ["from", from],
+    ["to", to],
+  ] as const) {
+    if (value === undefined) continue;
+    if (typeof value !== "number" || !Number.isFinite(value)) return null;
+    filter[key] = value;
+  }
+  if (filter.from !== undefined && filter.to !== undefined && filter.from > filter.to) return null;
+  if (patch !== undefined) {
+    if (typeof patch !== "string" || !/^\d+\.\d+$/.test(patch)) return null;
+    filter.patch = patch;
+  }
+  if (queueId !== undefined) {
+    if (typeof queueId !== "number" || !Number.isInteger(queueId)) return null;
+    filter.queueId = queueId;
+  }
+  return filter;
+}
+
+const localDay = (ms: number) => new Date(ms).toLocaleDateString("en-CA");
+
+// For the log
+export function describeFilter(filter: TargetFilter | undefined): string {
+  const parts: string[] = [];
+  if (filter?.gameIds)
+    parts.push(`${filter.gameIds.length} game ${filter.gameIds.length === 1 ? "id" : "ids"}`);
+  if (filter?.from !== undefined) parts.push(`from ${localDay(filter.from)}`);
+  if (filter?.to !== undefined) parts.push(`to ${localDay(filter.to)}`);
+  if (filter?.patch) parts.push(`patch ${filter.patch}`);
+  if (filter?.queueId !== undefined) parts.push(`queue ${filter.queueId}`);
+  return `targets: ${parts.length ? parts.join(", ") : "all"}`;
+}
+
+// Date inputs ("2026-12-01" or "") to local ms: "to" reaches the end of its day
+export function dayRange(from: string, to: string): { from?: number; to?: number } {
+  const midnight = (day: string) => {
+    const [y, m, d] = day.split("-").map(Number);
+    return new Date(y, m - 1, d).getTime();
+  };
+  const range: { from?: number; to?: number } = {};
+  if (from) range.from = midnight(from);
+  if (to) {
+    const end = new Date(midnight(to));
+    end.setDate(end.getDate() + 1);
+    range.to = end.getTime() - 1;
+  }
+  return range;
+}
 
 export type RowResult = "saved" | "skipped" | "failed";
 

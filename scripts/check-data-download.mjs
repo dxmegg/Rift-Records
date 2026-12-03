@@ -92,3 +92,82 @@ assert.ok(finishAt(full, 4_000, 80, paced) >= 120_100 + 79 * 50);
 assert.ok(finishAt(full, 4_000, 81, paced) >= 240_000);
 
 console.log("data download checks passed");
+
+// ---- download targets ----
+import {
+  applyTargetFilter,
+  checkTargetFilter,
+  dayRange,
+  describeFilter,
+  onlyIdFilter,
+  parseGameIds,
+  patchOf,
+} from "../src/shared/data-download.ts";
+
+const g = (id, at, queue, version) => ({
+  game_id: id,
+  game_creation: at,
+  queue_id: queue,
+  game_version: version,
+});
+const games = [g(1, 1000, 2400, "16.23.1.2"), g(2, 2000, 450, "16.22.5.1"), g(3, 3000, 2400, null)];
+
+assert.equal(patchOf("16.23.734.1234"), "16.23");
+assert.equal(patchOf(null), null);
+assert.deepEqual(
+  applyTargetFilter(games, undefined).map((x) => x.game_id),
+  [1, 2, 3],
+);
+assert.deepEqual(
+  applyTargetFilter(games, { gameIds: [3, 1] }).map((x) => x.game_id),
+  [1, 3],
+);
+assert.deepEqual(
+  applyTargetFilter(games, { from: 2000, to: 3000 }).map((x) => x.game_id),
+  [2, 3],
+);
+assert.deepEqual(
+  applyTargetFilter(games, { patch: "16.23" }).map((x) => x.game_id),
+  [1],
+);
+assert.deepEqual(
+  applyTargetFilter(games, { queueId: 2400 }).map((x) => x.game_id),
+  [1, 3],
+);
+assert.deepEqual(applyTargetFilter(games, { patch: "15.1" }), []);
+
+assert.equal(onlyIdFilter({ gameIds: [1] }), true);
+assert.equal(onlyIdFilter({ gameIds: [1], patch: "16.23" }), false);
+assert.equal(onlyIdFilter(undefined), true);
+
+assert.deepEqual(parseGameIds("4030158133, EUN1_4030158134\n4030158133; abc  -5"), {
+  ids: [4030158133, 4030158134],
+  invalid: ["abc", "-5"],
+});
+assert.deepEqual(parseGameIds("   "), { ids: [], invalid: [] });
+
+assert.equal(checkTargetFilter("x"), null);
+assert.equal(checkTargetFilter({ gameIds: [1.5] }), null);
+assert.equal(checkTargetFilter({ from: 5, to: 1 }), null);
+assert.equal(checkTargetFilter({ patch: "16" }), null);
+assert.equal(checkTargetFilter({ gameIds: Array.from({ length: 5001 }, (_, i) => i + 1) }), null);
+assert.deepEqual(checkTargetFilter({ patch: "16.23", queueId: 2400 }), {
+  patch: "16.23",
+  queueId: 2400,
+});
+assert.deepEqual(checkTargetFilter({}), {});
+// Unknown keys from the window don't pass through
+assert.deepEqual(checkTargetFilter({ patch: "16.23", extra: 1 }), { patch: "16.23" });
+
+assert.equal(describeFilter(undefined), "targets: all");
+assert.equal(
+  describeFilter({ gameIds: [1, 2, 3], patch: "16.23" }),
+  "targets: 3 game ids, patch 16.23",
+);
+
+// One local day from-to covers the whole day (a day without a clock change)
+const day = dayRange("2026-11-10", "2026-11-10");
+assert.equal(day.from, new Date(2026, 10, 10).getTime());
+assert.equal(day.to - day.from, 86_400_000 - 1);
+assert.deepEqual(dayRange("", ""), {});
+assert.deepEqual(Object.keys(dayRange("2026-11-10", "")), ["from"]);

@@ -713,10 +713,11 @@ export function listGamesMissingFullData(puuid?: string): Array<{
   game_id: number;
   game_creation: number;
   queue_id: number;
+  game_version: string | null;
 }> {
   return db
     .prepare(`
-      SELECT g.game_id, g.game_creation, g.queue_id
+      SELECT g.game_id, g.game_creation, g.queue_id, g.game_version
       FROM games g
       WHERE g.source != 'search-import'
         -- the history service does not hold custom Mayhem games (0 ids for q_3270 and q_0)
@@ -739,6 +740,7 @@ export function listGamesMissingFullData(puuid?: string): Array<{
     game_id: number;
     game_creation: number;
     queue_id: number;
+    game_version: string | null;
   }>;
 }
 // Every stored game of an account, newest first, with the frames of its stored timeline
@@ -746,11 +748,12 @@ export function listAccountGames(puuid: string): Array<{
   game_id: number;
   game_creation: number;
   queue_id: number;
+  game_version: string | null;
   frame_count: number;
 }> {
   return db
     .prepare(`
-      SELECT g.game_id, g.game_creation, g.queue_id,
+      SELECT g.game_id, g.game_creation, g.queue_id, g.game_version,
              COALESCE((SELECT s.frame_count FROM match_timeline_status s
                        WHERE s.game_id = g.game_id), 0) AS frame_count
       FROM games g
@@ -761,6 +764,7 @@ export function listAccountGames(puuid: string): Array<{
     game_id: number;
     game_creation: number;
     queue_id: number;
+    game_version: string | null;
     frame_count: number;
   }>;
 }
