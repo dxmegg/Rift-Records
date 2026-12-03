@@ -1,15 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   MAX_ROWS,
   MODE_LABELS,
   RIOT_SHARE,
   SOURCE_LABELS,
   SOURCE_MODES,
+  NO_TARGETS,
   downloadSpeed,
+  failedGameIds,
   isRiotSource,
+  preflightBlocks,
   pushCapped,
   riotGamesPerMinute,
+  targetsFilter,
   type AccountScope,
+  type DataDownloadOptions,
   type DataDownloadProgress,
   type DataDownloadRow,
   type DataDownloadState,
@@ -17,6 +22,7 @@ import {
   type DataSource,
   type RiotPacing,
   type RowResult,
+  type TargetsInput,
 } from "../../../shared/data-download";
 import { RIOT_LIMITS, scaleLimits } from "../../../shared/rate-limit";
 import { EmptyState } from "../../components/EmptyState";
@@ -30,6 +36,8 @@ import { useJobs } from "../../hooks/useJobs";
 import { isActive } from "../../../shared/jobs";
 import { AccountPicker } from "../../components/settings/BulkDownload";
 import { ManagerHeader } from "./Header";
+import { DownloadTargets } from "./DownloadTargets";
+import { DownloadCheck, type CheckResult } from "./DownloadCheck";
 import { Button, formatDuration } from "../../components/settings/parts";
 
 // Database Manager: every way the app can download match data, one at a time, run as a job of
@@ -146,7 +154,7 @@ function RiotLimits({ pacing, now }: { pacing: RiotPacing; now: number }) {
   );
 }
 
-function RowsPanel({ rows }: { rows: DataDownloadRow[] }) {
+function RowsPanel({ rows, retry }: { rows: DataDownloadRow[]; retry?: ReactNode }) {
   const [filter, setFilter] = useState<RowResult | null>(null);
   const counts = useMemo(() => {
     const result: Record<RowResult, number> = { saved: 0, skipped: 0, failed: 0 };
@@ -172,6 +180,7 @@ function RowsPanel({ rows }: { rows: DataDownloadRow[] }) {
           ))}
         </div>
       </div>
+      {retry}
       {shown.length === 0 ? (
         <EmptyState
           text={rows.length === 0 ? "No game handled yet in this session." : "No row matches."}
@@ -242,6 +251,11 @@ export default function Downloader() {
   const [mode, setMode] = useState<DataMode>("missing");
   const [scope, setScope] = useState<AccountScope>("current");
   const [message, setMessage] = useState<string | null>(null);
+  const [targets, setTargets] = useState<TargetsInput>(NO_TARGETS);
+  // The accounts last picked, so Check and plan can follow a picked start
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [check, setCheck] = useState<CheckResult | null>(null);
+  const [checking, setChecking] = useState(false);
   const downloads = useMemo(() => jobs.filter((job) => job.kind === "download"), [jobs]);
   const job = downloads.at(-1) ?? null;
   const active = job !== null && isActive(job);
@@ -290,23 +304,78 @@ export default function Downloader() {
     if (!SOURCE_MODES[next].includes(mode)) setMode(SOURCE_MODES[next][0]);
   };
 
-  const start = useCallback(
-    async (puuids?: string[]) => {
-      setMessage(null);
-      try {
-        const result = await window.api.startDataDownload({ source, mode, scope, puuids });
-        if (!result.started && result.reason !== "cancelled") {
-          setMessage(result.by ? `${result.by} is running.` : START_ERRORS[result.reason]);
-        }
-      } catch (err: unknown) {
-        setMessage(err instanceof Error ? err.message : String(err));
+  const { filter, error: targetsError } = targetsFilter(targets, mode === "new");
+
+  // The checks run first; one that blocks shows the Check panel instead of starting
+  const launch = useCallback(async (options: DataDownloadOptions) => {
+    setMessage(null);
+    try {
+      const checks = await window.api.preflightDataDownload(options);
+      if (preflightBlocks(checks)) {
+        setCheck({ checks, plan: null, filtered: options.filter !== undefined });
+        return;
       }
-    },
-    [source, mode, scope],
-  );
+      const result = await window.api.startDataDownload(options);
+      if (!result.started && result.reason !== "cancelled") {
+        setMessage(result.by ? `${result.by} is running.` : START_ERRORS[result.reason]);
+      }
+    } catch (err: unknown) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  const start = (puuids?: string[]) => {
+    if (puuids) setPicked(puuids);
+    void launch({ source, mode, scope, puuids, filter });
+  };
+
+  const checkAndPlan = async () => {
+    const options: DataDownloadOptions = {
+      source,
+      mode,
+      scope,
+      puuids: scope === "picked" ? (picked ?? []) : undefined,
+      filter,
+    };
+    setMessage(null);
+    setChecking(true);
+    try {
+      const [checks, plan] = await Promise.all([
+        window.api.preflightDataDownload(options),
+        window.api.planDataDownload(options),
+      ]);
+      setCheck({ checks, plan, filtered: filter !== undefined });
+    } catch (err: unknown) {
+      const text = err instanceof Error ? err.message : String(err);
+      setCheck({ checks: null, plan: { error: text }, filtered: filter !== undefined });
+    } finally {
+      setChecking(false);
+    }
+  };
 
   const progress = state?.progress ?? null;
   const failed = loadError ?? jobsError;
+  const lastOptions = state?.options ?? null;
+  const retryIds =
+    !active && progress && progress.endedAt !== null && state
+      ? failedGameIds(state.rows, progress.startedAt)
+      : [];
+  const retry = lastOptions && retryIds.length > 0 && (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button
+        variant="secondary"
+        disabled={!ready}
+        onClick={() => void launch({ ...lastOptions, filter: { gameIds: retryIds } })}
+      >
+        Retry failed ({retryIds.length})
+      </Button>
+      {progress && progress.failed > retryIds.length && (
+        <span className="text-[11.5px] text-lol-text">
+          First {retryIds.length} of {progress.failed} (the table keeps the last {MAX_ROWS} rows)
+        </span>
+      )}
+    </div>
+  );
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
@@ -369,11 +438,31 @@ export default function Downloader() {
             </div>
           </div>
         </div>
+        <DownloadTargets
+          value={targets}
+          onChange={setTargets}
+          disabled={active}
+          idsOnly={mode === "new"}
+        />
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            disabled={checking || targetsError !== null || (scope === "picked" && !picked)}
+            title={scope === "picked" && !picked ? "Pick the accounts with Start first" : undefined}
+            onClick={() => void checkAndPlan()}
+          >
+            Check and plan
+          </Button>
           {scope === "picked" ? (
-            <AccountPicker disabled={active} onConfirm={(puuids) => void start(puuids)} />
+            <AccountPicker
+              disabled={active || targetsError !== null}
+              onConfirm={(puuids) => start(puuids)}
+            />
           ) : (
-            <Button disabled={active || state === null || !ready} onClick={() => void start()}>
+            <Button
+              disabled={active || state === null || !ready || targetsError !== null}
+              onClick={() => start()}
+            >
               Start
             </Button>
           )}
@@ -383,12 +472,14 @@ export default function Downloader() {
           <p className="text-[12.5px] text-lol-text-bright">{riotPaceText(mode)}</p>
         )}
         <p className="text-[11.5px] text-lol-text">
-          Only accounts signed in to this app. Starting offers a backup first. A game a source
-          answers 404 for is set aside (ignored matches) and left out of later gap fills. The match
-          history service and the League client get one request at a time, half a second apart.
-          Pause holds the run before the next game or batch.
+          Only accounts signed in to this app. Starting checks the client and the sources, then
+          offers a backup first. A game a source answers 404 for is set aside (ignored matches) and
+          left out of later gap fills. The match history service and the League client get one
+          request at a time, half a second apart. Pause holds the run before the next game or batch.
         </p>
       </Panel>
+
+      <DownloadCheck result={check} loading={checking} />
 
       {failed ? (
         <EmptyState variant="roomy" text={`Could not load the download state: ${failed}`} />
@@ -405,7 +496,7 @@ export default function Downloader() {
           ) : (
             <EmptyState variant="roomy" text="Nothing has run yet in this session." />
           )}
-          <RowsPanel rows={state.rows} />
+          <RowsPanel rows={state.rows} retry={retry} />
           <JobLogView logs={downloadLogs} />
         </>
       )}

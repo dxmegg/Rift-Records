@@ -337,3 +337,44 @@ export function planTotals(accounts: PlanAccount[], riotPerMinute: number | null
       : null;
   return { accounts, total, riotMinutes };
 }
+
+// The download's targets as typed: kept as text until a run is started from them
+export type TargetsInput = {
+  ids: string;
+  from: string;
+  to: string;
+  patch: string;
+  queueId: number | undefined;
+};
+
+export const NO_TARGETS: TargetsInput = {
+  ids: "",
+  from: "",
+  to: "",
+  patch: "",
+  queueId: undefined,
+};
+
+// What the window sends: only filled fields, and for new games only the ids (known only by id)
+export function targetsFilter(
+  input: TargetsInput,
+  idsOnly: boolean,
+): { filter: TargetFilter | undefined; invalid: string[]; error: string | null } {
+  const { ids, invalid } = parseGameIds(input.ids);
+  const filter: TargetFilter = {};
+  if (ids.length > 0) filter.gameIds = ids;
+  let error: string | null = null;
+  if (!idsOnly) {
+    Object.assign(filter, dayRange(input.from, input.to));
+    if (filter.from !== undefined && filter.to !== undefined && filter.from > filter.to) {
+      error = "The start date is after the end date.";
+    }
+    const patch = input.patch.trim();
+    if (patch) {
+      if (/^\d+\.\d+$/.test(patch)) filter.patch = patch;
+      else error ??= "A patch looks like 16.23.";
+    }
+    if (input.queueId !== undefined) filter.queueId = input.queueId;
+  }
+  return { filter: Object.keys(filter).length > 0 ? filter : undefined, invalid, error };
+}

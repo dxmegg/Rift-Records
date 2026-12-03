@@ -208,3 +208,23 @@ assert.deepEqual(
   [1],
 );
 assert.deepEqual(failedGameIds([], 0), []);
+
+// ---- targets as typed in the window ----
+import { NO_TARGETS, targetsFilter } from "../src/shared/data-download.ts";
+assert.deepEqual(targetsFilter(NO_TARGETS, false), { filter: undefined, invalid: [], error: null });
+const typed = { ids: "1, x", from: "2026-11-10", to: "", patch: "16.23", queueId: 2400 };
+assert.deepEqual(targetsFilter(typed, false), {
+  filter: { gameIds: [1], from: new Date(2026, 10, 10).getTime(), patch: "16.23", queueId: 2400 },
+  invalid: ["x"],
+  error: null,
+});
+// New games: only the ids go out, whatever else is typed
+assert.deepEqual(targetsFilter(typed, true).filter, { gameIds: [1] });
+assert.equal(
+  targetsFilter({ ...NO_TARGETS, patch: "16" }, false).error,
+  "A patch looks like 16.23.",
+);
+assert.equal(
+  targetsFilter({ ...NO_TARGETS, from: "2026-11-11", to: "2026-11-10" }, false).error,
+  "The start date is after the end date.",
+);
