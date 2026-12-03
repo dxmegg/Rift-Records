@@ -18,6 +18,7 @@ import {
   reconcileOwnerPuuids,
   getSetting,
   listGamesMissingFullData,
+  scanMissingData,
   setSetting,
   recalculateAllScores,
   getTrendsData,
@@ -247,6 +248,21 @@ assert.deepEqual(
   listGamesMissingFullData("someone-else").map((g) => g.game_id),
   [],
 );
+// The scanner agrees with the downloader on what a gap is
+const scan = scanMissingData(ALICE);
+const check = (id: string) => scan.checks.find((c) => c.id === id);
+assert.equal(scan.games, 3);
+assert.deepEqual(
+  [check("timeline")?.expected, check("timeline")?.games.map((g) => g.gameId)],
+  [2, [7002]],
+);
+assert.deepEqual(
+  [check("challenges")?.expected, check("challenges")?.games.map((g) => g.gameId)],
+  [1, [7002]],
+);
+assert.equal(check("participants")?.missing, 0);
+assert.equal(check("raw")?.missing, 0);
+assert.equal(scanMissingData("someone-else").games, 0);
 
 // ---- export → import ----
 await openDb("source");

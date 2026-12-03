@@ -377,3 +377,4 @@ function fileBytes(file: string): number {
   }
 }
 export { getMatchInsights } from "./insights";
+export { scanMissingData } from "./scanner";

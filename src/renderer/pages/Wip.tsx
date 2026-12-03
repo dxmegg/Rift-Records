@@ -11,6 +11,7 @@ const FOLDERS = [
     name: "Experimental data downloading",
     text: "Every download source, with limits, results and logs",
   },
+  { to: "/wip/scanner", name: "Database scanner", text: "Which stored games lack data" },
   { to: "/debug", name: "Your Profile Redesign", text: "Preview with template data" },
   { to: "/challenges", name: "Challenges", text: "The Challenges page" },
   { to: "/runes", name: "Runes", text: "The Runes page" },

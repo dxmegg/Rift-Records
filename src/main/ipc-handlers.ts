@@ -1343,6 +1343,9 @@ export function registerIpcHandlers() {
   // one place a user needs to reach to copy a backup somewhere safer.
   // The folders come from native dialogs in the main process, never from the renderer
   ipcMain.handle("storage:info", () => getStorageInfo());
+  ipcMain.handle("db:scan-missing", (_event, puuid: unknown) =>
+    db.scanMissingData(typeof puuid === "string" && puuid !== "" ? puuid : null),
+  );
   ipcMain.handle("app:diagnostics", (_event, probe: unknown) => getDiagnostics(probe === true));
   // The page itself is refused the clipboard (security.ts denies every permission)
   ipcMain.handle("app:copy-text", (_event, text: unknown) => {

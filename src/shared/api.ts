@@ -2196,6 +2196,24 @@ export interface Diagnostics {
   freeBytes: number;
 }
 
+// One scanner check: how many games should have the data and which of them lack it
+export interface MissingDataCheck {
+  id: string;
+  label: string;
+  text: string;
+  expected: number;
+  missing: number;
+  // The newest of them, up to 100
+  games: Array<{ gameId: number; queueId: number; createdAt: number }>;
+}
+
+export interface MissingDataScan {
+  games: number;
+  checks: MissingDataCheck[];
+  tookMs: number;
+  at: number;
+}
+
 export interface DbStats {
   games: number;
   sizeBytes: number;
@@ -2616,6 +2634,8 @@ export interface ElectronAPI {
   }>;
   onExportProgress: (callback: (progress: ExportProgress) => void) => () => void;
   getDbStats: () => Promise<DbStats>;
+  // null scans every saved account
+  scanMissingData: (puuid: string | null) => Promise<MissingDataScan>;
   getAchievementTotals: (queue?: number, account?: string) => Promise<AchievementTotals>;
   getChallenges: () => Promise<ChallengesData>;
   importData: () => Promise<{

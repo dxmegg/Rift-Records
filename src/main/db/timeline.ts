@@ -77,7 +77,7 @@ const TIMELINE_EXCLUDED_QUEUE_IDS = new Set([
 ]);
 
 // The match history service has no challenge counters for these, so their absence is no gap
-const NO_CHALLENGES_QUEUE_IDS = [900, 2000, 2010, 2020, 3140];
+export const NO_CHALLENGES_QUEUE_IDS = [900, 2000, 2010, 2020, 3140];
 
 export function isTimelineSkippedQueue(queueId: number): boolean {
   return TIMELINE_EXCLUDED_QUEUE_IDS.has(queueId);
