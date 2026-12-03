@@ -83,6 +83,7 @@ let running = false;
 // The engine's job of the current or last run; the engine stops it (jobs:stop)
 let jobCtx: JobContext | null = null;
 let progress: DataDownloadProgress | null = null;
+let lastOptions: DataDownloadOptions | null = null;
 let win: BrowserWindow | null = null;
 const rows: DataDownloadRow[] = [];
 let newRows: DataDownloadRow[] = [];
@@ -100,7 +101,7 @@ function snapshot(current: DataDownloadProgress): DataDownloadProgress {
 }
 
 export function getDataDownloadState(): DataDownloadState {
-  return { progress: progress && snapshot(progress), rows: [...rows] };
+  return { progress: progress && snapshot(progress), rows: [...rows], options: lastOptions };
 }
 
 // The runners keep counting in `current`; this hands the counts on to the engine's job
@@ -123,7 +124,11 @@ function flush(): void {
   emitTimer = null;
   if (!progress) return;
   if (jobCtx) relay(progress, jobCtx);
-  const update: DataDownloadState = { progress: snapshot(progress), rows: newRows };
+  const update: DataDownloadState = {
+    progress: snapshot(progress),
+    rows: newRows,
+    options: lastOptions,
+  };
   newRows = [];
   if (win && !win.isDestroyed()) win.webContents.send("data-download:update", update);
 }
@@ -627,7 +632,10 @@ export function startDataDownload(
     logFile: "downloads",
     run: (ctx) => runDownload(options, ctx),
   });
-  if (started.started) win = window;
+  if (started.started) {
+    win = window;
+    lastOptions = options;
+  }
   return started;
 }
 

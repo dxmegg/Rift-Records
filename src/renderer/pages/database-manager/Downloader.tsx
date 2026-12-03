@@ -258,7 +258,7 @@ export default function Downloader() {
     const apply = (base: DataDownloadState, update: DataDownloadState): DataDownloadState => {
       const rows = [...base.rows];
       pushCapped(rows, update.rows, MAX_ROWS);
-      return { progress: update.progress, rows };
+      return { progress: update.progress, rows, options: update.options };
     };
     const off = window.api.onDataDownloadUpdate((update) => {
       if (!mounted) return;
@@ -273,7 +273,7 @@ export default function Downloader() {
         // Updates sent before the full state are already part of it, apart from the progress
         const last = pending.at(-1);
         pending = [];
-        setState(last ? { ...full, progress: last.progress } : full);
+        setState(last ? { ...full, progress: last.progress, options: last.options } : full);
       })
       .catch((err: unknown) => {
         if (mounted) setLoadError(err instanceof Error ? err.message : String(err));

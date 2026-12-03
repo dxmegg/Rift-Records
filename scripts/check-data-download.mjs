@@ -187,3 +187,24 @@ assert.deepEqual(planTotals([acc(10), acc(5)], null), {
 });
 assert.equal(planTotals([acc(10), acc(null)], 2).total, null);
 assert.equal(planTotals([acc(10), acc(1)], 2).riotMinutes, 6);
+
+// ---- retry failed ----
+import { failedGameIds } from "../src/shared/data-download.ts";
+const row = (gameId, result, at) => ({
+  at,
+  gameId,
+  queueId: null,
+  account: "A",
+  source: "sgp-single",
+  result,
+  added: "",
+  reason: null,
+});
+assert.deepEqual(
+  failedGameIds(
+    [row(1, "failed", 5), row(2, "saved", 6), row(3, "failed", 1), row(1, "failed", 7)],
+    5,
+  ),
+  [1],
+);
+assert.deepEqual(failedGameIds([], 0), []);

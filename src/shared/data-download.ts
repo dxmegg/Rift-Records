@@ -243,12 +243,25 @@ export type DataDownloadProgress = {
 export type DataDownloadState = {
   progress: DataDownloadProgress | null;
   rows: DataDownloadRow[];
+  // The current or last run's options, as checked; Retry failed starts from them
+  options: DataDownloadOptions | null;
 };
 
 // What changed since the last update: the progress, plus rows that are new
 export type DataDownloadUpdate = DataDownloadState;
 
 export const MAX_ROWS = 500;
+
+// Games that failed since `since`, once each, in row order
+export function failedGameIds(rows: DataDownloadRow[], since: number): number[] {
+  const ids: number[] = [];
+  for (const row of rows) {
+    if (row.result === "failed" && row.at >= since && !ids.includes(row.gameId)) {
+      ids.push(row.gameId);
+    }
+  }
+  return ids;
+}
 export const MAX_LOGS = 1000;
 
 // Appends and drops the oldest past `max`
