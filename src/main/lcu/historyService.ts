@@ -160,12 +160,13 @@ export async function syncFullMatchData(): Promise<void> {
   }
 }
 
-export function autoFetchTimelineQuiet(gameId: number, queueId: number): void {
+// `stored` runs once the full data is in, so open views can show it
+export function autoFetchTimelineQuiet(gameId: number, queueId: number, stored: () => void): void {
   if (queueId === QUEUE_ID_MAYHEM_CUSTOM) return;
 
   // Keep the post-game screen responsive; a failed timeline request must
   // not change the outcome of the match capture.
-  void fetchMatchData(gameId, queueId).catch((err) => {
+  void fetchMatchData(gameId, queueId).then(stored, (err) => {
     console.log(
       `[timeline] auto-fetch failed for game ${gameId}:`,
       err instanceof Error ? err.message : err,

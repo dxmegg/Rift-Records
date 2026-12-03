@@ -1,7 +1,7 @@
 import { BrowserWindow } from "electron";
 import * as db from "../db";
 import { invalidateDashboardCache } from "../db/dashboard-cache";
-import type { CurrentSummoner } from "../../shared/api";
+import type { CurrentSummoner, GamesUpdate } from "../../shared/api";
 import { accountByRiotId, regionalRoute } from "../riot-api";
 import {
   friendlyErrorMessage,
@@ -40,10 +40,13 @@ let backfillCancelled = false;
 // run from Settings always ignores it.
 let autoBackfillPausedUntil = 0;
 
-export function notifyGamesUpdated(win?: BrowserWindow | null) {
+// `added`: games that just arrived on their own (after a game, by the poll), which the window
+// announces; bulk work leaves it empty
+export function notifyGamesUpdated(win?: BrowserWindow | null, added: number[] = []) {
   if (win && !win.isDestroyed()) {
     invalidateDashboardCache();
-    win.webContents.send("lcu:games-updated");
+    const update: GamesUpdate = { added };
+    win.webContents.send("lcu:games-updated", update);
   }
 }
 
@@ -305,6 +308,7 @@ export async function fetchNewGames(
     savedPuuid === summoner.puuid ? summoner : { ...summoner, puuid: savedPuuid };
 
   let newGamesCount = 0;
+  const added: number[] = [];
 
   let historyResponse: any;
   try {
@@ -331,14 +335,14 @@ export async function fetchNewGames(
     const inserted = db.insertGameFull(fullGame, trackedSummoner.puuid, "lcu");
     if (inserted) {
       newGamesCount++;
+      added.push(fullGame.gameId);
       console.log(`Stored League game ${fullGame.gameId}`);
-      autoFetchTimelineQuiet(fullGame.gameId, fullGame.queueId);
+      autoFetchTimelineQuiet(fullGame.gameId, fullGame.queueId, () => notifyGamesUpdated(win));
     }
   }
 
   if (newGamesCount > 0 && win && !win.isDestroyed()) {
-    invalidateDashboardCache();
-    win.webContents.send("lcu:games-updated");
+    notifyGamesUpdated(win, added);
     db.runScoreBackfillIfNeeded();
   }
 

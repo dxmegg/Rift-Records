@@ -35,11 +35,12 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
   const requestId = useRef(0);
 
   const load = useCallback(
-    async (reset = false) => {
+    // `quiet`: a new game reloads the list without the loading line
+    async (reset = false, quiet = false) => {
       const id = ++requestId.current;
       // A filter change invalidates the offset even if its response never lands
       if (reset) offsetRef.current = 0;
-      setLoading(true);
+      if (!quiet) setLoading(true);
       setError(null);
       const offset = reset ? 0 : offsetRef.current;
       try {
@@ -92,7 +93,7 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
   useEffect(() => {
     load(true);
 
-    const unsub = window.api.onGamesUpdated(() => load(true));
+    const unsub = window.api.onGamesUpdated(() => load(true, true));
     return unsub;
   }, [load]);
 

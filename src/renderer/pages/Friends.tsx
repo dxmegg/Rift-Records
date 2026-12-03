@@ -67,18 +67,6 @@ export default function Friends() {
     if (scopedQueue !== undefined) setQueue(scopedQueue);
   }, [scopedQueue, setQueue]);
   useEffect(() => setVisible(SCROLL_PAGE), [queue, relation, subject, minGames, search, sort]);
-  const refetchPlayers = players.refetch;
-  const refetchChampions = champions.refetch;
-  const refetchGroups = groups.refetch;
-  useEffect(
-    () =>
-      window.api.onGamesUpdated(() => {
-        refetchPlayers();
-        refetchChampions();
-        refetchGroups();
-      }),
-    [refetchPlayers, refetchChampions, refetchGroups],
-  );
 
   const rows = useMemo<Row[]>(() => {
     const mine = (wins: number, games: number) => (relation === "enemies" ? games - wins : wins);

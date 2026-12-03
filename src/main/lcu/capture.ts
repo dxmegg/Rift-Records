@@ -113,9 +113,9 @@ async function captureEogGame(
 
     if (db.insertGameFull(game, trackedSummoner.puuid, "lcu")) {
       console.log(`Stored League game ${gameId} from the post-game screen`);
-      notifyGamesUpdated(win);
+      notifyGamesUpdated(win, [gameId]);
       db.runScoreBackfillIfNeeded();
-      autoFetchTimelineQuiet(gameId, game.queueId);
+      autoFetchTimelineQuiet(gameId, game.queueId, () => notifyGamesUpdated(win));
     }
     eogPending.delete(gameId);
   } catch (err) {

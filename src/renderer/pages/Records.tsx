@@ -76,12 +76,9 @@ export default function Records() {
   }, []);
 
   useEffect(() => {
-    const unsub = window.api.onGamesUpdated(() => {
-      invalidateAccountsCache();
-      void refetch();
-    });
-    return unsub;
-  }, [refetch]);
+    // The records themselves reload through useIpc
+    return window.api.onGamesUpdated(invalidateAccountsCache);
+  }, []);
 
   const activeAccount = accounts.find((item) => item.puuid === accountForFetch);
   const accountName = activeAccount

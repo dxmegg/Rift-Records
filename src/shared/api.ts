@@ -302,6 +302,10 @@ export interface MatchParticipantRecord extends ParticipantDetailStats {
   challenges?: Record<string, number>;
 }
 
+// Sent on lcu:games-updated. `added` lists games that arrived on their own (after a game or
+// by the poll); empty after bulk work, imports and repairs.
+export type GamesUpdate = { added: number[] };
+
 export interface MatchDetail {
   game: GameRecord;
   stats: PlayerStatsRecord;
@@ -2634,7 +2638,7 @@ export interface ElectronAPI {
   getItemData: (patch?: string) => Promise<ItemData>;
   getSummonerSpellData: () => Promise<SummonerSpellData>;
   onStatusChanged: (callback: (status: LcuStatus) => void) => () => void;
-  onGamesUpdated: (callback: () => void) => () => void;
+  onGamesUpdated: (callback: (update: GamesUpdate) => void) => () => void;
   getSetting: (key: string) => Promise<string | null>;
   isAutoStartSupported: () => Promise<boolean>;
   setSetting: (key: string, value: string) => Promise<void>;

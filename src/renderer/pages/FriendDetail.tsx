@@ -31,7 +31,7 @@ export default function FriendDetail() {
   const scopedQueue = useHistoryScopeQueue();
   const champData = useChampionData();
   const itemData = useItemData();
-  const { data, loading, refetch } = useIpc<TeammateDetail | null>(
+  const { data, loading } = useIpc<TeammateDetail | null>(
     () => window.api.getTeammateDetail(key, scopedQueue, enemies ? "enemies" : "friends"),
     [key, scopedQueue, enemies],
   );
@@ -69,11 +69,6 @@ export default function FriendDetail() {
   useEffect(() => {
     window.api.getAllSummonerPuuids().then(setPuuids);
   }, []);
-
-  useEffect(() => {
-    const unsub = window.api.onGamesUpdated(() => refetch());
-    return unsub;
-  }, [refetch]);
 
   const toggleExpand = useCallback(
     async (gameId: number) => {

@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import type { ChampionMatchupRow, MatchInsights } from "../../shared/api";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
@@ -365,22 +364,13 @@ export function TrendsInsights({
 }) {
   const champData = useChampionData();
   const days = TRENDS_RANGE_DAYS[range] ?? undefined;
-  const { data, refetch } = useIpc<MatchInsights>(
+  const { data } = useIpc<MatchInsights>(
     () => window.api.getMatchInsights(queue, account, days),
     [queue, account, days],
   );
-  const { data: matchups, refetch: refetchMatchups } = useIpc<ChampionMatchupRow[] | null>(
+  const { data: matchups } = useIpc<ChampionMatchupRow[] | null>(
     () => window.api.getChampionMatchupList(null, undefined, queue, account, undefined, days),
     [queue, account, days],
-  );
-
-  useEffect(
-    () =>
-      window.api.onGamesUpdated(() => {
-        refetch();
-        refetchMatchups();
-      }),
-    [refetch, refetchMatchups],
   );
 
   const rows = matchups ?? [];

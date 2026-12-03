@@ -102,15 +102,10 @@ export default function Champions() {
 
   const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("champions.timePeriod", "full");
 
-  const { data, refetch } = useIpc<ChampionStats[]>(
+  const { data } = useIpc<ChampionStats[]>(
     () => window.api.getChampionStats(patch, scopedQueue, account, timePeriod),
     [patch, scopedQueue, account, timePeriod],
   );
-
-  useEffect(() => {
-    const unsub = window.api.onGamesUpdated(() => refetch());
-    return unsub;
-  }, [refetch]);
 
   const [championFilter, setChampionFilter] = useViewState<number | null>(
     "champions.championFilter",

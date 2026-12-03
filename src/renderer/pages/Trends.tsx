@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import { TIME_RANGES, TrendsView, type TimeRange } from "../components/TrendsView";
 import { Augments } from "../components/trends/Augments";
 import { TrendsInsights } from "../components/TrendsInsights";
@@ -28,11 +27,6 @@ export default function Trends() {
     scopedQueue === QUEUE_SCOPE_MAYHEM ||
     scopedQueue === QUEUE_SCOPE_ARENA ||
     isAugmentQueue(scopedQueue);
-
-  useEffect(() => {
-    const unsub = window.api.onGamesUpdated(() => refetch());
-    return unsub;
-  }, [refetch]);
 
   return (
     <div className="flex flex-col gap-3">

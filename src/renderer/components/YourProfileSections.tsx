@@ -159,7 +159,7 @@ export function YourProfileSections({
     PAGE_SIZE,
   );
 
-  const { data: dashboard, refetch: refetchDashboard } = useIpc<DashboardData>(
+  const { data: dashboard } = useIpc<DashboardData>(
     () =>
       window.api.getDashboard({
         championId: championFilter,
@@ -195,11 +195,8 @@ export function YourProfileSections({
 
   useEffect(() => {
     fetchOptions();
-    return window.api.onGamesUpdated(() => {
-      refetchDashboard();
-      fetchOptions();
-    });
-  }, [fetchOptions, refetchDashboard]);
+    return window.api.onGamesUpdated(fetchOptions);
+  }, [fetchOptions]);
 
   // A filter chosen for one account can match nothing for the next one. Listens for the switch
   // itself: the account value also changes while it loads, which must not clear saved filters.

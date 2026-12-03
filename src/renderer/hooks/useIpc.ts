@@ -19,10 +19,11 @@ export function useIpc<T>(fetcher: () => Promise<T>, deps: any[] = []) {
   // showing data for a filter that is no longer selected.
   const requestId = useRef(0);
 
-  const refetch = useCallback(
-    async () => {
+  // `quiet` keeps what is on screen while it reloads: a new game must not blank the view
+  const load = useCallback(
+    async (quiet: boolean) => {
       const id = ++requestId.current;
-      setLoading(true);
+      if (!quiet) setLoading(true);
       setError(null);
       try {
         const result = await fetcherRef.current();
@@ -42,9 +43,13 @@ export function useIpc<T>(fetcher: () => Promise<T>, deps: any[] = []) {
     deps,
   );
 
+  const refetch = useCallback(() => load(false), [load]);
+
+  // Every view fed by the database follows new games without a reload
   useEffect(() => {
-    refetch();
-  }, [refetch]);
+    void load(false);
+    return window.api.onGamesUpdated(() => void load(true));
+  }, [load]);
 
   return { data, loading, error, refetch };
 }

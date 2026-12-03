@@ -4,6 +4,7 @@ import type { DataDownloadOptions, DataDownloadState } from "../shared/data-down
 import type { JobsUpdate } from "../shared/jobs";
 import type {
   BackfillProgress,
+  GamesUpdate,
   BackfillResult,
   ChampionChallengeAggregates,
   ChampionDetailStats,
@@ -446,8 +447,9 @@ const api: ElectronAPI = {
     return () => ipcRenderer.removeListener("lcu:status-changed", handler);
   },
 
-  onGamesUpdated: (callback: () => void) => {
-    const handler = () => callback();
+  onGamesUpdated: (callback: (update: GamesUpdate) => void) => {
+    // Other senders pass nothing: no game to announce
+    const handler = (_event: unknown, update?: GamesUpdate) => callback(update ?? { added: [] });
     ipcRenderer.on("lcu:games-updated", handler);
     return () => ipcRenderer.removeListener("lcu:games-updated", handler);
   },

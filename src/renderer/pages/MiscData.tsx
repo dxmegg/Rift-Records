@@ -96,12 +96,7 @@ export default function MiscData() {
   const champData = useChampionData();
   const augmentData = useAugmentData(undefined);
   const itemData = useItemData(undefined);
-  const { data, refetch } = useIpc<OtherPlayersStats>(
-    () => window.api.getOtherPlayersStats(queue),
-    [queue],
-  );
-
-  useEffect(() => window.api.onGamesUpdated(() => refetch()), [refetch]);
+  const { data } = useIpc<OtherPlayersStats>(() => window.api.getOtherPlayersStats(queue), [queue]);
 
   return (
     <div className="flex w-full flex-col gap-5">
