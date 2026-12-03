@@ -138,9 +138,10 @@ const fullDataTried = new Set<number>();
 
 // Catches up stored games of every queue a few per poll, since the service may drop old ones
 export async function syncFullMatchData(): Promise<void> {
+  const ignored = db.getIgnoredGameIds();
   const pending = db
     .listGamesMissingFullData()
-    .filter((g) => !fullDataTried.has(g.game_id))
+    .filter((g) => !fullDataTried.has(g.game_id) && !ignored.has(g.game_id))
     .slice(0, FULL_DATA_BATCH);
 
   for (const { game_id: gameId, game_creation: created, queue_id: queueId } of pending) {
@@ -155,7 +156,13 @@ export async function syncFullMatchData(): Promise<void> {
       // Throttled or down says nothing about this game: leave the rest for a later poll
       if (err instanceof SgpHttpError && (err.status === 429 || err.status >= 500)) return;
       // A fresh game can be missing until Riot has written it, so only old ones are set aside
-      if (Date.now() - created > 24 * 60 * 60 * 1000) fullDataTried.add(gameId);
+      const age = Date.now() - created;
+      if (age > 24 * 60 * 60 * 1000) fullDataTried.add(gameId);
+      // Not there for good: set aside like the downloader does, so restarts stop asking. Three
+      // days, so a game played while the app was off still gets its chance after a later start
+      if (age > 72 * 60 * 60 * 1000 && err instanceof SgpHttpError && err.status === 404) {
+        db.markIgnoredGame(gameId);
+      }
     }
   }
 }
