@@ -171,3 +171,19 @@ assert.equal(day.from, new Date(2026, 10, 10).getTime());
 assert.equal(day.to - day.from, 86_400_000 - 1);
 assert.deepEqual(dayRange("", ""), {});
 assert.deepEqual(Object.keys(dayRange("2026-11-10", "")), ["from"]);
+
+// ---- check and plan ----
+import { planTotals, preflightBlocks } from "../src/shared/data-download.ts";
+
+const check = (status) => ({ id: "client", label: "League client", status, detail: "" });
+assert.equal(preflightBlocks([check("ok"), check("warn")]), false);
+assert.equal(preflightBlocks([check("ok"), check("fail")]), true);
+
+const acc = (games) => ({ account: "A", games, setAside: 0, notOnSource: 0, note: null });
+assert.deepEqual(planTotals([acc(10), acc(5)], null), {
+  accounts: [acc(10), acc(5)],
+  total: 15,
+  riotMinutes: null,
+});
+assert.equal(planTotals([acc(10), acc(null)], 2).total, null);
+assert.equal(planTotals([acc(10), acc(1)], 2).riotMinutes, 6);

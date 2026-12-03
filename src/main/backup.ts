@@ -122,7 +122,7 @@ function describe(file: string): BackupInfo | null {
 
 // Newest first. Names carry the timestamp, so this never depends on mtimes,
 // which a copy or a sync client is free to rewrite.
-function readBackups(): BackupInfo[] {
+export function readBackups(): BackupInfo[] {
   let names: string[];
   try {
     names = fs.readdirSync(getBackupDir());

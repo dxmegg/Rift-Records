@@ -14,8 +14,13 @@ import {
   isRiotSource,
   onlyIdFilter,
   jobProgress,
+  planTotals,
   pushCapped,
+  riotGamesPerMinute,
   riotRequestsPerGame,
+  type DownloadPlan,
+  type PlanAccount,
+  type PreflightCheck,
   type DataDownloadOptions,
   type DataDownloadProgress,
   type DataDownloadRow,
@@ -37,7 +42,16 @@ import {
   storeSgpBatch,
   type SgpSession,
 } from "./lcu/bulkDownload";
-import { fetchGameDetails, friendlyErrorMessage, getCurrentSummoner } from "./lcu/connection";
+import {
+  fetchGameDetails,
+  friendlyErrorMessage,
+  getCurrentSummoner,
+  isClientConnected,
+} from "./lcu/connection";
+import { readBackups } from "./backup";
+import { checkRiotProxy } from "./diagnostics";
+import { writeBlocker } from "./jobs";
+import { RIOT_LIMITS, scaleLimits } from "../shared/rate-limit";
 import {
   fetchAllMatchIds,
   fetchClientTimeline,
@@ -308,26 +322,44 @@ function toRefs(games: Array<{ game_id: number; queue_id: number }>): GameRef[] 
   return games.map((game) => ({ gameId: game.game_id, queueId: game.queue_id }));
 }
 
-// Stored games the mode is about; the history service has no custom Mayhem games
-function storedTargets(run: Run): GameRef[] {
-  const games =
-    run.mode === "missing"
-      ? withoutSetAside(run, db.listGamesMissingFullData(run.account.puuid))
-      : db.listAccountGames(run.account.puuid);
-  return toRefs(
-    narrow(
-      run,
-      games.filter((game) => game.queue_id !== QUEUE_ID_MAYHEM_CUSTOM),
-    ),
-  );
+// Stored games a run works through, shared by the run and its plan so both count the same.
+// Gap fills leave out games a source already answered it does not have; the history service
+// has no custom Mayhem games (the League client can still hold their timeline).
+function targetsFor(
+  puuid: string,
+  source: DataSource,
+  mode: DataMode,
+  filter: TargetFilter | undefined,
+): { games: TargetGame[]; setAside: number } {
+  let games: TargetGame[] =
+    source === "lcu-timeline"
+      ? db.listAccountGames(puuid).filter((game) => game.frame_count === 0)
+      : (mode === "missing"
+          ? db.listGamesMissingFullData(puuid)
+          : db.listAccountGames(puuid)
+        ).filter((game) => game.queue_id !== QUEUE_ID_MAYHEM_CUSTOM);
+  let setAside = 0;
+  if (mode === "missing") {
+    const ignored = db.getIgnoredGameIds();
+    const kept = games.filter((game) => !ignored.has(game.game_id));
+    setAside = games.length - kept.length;
+    games = kept;
+  }
+  return { games: applyTargetFilter(games, filter), setAside };
 }
 
-// The run's targets; says so when they leave the account nothing to do
-function narrow<T extends TargetGame>(run: Run, games: T[]): T[] {
-  const kept = applyTargetFilter(games, run.filter);
-  if (run.filter && kept.length === 0)
+// The run's stored games, saying in the log why some are left out
+function storedTargets(run: Run): GameRef[] {
+  const { games, setAside } = targetsFor(
+    run.account.puuid,
+    run.current.source,
+    run.mode,
+    run.filter,
+  );
+  if (setAside > 0) log("info", `${run.account.name}: ${setAside} games set aside earlier`);
+  if (run.filter && games.length === 0)
     log("info", `${run.account.name}: 0 games match the targets`);
-  return kept;
+  return toRefs(games);
 }
 
 // New games are known only by id: the targets can only pick ids
@@ -336,16 +368,6 @@ function narrowIds(run: Run, ids: number[]): number[] {
   if (!wanted) return ids;
   const kept = ids.filter((id) => wanted.includes(id));
   if (kept.length === 0) log("info", `${run.account.name}: 0 games match the targets`);
-  return kept;
-}
-
-// Gap fills leave out games a source already answered it does not have
-function withoutSetAside<T extends { game_id: number }>(run: Run, games: T[]): T[] {
-  const ignored = db.getIgnoredGameIds();
-  const kept = games.filter((game) => !ignored.has(game.game_id));
-  if (kept.length < games.length) {
-    log("info", `${run.account.name}: ${games.length - kept.length} games set aside earlier`);
-  }
   return kept;
 }
 
@@ -467,14 +489,7 @@ async function runLcuDetails(run: Run): Promise<void> {
 }
 
 async function runLcuTimeline(run: Run): Promise<void> {
-  const games = narrow(
-    run,
-    withoutSetAside(
-      run,
-      db.listAccountGames(run.account.puuid).filter((game) => game.frame_count === 0),
-    ),
-  );
-  await runGames(run, toRefs(games), LOCAL_GAP_MS, async ({ gameId }) => {
+  await runGames(run, storedTargets(run), LOCAL_GAP_MS, async ({ gameId }) => {
     const frames = await fetchClientTimeline(gameId);
     return { added: `timeline (${frames} frames)` };
   });
@@ -696,4 +711,132 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
     flush();
     notifyGamesUpdated(win);
   }
+}
+
+// What a run would work through, from the database only: no source is asked
+export async function planDataDownload(options: DataDownloadOptions): Promise<DownloadPlan> {
+  const accounts = await resolveAccounts(options);
+  const plan: PlanAccount[] = accounts.map((account) => {
+    if (options.mode === "new") {
+      return {
+        account: account.name,
+        games: null,
+        setAside: 0,
+        notOnSource: 0,
+        note: "Known after listing the games on the source",
+      };
+    }
+    const { games, setAside } = targetsFor(
+      account.puuid,
+      options.source,
+      options.mode,
+      options.filter,
+    );
+    const notOnSource = isRiotSource(options.source)
+      ? games.filter((game) => NOT_ON_MATCH_V5.has(game.queue_id)).length
+      : 0;
+    return {
+      account: account.name,
+      games: games.length - notOnSource,
+      setAside,
+      notOnSource,
+      note:
+        options.source === "sgp-bulk"
+          ? "Games not on the service's list show up when it runs"
+          : null,
+    };
+  });
+  const perMinute = isRiotSource(options.source)
+    ? riotGamesPerMinute(scaleLimits(RIOT_LIMITS, RIOT_SHARE), options.mode)
+    : null;
+  return planTotals(plan, perMinute);
+}
+
+function agoText(ms: number): string {
+  const minutes = Math.max(0, Math.round(ms / 60_000));
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  return hours < 48 ? `${hours} h ago` : `${Math.round(hours / 24)} days ago`;
+}
+
+// What must hold before a run starts; checks the source does not need are left out
+export async function runPreflight(options: DataDownloadOptions): Promise<PreflightCheck[]> {
+  const checks: PreflightCheck[] = [];
+  const add = async (
+    id: PreflightCheck["id"],
+    label: string,
+    test: () => Promise<Omit<PreflightCheck, "id" | "label">>,
+  ) => {
+    try {
+      checks.push({ id, label, ...(await test()) });
+    } catch (err) {
+      checks.push({ id, label, status: "fail", detail: errorText(err) });
+    }
+  };
+  const { source } = options;
+  const riotSource = isRiotSource(source);
+  const needsClient = !riotSource || options.scope === "current";
+
+  await add("writer", "Database", async () => {
+    const by = writeBlocker();
+    return by
+      ? { status: "fail", detail: `${by} is running` }
+      : { status: "ok", detail: "Nothing else is writing" };
+  });
+  await add("client", "League client", async () => {
+    if (!isClientConnected()) {
+      return needsClient
+        ? { status: "fail", detail: "League client is not connected" }
+        : { status: "warn", detail: "League client is not connected; not needed for this run" };
+    }
+    await getCurrentSummoner();
+    return { status: "ok", detail: "Connected" };
+  });
+  if (source.startsWith("sgp-") || source === "lcu-details" || source === "match-v5-ids") {
+    await add("sgp", "Match history service", async () => {
+      try {
+        await fetchSgpToken();
+        return { status: "ok", detail: "Signed in" };
+      } catch (err) {
+        if (source !== "match-v5-ids") throw err;
+        return {
+          status: "warn",
+          detail: `Comparing with the service's list will be skipped: ${errorText(err)}`,
+        };
+      }
+    });
+  }
+  if (riotSource) {
+    await add("riot", "Riot API", async () => {
+      const result = await checkRiotProxy();
+      return result === "Working"
+        ? { status: "ok", detail: "Working" }
+        : { status: "fail", detail: result };
+    });
+  }
+  await add("accounts", "Accounts", async () => {
+    const accounts = await resolveAccounts(options);
+    if (accounts.length === 0)
+      return { status: "fail", detail: "No saved account to download for" };
+    const noId = riotSource
+      ? accounts.filter((a) => !a.platform || !a.gameName || !a.tagLine).length
+      : 0;
+    return noId > 0
+      ? {
+          status: "warn",
+          detail: `${noId} of ${accounts.length} accounts have no Riot ID or server stored`,
+        }
+      : {
+          status: "ok",
+          detail: `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`,
+        };
+  });
+  await add("backup", "Backup", async () => {
+    // Names only: listBackups opens every uncompressed snapshot to count its games
+    const last = readBackups()[0]?.created;
+    return last === undefined
+      ? { status: "warn", detail: "No backup yet" }
+      : { status: "ok", detail: `Last backup ${agoText(Date.now() - last)}` };
+  });
+  return checks;
 }

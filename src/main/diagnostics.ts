@@ -13,7 +13,7 @@ import { isRiotNotFound } from "../shared/diagnostics-rules";
 import type { DatabaseFacts, Diagnostics } from "../shared/api";
 
 // Asks for a made-up account: an answer from Riot, found or not, means the way is open
-async function checkRiotProxy(): Promise<string> {
+export async function checkRiotProxy(): Promise<string> {
   const startedAt = performance.now();
   try {
     const response = await fetch(

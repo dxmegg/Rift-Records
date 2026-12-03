@@ -5,7 +5,12 @@
 // unchanged.
 
 import type { BulkDownloadProgress } from "./bulk-download";
-import type { DataDownloadOptions, DataDownloadState } from "./data-download";
+import type {
+  DataDownloadOptions,
+  DataDownloadState,
+  DownloadPlan,
+  PreflightCheck,
+} from "./data-download";
 import type { JobsState, JobsUpdate } from "./jobs";
 import type { ConfirmRequest } from "./confirm";
 
@@ -2651,6 +2656,9 @@ export interface ElectronAPI {
       }
   >;
   getDataDownloadState: () => Promise<DataDownloadState>;
+  // Read only: the checks before a start, and what a run would work through
+  preflightDataDownload: (options: DataDownloadOptions) => Promise<PreflightCheck[]>;
+  planDataDownload: (options: DataDownloadOptions) => Promise<DownloadPlan | { error: string }>;
   onDataDownloadUpdate: (callback: (update: DataDownloadState) => void) => () => void;
   getJobsState: () => Promise<JobsState>;
   stopJob: (id: string) => Promise<void>;

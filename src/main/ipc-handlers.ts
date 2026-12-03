@@ -77,6 +77,29 @@ function senderWindow(event: { sender: Electron.WebContents }): BrowserWindow | 
   return BrowserWindow.fromWebContents(event.sender);
 }
 
+// Download options as the window sent them: null when anything is malformed
+function downloadOptions(raw: unknown): DataDownloadOptions | null {
+  const options = raw as Partial<DataDownloadOptions> | null;
+  if (
+    !options ||
+    typeof options.source !== "string" ||
+    typeof options.mode !== "string" ||
+    !["current", "picked", "all"].includes(String(options.scope)) ||
+    (options.puuids !== undefined &&
+      !(Array.isArray(options.puuids) && options.puuids.every((p) => typeof p === "string")))
+  ) {
+    return null;
+  }
+  let filter: TargetFilter | undefined;
+  if (options.filter !== undefined) {
+    const valid = checkTargetFilter(options.filter);
+    if (!valid) return null;
+    // An empty filter means all games
+    if (Object.keys(valid).length > 0) filter = valid;
+  }
+  return { ...(options as DataDownloadOptions), filter };
+}
+
 // Offers a snapshot before an operation that overwrites or removes data. False means don't do it.
 // mayContinue: whether the user may go ahead anyway when the snapshot fails.
 function askBackupFirst(
@@ -798,25 +821,8 @@ export function registerIpcHandlers() {
   });
 
   ipcMain.handle("data-download:start", async (event, raw: unknown) => {
-    const options = raw as Partial<DataDownloadOptions> | null;
-    if (
-      !options ||
-      typeof options.source !== "string" ||
-      typeof options.mode !== "string" ||
-      !["current", "picked", "all"].includes(String(options.scope)) ||
-      (options.puuids !== undefined &&
-        !(Array.isArray(options.puuids) && options.puuids.every((p) => typeof p === "string")))
-    ) {
-      return { started: false, reason: "unsupported" as const };
-    }
-    let filter: TargetFilter | undefined;
-    if (options.filter !== undefined) {
-      const valid = checkTargetFilter(options.filter);
-      if (!valid) return { started: false, reason: "unsupported" as const };
-      // An empty filter means all games
-      if (Object.keys(valid).length > 0) filter = valid;
-    }
-    const checked: DataDownloadOptions = { ...(options as DataDownloadOptions), filter };
+    const checked = downloadOptions(raw);
+    if (!checked) return { started: false, reason: "unsupported" as const };
     const by = writeBlocker();
     if (by) return { started: false, reason: "already-running" as const, by };
     const refusal = dataDownload.checkDataDownload(checked);
@@ -832,6 +838,25 @@ export function registerIpcHandlers() {
   });
 
   ipcMain.handle("data-download:state", () => dataDownload.getDataDownloadState());
+
+  // Both only read: the checks before a start, and what the run would work through
+  ipcMain.handle("data-download:preflight", async (_event, raw: unknown) => {
+    const options = downloadOptions(raw);
+    if (!options || dataDownload.checkDataDownload(options)) return [];
+    return dataDownload.runPreflight(options);
+  });
+  ipcMain.handle("data-download:plan", async (_event, raw: unknown) => {
+    const options = downloadOptions(raw);
+    if (!options) return { error: "The download options are not valid." };
+    const refusal = dataDownload.checkDataDownload(options);
+    if (refusal === "unsupported") return { error: "This source cannot run in that mode." };
+    if (refusal) return { error: "New games can only be narrowed by game id." };
+    try {
+      return await dataDownload.planDataDownload(options);
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  });
 
   setOutsideWriter(() => {
     if (lcu.isBulkDownloadRunning()) return "Bulk download";

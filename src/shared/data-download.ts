@@ -285,3 +285,42 @@ export function riotGamesPerMinute(
   const requests = Math.min(...windows.map(({ max, windowMs }) => (max * 60_000) / windowMs));
   return requests / riotRequestsPerGame(mode);
 }
+
+export type PreflightStatus = "ok" | "warn" | "fail";
+
+export type PreflightCheck = {
+  id: "writer" | "client" | "sgp" | "riot" | "accounts" | "backup";
+  label: string;
+  status: PreflightStatus;
+  detail: string;
+};
+
+export function preflightBlocks(checks: PreflightCheck[]): boolean {
+  return checks.some((check) => check.status === "fail");
+}
+
+// games: null when only the source can tell (new games)
+export type PlanAccount = {
+  account: string;
+  games: number | null;
+  setAside: number;
+  notOnSource: number;
+  note: string | null;
+};
+
+export type DownloadPlan = {
+  accounts: PlanAccount[];
+  total: number | null;
+  riotMinutes: number | null;
+};
+
+export function planTotals(accounts: PlanAccount[], riotPerMinute: number | null): DownloadPlan {
+  const total = accounts.some((a) => a.games === null)
+    ? null
+    : accounts.reduce((sum, a) => sum + (a.games ?? 0), 0);
+  const riotMinutes =
+    total !== null && riotPerMinute !== null && riotPerMinute > 0
+      ? Math.ceil(total / riotPerMinute)
+      : null;
+  return { accounts, total, riotMinutes };
+}
