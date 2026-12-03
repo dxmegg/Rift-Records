@@ -9,10 +9,13 @@ const ready = new Set<number>();
 
 export async function confirm(win: BrowserWindow | null, options: ConfirmOptions): Promise<number> {
   if (win && !win.isDestroyed() && ready.has(win.webContents.id)) {
-    // A question in a hidden window would wait for ever
-    if (win.isMinimized()) win.restore();
-    if (!win.isVisible()) win.show();
-    win.focus();
+    // Never pulls the window over a game: a window in the tray comes back minimized, and the
+    // taskbar button flashes until the user opens it, so the question cannot go unseen
+    if (!win.isVisible()) win.minimize();
+    if (!win.isFocused()) {
+      win.flashFrame(true);
+      win.once("focus", () => win.flashFrame(false));
+    }
     const { request, answer } = registry.ask(win.webContents.id, options);
     win.webContents.send("confirm:ask", request);
     return answer;
