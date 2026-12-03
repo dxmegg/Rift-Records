@@ -193,7 +193,7 @@ export {
   fetchAndStoreTimeline,
   isTimelineSkippedQueue,
   listGamesMissingFullData,
-  FULL_DATA_QUEUE_IDS,
+  listAccountGames,
   getTimelineStatus,
   getTimeline,
   getChampionTimelineAverages,

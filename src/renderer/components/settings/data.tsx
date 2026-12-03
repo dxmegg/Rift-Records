@@ -15,6 +15,7 @@ const BACKUP_REASONS: Record<string, string> = {
   monthly: "Monthly",
   manual: "Manual",
   "pre-delete": "Before delete",
+  "pre-download": "Before download",
   "pre-import": "Before import",
   "pre-repair": "Before repair",
   "pre-restore": "Before restore",

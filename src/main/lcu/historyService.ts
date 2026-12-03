@@ -1,8 +1,8 @@
 import * as db from "../db";
 import { markFailure, markSuccess } from "../last-success";
 import { logNetwork } from "../logger";
-import { parseTimeline } from "../timeline";
-import { MAYHEM_QUEUE_IDS } from "../../shared/queues";
+import { frameCount, parseTimeline } from "../timeline";
+import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM } from "../../shared/queues";
 import { lcuRequest, getCurrentSummoner, isInGame } from "./connection";
 
 // --- Deep history (SGP) ---------------------------------------------------
@@ -61,16 +61,18 @@ const SGP_PAGE_TIMEOUT_MS = 30_000;
 let sgpHost: string | null = null;
 
 // Match-V5 doesn't serve Mayhem, so its timelines can only come from the client
-async function fetchClientTimeline(gameId: number): Promise<void> {
+// Returns how many frames were stored
+export async function fetchClientTimeline(gameId: number): Promise<number> {
   const raw: any = await lcuRequest(`/lol-match-history/v1/game-timelines/${gameId}`);
   const parsed = parseTimeline(raw);
   if (parsed.frames.length === 0) throw new Error(`LCU request failed: 404 empty ${gameId}`);
   db.insertTimeline(gameId, parsed, raw);
+  return frameCount(parsed);
 }
 
 // The match history service has what the client leaves out for Mayhem and ARAM: the whole
 // timeline (items, skill order, per-minute stats) and every number of the match summary
-async function fetchFullMatchData(gameId: number): Promise<void> {
+export async function fetchFullMatchData(gameId: number): Promise<void> {
   const known = db.resolveGamePlatform(gameId);
   const guess = known ? null : db.platformGuesses(gameId);
   const platforms = known ? [known] : guess!.platforms;
@@ -117,7 +119,7 @@ async function fetchFullMatchData(gameId: number): Promise<void> {
 async function fetchFallbackTimeline(gameId: number, queueId: number): Promise<void> {
   if (db.getTimelineStatus(gameId)?.frame_count) return;
   if (MAYHEM_QUEUE_IDS.includes(queueId)) await fetchClientTimeline(gameId);
-  else await db.fetchAndStoreTimeline(gameId);
+  else if (!db.isTimelineSkippedQueue(queueId)) await db.fetchAndStoreTimeline(gameId);
 }
 
 async function fetchMatchData(gameId: number, queueId: number): Promise<void> {
@@ -134,7 +136,7 @@ const FULL_DATA_BATCH = 25;
 // Asked this session; asked again after a restart instead of on every poll
 const fullDataTried = new Set<number>();
 
-// Catches up stored Mayhem and ARAM games a few per poll, since the service may drop old ones
+// Catches up stored games of every queue a few per poll, since the service may drop old ones
 export async function syncFullMatchData(): Promise<void> {
   const pending = db
     .listGamesMissingFullData()
@@ -159,13 +161,11 @@ export async function syncFullMatchData(): Promise<void> {
 }
 
 export function autoFetchTimelineQuiet(gameId: number, queueId: number): void {
-  const full = db.FULL_DATA_QUEUE_IDS.includes(queueId);
-  if (!full && db.isTimelineSkippedQueue(queueId)) return;
+  if (queueId === QUEUE_ID_MAYHEM_CUSTOM) return;
 
   // Keep the post-game screen responsive; a failed timeline request must
   // not change the outcome of the match capture.
-  const fetching = full ? fetchMatchData(gameId, queueId) : db.fetchAndStoreTimeline(gameId);
-  void fetching.catch((err) => {
+  void fetchMatchData(gameId, queueId).catch((err) => {
     console.log(
       `[timeline] auto-fetch failed for game ${gameId}:`,
       err instanceof Error ? err.message : err,
@@ -181,11 +181,18 @@ function sgpMatchIdsUrl(host: string, puuid: string, startIndex: number, count: 
 }
 
 // A request to the match history service, noted for Diagnostics
-async function historyFetch(url: string, token: string): Promise<Response> {
+export async function historyFetch(
+  url: string,
+  token: string,
+  options: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<Response> {
   const startedAt = performance.now();
   const response = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(SGP_PAGE_TIMEOUT_MS),
+    signal: AbortSignal.any([
+      AbortSignal.timeout(options.timeoutMs ?? SGP_PAGE_TIMEOUT_MS),
+      ...(options.signal ? [options.signal] : []),
+    ]),
   }).catch((err: unknown) => {
     markFailure("history", "Not reachable");
     logNetwork("history", "unreachable", startedAt);

@@ -46,6 +46,11 @@ export type ParsedTimeline = {
   }>;
 };
 
+// `frames` holds a row per player per frame; this is the frames themselves (about one a minute)
+export function frameCount(parsed: ParsedTimeline): number {
+  return new Set(parsed.frames.map((frame) => frame.frame_index)).size;
+}
+
 export function parseTimeline(raw: any): ParsedTimeline {
   // Match-V5 nests frames under info; the League client returns them at the top level
   const nested = raw?.info?.frames ?? raw?.frames;
@@ -94,7 +99,8 @@ export function parseTimeline(raw: any): ParsedTimeline {
     event_index: eventIndex,
     timestamp_ms: typeof event?.timestamp === "number" ? event.timestamp : 0,
     event_type: event?.type ?? "",
-    participant_id: event?.participantId ?? null,
+    // WARD_PLACED carries the placer as creatorId, not participantId
+    participant_id: event?.participantId ?? event?.creatorId ?? null,
     killer_id: event?.killerId ?? null,
     victim_id: event?.victimId ?? null,
     team_id: event?.teamId ?? null,

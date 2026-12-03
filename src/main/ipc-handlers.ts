@@ -6,6 +6,8 @@ import * as riot from "./riot-api";
 import * as dragon from "./dragon";
 import * as updater from "./updater";
 import * as backup from "./backup";
+import * as dataDownload from "./data-download";
+import type { DataDownloadOptions } from "../shared/data-download";
 import { backupFirst } from "./backup-choice";
 import { cacheDragonAsset } from "./dragon-assets";
 import { getBackupDir, getDbDir } from "./paths";
@@ -764,6 +766,61 @@ export function registerIpcHandlers() {
       console.warn("[backfill] sync-account failed:", message);
       return { ok: false, error: message };
     }
+  });
+
+  ipcMain.handle("lcu:bulk-download-start", async (event, puuids: unknown) => {
+    if (
+      !Array.isArray(puuids) ||
+      puuids.length === 0 ||
+      !puuids.every((p) => typeof p === "string")
+    ) {
+      return { started: false, reason: "no-accounts" as const };
+    }
+    if (lcu.isBulkDownloadRunning() || dataDownload.isDataDownloadRunning()) {
+      return { started: false, reason: "already-running" as const };
+    }
+    const win = senderWindow(event);
+    // The download adds data and replaces the stored timeline of each game it completes
+    if (!(await askBackupFirst(win, "downloading full match data", "pre-download", true))) {
+      return { started: false, reason: "cancelled" as const };
+    }
+    void lcu.startBulkDownload(puuids, win);
+    return { started: true as const };
+  });
+
+  ipcMain.handle("data-download:start", async (event, raw: unknown) => {
+    const options = raw as Partial<DataDownloadOptions> | null;
+    if (
+      !options ||
+      typeof options.source !== "string" ||
+      typeof options.mode !== "string" ||
+      !["current", "picked", "all"].includes(String(options.scope)) ||
+      (options.puuids !== undefined &&
+        !(Array.isArray(options.puuids) && options.puuids.every((p) => typeof p === "string")))
+    ) {
+      return { started: false, reason: "unsupported" as const };
+    }
+    const checked = options as DataDownloadOptions;
+    const refusal = dataDownload.checkDataDownload(checked);
+    if (refusal) return { started: false, reason: refusal };
+    const win = senderWindow(event);
+    if (!(await askBackupFirst(win, "downloading match data", "pre-download", true))) {
+      return { started: false, reason: "cancelled" as const };
+    }
+    void dataDownload.startDataDownload(checked, win);
+    return { started: true as const };
+  });
+
+  ipcMain.handle("data-download:state", () => dataDownload.getDataDownloadState());
+
+  ipcMain.handle("data-download:stop", () => {
+    dataDownload.stopDataDownload();
+  });
+
+  ipcMain.handle("lcu:bulk-download-status", () => lcu.getBulkDownloadProgress());
+
+  ipcMain.handle("lcu:bulk-download-stop", () => {
+    lcu.cancelBulkDownload();
   });
 
   ipcMain.handle("lcu:cancel-backfill", () => {

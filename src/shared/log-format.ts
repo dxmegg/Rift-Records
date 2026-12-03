@@ -1,6 +1,13 @@
 // The pure half of the log files: which file a line belongs to and what must never be in one
 
-export type LogFile = "app" | "sync" | "database" | "errors" | "network" | "performance";
+export type LogFile =
+  | "app"
+  | "sync"
+  | "database"
+  | "errors"
+  | "network"
+  | "performance"
+  | "downloads";
 
 const SYNC = /^\[(lcu|sync|backfill\]|timeline|post-game|riot|profile|insertGameFull)/;
 const DATABASE = /^\[(db|storage|backup|migrat|merge|score|startup-reconcile|backfill-tracked)/;

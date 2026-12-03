@@ -1,0 +1,614 @@
+import type { BrowserWindow } from "electron";
+import * as db from "./db";
+import * as riot from "./riot-api";
+import { write } from "./logger";
+import { frameCount, parseTimeline } from "./timeline";
+import { planBatches, retryAfterMs } from "../shared/bulk-download";
+import {
+  MAX_LOGS,
+  MAX_ROWS,
+  SOURCE_LABELS,
+  SOURCE_MODES,
+  isRiotSource,
+  pushCapped,
+  type DataDownloadLog,
+  type DataDownloadOptions,
+  type DataDownloadProgress,
+  type DataDownloadRow,
+  type DataDownloadState,
+  type DataMode,
+  type DataSource,
+  type LogLevel,
+  type RowResult,
+} from "../shared/data-download";
+import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM } from "../shared/queues";
+import { notifyGamesUpdated } from "./lcu/backfill";
+import {
+  fetchSgpBatch,
+  isBulkDownloadRunning,
+  sleepUnlessAborted,
+  storeSgpBatch,
+  type SgpSession,
+} from "./lcu/bulkDownload";
+import { fetchGameDetails, friendlyErrorMessage, getCurrentSummoner } from "./lcu/connection";
+import {
+  fetchAllMatchIds,
+  fetchClientTimeline,
+  fetchFullMatchData,
+  fetchSgpToken,
+  resolveSgpHost,
+  SgpHttpError,
+} from "./lcu/historyService";
+
+// The Dev tab's download hub: one source at a time over the saved accounts, with every game's
+// outcome and a log kept in memory and the log also written to downloads.log.
+
+// SGP and the LCU publish no limits: one request at a time with a pause
+const LOCAL_GAP_MS = 500;
+const RIOT_SHARE = 0.8;
+const LIMIT_SOURCE =
+  "App setting (src/shared/rate-limit.ts: 20 per 1 s, 100 per 2 min), paced at 80%. " +
+  "The proxy does not pass X-App-Rate-Limit on (checked 2026-12-03).";
+const MAX_RATE_LIMIT_RETRIES = 5;
+// Everything failing at once means the source is down, not the games
+const MAX_FAILURE_STREAK = 10;
+const NOTIFY_EVERY = 25;
+const MATCH_V5_PAGE = 100;
+// Same bound as the Riot sync
+const MATCH_V5_MAX_IDS = 10_000;
+// Match-V5 does not serve Mayhem
+const NOT_ON_MATCH_V5 = new Set([...MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM]);
+
+let running = false;
+let abort = new AbortController();
+let progress: DataDownloadProgress | null = null;
+let win: BrowserWindow | null = null;
+const rows: DataDownloadRow[] = [];
+const logs: DataDownloadLog[] = [];
+let newRows: DataDownloadRow[] = [];
+let newLogs: DataDownloadLog[] = [];
+let emitTimer: ReturnType<typeof setTimeout> | null = null;
+let riotBytesAtStart = 0;
+
+export function isDataDownloadRunning(): boolean {
+  return running;
+}
+
+export function stopDataDownload(): void {
+  if (running) abort.abort();
+}
+
+function snapshot(current: DataDownloadProgress): DataDownloadProgress {
+  if (!isRiotSource(current.source)) return { ...current };
+  const pacing = riot.getRiotPacing();
+  if (running) current.bytes = pacing.receivedBytes - riotBytesAtStart;
+  return {
+    ...current,
+    riot: { windows: pacing.windows, pausedUntil: pacing.pausedUntil, limitSource: LIMIT_SOURCE },
+  };
+}
+
+export function getDataDownloadState(): DataDownloadState {
+  return { progress: progress && snapshot(progress), rows: [...rows], logs: [...logs] };
+}
+
+function flush(): void {
+  emitTimer = null;
+  if (!progress) return;
+  const update: DataDownloadState = { progress: snapshot(progress), rows: newRows, logs: newLogs };
+  newRows = [];
+  newLogs = [];
+  if (win && !win.isDestroyed()) win.webContents.send("data-download:update", update);
+}
+
+function emitSoon(): void {
+  emitTimer ??= setTimeout(flush, 150);
+}
+
+const FILE_LEVEL = { info: "INFO", warn: "WARN", error: "ERROR" } as const;
+
+function log(level: LogLevel, text: string): void {
+  const entry = { at: Date.now(), level, text };
+  pushCapped(logs, [entry], MAX_LOGS);
+  newLogs.push(entry);
+  // logLine redacts tokens and player ids on the way to the file
+  write(FILE_LEVEL[level], `[download] ${text}`, "downloads");
+  emitSoon();
+}
+
+type Account = {
+  puuid: string;
+  name: string;
+  gameName: string | null;
+  tagLine: string | null;
+  platform: string | null;
+};
+
+type Run = {
+  current: DataDownloadProgress;
+  signal: AbortSignal;
+  mode: DataMode;
+  account: Account;
+};
+
+function addRow(
+  run: Run,
+  gameId: number,
+  queueId: number | null,
+  result: RowResult,
+  added: string,
+  reason: string | null = null,
+): void {
+  const row = {
+    at: Date.now(),
+    gameId,
+    queueId,
+    account: run.account.name,
+    source: run.current.source,
+    result,
+    added,
+    reason,
+  };
+  pushCapped(rows, [row], MAX_ROWS);
+  newRows.push(row);
+  emitSoon();
+}
+
+function errorText(err: unknown): string {
+  if (err instanceof riot.RiotApiError) return riot.friendlyRiotError(err, "match");
+  if (err instanceof SgpHttpError) return err.message;
+  return friendlyErrorMessage(err);
+}
+
+function accountStep(run: Run): string {
+  const { current } = run;
+  const of = current.accountCount > 1 ? ` (${current.accountIndex}/${current.accountCount})` : "";
+  return `${SOURCE_LABELS[current.source]} · ${run.account.name}${of}`;
+}
+
+// Only accounts that have been signed in to this program: never other players
+async function resolveAccounts(options: DataDownloadOptions): Promise<Account[]> {
+  const saved = db.listSavedSummoners();
+  let puuids: string[];
+  if (options.scope === "current") {
+    const current = await getCurrentSummoner().catch((err: unknown) => {
+      throw new Error(`No signed-in account: ${friendlyErrorMessage(err)}`);
+    });
+    puuids = [current.puuid];
+  } else {
+    const withGames = saved.filter((account) => account.games > 0).map((a) => a.puuid);
+    puuids =
+      options.scope === "all"
+        ? withGames
+        : withGames.filter((puuid) => options.puuids?.includes(puuid));
+  }
+  return puuids.flatMap((puuid) => {
+    const snapshot = db.getAccountSnapshot(puuid);
+    if (!snapshot || !saved.some((account) => account.puuid === puuid)) return [];
+    return [
+      {
+        puuid,
+        name: snapshot.gameName ? `${snapshot.gameName}#${snapshot.tagLine ?? ""}` : "(no name)",
+        gameName: snapshot.gameName,
+        tagLine: snapshot.tagLine,
+        platform: snapshot.platform,
+      },
+    ];
+  });
+}
+
+type Outcome = { added: string; queueId?: number | null } | { skipped: string };
+type GameRef = { gameId: number; queueId: number | null };
+
+// One game after another; a 429 from the history service waits and asks again
+async function runGames(
+  run: Run,
+  games: GameRef[],
+  gapMs: number,
+  work: (game: GameRef) => Promise<Outcome>,
+): Promise<void> {
+  const { current, signal } = run;
+  current.phase = "downloading";
+  current.total += games.length;
+  let streak = 0;
+  let saved = 0;
+  for (const [index, game] of games.entries()) {
+    if (signal.aborted) return;
+    current.step = `${accountStep(run)} · game ${index + 1} of ${games.length} (${game.gameId})`;
+    emitSoon();
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const outcome = await work(game);
+        if ("skipped" in outcome) {
+          current.skipped++;
+          addRow(run, game.gameId, game.queueId, "skipped", "", outcome.skipped);
+        } else {
+          current.done++;
+          saved++;
+          addRow(run, game.gameId, outcome.queueId ?? game.queueId, "saved", outcome.added);
+          if (saved % NOTIFY_EVERY === 0) notifyGamesUpdated(win);
+        }
+        streak = 0;
+      } catch (err) {
+        if (signal.aborted) return;
+        if (err instanceof SgpHttpError && err.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
+          // The single-game call does not hand the response over, so Retry-After is not known
+          const wait = retryAfterMs(null);
+          current.waitUntil = Date.now() + wait;
+          log("warn", `429 from the match history service, waiting ${wait / 1000}s`);
+          await sleepUnlessAborted(wait, signal);
+          current.waitUntil = null;
+          continue;
+        }
+        if (notFound(err)) {
+          current.skipped++;
+          addRow(run, game.gameId, game.queueId, "skipped", "", `Not there: ${errorText(err)}`);
+          streak = 0;
+          break;
+        }
+        const reason = errorText(err);
+        current.failed++;
+        addRow(run, game.gameId, game.queueId, "failed", "", reason);
+        if (++streak >= MAX_FAILURE_STREAK) {
+          throw new Error(`Stopped after ${streak} failures in a row. Last: ${reason}`);
+        }
+      }
+      break;
+    }
+    if (gapMs > 0) await sleepUnlessAborted(gapMs, signal);
+  }
+}
+
+let sgpSession: SgpSession | null = null;
+
+async function sgp(puuid: string): Promise<SgpSession> {
+  if (!sgpSession) {
+    const token = await fetchSgpToken();
+    sgpSession = { token, host: await resolveSgpHost(puuid, token) };
+  }
+  return sgpSession;
+}
+
+async function sgpIds(run: Run): Promise<number[]> {
+  run.current.phase = "preparing";
+  run.current.step = `${accountStep(run)} · listing games on the match history service`;
+  emitSoon();
+  const session = await sgp(run.account.puuid);
+  const { ids } = await fetchAllMatchIds(
+    session.host,
+    run.account.puuid,
+    session.token,
+    () => false,
+  );
+  log("info", `${run.account.name}: the match history service lists ${ids.length} games`);
+  return ids;
+}
+
+function toRefs(games: Array<{ game_id: number; queue_id: number }>): GameRef[] {
+  return games.map((game) => ({ gameId: game.game_id, queueId: game.queue_id }));
+}
+
+// Stored games the mode is about; the history service has no custom Mayhem games
+function storedTargets(run: Run): GameRef[] {
+  const games =
+    run.mode === "missing"
+      ? db.listGamesMissingFullData(run.account.puuid)
+      : db.listAccountGames(run.account.puuid);
+  return toRefs(games.filter((game) => game.queue_id !== QUEUE_ID_MAYHEM_CUSTOM));
+}
+
+async function runSgpBulk(run: Run): Promise<void> {
+  const { current, signal } = run;
+  const ids = await sgpIds(run);
+  const targets = storedTargets(run);
+  const listed = new Set(ids);
+  const wanted = new Set(targets.filter((g) => listed.has(g.gameId)).map((g) => g.gameId));
+  const unlisted = targets.filter((g) => !wanted.has(g.gameId));
+  current.total += targets.length;
+  current.skipped += unlisted.length;
+  if (unlisted.length > 0) {
+    log(
+      "info",
+      `${run.account.name}: ${unlisted.length} stored games are not on the service's list`,
+    );
+  }
+  // Listed so the queues and ids show why: the list is not only cut at 1000 games
+  for (const game of unlisted) {
+    addRow(
+      run,
+      game.gameId,
+      game.queueId,
+      "skipped",
+      "",
+      "Not on the service's list for this account",
+    );
+  }
+  const queueOf = new Map(targets.map((g) => [g.gameId, g.queueId]));
+  current.phase = "downloading";
+  let saved = 0;
+  for (const batch of planBatches(ids, wanted)) {
+    if (signal.aborted) return;
+    const from = batch.startIndex + 1;
+    const to = batch.startIndex + batch.count;
+    current.step = `${accountStep(run)} · games ${from}–${to} of ${ids.length}`;
+    emitSoon();
+    const onWait = (until: number | null) => {
+      current.waitUntil = until;
+      if (until) log("warn", `429 from the match history service, waiting until it clears`);
+      emitSoon();
+    };
+    const session = await sgp(run.account.puuid);
+    const summaries = await fetchSgpBatch(
+      session,
+      run.account.puuid,
+      "SUMMARY",
+      batch,
+      onWait,
+      signal,
+    );
+    await sleepUnlessAborted(LOCAL_GAP_MS, signal);
+    const details = await fetchSgpBatch(
+      session,
+      run.account.puuid,
+      "DETAILS",
+      batch,
+      onWait,
+      signal,
+    );
+    if (signal.aborted) return;
+    current.bytes += summaries.bytes + details.bytes;
+    const inBatch = ids.slice(batch.startIndex, batch.startIndex + batch.count);
+    const stored = storeSgpBatch(summaries.games, details.games, wanted);
+    const got = new Set(stored.map((game) => game.gameId));
+    for (const game of stored) {
+      const added = game.timelineFrames
+        ? `summary + timeline (${game.timelineFrames} frames)`
+        : "summary (no timeline)";
+      addRow(run, game.gameId, game.queueId, "saved", added);
+    }
+    for (const id of inBatch) {
+      if (!wanted.has(id) || got.has(id)) continue;
+      current.failed++;
+      addRow(run, id, queueOf.get(id) ?? null, "failed", "", "Not in the service's answer");
+    }
+    current.done += stored.length;
+    saved += stored.length;
+    log("info", `${run.account.name}: games ${from}–${to}, ${stored.length} saved`);
+    if (saved >= NOTIFY_EVERY) {
+      saved = 0;
+      notifyGamesUpdated(win);
+    }
+    await sleepUnlessAborted(LOCAL_GAP_MS, signal);
+  }
+}
+
+async function runSgpSingle(run: Run): Promise<void> {
+  await runGames(run, storedTargets(run), LOCAL_GAP_MS, async ({ gameId }) => {
+    await fetchFullMatchData(gameId);
+    return { added: "summary + timeline" };
+  });
+}
+
+async function runLcuDetails(run: Run): Promise<void> {
+  const ids = await sgpIds(run);
+  const known = db.getAllKnownGameIds();
+  const ignored = db.getIgnoredGameIds();
+  const pending = ids.filter((id) => !known.has(id) && !ignored.has(id));
+  log("info", `${run.account.name}: ${pending.length} listed games are not stored`);
+  const owner = { gameName: run.account.gameName, tagLine: run.account.tagLine };
+  await runGames(
+    run,
+    pending.map((gameId) => ({ gameId, queueId: null })),
+    LOCAL_GAP_MS,
+    async ({ gameId }) => {
+      const game = await fetchGameDetails(gameId);
+      const queueId = Number(game?.queueId);
+      return db.insertGameFull(game, run.account.puuid, "lcu", false, owner)
+        ? { added: "new game", queueId: Number.isFinite(queueId) ? queueId : null }
+        : { skipped: "Not saved (already stored or not this account's game)" };
+    },
+  );
+}
+
+async function runLcuTimeline(run: Run): Promise<void> {
+  const games = db.listAccountGames(run.account.puuid).filter((game) => game.frame_count === 0);
+  await runGames(run, toRefs(games), LOCAL_GAP_MS, async ({ gameId }) => {
+    const frames = await fetchClientTimeline(gameId);
+    return { added: `timeline (${frames} frames)` };
+  });
+}
+
+// The source answered that it does not have the game: a fact about the game, not a failure.
+// The League client's errors carry the status only in the message.
+function notFound(err: unknown): boolean {
+  if (err instanceof riot.RiotApiError || err instanceof SgpHttpError) return err.status === 404;
+  return err instanceof Error && err.message.startsWith("LCU request failed: 404");
+}
+
+async function runMatchV5(run: Run, deep: boolean): Promise<void> {
+  const { account, current, signal } = run;
+  const platform = account.platform;
+  if (!platform || !account.gameName || !account.tagLine) {
+    throw new Error(`${account.name} has no Riot ID or server stored: sign in with it once`);
+  }
+  current.phase = "preparing";
+  current.step = `${accountStep(run)} · looking up the account on Riot's servers`;
+  emitSoon();
+  // The API knows the account under its own id
+  const { puuid } = await riot.accountByRiotId(
+    riot.regionalRoute(platform),
+    platform,
+    account.gameName,
+    account.tagLine,
+  );
+  const normalize = (payload: unknown, gameId: number) =>
+    riot.normalizeMatchPayload(payload, gameId, puuid, account.puuid);
+
+  if (run.mode !== "new") {
+    const all = storedTargets(run);
+    const games = all.filter((game) => !NOT_ON_MATCH_V5.has(game.queueId ?? -1));
+    if (games.length < all.length) {
+      current.total += all.length - games.length;
+      current.skipped += all.length - games.length;
+      log("info", `${account.name}: ${all.length - games.length} Mayhem games skipped`);
+    }
+    await runGames(run, games, 0, async ({ gameId }) => {
+      const payload = await riot.fetchMatchV5(gameId, platform);
+      db.refreshParticipantTelemetry(normalize(payload, gameId));
+      if (run.mode === "refresh") return { added: "summary" };
+      const timeline = await riot.fetchMatchTimeline(gameId, platform).catch((err: unknown) => {
+        if (notFound(err)) return null;
+        throw err;
+      });
+      if (timeline === null) return { added: "summary (no timeline on Match-V5)" };
+      const parsed = parseTimeline(timeline);
+      if (parsed.frames.length === 0) return { added: "summary (empty timeline)" };
+      db.insertTimeline(gameId, parsed, timeline);
+      return { added: `summary + timeline (${frameCount(parsed)} frames)` };
+    });
+    return;
+  }
+
+  const known = db.getAllKnownGameIds();
+  const ignored = db.getIgnoredGameIds();
+  const ids: number[] = [];
+  for (let start = 0; start < MATCH_V5_MAX_IDS; start += MATCH_V5_PAGE) {
+    if (signal.aborted) return;
+    current.step = `${accountStep(run)} · listing Match-V5 ids (${ids.length} so far)`;
+    emitSoon();
+    const page = await riot.fetchMatchIdsPage(puuid, platform, start, MATCH_V5_PAGE);
+    ids.push(...page);
+    if (page.length < MATCH_V5_PAGE) break;
+    // The quick run stops at the first page holding nothing new
+    if (!deep && page.every((id) => known.has(id))) break;
+  }
+  const pending = ids.filter((id) => !known.has(id) && !ignored.has(id));
+  log("info", `${account.name}: Match-V5 lists ${ids.length} games, ${pending.length} not stored`);
+  if (deep) {
+    // What Match-V5 reaches that the history service no longer lists
+    try {
+      const listed = new Set(await sgpIds(run));
+      const beyond = ids.filter((id) => !listed.has(id));
+      log(
+        "info",
+        `${account.name}: ${beyond.length} of them are not on the history service's list, ` +
+          `${beyond.filter((id) => !known.has(id)).length} of those not stored`,
+      );
+    } catch (err) {
+      log("warn", `Could not compare with the history service: ${errorText(err)}`);
+    }
+  }
+  await runGames(
+    run,
+    pending.map((gameId) => ({ gameId, queueId: null })),
+    0,
+    async ({ gameId }) => {
+      let payload: unknown;
+      try {
+        payload = await riot.fetchMatchV5(gameId, platform);
+      } catch (err) {
+        if (!notFound(err)) throw err;
+        db.markIgnoredGame(gameId);
+        return { skipped: "Not on Match-V5 (404), set aside" };
+      }
+      const normalized = normalize(payload, gameId);
+      return db.insertGameFull(normalized, account.puuid, "riot-sync")
+        ? { added: "new game", queueId: normalized.queueId }
+        : { skipped: "Already stored" };
+    },
+  );
+}
+
+const RUNNERS: Record<DataSource, (run: Run) => Promise<void>> = {
+  "sgp-bulk": runSgpBulk,
+  "sgp-single": runSgpSingle,
+  "lcu-details": runLcuDetails,
+  "lcu-timeline": runLcuTimeline,
+  "match-v5": (run) => runMatchV5(run, false),
+  "match-v5-ids": (run) => runMatchV5(run, true),
+};
+
+export type StartRefusal = "already-running" | "unsupported";
+
+// Checks what the window sent; the run itself goes on in the background
+export function checkDataDownload(options: DataDownloadOptions): StartRefusal | null {
+  if (running || isBulkDownloadRunning()) return "already-running";
+  return SOURCE_MODES[options.source]?.includes(options.mode) ? null : "unsupported";
+}
+
+export async function startDataDownload(
+  options: DataDownloadOptions,
+  window: BrowserWindow | null,
+): Promise<void> {
+  running = true;
+  abort = new AbortController();
+  win = window;
+  sgpSession = null;
+  const { signal } = abort;
+  const current: DataDownloadProgress = {
+    phase: "preparing",
+    source: options.source,
+    mode: options.mode,
+    step: "Finding the accounts",
+    account: null,
+    accountIndex: 0,
+    accountCount: 0,
+    done: 0,
+    skipped: 0,
+    failed: 0,
+    total: 0,
+    bytes: 0,
+    startedAt: Date.now(),
+    endedAt: null,
+    waitUntil: null,
+    cancelled: false,
+    error: null,
+    riot: null,
+  };
+  progress = current;
+  const riotSource = isRiotSource(options.source);
+  if (riotSource) {
+    riot.setRiotPacing(RIOT_SHARE);
+    riotBytesAtStart = riot.getRiotPacing().receivedBytes;
+  }
+  // The rate windows empty out between requests, so the panel is refreshed while running
+  const heartbeat = setInterval(emitSoon, 1_000);
+  log("info", `Started: ${SOURCE_LABELS[options.source]}, mode ${options.mode}, ${options.scope}`);
+  try {
+    const accounts = await resolveAccounts(options);
+    if (accounts.length === 0) throw new Error("No saved account to download for");
+    current.accountCount = accounts.length;
+    for (const [index, account] of accounts.entries()) {
+      if (signal.aborted) break;
+      current.accountIndex = index + 1;
+      current.account = account.name;
+      await RUNNERS[options.source]({ current, signal, mode: options.mode, account });
+    }
+    current.phase = "done";
+  } catch (err) {
+    if (signal.aborted) {
+      // The stop aborted a request in flight; that is the user's own stop, not a failure
+      current.phase = "done";
+    } else {
+      current.phase = "error";
+      current.error = err instanceof Error ? err.message : String(err);
+      log("error", current.error);
+    }
+  } finally {
+    clearInterval(heartbeat);
+    current.bytes = snapshot(current).bytes;
+    if (riotSource) riot.setRiotPacing(null);
+    current.cancelled = signal.aborted;
+    current.waitUntil = null;
+    current.endedAt = Date.now();
+    current.step = current.cancelled ? "Stopped" : current.phase === "error" ? "Failed" : "Done";
+    running = false;
+    log(
+      current.phase === "error" ? "warn" : "info",
+      `${current.step}: ${current.done} saved, ${current.skipped} skipped, ` +
+        `${current.failed} failed of ${current.total}`,
+    );
+    flush();
+    notifyGamesUpdated(win);
+  }
+}

@@ -8,7 +8,6 @@ import type {
 } from "../../shared/api";
 import {
   MAYHEM_QUEUE_IDS,
-  QUEUE_ID_ARAM,
   QUEUE_ID_CUSTOM,
   QUEUE_ID_MAYHEM_CUSTOM,
   TUTORIAL_QUEUE_IDS,
@@ -77,7 +76,8 @@ const TIMELINE_EXCLUDED_QUEUE_IDS = new Set([
   ...TUTORIAL_QUEUE_IDS,
 ]);
 
-export const FULL_DATA_QUEUE_IDS = [...MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM];
+// The match history service has no challenge counters for these, so their absence is no gap
+const NO_CHALLENGES_QUEUE_IDS = [2000, 2010, 2020, 3140];
 
 export function isTimelineSkippedQueue(queueId: number): boolean {
   return TIMELINE_EXCLUDED_QUEUE_IDS.has(queueId);
@@ -706,10 +706,10 @@ export function reparsedTimelines(limit: number): number {
   return updated;
 }
 
-// Own Mayhem and ARAM games still missing the full timeline or the extra match numbers, newest
+// Own games of any queue still missing the full timeline or the extra match numbers, newest
 // first. Both halves are checked: Riot API imports have ARAM timelines without the numbers, and
 // the League client's Mayhem timelines have no skill order.
-export function listGamesMissingFullData(): Array<{
+export function listGamesMissingFullData(puuid?: string): Array<{
   game_id: number;
   game_creation: number;
   queue_id: number;
@@ -718,18 +718,49 @@ export function listGamesMissingFullData(): Array<{
     .prepare(`
       SELECT g.game_id, g.game_creation, g.queue_id
       FROM games g
-      WHERE g.queue_id IN (${FULL_DATA_QUEUE_IDS.join(", ")})
-        AND g.source != 'search-import'
+      WHERE g.source != 'search-import'
+        -- the history service does not hold custom Mayhem games (0 ids for q_3270 and q_0)
+        AND g.queue_id != ${QUEUE_ID_MAYHEM_CUSTOM}
+        AND (? IS NULL OR g.puuid = ?)
         AND NOT (
-          EXISTS (SELECT 1 FROM match_participant_challenges c
-                  WHERE c.game_id = g.game_id AND c.challenge_key = 'totalTimeSpentDead')
+          (g.queue_id IN (${NO_CHALLENGES_QUEUE_IDS.join(", ")})
+           OR EXISTS (SELECT 1 FROM match_participant_challenges c
+                      WHERE c.game_id = g.game_id AND c.challenge_key = 'totalTimeSpentDead'))
           AND EXISTS (SELECT 1 FROM match_timeline_events e
                       WHERE e.game_id = g.game_id AND e.event_type = 'SKILL_LEVEL_UP')
         )
       ORDER BY g.game_creation DESC
     `)
-    .all() as Array<{ game_id: number; game_creation: number; queue_id: number }>;
+    .all(puuid ?? null, puuid ?? null) as Array<{
+    game_id: number;
+    game_creation: number;
+    queue_id: number;
+  }>;
 }
+// Every stored game of an account, newest first, with the frames of its stored timeline
+export function listAccountGames(puuid: string): Array<{
+  game_id: number;
+  game_creation: number;
+  queue_id: number;
+  frame_count: number;
+}> {
+  return db
+    .prepare(`
+      SELECT g.game_id, g.game_creation, g.queue_id,
+             COALESCE((SELECT s.frame_count FROM match_timeline_status s
+                       WHERE s.game_id = g.game_id), 0) AS frame_count
+      FROM games g
+      WHERE g.source != 'search-import' AND g.puuid = ?
+      ORDER BY g.game_creation DESC
+    `)
+    .all(puuid) as Array<{
+    game_id: number;
+    game_creation: number;
+    queue_id: number;
+    frame_count: number;
+  }>;
+}
+
 export function listGamesMissingTimeline(limit: number): number[] {
   const rows = db
     .prepare(`

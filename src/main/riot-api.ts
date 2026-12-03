@@ -14,7 +14,13 @@ import { PROXY_BASE_URL } from "../shared/proxy";
 import { isRiotNotFound } from "../shared/diagnostics-rules";
 import { markFailure, markSuccess } from "./last-success";
 import { logNetwork } from "./logger";
-import { nextSlot } from "../shared/rate-limit";
+import {
+  nextSlot,
+  RIOT_LIMITS,
+  scaleLimits,
+  windowUsage,
+  type RateLimit,
+} from "../shared/rate-limit";
 import { getChampionDataVersion } from "./dragon";
 
 export type RiotRegionalRoute = "americas" | "europe" | "asia" | "sea";
@@ -221,10 +227,31 @@ const MAX_RATE_LIMIT_RETRIES = 20;
 let rateLimitPausedUntil = 0;
 // Start times handed out, oldest first; only the largest window's worth is kept
 const requestStarts: number[] = [];
+// A share of the key's limits while the Dev download hub runs; null is the whole allowance
+let pacedLimits: RateLimit[] | null = null;
+// Response bodies received, for the hub's download speed
+let receivedBytes = 0;
+
+export function setRiotPacing(fraction: number | null): void {
+  pacedLimits = fraction === null ? null : scaleLimits(RIOT_LIMITS, fraction);
+}
+
+export function getRiotPacing() {
+  const now = Date.now();
+  return {
+    windows: windowUsage(requestStarts, now, pacedLimits ?? RIOT_LIMITS),
+    pausedUntil: rateLimitPausedUntil > now ? rateLimitPausedUntil : null,
+    receivedBytes,
+  };
+}
 
 async function acquireRequestSlot(): Promise<void> {
   const now = Date.now();
-  const startAt = nextSlot(requestStarts, Math.max(now, rateLimitPausedUntil));
+  const startAt = nextSlot(
+    requestStarts,
+    Math.max(now, rateLimitPausedUntil),
+    pacedLimits ?? RIOT_LIMITS,
+  );
   requestStarts.push(startAt);
   if (requestStarts.length > 100) requestStarts.shift();
   if (startAt > now) await sleep(startAt - now);
@@ -269,6 +296,7 @@ async function riotFetch<T>(
       continue;
     }
     const body = await response.text();
+    receivedBytes += body.length;
     if (!response.ok) {
       // "No such thing" is an answer too
       if (isRiotNotFound(response.status, body)) markSuccess("riot");
@@ -910,6 +938,31 @@ function findPentakillTime(timeline: any, participantId: number): number | null 
     }
   }
   return null;
+}
+
+export async function fetchMatchV5(gameId: number, platform: string): Promise<any> {
+  const route = regionalRoute(platform);
+  return riotFetch<any>(
+    `https://${route}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(toMatchV5Id(gameId, platform))}`,
+    route,
+    undefined,
+    `match-${gameId}`,
+  );
+}
+
+// One page of an account's game ids, newest first; `puuid` is the API's id of the account
+export async function fetchMatchIdsPage(
+  puuid: string,
+  platform: string,
+  start: number,
+  count: number,
+): Promise<number[]> {
+  const route = regionalRoute(platform);
+  const page = await riotFetch<string[]>(
+    `https://${route}.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?start=${start}&count=${count}`,
+    route,
+  );
+  return page.map(normalizeMatchId).filter((id): id is number => id !== null);
 }
 
 export async function fetchMatchTimeline(gameId: number, platform: string): Promise<any> {

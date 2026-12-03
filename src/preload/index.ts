@@ -1,4 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
+import type { BulkDownloadProgress } from "../shared/bulk-download";
+import type { DataDownloadOptions, DataDownloadState } from "../shared/data-download";
 import type {
   BackfillProgress,
   BackfillResult,
@@ -298,6 +300,24 @@ const api: ElectronAPI = {
 
   backfillHistory: (forceFull = false) => ipcRenderer.invoke("lcu:backfill", forceFull),
   syncAccountHistory: (puuid: string) => ipcRenderer.invoke("backfill:sync-account", puuid),
+
+  startBulkDownload: (puuids: string[]) => ipcRenderer.invoke("lcu:bulk-download-start", puuids),
+  stopBulkDownload: () => ipcRenderer.invoke("lcu:bulk-download-stop"),
+  getBulkDownloadStatus: () => ipcRenderer.invoke("lcu:bulk-download-status"),
+  onBulkDownloadProgress: (callback: (progress: BulkDownloadProgress) => void) => {
+    const handler = (_event: unknown, progress: BulkDownloadProgress) => callback(progress);
+    ipcRenderer.on("lcu:bulk-download-progress", handler);
+    return () => ipcRenderer.removeListener("lcu:bulk-download-progress", handler);
+  },
+  startDataDownload: (options: DataDownloadOptions) =>
+    ipcRenderer.invoke("data-download:start", options),
+  stopDataDownload: () => ipcRenderer.invoke("data-download:stop"),
+  getDataDownloadState: () => ipcRenderer.invoke("data-download:state"),
+  onDataDownloadUpdate: (callback: (update: DataDownloadState) => void) => {
+    const handler = (_event: unknown, update: DataDownloadState) => callback(update);
+    ipcRenderer.on("data-download:update", handler);
+    return () => ipcRenderer.removeListener("data-download:update", handler);
+  },
 
   cancelBackfill: () => ipcRenderer.invoke("lcu:cancel-backfill"),
 

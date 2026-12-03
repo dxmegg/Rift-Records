@@ -32,7 +32,7 @@ function append(file: LogFile, line: string): void {
 
 type Level = "INFO" | "WARN" | "ERROR";
 
-function write(level: Level, message: string, file = logFileFor(message)): void {
+export function write(level: Level, message: string, file = logFileFor(message)): void {
   const line = logLine(level, message, new Date());
   append(file, line);
   if (level === "ERROR") append("errors", line);

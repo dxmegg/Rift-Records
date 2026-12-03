@@ -3,6 +3,7 @@ import { useBackfill } from "../../hooks/useBackfill";
 import { useTimelineBackfill } from "../../hooks/useTimelineBackfill";
 import type { RiotSyncOptions, RiotSyncProgress } from "../../../shared/api";
 import { ActionRow, Button, INPUT_CLASS, Section, formatDuration } from "./parts";
+import { BulkDownloadRow } from "./BulkDownload";
 
 export function useSyncSettings() {
   // Shared so a backfill started automatically on first connect shows here too
@@ -363,6 +364,7 @@ export function SyncSections({
                 Run
               </Button>
             </ActionRow>
+            <BulkDownloadRow disabled={anyRunning} />
           </>
         )}
         {wip && (

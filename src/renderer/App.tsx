@@ -32,6 +32,7 @@ const DebugTesting = lazy(() => import("./pages/DebugTesting"));
 const Wip = lazy(() => import("./pages/Wip"));
 const WipRandom = lazy(() => import("./pages/WipRandom"));
 const WipPostGame = lazy(() => import("./pages/WipPostGame"));
+const WipDataDownload = lazy(() => import("./pages/WipDataDownload"));
 const WipSettings = lazy(() => import("./pages/WipSettings"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew"));
 
@@ -120,6 +121,14 @@ export default function App() {
             element={
               <DevOnly>
                 <WipPostGame />
+              </DevOnly>
+            }
+          />
+          <Route
+            path="/wip/data-download"
+            element={
+              <DevOnly>
+                <WipDataDownload />
               </DevOnly>
             }
           />

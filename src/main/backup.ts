@@ -30,6 +30,7 @@ export type BackupReason =
   | "monthly"
   | "manual"
   | "pre-delete"
+  | "pre-download"
   | "pre-import"
   | "pre-repair"
   | "pre-restore"

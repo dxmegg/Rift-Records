@@ -6,6 +6,11 @@ import { useActiveMode } from "../hooks/useActiveMode";
 const FOLDERS = [
   { to: "/wip/random", name: "Random panels", text: "Panels taken off Live Game and Home" },
   { to: "/wip/post-game", name: "Post-game data", text: "Raw data captured after each game" },
+  {
+    to: "/wip/data-download",
+    name: "Experimental data downloading",
+    text: "Every download source, with limits, results and logs",
+  },
   { to: "/debug", name: "Your Profile Redesign", text: "Preview with template data" },
   { to: "/challenges", name: "Challenges", text: "The Challenges page" },
   { to: "/runes", name: "Runes", text: "The Runes page" },

@@ -4,6 +4,9 @@
 // src/renderer/lib/types.ts re-exports all of it, so renderer imports are
 // unchanged.
 
+import type { BulkDownloadProgress } from "./bulk-download";
+import type { DataDownloadOptions, DataDownloadState } from "./data-download";
+
 export interface GameRecord {
   game_id: number;
   queue_id: number;
@@ -2558,6 +2561,22 @@ export interface ElectronAPI {
   removeRiotAccount: (id: string) => Promise<RiotAccountConfig[]>;
   backfillHistory: (forceFull?: boolean) => Promise<BackfillResult | { error: string }>;
   syncAccountHistory: (puuid: string) => Promise<{ ok: boolean; error?: string }>;
+  startBulkDownload: (
+    puuids: string[],
+  ) => Promise<
+    { started: true } | { started: false; reason: "no-accounts" | "already-running" | "cancelled" }
+  >;
+  stopBulkDownload: () => Promise<void>;
+  getBulkDownloadStatus: () => Promise<BulkDownloadProgress | null>;
+  onBulkDownloadProgress: (callback: (progress: BulkDownloadProgress) => void) => () => void;
+  startDataDownload: (
+    options: DataDownloadOptions,
+  ) => Promise<
+    { started: true } | { started: false; reason: "already-running" | "unsupported" | "cancelled" }
+  >;
+  stopDataDownload: () => Promise<void>;
+  getDataDownloadState: () => Promise<DataDownloadState>;
+  onDataDownloadUpdate: (callback: (update: DataDownloadState) => void) => () => void;
   cancelBackfill: () => Promise<void>;
   isBackfillRunning: () => Promise<boolean>;
   onBackfillProgress: (callback: (progress: BackfillProgress) => void) => () => void;
