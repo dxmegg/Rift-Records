@@ -314,6 +314,7 @@ const api: ElectronAPI = {
   },
   startDataDownload: (options: DataDownloadOptions) =>
     ipcRenderer.invoke("data-download:start", options),
+  continueDataDownload: () => ipcRenderer.invoke("data-download:continue"),
   getDataDownloadState: () => ipcRenderer.invoke("data-download:state"),
   preflightDataDownload: (options: DataDownloadOptions) =>
     ipcRenderer.invoke("data-download:preflight", options),

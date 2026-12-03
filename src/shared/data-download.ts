@@ -48,7 +48,14 @@ export function isRiotSource(source: DataSource): boolean {
   return source === "match-v5" || source === "match-v5-ids";
 }
 
-export type DownloadStep = { source: DataSource; mode: DataMode };
+export type DownloadStep = {
+  source: DataSource;
+  mode: DataMode;
+  // Set only by Continue, in the main process (checkSteps drops them): the account to start from
+  // and stored games the stopped run already handled
+  fromAccount?: number;
+  skipIds?: number[];
+};
 
 export const MAX_STEPS = 6;
 
@@ -84,6 +91,36 @@ export function checkSteps(raw: unknown): DownloadStep[] | null {
     steps.push({ source: known, mode: mode as DataMode });
   }
   return steps;
+}
+
+// Where a stopped run stood: step and account are 0-based, doneIds the games that step handled
+export type ResumePoint = {
+  options: DataDownloadOptions;
+  stepIndex: number;
+  accountIndex: number;
+  doneIds: number[];
+};
+
+// The rest of a stopped run. Gap fills need no list of done games: they count again from the
+// database. A refresh leaves out what it already handled.
+export function continueOptions(point: ResumePoint): DataDownloadOptions {
+  const [first, ...rest] = stepsOf(point.options).slice(point.stepIndex);
+  const resumed: DownloadStep = {
+    source: first.source,
+    mode: first.mode,
+    fromAccount: point.accountIndex,
+  };
+  if (first.mode === "refresh") {
+    // Stopped again in the same step: what the earlier run did stays left out
+    const earlier = point.stepIndex === 0 ? (first.skipIds ?? []) : [];
+    resumed.skipIds = [...new Set([...earlier, ...point.doneIds])];
+  }
+  return {
+    ...point.options,
+    source: first.source,
+    mode: first.mode,
+    steps: [resumed, ...rest],
+  };
 }
 
 // Download targets. from/to are ms, both ends included.
@@ -284,6 +321,8 @@ export type DataDownloadState = {
   options: DataDownloadOptions | null;
   // null until a run has ended
   verify: DownloadVerify | null;
+  // The last run was stopped and can go on from there
+  canContinue: boolean;
 };
 
 // What changed since the last update: the progress, plus rows that are new

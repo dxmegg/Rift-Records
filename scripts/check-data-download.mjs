@@ -261,3 +261,46 @@ assert.deepEqual(stepsOf({ source: "sgp-single", mode: "refresh", scope: "all" }
   { source: "sgp-single", mode: "refresh" },
 ]);
 assert.deepEqual(stepsOf({ ...bulk, scope: "all", steps: [bulk, lcu] }), [bulk, lcu]);
+
+// ---- continue after a stop ----
+import { continueOptions } from "../src/shared/data-download.ts";
+
+const three = {
+  source: "sgp-bulk",
+  mode: "missing",
+  scope: "all",
+  filter: { patch: "16.23" },
+  steps: [bulk, { source: "sgp-single", mode: "refresh" }, lcu],
+};
+// Stopped in step 2 of 3 at the fourth account, two games of it done
+const resumed = continueOptions({ options: three, stepIndex: 1, accountIndex: 3, doneIds: [5, 6] });
+assert.deepEqual(resumed.steps, [
+  { source: "sgp-single", mode: "refresh", fromAccount: 3, skipIds: [5, 6] },
+  lcu,
+]);
+assert.deepEqual(
+  [resumed.source, resumed.mode, resumed.filter],
+  ["sgp-single", "refresh", { patch: "16.23" }],
+);
+// Gap fills count again from the database: no list of their own, the user's targets stay
+const gaps = continueOptions({ options: three, stepIndex: 0, accountIndex: 0, doneIds: [1] });
+assert.deepEqual(gaps.steps[0], { ...bulk, fromAccount: 0 });
+assert.deepEqual(gaps.filter, { patch: "16.23" });
+// Stopped again in the same step: the games done in both runs are left out
+const again = continueOptions({ options: resumed, stepIndex: 0, accountIndex: 5, doneIds: [7] });
+assert.deepEqual(again.steps[0], {
+  source: "sgp-single",
+  mode: "refresh",
+  fromAccount: 5,
+  skipIds: [5, 6, 7],
+});
+// One source without steps
+assert.deepEqual(
+  continueOptions({
+    options: { source: "sgp-single", mode: "refresh", scope: "current" },
+    stepIndex: 0,
+    accountIndex: 0,
+    doneIds: [9],
+  }).steps,
+  [{ source: "sgp-single", mode: "refresh", fromAccount: 0, skipIds: [9] }],
+);

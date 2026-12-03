@@ -96,6 +96,12 @@ const START_ERRORS = {
   "unsupported-filter": "New games can only be narrowed by game id.",
 } as const;
 
+const CONTINUE_ERRORS = {
+  "already-running": "A download is already running.",
+  "cannot-continue": "There is no stopped run to continue.",
+  blocked: "The checks block the run.",
+} as const;
+
 const RESULT_LABELS: Record<RowResult, string> = {
   saved: "Saved",
   skipped: "Skipped",
@@ -284,7 +290,7 @@ export default function Downloader() {
     const apply = (base: DataDownloadState, update: DataDownloadState): DataDownloadState => {
       const rows = [...base.rows];
       pushCapped(rows, update.rows, MAX_ROWS);
-      return { progress: update.progress, rows, options: update.options, verify: update.verify };
+      return { ...update, rows };
     };
     const off = window.api.onDataDownloadUpdate((update) => {
       if (!mounted) return;
@@ -299,11 +305,7 @@ export default function Downloader() {
         // Updates sent before the full state are already part of it, apart from the progress
         const last = pending.at(-1);
         pending = [];
-        setState(
-          last
-            ? { ...full, progress: last.progress, options: last.options, verify: last.verify }
-            : full,
-        );
+        setState(last ? { ...last, rows: full.rows } : full);
       })
       .catch((err: unknown) => {
         if (mounted) setLoadError(err instanceof Error ? err.message : String(err));
@@ -352,6 +354,25 @@ export default function Downloader() {
     }
   }, []);
 
+  // Continue checks and asks in the main process, which keeps the stopped run's options
+  const continueRun = async () => {
+    setMessage(null);
+    setStarting(true);
+    try {
+      const result = await window.api.continueDataDownload();
+      if (result.started) setCheck(null);
+      else if (result.reason === "blocked" && result.checks) {
+        setCheck({ checks: result.checks, plan: null, filtered: false });
+      } else if (result.reason !== "cancelled") {
+        setMessage(result.by ? `${result.by} is running.` : CONTINUE_ERRORS[result.reason]);
+      }
+    } catch (err: unknown) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setStarting(false);
+    }
+  };
+
   const start = (puuids?: string[]) => {
     if (puuids) setPicked(puuids);
     void launch(optionsFor(puuids));
@@ -387,16 +408,30 @@ export default function Downloader() {
     !active && progress && progress.endedAt !== null && state
       ? failedGameIds(state.rows, progress.startedAt)
       : [];
-  const retry = lastOptions && retryIds.length > 0 && (
+  const canRetry = lastOptions !== null && retryIds.length > 0;
+  const canContinue = !active && state?.canContinue === true;
+  const retry = (canRetry || canContinue) && (
     <div className="flex flex-wrap items-center gap-3">
-      <Button
-        variant="secondary"
-        disabled={!ready || starting}
-        onClick={() => void launch({ ...lastOptions, filter: { gameIds: retryIds } })}
-      >
-        Retry failed ({retryIds.length})
-      </Button>
-      {progress && progress.failed > retryIds.length && (
+      {canRetry && (
+        <Button
+          variant="secondary"
+          disabled={!ready || starting}
+          onClick={() => void launch({ ...lastOptions, filter: { gameIds: retryIds } })}
+        >
+          Retry failed ({retryIds.length})
+        </Button>
+      )}
+      {canContinue && (
+        <Button
+          variant="secondary"
+          disabled={!ready || starting}
+          title="Go on from the step and account the stopped run stood at"
+          onClick={() => void continueRun()}
+        >
+          Continue
+        </Button>
+      )}
+      {canRetry && progress && progress.failed > retryIds.length && (
         <span className="text-[11.5px] text-lol-text">
           The last {retryIds.length} of {progress.failed} failed games (the table keeps the last{" "}
           {MAX_ROWS} rows)

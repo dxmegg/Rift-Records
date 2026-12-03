@@ -2656,6 +2656,16 @@ export interface ElectronAPI {
         by?: string;
       }
   >;
+  // Starts the rest of the last stopped run, after the checks and the backup question
+  continueDataDownload: () => Promise<
+    | { started: true }
+    | {
+        started: false;
+        reason: "already-running" | "cannot-continue" | "blocked" | "cancelled";
+        by?: string;
+        checks?: PreflightCheck[];
+      }
+  >;
   getDataDownloadState: () => Promise<DataDownloadState>;
   // Read only: the checks before a start, and what a run would work through
   preflightDataDownload: (options: DataDownloadOptions) => Promise<PreflightCheck[]>;

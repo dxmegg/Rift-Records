@@ -10,6 +10,7 @@ import * as dataDownload from "./data-download";
 import { attachJobsWindow, jobs, setOutsideWriter, writeBlocker } from "./jobs";
 import {
   checkSteps,
+  preflightBlocks,
   checkTargetFilter,
   type DataDownloadOptions,
   type TargetFilter,
@@ -837,6 +838,25 @@ export function registerIpcHandlers() {
       return { started: false, reason: "cancelled" as const };
     }
     const started = dataDownload.startDataDownload(checked, win);
+    return started.started
+      ? { started: true as const }
+      : { started: false as const, reason: "already-running" as const, by: started.by };
+  });
+
+  // The stopped run's rest: its options never leave the main process, so the checks run here
+  ipcMain.handle("data-download:continue", async (event) => {
+    const options = dataDownload.continuePoint();
+    if (!options) return { started: false as const, reason: "cannot-continue" as const };
+    const by = writeBlocker();
+    if (by) return { started: false as const, reason: "already-running" as const, by };
+    const checks = await dataDownload.runPreflight(options);
+    if (preflightBlocks(checks))
+      return { started: false as const, reason: "blocked" as const, checks };
+    const win = senderWindow(event);
+    if (!(await askBackupFirst(win, "downloading match data", "pre-download", true))) {
+      return { started: false as const, reason: "cancelled" as const };
+    }
+    const started = dataDownload.startDataDownload(options, win);
     return started.started
       ? { started: true as const }
       : { started: false as const, reason: "already-running" as const, by: started.by };

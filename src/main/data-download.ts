@@ -9,6 +9,7 @@ import {
   RIOT_SHARE,
   SOURCE_LABELS,
   SOURCE_MODES,
+  continueOptions,
   describeFilter,
   isRiotSource,
   stepsOf,
@@ -31,6 +32,7 @@ import {
   type DataSource,
   type DownloadVerify,
   type LogLevel,
+  type ResumePoint,
   type RowResult,
   type TargetFilter,
 } from "../shared/data-download";
@@ -96,6 +98,15 @@ let lastVerify: DownloadVerify | null = null;
 let verifyCounted = new Map<string, Set<number>>();
 let verifyTouched = new Map<string, Set<number>>();
 let verifyBefore: ScanCounts = {};
+// Where the last run stopped, in memory only (decision D3). The connection tells a database
+// restored or moved since: then there is nothing to continue.
+let resumePoint: (ResumePoint & { connection: unknown }) | null = null;
+// Games the current step handled, whatever the result
+let stepHandled = new Set<number>();
+
+function canContinue(): boolean {
+  return !running && resumePoint !== null && resumePoint.connection === db.getDatabase();
+}
 let newRows: DataDownloadRow[] = [];
 let emitTimer: ReturnType<typeof setTimeout> | null = null;
 // Where a Riot step began: its bytes are counted from the API's own total
@@ -117,6 +128,7 @@ export function getDataDownloadState(): DataDownloadState {
     rows: [...rows],
     options: lastOptions,
     verify: lastVerify,
+    canContinue: canContinue(),
   };
 }
 
@@ -148,6 +160,7 @@ function flush(): void {
     rows: newRows,
     options: lastOptions,
     verify: lastVerify,
+    canContinue: canContinue(),
   };
   newRows = [];
   if (win && !win.isDestroyed()) win.webContents.send("data-download:update", update);
@@ -177,6 +190,8 @@ type Run = {
   mode: DataMode;
   account: Account;
   filter: TargetFilter | undefined;
+  // Stored games a stopped run already handled in this step
+  skip: Set<number> | null;
 };
 
 function addRow(
@@ -199,6 +214,7 @@ function addRow(
   };
   pushCapped(rows, [row], MAX_ROWS);
   newRows.push(row);
+  stepHandled.add(gameId);
   if (result !== "skipped") idsOf(verifyTouched, run.account.puuid).add(gameId);
   emitSoon();
 }
@@ -388,12 +404,14 @@ function verifyRun(hadNewGames: boolean): DownloadVerify {
 
 // The run's stored games, saying in the log why some are left out
 function storedTargets(run: Run): GameRef[] {
-  const { games, setAside } = db.listDownloadTargets(
+  const listed = db.listDownloadTargets(
     run.account.puuid,
     run.current.source,
     run.mode,
     run.filter,
   );
+  const { setAside } = listed;
+  const games = run.skip ? listed.games.filter((g) => !run.skip?.has(g.game_id)) : listed.games;
   if (setAside.length > 0)
     log("info", `${run.account.name}: ${setAside.length} games set aside earlier`);
   if (run.filter && games.length === 0)
@@ -685,8 +703,14 @@ export function startDataDownload(
   if (started.started) {
     win = window;
     lastOptions = options;
+    resumePoint = null;
   }
   return started;
+}
+
+// The rest of the stopped run, or null when there is nothing to continue
+export function continuePoint(): DataDownloadOptions | null {
+  return canContinue() && resumePoint ? continueOptions(resumePoint) : null;
 }
 
 async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promise<void> {
@@ -746,6 +770,8 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
       current.source = step.source;
       current.mode = step.mode;
       current.accountIndex = 0;
+      stepHandled = new Set();
+      const skip = step.skipIds ? new Set(step.skipIds) : null;
       if (steps.length > 1)
         log("info", `Step ${stepIndex + 1} of ${steps.length}: ${stepLabel(step)}`);
       // Riot pacing only while a Riot step runs
@@ -756,6 +782,8 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
       }
       try {
         for (const [index, account] of accounts.entries()) {
+          // Continue starts where the stopped run stood
+          if (index < (step.fromAccount ?? 0)) continue;
           await ctx.checkpoint();
           current.accountIndex = index + 1;
           current.account = account.name;
@@ -766,6 +794,7 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
             mode: step.mode,
             account,
             filter: options.filter,
+            skip,
           });
         }
       } finally {
@@ -800,6 +829,15 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
       log("warn", `Verify failed: ${err instanceof Error ? err.message : String(err)}`);
     }
     current.cancelled = signal.aborted;
+    resumePoint = current.cancelled
+      ? {
+          options,
+          stepIndex: Math.max(0, current.stepIndex - 1),
+          accountIndex: Math.max(0, current.accountIndex - 1),
+          doneIds: [...stepHandled],
+          connection: db.getDatabase(),
+        }
+      : null;
     current.waitUntil = null;
     current.endedAt = Date.now();
     current.step = current.cancelled ? "Stopped" : current.phase === "error" ? "Failed" : "Done";
