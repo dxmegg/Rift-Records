@@ -16,6 +16,14 @@ import { parseTimeline, type ParsedTimeline } from "../timeline";
 import { fetchMatchTimeline, RiotApiError } from "../riot-api";
 import { db } from "../db";
 import { cachedQuery } from "./cache";
+import { getIgnoredGameIds } from "./matches";
+import {
+  applyTargetFilter,
+  type DataMode,
+  type DataSource,
+  type TargetFilter,
+  type TargetGame,
+} from "../../shared/data-download";
 import { applyQueueFilter, participantFilter, ownerFilter } from "./filters";
 
 export interface TimelineBucket {
@@ -767,6 +775,31 @@ export function listAccountGames(puuid: string): Array<{
     game_version: string | null;
     frame_count: number;
   }>;
+}
+
+// Stored games a download run works through, shared by the run and its plan so both count the
+// same. Gap fills leave out games a source already answered it does not have; the history service
+// has no custom Mayhem games (the League client can still hold their timeline).
+export function listDownloadTargets(
+  puuid: string,
+  source: DataSource,
+  mode: DataMode,
+  filter: TargetFilter | undefined,
+): { games: TargetGame[]; setAside: number } {
+  let games: TargetGame[] =
+    source === "lcu-timeline"
+      ? listAccountGames(puuid).filter((game) => game.frame_count === 0)
+      : (mode === "missing" ? listGamesMissingFullData(puuid) : listAccountGames(puuid)).filter(
+          (game) => game.queue_id !== QUEUE_ID_MAYHEM_CUSTOM,
+        );
+  let setAside = 0;
+  if (mode === "missing") {
+    const ignored = getIgnoredGameIds();
+    const kept = games.filter((game) => !ignored.has(game.game_id));
+    setAside = games.length - kept.length;
+    games = kept;
+  }
+  return { games: applyTargetFilter(games, filter), setAside };
 }
 
 export function listGamesMissingTimeline(limit: number): number[] {

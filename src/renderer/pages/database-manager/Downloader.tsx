@@ -256,6 +256,8 @@ export default function Downloader() {
   const [picked, setPicked] = useState<string[] | null>(null);
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [checking, setChecking] = useState(false);
+  // From a click on Start until the backup question or a refusal: the checks take up to 10 s
+  const [starting, setStarting] = useState(false);
   const downloads = useMemo(() => jobs.filter((job) => job.kind === "download"), [jobs]);
   const job = downloads.at(-1) ?? null;
   const active = job !== null && isActive(job);
@@ -306,9 +308,13 @@ export default function Downloader() {
 
   const { filter, error: targetsError } = targetsFilter(targets, mode === "new");
 
+  // A Check panel describes the options it was made for
+  useEffect(() => setCheck(null), [source, mode, scope, targets]);
+
   // The checks run first; one that blocks shows the Check panel instead of starting
   const launch = useCallback(async (options: DataDownloadOptions) => {
     setMessage(null);
+    setStarting(true);
     try {
       const checks = await window.api.preflightDataDownload(options);
       if (preflightBlocks(checks)) {
@@ -316,11 +322,14 @@ export default function Downloader() {
         return;
       }
       const result = await window.api.startDataDownload(options);
-      if (!result.started && result.reason !== "cancelled") {
+      if (result.started) setCheck(null);
+      else if (result.reason !== "cancelled") {
         setMessage(result.by ? `${result.by} is running.` : START_ERRORS[result.reason]);
       }
     } catch (err: unknown) {
       setMessage(err instanceof Error ? err.message : String(err));
+    } finally {
+      setStarting(false);
     }
   }, []);
 
@@ -364,14 +373,15 @@ export default function Downloader() {
     <div className="flex flex-wrap items-center gap-3">
       <Button
         variant="secondary"
-        disabled={!ready}
+        disabled={!ready || starting}
         onClick={() => void launch({ ...lastOptions, filter: { gameIds: retryIds } })}
       >
         Retry failed ({retryIds.length})
       </Button>
       {progress && progress.failed > retryIds.length && (
         <span className="text-[11.5px] text-lol-text">
-          First {retryIds.length} of {progress.failed} (the table keeps the last {MAX_ROWS} rows)
+          The last {retryIds.length} of {progress.failed} failed games (the table keeps the last{" "}
+          {MAX_ROWS} rows)
         </span>
       )}
     </div>
@@ -447,7 +457,9 @@ export default function Downloader() {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
-            disabled={checking || targetsError !== null || (scope === "picked" && !picked)}
+            disabled={
+              checking || starting || targetsError !== null || (scope === "picked" && !picked)
+            }
             title={scope === "picked" && !picked ? "Pick the accounts with Start first" : undefined}
             onClick={() => void checkAndPlan()}
           >
@@ -455,15 +467,15 @@ export default function Downloader() {
           </Button>
           {scope === "picked" ? (
             <AccountPicker
-              disabled={active || targetsError !== null}
+              disabled={active || starting || targetsError !== null}
               onConfirm={(puuids) => start(puuids)}
             />
           ) : (
             <Button
-              disabled={active || state === null || !ready || targetsError !== null}
+              disabled={active || starting || state === null || !ready || targetsError !== null}
               onClick={() => start()}
             >
-              Start
+              {starting ? "Checking…" : "Start"}
             </Button>
           )}
           {message && <span className="text-[12.5px] text-lol-loss">{message}</span>}

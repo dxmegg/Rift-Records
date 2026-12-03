@@ -194,6 +194,7 @@ export {
   isTimelineSkippedQueue,
   listGamesMissingFullData,
   listAccountGames,
+  listDownloadTargets,
   getTimelineStatus,
   getTimeline,
   getChampionTimelineAverages,

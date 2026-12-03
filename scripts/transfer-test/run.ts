@@ -18,6 +18,8 @@ import {
   reconcileOwnerPuuids,
   getSetting,
   listGamesMissingFullData,
+  listDownloadTargets,
+  markIgnoredGame,
   scanMissingData,
   inspectGame,
   setSetting,
@@ -249,6 +251,18 @@ assert.deepEqual(
   listGamesMissingFullData("someone-else").map((g) => g.game_id),
   [],
 );
+// The downloader's run and its plan count from one list
+const targets = (source: "sgp-single" | "lcu-timeline", filter?: { queueId: number }) => {
+  const { games, setAside } = listDownloadTargets(ALICE, source, "missing", filter);
+  return { ids: games.map((g) => g.game_id).sort(), setAside };
+};
+assert.deepEqual(targets("sgp-single"), { ids: [7002], setAside: 0 });
+// The League client can still hold a custom Mayhem timeline
+assert.deepEqual(targets("lcu-timeline"), { ids: [7002, 7003], setAside: 0 });
+assert.deepEqual(targets("lcu-timeline", { queueId: 3270 }), { ids: [7003], setAside: 0 });
+markIgnoredGame(7002);
+assert.deepEqual(targets("sgp-single"), { ids: [], setAside: 1 });
+db.prepare("DELETE FROM ignored_games WHERE game_id = 7002").run();
 // The scanner agrees with the downloader on what a gap is
 const scan = scanMissingData(ALICE);
 const check = (id: string) => scan.checks.find((c) => c.id === id);

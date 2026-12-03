@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  NO_TARGETS,
-  parseGameIds,
-  targetsFilter,
-  type TargetsInput,
-} from "../../../shared/data-download";
+import { NO_TARGETS, targetsFilter, type TargetsInput } from "../../../shared/data-download";
 import { FilterSelect } from "../../components/FilterSelect";
 import { queueLabel } from "../../components/QueueSelect";
 import { Button, INPUT_CLASS } from "../../components/settings/parts";
@@ -34,8 +29,8 @@ export function DownloadTargets({
     () => queues.map((id) => ({ value: id, label: queueLabel(id) })),
     [queues],
   );
-  const { ids, invalid } = parseGameIds(value.ids);
-  const { error } = targetsFilter(value, idsOnly);
+  const { filter, invalid, error } = targetsFilter(value, idsOnly);
+  const idCount = filter?.gameIds?.length ?? 0;
   const set = (patch: Partial<TargetsInput>) => onChange({ ...value, ...patch });
   const narrowHint = idsOnly ? "New games are known only by id" : undefined;
 
@@ -59,13 +54,13 @@ export function DownloadTargets({
             value={value.ids}
             disabled={disabled}
             onChange={(event) => set({ ids: event.target.value })}
-            placeholder="Paste ids: 4030158133 or EUN1_4030158133, any separator"
+            placeholder="Paste ids: 1234567890 or EUN1_1234567890, any separator"
             rows={3}
             className={`${INPUT_CLASS} block h-auto w-full resize-y py-2 font-mono text-[12.5px]`}
           />
           <span className="flex min-w-0 gap-2 text-[11.5px]">
             <span className="shrink-0 text-lol-text">
-              {ids.length} {ids.length === 1 ? "id" : "ids"}
+              {idCount} {idCount === 1 ? "id" : "ids"}
             </span>
             {invalid.length > 0 && (
               <span className="min-w-0 truncate text-lol-loss" title={invalid.join(" ")}>

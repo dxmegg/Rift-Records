@@ -140,8 +140,8 @@ assert.equal(onlyIdFilter({ gameIds: [1] }), true);
 assert.equal(onlyIdFilter({ gameIds: [1], patch: "16.23" }), false);
 assert.equal(onlyIdFilter(undefined), true);
 
-assert.deepEqual(parseGameIds("4030158133, EUN1_4030158134\n4030158133; abc  -5"), {
-  ids: [4030158133, 4030158134],
+assert.deepEqual(parseGameIds("1234567890, EUN1_1234567891\n1234567890; abc  -5"), {
+  ids: [1234567890, 1234567891],
   invalid: ["abc", "-5"],
 });
 assert.deepEqual(parseGameIds("   "), { ids: [], invalid: [] });
@@ -216,8 +216,15 @@ const typed = { ids: "1, x", from: "2026-11-10", to: "", patch: "16.23", queueId
 assert.deepEqual(targetsFilter(typed, false), {
   filter: { gameIds: [1], from: new Date(2026, 10, 10).getTime(), patch: "16.23", queueId: 2400 },
   invalid: ["x"],
-  error: null,
+  error: "Fix or remove the entries that are not game ids.",
 });
+// Only bad entries: never an empty filter that would download everything
+assert.equal(
+  targetsFilter({ ...NO_TARGETS, ids: "EUW1-123" }, false).error,
+  "Fix or remove the entries that are not game ids.",
+);
+const tooMany = Array.from({ length: 5001 }, (_, i) => i + 1).join(" ");
+assert.equal(targetsFilter({ ...NO_TARGETS, ids: tooMany }, false).error, "At most 5000 game ids.");
 // New games: only the ids go out, whatever else is typed
 assert.deepEqual(targetsFilter(typed, true).filter, { gameIds: [1] });
 assert.equal(

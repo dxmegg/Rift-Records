@@ -110,19 +110,18 @@ export function onlyIdFilter(filter: TargetFilter | undefined): boolean {
   );
 }
 
-// Pasted ids: plain numbers or with the platform prefix (EUN1_4030158133), any separator
+// Pasted ids: plain numbers or with the platform prefix (EUN1_1234567890), any separator
 export function parseGameIds(text: string): { ids: number[]; invalid: string[] } {
-  const ids: number[] = [];
+  const ids = new Set<number>();
   const invalid: string[] = [];
   for (const part of text.split(/[\s,;]+/)) {
     if (!part) continue;
     const match = /^(?:[a-z0-9]+_)?(\d+)$/i.exec(part);
     const id = match ? Number(match[1]) : NaN;
-    if (Number.isSafeInteger(id) && id > 0) {
-      if (!ids.includes(id)) ids.push(id);
-    } else invalid.push(part);
+    if (Number.isSafeInteger(id) && id > 0) ids.add(id);
+    else invalid.push(part);
   }
-  return { ids, invalid };
+  return { ids: [...ids], invalid };
 }
 
 // Targets as they come from the window: null when anything is malformed, unknown keys dropped
@@ -363,7 +362,13 @@ export function targetsFilter(
   const { ids, invalid } = parseGameIds(input.ids);
   const filter: TargetFilter = {};
   if (ids.length > 0) filter.gameIds = ids;
-  let error: string | null = null;
+  // An entry that is not an id must not leave the filter empty and download everything
+  let error: string | null =
+    invalid.length > 0
+      ? "Fix or remove the entries that are not game ids."
+      : ids.length > MAX_TARGET_IDS
+        ? `At most ${MAX_TARGET_IDS} game ids.`
+        : null;
   if (!idsOnly) {
     Object.assign(filter, dayRange(input.from, input.to));
     if (filter.from !== undefined && filter.to !== undefined && filter.from > filter.to) {
