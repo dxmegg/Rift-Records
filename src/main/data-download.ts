@@ -242,7 +242,16 @@ async function runGames(
         }
         if (notFound(err)) {
           current.skipped++;
-          addRow(run, game.gameId, game.queueId, "skipped", "", `Not there: ${errorText(err)}`);
+          // Set aside so later gap fills don't ask again; Refresh stored still includes it
+          db.markIgnoredGame(game.gameId);
+          addRow(
+            run,
+            game.gameId,
+            game.queueId,
+            "skipped",
+            "",
+            `Not there, set aside: ${errorText(err)}`,
+          );
           streak = 0;
           break;
         }
@@ -292,9 +301,19 @@ function toRefs(games: Array<{ game_id: number; queue_id: number }>): GameRef[] 
 function storedTargets(run: Run): GameRef[] {
   const games =
     run.mode === "missing"
-      ? db.listGamesMissingFullData(run.account.puuid)
+      ? withoutSetAside(run, db.listGamesMissingFullData(run.account.puuid))
       : db.listAccountGames(run.account.puuid);
   return toRefs(games.filter((game) => game.queue_id !== QUEUE_ID_MAYHEM_CUSTOM));
+}
+
+// Gap fills leave out games a source already answered it does not have
+function withoutSetAside<T extends { game_id: number }>(run: Run, games: T[]): T[] {
+  const ignored = db.getIgnoredGameIds();
+  const kept = games.filter((game) => !ignored.has(game.game_id));
+  if (kept.length < games.length) {
+    log("info", `${run.account.name}: ${games.length - kept.length} games set aside earlier`);
+  }
+  return kept;
 }
 
 async function runSgpBulk(run: Run): Promise<void> {
@@ -411,7 +430,10 @@ async function runLcuDetails(run: Run): Promise<void> {
 }
 
 async function runLcuTimeline(run: Run): Promise<void> {
-  const games = db.listAccountGames(run.account.puuid).filter((game) => game.frame_count === 0);
+  const games = withoutSetAside(
+    run,
+    db.listAccountGames(run.account.puuid).filter((game) => game.frame_count === 0),
+  );
   await runGames(run, toRefs(games), LOCAL_GAP_MS, async ({ gameId }) => {
     const frames = await fetchClientTimeline(gameId);
     return { added: `timeline (${frames} frames)` };
@@ -503,15 +525,7 @@ async function runMatchV5(run: Run, deep: boolean): Promise<void> {
     pending.map((gameId) => ({ gameId, queueId: null })),
     0,
     async ({ gameId }) => {
-      let payload: unknown;
-      try {
-        payload = await riot.fetchMatchV5(gameId, platform);
-      } catch (err) {
-        if (!notFound(err)) throw err;
-        db.markIgnoredGame(gameId);
-        return { skipped: "Not on Match-V5 (404), set aside" };
-      }
-      const normalized = normalize(payload, gameId);
+      const normalized = normalize(await riot.fetchMatchV5(gameId, platform), gameId);
       return db.insertGameFull(normalized, account.puuid, "riot-sync")
         ? { added: "new game", queueId: normalized.queueId }
         : { skipped: "Already stored" };

@@ -454,8 +454,9 @@ export default function WipDataDownload() {
           {message && <span className="text-[12.5px] text-lol-loss">{message}</span>}
         </div>
         <p className="text-[11.5px] text-lol-text">
-          Only accounts signed in to this app. Starting offers a backup first. The match history
-          service and the League client get one request at a time, half a second apart.
+          Only accounts signed in to this app. Starting offers a backup first. A game a source
+          answers 404 for is set aside (ignored matches) and left out of later gap fills. The match
+          history service and the League client get one request at a time, half a second apart.
         </p>
       </Panel>
 
