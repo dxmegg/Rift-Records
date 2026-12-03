@@ -13,6 +13,7 @@ import { backupFirst } from "./backup-choice";
 import { cacheDragonAsset } from "./dragon-assets";
 import { getBackupDir, getDbDir } from "./paths";
 import { databaseFacts, getDiagnostics } from "./diagnostics";
+import { runScanJob } from "./scan-job";
 import { getLogsDir } from "./logger";
 import { changeBackupFolder, changeDbFolder, getStorageInfo } from "./storage";
 import { openExternalUrl } from "./security";
@@ -1369,8 +1370,18 @@ export function registerIpcHandlers() {
   // one place a user needs to reach to copy a backup somewhere safer.
   // The folders come from native dialogs in the main process, never from the renderer
   ipcMain.handle("storage:info", () => getStorageInfo());
-  ipcMain.handle("db:scan-missing", (_event, puuid: unknown) =>
-    db.scanMissingData(typeof puuid === "string" && puuid !== "" ? puuid : null),
+  ipcMain.handle("db:scan-missing", (_event, options: unknown) => {
+    const { puuid, queue, only } = (options ?? {}) as Record<string, unknown>;
+    return runScanJob({
+      puuid: typeof puuid === "string" && puuid !== "" ? puuid : null,
+      queue: typeof queue === "number" && Number.isFinite(queue) ? queue : undefined,
+      only: typeof only === "string" ? only : undefined,
+    });
+  });
+  ipcMain.handle("db:inspect-game", (_event, gameId: unknown) =>
+    typeof gameId === "number" && Number.isInteger(gameId)
+      ? db.inspectGame(gameId, Object.keys(dragon.getChampionData()).map(Number))
+      : null,
   );
   ipcMain.handle("app:diagnostics", (_event, probe: unknown) => getDiagnostics(probe === true));
   ipcMain.handle("db:facts", () => databaseFacts());

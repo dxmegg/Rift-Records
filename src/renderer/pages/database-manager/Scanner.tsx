@@ -1,26 +1,88 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import type { AccountListItem, MissingDataCheck, MissingDataScan } from "../../../shared/api";
+import type {
+  AccountListItem,
+  MissingDataCheck,
+  MissingDataScan,
+  ScanGroup,
+  ScanSeverity,
+} from "../../../shared/api";
+import { isActive } from "../../../shared/jobs";
+import {
+  QUEUE_GROUP_ARENA,
+  QUEUE_SCOPE_ARAM,
+  QUEUE_SCOPE_ARENA,
+  QUEUE_SCOPE_MAYHEM,
+  QUEUE_SCOPE_NORMAL,
+  QUEUE_SCOPE_RANKED,
+  QUEUE_SCOPE_REST,
+} from "../../../shared/queues";
+import { scanDelta } from "../../../shared/scan";
+import ChampionIcon from "../../components/ChampionIcon";
 import { EmptyState } from "../../components/EmptyState";
 import { FilterChip } from "../../components/FilterChip";
+import { JobPanel } from "../../components/jobs/JobPanel";
 import { Panel } from "../../components/Panel";
-import { queueLabel } from "../../components/QueueSelect";
-import { TransferProgress } from "../../components/TransferProgress";
+import QueueSelect, { queueLabel } from "../../components/QueueSelect";
+import StatCard from "../../components/StatCard";
 import { Button } from "../../components/settings/parts";
 import { getAccountsWithData } from "../../hooks/useChampions";
 import { useActiveAccount } from "../../hooks/useActiveAccount";
+import { useJobs } from "../../hooks/useJobs";
 import { ALL_ACCOUNTS_SENTINEL } from "../../lib/accountsEvent";
-import { formatTimeAgo } from "../../lib/format";
+import { formatNumber, formatTimeAgo } from "../../lib/format";
+import { useScopedQueue } from "../../lib/historyScope";
+import { getLastScan, setLastScan } from "../../lib/lastScan";
+import { ManagerHeader } from "./Header";
 
-// Dev tab: which stored games lack data the app shows. Read-only, nothing is fixed from here.
+// Database Manager: which stored games lack data the app shows, or hold data that disagrees with
+// itself. Read-only, nothing is fixed from here.
 
 const percent = (part: number, whole: number) =>
   whole === 0 ? "–" : `${Math.round((part / whole) * 100)}%`;
 
-function CheckRow({ check }: { check: MissingDataCheck }) {
+const GROUPS: { id: ScanGroup; title: string; hint: string }[] = [
+  { id: "completeness", title: "Completeness", hint: "Data a game should have and does not" },
+  { id: "consistency", title: "Consistency", hint: "Stored data that disagrees with itself" },
+  { id: "views", title: "Shown in the app", hint: "Names, scores and filters the views rely on" },
+  { id: "accounts", title: "Accounts", hint: "Saved accounts rather than games" },
+];
+
+const SEVERITY: Record<ScanSeverity, { label: string; className: string; rank: number }> = {
+  high: { label: "High", className: "text-lol-loss", rank: 0 },
+  medium: { label: "Medium", className: "text-lol-gold", rank: 1 },
+  low: { label: "Low", className: "text-lol-text", rank: 2 },
+};
+
+// The mode scopes are negative ids, not queues
+const SCOPE_LABELS: Record<number, string> = {
+  [QUEUE_SCOPE_MAYHEM]: "Mayhem",
+  [QUEUE_SCOPE_REST]: "all but Mayhem",
+  [QUEUE_SCOPE_RANKED]: "Ranked",
+  [QUEUE_SCOPE_NORMAL]: "Normal",
+  [QUEUE_SCOPE_ARAM]: "ARAM",
+  [QUEUE_SCOPE_ARENA]: "Arena",
+  [QUEUE_GROUP_ARENA]: "Arena",
+};
+
+const scopeQueueLabel = (queue: number | undefined) =>
+  queue === undefined ? "all queues" : (SCOPE_LABELS[queue] ?? queueLabel(queue));
+
+export const inspectorPath = (gameId: number) => `/wip/database-manager/game/${gameId}`;
+
+function CheckRow({
+  check,
+  busy,
+  onRecheck,
+}: {
+  check: MissingDataCheck;
+  busy: boolean;
+  onRecheck: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const empty = check.missing === 0;
+  const unit = check.unit === "accounts" ? "accounts" : "games";
   const copy = async () => {
     try {
       await window.api.copyText(check.games.map((game) => game.gameId).join("\n"));
@@ -39,56 +101,110 @@ function CheckRow({ check }: { check: MissingDataCheck }) {
           {!empty && <span className="mr-1.5 inline-block w-3">{open ? "▾" : "▸"}</span>}
           {check.label}
         </td>
+        <td
+          className={`whitespace-nowrap px-2 py-2 text-[11.5px] font-semibold ${empty ? "" : SEVERITY[check.severity].className}`}
+        >
+          {SEVERITY[check.severity].label}
+        </td>
         <td className="px-2 py-2 text-lol-text" title={check.text}>
           {check.text}
         </td>
         <td
           className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${empty ? "" : "font-bold text-lol-loss"}`}
-          title={`${check.missing} of ${check.expected} games that should have it`}
+          title={`${check.missing} of ${check.expected} ${unit} the check applies to`}
         >
-          {check.missing} / {check.expected}
+          {formatNumber(check.missing)} / {formatNumber(check.expected)}
         </td>
         <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
           {percent(check.missing, check.expected)}
         </td>
+        <td className="whitespace-nowrap px-2 py-2 text-right">
+          <Button
+            variant="subtle"
+            disabled={busy}
+            title="Run only this check again"
+            onClick={(event) => {
+              event.stopPropagation();
+              onRecheck();
+            }}
+          >
+            Recheck
+          </Button>
+        </td>
       </tr>
       {open && (
         <tr>
-          <td colSpan={4} className="px-2 pb-3">
+          <td colSpan={6} className="px-2 pb-3">
             <div className="space-y-2 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-lol-text">
-                <span>
-                  {check.games.length < check.missing
-                    ? `Newest ${check.games.length} of ${check.missing} games`
-                    : `${check.missing} games`}
-                </span>
-                <span className="flex items-center gap-2">
-                  {copied && <span>{copied}</span>}
-                  <Button variant="subtle" onClick={() => void copy()}>
-                    Copy IDs
-                  </Button>
-                </span>
-              </div>
-              <div className="grid max-h-[260px] grid-cols-1 gap-x-4 overflow-auto text-[12.5px] sm:grid-cols-2 xl:grid-cols-3">
-                {check.games.map((game) => (
-                  <Link
-                    key={game.gameId}
-                    to={`/match/${game.gameId}`}
-                    className="flex min-w-0 gap-2 py-0.5 hover:text-lol-text-bright"
-                    title={`${game.gameId} · ${queueLabel(game.queueId)} · ${new Date(game.createdAt).toLocaleString()}`}
-                  >
-                    <span className="shrink-0 tabular-nums text-lol-text-bright">
-                      {game.gameId}
+              <p className="text-[12px] text-lol-text">
+                <span className="font-semibold text-lol-text-bright">How to fix: </span>
+                {check.fix ? `${check.fix}.` : "Nothing can bring it back."} Fixing from here comes
+                in a later stage.
+              </p>
+              {check.games.length > 0 && (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-lol-text">
+                    <span>
+                      {check.games.length < check.missing
+                        ? `Newest ${check.games.length} of ${check.missing} games`
+                        : `${check.missing} ${check.missing === 1 ? "game" : "games"}`}
                     </span>
-                    <span className="min-w-0 truncate text-lol-text">
-                      {queueLabel(game.queueId)}
+                    <span className="flex items-center gap-2">
+                      {copied && <span>{copied}</span>}
+                      <Button variant="subtle" onClick={() => void copy()}>
+                        Copy IDs
+                      </Button>
                     </span>
-                    <span className="ml-auto shrink-0 tabular-nums text-lol-text">
-                      {new Date(game.createdAt).toLocaleDateString()}
-                    </span>
-                  </Link>
-                ))}
-              </div>
+                  </div>
+                  <div className="max-h-[320px] overflow-auto">
+                    <table className="w-full text-left text-[12.5px]">
+                      <tbody>
+                        {check.games.map((game) => (
+                          <tr key={game.gameId} className="border-t border-white/[0.04]">
+                            <td className="w-8 py-1">
+                              {game.championId !== null && (
+                                <ChampionIcon championId={game.championId} size={22} />
+                              )}
+                            </td>
+                            <td className="whitespace-nowrap py-1 pr-3 tabular-nums text-lol-text-bright">
+                              {game.gameId}
+                            </td>
+                            <td className="max-w-[180px] truncate py-1 pr-3 text-lol-text">
+                              {queueLabel(game.queueId)}
+                            </td>
+                            <td
+                              className="max-w-[200px] truncate py-1 pr-3 text-lol-text"
+                              title={game.account ?? undefined}
+                            >
+                              {game.account ?? "–"}
+                            </td>
+                            <td
+                              className="whitespace-nowrap py-1 pr-3 tabular-nums text-lol-text"
+                              title={new Date(game.createdAt).toLocaleString()}
+                            >
+                              {new Date(game.createdAt).toLocaleDateString()}
+                            </td>
+                            <td className="whitespace-nowrap py-1 text-right">
+                              <Link
+                                to={`/match/${game.gameId}`}
+                                className="mr-3 text-lol-text hover:text-lol-text-bright"
+                              >
+                                Match
+                              </Link>
+                              <Link
+                                to={inspectorPath(game.gameId)}
+                                className="text-lol-text hover:text-lol-text-bright"
+                              >
+                                Inspect
+                              </Link>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </div>
           </td>
         </tr>
@@ -97,13 +213,63 @@ function CheckRow({ check }: { check: MissingDataCheck }) {
   );
 }
 
-export default function WipScanner() {
+function Summary({ scan }: { scan: MissingDataScan }) {
+  const withGaps = scan.checks.filter((check) => check.missing > 0);
+  const worst = [...withGaps].sort(
+    (a, b) => SEVERITY[a.severity].rank - SEVERITY[b.severity].rank || b.missing - a.missing,
+  )[0];
+  const delta = scan.previous
+    ? scanDelta(
+        scan.previous.missing,
+        Object.fromEntries(scan.checks.map((check) => [check.id, check.missing])),
+      )
+    : null;
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard
+        label="Games scanned"
+        value={formatNumber(scan.games)}
+        subtext={`in ${scan.tookMs} ms`}
+      />
+      <StatCard
+        label="Checks with gaps"
+        value={`${withGaps.length} of ${scan.checks.length}`}
+        accent={withGaps.length === 0 ? "win" : undefined}
+      />
+      <StatCard
+        label="Most serious"
+        value={worst ? worst.label : "Nothing"}
+        subtext={
+          worst
+            ? `${SEVERITY[worst.severity].label} · ${formatNumber(worst.missing)} of ${formatNumber(worst.expected)}`
+            : "every check passed"
+        }
+      />
+      <StatCard
+        label="Since the last scan"
+        value={delta ? `+${formatNumber(delta.added)} / −${formatNumber(delta.fixed)}` : "–"}
+        subtext={
+          delta && scan.previous
+            ? `new / fixed gaps · last scan ${formatTimeAgo(scan.previous.at)}`
+            : "no earlier scan of this choice"
+        }
+      />
+    </div>
+  );
+}
+
+export default function Scanner() {
   const [activeAccount] = useActiveAccount();
+  const { jobs, now } = useJobs();
   const [accounts, setAccounts] = useState<AccountListItem[]>([]);
-  const [allAccounts, setAllAccounts] = useState(false);
-  const [scan, setScan] = useState<MissingDataScan | null>(null);
+  const [allAccounts, setAllAccounts] = useState(() => getLastScan()?.everyAccount ?? false);
+  const [localQueue, setLocalQueue] = useState<number | undefined>(() => getLastScan()?.queue);
+  const queue = useScopedQueue(localQueue);
+  const [last, setLast] = useState(getLastScan);
+  const scan = last?.scan ?? null;
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const scanJob = useMemo(() => jobs.filter((job) => job.kind === "scan").at(-1) ?? null, [jobs]);
 
   useEffect(() => {
     let cancelled = false;
@@ -124,12 +290,39 @@ export default function WipScanner() {
   const activeName = active?.gameName
     ? `${active.gameName}${active.tagLine ? `#${active.tagLine}` : ""}`
     : "Selected account";
+  const scopeName = `${everyAccount ? "all accounts" : activeName} · ${scopeQueueLabel(queue)}`;
 
-  const run = async () => {
+  const run = async (only?: string) => {
     setScanning(true);
     setError(null);
     try {
-      setScan(await window.api.scanMissingData(everyAccount ? null : activeAccount));
+      // A recheck runs on the choice of the scan it updates, whatever the page shows now
+      const request =
+        only && last ? last.request : { puuid: everyAccount ? null : activeAccount, queue };
+      const result = await window.api.scanMissingData({ ...request, only });
+      if (!result.ok) {
+        if (result.reason !== "stopped") setError(result.message);
+        return;
+      }
+      if (only && last) {
+        // One check run again: the rest of the last scan stays as it was
+        const checks = last.scan.checks.map(
+          (check) => result.scan.checks.find((fresh) => fresh.id === check.id) ?? check,
+        );
+        const next = { ...last, scan: { ...last.scan, checks } };
+        setLastScan(next);
+        setLast(next);
+        return;
+      }
+      const next = {
+        scan: result.scan,
+        everyAccount,
+        queue: localQueue,
+        scope: scopeName,
+        request,
+      };
+      setLastScan(next);
+      setLast(next);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -137,13 +330,9 @@ export default function WipScanner() {
     }
   };
 
-  const gaps = scan?.checks.filter((check) => check.missing > 0).length ?? 0;
-
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
-      <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
-        Database scanner
-      </h1>
+      <ManagerHeader title="Database Scanner" />
       <Panel className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <FilterChip
@@ -161,57 +350,79 @@ export default function WipScanner() {
           >
             All accounts
           </FilterChip>
+          <QueueSelect value={localQueue} onChange={setLocalQueue} />
           <Button disabled={scanning} onClick={() => void run()}>
             {scanning ? "Scanning…" : "Scan"}
           </Button>
         </div>
         <p className="text-[11.5px] text-lol-text">
-          Counts stored games that lack data the app shows. Each check only counts the games that
-          should have it (no timeline is expected from custom Mayhem, no bans from ARAM). Read-only:
-          nothing is changed or downloaded.
+          Counts stored games that lack data the app shows or hold data that disagrees with itself.
+          Each check only counts the games that should have it (no timeline is expected from custom
+          Mayhem, no bans from ARAM). The mode in the top bar and the hidden queues apply as in
+          every view. Read-only: nothing is changed or downloaded.
         </p>
       </Panel>
 
+      {scanJob && isActive(scanJob) && <JobPanel job={scanJob} now={now} />}
+
       {error ? (
         <EmptyState variant="roomy" text={`The scan failed: ${error}`} className="text-lol-loss" />
-      ) : scanning && !scan ? (
-        <TransferProgress label="Scanning" percent={null} />
       ) : !scan ? (
-        <EmptyState variant="roomy" text="Run a scan to see what is missing." />
+        !scanning && <EmptyState variant="roomy" text="Run a scan to see what is missing." />
       ) : (
-        <Panel className="space-y-3">
+        <>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-display text-[16px] font-bold text-lol-text-bright">
-              {gaps === 0
-                ? "Nothing missing"
-                : `${gaps} of ${scan.checks.length} checks found gaps`}
+              Last scan: {last?.scope}
             </h2>
-            <span className="text-[12px] text-lol-text">
-              {scan.games} games scanned in {scan.tookMs} ms · {formatTimeAgo(scan.at)}
-            </span>
+            <span className="text-[12px] text-lol-text">{formatTimeAgo(scan.at)}</span>
           </div>
           {scan.games === 0 ? (
-            <EmptyState text="No stored games for this choice." />
+            <EmptyState variant="roomy" text="No stored games in this scope." />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-[12.5px]">
-                <thead className="text-[11px] uppercase tracking-wider text-lol-text">
-                  <tr>
-                    <th className="px-2 py-1.5 font-semibold">Data</th>
-                    <th className="px-2 py-1.5 font-semibold">What it means</th>
-                    <th className="px-2 py-1.5 text-right font-semibold">Missing / games</th>
-                    <th className="px-2 py-1.5 text-right font-semibold">%</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {scan.checks.map((check) => (
-                    <CheckRow key={check.id} check={check} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <Summary scan={scan} />
+              {GROUPS.map((group) => {
+                const checks = scan.checks.filter((check) => check.group === group.id);
+                if (checks.length === 0) return null;
+                return (
+                  <Panel key={group.id} className="space-y-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <h3 className="font-display text-[15px] font-bold text-lol-text-bright">
+                        {group.title}
+                      </h3>
+                      <span className="text-[12px] text-lol-text">{group.hint}</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[720px] text-left text-[12.5px]">
+                        <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+                          <tr>
+                            <th className="px-2 py-1.5 font-semibold">Check</th>
+                            <th className="px-2 py-1.5 font-semibold">Severity</th>
+                            <th className="px-2 py-1.5 font-semibold">What it means</th>
+                            <th className="px-2 py-1.5 text-right font-semibold">Found / of</th>
+                            <th className="px-2 py-1.5 text-right font-semibold">%</th>
+                            <th className="px-2 py-1.5" />
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {checks.map((check) => (
+                            <CheckRow
+                              key={check.id}
+                              check={check}
+                              busy={scanning}
+                              onRecheck={() => void run(check.id)}
+                            />
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Panel>
+                );
+              })}
+            </>
           )}
-        </Panel>
+        </>
       )}
     </div>
   );

@@ -19,6 +19,7 @@ import {
   getSetting,
   listGamesMissingFullData,
   scanMissingData,
+  inspectGame,
   setSetting,
   recalculateAllScores,
   getTrendsData,
@@ -263,6 +264,37 @@ assert.deepEqual(
 assert.equal(check("participants")?.missing, 0);
 assert.equal(check("raw")?.missing, 0);
 assert.equal(scanMissingData("someone-else").games, 0);
+// The views' queue scopes apply, and the consistency checks find what disagrees
+assert.equal(scanMissingData(ALICE, { queue: 900 }).games, 1);
+db.prepare(
+  "INSERT INTO match_teams (game_id, team_id, win) VALUES (7002, 100, 0), (7002, 200, 1)",
+).run();
+db.prepare("UPDATE games SET game_duration = 0 WHERE game_id = 7003").run();
+const consistency = scanMissingData(ALICE, {
+  knownChampions: [10, 11, 12, 13, 14, 15, 16, 17, 18],
+});
+const found = (id: string) => consistency.checks.find((c) => c.id === id);
+assert.deepEqual(
+  [found("team-win")?.expected, found("team-win")?.games.map((g) => g.gameId)],
+  [1, [7002]],
+);
+assert.deepEqual(
+  found("duration")?.games.map((g) => g.gameId),
+  [7003],
+);
+assert.equal(found("champions")?.missing, 3);
+assert.equal(found("your-win")?.missing, 0);
+assert.deepEqual([found("accounts")?.unit, found("accounts")?.missing], ["accounts", 0]);
+assert.equal(
+  scanMissingData(ALICE).checks.some((c) => c.id === "champions"),
+  false,
+);
+// One game in full: its rows per table and each check's verdict
+const inspected = inspectGame(7002, []);
+assert.equal(inspected?.tables.find((t) => t.name === "match_participants")?.rows, 10);
+assert.equal(inspected?.checks.find((c) => c.id === "team-win")?.state, "missing");
+assert.equal(inspected?.checks.find((c) => c.id === "bans")?.state, "n/a");
+assert.equal(inspectGame(424242, []), null);
 
 // ---- export → import ----
 await openDb("source");

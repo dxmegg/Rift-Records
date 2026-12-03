@@ -7,6 +7,7 @@ import { Panel } from "../../components/Panel";
 import { TransferProgress } from "../../components/TransferProgress";
 import { useJobs } from "../../hooks/useJobs";
 import { formatBytes, formatNumber, formatTimeAgo } from "../../lib/format";
+import { getLastScan } from "../../lib/lastScan";
 import { STATE_LABELS } from "../../components/jobs/JobPanel";
 
 // Database Manager: what the database holds and the state of each tool, each opening its page
@@ -109,6 +110,9 @@ export default function DatabaseManagerHome() {
   const lastEnded = jobs.filter((job) => !isActive(job)).at(-1)?.id ?? null;
   const lastDownload = jobs.filter((job) => job.kind === "download").at(-1);
   const lastFailure = useMemo(() => jobs.filter((job) => job.state === "failed").at(-1), [jobs]);
+  const last = getLastScan();
+  const scan = last?.scan;
+  const gaps = scan?.checks.filter((check) => check.missing > 0).length ?? 0;
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
@@ -150,6 +154,16 @@ export default function DatabaseManagerHome() {
         <Card title="Database Scanner" to="/wip/database-manager/scanner">
           <p className="text-[12.5px] text-lol-text">
             Which stored games lack data the app shows or disagree with themselves.
+          </p>
+          <p className="text-[12.5px] text-lol-text-bright">
+            {scan
+              ? `${gaps === 0 ? "Nothing missing" : `${gaps} of ${scan.checks.length} checks found gaps`} · ${formatNumber(scan.games)} games of ${last.scope} · ${formatTimeAgo(scan.at)}`
+              : "No scan yet in this session."}
+          </p>
+        </Card>
+        <Card title="Game Inspector" to="/wip/database-manager/game">
+          <p className="text-[12.5px] text-lol-text">
+            Everything stored about one game, table by table, and each check for it.
           </p>
         </Card>
         <Card title="Jobs & Logs" to="/wip/database-manager/jobs">

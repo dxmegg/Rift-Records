@@ -2208,14 +2208,29 @@ export type DatabaseFacts = Pick<
 >;
 
 // One scanner check: how many games should have the data and which of them lack it
+export type ScanGroup = "completeness" | "consistency" | "views" | "accounts";
+export type ScanSeverity = "high" | "medium" | "low";
+
 export interface MissingDataCheck {
   id: string;
   label: string;
+  group: ScanGroup;
+  severity: ScanSeverity;
   text: string;
+  // What can bring it back, or null when nothing can
+  fix: string | null;
+  // What `expected` and `missing` count
+  unit: "games" | "accounts";
   expected: number;
   missing: number;
   // The newest of them, up to 100
-  games: Array<{ gameId: number; queueId: number; createdAt: number }>;
+  games: Array<{
+    gameId: number;
+    queueId: number;
+    createdAt: number;
+    championId: number | null;
+    account: string | null;
+  }>;
 }
 
 export interface MissingDataScan {
@@ -2223,6 +2238,34 @@ export interface MissingDataScan {
   checks: MissingDataCheck[];
   tookMs: number;
   at: number;
+  // Gaps per check in the last full scan of the same scope, from the saved report
+  previous?: { at: number; missing: Record<string, number> };
+}
+
+export type ScanResult =
+  | { ok: true; scan: MissingDataScan }
+  | { ok: false; reason: "stopped" | "busy" | "failed"; message: string };
+
+export interface GameInspection {
+  gameId: number;
+  queueId: number;
+  createdAt: number;
+  durationSec: number;
+  version: string | null;
+  source: string;
+  remake: boolean;
+  rawBytes: number | null;
+  account: string | null;
+  // Rows held for this game in every table keyed by game
+  tables: Array<{ name: string; rows: number }>;
+  checks: Array<{
+    id: string;
+    label: string;
+    severity: ScanSeverity;
+    text: string;
+    fix: string | null;
+    state: "ok" | "missing" | "n/a";
+  }>;
 }
 
 export interface DbStats {
@@ -2651,7 +2694,13 @@ export interface ElectronAPI {
   onExportProgress: (callback: (progress: ExportProgress) => void) => () => void;
   getDbStats: () => Promise<DbStats>;
   // null scans every saved account
-  scanMissingData: (puuid: string | null) => Promise<MissingDataScan>;
+  // Runs as a Database Manager job; `queue` as the views take it, `only` one check
+  scanMissingData: (options: {
+    puuid: string | null;
+    queue?: number;
+    only?: string;
+  }) => Promise<ScanResult>;
+  inspectGame: (gameId: number) => Promise<GameInspection | null>;
   getAchievementTotals: (queue?: number, account?: string) => Promise<AchievementTotals>;
   getChallenges: () => Promise<ChallengesData>;
   importData: () => Promise<{

@@ -36,6 +36,7 @@ const DatabaseManagerHome = lazy(() => import("./pages/database-manager/Database
 const Downloader = lazy(() => import("./pages/database-manager/Downloader"));
 const Scanner = lazy(() => import("./pages/database-manager/Scanner"));
 const JobsPage = lazy(() => import("./pages/database-manager/JobsPage"));
+const GameInspector = lazy(() => import("./pages/database-manager/GameInspector"));
 const WipSettings = lazy(() => import("./pages/WipSettings"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew"));
 
@@ -156,6 +157,14 @@ export default function App() {
             element={
               <DevOnly>
                 <JobsPage />
+              </DevOnly>
+            }
+          />
+          <Route
+            path="/wip/database-manager/game/:gameId?"
+            element={
+              <DevOnly>
+                <GameInspector />
               </DevOnly>
             }
           />

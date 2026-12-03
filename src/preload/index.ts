@@ -491,7 +491,9 @@ const api: ElectronAPI = {
   openBackupFolder: () => ipcRenderer.invoke("backup:open-folder"),
 
   getStorageInfo: () => ipcRenderer.invoke("storage:info"),
-  scanMissingData: (puuid: string | null) => ipcRenderer.invoke("db:scan-missing", puuid),
+  scanMissingData: (options: { puuid: string | null; queue?: number; only?: string }) =>
+    ipcRenderer.invoke("db:scan-missing", options),
+  inspectGame: (gameId: number) => ipcRenderer.invoke("db:inspect-game", gameId),
   getDiagnostics: (probe: boolean) => ipcRenderer.invoke("app:diagnostics", probe),
   getDatabaseFacts: () => ipcRenderer.invoke("db:facts"),
   copyText: (text: string) => ipcRenderer.invoke("app:copy-text", text),
