@@ -8,7 +8,11 @@ import * as updater from "./updater";
 import * as backup from "./backup";
 import * as dataDownload from "./data-download";
 import { attachJobsWindow, jobs, setOutsideWriter, writeBlocker } from "./jobs";
-import type { DataDownloadOptions } from "../shared/data-download";
+import {
+  checkTargetFilter,
+  type DataDownloadOptions,
+  type TargetFilter,
+} from "../shared/data-download";
 import { backupFirst } from "./backup-choice";
 import { confirm, registerConfirmIpc } from "./confirm";
 import type { ConfirmOptions } from "../shared/confirm";
@@ -805,7 +809,14 @@ export function registerIpcHandlers() {
     ) {
       return { started: false, reason: "unsupported" as const };
     }
-    const checked = options as DataDownloadOptions;
+    let filter: TargetFilter | undefined;
+    if (options.filter !== undefined) {
+      const valid = checkTargetFilter(options.filter);
+      if (!valid) return { started: false, reason: "unsupported" as const };
+      // An empty filter means all games
+      if (Object.keys(valid).length > 0) filter = valid;
+    }
+    const checked: DataDownloadOptions = { ...(options as DataDownloadOptions), filter };
     const by = writeBlocker();
     if (by) return { started: false, reason: "already-running" as const, by };
     const refusal = dataDownload.checkDataDownload(checked);

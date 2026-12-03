@@ -2642,11 +2642,13 @@ export interface ElectronAPI {
   stopBulkDownload: () => Promise<void>;
   getBulkDownloadStatus: () => Promise<BulkDownloadProgress | null>;
   onBulkDownloadProgress: (callback: (progress: BulkDownloadProgress) => void) => () => void;
-  startDataDownload: (
-    options: DataDownloadOptions,
-  ) => Promise<
+  startDataDownload: (options: DataDownloadOptions) => Promise<
     | { started: true }
-    | { started: false; reason: "already-running" | "unsupported" | "cancelled"; by?: string }
+    | {
+        started: false;
+        reason: "already-running" | "unsupported" | "unsupported-filter" | "cancelled";
+        by?: string;
+      }
   >;
   getDataDownloadState: () => Promise<DataDownloadState>;
   onDataDownloadUpdate: (callback: (update: DataDownloadState) => void) => () => void;

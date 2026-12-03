@@ -9,7 +9,10 @@ import {
   RIOT_SHARE,
   SOURCE_LABELS,
   SOURCE_MODES,
+  applyTargetFilter,
+  describeFilter,
   isRiotSource,
+  onlyIdFilter,
   jobProgress,
   pushCapped,
   riotRequestsPerGame,
@@ -21,6 +24,8 @@ import {
   type DataSource,
   type LogLevel,
   type RowResult,
+  type TargetFilter,
+  type TargetGame,
 } from "../shared/data-download";
 import { jobs } from "./jobs";
 import type { JobContext, StartResult } from "./jobs/engine";
@@ -132,6 +137,7 @@ type Run = {
   signal: AbortSignal;
   mode: DataMode;
   account: Account;
+  filter: TargetFilter | undefined;
 };
 
 function addRow(
@@ -308,7 +314,29 @@ function storedTargets(run: Run): GameRef[] {
     run.mode === "missing"
       ? withoutSetAside(run, db.listGamesMissingFullData(run.account.puuid))
       : db.listAccountGames(run.account.puuid);
-  return toRefs(games.filter((game) => game.queue_id !== QUEUE_ID_MAYHEM_CUSTOM));
+  return toRefs(
+    narrow(
+      run,
+      games.filter((game) => game.queue_id !== QUEUE_ID_MAYHEM_CUSTOM),
+    ),
+  );
+}
+
+// The run's targets; says so when they leave the account nothing to do
+function narrow<T extends TargetGame>(run: Run, games: T[]): T[] {
+  const kept = applyTargetFilter(games, run.filter);
+  if (run.filter && kept.length === 0)
+    log("info", `${run.account.name}: 0 games match the targets`);
+  return kept;
+}
+
+// New games are known only by id: the targets can only pick ids
+function narrowIds(run: Run, ids: number[]): number[] {
+  const wanted = run.filter?.gameIds;
+  if (!wanted) return ids;
+  const kept = ids.filter((id) => wanted.includes(id));
+  if (kept.length === 0) log("info", `${run.account.name}: 0 games match the targets`);
+  return kept;
 }
 
 // Gap fills leave out games a source already answered it does not have
@@ -418,7 +446,10 @@ async function runLcuDetails(run: Run): Promise<void> {
   const ids = await sgpIds(run);
   const known = db.getAllKnownGameIds();
   const ignored = db.getIgnoredGameIds();
-  const pending = ids.filter((id) => !known.has(id) && !ignored.has(id));
+  const pending = narrowIds(
+    run,
+    ids.filter((id) => !known.has(id) && !ignored.has(id)),
+  );
   log("info", `${run.account.name}: ${pending.length} listed games are not stored`);
   const owner = { gameName: run.account.gameName, tagLine: run.account.tagLine };
   await runGames(
@@ -436,9 +467,12 @@ async function runLcuDetails(run: Run): Promise<void> {
 }
 
 async function runLcuTimeline(run: Run): Promise<void> {
-  const games = withoutSetAside(
+  const games = narrow(
     run,
-    db.listAccountGames(run.account.puuid).filter((game) => game.frame_count === 0),
+    withoutSetAside(
+      run,
+      db.listAccountGames(run.account.puuid).filter((game) => game.frame_count === 0),
+    ),
   );
   await runGames(run, toRefs(games), LOCAL_GAP_MS, async ({ gameId }) => {
     const frames = await fetchClientTimeline(gameId);
@@ -515,7 +549,10 @@ async function runMatchV5(run: Run, deep: boolean): Promise<void> {
     // The quick run stops at the first page holding nothing new
     if (!deep && page.every((id) => known.has(id))) break;
   }
-  const pending = ids.filter((id) => !known.has(id) && !ignored.has(id));
+  const pending = narrowIds(
+    run,
+    ids.filter((id) => !known.has(id) && !ignored.has(id)),
+  );
   log("info", `${account.name}: Match-V5 lists ${ids.length} games, ${pending.length} not stored`);
   if (deep) {
     // What Match-V5 reaches that the history service no longer lists
@@ -554,8 +591,11 @@ const RUNNERS: Record<DataSource, (run: Run) => Promise<void>> = {
 };
 
 // Checks what the window sent, before the backup question; the run goes on in the background
-export function checkDataDownload(options: DataDownloadOptions): "unsupported" | null {
-  return SOURCE_MODES[options.source]?.includes(options.mode) ? null : "unsupported";
+export function checkDataDownload(
+  options: DataDownloadOptions,
+): "unsupported" | "unsupported-filter" | null {
+  if (!SOURCE_MODES[options.source]?.includes(options.mode)) return "unsupported";
+  return options.mode === "new" && !onlyIdFilter(options.filter) ? "unsupported-filter" : null;
 }
 
 // The engine checks again, since something may have started while the backup question was open
@@ -609,7 +649,11 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
   }
   // The rate windows empty out between requests, so the panel is refreshed while running
   const heartbeat = setInterval(emitSoon, 1_000);
-  log("info", `Started: ${SOURCE_LABELS[options.source]}, mode ${options.mode}, ${options.scope}`);
+  log(
+    "info",
+    `Started: ${SOURCE_LABELS[options.source]}, mode ${options.mode}, ${options.scope}, ` +
+      describeFilter(options.filter),
+  );
   try {
     const accounts = await resolveAccounts(options);
     if (accounts.length === 0) throw new Error("No saved account to download for");
@@ -621,7 +665,14 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
       await ctx.checkpoint();
       current.accountIndex = index + 1;
       current.account = account.name;
-      await RUNNERS[options.source]({ current, ctx, signal, mode: options.mode, account });
+      await RUNNERS[options.source]({
+        current,
+        ctx,
+        signal,
+        mode: options.mode,
+        account,
+        filter: options.filter,
+      });
     }
     current.phase = "done";
   } catch (err) {

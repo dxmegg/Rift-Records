@@ -76,6 +76,7 @@ const SCOPES: Array<{ id: AccountScope; label: string }> = [
 const START_ERRORS = {
   "already-running": "A download is already running.",
   unsupported: "This source cannot run in that mode.",
+  "unsupported-filter": "New games can only be narrowed by game id.",
 } as const;
 
 const RESULT_LABELS: Record<RowResult, string> = {
