@@ -7,7 +7,8 @@ export type LogFile =
   | "errors"
   | "network"
   | "performance"
-  | "downloads";
+  | "downloads"
+  | "database-manager";
 
 const SYNC = /^\[(lcu|sync|backfill\]|timeline|post-game|riot|profile|insertGameFull)/;
 const DATABASE = /^\[(db|storage|backup|migrat|merge|score|startup-reconcile|backfill-tracked)/;

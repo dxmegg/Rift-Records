@@ -22,6 +22,7 @@ import { FilterChip } from "../components/FilterChip";
 import { Panel } from "../components/Panel";
 import { queueLabel } from "../components/QueueSelect";
 import { TransferProgress } from "../components/TransferProgress";
+import { Counter } from "../components/jobs/JobPanel";
 import { AccountPicker } from "../components/settings/BulkDownload";
 import { Button, formatDuration } from "../components/settings/parts";
 
@@ -86,19 +87,6 @@ const RESULT_CLASS: Record<RowResult, string> = {
 const LOG_CLASS = { info: "text-lol-text", warn: "text-lol-gold", error: "text-lol-loss" };
 
 const clock = (at: number) => new Date(at).toLocaleTimeString();
-
-function Counter({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="min-w-0 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-      <div className="truncate text-[11px] uppercase tracking-wider text-lol-text" title={label}>
-        {label}
-      </div>
-      <div className="truncate text-[16px] font-bold tabular-nums text-lol-text-bright">
-        {value}
-      </div>
-    </div>
-  );
-}
 
 function ProgressPanel({ progress, now }: { progress: DataDownloadProgress; now: number }) {
   const stats = downloadStats(progress, now);

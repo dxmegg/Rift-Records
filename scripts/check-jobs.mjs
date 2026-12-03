@@ -1,0 +1,279 @@
+// node --no-warnings scripts/check-jobs.mjs
+import assert from "node:assert/strict";
+import { filterLogs, isActive, jobStats } from "../src/shared/jobs.ts";
+import { createJobEngine } from "../src/main/jobs/engine.ts";
+
+const job = {
+  id: "job-1",
+  kind: "test",
+  title: "Test",
+  state: "running",
+  phases: [],
+  phaseIndex: 0,
+  step: "",
+  done: 0,
+  total: null,
+  phaseDone: 0,
+  phaseTotal: null,
+  counters: [],
+  startedAt: 0,
+  endedAt: null,
+  waitUntil: null,
+  error: null,
+};
+
+// Percent only when the total is known, never past 100
+assert.equal(jobStats(job, 1).percent, null);
+assert.equal(jobStats({ ...job, done: 50, total: 200 }, 1).percent, 25);
+assert.equal(jobStats({ ...job, done: 250, total: 200 }, 1).percent, 100);
+
+// 10 done in a minute, 90 to go
+const running = jobStats({ ...job, done: 10, total: 100 }, 60_000);
+assert.equal(running.perMinute, 10);
+assert.equal(running.etaMs, 540_000);
+assert.equal(
+  jobStats({ ...job, state: "done", done: 10, total: 100, endedAt: 60_000 }, 99_999).etaMs,
+  null,
+);
+assert.equal(jobStats({ ...job, done: 0, total: 100 }, 60_000).etaMs, null);
+
+const logs = [
+  { jobId: "a", at: 1, level: "info", text: "Started abc" },
+  { jobId: "a", at: 2, level: "warn", text: "429, waiting" },
+  { jobId: "a", at: 3, level: "error", text: "Failed" },
+  { jobId: "a", at: 4, level: "warn", text: "ABC again" },
+];
+assert.deepEqual(
+  filterLogs(logs, { level: "warn", text: "" }).map((l) => l.at),
+  [2, 4],
+);
+assert.deepEqual(
+  filterLogs(logs, { level: "all", text: "ABC" }).map((l) => l.at),
+  [1, 4],
+);
+assert.deepEqual(filterLogs(logs, { level: "all", text: "" }), logs);
+
+for (const [state, active] of [
+  ["queued", true],
+  ["running", true],
+  ["paused", true],
+  ["done", false],
+  ["failed", false],
+  ["cancelled", false],
+]) {
+  assert.equal(isActive({ ...job, state }), active, state);
+}
+
+// The engine, with a hand-turned clock and timer
+function setup({ busy = null, maxLogs = 1000 } = {}) {
+  const emits = [];
+  const written = [];
+  const timers = [];
+  let clock = 1_000;
+  const engine = createJobEngine({
+    now: () => clock,
+    emit: (update) => emits.push(update),
+    writeLog: (file, level, text) => written.push({ file, level, text }),
+    busy: () => busy,
+    setTimer: (fn) => (timers.push(fn), fn),
+    clearTimer: () => {},
+    maxLogs,
+  });
+  return { engine, emits, written, tick: (ms) => (clock += ms) };
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+const spec = (run, extra = {}) => ({
+  kind: "test",
+  title: "Test job",
+  phases: [
+    { id: "a", label: "First" },
+    { id: "b", label: "Writing" },
+  ],
+  writes: true,
+  logFile: "database-manager",
+  run,
+  ...extra,
+});
+const jobOf = (engine, id) => engine.state().jobs.find((j) => j.id === id);
+const untilStopped = (ctx) =>
+  new Promise((_, reject) => ctx.signal.addEventListener("abort", () => reject(ctx.signal.reason)));
+
+{
+  const { engine, tick } = setup();
+  const started = engine.start(spec(async () => tick(500)));
+  assert.equal(started.started, true);
+  await settle();
+  const done = jobOf(engine, started.id);
+  assert.equal(done.state, "done");
+  assert.equal(done.endedAt, 1_500);
+}
+
+{
+  const { engine } = setup();
+  const failed = engine.start(
+    spec(async () => {
+      throw new Error("boom");
+    }),
+  );
+  await settle();
+  assert.equal(jobOf(engine, failed.id).state, "failed");
+  assert.equal(jobOf(engine, failed.id).error, "boom");
+  assert.equal(engine.start(spec(async () => {})).started, true);
+}
+
+{
+  // A stop during a 429 wait ends as cancelled, not failed
+  const { engine } = setup();
+  const started = engine.start(
+    spec(async (ctx) => {
+      ctx.waitUntil(99_000);
+      await untilStopped(ctx);
+    }),
+  );
+  await settle();
+  assert.deepEqual(engine.start(spec(async () => {}, { title: "Second" })), {
+    started: false,
+    reason: "busy",
+    by: "Test job",
+  });
+  // One that does not write may run alongside
+  assert.equal(engine.start(spec(async () => {}, { writes: false })).started, true);
+  engine.stop(started.id);
+  await settle();
+  assert.equal(jobOf(engine, started.id).state, "cancelled");
+  assert.equal(jobOf(engine, started.id).waitUntil, null);
+  assert.equal(jobOf(engine, started.id).error, null);
+}
+
+{
+  // A writer outside holds back writing jobs only
+  const { engine } = setup({ busy: "Timeline backfill" });
+  assert.deepEqual(engine.start(spec(async () => {})), {
+    started: false,
+    reason: "busy",
+    by: "Timeline backfill",
+  });
+  assert.equal(engine.start(spec(async () => {}, { writes: false })).started, true);
+}
+
+{
+  // writer() names the writing job while it runs, for the writers outside the engine
+  const { engine } = setup();
+  assert.equal(engine.writer(), null);
+  const reader = engine.start(spec(untilStopped, { writes: false, title: "Scan" }));
+  assert.equal(engine.writer(), null);
+  const started = engine.start(spec(untilStopped));
+  assert.equal(engine.writer(), "Test job");
+  engine.stop(started.id);
+  engine.stop(reader.id);
+  await settle();
+  assert.equal(engine.writer(), null);
+}
+
+{
+  // Pause holds the checkpoint, resume lets it go, a stop while paused rejects it
+  const { engine } = setup();
+  let ctx;
+  let passed = 0;
+  const started = engine.start(
+    spec(async (c) => {
+      ctx = c;
+      for (;;) {
+        await c.checkpoint();
+        passed++;
+        await settle();
+      }
+    }),
+  );
+  await settle();
+  engine.pause(started.id);
+  await settle();
+  const atPause = passed;
+  await settle();
+  await settle();
+  assert.equal(passed, atPause);
+  assert.equal(jobOf(engine, started.id).state, "paused");
+  engine.resume(started.id);
+  await settle();
+  await settle();
+  assert.ok(passed > atPause);
+  engine.pause(started.id);
+  await settle();
+  engine.stop(started.id);
+  await settle();
+  await settle();
+  assert.equal(jobOf(engine, started.id).state, "cancelled");
+  await assert.rejects(ctx.checkpoint());
+}
+
+{
+  const { engine, written } = setup();
+  engine.start(
+    spec(async (ctx) => {
+      for (let i = 0; i < 12_000; i++) ctx.log("info", `line ${i}`);
+    }),
+  );
+  await settle();
+  assert.ok(engine.state().logs.length <= 1000);
+  assert.equal(engine.state().logs.at(-1).text, "line 11999");
+  assert.equal(written.length, 12_000);
+  assert.ok(written.every((w) => w.file === "database-manager"));
+  assert.equal(written[0].text, "[test] line 0");
+  // Line numbers keep counting past the cap, so they stay unique
+  assert.equal(engine.state().logs.at(-1).seq, 12_000);
+}
+
+{
+  // History keeps the last 50
+  const { engine } = setup();
+  for (let i = 0; i < 60; i++) {
+    engine.start(spec(async () => {}, { title: `Job ${i}` }));
+    await settle();
+  }
+  const { jobs } = engine.state();
+  assert.equal(jobs.length, 50);
+  assert.equal(jobs[0].title, "Job 10");
+}
+
+{
+  // An update carries only the log lines new since the one before
+  const { engine, emits } = setup();
+  engine.start(
+    spec(async (ctx) => {
+      ctx.log("warn", "429, waiting");
+      await untilStopped(ctx);
+    }),
+  );
+  await settle();
+  engine.flush();
+  engine.flush();
+  assert.deepEqual(
+    emits.at(-2).logs.map((l) => l.text),
+    ["429, waiting"],
+  );
+  assert.deepEqual(emits.at(-1).logs, []);
+}
+
+{
+  const { engine } = setup();
+  const started = engine.start(
+    spec(async (ctx) => {
+      ctx.progress({ phaseDone: 5, phaseTotal: 10, done: 5, total: 20 });
+      ctx.counter("saved", "Saved", 3);
+      ctx.counter("saved", "Saved", 4);
+      ctx.phase(1, "Writing");
+      await untilStopped(ctx);
+    }),
+  );
+  await settle();
+  const job = jobOf(engine, started.id);
+  assert.equal(job.phaseIndex, 1);
+  assert.equal(job.step, "Writing");
+  assert.equal(job.phaseDone, 0);
+  assert.equal(job.phaseTotal, null);
+  assert.equal(job.done, 5);
+  assert.deepEqual(job.counters, [{ id: "saved", label: "Saved", value: 4 }]);
+  engine.stop(started.id);
+}
+
+console.log("job checks passed");

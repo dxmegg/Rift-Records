@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { BulkDownloadProgress } from "../shared/bulk-download";
 import type { DataDownloadOptions, DataDownloadState } from "../shared/data-download";
+import type { JobsUpdate } from "../shared/jobs";
 import type {
   BackfillProgress,
   BackfillResult,
@@ -317,6 +318,16 @@ const api: ElectronAPI = {
     const handler = (_event: unknown, update: DataDownloadState) => callback(update);
     ipcRenderer.on("data-download:update", handler);
     return () => ipcRenderer.removeListener("data-download:update", handler);
+  },
+
+  getJobsState: () => ipcRenderer.invoke("jobs:state"),
+  stopJob: (id: string) => ipcRenderer.invoke("jobs:stop", id),
+  pauseJob: (id: string) => ipcRenderer.invoke("jobs:pause", id),
+  resumeJob: (id: string) => ipcRenderer.invoke("jobs:resume", id),
+  onJobsUpdate: (callback: (update: JobsUpdate) => void) => {
+    const handler = (_event: unknown, update: JobsUpdate) => callback(update);
+    ipcRenderer.on("jobs:update", handler);
+    return () => ipcRenderer.removeListener("jobs:update", handler);
   },
 
   cancelBackfill: () => ipcRenderer.invoke("lcu:cancel-backfill"),

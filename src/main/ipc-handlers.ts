@@ -7,6 +7,7 @@ import * as dragon from "./dragon";
 import * as updater from "./updater";
 import * as backup from "./backup";
 import * as dataDownload from "./data-download";
+import { attachJobsWindow, jobs, setOutsideWriter } from "./jobs";
 import type { DataDownloadOptions } from "../shared/data-download";
 import { backupFirst } from "./backup-choice";
 import { cacheDragonAsset } from "./dragon-assets";
@@ -185,7 +186,7 @@ export function registerIpcHandlers() {
   ipcMain.handle("db:timeline-reparse", (_event, limit: number) => db.reparsedTimelines(limit));
 
   ipcMain.handle("db:timeline-backfill-start", (event, options: { limit: number }) => {
-    if (activeTimelineBackfill !== null) {
+    if (activeTimelineBackfill !== null || jobs.writer()) {
       return { started: false, reason: "already-running" as const };
     }
 
@@ -729,6 +730,8 @@ export function registerIpcHandlers() {
   });
 
   ipcMain.handle("lcu:backfill", async (event, forceFull = false) => {
+    const writing = jobs.writer();
+    if (writing) return { error: `${writing} is running; try again when it ends` };
     try {
       return await lcu.backfillHistory(senderWindow(event), forceFull);
     } catch (err) {
@@ -738,6 +741,8 @@ export function registerIpcHandlers() {
 
   ipcMain.handle("backfill:sync-account", async (event, puuid: string) => {
     console.log("[backfill] sync-account requested:", { puuid });
+    const writing = jobs.writer();
+    if (writing) return { ok: false, error: `${writing} is running; try again when it ends` };
     try {
       const snapshot = db.getAccountSnapshot(puuid);
       if (!snapshot) {
@@ -776,7 +781,7 @@ export function registerIpcHandlers() {
     ) {
       return { started: false, reason: "no-accounts" as const };
     }
-    if (lcu.isBulkDownloadRunning() || dataDownload.isDataDownloadRunning()) {
+    if (lcu.isBulkDownloadRunning() || dataDownload.isDataDownloadRunning() || jobs.writer()) {
       return { started: false, reason: "already-running" as const };
     }
     const win = senderWindow(event);
@@ -801,7 +806,7 @@ export function registerIpcHandlers() {
       return { started: false, reason: "unsupported" as const };
     }
     const checked = options as DataDownloadOptions;
-    const refusal = dataDownload.checkDataDownload(checked);
+    const refusal = jobs.writer() ? "already-running" : dataDownload.checkDataDownload(checked);
     if (refusal) return { started: false, reason: refusal };
     const win = senderWindow(event);
     if (!(await askBackupFirst(win, "downloading match data", "pre-download", true))) {
@@ -816,6 +821,28 @@ export function registerIpcHandlers() {
   ipcMain.handle("data-download:stop", () => {
     dataDownload.stopDataDownload();
   });
+
+  setOutsideWriter(() => {
+    if (lcu.isBulkDownloadRunning()) return "Bulk download";
+    if (dataDownload.isDataDownloadRunning()) return "Data download";
+    if (lcu.isBackfillRunning()) return "Match history backfill";
+    return activeTimelineBackfill ? "Timeline backfill" : null;
+  });
+
+  ipcMain.handle("jobs:state", (event) => {
+    attachJobsWindow(senderWindow(event));
+    return jobs.state();
+  });
+
+  for (const [channel, act] of [
+    ["jobs:stop", jobs.stop],
+    ["jobs:pause", jobs.pause],
+    ["jobs:resume", jobs.resume],
+  ] as const) {
+    ipcMain.handle(channel, (_event, id: unknown) => {
+      if (typeof id === "string") act(id);
+    });
+  }
 
   ipcMain.handle("lcu:bulk-download-status", () => lcu.getBulkDownloadProgress());
 

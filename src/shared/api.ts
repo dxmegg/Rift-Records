@@ -6,6 +6,7 @@
 
 import type { BulkDownloadProgress } from "./bulk-download";
 import type { DataDownloadOptions, DataDownloadState } from "./data-download";
+import type { JobsState, JobsUpdate } from "./jobs";
 
 export interface GameRecord {
   game_id: number;
@@ -2595,6 +2596,11 @@ export interface ElectronAPI {
   stopDataDownload: () => Promise<void>;
   getDataDownloadState: () => Promise<DataDownloadState>;
   onDataDownloadUpdate: (callback: (update: DataDownloadState) => void) => () => void;
+  getJobsState: () => Promise<JobsState>;
+  stopJob: (id: string) => Promise<void>;
+  pauseJob: (id: string) => Promise<void>;
+  resumeJob: (id: string) => Promise<void>;
+  onJobsUpdate: (callback: (update: JobsUpdate) => void) => () => void;
   cancelBackfill: () => Promise<void>;
   isBackfillRunning: () => Promise<boolean>;
   onBackfillProgress: (callback: (progress: BackfillProgress) => void) => () => void;
