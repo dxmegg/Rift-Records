@@ -50,7 +50,8 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub: str
 }
 
 export default function Storage() {
-  const stats = useIpc<DbStats>(() => window.api.getDbStats(), []);
+  // getDbStats counts every table on the main thread: once per visit, not after every game
+  const stats = useIpc<DbStats>(() => window.api.getDbStats(), [], false);
   const accounts = useIpc<AccountListItem[]>(() => window.api.listAccountsWithData(), []);
   const backups = useIpc<BackupInfo[]>(() => window.api.listBackups(), []);
   const [busy, setBusy] = useState<string | null>(null);

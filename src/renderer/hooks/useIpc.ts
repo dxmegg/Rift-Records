@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 
-export function useIpc<T>(fetcher: () => Promise<T>, deps: any[] = []) {
+// `followGames` false: a heavy fetch that must not rerun on every new game
+export function useIpc<T>(fetcher: () => Promise<T>, deps: any[] = [], followGames = true) {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -48,8 +49,8 @@ export function useIpc<T>(fetcher: () => Promise<T>, deps: any[] = []) {
   // Every view fed by the database follows new games without a reload
   useEffect(() => {
     void load(false);
-    return window.api.onGamesUpdated(() => void load(true));
-  }, [load]);
+    return followGames ? window.api.onGamesUpdated(() => void load(true)) : undefined;
+  }, [load, followGames]);
 
   return { data, loading, error, refetch };
 }
