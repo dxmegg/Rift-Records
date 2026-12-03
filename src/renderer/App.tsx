@@ -32,8 +32,10 @@ const DebugTesting = lazy(() => import("./pages/DebugTesting"));
 const Wip = lazy(() => import("./pages/Wip"));
 const WipRandom = lazy(() => import("./pages/WipRandom"));
 const WipPostGame = lazy(() => import("./pages/WipPostGame"));
-const WipDataDownload = lazy(() => import("./pages/WipDataDownload"));
-const WipScanner = lazy(() => import("./pages/WipScanner"));
+const DatabaseManagerHome = lazy(() => import("./pages/database-manager/DatabaseManagerHome"));
+const Downloader = lazy(() => import("./pages/database-manager/Downloader"));
+const Scanner = lazy(() => import("./pages/database-manager/Scanner"));
+const JobsPage = lazy(() => import("./pages/database-manager/JobsPage"));
 const WipSettings = lazy(() => import("./pages/WipSettings"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew"));
 
@@ -126,20 +128,45 @@ export default function App() {
             }
           />
           <Route
-            path="/wip/data-download"
+            path="/wip/database-manager"
             element={
               <DevOnly>
-                <WipDataDownload />
+                <DatabaseManagerHome />
               </DevOnly>
             }
           />
           <Route
-            path="/wip/scanner"
+            path="/wip/database-manager/downloader"
             element={
               <DevOnly>
-                <WipScanner />
+                <Downloader />
               </DevOnly>
             }
+          />
+          <Route
+            path="/wip/database-manager/scanner"
+            element={
+              <DevOnly>
+                <Scanner />
+              </DevOnly>
+            }
+          />
+          <Route
+            path="/wip/database-manager/jobs"
+            element={
+              <DevOnly>
+                <JobsPage />
+              </DevOnly>
+            }
+          />
+          {/* Old addresses of the two tools, from before the Database Manager */}
+          <Route
+            path="/wip/data-download"
+            element={<Navigate to="/wip/database-manager/downloader" replace />}
+          />
+          <Route
+            path="/wip/scanner"
+            element={<Navigate to="/wip/database-manager/scanner" replace />}
           />
           <Route
             path="/wip/settings"

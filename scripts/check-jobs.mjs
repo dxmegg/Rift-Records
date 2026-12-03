@@ -19,6 +19,7 @@ const job = {
   startedAt: 0,
   endedAt: null,
   waitUntil: null,
+  finishAt: null,
   error: null,
 };
 
@@ -36,6 +37,13 @@ assert.equal(
   null,
 );
 assert.equal(jobStats({ ...job, done: 0, total: 100 }, 60_000).etaMs, null);
+// A job that knows when it ends (a run paced by the Riot limits) is not guessed from its speed
+assert.equal(jobStats({ ...job, done: 10, total: 100, finishAt: 90_000 }, 60_000).etaMs, 30_000);
+assert.equal(jobStats({ ...job, done: 10, total: 100, finishAt: 50_000 }, 60_000).etaMs, 0);
+assert.equal(
+  jobStats({ ...job, state: "cancelled", endedAt: 1, finishAt: 90_000 }, 60_000).etaMs,
+  null,
+);
 
 const logs = [
   { jobId: "a", at: 1, level: "info", text: "Started abc" },
@@ -261,12 +269,14 @@ const untilStopped = (ctx) =>
       ctx.progress({ phaseDone: 5, phaseTotal: 10, done: 5, total: 20 });
       ctx.counter("saved", "Saved", 3);
       ctx.counter("saved", "Saved", 4);
+      ctx.setPhases(["A", "B", "C"].map((label) => ({ id: label, label })));
       ctx.phase(1, "Writing");
       await untilStopped(ctx);
     }),
   );
   await settle();
   const job = jobOf(engine, started.id);
+  assert.equal(job.phases.length, 3);
   assert.equal(job.phaseIndex, 1);
   assert.equal(job.step, "Writing");
   assert.equal(job.phaseDone, 0);

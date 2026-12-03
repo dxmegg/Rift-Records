@@ -2,11 +2,20 @@
 import assert from "node:assert/strict";
 import {
   SOURCE_MODES,
-  downloadStats,
+  downloadSpeed,
+  jobProgress,
+  riotGamesPerMinute,
+  riotRequestsPerGame,
   isRiotSource,
   pushCapped,
 } from "../src/shared/data-download.ts";
-import { RIOT_LIMITS, nextSlot, scaleLimits, windowUsage } from "../src/shared/rate-limit.ts";
+import {
+  RIOT_LIMITS,
+  finishAt,
+  nextSlot,
+  scaleLimits,
+  windowUsage,
+} from "../src/shared/rate-limit.ts";
 
 // 80% of the personal key: 16 per second, 80 per two minutes
 const paced = scaleLimits(RIOT_LIMITS, 0.8);
@@ -56,16 +65,30 @@ const progress = {
   endedAt: null,
   waitUntil: null,
   cancelled: false,
-  error: null,
+  skippedAtOnce: 0,
   riot: null,
 };
-const stats = downloadStats(progress, 120_000);
-assert.equal(stats.percent, 40);
-assert.equal(stats.perMinute, 15); // 30 saved in 2 minutes
-assert.equal(stats.etaMs, 180_000); // 40 handled in 120 s, 60 to go
-assert.ok(Math.abs(stats.mbPerSecond - 10 / 120) < 1e-9);
-assert.equal(downloadStats({ ...progress, endedAt: 60_000 }, 999_999).elapsedMs, 60_000);
-assert.equal(downloadStats({ ...progress, endedAt: 60_000 }, 999_999).etaMs, null);
-assert.equal(downloadStats({ ...progress, total: 0 }, 1).percent, null);
+assert.ok(Math.abs(downloadSpeed(progress, 120_000) - 10 / 120) < 1e-9);
+assert.equal(downloadSpeed({ ...progress, endedAt: 0 }, 99), 0);
+
+// The Match-V5 run of 2026-12-03: 1077 Mayhem games set aside at once stay out of the bar
+assert.deepEqual(
+  jobProgress({ done: 58, skipped: 1077, failed: 0, total: 1584, skippedAtOnce: 1077 }),
+  { done: 58, total: 507 },
+);
+assert.deepEqual(jobProgress(progress), { done: 40, total: 100 });
+
+// 80 requests per 2 minutes is 40 a minute; Fill gaps asks for the timeline too
+assert.equal(riotGamesPerMinute(paced, "refresh"), 40);
+assert.equal(riotGamesPerMinute(paced, "missing"), 20);
+assert.equal(riotRequestsPerGame("new"), 1);
+
+// Time left follows the limits: with the 2-minute window full, 80 more requests need
+// another window, whatever the speed so far
+const full = Array.from({ length: 80 }, (_, i) => i * 50);
+assert.equal(finishAt([], 0, 1, paced), 0);
+assert.equal(finishAt(full, 4_000, 1, paced), 120_100);
+assert.ok(finishAt(full, 4_000, 80, paced) >= 120_100 + 79 * 50);
+assert.ok(finishAt(full, 4_000, 81, paced) >= 240_000);
 
 console.log("data download checks passed");

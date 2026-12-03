@@ -2197,6 +2197,12 @@ export interface Diagnostics {
   freeBytes: number;
 }
 
+// The database's own facts, read without asking anything over the network
+export type DatabaseFacts = Pick<
+  Diagnostics,
+  "schemaVersion" | "games" | "newestGame" | "lastGameAdded" | "dbBytes" | "freeBytes"
+>;
+
 // One scanner check: how many games should have the data and which of them lack it
 export interface MissingDataCheck {
   id: string;
@@ -2591,9 +2597,9 @@ export interface ElectronAPI {
   startDataDownload: (
     options: DataDownloadOptions,
   ) => Promise<
-    { started: true } | { started: false; reason: "already-running" | "unsupported" | "cancelled" }
+    | { started: true }
+    | { started: false; reason: "already-running" | "unsupported" | "cancelled"; by?: string }
   >;
-  stopDataDownload: () => Promise<void>;
   getDataDownloadState: () => Promise<DataDownloadState>;
   onDataDownloadUpdate: (callback: (update: DataDownloadState) => void) => () => void;
   getJobsState: () => Promise<JobsState>;
@@ -2667,6 +2673,7 @@ export interface ElectronAPI {
   openBackupFolder: () => Promise<void>;
   getVersion: () => Promise<string>;
   getDiagnostics: (probe: boolean) => Promise<Diagnostics>;
+  getDatabaseFacts: () => Promise<DatabaseFacts>;
   openProgramFolder: () => Promise<void>;
   openLogsFolder: () => Promise<void>;
   // Asks where to save; false when the dialog was cancelled

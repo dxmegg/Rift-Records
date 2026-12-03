@@ -10,7 +10,7 @@ import { getLastRelease } from "./updater";
 import { getBackupDir, getDbDir } from "./paths";
 import { PROXY_BASE_URL } from "../shared/proxy";
 import { isRiotNotFound } from "../shared/diagnostics-rules";
-import type { Diagnostics } from "../shared/api";
+import type { DatabaseFacts, Diagnostics } from "../shared/api";
 
 // Asks for a made-up account: an answer from Riot, found or not, means the way is open
 async function checkRiotProxy(): Promise<string> {
@@ -52,7 +52,7 @@ function fileBytes(file: string): number {
 }
 
 // Not getDbStats(): that counts every table on the main thread and froze the window
-function databaseFacts() {
+export function databaseFacts(): DatabaseFacts {
   const database = db.getDatabase();
   const pragma = (name: string) => database.pragma(name, { simple: true }) as number;
   const row = database

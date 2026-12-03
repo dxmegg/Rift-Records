@@ -1,17 +1,18 @@
 import type { BrowserWindow } from "electron";
 import * as db from "./db";
 import * as riot from "./riot-api";
-import { write } from "./logger";
 import { frameCount, parseTimeline } from "./timeline";
 import { planBatches, retryAfterMs } from "../shared/bulk-download";
 import {
-  MAX_LOGS,
   MAX_ROWS,
+  MODE_LABELS,
+  RIOT_SHARE,
   SOURCE_LABELS,
   SOURCE_MODES,
   isRiotSource,
+  jobProgress,
   pushCapped,
-  type DataDownloadLog,
+  riotRequestsPerGame,
   type DataDownloadOptions,
   type DataDownloadProgress,
   type DataDownloadRow,
@@ -21,11 +22,12 @@ import {
   type LogLevel,
   type RowResult,
 } from "../shared/data-download";
+import { jobs } from "./jobs";
+import type { JobContext, StartResult } from "./jobs/engine";
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM } from "../shared/queues";
 import { notifyGamesUpdated } from "./lcu/backfill";
 import {
   fetchSgpBatch,
-  isBulkDownloadRunning,
   sleepUnlessAborted,
   storeSgpBatch,
   type SgpSession,
@@ -40,12 +42,11 @@ import {
   SgpHttpError,
 } from "./lcu/historyService";
 
-// The Dev tab's download hub: one source at a time over the saved accounts, with every game's
-// outcome and a log kept in memory and the log also written to downloads.log.
+// The Dev tab's download hub: one source at a time over the saved accounts, run as a job of the
+// engine (bar, phases, pause, log in downloads.log), with every game's outcome kept in memory.
 
 // SGP and the LCU publish no limits: one request at a time with a pause
 const LOCAL_GAP_MS = 500;
-const RIOT_SHARE = 0.8;
 const LIMIT_SOURCE =
   "App setting (src/shared/rate-limit.ts: 20 per 1 s, 100 per 2 min), paced at 80%. " +
   "The proxy does not pass X-App-Rate-Limit on (checked 2026-12-03).";
@@ -60,23 +61,14 @@ const MATCH_V5_MAX_IDS = 10_000;
 const NOT_ON_MATCH_V5 = new Set([...MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM]);
 
 let running = false;
-let abort = new AbortController();
+// The engine's job of the current or last run; the engine stops it (jobs:stop)
+let jobCtx: JobContext | null = null;
 let progress: DataDownloadProgress | null = null;
 let win: BrowserWindow | null = null;
 const rows: DataDownloadRow[] = [];
-const logs: DataDownloadLog[] = [];
 let newRows: DataDownloadRow[] = [];
-let newLogs: DataDownloadLog[] = [];
 let emitTimer: ReturnType<typeof setTimeout> | null = null;
 let riotBytesAtStart = 0;
-
-export function isDataDownloadRunning(): boolean {
-  return running;
-}
-
-export function stopDataDownload(): void {
-  if (running) abort.abort();
-}
 
 function snapshot(current: DataDownloadProgress): DataDownloadProgress {
   if (!isRiotSource(current.source)) return { ...current };
@@ -89,15 +81,31 @@ function snapshot(current: DataDownloadProgress): DataDownloadProgress {
 }
 
 export function getDataDownloadState(): DataDownloadState {
-  return { progress: progress && snapshot(progress), rows: [...rows], logs: [...logs] };
+  return { progress: progress && snapshot(progress), rows: [...rows] };
+}
+
+// The runners keep counting in `current`; this hands the counts on to the engine's job
+function relay(current: DataDownloadProgress, ctx: JobContext): void {
+  const phaseIndex = Math.max(0, current.accountIndex - 1);
+  if (current.accountIndex > 0) ctx.phase(phaseIndex, current.step);
+  else ctx.step(current.step);
+  const { done, total } = jobProgress(current);
+  // Under the Riot limits the run mostly waits for a slot, so the time left follows the limits
+  const requests = (total - done) * riotRequestsPerGame(current.mode);
+  const paced = running && isRiotSource(current.source) && requests > 0;
+  ctx.progress({ done, total, finishAt: paced ? riot.riotFinishAt(requests) : null });
+  ctx.counter("saved", "Saved", current.done);
+  ctx.counter("skipped", "Skipped", current.skipped);
+  ctx.counter("failed", "Failed", current.failed);
+  ctx.waitUntil(current.waitUntil);
 }
 
 function flush(): void {
   emitTimer = null;
   if (!progress) return;
-  const update: DataDownloadState = { progress: snapshot(progress), rows: newRows, logs: newLogs };
+  if (jobCtx) relay(progress, jobCtx);
+  const update: DataDownloadState = { progress: snapshot(progress), rows: newRows };
   newRows = [];
-  newLogs = [];
   if (win && !win.isDestroyed()) win.webContents.send("data-download:update", update);
 }
 
@@ -105,15 +113,9 @@ function emitSoon(): void {
   emitTimer ??= setTimeout(flush, 150);
 }
 
-const FILE_LEVEL = { info: "INFO", warn: "WARN", error: "ERROR" } as const;
-
+// Into the engine's log and downloads.log, where logLine strips tokens and player ids
 function log(level: LogLevel, text: string): void {
-  const entry = { at: Date.now(), level, text };
-  pushCapped(logs, [entry], MAX_LOGS);
-  newLogs.push(entry);
-  // logLine redacts tokens and player ids on the way to the file
-  write(FILE_LEVEL[level], `[download] ${text}`, "downloads");
-  emitSoon();
+  jobCtx?.log(level, text);
 }
 
 type Account = {
@@ -126,6 +128,7 @@ type Account = {
 
 type Run = {
   current: DataDownloadProgress;
+  ctx: JobContext;
   signal: AbortSignal;
   mode: DataMode;
   account: Account;
@@ -213,7 +216,7 @@ async function runGames(
   let streak = 0;
   let saved = 0;
   for (const [index, game] of games.entries()) {
-    if (signal.aborted) return;
+    await run.ctx.checkpoint();
     current.step = `${accountStep(run)} · game ${index + 1} of ${games.length} (${game.gameId})`;
     emitSoon();
     for (let attempt = 0; ; attempt++) {
@@ -238,6 +241,8 @@ async function runGames(
           log("warn", `429 from the match history service, waiting ${wait / 1000}s`);
           await sleepUnlessAborted(wait, signal);
           current.waitUntil = null;
+          // A stop during the wait must not ask for the game once more
+          if (signal.aborted) return;
           continue;
         }
         if (notFound(err)) {
@@ -325,6 +330,7 @@ async function runSgpBulk(run: Run): Promise<void> {
   const unlisted = targets.filter((g) => !wanted.has(g.gameId));
   current.total += targets.length;
   current.skipped += unlisted.length;
+  current.skippedAtOnce += unlisted.length;
   if (unlisted.length > 0) {
     log(
       "info",
@@ -346,7 +352,7 @@ async function runSgpBulk(run: Run): Promise<void> {
   current.phase = "downloading";
   let saved = 0;
   for (const batch of planBatches(ids, wanted)) {
-    if (signal.aborted) return;
+    await run.ctx.checkpoint();
     const from = batch.startIndex + 1;
     const to = batch.startIndex + batch.count;
     current.step = `${accountStep(run)} · games ${from}–${to} of ${ids.length}`;
@@ -462,6 +468,8 @@ async function runMatchV5(run: Run, deep: boolean): Promise<void> {
     platform,
     account.gameName,
     account.tagLine,
+    undefined,
+    signal,
   );
   const normalize = (payload: unknown, gameId: number) =>
     riot.normalizeMatchPayload(payload, gameId, puuid, account.puuid);
@@ -472,16 +480,19 @@ async function runMatchV5(run: Run, deep: boolean): Promise<void> {
     if (games.length < all.length) {
       current.total += all.length - games.length;
       current.skipped += all.length - games.length;
+      current.skippedAtOnce += all.length - games.length;
       log("info", `${account.name}: ${all.length - games.length} Mayhem games skipped`);
     }
     await runGames(run, games, 0, async ({ gameId }) => {
-      const payload = await riot.fetchMatchV5(gameId, platform);
+      const payload = await riot.fetchMatchV5(gameId, platform, signal);
       db.refreshParticipantTelemetry(normalize(payload, gameId));
       if (run.mode === "refresh") return { added: "summary" };
-      const timeline = await riot.fetchMatchTimeline(gameId, platform).catch((err: unknown) => {
-        if (notFound(err)) return null;
-        throw err;
-      });
+      const timeline = await riot
+        .fetchMatchTimeline(gameId, platform, signal)
+        .catch((err: unknown) => {
+          if (notFound(err)) return null;
+          throw err;
+        });
       if (timeline === null) return { added: "summary (no timeline on Match-V5)" };
       const parsed = parseTimeline(timeline);
       if (parsed.frames.length === 0) return { added: "summary (empty timeline)" };
@@ -495,10 +506,10 @@ async function runMatchV5(run: Run, deep: boolean): Promise<void> {
   const ignored = db.getIgnoredGameIds();
   const ids: number[] = [];
   for (let start = 0; start < MATCH_V5_MAX_IDS; start += MATCH_V5_PAGE) {
-    if (signal.aborted) return;
+    await run.ctx.checkpoint();
     current.step = `${accountStep(run)} · listing Match-V5 ids (${ids.length} so far)`;
     emitSoon();
-    const page = await riot.fetchMatchIdsPage(puuid, platform, start, MATCH_V5_PAGE);
+    const page = await riot.fetchMatchIdsPage(puuid, platform, start, MATCH_V5_PAGE, signal);
     ids.push(...page);
     if (page.length < MATCH_V5_PAGE) break;
     // The quick run stops at the first page holding nothing new
@@ -525,7 +536,7 @@ async function runMatchV5(run: Run, deep: boolean): Promise<void> {
     pending.map((gameId) => ({ gameId, queueId: null })),
     0,
     async ({ gameId }) => {
-      const normalized = normalize(await riot.fetchMatchV5(gameId, platform), gameId);
+      const normalized = normalize(await riot.fetchMatchV5(gameId, platform, signal), gameId);
       return db.insertGameFull(normalized, account.puuid, "riot-sync")
         ? { added: "new game", queueId: normalized.queueId }
         : { skipped: "Already stored" };
@@ -542,23 +553,34 @@ const RUNNERS: Record<DataSource, (run: Run) => Promise<void>> = {
   "match-v5-ids": (run) => runMatchV5(run, true),
 };
 
-export type StartRefusal = "already-running" | "unsupported";
-
-// Checks what the window sent; the run itself goes on in the background
-export function checkDataDownload(options: DataDownloadOptions): StartRefusal | null {
-  if (running || isBulkDownloadRunning()) return "already-running";
+// Checks what the window sent, before the backup question; the run goes on in the background
+export function checkDataDownload(options: DataDownloadOptions): "unsupported" | null {
   return SOURCE_MODES[options.source]?.includes(options.mode) ? null : "unsupported";
 }
 
-export async function startDataDownload(
+// The engine checks again, since something may have started while the backup question was open
+export function startDataDownload(
   options: DataDownloadOptions,
   window: BrowserWindow | null,
-): Promise<void> {
+): StartResult {
+  const label = `${SOURCE_LABELS[options.source]} · ${MODE_LABELS[options.mode]}`;
+  const started = jobs.start({
+    kind: "download",
+    title: label,
+    phases: [],
+    writes: true,
+    logFile: "downloads",
+    run: (ctx) => runDownload(options, ctx),
+  });
+  if (started.started) win = window;
+  return started;
+}
+
+async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promise<void> {
   running = true;
-  abort = new AbortController();
-  win = window;
+  jobCtx = ctx;
   sgpSession = null;
-  const { signal } = abort;
+  const { signal } = ctx;
   const current: DataDownloadProgress = {
     phase: "preparing",
     source: options.source,
@@ -571,12 +593,12 @@ export async function startDataDownload(
     skipped: 0,
     failed: 0,
     total: 0,
+    skippedAtOnce: 0,
     bytes: 0,
     startedAt: Date.now(),
     endedAt: null,
     waitUntil: null,
     cancelled: false,
-    error: null,
     riot: null,
   };
   progress = current;
@@ -592,22 +614,20 @@ export async function startDataDownload(
     const accounts = await resolveAccounts(options);
     if (accounts.length === 0) throw new Error("No saved account to download for");
     current.accountCount = accounts.length;
+    ctx.setPhases(
+      accounts.map((account, index) => ({ id: `account-${index}`, label: account.name })),
+    );
     for (const [index, account] of accounts.entries()) {
-      if (signal.aborted) break;
+      await ctx.checkpoint();
       current.accountIndex = index + 1;
       current.account = account.name;
-      await RUNNERS[options.source]({ current, signal, mode: options.mode, account });
+      await RUNNERS[options.source]({ current, ctx, signal, mode: options.mode, account });
     }
     current.phase = "done";
   } catch (err) {
-    if (signal.aborted) {
-      // The stop aborted a request in flight; that is the user's own stop, not a failure
-      current.phase = "done";
-    } else {
-      current.phase = "error";
-      current.error = err instanceof Error ? err.message : String(err);
-      log("error", current.error);
-    }
+    // After a stop the engine ends the job as stopped; otherwise it logs the error once
+    if (!signal.aborted) current.phase = "error";
+    throw err;
   } finally {
     clearInterval(heartbeat);
     current.bytes = snapshot(current).bytes;

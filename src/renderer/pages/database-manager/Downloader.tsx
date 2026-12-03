@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  MAX_LOGS,
   MAX_ROWS,
+  MODE_LABELS,
+  RIOT_SHARE,
   SOURCE_LABELS,
   SOURCE_MODES,
-  downloadStats,
+  downloadSpeed,
   isRiotSource,
   pushCapped,
+  riotGamesPerMinute,
   type AccountScope,
-  type DataDownloadLog,
   type DataDownloadProgress,
   type DataDownloadRow,
   type DataDownloadState,
@@ -16,17 +17,23 @@ import {
   type DataSource,
   type RiotPacing,
   type RowResult,
-} from "../../shared/data-download";
-import { EmptyState } from "../components/EmptyState";
-import { FilterChip } from "../components/FilterChip";
-import { Panel } from "../components/Panel";
-import { queueLabel } from "../components/QueueSelect";
-import { TransferProgress } from "../components/TransferProgress";
-import { Counter } from "../components/jobs/JobPanel";
-import { AccountPicker } from "../components/settings/BulkDownload";
-import { Button, formatDuration } from "../components/settings/parts";
+} from "../../../shared/data-download";
+import { RIOT_LIMITS, scaleLimits } from "../../../shared/rate-limit";
+import { EmptyState } from "../../components/EmptyState";
+import { FilterChip } from "../../components/FilterChip";
+import { Panel } from "../../components/Panel";
+import { queueLabel } from "../../components/QueueSelect";
+import { TransferProgress } from "../../components/TransferProgress";
+import { Counter, JobPanel } from "../../components/jobs/JobPanel";
+import { JobLogView } from "../../components/jobs/JobLogView";
+import { useJobs } from "../../hooks/useJobs";
+import { isActive } from "../../../shared/jobs";
+import { AccountPicker } from "../../components/settings/BulkDownload";
+import { ManagerHeader } from "./Header";
+import { Button, formatDuration } from "../../components/settings/parts";
 
-// Dev hub: every way the app can download match data, one at a time, with what each run did
+// Database Manager: every way the app can download match data, one at a time, run as a job of
+// the engine, with what each run did
 
 const SOURCES: Array<{ id: DataSource; text: string }> = [
   {
@@ -55,11 +62,10 @@ const SOURCES: Array<{ id: DataSource; text: string }> = [
   },
 ];
 
-const MODES: Array<{ id: DataMode; label: string }> = [
-  { id: "missing", label: "Fill gaps" },
-  { id: "refresh", label: "Refresh stored" },
-  { id: "new", label: "New games" },
-];
+const MODES = (["missing", "refresh", "new"] as const).map((id) => ({
+  id,
+  label: MODE_LABELS[id],
+}));
 
 const SCOPES: Array<{ id: AccountScope; label: string }> = [
   { id: "current", label: "This account" },
@@ -84,53 +90,42 @@ const RESULT_CLASS: Record<RowResult, string> = {
   failed: "text-lol-loss",
 };
 
-const LOG_CLASS = { info: "text-lol-text", warn: "text-lol-gold", error: "text-lol-loss" };
-
 const clock = (at: number) => new Date(at).toLocaleTimeString();
 
-function ProgressPanel({ progress, now }: { progress: DataDownloadProgress; now: number }) {
-  const stats = downloadStats(progress, now);
-  const active = progress.endedAt === null;
-  const waitSeconds =
-    progress.waitUntil === null ? null : Math.max(0, Math.ceil((progress.waitUntil - now) / 1000));
-  const label = active
-    ? `${SOURCE_LABELS[progress.source]} · ${MODES.find((m) => m.id === progress.mode)?.label}`
-    : progress.cancelled
-      ? "Stopped"
-      : progress.phase === "error"
-        ? "Failed"
-        : "Finished";
+const RIOT_PACE = scaleLimits(RIOT_LIMITS, RIOT_SHARE);
+
+// How long a Riot run takes: past its first moments it waits on the limits, not on the network
+function riotPaceText(mode: DataMode): string {
+  const perMinute = riotGamesPerMinute(RIOT_PACE, mode);
+  const take = (games: number) => formatDuration((games / perMinute) * 60_000);
   return (
-    <Panel className="space-y-4">
-      <TransferProgress
-        label={label}
-        percent={active ? (progress.phase === "preparing" ? null : stats.percent) : 100}
-        detail={waitSeconds !== null ? `Waiting ${waitSeconds}s for the rate limit` : progress.step}
-      />
-      {progress.error && <EmptyState text={progress.error} className="text-lol-loss" />}
+    `At the paced Riot limit: about ${Math.round(perMinute)} games a minute, so 100 games take ` +
+    `about ${take(100)} and 1000 games about ${take(1000)}.`
+  );
+}
+
+// What only a download has: its speed and, for the Riot API, the rate windows
+function DownloadExtras({ progress, now }: { progress: DataDownloadProgress; now: number }) {
+  const mbPerSecond = downloadSpeed(progress, now);
+  return (
+    <div className="space-y-4 border-t border-white/[0.06] pt-4">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
-        <Counter label="Saved" value={progress.done} />
-        <Counter label="Skipped" value={progress.skipped} />
-        <Counter label="Failed" value={progress.failed} />
-        <Counter label="Total" value={progress.total} />
-        <Counter label="Games / min" value={stats.perMinute.toFixed(1)} />
-        <Counter label="MB / s" value={stats.mbPerSecond.toFixed(2)} />
-        <Counter label="Elapsed" value={formatDuration(stats.elapsedMs)} />
-        <Counter label="Left" value={stats.etaMs === null ? "–" : formatDuration(stats.etaMs)} />
+        <Counter label="MB / s" value={mbPerSecond.toFixed(2)} />
       </div>
       <p className="text-[11.5px] text-lol-text">
         MB/s counts the bulk requests and the Riot API; single-game SGP and League client requests
         are not measured. Total grows as each account is listed.
       </p>
-    </Panel>
+      {progress.riot && <RiotLimits pacing={progress.riot} now={now} />}
+    </div>
   );
 }
 
-function RiotLimitsPanel({ pacing, now }: { pacing: RiotPacing; now: number }) {
+function RiotLimits({ pacing, now }: { pacing: RiotPacing; now: number }) {
   const pause =
     pacing.pausedUntil === null ? 0 : Math.max(0, Math.ceil((pacing.pausedUntil - now) / 1000));
   return (
-    <Panel className="space-y-3">
+    <div className="space-y-3">
       <h2 className="font-display text-[16px] font-bold text-lol-text-bright">Riot API limits</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         {pacing.windows.map((window) => (
@@ -146,7 +141,7 @@ function RiotLimitsPanel({ pacing, now }: { pacing: RiotPacing; now: number }) {
         <p className="text-[12.5px] text-lol-gold">Riot answered 429: paused for {pause}s more.</p>
       )}
       <p className="text-[11.5px] text-lol-text">{pacing.limitSource}</p>
-    </Panel>
+    </div>
   );
 }
 
@@ -238,77 +233,31 @@ function queueTitle(queueId: number | null): string {
   return queueId === null ? "–" : queueLabel(queueId);
 }
 
-function LogsPanel({ logs }: { logs: DataDownloadLog[] }) {
-  const [copied, setCopied] = useState<string | null>(null);
-  const copy = async () => {
-    const text = logs
-      .map((line) => `${new Date(line.at).toISOString()} ${line.level.toUpperCase()} ${line.text}`)
-      .join("\n");
-    try {
-      await window.api.copyText(text);
-      setCopied("Copied.");
-    } catch (err: unknown) {
-      setCopied(`Could not copy: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  };
-  return (
-    <Panel className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-[16px] font-bold text-lol-text-bright">Log</h2>
-        <div className="flex items-center gap-2">
-          {copied && <span className="text-[12px] text-lol-text">{copied}</span>}
-          <Button variant="subtle" disabled={logs.length === 0} onClick={() => void copy()}>
-            Copy
-          </Button>
-          <Button variant="subtle" onClick={() => void window.api.openLogsFolder()}>
-            Open logs folder
-          </Button>
-        </div>
-      </div>
-      {logs.length === 0 ? (
-        <EmptyState text="Nothing logged yet in this session." />
-      ) : (
-        <div className="max-h-[300px] overflow-auto font-mono text-[12px]">
-          {[...logs].reverse().map((line, index) => (
-            <div key={`${line.at}-${index}`} className="flex gap-3 py-0.5">
-              <span className="shrink-0 text-lol-text">{clock(line.at)}</span>
-              <span className={`w-12 shrink-0 uppercase ${LOG_CLASS[line.level]}`}>
-                {line.level}
-              </span>
-              <span className="min-w-0 break-words text-lol-text-bright">{line.text}</span>
-            </div>
-          ))}
-        </div>
-      )}
-      <p className="text-[11.5px] text-lol-text">
-        Also written to downloads.log in the logs folder, without tokens or player ids.
-      </p>
-    </Panel>
-  );
-}
-
-export default function WipDataDownload() {
+export default function Downloader() {
+  const { jobs, logs, ready, error: jobsError, now } = useJobs();
   const [state, setState] = useState<DataDownloadState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [source, setSource] = useState<DataSource>("sgp-bulk");
   const [mode, setMode] = useState<DataMode>("missing");
   const [scope, setScope] = useState<AccountScope>("current");
   const [message, setMessage] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const progress = state?.progress ?? null;
-  const active = progress !== null && progress.endedAt === null;
+  const downloads = useMemo(() => jobs.filter((job) => job.kind === "download"), [jobs]);
+  const job = downloads.at(-1) ?? null;
+  const active = job !== null && isActive(job);
+  const downloadLogs = useMemo(() => {
+    const ids = new Set(downloads.map((entry) => entry.id));
+    return logs.filter((line) => ids.has(line.jobId));
+  }, [downloads, logs]);
 
   useEffect(() => {
     let mounted = true;
-    // Updates carry only what is new, so they are buffered until the full state is in
+    // Updates carry only the new rows, so they are buffered until the full state is in
     let pending: DataDownloadState[] = [];
     let loaded = false;
     const apply = (base: DataDownloadState, update: DataDownloadState): DataDownloadState => {
       const rows = [...base.rows];
-      const logs = [...base.logs];
       pushCapped(rows, update.rows, MAX_ROWS);
-      pushCapped(logs, update.logs, MAX_LOGS);
-      return { progress: update.progress, rows, logs };
+      return { progress: update.progress, rows };
     };
     const off = window.api.onDataDownloadUpdate((update) => {
       if (!mounted) return;
@@ -334,12 +283,6 @@ export default function WipDataDownload() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!active) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1_000);
-    return () => window.clearInterval(timer);
-  }, [active]);
-
   const modes = SOURCE_MODES[source];
   const pickSource = (next: DataSource) => {
     setSource(next);
@@ -352,7 +295,7 @@ export default function WipDataDownload() {
       try {
         const result = await window.api.startDataDownload({ source, mode, scope, puuids });
         if (!result.started && result.reason !== "cancelled") {
-          setMessage(START_ERRORS[result.reason]);
+          setMessage(result.by ? `${result.by} is running.` : START_ERRORS[result.reason]);
         }
       } catch (err: unknown) {
         setMessage(err instanceof Error ? err.message : String(err));
@@ -361,13 +304,12 @@ export default function WipDataDownload() {
     [source, mode, scope],
   );
 
-  const riotPacing = progress?.riot ?? null;
+  const progress = state?.progress ?? null;
+  const failed = loadError ?? jobsError;
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
-      <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
-        Experimental data downloading
-      </h1>
+      <ManagerHeader title="Data Downloader" />
       <Panel className="space-y-4">
         <div className="space-y-2">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-lol-text">
@@ -430,40 +372,40 @@ export default function WipDataDownload() {
           {scope === "picked" ? (
             <AccountPicker disabled={active} onConfirm={(puuids) => void start(puuids)} />
           ) : (
-            <Button disabled={active || state === null} onClick={() => void start()}>
+            <Button disabled={active || state === null || !ready} onClick={() => void start()}>
               Start
-            </Button>
-          )}
-          {active && (
-            <Button variant="destructive" onClick={() => void window.api.stopDataDownload()}>
-              Stop
             </Button>
           )}
           {message && <span className="text-[12.5px] text-lol-loss">{message}</span>}
         </div>
+        {isRiotSource(source) && (
+          <p className="text-[12.5px] text-lol-text-bright">{riotPaceText(mode)}</p>
+        )}
         <p className="text-[11.5px] text-lol-text">
           Only accounts signed in to this app. Starting offers a backup first. A game a source
           answers 404 for is set aside (ignored matches) and left out of later gap fills. The match
           history service and the League client get one request at a time, half a second apart.
+          Pause holds the run before the next game or batch.
         </p>
       </Panel>
 
-      {loadError ? (
-        <EmptyState variant="roomy" text={`Could not load the download state: ${loadError}`} />
-      ) : state === null ? (
+      {failed ? (
+        <EmptyState variant="roomy" text={`Could not load the download state: ${failed}`} />
+      ) : state === null || !ready ? (
         <TransferProgress label="Loading" percent={null} />
       ) : (
         <>
-          {progress ? (
-            <ProgressPanel progress={progress} now={now} />
+          {job ? (
+            <JobPanel
+              job={job}
+              now={now}
+              extra={progress && <DownloadExtras progress={progress} now={now} />}
+            />
           ) : (
             <EmptyState variant="roomy" text="Nothing has run yet in this session." />
           )}
-          {riotPacing && isRiotSource(progress?.source ?? source) && (
-            <RiotLimitsPanel pacing={riotPacing} now={now} />
-          )}
           <RowsPanel rows={state.rows} />
-          <LogsPanel logs={state.logs} />
+          <JobLogView logs={downloadLogs} />
         </>
       )}
     </div>

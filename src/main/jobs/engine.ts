@@ -6,6 +6,8 @@ import type { LogFile } from "../../shared/log-format";
 
 export type JobContext = {
   signal: AbortSignal;
+  // For a job that learns its phases only once it runs, such as the accounts to go through
+  setPhases(phases: JobPhase[]): void;
   // Moves to another phase; its own progress starts over
   phase(index: number, step?: string): void;
   step(text: string): void;
@@ -14,6 +16,7 @@ export type JobContext = {
     total?: number | null;
     phaseDone?: number;
     phaseTotal?: number | null;
+    finishAt?: number | null;
   }): void;
   counter(id: string, label: string, value: number): void;
   waitUntil(at: number | null): void;
@@ -141,6 +144,7 @@ export function createJobEngine(deps: EngineDeps) {
       startedAt: deps.now(),
       endedAt: null,
       waitUntil: null,
+      finishAt: null,
       error: null,
     };
     const job: Running = { snap, spec, abort: new AbortController(), waiting: [] };
@@ -156,6 +160,10 @@ export function createJobEngine(deps: EngineDeps) {
 
     const ctx: JobContext = {
       signal,
+      setPhases(phases) {
+        snap.phases = phases;
+        emitSoon();
+      },
       phase(index, step) {
         snap.phaseIndex = index;
         if (step !== undefined) snap.step = step;
@@ -172,6 +180,7 @@ export function createJobEngine(deps: EngineDeps) {
         if (p.total !== undefined) snap.total = p.total;
         if (p.phaseDone !== undefined) snap.phaseDone = p.phaseDone;
         if (p.phaseTotal !== undefined) snap.phaseTotal = p.phaseTotal;
+        if (p.finishAt !== undefined) snap.finishAt = p.finishAt;
         emitSoon();
       },
       counter(id, label, value) {

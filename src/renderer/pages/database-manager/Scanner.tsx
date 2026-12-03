@@ -1,16 +1,16 @@
 import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import type { AccountListItem, MissingDataCheck, MissingDataScan } from "../../shared/api";
-import { EmptyState } from "../components/EmptyState";
-import { FilterChip } from "../components/FilterChip";
-import { Panel } from "../components/Panel";
-import { queueLabel } from "../components/QueueSelect";
-import { TransferProgress } from "../components/TransferProgress";
-import { Button } from "../components/settings/parts";
-import { getAccountsWithData } from "../hooks/useChampions";
-import { useActiveAccount } from "../hooks/useActiveAccount";
-import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
-import { formatTimeAgo } from "../lib/format";
+import type { AccountListItem, MissingDataCheck, MissingDataScan } from "../../../shared/api";
+import { EmptyState } from "../../components/EmptyState";
+import { FilterChip } from "../../components/FilterChip";
+import { Panel } from "../../components/Panel";
+import { queueLabel } from "../../components/QueueSelect";
+import { TransferProgress } from "../../components/TransferProgress";
+import { Button } from "../../components/settings/parts";
+import { getAccountsWithData } from "../../hooks/useChampions";
+import { useActiveAccount } from "../../hooks/useActiveAccount";
+import { ALL_ACCOUNTS_SENTINEL } from "../../lib/accountsEvent";
+import { formatTimeAgo } from "../../lib/format";
 
 // Dev tab: which stored games lack data the app shows. Read-only, nothing is fixed from here.
 

@@ -2,6 +2,7 @@ import * as db from "./db";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+import { setTimeout as waitFor } from "timers/promises";
 import { getCurrentSummoner } from "./lcu";
 import { getDataDir } from "./paths";
 import type {
@@ -15,6 +16,7 @@ import { isRiotNotFound } from "../shared/diagnostics-rules";
 import { markFailure, markSuccess } from "./last-success";
 import { logNetwork } from "./logger";
 import {
+  finishAt,
   nextSlot,
   RIOT_LIMITS,
   scaleLimits,
@@ -245,7 +247,14 @@ export function getRiotPacing() {
   };
 }
 
-async function acquireRequestSlot(): Promise<void> {
+// When `count` more requests at the current pacing could all have started, 429 pause included
+export function riotFinishAt(count: number): number {
+  const now = Math.max(Date.now(), rateLimitPausedUntil);
+  return finishAt(requestStarts, now, count, pacedLimits ?? RIOT_LIMITS);
+}
+
+// A stop given in `signal` ends the wait for a slot, which can be the rest of a two-minute window
+async function acquireRequestSlot(signal?: AbortSignal): Promise<void> {
   const now = Date.now();
   const startAt = nextSlot(
     requestStarts,
@@ -254,13 +263,22 @@ async function acquireRequestSlot(): Promise<void> {
   );
   requestStarts.push(startAt);
   if (requestStarts.length > 100) requestStarts.shift();
-  if (startAt > now) await sleep(startAt - now);
+  if (startAt <= now) return;
+  try {
+    await waitFor(startAt - now, undefined, { signal });
+  } catch (err) {
+    // A stopped wait gives its slot back, or the app's next request would wait for it
+    const index = requestStarts.indexOf(startAt);
+    if (index !== -1) requestStarts.splice(index, 1);
+    throw err;
+  }
 }
 async function riotFetch<T>(
   url: string,
   platform: string,
   _key?: string,
   tag?: string,
+  stop?: AbortSignal,
 ): Promise<T> {
   const original = new URL(url);
   const originalQuery = original.search.slice(1);
@@ -271,12 +289,16 @@ async function riotFetch<T>(
   }`;
   const logPrefix = tag ? `[sync ${tag}] ` : "";
   for (let attempt = 0; ; attempt++) {
-    await acquireRequestSlot();
+    await acquireRequestSlot(stop);
     const startedAt = performance.now();
     const response = await fetch(proxyUrl, {
       headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(30_000),
+      signal: stop
+        ? AbortSignal.any([AbortSignal.timeout(30_000), stop])
+        : AbortSignal.timeout(30_000),
     }).catch((err: unknown) => {
+      // A stop is not the service being down
+      if (stop?.aborted) throw err;
       markFailure("riot", "Not reachable");
       logNetwork("riot", "unreachable", startedAt);
       throw err;
@@ -320,12 +342,14 @@ export async function accountByRiotId(
   gameName: string,
   tagLine: string,
   tag?: string,
+  stop?: AbortSignal,
 ): Promise<{ puuid: string; gameName: string; tagLine: string }> {
   return riotFetch(
     `https://${route}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`,
     platform,
     undefined,
     tag,
+    stop,
   );
 }
 
@@ -940,13 +964,18 @@ function findPentakillTime(timeline: any, participantId: number): number | null 
   return null;
 }
 
-export async function fetchMatchV5(gameId: number, platform: string): Promise<any> {
+export async function fetchMatchV5(
+  gameId: number,
+  platform: string,
+  stop?: AbortSignal,
+): Promise<any> {
   const route = regionalRoute(platform);
   return riotFetch<any>(
     `https://${route}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(toMatchV5Id(gameId, platform))}`,
     route,
     undefined,
     `match-${gameId}`,
+    stop,
   );
 }
 
@@ -956,16 +985,24 @@ export async function fetchMatchIdsPage(
   platform: string,
   start: number,
   count: number,
+  stop?: AbortSignal,
 ): Promise<number[]> {
   const route = regionalRoute(platform);
   const page = await riotFetch<string[]>(
     `https://${route}.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?start=${start}&count=${count}`,
     route,
+    undefined,
+    undefined,
+    stop,
   );
   return page.map(normalizeMatchId).filter((id): id is number => id !== null);
 }
 
-export async function fetchMatchTimeline(gameId: number, platform: string): Promise<any> {
+export async function fetchMatchTimeline(
+  gameId: number,
+  platform: string,
+  stop?: AbortSignal,
+): Promise<any> {
   const route = regionalRoute(platform);
   // Riot Match-V5 requires the matchId to carry the platform prefix
   // (EUN1_4011462332), while we store the bare numeric game_id in SQLite.
@@ -975,6 +1012,7 @@ export async function fetchMatchTimeline(gameId: number, platform: string): Prom
     route,
     undefined,
     `timeline-${gameId}`,
+    stop,
   );
   return payload;
 }

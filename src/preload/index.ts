@@ -312,7 +312,6 @@ const api: ElectronAPI = {
   },
   startDataDownload: (options: DataDownloadOptions) =>
     ipcRenderer.invoke("data-download:start", options),
-  stopDataDownload: () => ipcRenderer.invoke("data-download:stop"),
   getDataDownloadState: () => ipcRenderer.invoke("data-download:state"),
   onDataDownloadUpdate: (callback: (update: DataDownloadState) => void) => {
     const handler = (_event: unknown, update: DataDownloadState) => callback(update);
@@ -492,6 +491,7 @@ const api: ElectronAPI = {
   getStorageInfo: () => ipcRenderer.invoke("storage:info"),
   scanMissingData: (puuid: string | null) => ipcRenderer.invoke("db:scan-missing", puuid),
   getDiagnostics: (probe: boolean) => ipcRenderer.invoke("app:diagnostics", probe),
+  getDatabaseFacts: () => ipcRenderer.invoke("db:facts"),
   copyText: (text: string) => ipcRenderer.invoke("app:copy-text", text),
   saveReport: (text: string, data: unknown) => ipcRenderer.invoke("app:save-report", text, data),
   openLogsFolder: () => ipcRenderer.invoke("app:open-logs-folder"),

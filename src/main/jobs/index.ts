@@ -27,6 +27,11 @@ export function setOutsideWriter(check: () => string | null): void {
   outsideWriter = check;
 }
 
+// Who holds the database for writing now, inside the engine or outside it
+export function writeBlocker(): string | null {
+  return outsideWriter() ?? jobs.writer();
+}
+
 // The window that last asked for the jobs gets their updates
 export function attachJobsWindow(window: BrowserWindow | null): void {
   win = window;

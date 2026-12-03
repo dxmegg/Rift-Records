@@ -8,7 +8,7 @@ import type {
   ImportProgress,
 } from "../../shared/api";
 import { useIpc } from "../hooks/useIpc";
-import { formatNumber, formatTimeAgo } from "../lib/format";
+import { formatBytes, formatNumber, formatTimeAgo } from "../lib/format";
 import SummonerIcon from "../components/SummonerIcon";
 import { FilterChip } from "../components/FilterChip";
 import { Title } from "../components/live/shared";
@@ -36,11 +36,6 @@ const TABLE_LABELS: Record<string, string> = {
   ignored_games: "Ignored matches",
   riot_sync_state: "Sync positions",
 };
-
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-  return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
-}
 
 function Stat({ label, value, sub }: { label: string; value: ReactNode; sub: string }) {
   return (

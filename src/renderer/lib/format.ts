@@ -77,3 +77,8 @@ export function formatPlain(value: number | null | undefined, maxDecimals = 2): 
   const withSpaces = digits.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
   return decPart ? `${sign}${withSpaces}.${decPart}` : `${sign}${withSpaces}`;
 }
+
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+  return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+}

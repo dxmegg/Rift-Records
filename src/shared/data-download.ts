@@ -26,6 +26,12 @@ export const SOURCE_MODES: Record<DataSource, readonly DataMode[]> = {
   "match-v5-ids": ["new"],
 };
 
+export const MODE_LABELS: Record<DataMode, string> = {
+  missing: "Fill gaps",
+  refresh: "Refresh stored",
+  new: "New games",
+};
+
 export const SOURCE_LABELS: Record<DataSource, string> = {
   "sgp-bulk": "SGP bulk",
   "sgp-single": "SGP single",
@@ -34,6 +40,9 @@ export const SOURCE_LABELS: Record<DataSource, string> = {
   "match-v5": "Match-V5",
   "match-v5-ids": "Match-V5 old IDs",
 };
+
+// The hub's share of the Riot key's limits, leaving room for the app's own requests
+export const RIOT_SHARE = 0.8;
 
 export function isRiotSource(source: DataSource): boolean {
   return source === "match-v5" || source === "match-v5-ids";
@@ -62,8 +71,6 @@ export type DataDownloadRow = {
 
 export type LogLevel = "info" | "warn" | "error";
 
-export type DataDownloadLog = { at: number; level: LogLevel; text: string };
-
 export type RateWindow = { max: number; windowMs: number; used: number };
 
 export type RiotPacing = {
@@ -87,23 +94,24 @@ export type DataDownloadProgress = {
   skipped: number;
   failed: number;
   total: number;
+  // Of the skipped, those set aside without asking a source (Mayhem on Match-V5, games off the
+  // service's list): they take no time, so speed and time left leave them out
+  skippedAtOnce: number;
   bytes: number;
   startedAt: number;
   endedAt: number | null;
   // End of an SGP or LCU pause after a 429
   waitUntil: number | null;
   cancelled: boolean;
-  error: string | null;
   riot: RiotPacing | null;
 };
 
 export type DataDownloadState = {
   progress: DataDownloadProgress | null;
   rows: DataDownloadRow[];
-  logs: DataDownloadLog[];
 };
 
-// What changed since the last update: the progress, plus rows and log lines that are new
+// What changed since the last update: the progress, plus rows that are new
 export type DataDownloadUpdate = DataDownloadState;
 
 export const MAX_ROWS = 500;
@@ -115,19 +123,31 @@ export function pushCapped<T>(list: T[], items: readonly T[], max: number): void
   if (list.length > max) list.splice(0, list.length - max);
 }
 
-export function downloadStats(progress: DataDownloadProgress, now: number) {
+// Progress, speed and time left come from the job engine; only the download speed is the hub's
+export function downloadSpeed(progress: DataDownloadProgress, now: number): number {
   const elapsedMs = (progress.endedAt ?? now) - progress.startedAt;
+  return elapsedMs > 0 ? progress.bytes / 1024 / 1024 / (elapsedMs / 1000) : 0;
+}
+
+// What the engine's bar counts. Games set aside without asking a source take no time, so they
+// stay out of progress, speed and time left; they still show as skipped.
+export function jobProgress(
+  progress: Pick<DataDownloadProgress, "done" | "skipped" | "failed" | "total" | "skippedAtOnce">,
+): { done: number; total: number } {
   const handled = progress.done + progress.skipped + progress.failed;
-  const minutes = elapsedMs / 60_000;
-  return {
-    elapsedMs,
-    percent:
-      progress.total > 0 ? Math.min(100, Math.round((handled / progress.total) * 100)) : null,
-    perMinute: minutes > 0 ? progress.done / minutes : 0,
-    mbPerSecond: elapsedMs > 0 ? progress.bytes / 1024 / 1024 / (elapsedMs / 1000) : 0,
-    etaMs:
-      handled > 0 && progress.total > handled && progress.endedAt === null
-        ? (elapsedMs / handled) * (progress.total - handled)
-        : null,
-  };
+  return { done: handled - progress.skippedAtOnce, total: progress.total - progress.skippedAtOnce };
+}
+
+// Riot API requests one game takes: Fill gaps also asks for the timeline
+export function riotRequestsPerGame(mode: DataMode): number {
+  return mode === "missing" ? 2 : 1;
+}
+
+// Games per minute the paced Riot limits allow in the long run: the tightest window decides
+export function riotGamesPerMinute(
+  windows: ReadonlyArray<{ max: number; windowMs: number }>,
+  mode: DataMode,
+): number {
+  const requests = Math.min(...windows.map(({ max, windowMs }) => (max * 60_000) / windowMs));
+  return requests / riotRequestsPerGame(mode);
 }

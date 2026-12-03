@@ -5,7 +5,7 @@ import { Panel } from "../Panel";
 import { TransferProgress } from "../TransferProgress";
 import { Button, formatDuration } from "../settings/parts";
 
-const STATE_LABELS: Record<JobState, string> = {
+export const STATE_LABELS: Record<JobState, string> = {
   queued: "Queued",
   running: "Running",
   paused: "Paused",

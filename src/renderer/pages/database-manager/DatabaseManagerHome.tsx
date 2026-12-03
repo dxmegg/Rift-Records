@@ -1,0 +1,179 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
+import type { BackupInfo, DatabaseFacts } from "../../../shared/api";
+import { isActive, jobStats, type JobSnapshot } from "../../../shared/jobs";
+import { EmptyState } from "../../components/EmptyState";
+import { Panel } from "../../components/Panel";
+import { TransferProgress } from "../../components/TransferProgress";
+import { useJobs } from "../../hooks/useJobs";
+import { formatBytes, formatNumber, formatTimeAgo } from "../../lib/format";
+import { STATE_LABELS } from "../../components/jobs/JobPanel";
+
+// Database Manager: what the database holds and the state of each tool, each opening its page
+
+const PAGE_OF: Record<string, string> = {
+  download: "/wip/database-manager/downloader",
+  scan: "/wip/database-manager/scanner",
+};
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-3 text-[12.5px]">
+      <span className="shrink-0 text-lol-text">{label}</span>
+      {/* Wraps rather than cuts off in a narrow window */}
+      <span className="min-w-0 text-right tabular-nums text-lol-text-bright">{value}</span>
+    </div>
+  );
+}
+
+function Card({ title, to, children }: { title: string; to?: string; children: ReactNode }) {
+  const body = (
+    <Panel variant="tile" className="h-full space-y-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="font-display text-[16px] font-bold text-lol-text-bright">{title}</div>
+        {to && <span className="text-[11px] uppercase tracking-wider text-lol-text">Open</span>}
+      </div>
+      {children}
+    </Panel>
+  );
+  if (!to) return body;
+  return (
+    <Link
+      to={to}
+      className="rounded-[18px] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60"
+    >
+      {body}
+    </Link>
+  );
+}
+
+function jobLine(job: JobSnapshot): string {
+  const done = job.total === null ? `${job.done}` : `${job.done} / ${job.total}`;
+  return `${STATE_LABELS[job.state]} · ${done} · ${formatTimeAgo(job.endedAt ?? job.startedAt)}`;
+}
+
+function Overview({ lastEnded }: { lastEnded: string | null }) {
+  const [facts, setFacts] = useState<DatabaseFacts | null>(null);
+  const [backup, setBackup] = useState<BackupInfo | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+
+  // Read again whenever a job ends, since it may have added games
+  useEffect(() => {
+    let mounted = true;
+    Promise.all([window.api.getDatabaseFacts(), window.api.listBackups()])
+      .then(([nextFacts, backups]) => {
+        if (!mounted) return;
+        setFacts(nextFacts);
+        setBackup(
+          backups.reduce<BackupInfo | null>((a, b) => (!a || b.created > a.created ? b : a), null),
+        );
+      })
+      .catch((err: unknown) => {
+        if (mounted) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [lastEnded]);
+
+  if (error)
+    return <EmptyState text={`Could not read the database: ${error}`} className="text-lol-loss" />;
+  if (!facts || backup === undefined) return <TransferProgress label="Reading" percent={null} />;
+  return (
+    <div className="space-y-1.5">
+      <Fact label="Games stored" value={formatNumber(facts.games)} />
+      <Fact
+        label="Size"
+        value={`${formatBytes(facts.dbBytes)} (${formatBytes(facts.freeBytes)} unused)`}
+      />
+      <Fact label="Schema" value={`v${facts.schemaVersion}`} />
+      <Fact
+        label="Last game added"
+        value={facts.lastGameAdded ? formatTimeAgo(facts.lastGameAdded) : "Never"}
+      />
+      <Fact
+        label="Last backup"
+        value={
+          backup
+            ? `${formatTimeAgo(backup.created)}${backup.games === null ? "" : ` · ${formatNumber(backup.games)} games`}`
+            : "None yet"
+        }
+      />
+    </div>
+  );
+}
+
+export default function DatabaseManagerHome() {
+  const { jobs, ready, error, now } = useJobs();
+  const running = jobs.filter(isActive);
+  const lastEnded = jobs.filter((job) => !isActive(job)).at(-1)?.id ?? null;
+  const lastDownload = jobs.filter((job) => job.kind === "download").at(-1);
+  const lastFailure = useMemo(() => jobs.filter((job) => job.state === "failed").at(-1), [jobs]);
+
+  return (
+    <div className="flex min-h-full w-full flex-col gap-5">
+      <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
+        Database Manager
+      </h1>
+
+      {running.map((job) => {
+        const { percent } = jobStats(job, now);
+        return (
+          <Link
+            key={job.id}
+            to={PAGE_OF[job.kind] ?? "/wip/database-manager/jobs"}
+            className="rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60"
+          >
+            <Panel>
+              <TransferProgress
+                label={`${job.title} · ${STATE_LABELS[job.state]}`}
+                percent={percent}
+                detail={job.total === null ? job.step : `${job.done} / ${job.total} · ${job.step}`}
+              />
+            </Panel>
+          </Link>
+        );
+      })}
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Card title="Overview">
+          <Overview lastEnded={lastEnded} />
+        </Card>
+        <Card title="Data Downloader" to="/wip/database-manager/downloader">
+          <p className="text-[12.5px] text-lol-text">
+            Every download source, with limits, results and logs.
+          </p>
+          <p className="text-[12.5px] text-lol-text-bright">
+            {lastDownload ? jobLine(lastDownload) : "Nothing has run yet in this session."}
+          </p>
+        </Card>
+        <Card title="Database Scanner" to="/wip/database-manager/scanner">
+          <p className="text-[12.5px] text-lol-text">
+            Which stored games lack data the app shows or disagree with themselves.
+          </p>
+        </Card>
+        <Card title="Jobs & Logs" to="/wip/database-manager/jobs">
+          <p className="text-[12.5px] text-lol-text">Every job of this session and its log.</p>
+          {error ? (
+            <p className="text-[12.5px] text-lol-loss">Could not load the jobs: {error}</p>
+          ) : !ready ? (
+            <p className="text-[12.5px] text-lol-text">Loading…</p>
+          ) : (
+            <>
+              <p className="text-[12.5px] text-lol-text-bright">
+                {jobs.length === 0
+                  ? "No job yet in this session."
+                  : `${jobs.length} ${jobs.length === 1 ? "job" : "jobs"} · ${running.length} running`}
+              </p>
+              {lastFailure && (
+                <p className="truncate text-[12.5px] text-lol-loss" title={lastFailure.error ?? ""}>
+                  Last failure: {lastFailure.title}: {lastFailure.error}
+                </p>
+              )}
+            </>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

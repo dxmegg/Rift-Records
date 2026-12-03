@@ -25,6 +25,8 @@ export type JobSnapshot = {
   endedAt: number | null;
   // End of a pause after a 429
   waitUntil: number | null;
+  // When the job expects to end, from what limits it; null estimates from the speed so far
+  finishAt: number | null;
   error: string | null;
 };
 
@@ -45,14 +47,15 @@ export function jobStats(job: JobSnapshot, now: number) {
   const minutes = elapsedMs / 60_000;
   const { done, total } = job;
   const going = job.state === "running" || job.state === "paused";
+  const average =
+    going && done > 0 && total !== null && total > done
+      ? (elapsedMs / done) * (total - done)
+      : null;
   return {
     elapsedMs,
     percent: total !== null && total > 0 ? Math.min(100, Math.round((done / total) * 100)) : null,
     perMinute: minutes > 0 ? done / minutes : 0,
-    etaMs:
-      going && done > 0 && total !== null && total > done
-        ? (elapsedMs / done) * (total - done)
-        : null,
+    etaMs: going && job.finishAt !== null ? Math.max(0, job.finishAt - now) : average,
   };
 }
 

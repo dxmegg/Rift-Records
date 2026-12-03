@@ -7,12 +7,12 @@ import * as dragon from "./dragon";
 import * as updater from "./updater";
 import * as backup from "./backup";
 import * as dataDownload from "./data-download";
-import { attachJobsWindow, jobs, setOutsideWriter } from "./jobs";
+import { attachJobsWindow, jobs, setOutsideWriter, writeBlocker } from "./jobs";
 import type { DataDownloadOptions } from "../shared/data-download";
 import { backupFirst } from "./backup-choice";
 import { cacheDragonAsset } from "./dragon-assets";
 import { getBackupDir, getDbDir } from "./paths";
-import { getDiagnostics } from "./diagnostics";
+import { databaseFacts, getDiagnostics } from "./diagnostics";
 import { getLogsDir } from "./logger";
 import { changeBackupFolder, changeDbFolder, getStorageInfo } from "./storage";
 import { openExternalUrl } from "./security";
@@ -781,7 +781,7 @@ export function registerIpcHandlers() {
     ) {
       return { started: false, reason: "no-accounts" as const };
     }
-    if (lcu.isBulkDownloadRunning() || dataDownload.isDataDownloadRunning() || jobs.writer()) {
+    if (lcu.isBulkDownloadRunning() || jobs.writer()) {
       return { started: false, reason: "already-running" as const };
     }
     const win = senderWindow(event);
@@ -806,25 +806,24 @@ export function registerIpcHandlers() {
       return { started: false, reason: "unsupported" as const };
     }
     const checked = options as DataDownloadOptions;
-    const refusal = jobs.writer() ? "already-running" : dataDownload.checkDataDownload(checked);
+    const by = writeBlocker();
+    if (by) return { started: false, reason: "already-running" as const, by };
+    const refusal = dataDownload.checkDataDownload(checked);
     if (refusal) return { started: false, reason: refusal };
     const win = senderWindow(event);
     if (!(await askBackupFirst(win, "downloading match data", "pre-download", true))) {
       return { started: false, reason: "cancelled" as const };
     }
-    void dataDownload.startDataDownload(checked, win);
-    return { started: true as const };
+    const started = dataDownload.startDataDownload(checked, win);
+    return started.started
+      ? { started: true as const }
+      : { started: false as const, reason: "already-running" as const, by: started.by };
   });
 
   ipcMain.handle("data-download:state", () => dataDownload.getDataDownloadState());
 
-  ipcMain.handle("data-download:stop", () => {
-    dataDownload.stopDataDownload();
-  });
-
   setOutsideWriter(() => {
     if (lcu.isBulkDownloadRunning()) return "Bulk download";
-    if (dataDownload.isDataDownloadRunning()) return "Data download";
     if (lcu.isBackfillRunning()) return "Match history backfill";
     return activeTimelineBackfill ? "Timeline backfill" : null;
   });
@@ -1374,6 +1373,7 @@ export function registerIpcHandlers() {
     db.scanMissingData(typeof puuid === "string" && puuid !== "" ? puuid : null),
   );
   ipcMain.handle("app:diagnostics", (_event, probe: unknown) => getDiagnostics(probe === true));
+  ipcMain.handle("db:facts", () => databaseFacts());
   // The page itself is refused the clipboard (security.ts denies every permission)
   ipcMain.handle("app:copy-text", (_event, text: unknown) => {
     if (typeof text === "string") clipboard.writeText(text);
