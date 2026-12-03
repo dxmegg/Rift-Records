@@ -77,7 +77,7 @@ const TIMELINE_EXCLUDED_QUEUE_IDS = new Set([
 ]);
 
 // The match history service has no challenge counters for these, so their absence is no gap
-const NO_CHALLENGES_QUEUE_IDS = [2000, 2010, 2020, 3140];
+const NO_CHALLENGES_QUEUE_IDS = [900, 2000, 2010, 2020, 3140];
 
 export function isTimelineSkippedQueue(queueId: number): boolean {
   return TIMELINE_EXCLUDED_QUEUE_IDS.has(queueId);
@@ -723,11 +723,15 @@ export function listGamesMissingFullData(puuid?: string): Array<{
         AND g.queue_id != ${QUEUE_ID_MAYHEM_CUSTOM}
         AND (? IS NULL OR g.puuid = ?)
         AND NOT (
-          (g.queue_id IN (${NO_CHALLENGES_QUEUE_IDS.join(", ")})
-           OR EXISTS (SELECT 1 FROM match_participant_challenges c
-                      WHERE c.game_id = g.game_id AND c.challenge_key = 'totalTimeSpentDead'))
-          AND EXISTS (SELECT 1 FROM match_timeline_events e
-                      WHERE e.game_id = g.game_id AND e.event_type = 'SKILL_LEVEL_UP')
+          CASE WHEN g.queue_id IN (${NO_CHALLENGES_QUEUE_IDS.join(", ")})
+            -- nothing more to expect than the timeline, and some modes have no skill events
+            THEN EXISTS (SELECT 1 FROM match_timeline_status s
+                         WHERE s.game_id = g.game_id AND s.frame_count > 0)
+            ELSE EXISTS (SELECT 1 FROM match_participant_challenges c
+                         WHERE c.game_id = g.game_id AND c.challenge_key = 'totalTimeSpentDead')
+              AND EXISTS (SELECT 1 FROM match_timeline_events e
+                          WHERE e.game_id = g.game_id AND e.event_type = 'SKILL_LEVEL_UP')
+          END
         )
       ORDER BY g.game_creation DESC
     `)

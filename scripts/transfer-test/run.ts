@@ -17,6 +17,7 @@ import {
   deleteSavedSummoner,
   reconcileOwnerPuuids,
   getSetting,
+  listGamesMissingFullData,
   setSetting,
   recalculateAllScores,
   getTrendsData,
@@ -225,6 +226,27 @@ function asV6(file: string, out: string, drop: string[]): void {
     );
   fs.writeFileSync(out, zlib.gzipSync(kept.join("\n") + "\n"));
 }
+
+// ---- games still missing full data ----
+await openDb("missing");
+assert.ok(insertGameFull({ ...game(7001, ALICE, "m1"), queueId: 900 }, ALICE, "lcu"));
+assert.ok(insertGameFull({ ...game(7002, ALICE, "m2"), queueId: 450 }, ALICE, "lcu"));
+assert.ok(insertGameFull({ ...game(7003, ALICE, "m3"), queueId: 3270 }, ALICE, "lcu"));
+const missingIds = () =>
+  listGamesMissingFullData()
+    .map((g) => g.game_id)
+    .sort();
+// Custom Mayhem is never asked for, the history service does not hold it
+assert.deepEqual(missingIds(), [7001, 7002]);
+db.prepare(
+  "INSERT INTO match_timeline_status (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz) VALUES (7001, 1, 5, 0, NULL, NULL)",
+).run();
+// The service has no challenges for this mode, so its timeline is all there is to wait for
+assert.deepEqual(missingIds(), [7002]);
+assert.deepEqual(
+  listGamesMissingFullData("someone-else").map((g) => g.game_id),
+  [],
+);
 
 // ---- export → import ----
 await openDb("source");
