@@ -12,6 +12,7 @@ import type {
   PreflightCheck,
 } from "./data-download";
 import type { JobsState, JobsUpdate } from "./jobs";
+import type { SmartFillPlan } from "./source-capabilities";
 import type { ConfirmRequest } from "./confirm";
 
 export interface GameRecord {
@@ -2659,6 +2660,9 @@ export interface ElectronAPI {
   // Read only: the checks before a start, and what a run would work through
   preflightDataDownload: (options: DataDownloadOptions) => Promise<PreflightCheck[]>;
   planDataDownload: (options: DataDownloadOptions) => Promise<StepPlan[] | { error: string }>;
+  // Read only, but lists each account's games on the history service (needs the client)
+  planSmartFill: (options: DataDownloadOptions) => Promise<SmartFillPlan | { error: string }>;
+  onSmartPlanProgress: (callback: (text: string) => void) => () => void;
   onDataDownloadUpdate: (callback: (update: DataDownloadState) => void) => () => void;
   getJobsState: () => Promise<JobsState>;
   stopJob: (id: string) => Promise<void>;

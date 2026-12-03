@@ -785,19 +785,19 @@ export function listDownloadTargets(
   source: DataSource,
   mode: DataMode,
   filter: TargetFilter | undefined,
-): { games: TargetGame[]; setAside: number } {
+): { games: TargetGame[]; setAside: number[] } {
   let games: TargetGame[] =
     source === "lcu-timeline"
       ? listAccountGames(puuid).filter((game) => game.frame_count === 0)
       : (mode === "missing" ? listGamesMissingFullData(puuid) : listAccountGames(puuid)).filter(
           (game) => game.queue_id !== QUEUE_ID_MAYHEM_CUSTOM,
         );
-  let setAside = 0;
+  // Ids, so several lists can be counted together without counting a game twice
+  let setAside: number[] = [];
   if (mode === "missing") {
     const ignored = getIgnoredGameIds();
-    const kept = games.filter((game) => !ignored.has(game.game_id));
-    setAside = games.length - kept.length;
-    games = kept;
+    setAside = games.filter((game) => ignored.has(game.game_id)).map((game) => game.game_id);
+    games = games.filter((game) => !ignored.has(game.game_id));
   }
   return { games: applyTargetFilter(games, filter), setAside };
 }

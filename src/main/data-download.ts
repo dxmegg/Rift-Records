@@ -36,6 +36,7 @@ import {
 import { jobs } from "./jobs";
 import type { JobContext, StartResult } from "./jobs/engine";
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM } from "../shared/queues";
+import { splitSmartFill, type SmartFillPlan } from "../shared/source-capabilities";
 import { notifyGamesUpdated } from "./lcu/backfill";
 import {
   fetchSgpBatch,
@@ -341,7 +342,8 @@ function storedTargets(run: Run): GameRef[] {
     run.mode,
     run.filter,
   );
-  if (setAside > 0) log("info", `${run.account.name}: ${setAside} games set aside earlier`);
+  if (setAside.length > 0)
+    log("info", `${run.account.name}: ${setAside.length} games set aside earlier`);
   if (run.filter && games.length === 0)
     log("info", `${run.account.name}: 0 games match the targets`);
   return toRefs(games);
@@ -768,7 +770,7 @@ function planStep(
     return {
       account: account.name,
       games: games.length - notOnSource,
-      setAside,
+      setAside: setAside.length,
       notOnSource,
       note: source === "sgp-bulk" ? "Games not on the service's list show up when it runs" : null,
     };
@@ -777,6 +779,54 @@ function planStep(
     ? riotGamesPerMinute(scaleLimits(RIOT_LIMITS, RIOT_SHARE), mode)
     : null;
   return planTotals(plan, perMinute);
+}
+
+// Which source a smart fill would reach each missing game with: the database plus the history
+// service's list of each account that has gaps (read only, needs the client)
+export async function planSmartFill(
+  options: DataDownloadOptions,
+  onProgress: (text: string) => void,
+): Promise<SmartFillPlan> {
+  const accounts = await resolveAccounts(options);
+  const sum: SmartFillPlan = { bySource: [], unrecoverable: [], total: 0 };
+  let session: SgpSession | null = null;
+  for (const [index, account] of accounts.entries()) {
+    // The steps' own target lists: the service's gaps, then the client's missing timelines
+    const service = db.listDownloadTargets(account.puuid, "sgp-single", "missing", options.filter);
+    const client = db.listDownloadTargets(account.puuid, "lcu-timeline", "missing", options.filter);
+    const games = new Map([...client.games, ...service.games].map((g) => [g.game_id, g]));
+    const setAside = new Set([...service.setAside, ...client.setAside]).size;
+    let listed = new Set<number>();
+    if (service.games.length > 0) {
+      onProgress(`Listing games on the service · ${index + 1}/${accounts.length}`);
+      if (!session) {
+        const token = await fetchSgpToken();
+        session = { token, host: await resolveSgpHost(account.puuid, token) };
+      }
+      const { ids } = await fetchAllMatchIds(
+        session.host,
+        account.puuid,
+        session.token,
+        () => false,
+      );
+      listed = new Set(ids);
+    }
+    const plan = splitSmartFill([...games.values()], listed, setAside);
+    sum.total += plan.total;
+    for (const line of plan.bySource) {
+      const into = sum.bySource.find((s) => s.source === line.source);
+      if (into) {
+        into.games += line.games;
+        into.fallback += line.fallback;
+      } else sum.bySource.push({ ...line });
+    }
+    for (const line of plan.unrecoverable) {
+      const into = sum.unrecoverable.find((u) => u.reason === line.reason);
+      if (into) into.games += line.games;
+      else sum.unrecoverable.push({ ...line });
+    }
+  }
+  return sum;
 }
 
 function agoText(ms: number): string {

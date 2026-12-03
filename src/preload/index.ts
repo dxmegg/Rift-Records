@@ -319,6 +319,13 @@ const api: ElectronAPI = {
     ipcRenderer.invoke("data-download:preflight", options),
   planDataDownload: (options: DataDownloadOptions) =>
     ipcRenderer.invoke("data-download:plan", options),
+  planSmartFill: (options: DataDownloadOptions) =>
+    ipcRenderer.invoke("data-download:smart-plan", options),
+  onSmartPlanProgress: (callback: (text: string) => void) => {
+    const handler = (_event: unknown, text: string) => callback(text);
+    ipcRenderer.on("data-download:smart-plan-progress", handler);
+    return () => ipcRenderer.removeListener("data-download:smart-plan-progress", handler);
+  },
   onDataDownloadUpdate: (callback: (update: DataDownloadState) => void) => {
     const handler = (_event: unknown, update: DataDownloadState) => callback(update);
     ipcRenderer.on("data-download:update", handler);

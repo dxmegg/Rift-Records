@@ -255,7 +255,7 @@ assert.deepEqual(
 // The downloader's run and its plan count from one list
 const targets = (source: "sgp-single" | "lcu-timeline", filter?: { queueId: number }) => {
   const { games, setAside } = listDownloadTargets(ALICE, source, "missing", filter);
-  return { ids: games.map((g) => g.game_id).sort(), setAside };
+  return { ids: games.map((g) => g.game_id).sort(), setAside: setAside.length };
 };
 assert.deepEqual(targets("sgp-single"), { ids: [7002], setAside: 0 });
 // The League client can still hold a custom Mayhem timeline

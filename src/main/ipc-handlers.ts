@@ -863,6 +863,19 @@ export function registerIpcHandlers() {
     }
   });
 
+  ipcMain.handle("data-download:smart-plan", async (event, raw: unknown) => {
+    const options = downloadOptions(raw);
+    if (!options) return { error: "The download options are not valid." };
+    try {
+      return await dataDownload.planSmartFill(options, (text) => {
+        if (!event.sender.isDestroyed())
+          event.sender.send("data-download:smart-plan-progress", text);
+      });
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
   setOutsideWriter(() => {
     if (lcu.isBulkDownloadRunning()) return "Bulk download";
     if (lcu.isBackfillRunning()) return "Match history backfill";

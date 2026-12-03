@@ -1,7 +1,7 @@
 // What each download source can give, for which games and how far back. One table feeds the
 // downloader's "What each source can do" panel, the smart fill order and the plan's notes.
 // Type imports only, so a script can test this.
-import type { DataSource } from "./data-download";
+import type { DataSource, DownloadStep } from "./data-download";
 
 export type DataKind = "game" | "challenges" | "timeline" | "skill-order" | "pings" | "augments";
 
@@ -114,3 +114,47 @@ export const SMART_FILL_ORDER: readonly DataSource[] = [
   "match-v5",
   "lcu-timeline",
 ];
+
+export function smartFillSteps(): DownloadStep[] {
+  return SMART_FILL_ORDER.map((source) => ({ source, mode: "missing" }));
+}
+
+// fallback: games planned for an earlier source that this one can still take if that one fails
+export type SmartFillPlan = {
+  bySource: Array<{ source: DataSource; games: number; fallback: number }>;
+  unrecoverable: Array<{ reason: string; games: number }>;
+  total: number;
+};
+
+// Which source a smart fill reaches each missing game with: the first in SMART_FILL_ORDER that
+// takes it. SGP bulk only gets games on the service's list; Match-V5 only steps in when the
+// service fails, so it gets no game up front.
+export function splitSmartFill(
+  games: Array<{ game_id: number; queue_id: number }>,
+  listedOnSgp: Set<number>,
+  setAside: number,
+): SmartFillPlan {
+  const bySource = SMART_FILL_ORDER.map((source) => ({ source, games: 0, fallback: 0 }));
+  let noSource = 0;
+  for (const game of games) {
+    const first = bySource.find(
+      ({ source }) =>
+        source !== "match-v5" &&
+        (source !== "sgp-bulk" || listedOnSgp.has(game.game_id)) &&
+        canFill(source, game.queue_id),
+    );
+    if (!first) {
+      noSource++;
+      continue;
+    }
+    first.games++;
+    const v5 = bySource.find(({ source }) => source === "match-v5");
+    if (v5 && bySource.indexOf(first) < bySource.indexOf(v5) && canFill("match-v5", game.queue_id))
+      v5.fallback++;
+  }
+  const unrecoverable = [
+    { reason: "A source answered earlier that it does not have them", games: setAside },
+    { reason: "No source takes this game mode", games: noSource },
+  ].filter((line) => line.games > 0);
+  return { bySource, unrecoverable, total: games.length + setAside };
+}

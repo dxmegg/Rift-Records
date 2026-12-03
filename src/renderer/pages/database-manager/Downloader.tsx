@@ -25,6 +25,7 @@ import {
   type TargetsInput,
 } from "../../../shared/data-download";
 import { RIOT_LIMITS, scaleLimits } from "../../../shared/rate-limit";
+import { smartFillSteps } from "../../../shared/source-capabilities";
 import { EmptyState } from "../../components/EmptyState";
 import { FilterChip } from "../../components/FilterChip";
 import { Panel } from "../../components/Panel";
@@ -43,6 +44,12 @@ import { Button, formatDuration } from "../../components/settings/parts";
 
 // Database Manager: every way the app can download match data, one at a time, run as a job of
 // the engine, with what each run did
+
+// Smart fill is a ready list of steps, picked like a source
+type SourceChoice = DataSource | "smart";
+
+const SMART_TEXT =
+  "Fills gaps with the best source for each game: SGP bulk for games on the service's list, SGP single for the rest, Match-V5 when the service fails, then the client's timeline. Check and plan shows the split first.";
 
 const SOURCES: Array<{ id: DataSource; text: string }> = [
   {
@@ -248,7 +255,7 @@ export default function Downloader() {
   const { jobs, logs, ready, error: jobsError, now } = useJobs();
   const [state, setState] = useState<DataDownloadState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [source, setSource] = useState<DataSource>("sgp-bulk");
+  const [source, setSource] = useState<SourceChoice>("sgp-bulk");
   const [mode, setMode] = useState<DataMode>("missing");
   const [scope, setScope] = useState<AccountScope>("current");
   const [message, setMessage] = useState<string | null>(null);
@@ -257,6 +264,7 @@ export default function Downloader() {
   const [picked, setPicked] = useState<string[] | null>(null);
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [checking, setChecking] = useState(false);
+  const [checkingText, setCheckingText] = useState<string | null>(null);
   // From a click on Start until the backup question or a refusal: the checks take up to 10 s
   const [starting, setStarting] = useState(false);
   const downloads = useMemo(() => jobs.filter((job) => job.kind === "download"), [jobs]);
@@ -301,11 +309,16 @@ export default function Downloader() {
     };
   }, []);
 
-  const modes = SOURCE_MODES[source];
-  const pickSource = (next: DataSource) => {
+  const modes: readonly DataMode[] = source === "smart" ? ["missing"] : SOURCE_MODES[source];
+  const pickSource = (next: SourceChoice) => {
     setSource(next);
-    if (!SOURCE_MODES[next].includes(mode)) setMode(SOURCE_MODES[next][0]);
+    const allowed = next === "smart" ? ["missing"] : SOURCE_MODES[next];
+    if (!allowed.includes(mode)) setMode(next === "smart" ? "missing" : SOURCE_MODES[next][0]);
   };
+  const optionsFor = (puuids: string[] | undefined): DataDownloadOptions =>
+    source === "smart"
+      ? { ...smartFillSteps()[0], steps: smartFillSteps(), scope, puuids, filter }
+      : { source, mode, scope, puuids, filter };
 
   const { filter, error: targetsError } = targetsFilter(targets, mode === "new");
 
@@ -336,29 +349,28 @@ export default function Downloader() {
 
   const start = (puuids?: string[]) => {
     if (puuids) setPicked(puuids);
-    void launch({ source, mode, scope, puuids, filter });
+    void launch(optionsFor(puuids));
   };
 
   const checkAndPlan = async () => {
-    const options: DataDownloadOptions = {
-      source,
-      mode,
-      scope,
-      puuids: scope === "picked" ? (picked ?? []) : undefined,
-      filter,
-    };
+    const options = optionsFor(scope === "picked" ? (picked ?? []) : undefined);
     setMessage(null);
     setChecking(true);
+    const off = window.api.onSmartPlanProgress(setCheckingText);
     try {
       const [checks, plan] = await Promise.all([
         window.api.preflightDataDownload(options),
-        window.api.planDataDownload(options),
+        source === "smart"
+          ? window.api.planSmartFill(options)
+          : window.api.planDataDownload(options),
       ]);
       setCheck({ checks, plan, filtered: filter !== undefined });
     } catch (err: unknown) {
       const text = err instanceof Error ? err.message : String(err);
       setCheck({ checks: null, plan: { error: text }, filtered: filter !== undefined });
     } finally {
+      off();
+      setCheckingText(null);
       setChecking(false);
     }
   };
@@ -397,6 +409,13 @@ export default function Downloader() {
             Source
           </div>
           <div className="flex flex-wrap gap-1.5">
+            <FilterChip
+              active={source === "smart"}
+              disabled={active}
+              onClick={() => pickSource("smart")}
+            >
+              Smart fill (best source for each game)
+            </FilterChip>
             {SOURCES.map(({ id }) => (
               <FilterChip
                 key={id}
@@ -409,7 +428,7 @@ export default function Downloader() {
             ))}
           </div>
           <p className="text-[12.5px] text-lol-text">
-            {SOURCES.find((entry) => entry.id === source)?.text}
+            {source === "smart" ? SMART_TEXT : SOURCES.find((entry) => entry.id === source)?.text}
           </p>
         </div>
         <div className="flex flex-wrap gap-6">
@@ -481,7 +500,7 @@ export default function Downloader() {
           )}
           {message && <span className="text-[12.5px] text-lol-loss">{message}</span>}
         </div>
-        {isRiotSource(source) && (
+        {source !== "smart" && isRiotSource(source) && (
           <p className="text-[12.5px] text-lol-text-bright">{riotPaceText(mode)}</p>
         )}
         <p className="text-[11.5px] text-lol-text">
@@ -492,7 +511,7 @@ export default function Downloader() {
         </p>
       </Panel>
 
-      <DownloadCheck result={check} loading={checking} />
+      <DownloadCheck result={check} loading={checking} loadingText={checkingText} />
       <SourceCapabilities />
 
       {failed ? (

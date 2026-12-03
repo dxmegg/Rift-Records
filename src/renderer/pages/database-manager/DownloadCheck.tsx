@@ -6,6 +6,7 @@ import {
   type PreflightStatus,
   type StepPlan,
 } from "../../../shared/data-download";
+import type { SmartFillPlan } from "../../../shared/source-capabilities";
 import { EmptyState } from "../../components/EmptyState";
 import { Panel } from "../../components/Panel";
 import { TransferProgress } from "../../components/TransferProgress";
@@ -20,7 +21,7 @@ const STATUS: Record<PreflightStatus, { label: string; className: string }> = {
 export type CheckResult = {
   checks: PreflightCheck[] | null;
   // null: not asked (a start that the checks stopped)
-  plan: StepPlan[] | { error: string } | null;
+  plan: StepPlan[] | SmartFillPlan | { error: string } | null;
   filtered: boolean;
 };
 
@@ -28,11 +29,13 @@ export type CheckResult = {
 export function DownloadCheck({
   result,
   loading,
+  loadingText = null,
 }: {
   result: CheckResult | null;
   loading: boolean;
+  loadingText?: string | null;
 }) {
-  if (loading) return <TransferProgress label="Checking" percent={null} />;
+  if (loading) return <TransferProgress label={loadingText ?? "Checking"} percent={null} />;
   if (!result) return null;
   const { checks, plan, filtered } = result;
   return (
@@ -56,8 +59,9 @@ export function DownloadCheck({
       {plan && "error" in plan && (
         <EmptyState text={`Could not plan the download: ${plan.error}`} />
       )}
+      {plan && "bySource" in plan && <SmartFillTable plan={plan} />}
       {plan &&
-        !("error" in plan) &&
+        Array.isArray(plan) &&
         (plan.length === 1 ? (
           <PlanTable plan={plan[0]} filtered={filtered} />
         ) : (
@@ -132,6 +136,61 @@ function PlanTable({ plan, filtered }: { plan: DownloadPlan; filtered: boolean }
       <p className="text-[11.5px] text-lol-text">
         Set aside: games a source already answered it does not have; gap fills leave them out. Not
         on the source: Mayhem games, which Match-V5 does not serve.
+      </p>
+    </div>
+  );
+}
+
+function SmartFillTable({ plan }: { plan: SmartFillPlan }) {
+  if (plan.total === 0) return <EmptyState text="Nothing to fill for these accounts." />;
+  const rows = plan.bySource.filter((line) => line.games > 0 || line.fallback > 0);
+  return (
+    <div className="space-y-3">
+      <table className="w-full max-w-[640px] text-left text-[12.5px]">
+        <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+          <tr>
+            <th className="px-2 py-1.5 font-semibold">Source</th>
+            <th className="px-2 py-1.5 font-semibold">Games</th>
+          </tr>
+        </thead>
+        <tbody className="tabular-nums text-lol-text-bright">
+          {rows.map((line) => (
+            <tr key={line.source} className="border-t border-white/[0.05]">
+              <td className="px-2 py-1">{SOURCE_LABELS[line.source]}</td>
+              <td className="px-2 py-1">
+                {line.games}
+                {line.fallback > 0 && (
+                  <span className="ml-2 text-lol-text">fallback for {line.fallback} games</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {plan.unrecoverable.length > 0 && (
+        <table className="w-full max-w-[640px] text-left text-[12.5px]">
+          <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+            <tr>
+              <th className="px-2 py-1.5 font-semibold">Can&apos;t be recovered</th>
+              <th className="px-2 py-1.5 font-semibold">Games</th>
+            </tr>
+          </thead>
+          <tbody className="tabular-nums text-lol-text-bright">
+            {plan.unrecoverable.map((line) => (
+              <tr key={line.reason} className="border-t border-white/[0.05]">
+                <td className="px-2 py-1">{line.reason}</td>
+                <td className="px-2 py-1">{line.games}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="text-[12.5px] text-lol-text-bright">
+        {plan.total} {plan.total === 1 ? "game" : "games"} missing data in all.
+      </p>
+      <p className="text-[11.5px] text-lol-text">
+        Each step asks only for what is still missing after the steps before it. Match-V5 steps in
+        for games the service fails on, in modes it serves.
       </p>
     </div>
   );
