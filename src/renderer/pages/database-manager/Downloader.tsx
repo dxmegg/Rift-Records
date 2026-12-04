@@ -2,16 +2,13 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import {
   MAX_ROWS,
   MODE_LABELS,
-  RIOT_SHARE,
   SOURCE_LABELS,
   SOURCE_MODES,
   NO_TARGETS,
   downloadSpeed,
   failedGameIds,
-  isRiotSource,
   preflightBlocks,
   pushCapped,
-  riotGamesPerMinute,
   buildReport,
   targetsFilter,
   type AccountScope,
@@ -21,11 +18,11 @@ import {
   type DataDownloadState,
   type DataMode,
   type DataSource,
+  type DownloadStep,
   type RiotPacing,
   type RowResult,
   type TargetsInput,
 } from "../../../shared/data-download";
-import { RIOT_LIMITS, scaleLimits } from "../../../shared/rate-limit";
 import { smartFillSteps } from "../../../shared/source-capabilities";
 import { EmptyState } from "../../components/EmptyState";
 import { FilterChip } from "../../components/FilterChip";
@@ -40,9 +37,11 @@ import { AccountPicker } from "../../components/settings/BulkDownload";
 import { ManagerHeader } from "./Header";
 import { DownloadTargets } from "./DownloadTargets";
 import { DownloadCheck, type CheckResult } from "./DownloadCheck";
+import { DownloadHelp } from "./DownloadHelp";
+import { DownloadSteps } from "./DownloadSteps";
 import { VerifyPanel } from "./DownloadVerify";
 import { SourceCapabilities } from "./SourceCapabilities";
-import { Button, formatDuration } from "../../components/settings/parts";
+import { Button } from "../../components/settings/parts";
 
 // Database Manager: every way the app can download match data, one at a time, run as a job of
 // the engine, with what each run did
@@ -50,45 +49,49 @@ import { Button, formatDuration } from "../../components/settings/parts";
 // Smart fill is a ready list of steps, picked like a source
 type SourceChoice = DataSource | "smart";
 
-const SMART_TEXT =
-  "Fills gaps with the best source for each game: SGP bulk for games on the service's list, SGP single for the rest, Match-V5 when the service fails, then the client's timeline. Check and plan shows the split first.";
+const SMART_HINT =
+  "Best source for each missing game, as ready steps; Check and plan shows the split";
 
-const SOURCES: Array<{ id: DataSource; text: string }> = [
+// Hover hints: what each choice downloads. The rest is in How to use.
+const SOURCES: Array<{ id: DataSource; hint: string }> = [
   {
     id: "sgp-bulk",
-    text: "Match history service, 50 games per request from the account's list (last 1000 games). Challenges, pings and the whole timeline.",
+    hint: "Challenges, pings, augments and full timelines for stored games, 50 at a time (last 1000 games)",
   },
   {
     id: "sgp-single",
-    text: "Match history service, one game per request. Same data as bulk, slower; also reaches games the list no longer shows when the service still has them.",
+    hint: "The same data one game at a time; also stored games older than the last 1000",
   },
-  {
-    id: "lcu-details",
-    text: "League client: games of the account that are not stored yet (ids from the history service list). Needs the client running.",
-  },
+  { id: "lcu-details", hint: "New games not stored yet, from the League client" },
   {
     id: "lcu-timeline",
-    text: "League client: timeline of stored games that have none. Has no skill order for Mayhem. Needs the client running.",
+    hint: "Timelines (no skill order) for stored games that have none, from the League client",
   },
   {
     id: "match-v5",
-    text: "Riot API through the proxy. No Mayhem. Paced at 80% of the key's limits.",
+    hint: "Riot API: challenges, pings and timelines; no Mayhem; no client needed",
   },
   {
     id: "match-v5-ids",
-    text: "Riot API: walks the account's whole Match-V5 id list (not only the last 1000) and stores the games missing here. No Mayhem.",
+    hint: "Riot API: new games from the account's whole Match-V5 list; no Mayhem",
   },
 ];
+
+const MODE_HINTS: Record<DataMode, string> = {
+  missing: "Stored games still missing data",
+  refresh: "Every stored game in the targets again",
+  new: "Games the source lists that are not stored yet",
+};
 
 const MODES = (["missing", "refresh", "new"] as const).map((id) => ({
   id,
   label: MODE_LABELS[id],
 }));
 
-const SCOPES: Array<{ id: AccountScope; label: string }> = [
-  { id: "current", label: "This account" },
-  { id: "picked", label: "Picked accounts" },
-  { id: "all", label: "All saved accounts" },
+const SCOPES: Array<{ id: AccountScope; label: string; hint: string }> = [
+  { id: "current", label: "This account", hint: "The account signed in to the League client" },
+  { id: "picked", label: "Picked accounts", hint: "Accounts you pick with Pick accounts…" },
+  { id: "all", label: "All saved accounts", hint: "Every account signed in to this app" },
 ];
 
 const START_ERRORS = {
@@ -117,18 +120,6 @@ const RESULT_CLASS: Record<RowResult, string> = {
 
 const clock = (at: number) => new Date(at).toLocaleTimeString();
 
-const RIOT_PACE = scaleLimits(RIOT_LIMITS, RIOT_SHARE);
-
-// How long a Riot run takes: past its first moments it waits on the limits, not on the network
-function riotPaceText(mode: DataMode): string {
-  const perMinute = riotGamesPerMinute(RIOT_PACE, mode);
-  const take = (games: number) => formatDuration((games / perMinute) * 60_000);
-  return (
-    `At the paced Riot limit: about ${Math.round(perMinute)} games a minute, so 100 games take ` +
-    `about ${take(100)} and 1000 games about ${take(1000)}.`
-  );
-}
-
 // What only a download has: its speed and, for the Riot API, the rate windows
 function DownloadExtras({ progress, now }: { progress: DataDownloadProgress; now: number }) {
   const mbPerSecond = downloadSpeed(progress, now);
@@ -137,10 +128,6 @@ function DownloadExtras({ progress, now }: { progress: DataDownloadProgress; now
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
         <Counter label="MB / s" value={mbPerSecond.toFixed(2)} />
       </div>
-      <p className="text-[11.5px] text-lol-text">
-        MB/s counts the bulk requests and the Riot API; single-game SGP and League client requests
-        are not measured. Total grows as each account is listed.
-      </p>
       {progress.riot && <RiotLimits pacing={progress.riot} now={now} />}
     </div>
   );
@@ -268,8 +255,9 @@ export default function Downloader() {
   const [scope, setScope] = useState<AccountScope>("current");
   const [message, setMessage] = useState<string | null>(null);
   const [targets, setTargets] = useState<TargetsInput>(NO_TARGETS);
-  // The accounts last picked, so Check and plan can follow a picked start
+  // Picked before Start, so Check and plan can use them too
   const [picked, setPicked] = useState<string[] | null>(null);
+  const [steps, setSteps] = useState<DownloadStep[]>([]);
   const [check, setCheck] = useState<CheckResult | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkingText, setCheckingText] = useState<string | null>(null);
@@ -324,15 +312,25 @@ export default function Downloader() {
     const allowed = next === "smart" ? ["missing"] : SOURCE_MODES[next];
     if (!allowed.includes(mode)) setMode(next === "smart" ? "missing" : SOURCE_MODES[next][0]);
   };
-  const optionsFor = (puuids: string[] | undefined): DataDownloadOptions =>
-    source === "smart"
-      ? { ...smartFillSteps()[0], steps: smartFillSteps(), scope, puuids, filter }
-      : { source, mode, scope, puuids, filter };
-
-  const { filter, error: targetsError } = targetsFilter(targets, mode === "new");
+  // What Start and Check and plan run: Smart fill's steps, the list, or the source and mode above
+  const runSteps: DownloadStep[] =
+    source === "smart" ? smartFillSteps() : steps.length > 0 ? steps : [{ source, mode }];
+  const puuids = scope === "picked" ? (picked ?? []) : undefined;
+  const { filter, error: targetsError } = targetsFilter(
+    targets,
+    runSteps.some((step) => step.mode === "new"),
+  );
+  const options: DataDownloadOptions = {
+    ...runSteps[0],
+    steps: runSteps.length > 1 ? runSteps : undefined,
+    scope,
+    puuids,
+    filter,
+  };
+  const noPick = scope === "picked" && !picked?.length;
 
   // A Check panel describes the options it was made for
-  useEffect(() => setCheck(null), [source, mode, scope, targets]);
+  useEffect(() => setCheck(null), [source, mode, scope, targets, steps, picked]);
 
   // The checks run first; one that blocks shows the Check panel instead of starting
   const launch = useCallback(async (options: DataDownloadOptions) => {
@@ -375,13 +373,7 @@ export default function Downloader() {
     }
   };
 
-  const start = (puuids?: string[]) => {
-    if (puuids) setPicked(puuids);
-    void launch(optionsFor(puuids));
-  };
-
   const checkAndPlan = async () => {
-    const options = optionsFor(scope === "picked" ? (picked ?? []) : undefined);
     setMessage(null);
     setChecking(true);
     const off = window.api.onSmartPlanProgress(setCheckingText);
@@ -468,31 +460,33 @@ export default function Downloader() {
       <ManagerHeader title="Data Downloader" />
       <Panel className="space-y-4">
         <div className="space-y-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-lol-text">
-            Source
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-lol-text">
+              Source
+            </div>
+            <DownloadHelp />
           </div>
           <div className="flex flex-wrap gap-1.5">
             <FilterChip
               active={source === "smart"}
               disabled={active}
+              title={SMART_HINT}
               onClick={() => pickSource("smart")}
             >
               Smart fill (best source for each game)
             </FilterChip>
-            {SOURCES.map(({ id }) => (
+            {SOURCES.map(({ id, hint }) => (
               <FilterChip
                 key={id}
                 active={source === id}
                 disabled={active}
+                title={hint}
                 onClick={() => pickSource(id)}
               >
                 {SOURCE_LABELS[id]}
               </FilterChip>
             ))}
           </div>
-          <p className="text-[12.5px] text-lol-text">
-            {source === "smart" ? SMART_TEXT : SOURCES.find((entry) => entry.id === source)?.text}
-          </p>
         </div>
         <div className="flex flex-wrap gap-6">
           <div className="space-y-2">
@@ -505,7 +499,7 @@ export default function Downloader() {
                   key={id}
                   active={mode === id}
                   disabled={active || !modes.includes(id)}
-                  title={modes.includes(id) ? undefined : "This source cannot do that"}
+                  title={modes.includes(id) ? MODE_HINTS[id] : "This source cannot do that"}
                   onClick={() => setMode(id)}
                 >
                   {label}
@@ -517,61 +511,80 @@ export default function Downloader() {
             <div className="text-[11px] font-semibold uppercase tracking-wider text-lol-text">
               Accounts
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {SCOPES.map(({ id, label }) => (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {SCOPES.map(({ id, label, hint }) => (
                 <FilterChip
                   key={id}
                   active={scope === id}
                   disabled={active}
+                  title={hint}
                   onClick={() => setScope(id)}
                 >
                   {label}
                 </FilterChip>
               ))}
             </div>
+            {scope === "picked" && (
+              <div className="flex flex-wrap items-center gap-2">
+                <AccountPicker
+                  label="Pick accounts…"
+                  confirmVerb="Use"
+                  disabled={active || starting}
+                  onConfirm={setPicked}
+                />
+                <span className="text-[12px] text-lol-text">
+                  {picked?.length
+                    ? `${picked.length} ${picked.length === 1 ? "account" : "accounts"} picked`
+                    : "No accounts picked yet"}
+                </span>
+              </div>
+            )}
           </div>
         </div>
+        <DownloadSteps
+          steps={steps}
+          smartSteps={source === "smart" ? runSteps : null}
+          next={{ source: source === "smart" ? "sgp-bulk" : source, mode }}
+          disabled={active}
+          onChange={setSteps}
+        />
         <DownloadTargets
           value={targets}
           onChange={setTargets}
           disabled={active}
-          idsOnly={mode === "new"}
+          idsOnly={runSteps.some((step) => step.mode === "new")}
         />
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
-            disabled={
-              checking || starting || targetsError !== null || (scope === "picked" && !picked)
+            disabled={checking || starting || targetsError !== null || noPick}
+            title={
+              noPick
+                ? "Pick the accounts first"
+                : "See the checks and what a run would download; nothing is downloaded"
             }
-            title={scope === "picked" && !picked ? "Pick the accounts with Start first" : undefined}
             onClick={() => void checkAndPlan()}
           >
             Check and plan
           </Button>
-          {scope === "picked" ? (
-            <AccountPicker
-              disabled={active || starting || targetsError !== null}
-              onConfirm={(puuids) => start(puuids)}
-            />
-          ) : (
-            <Button
-              disabled={active || starting || state === null || !ready || targetsError !== null}
-              onClick={() => start()}
-            >
-              {starting ? "Checking…" : "Start"}
-            </Button>
+          <Button
+            disabled={
+              active || starting || state === null || !ready || targetsError !== null || noPick
+            }
+            title={
+              noPick
+                ? "Pick the accounts first"
+                : "Check the client and the sources, offer a backup, then download"
+            }
+            onClick={() => void launch(options)}
+          >
+            {starting ? "Checking…" : "Start"}
+          </Button>
+          {runSteps.length > 1 && (
+            <span className="text-[12px] text-lol-text">Runs {runSteps.length} steps</span>
           )}
           {message && <span className="text-[12.5px] text-lol-loss">{message}</span>}
         </div>
-        {source !== "smart" && isRiotSource(source) && (
-          <p className="text-[12.5px] text-lol-text-bright">{riotPaceText(mode)}</p>
-        )}
-        <p className="text-[11.5px] text-lol-text">
-          Only accounts signed in to this app. Starting checks the client and the sources, then
-          offers a backup first. A game a source answers 404 for is set aside (ignored matches) and
-          left out of later gap fills. The match history service and the League client get one
-          request at a time, half a second apart. Pause holds the run before the next game or batch.
-        </p>
       </Panel>
 
       <DownloadCheck result={check} loading={checking} loadingText={checkingText} />

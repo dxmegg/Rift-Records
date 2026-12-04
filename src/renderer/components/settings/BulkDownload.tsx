@@ -23,9 +23,13 @@ function accountLabel(account: SavedAccount): string {
 export function AccountPicker({
   disabled,
   onConfirm,
+  label = "Accounts",
+  confirmVerb = "Download",
 }: {
   disabled: boolean;
   onConfirm: (puuids: string[]) => void;
+  label?: string;
+  confirmVerb?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [accounts, setAccounts] = useState<SavedAccount[]>([]);
@@ -50,8 +54,8 @@ export function AccountPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="subtle" disabled={disabled} className="w-36">
-          Accounts <ChevronDownIcon className="size-3.5" />
+        <Button variant="subtle" disabled={disabled} className="min-w-36">
+          {label} <ChevronDownIcon className="size-3.5" />
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80 space-y-2">
@@ -91,7 +95,7 @@ export function AccountPicker({
             onConfirm([...picked]);
           }}
         >
-          Download {picked.size} {picked.size === 1 ? "account" : "accounts"}
+          {confirmVerb} {picked.size} {picked.size === 1 ? "account" : "accounts"}
         </Button>
       </PopoverContent>
     </Popover>
