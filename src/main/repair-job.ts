@@ -168,6 +168,24 @@ export function runRepairPlanJob(
   });
 }
 
+// One game rebuilt from its stored data, as the inspector asks: the same local action as a plan
+export function planForGame(
+  gameId: number,
+): { ok: true; plan: RepairAction[] } | { ok: false; message: string } {
+  const row = connection
+    .prepare("SELECT raw_gz IS NOT NULL AS raw FROM games WHERE game_id = ?")
+    .get(gameId) as { raw: number } | undefined;
+  if (!row) return { ok: false, message: "No such game is stored" };
+  if (!row.raw) return { ok: false, message: "No stored data for this game: download it again" };
+  // Any check whose repair is rebuild-local gives that action for a game with its stored data
+  const plan = buildRepairPlan(
+    [{ check: "deep-participants", gameIds: [gameId] }],
+    new Set([gameId]),
+    new Set(),
+  );
+  return { ok: true, plan };
+}
+
 // The plan for the chosen checks of the last scan, from the database as it is now: quick checks are
 // counted again over the same scope, deep findings are kept for games still stored. Nothing from
 // the window but the check ids.

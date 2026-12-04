@@ -2263,6 +2263,10 @@ export type ScanResult =
   | { ok: false; reason: "stopped" | "busy" | "failed"; message: string };
 
 // A repair job's end: what it did and, for a repair plan, the gaps of its games before → after
+export type GameDeleteResult =
+  | { ok: true; tables: Record<string, number> }
+  | { ok: false; reason: "cancelled" | "busy" | "failed"; message: string };
+
 export type RepairRunResult =
   | {
       ok: true;
@@ -2757,7 +2761,12 @@ export interface ElectronAPI {
     checks: string[],
   ) => Promise<{ ok: true; plan: RepairAction[] } | { ok: false; message: string }>;
   // Asks about a backup, then runs the plan as a job
-  runRepair: (checks: string[]) => Promise<RepairRunResult>;
+  // With a game id: the inspector's Rebuild of that game from its stored data
+  runRepair: (checks: string[], gameId?: number) => Promise<RepairRunResult>;
+  // The stored game's JSON with player ids as "Player N"; null when only rows are stored
+  inspectorRaw: (gameId: number) => Promise<{ json: string; bytes: number } | null>;
+  // Asks first (rows to remove, then a backup), then deletes one game
+  deleteGame: (gameId: number) => Promise<GameDeleteResult>;
   // One of the existing repairs as a job, with the backup question when it writes much
   runRepairTool: (id: RepairToolId) => Promise<RepairRunResult>;
   inspectGame: (gameId: number) => Promise<GameInspection | null>;

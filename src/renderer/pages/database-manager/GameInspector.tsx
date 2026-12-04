@@ -1,18 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { GameInspection } from "../../../shared/api";
+import type { GameInspection, RepairRunResult } from "../../../shared/api";
+import { isActive } from "../../../shared/jobs";
 import { EmptyState } from "../../components/EmptyState";
+import { JobPanel } from "../../components/jobs/JobPanel";
 import { Panel } from "../../components/Panel";
 import { queueLabel } from "../../components/QueueSelect";
 import { TransferProgress } from "../../components/TransferProgress";
 import { Button, INPUT_CLASS } from "../../components/settings/parts";
+import { useJobs } from "../../hooks/useJobs";
 import { formatDuration, formatNumber } from "../../lib/format";
 import { DOWNLOADER_PATH, downloaderLink } from "../../lib/downloaderLink";
 import { ManagerHeader } from "./Header";
+import { VerifyPanel } from "./DownloadVerify";
 import { inspectorPath } from "./Scanner";
 
 // Database Manager: everything stored about one game and how it fares in each scanner check.
-// Read-only; refetching and rebuilding come with the repair stage.
+// Writes only through its buttons: Rebuild and Delete ask about a backup first.
 
 const STATE: Record<
   GameInspection["checks"][number]["state"],
@@ -34,6 +38,74 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
+// The stored game's JSON, read only when opened; player ids come as "Player N" from the main process
+function StoredData({ gameId }: { gameId: number }) {
+  const [open, setOpen] = useState(false);
+  const [raw, setRaw] = useState<{ json: string; bytes: number } | null | undefined>(undefined);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  useEffect(() => {
+    if (!open || raw !== undefined) return;
+    let mounted = true;
+    window.api
+      .inspectorRaw(gameId)
+      .then((result) => {
+        if (mounted) setRaw(result);
+      })
+      .catch((err: unknown) => {
+        if (mounted) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [open, raw, gameId]);
+  const copy = async (text: string) => {
+    try {
+      await window.api.copyText(text);
+      setCopied("Copied.");
+    } catch (err: unknown) {
+      setCopied(`Could not copy: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  };
+  return (
+    <Panel className="space-y-2">
+      <button
+        type="button"
+        className="font-display text-[16px] font-bold text-lol-text-bright"
+        onClick={() => setOpen((value) => !value)}
+      >
+        {open ? "Stored data ▾" : "Show stored data ▸"}
+      </button>
+      {open &&
+        (error ? (
+          <EmptyState text={`Could not read the stored data: ${error}`} className="text-lol-loss" />
+        ) : raw === undefined ? (
+          <EmptyState text="Reading the stored game…" />
+        ) : raw === null ? (
+          <EmptyState text="Only rows are stored for this game, no stored game data." />
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-lol-text">
+              <span>
+                {formatNumber(Math.ceil(raw.bytes / 1024))} KB as shown · player ids replaced with
+                Player 1…10
+              </span>
+              <span className="flex items-center gap-2">
+                {copied && <span>{copied}</span>}
+                <Button variant="subtle" onClick={() => void copy(raw.json)}>
+                  Copy
+                </Button>
+              </span>
+            </div>
+            <pre className="max-h-[480px] overflow-auto rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 font-mono text-[11.5px] text-lol-text-bright">
+              {raw.json}
+            </pre>
+          </>
+        ))}
+    </Panel>
+  );
+}
+
 export default function GameInspector() {
   const { gameId: param } = useParams();
   const navigate = useNavigate();
@@ -42,6 +114,23 @@ export default function GameInspector() {
   // undefined while loading; null when no such game is stored
   const [game, setGame] = useState<GameInspection | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  // Bumped after a rebuild, so the rows and checks are read again
+  const [reload, setReload] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [rebuilt, setRebuilt] = useState<RepairRunResult | null>(null);
+  const [deleted, setDeleted] = useState<Record<string, number> | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const { jobs, now } = useJobs();
+  const repairJob = useMemo(
+    () => jobs.filter((job) => job.kind === "repair").at(-1) ?? null,
+    [jobs],
+  );
+
+  useEffect(() => {
+    setRebuilt(null);
+    setDeleted(null);
+    setActionError(null);
+  }, [gameId]);
 
   useEffect(() => {
     setInput(param ?? "");
@@ -60,7 +149,39 @@ export default function GameInspector() {
     return () => {
       mounted = false;
     };
-  }, [gameId, param]);
+  }, [gameId, param, reload]);
+
+  const rebuild = async (id: number) => {
+    setBusy(true);
+    setActionError(null);
+    setRebuilt(null);
+    try {
+      const result = await window.api.runRepair([], id);
+      if (result.ok) {
+        setRebuilt(result);
+        setReload((n) => n + 1);
+      } else if (result.reason !== "cancelled") {
+        setActionError(result.message);
+      }
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (id: number) => {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const result = await window.api.deleteGame(id);
+      if (result.ok) setDeleted(result.tables);
+      else if (result.reason !== "cancelled") setActionError(result.message);
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const open = () => {
     const id = input.trim();
@@ -85,9 +206,12 @@ export default function GameInspector() {
           Inspect
         </Button>
         <span className="text-[11.5px] text-lol-text">
-          What is stored for one game, table by table, and each scanner check for it. Read-only.
+          What is stored for one game, table by table, and each scanner check for it.
         </span>
       </Panel>
+
+      {repairJob && isActive(repairJob) && <JobPanel job={repairJob} now={now} />}
+      {actionError && <EmptyState text={actionError} className="text-lol-loss" />}
 
       {gameId === null ? (
         <EmptyState variant="roomy" text="Enter a game ID, or open one from the scanner." />
@@ -97,6 +221,13 @@ export default function GameInspector() {
           text={`Could not read the game: ${error}`}
           className="text-lol-loss"
         />
+      ) : deleted ? (
+        <EmptyState
+          variant="roomy"
+          text={`Deleted: ${Object.entries(deleted)
+            .map(([name, n]) => `${name} ${n}`)
+            .join(", ")}. The game stays on the skipped list, so a sync will not bring it back.`}
+        />
       ) : game === undefined ? (
         <TransferProgress label="Reading the game" percent={null} />
       ) : game === null ? (
@@ -105,9 +236,9 @@ export default function GameInspector() {
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div className="flex flex-col gap-4">
             <Panel className="space-y-2">
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-display text-[16px] font-bold text-lol-text-bright">Game</h2>
-                <span className="flex items-center gap-3">
+                <span className="flex flex-wrap items-center justify-end gap-2">
                   <Button
                     variant="subtle"
                     className="h-7"
@@ -115,6 +246,28 @@ export default function GameInspector() {
                     onClick={() => void navigate(DOWNLOADER_PATH, downloaderLink([game.gameId]))}
                   >
                     Download again
+                  </Button>
+                  <Button
+                    variant="subtle"
+                    className="h-7"
+                    disabled={busy || game.rawBytes === null}
+                    title={
+                      game.rawBytes === null
+                        ? "No stored game data to rebuild from: download it again"
+                        : "Rebuilds teams, players, timeline and scores from the stored data; asks about a backup first"
+                    }
+                    onClick={() => void rebuild(game.gameId)}
+                  >
+                    Rebuild from stored data
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    className="h-7"
+                    disabled={busy}
+                    title="Shows what would be removed, then asks about a backup"
+                    onClick={() => void remove(game.gameId)}
+                  >
+                    Delete game
                   </Button>
                   <Link
                     to={`/match/${game.gameId}`}
@@ -200,6 +353,14 @@ export default function GameInspector() {
               </table>
             </div>
           </Panel>
+          {rebuilt?.ok && rebuilt.verify && (
+            <div className="xl:col-span-2">
+              <VerifyPanel verify={rebuilt.verify} />
+            </div>
+          )}
+          <div className="xl:col-span-2">
+            <StoredData gameId={game.gameId} />
+          </div>
         </div>
       )}
     </div>

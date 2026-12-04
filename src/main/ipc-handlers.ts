@@ -22,7 +22,10 @@ import { cacheDragonAsset } from "./dragon-assets";
 import { getBackupDir, getDbDir } from "./paths";
 import { databaseFacts, getDiagnostics } from "./diagnostics";
 import { runScanJob } from "./scan-job";
-import { planFromLastScan, runRepairPlanJob, runRepairTool } from "./repair-job";
+import { planForGame, planFromLastScan, runRepairPlanJob, runRepairTool } from "./repair-job";
+import { notifyGamesUpdated } from "./lcu/backfill";
+import { deleteGame, deleteGamePreview, storedGameRaw } from "./db/matches";
+import { anonymizeRaw } from "../shared/anonymize-raw";
 import { REPAIR_TOOLS } from "../shared/repairs";
 import { getLogsDir } from "./logger";
 import { changeBackupFolder, changeDbFolder, getStorageInfo } from "./storage";
@@ -40,6 +43,7 @@ import { backfillTeamsLocal } from "./db/backfill-teams-local";
 import { backfillTimelineLocal } from "./db/backfill-timeline-local";
 import type { BackfillProgress } from "./db/timeline";
 import type {
+  GameDeleteResult,
   RepairRunResult,
   DashboardData,
   HomeAccountFilter,
@@ -1435,18 +1439,25 @@ export function registerIpcHandlers() {
   const checkIds = (value: unknown): string[] =>
     Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
   ipcMain.handle("repair:plan", (_event, checks: unknown) => planFromLastScan(checkIds(checks)));
-  ipcMain.handle("repair:run", async (event, checks: unknown): Promise<RepairRunResult> => {
-    const planned = planFromLastScan(checkIds(checks));
-    if (!planned.ok) return { ok: false, reason: "failed", message: planned.message };
-    const win = senderWindow(event);
-    if (
-      planned.plan.some((action) => action.needsBackup && action.id !== "download") &&
-      !(await askBackupFirst(win, "repairing these games", "pre-repair", true))
-    ) {
-      return { ok: false, reason: "cancelled", message: "Cancelled" };
-    }
-    return runRepairPlanJob(planned.plan, win);
-  });
+  ipcMain.handle(
+    "repair:run",
+    async (event, checks: unknown, gameId: unknown): Promise<RepairRunResult> => {
+      // With a game id, the inspector's Rebuild of that one game; the checks are not used
+      const planned =
+        typeof gameId === "number" && Number.isInteger(gameId)
+          ? planForGame(gameId)
+          : planFromLastScan(checkIds(checks));
+      if (!planned.ok) return { ok: false, reason: "failed", message: planned.message };
+      const win = senderWindow(event);
+      if (
+        planned.plan.some((action) => action.needsBackup && action.id !== "download") &&
+        !(await askBackupFirst(win, "repairing these games", "pre-repair", true))
+      ) {
+        return { ok: false, reason: "cancelled", message: "Cancelled" };
+      }
+      return runRepairPlanJob(planned.plan, win);
+    },
+  );
   ipcMain.handle("repair:tool", async (event, id: unknown): Promise<RepairRunResult> => {
     const tool = REPAIR_TOOLS.find((t) => t.id === id);
     if (!tool) return { ok: false, reason: "failed", message: "Unknown repair" };
@@ -1458,6 +1469,45 @@ export function registerIpcHandlers() {
       return { ok: false, reason: "cancelled", message: "Cancelled" };
     }
     return runRepairTool(tool.id, win);
+  });
+  ipcMain.handle("inspector:raw", (_event, gameId: unknown) => {
+    if (typeof gameId !== "number" || !Number.isInteger(gameId)) return null;
+    const raw = storedGameRaw(gameId);
+    if (raw === null) return null;
+    const json = JSON.stringify(anonymizeRaw(raw), null, 2);
+    return { json, bytes: Buffer.byteLength(json) };
+  });
+  ipcMain.handle("inspector:delete", async (event, gameId: unknown): Promise<GameDeleteResult> => {
+    if (typeof gameId !== "number" || !Number.isInteger(gameId)) {
+      return { ok: false, reason: "failed", message: "Not a game id" };
+    }
+    const blocked = writeBlocker();
+    if (blocked) return { ok: false, reason: "busy", message: blocked };
+    const { tables } = deleteGamePreview(gameId);
+    const rows = Object.values(tables).reduce((sum, n) => sum + n, 0);
+    if (rows === 0) return { ok: false, reason: "failed", message: "No such game is stored" };
+    const win = senderWindow(event);
+    const answer = await confirm(win, {
+      tone: "warning",
+      message: `Delete game ${gameId}? Removes ${rows} rows from ${Object.keys(tables).length} tables`,
+      detail: Object.entries(tables)
+        .map(([name, n]) => `${name}: ${n}`)
+        .join("\n"),
+      buttons: ["Delete", "Cancel"],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (answer !== 0 || !(await askBackupFirst(win, "deleting this game", "pre-delete", true))) {
+      return { ok: false, reason: "cancelled", message: "Cancelled" };
+    }
+    // A writer may have started while the questions were open
+    const by = writeBlocker();
+    if (by) return { ok: false, reason: "busy", message: by };
+    const deleted = deleteGame(gameId);
+    console.log(`[inspector] deleted game ${gameId}:`, deleted.tables);
+    invalidateAllCaches();
+    notifyGamesUpdated(win);
+    return { ok: true, tables: deleted.tables };
   });
   ipcMain.handle("db:inspect-game", (_event, gameId: unknown) =>
     typeof gameId === "number" && Number.isInteger(gameId)

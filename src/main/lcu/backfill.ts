@@ -154,7 +154,9 @@ async function runBackfillForAccount(
     );
   }
 
-  const pending = ids.filter((id) => !known.has(id));
+  // A game deleted in the Database Manager stays on the skipped list and is not brought back
+  const ignored = db.getIgnoredGameIds();
+  const pending = ids.filter((id) => !known.has(id) && !ignored.has(id));
 
   const progress = (current: number, added: number) => {
     if (win && !win.isDestroyed()) {
@@ -323,8 +325,9 @@ export async function fetchNewGames(
 
   const games = historyResponse.games?.games || historyResponse.games || [];
 
+  const ignored = db.getIgnoredGameIds();
   for (const game of games) {
-    if (db.gameExists(game.gameId)) continue;
+    if (db.gameExists(game.gameId) || ignored.has(game.gameId)) continue;
     let fullGame: any;
     try {
       fullGame = await fetchGameDetails(game.gameId);

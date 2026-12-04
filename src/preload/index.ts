@@ -523,7 +523,10 @@ const api: ElectronAPI = {
     only?: string;
   }) => ipcRenderer.invoke("db:scan-missing", options),
   repairPlan: (checks: string[]) => ipcRenderer.invoke("repair:plan", checks),
-  runRepair: (checks: string[]) => ipcRenderer.invoke("repair:run", checks),
+  runRepair: (checks: string[], gameId?: number) =>
+    ipcRenderer.invoke("repair:run", checks, gameId),
+  inspectorRaw: (gameId: number) => ipcRenderer.invoke("inspector:raw", gameId),
+  deleteGame: (gameId: number) => ipcRenderer.invoke("inspector:delete", gameId),
   runRepairTool: (id: RepairToolId) => ipcRenderer.invoke("repair:tool", id),
   inspectGame: (gameId: number) => ipcRenderer.invoke("db:inspect-game", gameId),
   getDiagnostics: (probe: boolean) => ipcRenderer.invoke("app:diagnostics", probe),

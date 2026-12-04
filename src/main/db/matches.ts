@@ -844,6 +844,61 @@ export function markIgnoredGame(gameId: number): void {
   db.prepare("INSERT OR IGNORE INTO ignored_games (game_id) VALUES (?)").run(gameId);
 }
 
+// Tables with a game_id column, children first and games last: the foreign keys do not cascade.
+// Read from the schema, so a new table is included; the skipped list is kept on purpose.
+function gameTables(): string[] {
+  const tables = (
+    db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+      .all() as { name: string }[]
+  ).map((row) => row.name);
+  return tables
+    .filter(
+      (name) =>
+        name !== "ignored_games" &&
+        (db.prepare(`PRAGMA table_info("${name}")`).all() as { name: string }[]).some(
+          (column) => column.name === "game_id",
+        ),
+    )
+    .sort((a, b) => Number(a === "games") - Number(b === "games") || a.localeCompare(b));
+}
+
+// How many rows of each table one game has, without changing anything
+export function deleteGamePreview(gameId: number): { tables: Record<string, number> } {
+  const tables: Record<string, number> = {};
+  for (const name of gameTables()) {
+    const { n } = db
+      .prepare(`SELECT COUNT(*) AS n FROM "${name}" WHERE game_id = ?`)
+      .get(gameId) as {
+      n: number;
+    };
+    if (n > 0) tables[name] = n;
+  }
+  return { tables };
+}
+
+// Removes one game from every table in one transaction and puts it on the skipped list, so no
+// sync brings it back
+export function deleteGame(gameId: number): { tables: Record<string, number> } {
+  return db.transaction(() => {
+    const tables: Record<string, number> = {};
+    for (const name of gameTables()) {
+      const { changes } = db.prepare(`DELETE FROM "${name}" WHERE game_id = ?`).run(gameId);
+      if (changes > 0) tables[name] = changes;
+    }
+    markIgnoredGame(gameId);
+    return { tables };
+  })();
+}
+
+// The stored game's JSON as it came in, or null when only rows are stored
+export function storedGameRaw(gameId: number): unknown {
+  const row = db.prepare("SELECT raw_gz FROM games WHERE game_id = ?").get(gameId) as
+    | { raw_gz: Buffer | null }
+    | undefined;
+  return row?.raw_gz ? JSON.parse(zlib.gunzipSync(row.raw_gz).toString("utf8")) : null;
+}
+
 export function getIgnoredGameIds(): Set<number> {
   const rows = db.prepare("SELECT game_id FROM ignored_games").all() as { game_id: number }[];
   return new Set(rows.map((row) => row.game_id));
