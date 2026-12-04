@@ -42,6 +42,8 @@ const state = {
     row(12, "skipped", "Not there, set aside: SGP 404"),
     row(13, "skipped", "Not there, set aside: SGP 404", "Drugi#EUW"),
     row(14, "failed", `Gracz#EUNE answered 500 for ${puuid}`, "Drugi#EUW"),
+    row(4030158133, "skipped", "Not there: 404 /game-timelines/4030158133"),
+    row(4030158134, "skipped", "Not there: 404 /game-timelines/4030158134"),
   ],
   options: { source: "sgp-single", mode: "missing", scope: "all", filter: { patch: "16.23" } },
   verify: { lines: [{ id: "timeline", label: "Timeline", before: 3, after: 1 }], games: 4 },
@@ -63,6 +65,8 @@ assert.ok(report.includes("targets: patch 16.23"), report);
 assert.ok(report.includes("2 min 5 s"), report);
 assert.ok(report.includes("3.0 MB"), report);
 assert.ok(report.includes("Failed games: 14"), report);
+// The same reason for different games is one line
+assert.ok(report.includes("Not there: 404 /game-timelines/(game) · 2"), report);
 // Nothing has run yet
 assert.equal(buildReport({ ...state, progress: null }, []), "No download has run in this session.");
 console.log("download report checks passed");

@@ -503,7 +503,9 @@ export function buildReport(state: DataDownloadState, accountNames: string[]): s
   const runRows = rows.filter((row) => row.at >= progress.startedAt);
   const reasons = new Map<string, number>();
   for (const row of runRows) {
-    if (row.reason) reasons.set(row.reason, (reasons.get(row.reason) ?? 0) + 1);
+    // Game ids inside a reason would give every game a line of its own
+    const reason = row.reason?.replace(/\b\d{8,}\b/g, "(game)");
+    if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
   }
   const failed = failedGameIds(rows, progress.startedAt);
   const lines = [
