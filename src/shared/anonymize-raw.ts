@@ -13,6 +13,8 @@ const ID_KEYS = new Set([
   "matchHistoryUri",
   "riotIdGameName",
   "riotIdTagline",
+  // Older Match-V5 games
+  "riotIdName",
   // Added by the app: the saved account the game was stored for
   "_ownerPuuid",
 ]);

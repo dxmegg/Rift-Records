@@ -29,7 +29,8 @@ export type DeepWorkerMessage =
       schema: number;
       tables: Record<string, number>;
       gameIds: number[];
-      accounts: number;
+      // null when the file has no accounts table
+      accounts: number | null;
     }
   | { type: "done"; peakHeapBytes: number; stopped: boolean };
 
@@ -179,7 +180,7 @@ function countRows(conn: Database.Database): void {
     schema: conn.pragma("user_version", { simple: true }) as number,
     tables,
     gameIds,
-    accounts: tables.summoner ?? 0,
+    accounts: tables.summoner ?? null,
   });
 }
 

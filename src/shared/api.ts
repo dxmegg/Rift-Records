@@ -2273,7 +2273,8 @@ export type BackupVerify = {
   at: number;
   schema: number;
   games: number;
-  accounts: number;
+  // null when the backup has no accounts table
+  accounts: number | null;
   // quick_check and foreign key problems; empty when the file is sound
   problems: string[];
 };

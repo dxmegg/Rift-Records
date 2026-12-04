@@ -21,6 +21,7 @@ const v5 = {
         puuid: "puuid-b",
         riotIdGameName: "Bravo",
         riotIdTagline: "EUNE",
+        riotIdName: "Bravo-old",
         summonerId: "sum-b",
         kills: 5,
       },
@@ -63,7 +64,7 @@ const lcu = {
 };
 
 const originals = {
-  v5: ["puuid-a", "puuid-b", "Alpha", "Bravo", "EUNE", "sum-a", "sum-b"],
+  v5: ["puuid-a", "puuid-b", "Alpha", "Bravo", "EUNE", "sum-a", "sum-b", "Bravo-old"],
   lcu: [
     "puuid-c",
     "puuid-d",

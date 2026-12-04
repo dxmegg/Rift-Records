@@ -303,7 +303,7 @@ export default function Backups() {
                         >
                           {check.ok
                             ? check.result.problems.length === 0
-                              ? `OK · schema v${check.result.schema} · ${formatNumber(check.result.games)} games · ${formatNumber(check.result.accounts)} accounts`
+                              ? `OK · schema v${check.result.schema} · ${formatNumber(check.result.games)} games · ${check.result.accounts === null ? "accounts unknown" : `${formatNumber(check.result.accounts)} accounts`}`
                               : `${check.result.problems.length} problems: ${check.result.problems.slice(0, 3).join("; ")}`
                             : failure(check)}
                         </td>

@@ -899,6 +899,10 @@ export function storedGameRaw(gameId: number): unknown {
   return row?.raw_gz ? JSON.parse(zlib.gunzipSync(row.raw_gz).toString("utf8")) : null;
 }
 
+export function isIgnoredGame(gameId: number): boolean {
+  return db.prepare("SELECT 1 FROM ignored_games WHERE game_id = ?").get(gameId) !== undefined;
+}
+
 export function getIgnoredGameIds(): Set<number> {
   const rows = db.prepare("SELECT game_id FROM ignored_games").all() as { game_id: number }[];
   return new Set(rows.map((row) => row.game_id));

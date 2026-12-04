@@ -93,7 +93,7 @@ export function runWorker(
     worker.on("exit", (code) => {
       finish();
       // After done this changes nothing: the promise is settled
-      if (code !== 0) reject(new Error(`The deep scan stopped (worker exit code ${code})`));
+      if (code !== 0) reject(new Error(`The worker stopped (exit code ${code})`));
     });
   });
 }
@@ -105,6 +105,15 @@ let lastScan: LastScan | null = null;
 
 export function lastScanFindings(): LastScan | null {
   return lastScan;
+}
+
+// Games rebuilt from their stored data no longer hold the deep findings the scan saw in them
+export function forgetDeepFindings(gameIds: readonly number[]): void {
+  if (!lastScan) return;
+  const fixed = new Set(gameIds);
+  for (const check of Object.keys(lastScan.deep)) {
+    lastScan.deep[check] = lastScan.deep[check].filter((gameId) => !fixed.has(gameId));
+  }
 }
 
 export function runScanJob(options: ScanOptions): Promise<ScanResult> {

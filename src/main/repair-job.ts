@@ -1,6 +1,11 @@
 import type { BrowserWindow } from "electron";
 import type { RepairRunResult } from "../shared/api";
-import { buildRepairPlan, type RepairAction, REPAIR_FOR } from "../shared/repair-plan";
+import {
+  buildRepairPlan,
+  type RepairAction,
+  REPAIR_FOR,
+  RUNS_LOCALLY,
+} from "../shared/repair-plan";
 import type { RepairToolId } from "../shared/repairs";
 import { REPAIR_TOOLS } from "../shared/repairs";
 import { verifySummary } from "../shared/scan";
@@ -12,7 +17,7 @@ import { rebuildGamesFromRaw } from "./db/rebuild-games";
 import { db as connection } from "./db";
 import { missingGameIds } from "./db/scanner";
 import { backfillScores } from "./db/scoring";
-import { lastScanFindings } from "./scan-job";
+import { forgetDeepFindings, lastScanFindings } from "./scan-job";
 import * as dragon from "./dragon";
 import { jobs } from "./jobs";
 import type { JobContext } from "./jobs/engine";
@@ -108,19 +113,11 @@ export function runRepairTool(
   });
 }
 
-// Actions that run here; download opens the downloader and none has nothing to run
-const RUNS_HERE = new Set([
-  "rebuild-local",
-  "recalculate-scores",
-  "repair-owners",
-  "merge-accounts",
-]);
-
 export function runRepairPlanJob(
   plan: readonly RepairAction[],
   win: BrowserWindow | null,
 ): Promise<RepairRunResult> {
-  const actions = plan.filter((action) => RUNS_HERE.has(action.id));
+  const actions = plan.filter((action) => RUNS_LOCALLY.has(action.id));
   const gameIds = [...new Set(actions.flatMap((action) => action.games))];
   return startJob("Repair plan", win, async (ctx) => {
     ctx.setPhases(actions.map((action) => ({ id: action.id, label: action.label })));
@@ -135,9 +132,12 @@ export function runRepairPlanJob(
         let rebuilt = 0;
         for (let start = 0; start < action.games.length; start += BATCH) {
           await ctx.checkpoint();
-          const result = rebuildGamesFromRaw(action.games.slice(start, start + BATCH));
+          const batch = action.games.slice(start, start + BATCH);
+          const result = rebuildGamesFromRaw(batch);
           rebuilt += result.rebuilt;
           skipped.push(...result.skipped);
+          const left = new Set(result.skipped.map((skip) => skip.gameId));
+          forgetDeepFindings(batch.filter((gameId) => !left.has(gameId)));
           ctx.progress({
             phaseDone: Math.min(start + BATCH, action.games.length),
             phaseTotal: action.games.length,

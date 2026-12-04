@@ -88,7 +88,7 @@ function StoredData({ gameId }: { gameId: number }) {
             <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-lol-text">
               <span>
                 {formatNumber(Math.ceil(raw.bytes / 1024))} KB as shown · player ids replaced with
-                Player 1…10
+                Player N
               </span>
               <span className="flex items-center gap-2">
                 {copied && <span>{copied}</span>}

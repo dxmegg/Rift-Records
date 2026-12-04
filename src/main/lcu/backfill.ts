@@ -1,3 +1,4 @@
+import { isIgnoredGame } from "../db/matches";
 import { BrowserWindow } from "electron";
 import * as db from "../db";
 import { invalidateDashboardCache } from "../db/dashboard-cache";
@@ -180,6 +181,11 @@ async function runBackfillForAccount(
       continue;
     }
 
+    // Deleted while its details were fetched
+    if (isIgnoredGame(gameId)) {
+      progress(i + 1, added);
+      continue;
+    }
     if (
       db.insertGameFull(game, account.puuid, "lcu", false, {
         gameName: account.gameName,
@@ -335,6 +341,8 @@ export async function fetchNewGames(
       fullGame = game;
     }
 
+    // Deleted while its details were fetched
+    if (isIgnoredGame(game.gameId)) continue;
     const inserted = db.insertGameFull(fullGame, trackedSummoner.puuid, "lcu");
     if (inserted) {
       newGamesCount++;

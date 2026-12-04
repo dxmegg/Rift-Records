@@ -19,6 +19,7 @@ import {
   QUEUE_SCOPE_REST,
 } from "../../../shared/queues";
 import { scanDelta } from "../../../shared/scan";
+import { Checkbox } from "@/components/ui/checkbox";
 import ChampionIcon from "../../components/ChampionIcon";
 import { EmptyState } from "../../components/EmptyState";
 import { FilterChip } from "../../components/FilterChip";
@@ -132,11 +133,10 @@ function CheckRow({
       >
         <td className="w-6 px-2 py-2" onClick={(event) => event.stopPropagation()}>
           {!empty && (
-            <input
-              type="checkbox"
+            <Checkbox
               aria-label={`Pick ${check.label} for the repair plan`}
               checked={selected}
-              onChange={(event) => onSelect(event.target.checked)}
+              onCheckedChange={(state) => onSelect(state === true)}
             />
           )}
         </td>

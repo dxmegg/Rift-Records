@@ -30,6 +30,7 @@ import {
 } from "../../src/main/db";
 import { MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
 import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
+import { deleteGame, deleteGamePreview, isIgnoredGame } from "../../src/main/db/matches";
 import { restoreSummonerFull } from "../../src/main/db/summoner";
 import {
   createBackup,
@@ -806,6 +807,34 @@ assert.deepEqual(
   [0, 0],
 );
 assert.deepEqual(rebuildGamesFromRaw([]), { rebuilt: 0, timelines: 0, skipped: [] });
+
+// ---- deleting one game removes its rows from every table and keeps it from coming back ----
+const withGame = (gameId: number) =>
+  (
+    db
+      .prepare(
+        "SELECT m.name FROM sqlite_master m WHERE m.type = 'table' AND m.name <> 'ignored_games' AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) WHERE name = 'game_id')",
+      )
+      .pluck()
+      .all() as string[]
+  ).reduce(
+    (sum, name) =>
+      sum +
+      (db
+        .prepare(`SELECT COUNT(*) FROM "${name}" WHERE game_id = ?`)
+        .pluck()
+        .get(gameId) as number),
+    0,
+  );
+const otherBefore = withGame(1003);
+const preview = deleteGamePreview(1001);
+assert.ok(preview.tables.games === 1 && (preview.tables.match_participants ?? 0) > 0);
+assert.deepEqual(deleteGame(1001), preview);
+assert.equal(withGame(1001), 0);
+assert.equal(withGame(1003), otherBefore);
+assert.equal(isIgnoredGame(1001), true);
+assert.deepEqual(db.pragma("foreign_key_check"), []);
+assert.deepEqual(deleteGamePreview(1001), { tables: {} });
 
 closeDatabase();
 console.log("transfer checks passed");

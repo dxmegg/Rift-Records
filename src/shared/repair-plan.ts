@@ -80,6 +80,14 @@ const ACTIONS: Record<RepairActionId, { label: string; source: string; note: str
 
 const ORDER = Object.keys(ACTIONS) as RepairActionId[];
 
+// Actions the Repair button runs; download opens the downloader and none has nothing to run
+export const RUNS_LOCALLY: ReadonlySet<RepairActionId> = new Set([
+  "rebuild-local",
+  "recalculate-scores",
+  "repair-owners",
+  "merge-accounts",
+]);
+
 // findings: only checks that found something. hasRaw: games with their stored game;
 // hasTimelineRaw: games with their stored timeline
 export function buildRepairPlan(

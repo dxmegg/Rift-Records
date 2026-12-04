@@ -1504,6 +1504,7 @@ export function registerIpcHandlers() {
       message: `Delete game ${gameId}? Removes ${rows} rows from ${Object.keys(tables).length} tables`,
       detail: Object.entries(tables)
         .map(([name, n]) => `${name}: ${n}`)
+        .concat("Sync and downloads skip it afterwards; only a backup brings it back.")
         .join("\n"),
       buttons: ["Delete", "Cancel"],
       defaultId: 1,

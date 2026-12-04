@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { RepairRunResult } from "../../../shared/api";
 import { isActive } from "../../../shared/jobs";
-import type { RepairAction } from "../../../shared/repair-plan";
+import { type RepairAction, RUNS_LOCALLY } from "../../../shared/repair-plan";
 import { EmptyState } from "../../components/EmptyState";
 import { JobPanel } from "../../components/jobs/JobPanel";
 import { Panel } from "../../components/Panel";
@@ -15,13 +15,11 @@ import { VerifyPanel } from "./DownloadVerify";
 // The repair plan for the findings picked in the scanner, worked out in the main process from the
 // last scan. Repair runs the local actions; a download is only opened in the downloader.
 
-const LOCAL = new Set(["rebuild-local", "recalculate-scores", "repair-owners", "merge-accounts"]);
-
 const games = (count: number) => `${formatNumber(count)} ${count === 1 ? "game" : "games"}`;
 
 function outline(plan: RepairAction[]): string {
   const parts = plan
-    .filter((action) => LOCAL.has(action.id))
+    .filter((action) => RUNS_LOCALLY.has(action.id))
     .map((action) =>
       action.id === "rebuild-local"
         ? `rebuilds ${games(action.games.length)} from their stored data and rescores them`
@@ -51,12 +49,14 @@ export function RepairPlanPanel({ checks, onClose }: { checks: string[]; onClose
     [jobs],
   );
   const key = checks.join(",");
+  // Bumped after a repair, so the plan shows what is left
+  const [reload, setReload] = useState(0);
 
+  useEffect(() => setResult(null), [key]);
   useEffect(() => {
     let cancelled = false;
     setPlan(null);
     setError(null);
-    setResult(null);
     window.api
       .repairPlan(checks)
       .then((answer) => {
@@ -71,15 +71,16 @@ export function RepairPlanPanel({ checks, onClose }: { checks: string[]; onClose
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the ids, not the array, name the plan
-  }, [key]);
+  }, [key, reload]);
 
-  const canRepair = plan?.some((action) => LOCAL.has(action.id)) ?? false;
+  const canRepair = plan?.some((action) => RUNS_LOCALLY.has(action.id)) ?? false;
   const repair = async () => {
     setRunning(true);
     setResult(null);
     try {
       const answer = await window.api.runRepair(checks);
       setResult(answer);
+      if (answer.ok) setReload((n) => n + 1);
     } catch (err: unknown) {
       setResult({
         ok: false,
