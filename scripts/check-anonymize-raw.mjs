@@ -31,6 +31,7 @@ const v5 = {
 // LCU shape: identities apart from the stats, numeric account ids, a history link
 const lcu = {
   gameId: 2,
+  ownerPuuid: "owner-long-id",
   _ownerPuuid: "saved-owner-id",
   participantIdentities: [
     {
@@ -77,6 +78,7 @@ const originals = {
     "EUW",
     "player_history",
     "saved-owner-id",
+    "owner-long-id",
   ],
 };
 

@@ -50,6 +50,9 @@ export const REPAIR_FOR: Record<string, RepairActionId> = {
 
 // Checks whose local rebuild reads the stored timeline rather than the stored game
 const FROM_TIMELINE = new Set(["timeline", "deep-timeline"]);
+// Checks whose local rebuild needs the teams in the stored game, which games saved by the old
+// Riot sync lack
+export const FROM_TEAMS = new Set(["teams", "bans", "deep-teams"]);
 
 const NONE_NOTES: Record<string, string> = {
   champions: "Usually a new champion: it shows once Data Dragon has it",
@@ -89,11 +92,13 @@ export const RUNS_LOCALLY: ReadonlySet<RepairActionId> = new Set([
 ]);
 
 // findings: only checks that found something. hasRaw: games with their stored game;
-// hasTimelineRaw: games with their stored timeline
+// hasTimelineRaw: games with their stored timeline; hasTeamsRaw: games whose stored game holds
+// the teams (all with a stored game when not given)
 export function buildRepairPlan(
   findings: readonly RepairFinding[],
   hasRaw: ReadonlySet<number>,
   hasTimelineRaw: ReadonlySet<number>,
+  hasTeamsRaw: ReadonlySet<number> = hasRaw,
 ): RepairAction[] {
   const games = new Map<RepairActionId, Set<number>>();
   const notes = new Map<RepairActionId, Set<string>>();
@@ -106,7 +111,11 @@ export function buildRepairPlan(
     const id = REPAIR_FOR[finding.check] ?? "none";
     // A finding without games (accounts, the database file) still names its action
     if (id === "rebuild-local" && finding.gameIds.length > 0) {
-      const stored = FROM_TIMELINE.has(finding.check) ? hasTimelineRaw : hasRaw;
+      const stored = FROM_TIMELINE.has(finding.check)
+        ? hasTimelineRaw
+        : FROM_TEAMS.has(finding.check)
+          ? hasTeamsRaw
+          : hasRaw;
       const local = finding.gameIds.filter((gameId) => stored.has(gameId));
       const rest = finding.gameIds.filter((gameId) => !stored.has(gameId));
       if (local.length > 0) add("rebuild-local", local);

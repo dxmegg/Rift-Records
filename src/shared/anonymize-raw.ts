@@ -72,8 +72,8 @@ export function anonymizeRaw(raw: Json): Json {
     return Object.fromEntries(
       Object.entries(value).map(([child, item]) => [
         child,
-        ID_KEYS.has(child) && isId(item)
-          ? child === "_ownerPuuid"
+        (ID_KEYS.has(child) || /puuid/i.test(child)) && isId(item)
+          ? /owner/i.test(child)
             ? (labels.get(String(item)) ?? "Your account")
             : (own ?? labels.get(String(item)) ?? label(String(item)))
           : replace(item, child),

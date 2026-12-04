@@ -122,6 +122,8 @@ export function participantStatements() {
 }
 
 export function writeTeamsAndBans(gameId: number, raw: any): void {
+  // A payload without teams (old Riot sync) leaves the rows a download brought as they are
+  if (!Array.isArray(raw?.teams)) return;
   const { teams, bans } = teamRowsFromRaw(raw);
   const stmts = participantStatements();
   stmts.clearTeams.run(gameId);
@@ -162,7 +164,9 @@ export function writeParticipants(
   const stmts = participantStatements();
   stmts.clearParticipants.run(gameId);
   stmts.clearAugments.run(gameId);
-  stmts.clearChallenges.run(gameId);
+  // LCU game details carry no challenges: the ones a download brought stay
+  const challenges = challengeRowsFromRaw(raw, gameId);
+  if (challenges.length > 0) stmts.clearChallenges.run(gameId);
 
   for (const row of rows) {
     stmts.participant.run({
@@ -287,7 +291,7 @@ export function writeParticipants(
       );
     }
   }
-  for (const challenge of challengeRowsFromRaw(raw, gameId)) {
+  for (const challenge of challenges) {
     stmts.challenge.run(
       challenge.game_id,
       challenge.participant_id,

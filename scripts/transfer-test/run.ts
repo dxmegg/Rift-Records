@@ -809,6 +809,35 @@ assert.deepEqual(
   [0, 0],
 );
 assert.deepEqual(rebuildGamesFromRaw([]), { rebuilt: 0, timelines: 0, skipped: [] });
+// A stored game without teams (old Riot sync) leaves the team rows as they are
+const teamsOf = (gameId: number) =>
+  db.prepare("SELECT * FROM match_teams WHERE game_id = ? ORDER BY team_id").all(gameId);
+// Rows that came from elsewhere, such as a later download
+db.prepare(
+  "INSERT OR REPLACE INTO match_teams (game_id, team_id, win) VALUES (1003, 100, 1), (1003, 200, 0)",
+).run();
+const teams1003 = teamsOf(1003);
+const raw1003 = JSON.parse(
+  zlib
+    .gunzipSync(db.prepare("SELECT raw_gz FROM games WHERE game_id = 1003").pluck().get() as Buffer)
+    .toString("utf8"),
+);
+delete raw1003.teams;
+// Challenges a download brought, which a stored game from the client does not carry
+db.prepare(
+  "INSERT INTO match_participant_challenges (game_id, participant_id, challenge_key, value) VALUES (1003, 1, 'kda', 3.5)",
+).run();
+const challengesOf = (gameId: number) =>
+  db.prepare("SELECT COUNT(*) FROM match_challenge_values WHERE game_id = ?").pluck().get(gameId);
+const challenges1003 = challengesOf(1003);
+assert.ok((challenges1003 as number) > 0);
+for (const participant of raw1003.participants ?? []) delete participant.challenges;
+db.prepare("UPDATE games SET raw_gz = ? WHERE game_id = 1003").run(
+  zlib.gzipSync(JSON.stringify(raw1003)),
+);
+assert.equal(rebuildGamesFromRaw([1003]).rebuilt, 1);
+assert.deepEqual(teamsOf(1003), teams1003);
+assert.equal(challengesOf(1003), challenges1003);
 
 // ---- deleting one game removes its rows from every table and keeps it from coming back ----
 const withGame = (gameId: number) =>

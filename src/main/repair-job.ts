@@ -3,9 +3,11 @@ import type { RepairRunResult } from "../shared/api";
 import {
   buildRepairPlan,
   type RepairAction,
+  FROM_TEAMS,
   REPAIR_FOR,
   RUNS_LOCALLY,
 } from "../shared/repair-plan";
+import { unpackRaw } from "./db/payload-parse";
 import type { RepairToolId } from "../shared/repairs";
 import { REPAIR_TOOLS } from "../shared/repairs";
 import { verifySummary } from "../shared/scan";
@@ -39,7 +41,7 @@ const TOOLS: Record<RepairToolId, () => Promise<string>> = {
   },
   "recalculate-scores": async () => {
     await dragon.waitForChampionData();
-    return `${db.recalculateAllScores()} games rescored`;
+    return `${db.recalculateAllScores().games} games rescored`;
   },
   "teams-and-bans": async () => {
     const result = backfillTeamsLocal();
@@ -223,5 +225,15 @@ export function planFromLastScan(
     check: finding.check,
     gameIds: finding.gameIds.filter((gameId) => stored.has(gameId)),
   }));
-  return { ok: true, plan: buildRepairPlan(current, hasRaw, hasTimelineRaw) };
+  // Only the games of team findings are unpacked, to see whether their stored game has teams
+  const teamGames = current
+    .filter((finding) => FROM_TEAMS.has(finding.check))
+    .flatMap((finding) => finding.gameIds.filter((gameId) => hasRaw.has(gameId)));
+  const readRaw = connection.prepare("SELECT raw_gz FROM games WHERE game_id = ?").pluck();
+  const hasTeamsRaw = new Set(
+    [...new Set(teamGames)].filter((gameId) =>
+      Array.isArray(unpackRaw(readRaw.get(gameId) as Buffer | null)?.teams),
+    ),
+  );
+  return { ok: true, plan: buildRepairPlan(current, hasRaw, hasTimelineRaw, hasTeamsRaw) };
 }

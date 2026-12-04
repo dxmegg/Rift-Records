@@ -37,6 +37,21 @@ assert.deepEqual(timeline["rebuild-local"].games, [5]);
 assert.deepEqual(timeline.download.games, [6]);
 
 // Champions cannot be fixed here, with a note and no backup
+// A stored game without teams (saved by the old Riot sync) cannot rebuild teams or bans
+const noTeams = byId(
+  buildRepairPlan(
+    [
+      { check: "teams", gameIds: [1, 2] },
+      { check: "deep-participants", gameIds: [2] },
+    ],
+    new Set([1, 2]),
+    none,
+    new Set([1]),
+  ),
+);
+assert.deepEqual(noTeams["rebuild-local"].games, [1, 2]);
+assert.deepEqual(noTeams.download.games, [2]);
+
 const champions = byId(buildRepairPlan([{ check: "champions", gameIds: [9] }], none, none));
 assert.deepEqual(champions.none.games, [9]);
 assert.equal(champions.none.needsBackup, false);
