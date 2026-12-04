@@ -13,6 +13,7 @@ import {
   describeFilter,
   isRiotSource,
   stepsOf,
+  stepFailureEndsRun,
   onlyIdFilter,
   jobProgress,
   planTotals,
@@ -807,6 +808,10 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
             skip,
           });
         }
+      } catch (err) {
+        if (stepFailureEndsRun({ aborted: signal.aborted, stepIndex, stepCount: steps.length }))
+          throw err;
+        log("error", `Step ${stepIndex + 1} stopped: ${errorText(err)}`);
       } finally {
         current.stepResults.push({
           source: step.source,

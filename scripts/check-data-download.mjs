@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import {
   SOURCE_MODES,
+  stepFailureEndsRun,
   downloadSpeed,
   jobProgress,
   riotGamesPerMinute,
@@ -304,3 +305,9 @@ assert.deepEqual(
   }).steps,
   [{ source: "sgp-single", mode: "refresh", fromAccount: 0, skipIds: [9] }],
 );
+
+// A failed step hands over to the next one; a stop or the last step ends the run
+assert.equal(stepFailureEndsRun({ aborted: false, stepIndex: 0, stepCount: 4 }), false);
+assert.equal(stepFailureEndsRun({ aborted: true, stepIndex: 0, stepCount: 4 }), true);
+assert.equal(stepFailureEndsRun({ aborted: false, stepIndex: 3, stepCount: 4 }), true);
+assert.equal(stepFailureEndsRun({ aborted: false, stepIndex: 0, stepCount: 1 }), true);

@@ -72,6 +72,16 @@ export type DataDownloadOptions = {
   filter?: TargetFilter;
 };
 
+// A step that fails hands over to the next one, which may reach the games another way.
+// A stop ends the run, and so does a failing last step.
+export function stepFailureEndsRun(at: {
+  aborted: boolean;
+  stepIndex: number;
+  stepCount: number;
+}): boolean {
+  return at.aborted || at.stepIndex >= at.stepCount - 1;
+}
+
 export function stepsOf(options: DataDownloadOptions): DownloadStep[] {
   return options.steps ?? [{ source: options.source, mode: options.mode }];
 }

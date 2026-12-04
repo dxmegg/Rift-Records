@@ -557,7 +557,7 @@ export default function Downloader() {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
-            disabled={checking || starting || targetsError !== null || noPick}
+            disabled={active || checking || starting || targetsError !== null || noPick}
             title={
               noPick
                 ? "Pick the accounts first"
@@ -580,8 +580,10 @@ export default function Downloader() {
           >
             {starting ? "Checking…" : "Start"}
           </Button>
-          {runSteps.length > 1 && (
-            <span className="text-[12px] text-lol-text">Runs {runSteps.length} steps</span>
+          {(source === "smart" || steps.length > 0) && (
+            <span className="text-[12px] text-lol-text">
+              Runs the {runSteps.length === 1 ? "step" : `${runSteps.length} steps`} listed above
+            </span>
           )}
           {message && <span className="text-[12.5px] text-lol-loss">{message}</span>}
         </div>

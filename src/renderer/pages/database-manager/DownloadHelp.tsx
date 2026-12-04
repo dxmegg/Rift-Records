@@ -190,7 +190,8 @@ export function DownloadHelp() {
           <Term name="Steps">
             "Add step" puts the source and mode above on a list; Start then runs the list one step
             after another over the same accounts (at most {MAX_STEPS}). New games can only be the
-            first step. With an empty list Start runs the source and mode above.
+            first step. With an empty list Start runs the source and mode above. A step that fails
+            hands over to the next one; the log says why it stopped.
           </Term>
         </Section>
 

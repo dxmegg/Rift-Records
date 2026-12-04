@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   MAX_STEPS,
   MODE_LABELS,
@@ -29,13 +28,8 @@ export function DownloadSteps({
   disabled: boolean;
   onChange: (steps: DownloadStep[]) => void;
 }) {
-  const [error, setError] = useState<string | null>(null);
   const shown = smartSteps ?? steps;
-  const add = () => {
-    const problem = addStepError(steps, next);
-    setError(problem);
-    if (!problem) onChange([...steps, next]);
-  };
+  const problem = addStepError(steps, next);
   return (
     <div className="space-y-2">
       <div className="text-[11px] font-semibold uppercase tracking-wider text-lol-text">Steps</div>
@@ -56,10 +50,7 @@ export function DownloadSteps({
                   disabled={disabled}
                   className="shrink-0 text-[11.5px] text-lol-text hover:text-lol-loss disabled:opacity-40"
                   title="Take this step off the list"
-                  onClick={() => {
-                    setError(null);
-                    onChange(steps.filter((_, i) => i !== index));
-                  }}
+                  onClick={() => onChange(steps.filter((_, i) => i !== index))}
                 >
                   Remove
                 </button>
@@ -77,9 +68,9 @@ export function DownloadSteps({
           <Button
             variant="subtle"
             className="h-7"
-            disabled={disabled || steps.length >= MAX_STEPS}
+            disabled={disabled || problem !== null}
             title={`Add ${SOURCE_LABELS[next.source]} · ${MODE_LABELS[next.mode]} as the next step`}
-            onClick={add}
+            onClick={() => onChange([...steps, next])}
           >
             Add step
           </Button>
@@ -88,19 +79,11 @@ export function DownloadSteps({
             className="h-7"
             disabled={disabled || steps.length === 0}
             title="Empty the list"
-            onClick={() => {
-              setError(null);
-              onChange([]);
-            }}
+            onClick={() => onChange([])}
           >
             Clear
           </Button>
-          {steps.length >= MAX_STEPS && (
-            <span className="text-[11.5px] text-lol-text">At most {MAX_STEPS} steps.</span>
-          )}
-          {error && steps.length < MAX_STEPS && (
-            <span className="text-[11.5px] text-lol-loss">{error}</span>
-          )}
+          {problem && <span className="text-[11.5px] text-lol-text">{problem}</span>}
         </div>
       )}
     </div>
