@@ -1,0 +1,50 @@
+name: Bug report
+description: Something in the app does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Logs can contain player names, and the diagnostics report contains paths with your Windows user name: remove what is not needed. Security problems go to [SECURITY.md](https://github.com/dxmegg/Rift-Records/blob/main/SECURITY.md), not here.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Shown next to the name at the top of the sidebar.
+      placeholder: v1.0.3
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics report
+      description: Settings → Diagnostics → Copy report. Optional, but it often saves a round of questions.
+      render: text
+  - type: textarea
+    id: errors
+    attributes:
+      label: errors.log
+      description: Settings → Diagnostics → Logs opens the folder. Paste the lines from around the time of the problem.
+      render: text
