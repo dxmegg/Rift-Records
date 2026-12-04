@@ -34,7 +34,7 @@ export class RiotApiError extends Error {
     readonly status: number,
     readonly endpoint: string,
   ) {
-    super(`Riot API returned ${status} for ${redactRiotPath(endpoint)}`);
+    super(`Riot API returned ${status} for ${endpoint}`);
   }
 }
 
@@ -330,7 +330,8 @@ async function riotFetch<T>(
           `${logPrefix}Riot API error ${response.status} for ${redactRiotPath(proxyUrl)}: ${body || "<empty response>"}`,
         );
       }
-      throw new RiotApiError(response.status, proxyUrl);
+      // Logged errors print their fields too, so the address is redacted before it is kept
+      throw new RiotApiError(response.status, redactRiotPath(proxyUrl));
     }
     const parsed = JSON.parse(body) as T;
     markSuccess("riot");

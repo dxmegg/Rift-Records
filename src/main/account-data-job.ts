@@ -45,7 +45,11 @@ async function fromRiot(account: db.SavedAccountData): Promise<AccountFromRiot |
 }
 
 const errorKind = (err: unknown) =>
-  err instanceof RiotApiError ? `Riot API ${err.status}` : "not reachable";
+  err instanceof RiotApiError
+    ? `Riot API ${err.status}`
+    : err instanceof Error
+      ? err.name
+      : "error";
 
 export function refreshAccountData(puuids: string[] | null): Promise<AccountRefreshResult> {
   const accounts = db
