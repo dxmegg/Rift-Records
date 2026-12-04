@@ -13,3 +13,6 @@ HANDOFF*
 
 # Playwright MCP session logs
 .playwright-mcp/
+
+# Impeccable design hook cache
+.impeccable/hook.cache.json
