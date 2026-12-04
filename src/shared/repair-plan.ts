@@ -1,0 +1,127 @@
+// The repair plan: which fix each scanner finding needs, and for which games. No imports, so a
+// script can test it. The table follows the `fix` texts of the checks in db/scanner.ts.
+
+export type RepairActionId =
+  | "rebuild-local"
+  | "download"
+  | "recalculate-scores"
+  | "repair-owners"
+  | "merge-accounts"
+  | "none";
+
+export type RepairAction = {
+  id: RepairActionId;
+  label: string;
+  // Sorted, each game once
+  games: number[];
+  needsBackup: boolean;
+  source: string;
+  note: string | null;
+};
+
+export type RepairFinding = { check: string; gameIds: number[] };
+
+// rebuild-local turns into download for a game without its stored data (see buildRepairPlan)
+export const REPAIR_FOR: Record<string, RepairActionId> = {
+  teams: "rebuild-local",
+  bans: "rebuild-local",
+  timeline: "rebuild-local",
+  participants: "download",
+  augments: "download",
+  raw: "download",
+  version: "download",
+  duration: "download",
+  challenges: "download",
+  pings: "download",
+  // Download again brings the teams with the game
+  "team-win": "download",
+  "owner-stats": "repair-owners",
+  "your-win": "repair-owners",
+  score: "recalculate-scores",
+  accounts: "merge-accounts",
+  champions: "none",
+  "deep-participants": "rebuild-local",
+  "deep-teams": "rebuild-local",
+  "deep-timeline": "rebuild-local",
+  "deep-owner-win": "repair-owners",
+  file: "none",
+  "file-full": "none",
+};
+
+// Checks whose local rebuild reads the stored timeline rather than the stored game
+const FROM_TIMELINE = new Set(["timeline", "deep-timeline"]);
+
+const NONE_NOTES: Record<string, string> = {
+  champions: "Usually a new champion: it shows once Data Dragon has it",
+  file: "Restore a backup: rows cannot mend the database file",
+  "file-full": "Restore a backup: rows cannot mend the database file",
+};
+
+const ACTIONS: Record<RepairActionId, { label: string; source: string; note: string | null }> = {
+  "rebuild-local": { label: "Rebuild from stored data", source: "local", note: null },
+  download: {
+    label: "Download again",
+    source: "SGP single (refresh)",
+    note: "Opens the downloader with these games; you start it there",
+  },
+  "recalculate-scores": { label: "Recalculate scores", source: "local", note: null },
+  "repair-owners": {
+    label: "Repair accounts and your stats",
+    source: "local",
+    note: "Runs on the whole database",
+  },
+  "merge-accounts": {
+    label: "Merge duplicate accounts",
+    source: "local",
+    note: "Runs on the whole database",
+  },
+  none: { label: "Can't be fixed here", source: "–", note: null },
+};
+
+const ORDER = Object.keys(ACTIONS) as RepairActionId[];
+
+// hasRaw: games with their stored game; hasTimelineRaw: games with their stored timeline
+export function buildRepairPlan(
+  findings: readonly RepairFinding[],
+  hasRaw: ReadonlySet<number>,
+  hasTimelineRaw: ReadonlySet<number>,
+): RepairAction[] {
+  const games = new Map<RepairActionId, Set<number>>();
+  const notes = new Map<RepairActionId, Set<string>>();
+  const add = (id: RepairActionId, gameIds: number[]) => {
+    const set = games.get(id) ?? new Set<number>();
+    for (const gameId of gameIds) set.add(gameId);
+    games.set(id, set);
+  };
+  for (const finding of findings) {
+    const id = REPAIR_FOR[finding.check] ?? "none";
+    if (id === "rebuild-local") {
+      const stored = FROM_TIMELINE.has(finding.check) ? hasTimelineRaw : hasRaw;
+      add(
+        "rebuild-local",
+        finding.gameIds.filter((gameId) => stored.has(gameId)),
+      );
+      const rest = finding.gameIds.filter((gameId) => !stored.has(gameId));
+      if (rest.length > 0) add("download", rest);
+      continue;
+    }
+    add(id, finding.gameIds);
+    if (id === "none") {
+      const note = NONE_NOTES[finding.check] ?? "No repair is known for this check";
+      notes.set("none", (notes.get("none") ?? new Set()).add(note));
+    }
+  }
+  return (
+    ORDER.filter((id) => games.has(id))
+      .map((id) => ({
+        id,
+        label: ACTIONS[id].label,
+        games: [...(games.get(id) ?? [])].sort((a, b) => a - b),
+        needsBackup: id !== "none",
+        source: ACTIONS[id].source,
+        note: id === "none" ? [...(notes.get("none") ?? [])].join(". ") : ACTIONS[id].note,
+      }))
+      // A rebuild whose games all went to download leaves nothing behind
+      .filter((action) => action.games.length > 0 || action.id === "merge-accounts")
+  );
+}
