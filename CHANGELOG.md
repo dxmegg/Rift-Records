@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.4 (2026-12-04)
+
+- New Database Manager tab in Settings: find stored games with missing data, repair them, download what is missing, check and compare backups, and see how big each table is
+- Downloader: pick games by id, date, patch or queue, see the plan before starting, let Smart fill choose the best source for each game, run several steps in a row, continue after Stop, and copy a report without player names
+- Scanner lists games with missing data and suggests a repair for each finding; Game Inspector shows everything stored for one game and can rebuild, download again or delete it
+- Accounts panel: level, rank, champion mastery, challenges and honor for every saved account
+- Static data panel: champion, item, augment, rune, spell and queue data, with the ids the app does not know yet
+- Full match data is now downloaded for every queue, not only ARAM Mayhem
+- New games show up in every view on their own, with a "New game added" notice
+- The Check button in the title bar replaces Sync and page reload; right-click now offers copy and paste
+- Backup and storage questions open inside the app instead of Windows dialogs, and the taskbar button flashes instead of the window jumping to the front
+- Trends: new Augments tab, CC time, multikills, map sides and summoner spells; richer Over time chart, Recent form with 30 games, and Sessions with Recent, Best, Most games and Longest views
+- Work in progress is now called Dev tab
+- Fixed turret damage counted twice in the Trends economy panel
+- Fixed the score breakdown tooltip being cut off at the bottom of the window
+- "… ago" now counts from the end of a game, not its start
+- Champions from the Jade mode now show their names, and runes use the newest game data
+- Dropdown lists are no longer cut off by the panel they open in
+
 ## 1.0.3 (2026-12-02)
 
 - Trends tab rebuilt: seven date ranges (7 days to all time), a fixed header with your key figures and how they changed against the previous period, and six tabs: Overview, Performance, Habits, When you play, History and Matchups

@@ -6,6 +6,15 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 
 ## Recent Changes
 
+**1.0.4**
+
+- **(NEW)** Database Manager in Settings: scan for missing data, repair, download, check backups and table sizes
+- **(NEW)** Accounts and Static data panels: rank, mastery, challenges and honor for every saved account
+- **(NEW)** Full match data for every queue, and new games appear in every view on their own
+- **(IMPROVED)** Trends: Augments tab, CC time, multikills, map sides, summoner spells and richer charts
+- **(CHANGED)** Check button in the title bar replaces Sync; questions open inside the app instead of Windows dialogs
+- Various small fixes
+
 **1.0.3**
 
 - **(NEW)** Trends tab rebuilt: seven date ranges, a fixed header with period-over-period changes, and six tabs (Overview, Performance, Habits, When you play, History, Matchups)
@@ -30,15 +39,6 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 - **(IMPROVED)** Safer backups: plain `.db` backups are kept, and a failed restore puts your current database back
 - **(IMPROVED)** More accurate Diagnostics page, and unexpected errors reach the log files
 - Fixed an "EPIPE: broken pipe" error window
-- Various small fixes
-
-**1.0.0**
-
-- **(NEW)** The numbering starts again: 1.0.0 brings together everything from the early builds
-- **(NEW)** Diagnostics page in Settings: versions, connections, database and folders, with a report to copy or export
-- **(NEW)** Log files in the program data folder, with tokens and player ids removed
-- **(NEW)** What's new button in the top bar; the update window lists every release you missed
-- **(IMPROVED)** Item statistics no longer freeze the window for about a second
 - Various small fixes
 
 Full history: [CHANGELOG.md](CHANGELOG.md) · [Early builds changelog](CHANGELOG-EARLY.md)
