@@ -611,6 +611,12 @@ export async function getProfileData(
     totalMasteryPoints: 0,
     totalMasteryScore: 0,
     topMasteryChampions: topMasteryEntries,
+    allMasteryChampions:
+      mastery?.map(({ championId, championPoints, championLevel }) => ({
+        championId,
+        championPoints,
+        championLevel,
+      })) ?? null,
     rankedSolo: rankedEntry(league, "RANKED_SOLO_5x5"),
     rankedFlex: rankedEntry(league, "RANKED_FLEX_SR"),
   };

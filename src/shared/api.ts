@@ -18,6 +18,7 @@ import type { ConfirmRequest } from "./confirm";
 import type { RepairAction } from "./repair-plan";
 import type { RepairToolId } from "./repairs";
 import type { CountRow } from "./backup-compare";
+import type { SavedAccountData } from "./account-data";
 
 export interface GameRecord {
   game_id: number;
@@ -2145,6 +2146,8 @@ export interface ProfileData {
   totalMasteryPoints: number;
   totalMasteryScore: number;
   topMasteryChampions: ProfileMasteryChampion[] | null;
+  // Every champion the Riot API has mastery for; null when it did not say
+  allMasteryChampions?: ProfileMasteryChampion[] | null;
   rankedSolo: ProfileRankedEntry | null;
   rankedFlex: ProfileRankedEntry | null;
 }
@@ -2289,6 +2292,10 @@ export type BackupCompare = {
 export type GameDeleteResult =
   | { ok: true; tables: Record<string, number> }
   | { ok: false; reason: "cancelled" | "busy" | "failed"; message: string };
+
+export type AccountRefreshResult =
+  | { ok: true; refreshed: number; total: number }
+  | { ok: false; reason: "busy" | "stopped" | "failed" | "cancelled"; message: string };
 
 export type RepairRunResult =
   | {
@@ -2811,6 +2818,10 @@ export interface ElectronAPI {
   restoreOlderGames: () => Promise<RestoreOlderGamesResult | { error: string }>;
   listBackups: () => Promise<BackupInfo[]>;
   // Read-only jobs: a packed backup is unpacked into the temp folder and removed after
+  // Every saved account with its stored account data
+  getAccountData: () => Promise<SavedAccountData[]>;
+  // Asks about a backup, then refreshes the accounts (null: all) as a job
+  refreshAccountData: (puuids: string[] | null) => Promise<AccountRefreshResult>;
   verifyBackup: (file: string) => Promise<BackupCheckResult<BackupVerify>>;
   compareBackup: (file: string) => Promise<BackupCheckResult<BackupCompare>>;
   createBackup: () => Promise<{ success: boolean; backup?: BackupInfo; error?: string }>;

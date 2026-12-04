@@ -2,6 +2,11 @@ import { db } from "../db";
 import { getSetting } from "./settings";
 import { identityFromGame } from "./matches";
 import type { MasteryChampion, RankEntry } from "../../shared/api";
+import {
+  EMPTY_ACCOUNT_DATA,
+  type AccountData,
+  type SavedAccountData,
+} from "../../shared/account-data";
 
 export type SummonerUpsertSource = "lcu" | "riot" | "import";
 
@@ -174,6 +179,12 @@ export function restoreSummonerFull(row: {
   ranked_flex_json: string | null;
   mastery_json: string | null;
   last_seen: number | null;
+  // Schema v36; exports made before it lack them
+  mastery_full_json?: string | null;
+  challenges_json?: string | null;
+  honor_json?: string | null;
+  riot_data_at?: number | null;
+  client_data_at?: number | null;
 }): void {
   db.prepare(`
     INSERT OR REPLACE INTO summoner (
@@ -189,9 +200,14 @@ export function restoreSummonerFull(row: {
       ranked_solo_json,
       ranked_flex_json,
       mastery_json,
-      last_seen
+      last_seen,
+      mastery_full_json,
+      challenges_json,
+      honor_json,
+      riot_data_at,
+      client_data_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     row.puuid,
     row.game_name,
@@ -206,6 +222,11 @@ export function restoreSummonerFull(row: {
     row.ranked_flex_json,
     row.mastery_json,
     row.last_seen,
+    row.mastery_full_json ?? null,
+    row.challenges_json ?? null,
+    row.honor_json ?? null,
+    row.riot_data_at ?? null,
+    row.client_data_at ?? null,
   );
 }
 
@@ -492,6 +513,93 @@ export function getAllPuuids(): string[] {
 export function getVisiblePuuids(): string[] {
   const rows = db.prepare("SELECT puuid FROM visible_summoner").all() as { puuid: string }[];
   return rows.map((r) => r.puuid);
+}
+
+type AccountDataRow = {
+  summoner_level: number | null;
+  profile_icon: number | null;
+  ranked_solo_json: string | null;
+  ranked_flex_json: string | null;
+  mastery_json: string | null;
+  mastery_full_json: string | null;
+  challenges_json: string | null;
+  honor_json: string | null;
+  riot_data_at: number | null;
+  client_data_at: number | null;
+};
+
+const ACCOUNT_DATA_COLUMNS = `summoner_level, profile_icon, ranked_solo_json, ranked_flex_json,
+  mastery_json, mastery_full_json, challenges_json, honor_json, riot_data_at, client_data_at`;
+
+function accountDataFromRow(row: AccountDataRow): AccountData {
+  return {
+    summonerLevel: row.summoner_level,
+    profileIconId: row.profile_icon,
+    rankedSolo: parseSnapshotJson(row.ranked_solo_json),
+    rankedFlex: parseSnapshotJson(row.ranked_flex_json),
+    masteryTop: parseSnapshotJson(row.mastery_json),
+    masteryFull: parseSnapshotJson(row.mastery_full_json),
+    challenges: parseSnapshotJson(row.challenges_json),
+    honor: parseSnapshotJson(row.honor_json),
+    riotDataAt: row.riot_data_at,
+    clientDataAt: row.client_data_at,
+  };
+}
+
+export function getAccountData(puuid: string): AccountData {
+  const row = db
+    .prepare(`SELECT ${ACCOUNT_DATA_COLUMNS} FROM summoner WHERE puuid = ?`)
+    .get(puuid) as AccountDataRow | undefined;
+  return row ? accountDataFromRow(row) : EMPTY_ACCOUNT_DATA;
+}
+
+const json = (value: unknown) => (value == null ? null : JSON.stringify(value));
+
+// Writes what mergeAccountData decided, so a null here is a value no source ever gave
+export function saveAccountData(puuid: string, data: AccountData): void {
+  db.prepare(`
+    UPDATE summoner
+    SET summoner_level = ?, profile_icon = ?, ranked_solo_json = ?, ranked_flex_json = ?,
+        mastery_json = ?, mastery_full_json = ?, challenges_json = ?, honor_json = ?,
+        riot_data_at = ?, client_data_at = ?
+    WHERE puuid = ?
+  `).run(
+    data.summonerLevel,
+    data.profileIconId,
+    json(data.rankedSolo),
+    json(data.rankedFlex),
+    json(data.masteryTop),
+    json(data.masteryFull),
+    json(data.challenges),
+    json(data.honor),
+    data.riotDataAt,
+    data.clientDataAt,
+    puuid,
+  );
+}
+
+// Every saved account with what the app knows about it, for the accounts panel
+export function listAccountData(): SavedAccountData[] {
+  const rows = db
+    .prepare(
+      `SELECT puuid, game_name, tag_line, platform, ${ACCOUNT_DATA_COLUMNS}
+         FROM summoner ORDER BY last_seen DESC`,
+    )
+    .all() as Array<
+    AccountDataRow & {
+      puuid: string;
+      game_name: string | null;
+      tag_line: string | null;
+      platform: string | null;
+    }
+  >;
+  return rows.map((row) => ({
+    ...accountDataFromRow(row),
+    puuid: row.puuid,
+    gameName: row.game_name,
+    tagLine: row.tag_line,
+    platform: row.platform,
+  }));
 }
 
 export function listSavedSummoners(): Array<{

@@ -18,6 +18,7 @@ import {
   getCurrentSummoner,
 } from "./connection";
 import { str, num, rec } from "./live";
+import { mergeAccountData, type AccountFromClient } from "../../shared/account-data";
 
 let watcherInterval: NodeJS.Timeout | null = null;
 
@@ -73,6 +74,54 @@ export async function getProfileExtras(): Promise<ProfileExtras> {
   };
 }
 
+// What only the client knows about the signed-in account; a part it does not answer stays null
+export async function readClientAccountData(): Promise<AccountFromClient | null> {
+  const ask = async (url: string): Promise<unknown> => {
+    try {
+      return await lcuRequest(url);
+    } catch (err) {
+      // A missing part keeps the stored value; the others still count
+      console.warn(`[lcu] account data: ${url} unavailable:`, friendlyErrorMessage(err));
+      return null;
+    }
+  };
+  const [summary, honor, mastery] = await Promise.all([
+    ask("/lol-challenges/v1/summary-player-data/local-player"),
+    ask("/lol-honor-v2/v1/profile"),
+    ask("/lol-champion-mastery/v1/local-player/champion-mastery"),
+  ]);
+  // Nothing answered: no client data, so its date does not move
+  if (summary === null && honor === null && mastery === null) return null;
+  const c = rec(summary);
+  const h = rec(honor);
+  return {
+    challenges:
+      typeof c.totalChallengeScore === "number"
+        ? {
+            level: str(c.overallChallengeLevel),
+            points: c.totalChallengeScore,
+            percentile: typeof c.positionPercentile === "number" ? c.positionPercentile : null,
+          }
+        : null,
+    honor:
+      typeof h.honorLevel === "number"
+        ? { level: h.honorLevel, checkpoint: numberField(h.checkpoint) }
+        : null,
+    mastery: Array.isArray(mastery)
+      ? mastery
+          .map((entry) => {
+            const m = recordPayload(entry);
+            return {
+              championId: numberField(m.championId),
+              level: numberField(m.championLevel),
+              points: numberField(m.championPoints),
+            };
+          })
+          .filter((entry) => entry.championId > 0)
+      : null,
+  };
+}
+
 export async function collectAndSaveSnapshot(): Promise<void> {
   let summoner: CurrentSummoner;
   try {
@@ -100,6 +149,13 @@ export async function collectAndSaveSnapshot(): Promise<void> {
     rankedFlex: extras?.rankedFlex,
     topMasteryChampions: extras?.topMasteryChampions,
   });
+  const client = await readClientAccountData();
+  if (client) {
+    db.saveAccountData(
+      summoner.puuid,
+      mergeAccountData(db.getAccountData(summoner.puuid), null, client, Date.now()),
+    );
+  }
   if (summoner.puuid && summoner.gameName) {
     const updated = db.updateParticipantNames(
       summoner.puuid,

@@ -411,7 +411,12 @@ export function createTables() {
       ranked_solo_json TEXT,
       ranked_flex_json TEXT,
       mastery_json TEXT,
-      last_seen INTEGER
+      last_seen INTEGER,
+      mastery_full_json TEXT,
+      challenges_json TEXT,
+      honor_json TEXT,
+      riot_data_at INTEGER,
+      client_data_at INTEGER
     );
 
     CREATE TABLE IF NOT EXISTS settings (
@@ -538,7 +543,7 @@ export function createIndexes() {
 // versioning, so it could be missing any subset of the columns v1 adds — which
 // is why each step checks for its column rather than assuming. A database that
 // createTables just built is also version 0, and lands on the same no-op path.
-export const SCHEMA_VERSION = 35;
+export const SCHEMA_VERSION = 36;
 
 export function tableColumns(table: string): Set<string> {
   const rows = db.pragma(`table_info(${table})`) as { name: string }[];
@@ -1788,6 +1793,22 @@ export function migrateToV35(): void {
   db.exec("CREATE TABLE IF NOT EXISTS deleted_games (game_id INTEGER PRIMARY KEY)");
 }
 
+// Account data from the Riot API and the client, each with the date it last answered; mastery_json
+// keeps the top 5 the profile draws
+export function migrateToV36(): void {
+  const columns = tableColumns("summoner");
+  const additions = [
+    ["mastery_full_json", "TEXT"],
+    ["challenges_json", "TEXT"],
+    ["honor_json", "TEXT"],
+    ["riot_data_at", "INTEGER"],
+    ["client_data_at", "INTEGER"],
+  ] as const;
+  for (const [name, definition] of additions) {
+    if (!columns.has(name)) db.exec(`ALTER TABLE summoner ADD COLUMN ${name} ${definition}`);
+  }
+}
+
 export type MigrationProgress = (text: string) => void;
 
 // Lets the progress window repaint and the system see the program is alive
@@ -2182,6 +2203,7 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
   if (current < 33) migrateToV33();
   if (current < 34) await migrateToV34(onProgress, backupFirst);
   if (current < 35) migrateToV35();
+  if (current < 36) migrateToV36();
 
   db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }

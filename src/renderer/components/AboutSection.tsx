@@ -189,7 +189,8 @@ const PAYLOAD_INFO = [
   },
   {
     category: "Summoner",
-    description: "Saved account identity and latest profile snapshots.",
+    description:
+      "Saved account identity, latest profile snapshots and account data from the Riot API and the client.",
     fields: [
       "puuid",
       "game_name",
@@ -204,6 +205,11 @@ const PAYLOAD_INFO = [
       "ranked_flex_json",
       "mastery_json",
       "last_seen",
+      "mastery_full_json",
+      "challenges_json",
+      "honor_json",
+      "riot_data_at",
+      "client_data_at",
     ],
   },
   {

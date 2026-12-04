@@ -103,6 +103,14 @@ function seed(): void {
       ranked_flex_json: null,
       mastery_json: null,
       last_seen: 1,
+      // Account data (schema v36) must survive an export and import
+      ...(puuid === ALICE && {
+        mastery_full_json: '[{"championId":1,"level":7,"points":900}]',
+        challenges_json: '{"level":"GOLD","points":5000,"percentile":0.2}',
+        honor_json: '{"level":2,"checkpoint":1}',
+        riot_data_at: 10,
+        client_data_at: 20,
+      }),
     });
   }
   // 1001, 1002 and 1004 belong to Alice alone; 1003 is Bob's, with Alice in it
@@ -554,7 +562,17 @@ assert.equal(getSetting("auto_backup"), "true");
 // ---- a v33 database comes up to v34 with every row ----
 await openDb("v33");
 seed();
+// A v33 summoner has no account data columns: the upgrade adds them empty
+const ACCOUNT_DATA = [
+  "mastery_full_json",
+  "challenges_json",
+  "honor_json",
+  "riot_data_at",
+  "client_data_at",
+];
+db.exec(`UPDATE summoner SET ${ACCOUNT_DATA.map((c) => `${c} = NULL`).join(", ")}`);
 const beforeUpgrade = fingerprint();
+for (const column of ACCOUNT_DATA) db.exec(`ALTER TABLE summoner DROP COLUMN ${column}`);
 // Back to the v33 layout: challenges in a table of their own, timelines with rowids and raw_json
 db.exec(`
   CREATE TABLE v33_challenges AS SELECT * FROM match_participant_challenges;

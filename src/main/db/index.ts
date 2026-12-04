@@ -138,6 +138,9 @@ export {
   updateParticipantNames,
   reconcileAllParticipantNames,
   getAccountSnapshot,
+  getAccountData,
+  saveAccountData,
+  listAccountData,
   listAccountsWithData,
   getSummoner,
   getProfile,
@@ -149,6 +152,7 @@ export {
   handOverOwnedGames,
   setRiotSyncState,
 } from "./summoner";
+export type { SavedAccountData } from "../../shared/account-data";
 
 export {
   SCHEMA_VERSION,

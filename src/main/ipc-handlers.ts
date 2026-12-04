@@ -25,6 +25,7 @@ import { runScanJob } from "./scan-job";
 import { planForGame, planFromLastScan, runRepairPlanJob, runRepairTool } from "./repair-job";
 import { notifyGamesUpdated } from "./lcu/backfill";
 import { compareBackup, verifyBackup } from "./backup-check";
+import { refreshAccountData } from "./account-data-job";
 import { deleteGame, deleteGamePreview, storedGameRaw } from "./db/matches";
 import { anonymizeRaw } from "../shared/anonymize-raw";
 import { REPAIR_TOOLS } from "../shared/repairs";
@@ -46,6 +47,7 @@ import type { BackfillProgress } from "./db/timeline";
 import type {
   GameDeleteResult,
   RepairRunResult,
+  AccountRefreshResult,
   DashboardData,
   HomeAccountFilter,
   HomeDashboardPayload,
@@ -1384,6 +1386,27 @@ export function registerIpcHandlers() {
   ipcMain.handle("backup:list", () => {
     return backup.listBackups();
   });
+
+  ipcMain.handle("accounts:data", () => db.listAccountData());
+  ipcMain.handle(
+    "accounts:refresh-data",
+    async (event, puuids: unknown): Promise<AccountRefreshResult> => {
+      const picked =
+        Array.isArray(puuids) && puuids.every((p) => typeof p === "string") ? puuids : null;
+      // Rewrites the stored ranks, mastery and challenges of the accounts
+      if (
+        !(await askBackupFirst(
+          senderWindow(event),
+          "refreshing account data",
+          "pre-download",
+          true,
+        ))
+      ) {
+        return { ok: false, reason: "cancelled", message: "Cancelled" };
+      }
+      return refreshAccountData(picked);
+    },
+  );
 
   ipcMain.handle("backup:verify", (_event, file: unknown) =>
     typeof file === "string"
