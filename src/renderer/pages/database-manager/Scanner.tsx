@@ -5,6 +5,7 @@ import type {
   MissingDataCheck,
   MissingDataScan,
   ScanGroup,
+  ScanMode,
   ScanSeverity,
 } from "../../../shared/api";
 import { isActive } from "../../../shared/jobs";
@@ -47,6 +48,7 @@ const GROUPS: { id: ScanGroup; title: string; hint: string }[] = [
   { id: "consistency", title: "Consistency", hint: "Stored data that disagrees with itself" },
   { id: "views", title: "Shown in the app", hint: "Names, scores and filters the views rely on" },
   { id: "accounts", title: "Accounts", hint: "Saved accounts rather than games" },
+  { id: "file", title: "Database file", hint: "SQLite's own checks of the file" },
 ];
 
 const SEVERITY: Record<ScanSeverity, { label: string; className: string; rank: number }> = {
@@ -85,7 +87,7 @@ function CheckRow({
   const [open, setOpen] = useState(initiallyOpen);
   const [copied, setCopied] = useState<string | null>(null);
   const empty = check.missing === 0;
-  const unit = check.unit === "accounts" ? "accounts" : "games";
+  const unit = check.unit;
   const copy = async () => {
     try {
       await window.api.copyText(check.games.map((game) => game.gameId).join("\n"));
@@ -187,6 +189,14 @@ function CheckRow({
                             >
                               {new Date(game.createdAt).toLocaleDateString()}
                             </td>
+                            {game.detail !== undefined && (
+                              <td
+                                className="max-w-[260px] truncate py-1 pr-3 text-lol-text"
+                                title={game.detail}
+                              >
+                                {game.detail}
+                              </td>
+                            )}
                             <td className="whitespace-nowrap py-1 text-right">
                               <Link
                                 to={`/match/${game.gameId}`}
@@ -310,7 +320,7 @@ export default function Scanner() {
 
   // recheck: one check run again on the choice of the scan it updates, whatever the page shows
   // now; without it, `only` is a new scan of that one check on the page's choice
-  const run = async (only?: string, recheck = true) => {
+  const run = async (only?: string, recheck = true, mode: ScanMode = "quick") => {
     setScanning(true);
     setError(null);
     try {
@@ -323,7 +333,12 @@ export default function Scanner() {
               everything: choice === "everything" || undefined,
               queue,
             };
-      const result = await window.api.scanMissingData({ ...request, only });
+      // A recheck of one check is always a quick one
+      const result = await window.api.scanMissingData({
+        ...request,
+        only,
+        mode: only ? "quick" : mode,
+      });
       if (!result.ok) {
         if (result.reason !== "stopped") setError(result.message);
         return;
@@ -343,7 +358,10 @@ export default function Scanner() {
         accounts: choice,
         picked,
         queue: localQueue,
-        scope: scopeName,
+        scope:
+          mode === "quick"
+            ? scopeName
+            : `${scopeName} · ${mode === "deep" ? "deep" : "full file check"}`,
         request,
       };
       setLastScan(next);
@@ -399,6 +417,26 @@ export default function Scanner() {
             onClick={() => void run()}
           >
             {scanning ? "Scanning…" : "Scan"}
+          </Button>
+          <Button
+            variant="subtle"
+            disabled={scanning || noPick}
+            title={
+              noPick
+                ? "Pick the accounts first"
+                : "Also reads every stored game and compares it with its rows, then checks the database file. Takes minutes."
+            }
+            onClick={() => void run(undefined, true, "deep")}
+          >
+            Deep scan
+          </Button>
+          <Button
+            variant="subtle"
+            disabled={scanning}
+            title="SQLite's full integrity check of the whole database file, alone. May take minutes."
+            onClick={() => void run(undefined, true, "integrity")}
+          >
+            Full file check
           </Button>
         </div>
         {choice === "picked" && (

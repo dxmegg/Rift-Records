@@ -2215,7 +2215,7 @@ export type DatabaseFacts = Pick<
 >;
 
 // One scanner check: how many games should have the data and which of them lack it
-export type ScanGroup = "completeness" | "consistency" | "views" | "accounts";
+export type ScanGroup = "completeness" | "consistency" | "views" | "accounts" | "file";
 export type ScanSeverity = "high" | "medium" | "low";
 
 export interface MissingDataCheck {
@@ -2226,8 +2226,8 @@ export interface MissingDataCheck {
   text: string;
   // What can bring it back, or null when nothing can
   fix: string | null;
-  // What `expected` and `missing` count
-  unit: "games" | "accounts";
+  // What `expected` and `missing` count; the database file check counts problems in one file
+  unit: "games" | "accounts" | "problems";
   expected: number;
   missing: number;
   // The newest of them, up to 100
@@ -2237,8 +2237,14 @@ export interface MissingDataCheck {
     createdAt: number;
     championId: number | null;
     account: string | null;
+    // What the deep scan found wrong in this game
+    detail?: string;
   }>;
 }
+
+// Quick counts gaps with queries; deep also reads every stored game and checks the database file;
+// integrity runs SQLite's full integrity check alone
+export type ScanMode = "quick" | "deep" | "integrity";
 
 export interface MissingDataScan {
   games: number;
@@ -2728,6 +2734,7 @@ export interface ElectronAPI {
     puuid: string | null;
     puuids?: string[];
     everything?: boolean;
+    mode?: ScanMode;
     queue?: number;
     only?: string;
   }) => Promise<ScanResult>;

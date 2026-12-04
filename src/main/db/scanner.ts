@@ -3,8 +3,10 @@ import type {
   MissingDataCheck,
   MissingDataScan,
   ScanGroup,
+  ScanMode,
   ScanSeverity,
 } from "../../shared/api";
+import { DEEP_CHECKS, type DeepCheckId, type DeepFinding } from "../../shared/deep-scan";
 import type { ScanCounts } from "../../shared/scan";
 import {
   ARENA_QUEUE_IDS,
@@ -208,6 +210,7 @@ function championCheck(known: readonly number[]): Check | null {
 }
 
 export type ScanOptions = {
+  mode?: ScanMode;
   // One account, or null for every saved account
   puuid: string | null;
   // These accounts instead (puuid is then null)
@@ -229,7 +232,7 @@ type Step = { id: string; label: string; run: () => MissingDataCheck };
 
 // The scope's game count and one step per check, so a job can run them apart and keep the window
 // responsive. Games looked up for other players never count.
-export function planScan(options: ScanOptions): { games: number; steps: Step[] } {
+function scopeWhere(options: ScanOptions): { scope: string; params: unknown[] } {
   const where = ["g.source != 'search-import'"];
   const params: unknown[] = [];
   if (options.everything) {
@@ -250,7 +253,11 @@ export function planScan(options: ScanOptions): { games: number; steps: Step[] }
     where.push("g.game_id IN (SELECT value FROM json_each(?))");
     params.push(JSON.stringify(options.gameIds));
   }
-  const scope = where.join(" AND ");
+  return { scope: where.join(" AND "), params };
+}
+
+export function planScan(options: ScanOptions): { games: number; steps: Step[] } {
+  const { scope, params } = scopeWhere(options);
   const games = (
     db.prepare(`SELECT COUNT(*) AS n FROM games g WHERE ${scope}`).get(...params) as { n: number }
   ).n;
@@ -269,6 +276,59 @@ export function planScan(options: ScanOptions): { games: number; steps: Step[] }
   return { games, steps };
 }
 
+// The scope's games, for the deep scan's worker
+export function scopeGameIds(options: ScanOptions): number[] {
+  const { scope, params } = scopeWhere(options);
+  return (
+    db.prepare(`SELECT g.game_id AS id FROM games g WHERE ${scope}`).all(...params) as {
+      id: number;
+    }[]
+  ).map((row) => row.id);
+}
+
+const GAME_LIST_COLUMNS = `g.game_id AS gameId, g.queue_id AS queueId, g.game_creation AS createdAt,
+       t.champion_id AS championId, s.game_name || COALESCE('#' || s.tag_line, '') AS account
+  FROM games g
+  LEFT JOIN tracked_game_stats t ON t.game_id = g.game_id AND t.puuid = g.puuid
+  LEFT JOIN summoner s ON s.puuid = g.puuid`;
+
+// The deep scan's findings as checks the scanner page lists like the quick ones: the newest games
+// with what was wrong in each
+export function deepChecks(
+  findings: readonly DeepFinding[],
+  read: number,
+  fixes: Record<DeepCheckId, string>,
+): MissingDataCheck[] {
+  return (Object.keys(DEEP_CHECKS) as DeepCheckId[]).map((id) => {
+    const found = findings.filter((finding) => finding.check === id);
+    const detail = new Map(found.map((finding) => [finding.gameId, finding.detail]));
+    const shown =
+      found.length === 0
+        ? []
+        : (
+            db
+              .prepare(
+                `SELECT ${GAME_LIST_COLUMNS}
+                 WHERE g.game_id IN (SELECT value FROM json_each(?))
+                 ORDER BY g.game_creation DESC LIMIT ${SHOWN_GAMES}`,
+              )
+              .all(JSON.stringify([...detail.keys()])) as MissingDataCheck["games"]
+          ).map((game) => ({ ...game, detail: detail.get(game.gameId) }));
+    return {
+      id,
+      label: DEEP_CHECKS[id].label,
+      group: "consistency" as const,
+      severity: id === "deep-owner-win" ? ("high" as const) : ("medium" as const),
+      text: DEEP_CHECKS[id].text,
+      fix: fixes[id],
+      unit: "games" as const,
+      expected: read,
+      missing: detail.size,
+      games: shown,
+    };
+  });
+}
+
 function runCheck(check: Check, scope: string, params: unknown[]): MissingDataCheck {
   const where = `${scope} AND ${check.expected}`;
   const counts = db
@@ -282,12 +342,7 @@ function runCheck(check: Check, scope: string, params: unknown[]): MissingDataCh
       ? []
       : (db
           .prepare(
-            `SELECT g.game_id AS gameId, g.queue_id AS queueId, g.game_creation AS createdAt,
-                    t.champion_id AS championId,
-                    s.game_name || COALESCE('#' || s.tag_line, '') AS account
-             FROM games g
-             LEFT JOIN tracked_game_stats t ON t.game_id = g.game_id AND t.puuid = g.puuid
-             LEFT JOIN summoner s ON s.puuid = g.puuid
+            `SELECT ${GAME_LIST_COLUMNS}
              WHERE ${where} AND ${check.missing}
              ORDER BY g.game_creation DESC LIMIT ${SHOWN_GAMES}`,
           )

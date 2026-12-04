@@ -4,6 +4,7 @@ import type { DataDownloadOptions, DataDownloadState } from "../shared/data-down
 import type { JobsUpdate } from "../shared/jobs";
 import type { ConfirmRequest } from "../shared/confirm";
 import type {
+  ScanMode,
   BackfillProgress,
   GamesUpdate,
   BackfillResult,
@@ -516,6 +517,7 @@ const api: ElectronAPI = {
     puuid: string | null;
     puuids?: string[];
     everything?: boolean;
+    mode?: ScanMode;
     queue?: number;
     only?: string;
   }) => ipcRenderer.invoke("db:scan-missing", options),
