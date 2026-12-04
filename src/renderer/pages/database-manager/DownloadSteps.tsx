@@ -5,6 +5,7 @@ import {
   type DownloadStep,
 } from "../../../shared/data-download";
 import { Button } from "../../components/settings/parts";
+import { Hint } from "../../components/Hint";
 
 // Why the step picked above cannot join the list, or null when it can
 function addStepError(steps: DownloadStep[], next: DownloadStep): string | null {
@@ -45,15 +46,16 @@ export function DownloadSteps({
                 {index + 1}. {SOURCE_LABELS[step.source]} · {MODE_LABELS[step.mode]}
               </span>
               {!smartSteps && (
-                <button
-                  type="button"
-                  disabled={disabled}
-                  className="shrink-0 text-[11.5px] text-lol-text hover:text-lol-loss disabled:opacity-40"
-                  title="Take this step off the list"
-                  onClick={() => onChange(steps.filter((_, i) => i !== index))}
-                >
-                  Remove
-                </button>
+                <Hint text="Take this step off the list">
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    className="shrink-0 text-[11.5px] text-lol-text hover:text-lol-loss disabled:opacity-40"
+                    onClick={() => onChange(steps.filter((_, i) => i !== index))}
+                  >
+                    Remove
+                  </button>
+                </Hint>
               )}
             </li>
           ))}
@@ -65,24 +67,28 @@ export function DownloadSteps({
         </p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="subtle"
-            className="h-7"
-            disabled={disabled || problem !== null}
-            title={`Add ${SOURCE_LABELS[next.source]} · ${MODE_LABELS[next.mode]} as the next step`}
-            onClick={() => onChange([...steps, next])}
+          <Hint
+            text={`Add ${SOURCE_LABELS[next.source]} · ${MODE_LABELS[next.mode]} as the next step`}
           >
-            Add step
-          </Button>
-          <Button
-            variant="subtle"
-            className="h-7"
-            disabled={disabled || steps.length === 0}
-            title="Empty the list"
-            onClick={() => onChange([])}
-          >
-            Clear
-          </Button>
+            <Button
+              variant="subtle"
+              className="h-7"
+              disabled={disabled || problem !== null}
+              onClick={() => onChange([...steps, next])}
+            >
+              Add step
+            </Button>
+          </Hint>
+          <Hint text="Empty the list">
+            <Button
+              variant="subtle"
+              className="h-7"
+              disabled={disabled || steps.length === 0}
+              onClick={() => onChange([])}
+            >
+              Clear
+            </Button>
+          </Hint>
           {problem && <span className="text-[11.5px] text-lol-text">{problem}</span>}
         </div>
       )}

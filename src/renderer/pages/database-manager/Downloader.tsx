@@ -38,6 +38,7 @@ import { ManagerHeader } from "./Header";
 import { DownloadTargets } from "./DownloadTargets";
 import { DownloadCheck, type CheckResult } from "./DownloadCheck";
 import { DownloadHelp } from "./DownloadHelp";
+import { Hint } from "../../components/Hint";
 import { DownloadSteps } from "./DownloadSteps";
 import { VerifyPanel } from "./DownloadVerify";
 import { SourceCapabilities } from "./SourceCapabilities";
@@ -432,14 +433,15 @@ export default function Downloader() {
         </Button>
       )}
       {canContinue && (
-        <Button
-          variant="secondary"
-          disabled={!ready || starting}
-          title="Go on from the step and account the stopped run stood at"
-          onClick={() => void continueRun()}
-        >
-          Continue
-        </Button>
+        <Hint text="Go on from the step and account the stopped run stood at">
+          <Button
+            variant="secondary"
+            disabled={!ready || starting}
+            onClick={() => void continueRun()}
+          >
+            Continue
+          </Button>
+        </Hint>
       )}
       {ended && (
         <Button variant="secondary" onClick={() => void copyReport()}>
@@ -467,24 +469,21 @@ export default function Downloader() {
             <DownloadHelp />
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <FilterChip
-              active={source === "smart"}
-              disabled={active}
-              title={SMART_HINT}
-              onClick={() => pickSource("smart")}
-            >
-              Smart fill (best source for each game)
-            </FilterChip>
-            {SOURCES.map(({ id, hint }) => (
+            <Hint text={SMART_HINT}>
               <FilterChip
-                key={id}
-                active={source === id}
+                active={source === "smart"}
                 disabled={active}
-                title={hint}
-                onClick={() => pickSource(id)}
+                onClick={() => pickSource("smart")}
               >
-                {SOURCE_LABELS[id]}
+                Smart fill (best source for each game)
               </FilterChip>
+            </Hint>
+            {SOURCES.map(({ id, hint }) => (
+              <Hint key={id} text={hint}>
+                <FilterChip active={source === id} disabled={active} onClick={() => pickSource(id)}>
+                  {SOURCE_LABELS[id]}
+                </FilterChip>
+              </Hint>
             ))}
           </div>
         </div>
@@ -495,15 +494,18 @@ export default function Downloader() {
             </div>
             <div className="flex flex-wrap gap-1.5">
               {MODES.map(({ id, label }) => (
-                <FilterChip
+                <Hint
                   key={id}
-                  active={mode === id}
-                  disabled={active || !modes.includes(id)}
-                  title={modes.includes(id) ? MODE_HINTS[id] : "This source cannot do that"}
-                  onClick={() => setMode(id)}
+                  text={modes.includes(id) ? MODE_HINTS[id] : "This source cannot do that"}
                 >
-                  {label}
-                </FilterChip>
+                  <FilterChip
+                    active={mode === id}
+                    disabled={active || !modes.includes(id)}
+                    onClick={() => setMode(id)}
+                  >
+                    {label}
+                  </FilterChip>
+                </Hint>
               ))}
             </div>
           </div>
@@ -513,15 +515,11 @@ export default function Downloader() {
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               {SCOPES.map(({ id, label, hint }) => (
-                <FilterChip
-                  key={id}
-                  active={scope === id}
-                  disabled={active}
-                  title={hint}
-                  onClick={() => setScope(id)}
-                >
-                  {label}
-                </FilterChip>
+                <Hint key={id} text={hint}>
+                  <FilterChip active={scope === id} disabled={active} onClick={() => setScope(id)}>
+                    {label}
+                  </FilterChip>
+                </Hint>
               ))}
             </div>
             {scope === "picked" && (
@@ -555,31 +553,37 @@ export default function Downloader() {
           idsOnly={runSteps.some((step) => step.mode === "new")}
         />
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            disabled={active || checking || starting || targetsError !== null || noPick}
-            title={
+          <Hint
+            text={
               noPick
                 ? "Pick the accounts first"
                 : "See the checks and what a run would download; nothing is downloaded"
             }
-            onClick={() => void checkAndPlan()}
           >
-            Check and plan
-          </Button>
-          <Button
-            disabled={
-              active || starting || state === null || !ready || targetsError !== null || noPick
-            }
-            title={
+            <Button
+              variant="secondary"
+              disabled={active || checking || starting || targetsError !== null || noPick}
+              onClick={() => void checkAndPlan()}
+            >
+              Check and plan
+            </Button>
+          </Hint>
+          <Hint
+            text={
               noPick
                 ? "Pick the accounts first"
                 : "Check the client and the sources, offer a backup, then download"
             }
-            onClick={() => void launch(options)}
           >
-            {starting ? "Checking…" : "Start"}
-          </Button>
+            <Button
+              disabled={
+                active || starting || state === null || !ready || targetsError !== null || noPick
+              }
+              onClick={() => void launch(options)}
+            >
+              {starting ? "Checking…" : "Start"}
+            </Button>
+          </Hint>
           {(source === "smart" || steps.length > 0) && (
             <span className="text-[12px] text-lol-text">
               Runs the {runSteps.length === 1 ? "step" : `${runSteps.length} steps`} listed above

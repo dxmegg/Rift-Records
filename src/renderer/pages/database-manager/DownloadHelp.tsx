@@ -129,7 +129,7 @@ export function DownloadHelp() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="subtle" title="What each option does, how many games and how long">
+        <Button variant="subtle">
           <CircleHelpIcon className="size-3.5" /> How to use
         </Button>
       </PopoverTrigger>

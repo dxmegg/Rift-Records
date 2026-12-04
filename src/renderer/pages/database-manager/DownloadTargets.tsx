@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { NO_TARGETS, targetsFilter, type TargetsInput } from "../../../shared/data-download";
+import { DatePicker } from "../../components/DatePicker";
+import { Hint } from "../../components/Hint";
 import { FilterSelect } from "../../components/FilterSelect";
 import { queueLabel } from "../../components/QueueSelect";
 import { Button, INPUT_CLASS } from "../../components/settings/parts";
@@ -32,7 +34,6 @@ export function DownloadTargets({
   const { filter, invalid, error } = targetsFilter(value, idsOnly);
   const idCount = filter?.gameIds?.length ?? 0;
   const set = (patch: Partial<TargetsInput>) => onChange({ ...value, ...patch });
-  const narrowHint = idsOnly ? "New games are known only by id" : undefined;
 
   return (
     <div className="space-y-3">
@@ -63,33 +64,31 @@ export function DownloadTargets({
               {idCount} {idCount === 1 ? "id" : "ids"}
             </span>
             {invalid.length > 0 && (
-              <span className="min-w-0 truncate text-lol-loss" title={invalid.join(" ")}>
-                Not an id: {invalid.join(", ")}
-              </span>
+              <Hint text={invalid.join(" ")}>
+                <span className="min-w-0 truncate text-lol-loss">
+                  Not an id: {invalid.join(", ")}
+                </span>
+              </Hint>
             )}
           </span>
         </label>
-        <div className="flex flex-wrap content-start gap-3" title={narrowHint}>
-          <label className="space-y-1.5">
+        <div className="flex flex-wrap content-start gap-3">
+          <div className="space-y-1.5">
             <span className={`block ${LABEL}`}>From</span>
-            <input
-              type="date"
+            <DatePicker
               value={value.from}
               disabled={disabled || idsOnly}
-              onChange={(event) => set({ from: event.target.value })}
-              className={`${INPUT_CLASS} [color-scheme:dark] disabled:opacity-40`}
+              onChange={(from) => set({ from })}
             />
-          </label>
-          <label className="space-y-1.5">
+          </div>
+          <div className="space-y-1.5">
             <span className={`block ${LABEL}`}>To</span>
-            <input
-              type="date"
+            <DatePicker
               value={value.to}
               disabled={disabled || idsOnly}
-              onChange={(event) => set({ to: event.target.value })}
-              className={`${INPUT_CLASS} [color-scheme:dark] disabled:opacity-40`}
+              onChange={(to) => set({ to })}
             />
-          </label>
+          </div>
           <label className="space-y-1.5">
             <span className={`block ${LABEL}`}>Patch</span>
             <input
@@ -107,7 +106,6 @@ export function DownloadTargets({
               onChange={(queueId) => set({ queueId })}
               options={queueOptions}
               placeholder="All queues"
-              title="Queue"
               disabled={disabled || idsOnly}
               allowClear
             />
