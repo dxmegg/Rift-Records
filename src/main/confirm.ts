@@ -43,12 +43,13 @@ export function registerConfirmIpc(): void {
     ready.add(id);
     if (hooked.has(id)) return;
     hooked.add(id);
-    // A reload or a closed window can no longer answer: its questions count as Cancel
+    // A reload or a closed window can no longer answer: its questions count as Cancel.
+    // Not "did-start-loading": it also fires on every page change inside the app.
     const forget = () => {
       ready.delete(id);
       registry.cancelAll(id);
     };
-    event.sender.on("did-start-loading", forget);
+    event.sender.on("did-navigate", forget);
     event.sender.once("destroyed", () => {
       hooked.delete(id);
       forget();
