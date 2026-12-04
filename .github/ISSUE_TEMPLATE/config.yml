@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ideas and questions
+    url: https://github.com/dxmegg/Rift-Records/discussions
+    about: Suggest a feature or ask how something works.
+  - name: Security problem
+    url: https://github.com/dxmegg/Rift-Records/security/advisories/new
+    about: Report it privately, not in a public issue.
