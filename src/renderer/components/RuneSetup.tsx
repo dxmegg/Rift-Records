@@ -76,8 +76,8 @@ function SetupContents({
             <Icon id={setup.secondaryTree} data={data} version={version} size={16} />
           </div>
           <div className="flex items-center gap-1 border-t border-lol-border/50 pt-1">
-            {setup.statShardIds?.map((id) => (
-              <Icon key={`shard-${id}`} id={id} data={data} version={version} size={16} />
+            {setup.statShardIds?.map((id, i) => (
+              <Icon key={`shard-${i}`} id={id} data={data} version={version} size={16} />
             ))}
           </div>
           <div className="text-[9px] text-lol-text">
@@ -116,7 +116,7 @@ function FullTreeContents({
   );
 
   const renderRow = (ids: number[], size: number, keyPrefix: string) => (
-    <div className="flex items-center gap-1">
+    <div key={keyPrefix} className="flex items-center gap-1">
       {ids.map((id) => (
         <Icon
           key={`${keyPrefix}-${id}`}
@@ -176,8 +176,8 @@ function FullTreeContents({
       {/* Stat shards */}
       {setup.statShardIds && setup.statShardIds.length > 0 && (
         <div className="flex items-center gap-1 border-t border-lol-border/50 pt-1.5">
-          {setup.statShardIds.map((id) => (
-            <Icon key={`shard-${id}`} id={id} data={data} version={version} size={16} />
+          {setup.statShardIds.map((id, i) => (
+            <Icon key={`shard-${i}`} id={id} data={data} version={version} size={16} />
           ))}
         </div>
       )}

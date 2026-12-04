@@ -1,6 +1,5 @@
 import { db, type GameSource } from "../db";
 import type { PlayerScore } from "../../shared/opScore";
-import { gameExists } from "./matches";
 import { setSetting } from "./settings";
 import {
   packRaw,
@@ -42,6 +41,96 @@ export function findOwnerRow(
     );
   }
   return null;
+}
+
+// player_stats and tracked_game_stats share these columns; tracked_game_stats adds the account id
+const OWNER_STAT_COLUMNS = [
+  "champion_id",
+  "win",
+  "kills",
+  "deaths",
+  "assists",
+  "double_kills",
+  "triple_kills",
+  "quadra_kills",
+  "penta_kills",
+  "total_damage_dealt",
+  "total_damage_taken",
+  "gold_earned",
+  "total_heal",
+  "largest_killing_spree",
+  "total_damage_dealt_all",
+  "true_damage_dealt",
+  "cs",
+  "largest_critical_strike",
+  "score",
+  "score_raw",
+  "score_badge",
+  "spell1",
+  "spell2",
+  "item0",
+  "item1",
+  "item2",
+  "item3",
+  "item4",
+  "item5",
+  "item6",
+] as const;
+type OwnerStatColumn = (typeof OWNER_STAT_COLUMNS)[number];
+type OwnerStats = Record<OwnerStatColumn, unknown>;
+type StatSource = Record<
+  Exclude<OwnerStatColumn, `item${number}` | "score" | "score_raw" | "score_badge">,
+  unknown
+>;
+
+const STAT_LIST = OWNER_STAT_COLUMNS.join(", ");
+const STAT_PARAMS = OWNER_STAT_COLUMNS.map((column) => `@${column}`).join(", ");
+
+// The owner's line as both stats tables store it
+function ownerStatsOf(
+  owner: StatSource,
+  items: readonly unknown[],
+  score: PlayerScore | null,
+): OwnerStats {
+  return {
+    champion_id: owner.champion_id,
+    win: owner.win,
+    kills: owner.kills,
+    deaths: owner.deaths,
+    assists: owner.assists,
+    double_kills: owner.double_kills,
+    triple_kills: owner.triple_kills,
+    quadra_kills: owner.quadra_kills,
+    penta_kills: owner.penta_kills,
+    total_damage_dealt: owner.total_damage_dealt,
+    total_damage_taken: owner.total_damage_taken,
+    gold_earned: owner.gold_earned,
+    total_heal: owner.total_heal,
+    largest_killing_spree: owner.largest_killing_spree,
+    total_damage_dealt_all: owner.total_damage_dealt_all,
+    true_damage_dealt: owner.true_damage_dealt,
+    cs: owner.cs,
+    largest_critical_strike: owner.largest_critical_strike,
+    score: score?.score ?? null,
+    score_raw: score?.raw ?? null,
+    score_badge: score?.badge ?? null,
+    spell1: owner.spell1,
+    spell2: owner.spell2,
+    item0: items[0],
+    item1: items[1],
+    item2: items[2],
+    item3: items[3],
+    item4: items[4],
+    item5: items[5],
+    item6: items[6],
+  };
+}
+
+function insertTrackedStatement() {
+  return db.prepare(
+    `INSERT OR IGNORE INTO tracked_game_stats (game_id, puuid, ${STAT_LIST})
+     VALUES (@game_id, @puuid, ${STAT_PARAMS})`,
+  );
 }
 
 type TrackedOnlyResult = "inserted" | "duplicate" | "no-owner-row";
@@ -97,57 +186,19 @@ export function insertTrackedStatsOnly(gameId: number, puuid: string): TrackedOn
     });
   }
 
-  const stmt = db.prepare(`
-    INSERT OR IGNORE INTO tracked_game_stats (
-      game_id, puuid, champion_id, win, kills, deaths, assists,
-      double_kills, triple_kills, quadra_kills, penta_kills,
-      total_damage_dealt, total_damage_taken, gold_earned, total_heal,
-      largest_killing_spree, total_damage_dealt_all, true_damage_dealt, cs,
-      largest_critical_strike, score, score_raw, score_badge, spell1, spell2,
-      item0, item1, item2, item3, item4, item5, item6
-    ) VALUES (
-      @game_id, @puuid, @champion_id, @win, @kills, @deaths, @assists,
-      @double_kills, @triple_kills, @quadra_kills, @penta_kills,
-      @total_damage_dealt, @total_damage_taken, @gold_earned, @total_heal,
-      @largest_killing_spree, @total_damage_dealt_all, @true_damage_dealt, @cs,
-      @largest_critical_strike, @score, @score_raw, @score_badge, @spell1, @spell2,
-      @item0, @item1, @item2, @item3, @item4, @item5, @item6
-    )
-  `);
-
-  const result = stmt.run({
+  const items = [
+    owner.item0,
+    owner.item1,
+    owner.item2,
+    owner.item3,
+    owner.item4,
+    owner.item5,
+    owner.item6,
+  ];
+  const result = insertTrackedStatement().run({
     game_id: gameId,
     puuid,
-    champion_id: owner.champion_id,
-    win: owner.win,
-    kills: owner.kills,
-    deaths: owner.deaths,
-    assists: owner.assists,
-    double_kills: owner.double_kills,
-    triple_kills: owner.triple_kills,
-    quadra_kills: owner.quadra_kills,
-    penta_kills: owner.penta_kills,
-    total_damage_dealt: owner.total_damage_dealt,
-    total_damage_taken: owner.total_damage_taken,
-    gold_earned: owner.gold_earned,
-    total_heal: owner.total_heal,
-    largest_killing_spree: owner.largest_killing_spree,
-    total_damage_dealt_all: owner.total_damage_dealt_all,
-    true_damage_dealt: owner.true_damage_dealt,
-    cs: owner.cs,
-    largest_critical_strike: owner.largest_critical_strike,
-    score: ownerScore?.score ?? null,
-    score_raw: ownerScore?.raw ?? null,
-    score_badge: ownerScore?.badge ?? null,
-    spell1: owner.spell1,
-    spell2: owner.spell2,
-    item0: owner.item0,
-    item1: owner.item1,
-    item2: owner.item2,
-    item3: owner.item3,
-    item4: owner.item4,
-    item5: owner.item5,
-    item6: owner.item6,
+    ...ownerStatsOf(owner, items, ownerScore),
   });
 
   return result.changes > 0 ? "inserted" : "duplicate";
@@ -167,7 +218,13 @@ export function insertGameFull(
     throw new Error(`insertGameFull: source ${source} disagrees with foreign=${foreign}`);
   }
 
-  if (gameExists(gameData.gameId)) {
+  const stored = db.prepare("SELECT source FROM games WHERE game_id = ?").get(gameData.gameId) as
+    | { source: GameSource }
+    | undefined;
+  // A game first stored from a searched player's history takes the full path below, which
+  // makes it this account's own
+  const adopting = !foreign && stored?.source === "search-import";
+  if (stored && !adopting) {
     const fast = insertTrackedStatsOnly(gameData.gameId, puuid);
     if (fast === "no-owner-row") {
       // The games row exists but our participant row does not, which happens
@@ -210,71 +267,27 @@ export function insertGameFull(
     INSERT OR IGNORE INTO games (game_id, queue_id, game_mode, game_creation, game_duration, is_remake, puuid, game_version, source, raw_gz)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
-
-  const insertStatsStmt = db.prepare(`
-    INSERT OR IGNORE INTO player_stats (
-      game_id, champion_id, win, kills, deaths, assists,
-      double_kills, triple_kills, quadra_kills, penta_kills,
-      total_damage_dealt, total_damage_taken, gold_earned, total_heal,
-      largest_killing_spree,
-      total_damage_dealt_all, true_damage_dealt, cs, largest_critical_strike,
-      spell1, spell2,
-      item0, item1, item2, item3, item4, item5, item6,
-      score, score_raw, score_badge
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
+  const adoptGameStmt = db.prepare(
+    "UPDATE games SET puuid = ?, source = ? WHERE game_id = ? AND source = 'search-import'",
+  );
+  const insertStatsStmt = db.prepare(
+    `INSERT OR IGNORE INTO player_stats (game_id, ${STAT_LIST}) VALUES (@game_id, ${STAT_PARAMS})`,
+  );
   const insertAugmentStmt = db.prepare(`
     INSERT OR IGNORE INTO game_augments (game_id, slot, augment_id) VALUES (?, ?, ?)
   `);
-  const insertTrackedStatsStmt = db.prepare(`
-    INSERT OR IGNORE INTO tracked_game_stats (
-      game_id, puuid, champion_id, win, kills, deaths, assists,
-      double_kills, triple_kills, quadra_kills, penta_kills,
-      total_damage_dealt, total_damage_taken, gold_earned, total_heal,
-      largest_killing_spree, total_damage_dealt_all, true_damage_dealt, cs,
-      largest_critical_strike, score, score_raw, score_badge, spell1, spell2,
-      item0, item1, item2, item3, item4, item5, item6
-    ) VALUES (
-      @game_id, @puuid, @champion_id, @win, @kills, @deaths, @assists,
-      @double_kills, @triple_kills, @quadra_kills, @penta_kills,
-      @total_damage_dealt, @total_damage_taken, @gold_earned, @total_heal,
-      @largest_killing_spree, @total_damage_dealt_all, @true_damage_dealt, @cs,
-      @largest_critical_strike, @score, @score_raw, @score_badge, @spell1, @spell2,
-      @item0, @item1, @item2, @item3, @item4, @item5, @item6
-    )
-  `);
-  const ownerStats = {
-    champion_id: owner.champion_id,
-    win: owner.win,
-    kills: owner.kills,
-    deaths: owner.deaths,
-    assists: owner.assists,
-    double_kills: owner.double_kills,
-    triple_kills: owner.triple_kills,
-    quadra_kills: owner.quadra_kills,
-    penta_kills: owner.penta_kills,
-    total_damage_dealt: owner.total_damage_dealt,
-    total_damage_taken: owner.total_damage_taken,
-    gold_earned: owner.gold_earned,
-    total_heal: owner.total_heal,
-    largest_killing_spree: owner.largest_killing_spree,
-    total_damage_dealt_all: owner.total_damage_dealt_all,
-    true_damage_dealt: owner.true_damage_dealt,
-    cs: owner.cs,
-    largest_critical_strike: owner.largest_critical_strike,
-    score: ownerScore?.score ?? null,
-    score_raw: ownerScore?.raw ?? null,
-    score_badge: ownerScore?.badge ?? null,
-    spell1: owner.spell1,
-    spell2: owner.spell2,
-    item0: owner.items[0],
-    item1: owner.items[1],
-    item2: owner.items[2],
-    item3: owner.items[3],
-    item4: owner.items[4],
-    item5: owner.items[5],
-    item6: owner.items[6],
+  const insertTrackedStatsStmt = insertTrackedStatement();
+  const ownerStats = ownerStatsOf(owner, owner.items, ownerScore);
+  const participants = {
+    is_remake: isRemake,
+    queue_id: gameData.queueId,
+    game_version: gameVersion,
+  };
+
+  const writeAugments = () => {
+    for (const aug of owner.augments) {
+      insertAugmentStmt.run(gameData.gameId, aug.slot, aug.augment_id);
+    }
   };
 
   const tx = db.transaction(() => {
@@ -299,64 +312,22 @@ export function insertGameFull(
       // tracked account must still be retained when this game was seen before.
       // writeParticipants is safe here: it deletes and replaces this game's
       // rows, so the fallback path repairs participant data in the same trip.
-      writeParticipants(
-        gameData.gameId,
-        { is_remake: isRemake, queue_id: gameData.queueId, game_version: gameVersion },
-        rows,
-        gameData,
-      );
+      writeParticipants(gameData.gameId, participants, rows, gameData);
+      const adopted = adopting && adoptGameStmt.run(puuid, source, gameData.gameId).changes > 0;
+      if (adopted) {
+        // The augments stored so far were the searched player's
+        db.prepare("DELETE FROM game_augments WHERE game_id = ?").run(gameData.gameId);
+        insertStatsStmt.run({ game_id: gameData.gameId, ...ownerStats });
+        writeAugments();
+      }
       const added = insertTrackedStatsStmt.run({ game_id: gameData.gameId, puuid, ...ownerStats });
-      return added.changes > 0;
+      return adopted || added.changes > 0;
     }
 
-    writeParticipants(
-      gameData.gameId,
-      { is_remake: isRemake, queue_id: gameData.queueId, game_version: gameVersion },
-      rows,
-      gameData,
-    );
-
-    if (!foreign) {
-      insertStatsStmt.run(
-        gameData.gameId,
-        owner.champion_id,
-        owner.win,
-        owner.kills,
-        owner.deaths,
-        owner.assists,
-        owner.double_kills,
-        owner.triple_kills,
-        owner.quadra_kills,
-        owner.penta_kills,
-        owner.total_damage_dealt,
-        owner.total_damage_taken,
-        owner.gold_earned,
-        owner.total_heal,
-        owner.largest_killing_spree,
-        owner.total_damage_dealt_all,
-        owner.true_damage_dealt,
-        owner.cs,
-        owner.largest_critical_strike,
-        owner.spell1,
-        owner.spell2,
-        owner.items[0],
-        owner.items[1],
-        owner.items[2],
-        owner.items[3],
-        owner.items[4],
-        owner.items[5],
-        owner.items[6],
-        ownerScore?.score ?? null,
-        ownerScore?.raw ?? null,
-        ownerScore?.badge ?? null,
-      );
-    }
+    writeParticipants(gameData.gameId, participants, rows, gameData);
     insertTrackedStatsStmt.run({ game_id: gameData.gameId, puuid, ...ownerStats });
-
-    // Augments
-    for (const aug of owner.augments) {
-      insertAugmentStmt.run(gameData.gameId, aug.slot, aug.augment_id);
-    }
+    if (!foreign) insertStatsStmt.run({ game_id: gameData.gameId, ...ownerStats });
+    writeAugments();
 
     return true;
   });
@@ -474,25 +445,10 @@ export function backfillMissingTrackedRows(): number {
         // this game (same column list, one row per game, keyed on the owner's
         // line), so copy it across rather than skip the game.
         const copied = db
-          .prepare(`
-            INSERT OR IGNORE INTO tracked_game_stats (
-              game_id, puuid, champion_id, win, kills, deaths, assists,
-              double_kills, triple_kills, quadra_kills, penta_kills,
-              total_damage_dealt, total_damage_taken, gold_earned, total_heal,
-              largest_killing_spree, total_damage_dealt_all, true_damage_dealt, cs,
-              largest_critical_strike, score, score_raw, score_badge, spell1, spell2,
-              item0, item1, item2, item3, item4, item5, item6
-            )
-            SELECT
-              ps.game_id, ?, ps.champion_id, ps.win, ps.kills, ps.deaths, ps.assists,
-              ps.double_kills, ps.triple_kills, ps.quadra_kills, ps.penta_kills,
-              ps.total_damage_dealt, ps.total_damage_taken, ps.gold_earned, ps.total_heal,
-              ps.largest_killing_spree, ps.total_damage_dealt_all, ps.true_damage_dealt, ps.cs,
-              ps.largest_critical_strike, ps.score, ps.score_raw, ps.score_badge, ps.spell1, ps.spell2,
-              ps.item0, ps.item1, ps.item2, ps.item3, ps.item4, ps.item5, ps.item6
-            FROM player_stats ps
-            WHERE ps.game_id = ?
-          `)
+          .prepare(
+            `INSERT OR IGNORE INTO tracked_game_stats (game_id, puuid, ${STAT_LIST})
+             SELECT game_id, ?, ${STAT_LIST} FROM player_stats WHERE game_id = ?`,
+          )
           .run(row.puuid, row.game_id);
         if (copied.changes > 0) added++;
       }

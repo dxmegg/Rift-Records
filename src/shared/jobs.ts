@@ -42,6 +42,18 @@ export function isActive(job: JobSnapshot): boolean {
   return job.state === "queued" || job.state === "running" || job.state === "paused";
 }
 
+// Jobs that ended since the last look. Before the first look every ended job is old news.
+export function newlyEnded(
+  before: ReadonlyMap<string, JobState> | null,
+  jobs: JobSnapshot[],
+): JobSnapshot[] {
+  if (!before) return [];
+  return jobs.filter((job) => {
+    const was = before.get(job.id);
+    return !isActive(job) && (was === undefined || isActive({ ...job, state: was }));
+  });
+}
+
 export function jobStats(job: JobSnapshot, now: number) {
   const elapsedMs = (job.endedAt ?? now) - job.startedAt;
   const minutes = elapsedMs / 60_000;

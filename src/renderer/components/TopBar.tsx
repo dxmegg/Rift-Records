@@ -2,8 +2,10 @@ import { useCallback, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { AccountMenu } from "./AccountMenu";
 import { UpdateButton } from "./UpdateButton";
+import { NotificationCenter } from "./NotificationCenter";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useBackfill } from "../hooks/useBackfill";
+import { useAppBusy } from "../hooks/useAppBusy";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import type { LcuStatus } from "../lib/types";
 import { RefreshIcon, SettingsIcon, SparklesIcon } from "./icons";
@@ -52,11 +54,16 @@ const PAGE_TITLES: Record<string, string> = {
 export function TopBar() {
   const { pathname } = useLocation();
   const segment = pathname.split("/")[1] ?? "";
-  const title = PAGE_TITLES[segment] ?? segment;
+  // The Database Manager lives under /wip but belongs to Settings
+  const inDatabaseManager =
+    pathname === "/wip/database-manager" || pathname.startsWith("/wip/database-manager/");
+  const title = inDatabaseManager ? "Settings" : (PAGE_TITLES[segment] ?? segment);
   const status = useLcuStatus();
   const { running: backfilling } = useBackfill();
   const [mode] = useActiveMode();
   const [checking, setChecking] = useState(false);
+  // The check button doubles as the app's spinner while anything is being worked on
+  const working = useAppBusy() || checking || backfilling;
   const [checkError, setCheckError] = useState<string | null>(null);
 
   // Check: the client's 20 newest games, downloading the ones not stored yet
@@ -102,6 +109,7 @@ export function TopBar() {
 
       <div className="titlebar-no-drag ml-auto flex items-center gap-2 pr-2">
         <AccountMenu />
+        <NotificationCenter />
         <UpdateButton />
         <NavLink
           to="/whats-new"
@@ -123,7 +131,7 @@ export function TopBar() {
           aria-label="Settings"
           className={({ isActive }) =>
             `group flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
-              isActive
+              isActive || inDatabaseManager
                 ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
                 : "border-lol-border/60 bg-lol-card/60 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
             }`
@@ -140,7 +148,9 @@ export function TopBar() {
               ? `Check failed: ${checkError}`
               : checking
                 ? "Checking the League client…"
-                : "Check: download the newest games missing from the League client"
+                : working
+                  ? "Working in the background… Click to check for new games"
+                  : "Check: download the newest games missing from the League client"
           }
           aria-label="Check for new games"
           className={`titlebar-no-drag group mr-1 flex h-8 w-8 items-center justify-center rounded-full border bg-lol-card/60 transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60 disabled:opacity-50 ${
@@ -148,7 +158,7 @@ export function TopBar() {
           }`}
         >
           <RefreshIcon
-            className={`h-4 w-4 transition-transform duration-300 group-hover:rotate-180 ${checking ? "animate-spin" : ""}`}
+            className={`h-4 w-4 transition-transform duration-300 group-hover:rotate-180 ${working ? "animate-spin" : ""}`}
           />
         </button>
         <WindowControls />

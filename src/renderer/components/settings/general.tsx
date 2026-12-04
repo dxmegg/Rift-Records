@@ -109,29 +109,14 @@ export function useGeneralSettings() {
   };
 }
 
-export function GeneralSections({
-  settings,
-  setMode,
-}: {
-  settings: ReturnType<typeof useGeneralSettings>;
-  setMode: ReturnType<typeof useActiveMode>[1];
-}) {
+export function GeneralSections({ settings }: { settings: ReturnType<typeof useGeneralSettings> }) {
   const {
     autoStart,
     autoStartSupported,
     minimizeToTray,
-    queues,
-    hiddenQueues,
-    hideRemakes,
     rememberFilters,
-    showAllMode,
-    setShowAllMode,
-    grouping,
-    setGrouping,
     handleAutoStartToggle,
     handleToggle,
-    handleQueueToggle,
-    handleHideRemakesToggle,
     handleRememberFiltersToggle,
   } = settings;
 
@@ -176,7 +161,36 @@ export function GeneralSections({
             </div>
             <Switch checked={rememberFilters} onChange={handleRememberFiltersToggle} />
           </div>
+        </div>
+      </Section>
+    </>
+  );
+}
 
+// Which games count and how match lists look
+export function MatchSections({
+  settings,
+  setMode,
+}: {
+  settings: ReturnType<typeof useGeneralSettings>;
+  setMode: ReturnType<typeof useActiveMode>[1];
+}) {
+  const {
+    queues,
+    hiddenQueues,
+    hideRemakes,
+    showAllMode,
+    setShowAllMode,
+    grouping,
+    setGrouping,
+    handleQueueToggle,
+    handleHideRemakesToggle,
+  } = settings;
+
+  return (
+    <>
+      <Section title="Match">
+        <div className="space-y-4">
           <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors duration-[120ms] hover:bg-white/[0.02] last:border-b-0">
             <div>
               <p className="text-[13.5px] text-lol-text-bright">Hide remakes</p>

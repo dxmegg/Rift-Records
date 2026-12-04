@@ -65,6 +65,8 @@ const NAV_GROUPS = [
 
 // The pages reached through the Dev tab keep its link lit
 const WIP_PATHS = ["/wip", "/debug", "/challenges", "/runes", "/season-recap"];
+// Still under /wip, but reached from Settings, which lights the top bar's gear instead
+const SETTINGS_PATH_UNDER_WIP = "/wip/database-manager";
 
 export function Sidebar() {
   const { pathname } = useLocation();
@@ -125,7 +127,7 @@ export function Sidebar() {
           <NavLink
             to="/wip"
             className={`mt-auto flex shrink-0 items-center gap-3 rounded-xl border border-dashed px-3 py-2 text-[13px] font-medium transition-colors ${
-              WIP_PATHS.some(isLinkActive)
+              WIP_PATHS.some(isLinkActive) && !isLinkActive(SETTINGS_PATH_UNDER_WIP)
                 ? "border-lol-crimson/60 bg-lol-crimson/15 text-lol-text-bright"
                 : "border-lol-border/60 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
             }`}

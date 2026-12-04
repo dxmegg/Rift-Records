@@ -265,11 +265,13 @@ function HeroStat({
   value,
   chart,
   tone,
+  note,
 }: {
   label: string;
   value: string;
   chart: TileChart;
   tone?: "win" | "loss";
+  note?: string;
 }) {
   const color =
     tone === "win" ? "text-lol-win" : tone === "loss" ? "text-lol-loss" : "text-lol-crimson";
@@ -281,8 +283,15 @@ function HeroStat({
         {label}
       </CardTitle>
       <CardContent>
-        <div className={`mt-1 font-display text-[30px] font-bold leading-none ${valueColor}`}>
-          {value}
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+          <span className={`font-display text-[30px] font-bold leading-none ${valueColor}`}>
+            {value}
+          </span>
+          {note && (
+            <span className="text-[11px] text-lol-text/80" title={note}>
+              {note}
+            </span>
+          )}
         </div>
         <div className="mt-2.5">
           <TileChartView chart={chart} color={color} />
@@ -728,6 +737,7 @@ export function HomeDashboard({
   const summary = dashboard?.summary;
   const records = dashboard?.records;
   const games = summary?.totalGames ?? 0;
+  const remakes = summary?.remakes ?? 0;
   const wins = summary?.wins ?? 0;
   const losses = summary?.losses ?? 0;
   const winRate = games > 0 ? (wins / games) * 100 : 0;
@@ -770,10 +780,16 @@ export function HomeDashboard({
     value: string;
     chart: TileChart;
     tone?: "win" | "loss";
+    note?: string;
   }> = [
     {
       label: "Matches",
       value: formatNumber(games),
+      // Remakes are stored but never counted, so the scan's total is higher by exactly these
+      note:
+        remakes > 0
+          ? `+${formatNumber(remakes)} ${remakes === 1 ? "remake" : "remakes"} not counted`
+          : undefined,
       chart: {
         kind: "results",
         results: recentForm.map((g) => Boolean(g.win)),

@@ -9,6 +9,7 @@ import {
 import type { useActiveMode } from "../../hooks/useActiveMode";
 import { TransferProgress } from "../TransferProgress";
 import { ActionRow, Button, Section, Switch, formatDuration } from "./parts";
+import { notify } from "../../lib/notifications";
 
 const EXPORT_PROGRESS_LABELS: Record<ExportProgress["phase"], string> = {
   games: "games scanned",
@@ -159,12 +160,12 @@ export function useDataSettings() {
       const result = await window.api.exportData();
       if (result.success) {
         const filename = result.path?.split(/[\\/]/).pop() ?? "backup.json";
-        setExportStatus({
-          message: `Exported ${result.games ?? 0} games to ${filename}`,
-          error: false,
-        });
+        const message = `Exported ${result.games ?? 0} games to ${filename}`;
+        setExportStatus({ message, error: false });
+        notify({ title: "Export finished", description: message });
       } else if (result.error) {
         setExportStatus({ message: result.error, error: true });
+        notify({ title: "Export failed", description: result.error });
       }
     } catch (err: unknown) {
       setExportStatus({
@@ -192,12 +193,11 @@ export function useDataSettings() {
             : imported === 0 && total > 0
               ? `All ${total} games were already in the database`
               : `Imported ${imported} new games (${skipped} already present)`;
-        setImportStatus({
-          message,
-          error: false,
-        });
+        setImportStatus({ message, error: false });
+        notify({ title: "Import finished", description: message });
       } else if (result.error) {
         setImportStatus({ message: result.error, error: true });
+        notify({ title: "Import failed", description: result.error });
       }
     } catch (err: unknown) {
       setImportStatus({

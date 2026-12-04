@@ -2680,6 +2680,9 @@ export interface ElectronAPI {
   onJobsUpdate: (callback: (update: JobsUpdate) => void) => () => void;
   cancelBackfill: () => Promise<void>;
   isBackfillRunning: () => Promise<boolean>;
+  // Backups, export, import or restore going on in the main process
+  isAppBusy: () => Promise<boolean>;
+  onAppBusy: (callback: (busy: boolean) => void) => () => void;
   onBackfillProgress: (callback: (progress: BackfillProgress) => void) => () => void;
   onBackfillDone: (result: (result: BackfillResult | { error: string }) => void) => () => void;
   getLcuStatus: () => Promise<LcuStatus>;

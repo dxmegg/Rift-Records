@@ -129,7 +129,7 @@ export default function TableBrowser() {
   const copy = async () => {
     if (!result) return;
     const lines = [result.columns, ...result.rows.filter((_, i) => selected.has(i))];
-    await navigator.clipboard.writeText(lines.map((cells) => cells.join("\t")).join("\n"));
+    await window.api.copyText(lines.map((cells) => cells.join("\t")).join("\n"));
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };

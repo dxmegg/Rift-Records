@@ -1,6 +1,8 @@
 import { ACTIVE_ACCOUNT_EVENT } from "../lib/accountsEvent";
 import { useViewState } from "../hooks/useViewState";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import type { MatchListItem } from "../../shared/api";
 import { DayHeader, SessionHeader } from "../components/MatchGroupHeaders";
 import { groupDaysAndSessions } from "../lib/matchSessions";
@@ -18,11 +20,24 @@ import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useMatches } from "../hooks/useMatches";
+import { useLcuStatus } from "../hooks/useLcuStatus";
 import { formatPatch } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import type { MatchFilterOptions, MatchSort, MatchSortDir } from "../lib/types";
 
 const PAGE_SIZE = 25;
+
+function MenuItem({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-lol-text-bright hover:bg-white/5"
+    >
+      {children}
+    </button>
+  );
+}
 
 // Every toolbar control is 38px tall with the same radius as the search box and tabs
 const SELECT_CLASS = "h-[38px] rounded-lg px-3.5";
@@ -104,6 +119,40 @@ export default function MatchHistoryTab() {
   useEffect(() => {
     if (filterOptions !== NO_OPTIONS && !filterOptions.hasFavorites) setFavoritesOnly(false);
   }, [filterOptions, setFavoritesOnly]);
+
+  const navigate = useNavigate();
+  const lcuStatus = useLcuStatus();
+
+  const copyId = async (gameId: number) => {
+    setContextMenu(null);
+    await window.api.copyText(String(gameId));
+    toast("Match ID copied", { description: String(gameId) });
+  };
+
+  // One game through the Data Downloader: the client when it is on, which also reaches games
+  // older than the last 1000, and Riot's servers when it is not
+  const redownload = async (gameId: number) => {
+    setContextMenu(null);
+    const online = lcuStatus === "connected" || lcuStatus === "ingame";
+    const result = await window.api.startDataDownload({
+      source: online ? "sgp-single" : "match-v5",
+      mode: "refresh",
+      scope: "all",
+      filter: { gameIds: [gameId] },
+    });
+    if (result.started) {
+      toast("Downloading the game again", {
+        action: {
+          label: "Jobs",
+          onClick: () => navigate("/wip/database-manager/jobs"),
+        },
+      });
+    } else if (result.reason !== "cancelled") {
+      toast("The download did not start", {
+        description: result.by ? `${result.by} is running` : String(result.reason),
+      });
+    }
+  };
 
   const toggleFavorite = async (match: MatchListItem) => {
     setContextMenu(null);
@@ -296,16 +345,21 @@ export default function MatchHistoryTab() {
 
       {contextMenu && (
         <ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={() => setContextMenu(null)}>
-          <button
-            type="button"
-            onClick={() => toggleFavorite(contextMenu.match)}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-lol-text-bright hover:bg-white/5"
-          >
+          <MenuItem onClick={() => toggleFavorite(contextMenu.match)}>
             <span className={contextMenu.match.favorite ? "text-amber-400" : "text-lol-text"}>
               {contextMenu.match.favorite ? "★" : "☆"}
             </span>
             {contextMenu.match.favorite ? "Remove from Favorites" : "Add to Favorites"}
-          </button>
+          </MenuItem>
+          <MenuItem onClick={() => void copyId(contextMenu.match.game_id)}>Copy match ID</MenuItem>
+          <MenuItem
+            onClick={() => navigate(`/wip/database-manager/game/${contextMenu.match.game_id}`)}
+          >
+            Open in Game Inspector
+          </MenuItem>
+          <MenuItem onClick={() => void redownload(contextMenu.match.game_id)}>
+            Download this game again
+          </MenuItem>
         </ContextMenu>
       )}
     </div>

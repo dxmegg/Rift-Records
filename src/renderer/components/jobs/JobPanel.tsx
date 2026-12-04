@@ -61,6 +61,7 @@ export function JobPanel({
       <TransferProgress
         label={`${job.title} · ${STATE_LABELS[job.state]}`}
         percent={percent}
+        still={!active || job.state === "paused"}
         detail={waitSeconds !== null ? `Waiting ${waitSeconds}s for the rate limit` : job.step}
         aside={
           phase &&

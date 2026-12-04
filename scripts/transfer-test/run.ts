@@ -644,6 +644,38 @@ assert.equal(db.pragma("user_version", { simple: true }), SCHEMA_VERSION);
 assert.deepEqual(await restoreBackup(oldSnapshot.file), { games: 4 });
 assert.deepEqual(fingerprint(), beforeUpgrade);
 
+// ---- a game stored from a searched player's history becomes Alice's own once she fetches it ----
+await openDb("adopt-foreign");
+seed();
+// Bob picked augment 111, Alice 222
+const searched = game(3001, BOB, ALICE);
+Object.assign(searched.participants[0], { playerAugment1: 111 });
+Object.assign(searched.participants[5], { playerAugment1: 222 });
+assert.ok(insertGameFull(searched, BOB, "search-import", true));
+assert.ok(insertGameFull(searched, ALICE, "lcu"));
+assert.deepEqual(db.prepare("SELECT augment_id FROM game_augments WHERE game_id = 3001").all(), [
+  { augment_id: 222 },
+]);
+assert.deepEqual(db.prepare("SELECT puuid, source FROM games WHERE game_id = 3001").get(), {
+  puuid: ALICE,
+  source: "lcu",
+});
+assert.equal(
+  (db.prepare("SELECT COUNT(*) AS n FROM player_stats WHERE game_id = 3001").get() as { n: number })
+    .n,
+  1,
+);
+
+// ---- a file that breaks off halfway still gets the repairs after its games ----
+const whole = zlib.gunzipSync(fs.readFileSync(exportFile));
+const cutFile = path.join(base, "export-cut.json.gz");
+fs.writeFileSync(cutFile, zlib.gzipSync(whole).subarray(0, -16));
+await openDb("cut");
+setSetting("puuid_reconciled_v1", "0");
+await assert.rejects(importData(cutFile));
+// Set again by reconcileOwnerPuuids, which only the repairs after the import run
+assert.equal(getSetting("puuid_reconciled_v1"), "1");
+
 // ---- Recent form: the 30 latest games, oldest first ----
 await openDb("recent-form");
 seed();

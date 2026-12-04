@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Toaster } from "./ui/sonner";
+import { notify } from "../lib/notifications";
 import { queueLabel } from "./QueueSelect";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 
@@ -40,6 +41,8 @@ export function NewGameToasts() {
     };
 
     const show = (title: string, description: string | undefined, path: string) => {
+      // Its own corner note below, which waits until the window is in front
+      notify({ title, description, path }, false);
       const id = toast(title, {
         description,
         duration: Infinity,

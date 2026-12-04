@@ -8,6 +8,8 @@ import type {
   ImportProgress,
 } from "../../shared/api";
 import { useIpc } from "../hooks/useIpc";
+import { useActiveMode } from "../hooks/useActiveMode";
+import { notify } from "../lib/notifications";
 import { formatBytes, formatNumber, formatTimeAgo } from "../lib/format";
 import SummonerIcon from "../components/SummonerIcon";
 import { FilterChip } from "../components/FilterChip";
@@ -55,6 +57,9 @@ export default function Storage() {
   const accounts = useIpc<AccountListItem[]>(() => window.api.listAccountsWithData(), []);
   const backups = useIpc<BackupInfo[]>(() => window.api.listBackups(), []);
   const [busy, setBusy] = useState<string | null>(null);
+  // The export follows the mode switch, so the button says which games it takes
+  const [mode] = useActiveMode();
+  const exportScope = mode === "mayhem" ? "Mayhem games only" : "all modes";
   const [message, setMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState<ExportProgress | ImportProgress | null>(null);
 
@@ -95,12 +100,23 @@ export default function Storage() {
   const actions = [
     {
       name: "export",
-      label: "Export backup file",
-      hint: "Everything in one portable file. Follows the Mayhem / All mode switch.",
+      label: `Export backup file (${exportScope})`,
+      hint:
+        mode === "mayhem"
+          ? "Only ARAM Mayhem games go into the file. Switch the mode to All to export every game."
+          : "Every game of every mode in one portable file.",
       run: async () => {
         const r = await window.api.exportData();
-        if (r.success) return `Exported ${formatNumber(r.games ?? 0)} games to ${r.path}`;
-        return r.error ?? null;
+        const text = r.success
+          ? `Exported ${formatNumber(r.games ?? 0)} games (${exportScope}) to ${r.path}`
+          : (r.error ?? null);
+        if (text)
+          notify({
+            title: r.success ? "Export finished" : "Export failed",
+            description: text,
+            path: "/data",
+          });
+        return text;
       },
     },
     {
@@ -109,10 +125,16 @@ export default function Storage() {
       hint: "Adds the games from a backup file. Asks about a snapshot first.",
       run: async () => {
         const r = await window.api.importData();
-        if (r.success) {
-          return `Imported ${formatNumber(r.imported ?? 0)} of ${formatNumber(r.total ?? 0)} games, ${formatNumber(r.skipped ?? 0)} already stored or skipped`;
-        }
-        return r.error ?? null;
+        const text = r.success
+          ? `Imported ${formatNumber(r.imported ?? 0)} of ${formatNumber(r.total ?? 0)} games, ${formatNumber(r.skipped ?? 0)} already stored or skipped`
+          : (r.error ?? null);
+        if (text)
+          notify({
+            title: r.success ? "Import finished" : "Import failed",
+            description: text,
+            path: "/data",
+          });
+        return text;
       },
     },
     {

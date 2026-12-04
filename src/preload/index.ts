@@ -285,6 +285,14 @@ const api: ElectronAPI = {
 
   isBackfillRunning: () => ipcRenderer.invoke("lcu:backfill-running"),
 
+  isAppBusy: () => ipcRenderer.invoke("app:busy"),
+
+  onAppBusy: (callback: (busy: boolean) => void) => {
+    const handler = (_event: unknown, busy: boolean) => callback(busy);
+    ipcRenderer.on("app:busy", handler);
+    return () => ipcRenderer.removeListener("app:busy", handler);
+  },
+
   onBackfillDone: (callback: (result: BackfillResult | { error: string }) => void) => {
     const handler = (_event: unknown, result: BackfillResult | { error: string }) =>
       callback(result);

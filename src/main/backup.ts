@@ -6,6 +6,7 @@ import { pipeline } from "stream/promises";
 import zlib from "zlib";
 import { closeDatabase, getDatabase, getDbPath, getSetting, initDatabase, setSetting } from "./db";
 import { getBackupDir } from "./paths";
+import { tracked } from "./activity";
 import { BACKUP_FILE_RE as FILE_RE, dueBackup, staleBackups, swapAndOpen } from "./storage-files";
 
 // Snapshots are taken through SQLite's online backup API rather than by copying
@@ -245,7 +246,7 @@ export function createBackup(reason: BackupReason): Promise<BackupInfo> {
     if (inFlight === next) inFlight = null;
   };
   next.then(done, done);
-  return next;
+  return tracked(next);
 }
 
 // Lets a folder change wait for the snapshot being written right now

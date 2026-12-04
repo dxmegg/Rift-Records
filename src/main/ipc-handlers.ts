@@ -8,6 +8,7 @@ import * as updater from "./updater";
 import * as backup from "./backup";
 import * as dataDownload from "./data-download";
 import { attachJobsWindow, jobs, setOutsideWriter, writeBlocker } from "./jobs";
+import { isBusy, onBusyChange, tracked } from "./activity";
 import {
   checkSteps,
   preflightBlocks,
@@ -754,6 +755,11 @@ export function registerIpcHandlers() {
     return lcu.isBackfillRunning();
   });
 
+  ipcMain.handle("app:busy", () => isBusy());
+  onBusyChange((busy) => {
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send("app:busy", busy);
+  });
+
   ipcMain.handle("lcu:status", () => {
     return lcu.getStatus();
   });
@@ -1106,14 +1112,16 @@ export function registerIpcHandlers() {
       : await dialog.showSaveDialog(options);
     if (result.canceled || !result.filePath) return { success: false };
     try {
-      const exportResult = await db.writeExportTo(
-        result.filePath,
-        (progress) => {
-          if (win && !win.isDestroyed()) {
-            win.webContents.send("data:export-progress", progress);
-          }
-        },
-        mayhemOnly,
+      const exportResult = await tracked(
+        db.writeExportTo(
+          result.filePath,
+          (progress) => {
+            if (win && !win.isDestroyed()) {
+              win.webContents.send("data:export-progress", progress);
+            }
+          },
+          mayhemOnly,
+        ),
       );
       return { success: true, path: result.filePath, games: exportResult.games };
     } catch (err: any) {
@@ -1136,6 +1144,9 @@ export function registerIpcHandlers() {
   ipcMain.handle("lcu:challenges", () => lcu.getChallenges());
 
   ipcMain.handle("data:import", async (event) => {
+    // An import writes into every table, so it waits for any other writer
+    const by = writeBlocker();
+    if (by) return { success: false, error: `Import is unavailable while ${by} is running` };
     const win = senderWindow(event);
     const options = {
       title: "Import Games (all modes)",
@@ -1155,11 +1166,13 @@ export function registerIpcHandlers() {
       if (!(await askBackupFirst(win, "importing", "pre-import", true))) return { success: false };
       // The import ends by rescoring everything, which needs the champion classes
       await dragon.waitForChampionData();
-      const result = await db.importData(dialogResult.filePaths[0], (progress) => {
-        if (win && !win.isDestroyed()) {
-          win.webContents.send("data:import-progress", progress);
-        }
-      });
+      const result = await tracked(
+        db.importData(dialogResult.filePaths[0], (progress) => {
+          if (win && !win.isDestroyed()) {
+            win.webContents.send("data:import-progress", progress);
+          }
+        }),
+      );
       invalidateDashboardCache();
       return {
         success: true,
@@ -1223,9 +1236,14 @@ export function registerIpcHandlers() {
   });
 
   ipcMain.handle("backup:restore", async (event, file: string) => {
+    // The restore closes the database under anything still writing to it
+    const by = writeBlocker();
+    if (by) return { success: false, error: `Restore is unavailable while ${by} is running` };
     try {
-      const result = await backup.restoreBackup(file, () =>
-        askBackupFirst(senderWindow(event), "restoring", "pre-restore", true),
+      const result = await tracked(
+        backup.restoreBackup(file, () =>
+          askBackupFirst(senderWindow(event), "restoring", "pre-restore", true),
+        ),
       );
       if (!result) return { success: false, cancelled: true };
       // Everything on screen was read from the database that just got replaced

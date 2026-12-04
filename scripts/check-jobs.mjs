@@ -1,6 +1,6 @@
 // node --no-warnings scripts/check-jobs.mjs
 import assert from "node:assert/strict";
-import { filterLogs, isActive, jobStats } from "../src/shared/jobs.ts";
+import { filterLogs, isActive, jobStats, newlyEnded } from "../src/shared/jobs.ts";
 import { createJobEngine } from "../src/main/jobs/engine.ts";
 
 const job = {
@@ -284,6 +284,27 @@ const untilStopped = (ctx) =>
   assert.equal(job.done, 5);
   assert.deepEqual(job.counters, [{ id: "saved", label: "Saved", value: 4 }]);
   engine.stop(started.id);
+}
+
+// Ended since the last look: not at the first look, and not twice
+{
+  const at = (id, state) => ({ ...job, id, state });
+  assert.deepEqual(newlyEnded(null, [at("a", "done")]), []);
+  const before = new Map([
+    ["a", "running"],
+    ["b", "done"],
+    ["c", "paused"],
+  ]);
+  const ended = newlyEnded(before, [
+    at("a", "failed"),
+    at("b", "done"),
+    at("c", "running"),
+    at("d", "done"),
+  ]);
+  assert.deepEqual(
+    ended.map((j) => j.id),
+    ["a", "d"],
+  );
 }
 
 console.log("job checks passed");

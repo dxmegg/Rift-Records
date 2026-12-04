@@ -587,6 +587,7 @@ export async function importData(
   const restoreTrackedRow = rowRestorer("tracked_game_stats");
   // A game the import skipped must not take the rest of the file down with a foreign key error
   const gameIsStored = db.prepare("SELECT 1 FROM games WHERE game_id = ?");
+  const restoreFavorite = db.prepare("UPDATE games SET favorite = ? WHERE game_id = ?");
   const ownerIdentity = db.prepare(
     "SELECT game_name AS gameName, tag_line AS tagLine FROM summoner WHERE puuid = ?",
   );
@@ -625,7 +626,6 @@ export async function importData(
   const clearedTimelineGameIds = new Set<number>();
   let imported = 0;
   let total = 0;
-  let skipped = 0;
 
   const flushGames = () => {
     for (const record of games.splice(0)) {
@@ -633,10 +633,7 @@ export async function importData(
       const game = record.data;
       try {
         const puuid = game?._ownerPuuid;
-        if (!puuid) {
-          skipped++;
-          continue;
-        }
+        if (!puuid) continue;
         const source: GameSource = game._source ?? "lcu";
         // A Riot API payload keeps the API's id for the owner after the database moved the
         // account to the client's one, so the owner is also found by Riot ID
@@ -644,12 +641,8 @@ export async function importData(
           | { gameName: string | null; tagLine: string | null }
           | undefined;
         if (insertGameFull(game, puuid, source, source === "search-import", identity)) imported++;
-        db.prepare("UPDATE games SET favorite = ? WHERE game_id = ?").run(
-          game._favorite ?? 0,
-          game.gameId,
-        );
+        restoreFavorite.run(game._favorite ?? 0, game.gameId);
       } catch (err: unknown) {
-        skipped++;
         console.warn("[db] game restore failed:", {
           gameId: game?.gameId,
           error: err instanceof Error ? err.message : String(err),
@@ -861,33 +854,40 @@ export async function importData(
     reportProgress(progressPhase, progressLabel);
   };
 
-  for await (const chunk of input) {
-    pending = Buffer.concat([pending, chunk as Buffer]);
-    if (pending.length > MAX_IMPORT_LINE_BYTES && pending.indexOf(0x0a) === -1) {
-      throw new Error("Backup line exceeds the 50 MB limit");
-    }
-    let newline = pending.indexOf(0x0a);
-    while (newline !== -1) {
-      const line = pending.subarray(0, newline);
-      if (line.length > MAX_IMPORT_LINE_BYTES)
+  // The repairs after the last line also run when the file breaks off halfway: the games
+  // already written need them as much as a whole import does
+  try {
+    for await (const chunk of input) {
+      pending = Buffer.concat([pending, chunk as Buffer]);
+      if (pending.length > MAX_IMPORT_LINE_BYTES && pending.indexOf(0x0a) === -1) {
         throw new Error("Backup line exceeds the 50 MB limit");
-      processLine(line.toString("utf8").replace(/\r$/, ""));
-      pending = pending.subarray(newline + 1);
-      newline = pending.indexOf(0x0a);
+      }
+      let newline = pending.indexOf(0x0a);
+      while (newline !== -1) {
+        const line = pending.subarray(0, newline);
+        if (line.length > MAX_IMPORT_LINE_BYTES)
+          throw new Error("Backup line exceeds the 50 MB limit");
+        processLine(line.toString("utf8").replace(/\r$/, ""));
+        pending = pending.subarray(newline + 1);
+        newline = pending.indexOf(0x0a);
+      }
+    }
+    if (pending.length > MAX_IMPORT_LINE_BYTES)
+      throw new Error("Backup line exceeds the 50 MB limit");
+    if (pending.length > 0) processLine(pending.toString("utf8"));
+    if (!headerSeen) throw new Error("That file isn't a Rift Records backup");
+    flushAll();
+  } finally {
+    if (headerSeen) {
+      reportProgress("finishing", "Recalculating scores", true);
+      // The file's settings say both passes already ran, but that was on the source database: the
+      // rows here were just rebuilt from payloads, before telemetry and ids were put back
+      setSetting("puuid_reconciled_v1", "0");
+      reconcileOwnerPuuids();
+      handOverOwnedGames();
+      recalculateAllScores();
     }
   }
-  if (pending.length > MAX_IMPORT_LINE_BYTES)
-    throw new Error("Backup line exceeds the 50 MB limit");
-  if (pending.length > 0) processLine(pending.toString("utf8"));
-  if (!headerSeen) throw new Error("That file isn't a Rift Records backup");
-  flushAll();
-  reportProgress("finishing", "Recalculating scores", true);
-  // The file's settings say both passes already ran, but that was on the source database: the
-  // rows here were just rebuilt from payloads, before telemetry and ids were put back
-  setSetting("puuid_reconciled_v1", "0");
-  reconcileOwnerPuuids();
-  handOverOwnedGames();
-  recalculateAllScores();
   const repairedScores = repairDerivedScores().repaired;
   console.log(`[db] post-import repaired ${repairedScores} derived scores`);
   const done = "Import complete";

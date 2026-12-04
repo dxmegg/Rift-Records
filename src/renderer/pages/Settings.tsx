@@ -5,11 +5,12 @@ import { AboutSection } from "../components/AboutSection";
 import { AccountsSections, useAccountSettings } from "../components/settings/accounts";
 import { DataSections, useDataSettings } from "../components/settings/data";
 import { DiagnosticsSections } from "../components/settings/diagnostics";
-import { GeneralSections, useGeneralSettings } from "../components/settings/general";
+import { GeneralSections, MatchSections, useGeneralSettings } from "../components/settings/general";
 import DatabaseManagerHome from "./database-manager/DatabaseManagerHome";
 
 const SETTINGS_TABS = [
-  { id: "general", label: "General", hint: "Startup behaviour and which games count" },
+  { id: "general", label: "General", hint: "Startup behaviour and remembered filters" },
+  { id: "match", label: "Match", hint: "Which games count and how match lists look" },
   { id: "accounts", label: "Accounts", hint: "Accounts already saved" },
   { id: "data", label: "Backups", hint: "Export, import and database snapshots" },
   { id: "diagnostics", label: "Diagnostics", hint: "Versions, connections and folders" },
@@ -73,11 +74,12 @@ export default function Settings() {
       </div>
 
       <div
-        className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${tab === "general" ? "items-stretch" : "items-start"}`}
+        className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${tab === "general" || tab === "match" ? "items-stretch" : "items-start"}`}
       >
         {tab === "accounts" && <AccountsSections settings={accounts} />}
         {tab === "data" && <DataSections settings={data} mode={mode} />}
-        {tab === "general" && <GeneralSections settings={general} setMode={setMode} />}
+        {tab === "general" && <GeneralSections settings={general} />}
+        {tab === "match" && <MatchSections settings={general} setMode={setMode} />}
         {tab === "diagnostics" && <DiagnosticsSections />}
         {tab === "about" && <AboutSection />}
         {tab === "manager" && (
