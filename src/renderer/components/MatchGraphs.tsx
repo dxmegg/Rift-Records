@@ -11,7 +11,9 @@ const METRICS = GROUPS.flatMap((group) =>
 // One horizontal bar per player for any row of the comparison table
 export function MatchGraphs({ players }: { players: ParsedParticipant[] }) {
   const [key, setKey] = useState("Damage dealt: Damage to champions");
-  const metric = METRICS.find((m) => m.key === key) ?? METRICS[0];
+  // Only what this game recorded: Howling Abyss rows stay out of a Summoner's Rift game
+  const metrics = METRICS.filter((m) => players.some((p) => m.value(p) != null));
+  const metric = metrics.find((m) => m.key === key) ?? metrics[0] ?? METRICS[0];
   const ordered = [...players].sort(
     (a, b) => a.teamId - b.teamId || a.participantId - b.participantId,
   );
@@ -25,13 +27,15 @@ export function MatchGraphs({ players }: { players: ParsedParticipant[] }) {
         onChange={(e) => setKey(e.target.value)}
         className="mb-4 rounded-lg border border-lol-border/60 bg-lol-card px-3 py-2 text-[13px] text-lol-text-bright"
       >
-        {GROUPS.map((group) => (
+        {GROUPS.filter((group) => metrics.some((m) => m.group === group.title)).map((group) => (
           <optgroup key={group.title} label={group.title}>
-            {METRICS.filter((m) => m.group === group.title).map((m) => (
-              <option key={m.key} value={m.key}>
-                {m.label}
-              </option>
-            ))}
+            {metrics
+              .filter((m) => m.group === group.title)
+              .map((m) => (
+                <option key={m.key} value={m.key}>
+                  {m.label}
+                </option>
+              ))}
           </optgroup>
         ))}
       </select>

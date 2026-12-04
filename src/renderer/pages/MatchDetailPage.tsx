@@ -223,6 +223,7 @@ export default function MatchDetailPage() {
               gameId={parsedGameId}
               players={players}
               patch={detail.game.game_version}
+              gameMode={detail.game.game_mode}
             />
           )}
           {tab === "statistics" && (

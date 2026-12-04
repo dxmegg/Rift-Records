@@ -1,4 +1,5 @@
 import type { TimelineData, TimelineFrame } from "../../shared/api";
+import { minimapForGameMode } from "../../shared/queues";
 import { useIpc } from "../hooks/useIpc";
 import { formatDuration, formatNumber } from "../lib/format";
 import type { parseParticipants } from "../lib/participants";
@@ -9,13 +10,10 @@ import { Title } from "./live/shared";
 
 type Player = ReturnType<typeof parseParticipants>[number];
 
-// Howling Abyss bounds in game units, as Riot documents them for map 12
-const MAP_MIN = -28;
-const MAP_MAX = 12858;
-const MAP_IMAGE = "https://ddragon.leagueoflegends.com/cdn/6.8.1/img/map/map12.png";
 const MAP_SIZE = 512;
 
-const toMap = (v: number) => ((v - MAP_MIN) / (MAP_MAX - MAP_MIN)) * MAP_SIZE;
+// Game units to SVG units along one axis of the minimap
+const toMap = (v: number, min: number, max: number) => ((v - min) / (max - min)) * MAP_SIZE;
 
 // Team total minus enemy total at every frame
 function teamLead(frames: TimelineFrame[], mine: Set<number>, key: "gold" | "xp" | "cs") {
@@ -62,11 +60,14 @@ export function MatchTimeline({
   gameId,
   players,
   patch,
+  gameMode,
 }: {
   gameId: number;
   players: Player[];
   patch?: string | null;
+  gameMode?: string | null;
 }) {
+  const minimap = minimapForGameMode(gameMode);
   const { data, loading } = useIpc<TimelineData | null>(
     () => window.api.getTimeline(gameId),
     [gameId],
@@ -109,34 +110,38 @@ export function MatchTimeline({
           >
             Kill map
           </Title>
-          <svg
-            viewBox={`0 0 ${MAP_SIZE} ${MAP_SIZE}`}
-            className="mx-auto block w-full max-w-[640px] rounded-lg"
-            role="img"
-            aria-label={`Map of ${kills.length} champion kills`}
-          >
-            <image href={MAP_IMAGE} width={MAP_SIZE} height={MAP_SIZE} />
-            {kills.map((e) => {
-              // The victim decides the colour: a turret kill still counts for the other team
-              const ours = !mine.has(e.victim_id ?? 0);
-              return (
-                <circle
-                  key={e.event_index}
-                  cx={toMap(e.position_x!)}
-                  // Game coordinates grow upwards, SVG grows downwards
-                  cy={MAP_SIZE - toMap(e.position_y!)}
-                  r={5}
-                  fill={ours ? "var(--theme-win)" : "var(--theme-loss)"}
-                  stroke="#000"
-                  strokeWidth={1}
-                >
-                  <title>
-                    {`${formatDuration(Math.round(e.timestamp_ms / 1000))} · ${name(e.killer_id)} killed ${name(e.victim_id)}`}
-                  </title>
-                </circle>
-              );
-            })}
-          </svg>
+          {!minimap ? (
+            <p className="text-sm text-lol-text">No map image for this game mode yet.</p>
+          ) : (
+            <svg
+              viewBox={`0 0 ${MAP_SIZE} ${MAP_SIZE}`}
+              className="mx-auto block w-full max-w-[640px] rounded-lg"
+              role="img"
+              aria-label={`Map of ${kills.length} champion kills`}
+            >
+              <image href={minimap.image} width={MAP_SIZE} height={MAP_SIZE} />
+              {kills.map((e) => {
+                // The victim decides the colour: a turret kill still counts for the other team
+                const ours = !mine.has(e.victim_id ?? 0);
+                return (
+                  <circle
+                    key={e.event_index}
+                    cx={toMap(e.position_x!, minimap.min[0], minimap.max[0])}
+                    // Game coordinates grow upwards, SVG grows downwards
+                    cy={MAP_SIZE - toMap(e.position_y!, minimap.min[1], minimap.max[1])}
+                    r={5}
+                    fill={ours ? "var(--theme-win)" : "var(--theme-loss)"}
+                    stroke="#000"
+                    strokeWidth={1}
+                  >
+                    <title>
+                      {`${formatDuration(Math.round(e.timestamp_ms / 1000))} · ${name(e.killer_id)} killed ${name(e.victim_id)}`}
+                    </title>
+                  </circle>
+                );
+              })}
+            </svg>
+          )}
         </Panel>
       </div>
       <MatchPlayerTimeline data={data} players={players} patch={patch} />

@@ -31,6 +31,40 @@ export function isArenaQueue(queueId?: number | null): boolean {
   return ARENA_QUEUE_IDS.includes(queueId);
 }
 
+// Minimap image and its game-unit bounds, as Riot's game constants list them for the in-game minimap
+export type MinimapInfo = { image: string; min: [number, number]; max: [number, number] };
+const MINIMAPS: Record<number, MinimapInfo> = {
+  11: {
+    image: "https://ddragon.leagueoflegends.com/cdn/6.8.1/img/map/map11.png",
+    min: [-120, -120],
+    max: [14870, 14980],
+  },
+  12: {
+    image: "https://ddragon.leagueoflegends.com/cdn/6.8.1/img/map/map12.png",
+    min: [-28, -19],
+    max: [12849, 12858],
+  },
+};
+
+// shortcut: only the game modes seen in saved games so far; another mode gets no minimap until added here
+const MAP_BY_GAME_MODE: Record<string, number> = {
+  CLASSIC: 11,
+  SWIFTPLAY: 11,
+  URF: 11,
+  PRACTICETOOL: 11,
+  TUTORIAL_MODULE_1: 11,
+  TUTORIAL_MODULE_2: 11,
+  TUTORIAL_MODULE_3: 11,
+  ARAM: 12,
+  KIWI: 12,
+  KIWI_JADE: 12,
+};
+
+// The minimap a game was played on, or null when the app has no image for that map (Arena, League Classic)
+export function minimapForGameMode(gameMode?: string | null): MinimapInfo | null {
+  return MINIMAPS[MAP_BY_GAME_MODE[gameMode ?? ""] ?? 0] ?? null;
+}
+
 // UI-only queue scopes used by the history tabs.
 export const QUEUE_SCOPE_MAYHEM = -1;
 export const QUEUE_SCOPE_REST = -2;
@@ -86,7 +120,7 @@ export const QUEUE_LABELS: Record<number, string> = {
   450: "ARAM",
   490: "Quickplay",
   480: "Swiftplay",
-  880: "Co-op vs AI Intermediate",
+  880: "Co-op vs AI Beginner",
   1700: "Arena",
   1740: "Arena Bravery",
   1750: "Arena 3x6",

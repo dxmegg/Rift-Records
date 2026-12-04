@@ -181,6 +181,12 @@ export const GROUPS: Array<{ title: string; rows: Row[] }> = [
       ["Poros fed", extra("Missions_PorosFed")],
       ["Hexgates used", extra("Missions_HexgatesUsed")],
       ["Healing from map objects", extra("Missions_HealingFromLevelObjects")],
+    ]),
+  },
+  {
+    // Kept apart from Howling Abyss: these are filled on every map
+    title: "Abilities",
+    rows: rows([
       ["Ability uses", extra("abilityUses")],
       ["Skillshots hit", extra("skillshotsHit")],
       ["Skillshots dodged", extra("skillshotsDodged")],

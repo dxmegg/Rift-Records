@@ -1,6 +1,18 @@
 // node --no-warnings scripts/check-queues.mjs
 import assert from "node:assert/strict";
-import { addQueueLabels, QUEUE_LABELS, toQueueNames } from "../src/shared/queues.ts";
+import {
+  addQueueLabels,
+  minimapForGameMode,
+  QUEUE_LABELS,
+  toQueueNames,
+} from "../src/shared/queues.ts";
+
+// Each game gets the minimap of its own map; an unknown mode gets none instead of the ARAM one
+assert.match(minimapForGameMode("CLASSIC").image, /map11\.png$/);
+assert.match(minimapForGameMode("TUTORIAL_MODULE_2").image, /map11\.png$/);
+assert.match(minimapForGameMode("KIWI").image, /map12\.png$/);
+assert.equal(minimapForGameMode("CHERRY"), null);
+assert.equal(minimapForGameMode(null), null);
 
 const names = toQueueNames([
   { id: 450, name: "Other ARAM" },
