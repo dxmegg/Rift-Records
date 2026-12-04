@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
-import type { BackupInfo } from "../../lib/types";
 import {
   type ExportProgress,
   type ImportProgress,
@@ -10,30 +9,6 @@ import {
 import type { useActiveMode } from "../../hooks/useActiveMode";
 import { TransferProgress } from "../TransferProgress";
 import { ActionRow, Button, Section, Switch, formatDuration } from "./parts";
-
-const BACKUP_REASONS: Record<string, string> = {
-  auto: "Weekly",
-  monthly: "Monthly",
-  manual: "Manual",
-  "pre-delete": "Before delete",
-  "pre-download": "Before download",
-  "pre-import": "Before import",
-  "pre-repair": "Before repair",
-  "pre-restore": "Before restore",
-  "pre-migration-34": "Before upgrade",
-};
-
-function formatSize(bytes: number): string {
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-}
-
-function formatTaken(timestamp: number): string {
-  const date = new Date(timestamp);
-  return `${date.toLocaleDateString()} ${date.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  })}`;
-}
 
 const EXPORT_PROGRESS_LABELS: Record<ExportProgress["phase"], string> = {
   games: "games scanned",
@@ -54,7 +29,7 @@ const IMPORT_PROGRESS_LABELS: Record<ImportProgress["phase"], string> = {
 };
 
 // Where the database and its backups are kept. Both pickers are native dialogs opened by main.
-function StorageFolders({ onChanged }: { onChanged: () => void }) {
+function StorageFolders() {
   const [info, setInfo] = useState<StorageInfo | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,7 +44,6 @@ function StorageFolders({ onChanged }: { onChanged: () => void }) {
     setMessage(result.status === "error" ? `Error: ${result.message}` : (result.message ?? null));
     setBusy(false);
     load();
-    onChanged();
   };
 
   return (
@@ -124,9 +98,6 @@ function StorageFolders({ onChanged }: { onChanged: () => void }) {
 
 export function useDataSettings() {
   const [autoBackup, setAutoBackup] = useState(false);
-  const [backups, setBackups] = useState<BackupInfo[]>([]);
-  const [backupStatus, setBackupStatus] = useState<string | null>(null);
-  const [backupBusy, setBackupBusy] = useState(false);
   const [exportStatus, setExportStatus] = useState<{ message: string; error: boolean } | null>(
     null,
   );
@@ -138,8 +109,6 @@ export function useDataSettings() {
   const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null);
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [exportStartedAt, setExportStartedAt] = useState<number | null>(null);
-  // Restoring replaces the whole database, so the row asks a second time
-  const [confirmRestore, setConfirmRestore] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -163,12 +132,6 @@ export function useDataSettings() {
     };
   }, []);
 
-  const refreshBackups = useCallback(() => {
-    window.api.listBackups().then(setBackups);
-  }, []);
-
-  useEffect(refreshBackups, [refreshBackups]);
-
   useEffect(() => {
     if (!exportStatus) return;
     const timer = window.setTimeout(() => setExportStatus(null), 8_000);
@@ -186,47 +149,6 @@ export function useDataSettings() {
     setAutoBackup(next);
     await window.api.setSetting("auto_backup", String(next));
   }, [autoBackup]);
-
-  const handleBackupNow = useCallback(async () => {
-    setBackupBusy(true);
-    setBackupStatus(null);
-    try {
-      const result = await window.api.createBackup();
-      setBackupStatus(
-        result.success
-          ? `Backed up ${result.backup?.games} game(s)`
-          : `Error: ${result.error ?? "backup failed"}`,
-      );
-      refreshBackups();
-    } catch (err: any) {
-      setBackupStatus(`Error: ${err.message}`);
-    } finally {
-      setBackupBusy(false);
-    }
-  }, [refreshBackups]);
-
-  const handleRestore = useCallback(
-    async (file: string) => {
-      setConfirmRestore(null);
-      setBackupBusy(true);
-      setBackupStatus(null);
-      try {
-        const result = await window.api.restoreBackup(file);
-        if (result.cancelled) return;
-        setBackupStatus(
-          result.success
-            ? `Restored ${result.games} game(s) from ${file}`
-            : `Error: ${result.error ?? "restore failed"}`,
-        );
-        refreshBackups();
-      } catch (err: any) {
-        setBackupStatus(`Error: ${err.message}`);
-      } finally {
-        setBackupBusy(false);
-      }
-    },
-    [refreshBackups],
-  );
 
   const handleExportData = useCallback(async () => {
     setExporting(true);
@@ -290,12 +212,6 @@ export function useDataSettings() {
   return {
     loaded,
     autoBackup,
-    backups,
-    setBackups,
-    backupStatus,
-    backupBusy,
-    confirmRestore,
-    setConfirmRestore,
     exportStatus,
     importStatus,
     exporting,
@@ -304,8 +220,6 @@ export function useDataSettings() {
     importProgress,
     exportStartedAt,
     handleAutoBackupToggle,
-    handleBackupNow,
-    handleRestore,
     handleExportData,
     handleImportData,
   };
@@ -320,12 +234,6 @@ export function DataSections({
 }) {
   const {
     autoBackup,
-    backups,
-    setBackups,
-    backupStatus,
-    backupBusy,
-    confirmRestore,
-    setConfirmRestore,
     exportStatus,
     importStatus,
     exporting,
@@ -334,8 +242,6 @@ export function DataSections({
     importProgress,
     exportStartedAt,
     handleAutoBackupToggle,
-    handleBackupNow,
-    handleRestore,
     handleExportData,
     handleImportData,
   } = settings;
@@ -422,7 +328,7 @@ export function DataSections({
         </div>
       </Section>
 
-      <StorageFolders onChanged={() => void window.api.listBackups().then(setBackups)} />
+      <StorageFolders />
 
       <Section
         title="Backups"
@@ -431,7 +337,7 @@ export function DataSections({
             to="/wip/database-manager/backups"
             className="text-[12.5px] text-accent hover:underline"
           >
-            Check or compare backups ›
+            Back up, restore, check or compare ›
           </Link>
         }
       >
@@ -451,61 +357,9 @@ export function DataSections({
             <Switch checked={autoBackup} onChange={handleAutoBackupToggle} />
           </div>
 
-          {backups.length === 0 ? (
-            <p className="text-[12.5px] text-lol-text">No backups yet.</p>
-          ) : (
-            <div className="space-y-1">
-              {backups.map((backup) => (
-                <div
-                  key={backup.file}
-                  className="flex items-center justify-between gap-4 rounded-xl border border-lol-border/50 bg-black/25 px-4 py-3 text-xs transition-colors hover:border-lol-crimson/40"
-                >
-                  <div className="min-w-0">
-                    <p className="text-lol-text-bright">{formatTaken(backup.created)}</p>
-                    <p className="text-lol-text">
-                      {BACKUP_REASONS[backup.reason] ?? backup.reason} ·{" "}
-                      {backup.games === null ? "unreadable" : `${backup.games} games`} ·{" "}
-                      {formatSize(backup.size)}
-                    </p>
-                  </div>
-                  {confirmRestore === backup.file ? (
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-lol-text">Replace current data?</span>
-                      <Button
-                        variant="destructive"
-                        onClick={() => handleRestore(backup.file)}
-                        disabled={backupBusy}
-                      >
-                        Restore
-                      </Button>
-                      <Button variant="neutral" onClick={() => setConfirmRestore(null)}>
-                        Cancel
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      variant="subtle"
-                      onClick={() => setConfirmRestore(backup.file)}
-                      disabled={backupBusy || backup.games === null}
-                      className="shrink-0"
-                    >
-                      Restore
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-center gap-2">
-            <Button variant="primary" onClick={handleBackupNow} disabled={backupBusy}>
-              {backupBusy ? "Working..." : "Back up now"}
-            </Button>
-            <Button variant="neutral" onClick={() => window.api.openBackupFolder()}>
-              Open folder
-            </Button>
-          </div>
-          {backupStatus && <p className="text-[12.5px] text-lol-text">{backupStatus}</p>}
+          <Button variant="neutral" onClick={() => window.api.openBackupFolder()} className="w-fit">
+            Open folder
+          </Button>
         </div>
       </Section>
     </>

@@ -10,7 +10,6 @@ const FOLDERS = [
   { to: "/challenges", name: "Challenges", text: "The Challenges page" },
   { to: "/runes", name: "Runes", text: "The Runes page" },
   { to: "/season-recap", name: "Season Recap", text: "Still empty" },
-  { to: "/wip/settings", name: "Settings", text: "Riot accounts, sync and repair tools" },
 ];
 
 export default function Wip() {

@@ -28,28 +28,3 @@ export function retryAfterMs(header: string | null, fallbackMs = 30_000, now = D
   const date = Date.parse(header);
   return Number.isNaN(date) ? fallbackMs : Math.max(0, date - now);
 }
-
-export type BulkDownloadPhase = "preparing" | "downloading" | "done" | "error";
-
-export type BulkDownloadProgress = {
-  phase: BulkDownloadPhase;
-  // Account being worked on, "name#tag"
-  account: string | null;
-  accountIndex: number;
-  accountCount: number;
-  // Games of the whole run we still lack and the service has, and how many are stored
-  gamesTotal: number;
-  gamesDone: number;
-  // Games of this run the service did not return
-  gamesMissing: number;
-  // Position range of the batch in flight within the account's list
-  rangeFrom: number;
-  rangeTo: number;
-  listTotal: number;
-  bytes: number;
-  startedAt: number;
-  // When a rate limit pause ends
-  waitUntil: number | null;
-  cancelled: boolean;
-  error: string | null;
-};

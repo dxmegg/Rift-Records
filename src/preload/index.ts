@@ -1,5 +1,4 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { BulkDownloadProgress } from "../shared/bulk-download";
 import type { DataDownloadOptions, DataDownloadState } from "../shared/data-download";
 import type { JobsUpdate } from "../shared/jobs";
 import type { BrowseQuery } from "../shared/table-browser";
@@ -21,14 +20,8 @@ import type {
   ElectronAPI,
   LcuStatus,
   MatchFilters,
-  RiotSyncResult,
-  RiotSyncOptions,
-  RiotSyncProgress,
-  RiotAccountConfig,
-  ResolvedPlatform,
   HomeAccountFilter,
   HomeTimePeriod,
-  TimelineBackfillProgress,
   ExportProgress,
   ImportProgress,
   OwnedItemStats,
@@ -76,21 +69,6 @@ const api: ElectronAPI = {
   reparseTimelines: (limit: number): Promise<number> =>
     ipcRenderer.invoke("db:timeline-reparse", limit),
 
-  timelineBackfillStart: (options: { limit: number }) =>
-    ipcRenderer.invoke("db:timeline-backfill-start", options),
-
-  timelineBackfillStatus: (): Promise<TimelineBackfillProgress | null> =>
-    ipcRenderer.invoke("db:timeline-backfill-status"),
-
-  timelineBackfillStop: (): Promise<{ stopped: boolean }> =>
-    ipcRenderer.invoke("db:timeline-backfill-stop"),
-
-  onTimelineBackfillProgress: (callback: (progress: TimelineBackfillProgress) => void) => {
-    const handler = (_event: unknown, progress: TimelineBackfillProgress) => callback(progress);
-    ipcRenderer.on("db:timeline-backfill-progress", handler);
-    return () => ipcRenderer.removeListener("db:timeline-backfill-progress", handler);
-  },
-
   onExportProgress: (callback: (progress: ExportProgress) => void) => {
     const handler = (_event: unknown, progress: ExportProgress) => callback(progress);
     ipcRenderer.on("data:export-progress", handler);
@@ -101,17 +79,6 @@ const api: ElectronAPI = {
     const handler = (_event: unknown, progress: ImportProgress) => callback(progress);
     ipcRenderer.on("data:import-progress", handler);
     return () => ipcRenderer.removeListener("data:import-progress", handler);
-  },
-
-  onTimelineBackfillDone: (
-    callback: (payload: { cancelled: boolean; progress: TimelineBackfillProgress | null }) => void,
-  ) => {
-    const handler = (
-      _event: unknown,
-      payload: { cancelled: boolean; progress: TimelineBackfillProgress | null },
-    ) => callback(payload);
-    ipcRenderer.on("db:timeline-backfill-done", handler);
-    return () => ipcRenderer.removeListener("db:timeline-backfill-done", handler);
   },
 
   toggleFavorite: (gameId: number) => ipcRenderer.invoke("db:toggle-favorite", gameId),
@@ -281,30 +248,8 @@ const api: ElectronAPI = {
 
   refreshGames: () => ipcRenderer.invoke("lcu:refresh"),
 
-  syncRiotHistory: (options?: RiotSyncOptions): Promise<RiotSyncResult | { error: string }> =>
-    ipcRenderer.invoke("riot:sync", options),
-  riotCancelSync: (): Promise<{ cancelled: true }> => ipcRenderer.invoke("riot:cancel-sync"),
-  onRiotSyncProgress: (callback: (progress: RiotSyncProgress) => void) => {
-    const handler = (_event: unknown, progress: RiotSyncProgress) => callback(progress);
-    ipcRenderer.on("riot:sync-progress", handler);
-    return () => ipcRenderer.removeListener("riot:sync-progress", handler);
-  },
   getProfileData: (gameName: string, tagLine: string, platform: string, force = false) =>
     ipcRenderer.invoke("riot:profile", gameName, tagLine, platform, force),
-  listRiotAccounts: (): Promise<RiotAccountConfig[]> => ipcRenderer.invoke("riot:list-accounts"),
-  removeRiotAccount: (id: string): Promise<RiotAccountConfig[]> =>
-    ipcRenderer.invoke("riot:remove-account", { id }),
-
-  backfillHistory: (forceFull = false) => ipcRenderer.invoke("lcu:backfill", forceFull),
-
-  startBulkDownload: (puuids: string[]) => ipcRenderer.invoke("lcu:bulk-download-start", puuids),
-  stopBulkDownload: () => ipcRenderer.invoke("lcu:bulk-download-stop"),
-  getBulkDownloadStatus: () => ipcRenderer.invoke("lcu:bulk-download-status"),
-  onBulkDownloadProgress: (callback: (progress: BulkDownloadProgress) => void) => {
-    const handler = (_event: unknown, progress: BulkDownloadProgress) => callback(progress);
-    ipcRenderer.on("lcu:bulk-download-progress", handler);
-    return () => ipcRenderer.removeListener("lcu:bulk-download-progress", handler);
-  },
   startDataDownload: (options: DataDownloadOptions) =>
     ipcRenderer.invoke("data-download:start", options),
   continueDataDownload: () => ipcRenderer.invoke("data-download:continue"),
@@ -431,8 +376,6 @@ const api: ElectronAPI = {
 
   getAllSummonerPuuids: () => ipcRenderer.invoke("db:all-summoner-puuids"),
   listAccountsWithData: () => ipcRenderer.invoke("db:list-accounts"),
-  getResolvedPlatform: (): Promise<ResolvedPlatform | { error: string }> =>
-    ipcRenderer.invoke("db:get-resolved-platform"),
   getAccountSnapshot: (puuid: string) => ipcRenderer.invoke("db:get-account-snapshot", puuid),
   getCurrentPuuid: () => ipcRenderer.invoke("lcu:current-puuid"),
 

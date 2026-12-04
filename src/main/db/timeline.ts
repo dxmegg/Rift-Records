@@ -13,7 +13,7 @@ import {
   TUTORIAL_QUEUE_IDS,
 } from "../../shared/queues";
 import { parseTimeline, type ParsedTimeline } from "../timeline";
-import { fetchMatchTimeline, RiotApiError } from "../riot-api";
+import { fetchMatchTimeline } from "../riot-api";
 import { db } from "../db";
 import { cachedQuery } from "./cache";
 import { getIgnoredGameIds } from "./matches";
@@ -64,19 +64,6 @@ export interface ChampionTimelineAverages {
   spendingTimeline: Array<{ minute: number; averageItems: number | null }> | null;
 }
 
-export interface BackfillProgress {
-  current: number;
-  total: number;
-  succeeded: number;
-  failed: number;
-  skipped: number;
-  currentGameId: string | null;
-}
-
-export interface BackfillResult extends BackfillProgress {
-  cancelled: boolean;
-}
-
 const TIMELINE_EXCLUDED_QUEUE_IDS = new Set([
   ...MAYHEM_QUEUE_IDS,
   QUEUE_ID_CUSTOM,
@@ -104,71 +91,6 @@ export async function fetchAndStoreTimeline(gameId: number, platform?: string): 
     console.error("[db] fetchAndStoreTimeline failed:", { gameId, message });
     throw error;
   }
-}
-
-export async function backfillTimeline(options: {
-  limit: number;
-  onProgress?: (progress: BackfillProgress) => void;
-  signal?: { cancelled: boolean };
-}): Promise<BackfillResult> {
-  const { limit, onProgress, signal } = options;
-  const gameIds = listGamesMissingTimeline(limit);
-  const progress: BackfillProgress = {
-    current: 0,
-    total: gameIds.length,
-    succeeded: 0,
-    failed: 0,
-    skipped: 0,
-    currentGameId: null,
-  };
-  const report = () => onProgress?.({ ...progress });
-  report();
-
-  for (const gameId of gameIds) {
-    if (signal?.cancelled) break;
-
-    progress.currentGameId = String(gameId);
-    const queue = db.prepare("SELECT queue_id FROM games WHERE game_id = ?").get(gameId) as
-      | { queue_id: number }
-      | undefined;
-    if (queue && isTimelineSkippedQueue(queue.queue_id)) {
-      progress.skipped++;
-      progress.current++;
-      report();
-      markTimelineFetchError(gameId, "skipped: unsupported queue " + queue.queue_id);
-      continue;
-    }
-
-    if (signal?.cancelled) break;
-    if (signal?.cancelled) break;
-
-    try {
-      await fetchAndStoreTimeline(gameId);
-      progress.succeeded++;
-    } catch (error) {
-      if (error instanceof RiotApiError && error.status === 403) {
-        progress.skipped++;
-      } else {
-        progress.failed++;
-      }
-    }
-    progress.current++;
-    report();
-  }
-
-  const result = {
-    ...progress,
-    currentGameId: signal?.cancelled ? null : progress.currentGameId,
-    cancelled: signal?.cancelled === true,
-  };
-  console.log("[db] backfillTimeline done:", {
-    current: result.current,
-    succeeded: result.succeeded,
-    failed: result.failed,
-    skipped: result.skipped,
-    cancelled: result.cancelled,
-  });
-  return result;
 }
 
 export function resolveGamePlatform(gameId: number): string | null {
@@ -810,21 +732,4 @@ export function listDownloadTargets(
     games = games.filter((game) => !ignored.has(game.game_id));
   }
   return { games: applyTargetFilter(games, filter), setAside };
-}
-
-export function listGamesMissingTimeline(limit: number): number[] {
-  const rows = db
-    .prepare(`
-      SELECT g.game_id
-      FROM games g
-      LEFT JOIN match_timeline_status s ON s.game_id = g.game_id
-      WHERE s.game_id IS NULL
-        AND g.game_creation > (
-          CAST(strftime('%s', 'now') AS INTEGER) - 365 * 24 * 60 * 60
-        ) * 1000
-      ORDER BY game_creation DESC
-      LIMIT ?
-    `)
-    .all(limit) as Array<{ game_id: number }>;
-  return rows.map((row) => row.game_id);
 }

@@ -6,13 +6,11 @@ import { AccountsSections, useAccountSettings } from "../components/settings/acc
 import { DataSections, useDataSettings } from "../components/settings/data";
 import { DiagnosticsSections } from "../components/settings/diagnostics";
 import { GeneralSections, useGeneralSettings } from "../components/settings/general";
-import { SyncSections, useSyncSettings } from "../components/settings/sync";
 import DatabaseManagerHome from "./database-manager/DatabaseManagerHome";
 
 const SETTINGS_TABS = [
   { id: "general", label: "General", hint: "Startup behaviour and which games count" },
   { id: "accounts", label: "Accounts", hint: "Accounts already saved" },
-  { id: "sync", label: "Sync & repair", hint: "Fetch history and recalculate scores" },
   { id: "data", label: "Backups", hint: "Export, import and database snapshots" },
   { id: "diagnostics", label: "Diagnostics", hint: "Versions, connections and folders" },
   {
@@ -38,7 +36,6 @@ export default function Settings() {
   // status messages have to survive that
   const general = useGeneralSettings();
   const accounts = useAccountSettings();
-  const sync = useSyncSettings();
   const data = useDataSettings();
 
   if (!general.loaded || !accounts.loaded || !data.loaded) return null;
@@ -79,7 +76,6 @@ export default function Settings() {
         className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${tab === "general" ? "items-stretch" : "items-start"}`}
       >
         {tab === "accounts" && <AccountsSections settings={accounts} />}
-        {tab === "sync" && <SyncSections settings={sync} />}
         {tab === "data" && <DataSections settings={data} mode={mode} />}
         {tab === "general" && <GeneralSections settings={general} setMode={setMode} />}
         {tab === "diagnostics" && <DiagnosticsSections />}

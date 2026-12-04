@@ -43,7 +43,6 @@ const Accounts = lazy(() => import("./pages/database-manager/Accounts"));
 const StaticData = lazy(() => import("./pages/database-manager/StaticData"));
 const Maintenance = lazy(() => import("./pages/database-manager/Maintenance"));
 const TableBrowser = lazy(() => import("./pages/database-manager/TableBrowser"));
-const WipSettings = lazy(() => import("./pages/WipSettings"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew"));
 
 // Mayhem has no runes; a stale /runes URL or link falls back to Home in that mode
@@ -153,14 +152,6 @@ export default function App() {
           <Route
             path="/wip/scanner"
             element={<Navigate to="/wip/database-manager/scanner" replace />}
-          />
-          <Route
-            path="/wip/settings"
-            element={
-              <DevOnly>
-                <WipSettings />
-              </DevOnly>
-            }
           />
           <Route
             path="/debug"

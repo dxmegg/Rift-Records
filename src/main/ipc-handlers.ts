@@ -45,7 +45,6 @@ import {
   setCachedDashboard,
 } from "./db/dashboard-cache";
 import { invalidateAllCaches } from "./db/cache";
-import type { BackfillProgress } from "./db/timeline";
 import type {
   GameDeleteResult,
   RepairRunResult,
@@ -173,10 +172,6 @@ function askBackupFirst(
 }
 
 const inFlightRequests = new Map<string, Promise<unknown>>();
-let activeTimelineBackfill: {
-  signal: { cancelled: boolean };
-  progress: BackfillProgress;
-} | null = null;
 
 function dedupe<T>(key: string, factory: () => Promise<T>): Promise<T> {
   const existing = inFlightRequests.get(key) as Promise<T> | undefined;
@@ -246,62 +241,6 @@ export function registerIpcHandlers() {
   ipcMain.handle("db:timeline-get", (_event, gameId: number) => db.getTimeline(gameId));
 
   ipcMain.handle("db:timeline-reparse", (_event, limit: number) => db.reparsedTimelines(limit));
-
-  ipcMain.handle("db:timeline-backfill-start", (event, options: { limit: number }) => {
-    if (activeTimelineBackfill !== null || jobs.writer()) {
-      return { started: false, reason: "already-running" as const };
-    }
-
-    const signal = { cancelled: false };
-    activeTimelineBackfill = {
-      signal,
-      progress: {
-        current: 0,
-        total: 0,
-        succeeded: 0,
-        failed: 0,
-        skipped: 0,
-        currentGameId: null,
-      },
-    };
-    const win = senderWindow(event);
-    void db
-      .backfillTimeline({
-        limit: options.limit,
-        signal,
-        onProgress: (progress) => {
-          if (activeTimelineBackfill?.signal !== signal) return;
-          activeTimelineBackfill.progress = progress;
-          if (win && !win.isDestroyed()) {
-            win.webContents.send("db:timeline-backfill-progress", progress);
-          }
-        },
-      })
-      .catch((error: unknown) => {
-        console.error("[db] timeline backfill failed:", error);
-      })
-      .finally(() => {
-        if (win && !win.isDestroyed()) {
-          win.webContents.send("db:timeline-backfill-done", {
-            cancelled: signal.cancelled,
-            progress: activeTimelineBackfill?.progress ?? null,
-          });
-        }
-        if (activeTimelineBackfill?.signal === signal) {
-          activeTimelineBackfill = null;
-        }
-      });
-
-    return { started: true as const };
-  });
-
-  ipcMain.handle("db:timeline-backfill-status", () => activeTimelineBackfill?.progress ?? null);
-
-  ipcMain.handle("db:timeline-backfill-stop", () => {
-    if (!activeTimelineBackfill) return { stopped: false };
-    activeTimelineBackfill.signal.cancelled = true;
-    return { stopped: true };
-  });
 
   ipcMain.handle("db:toggle-favorite", (_event, gameId: number) => {
     return db.toggleFavorite(gameId);
@@ -720,35 +659,6 @@ export function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle("riot:sync", async (event, options?: { refreshExisting?: boolean }) => {
-    const win = senderWindow(event);
-    try {
-      const result = await riot.syncRiotHistory({
-        refreshExisting: options?.refreshExisting === true,
-        onProgress: (info) => {
-          if (win && !win.isDestroyed()) {
-            win.webContents.send("riot:sync-progress", info);
-          }
-        },
-      });
-      if (result.error) {
-        console.warn("[riot] returning partial sync result:", {
-          added: result.added,
-          scanned: result.scanned,
-          error: result.error,
-        });
-      }
-      invalidateDashboardCache();
-      win?.webContents.send("lcu:games-updated");
-      return result;
-    } catch (err) {
-      return { error: riot.friendlyRiotError(err, "match") };
-    }
-  });
-  ipcMain.handle("riot:cancel-sync", () => {
-    riot.cancelRiotSync();
-    return { cancelled: true as const };
-  });
   ipcMain.handle(
     "riot:profile",
     async (_event, gameName: string, tagLine: string, platform: string, force = false) => {
@@ -764,51 +674,6 @@ export function registerIpcHandlers() {
       });
     },
   );
-  ipcMain.handle("riot:list-accounts", () => {
-    return riot.getRiotAccounts();
-  });
-  ipcMain.handle("riot:remove-account", (_event, payload: { id: string }) => {
-    if (!payload || typeof payload.id !== "string" || !payload.id.trim()) {
-      throw new Error("Riot account id is required");
-    }
-    riot.removeRiotAccount(payload.id);
-    invalidateDashboardCacheForAccount(payload.id);
-    invalidateDashboardCache();
-    const accounts = riot.getRiotAccounts();
-    console.log("[riot] remove-account handler done:", { count: accounts.length });
-    return accounts;
-  });
-
-  ipcMain.handle("lcu:backfill", async (event, forceFull = false) => {
-    const writing = jobs.writer();
-    if (writing) return { error: `${writing} is running; try again when it ends` };
-    try {
-      return await lcu.backfillHistory(senderWindow(event), forceFull);
-    } catch (err) {
-      return { error: lcu.friendlyErrorMessage(err) };
-    }
-  });
-
-  ipcMain.handle("lcu:bulk-download-start", async (event, puuids: unknown) => {
-    if (
-      !Array.isArray(puuids) ||
-      puuids.length === 0 ||
-      !puuids.every((p) => typeof p === "string")
-    ) {
-      return { started: false, reason: "no-accounts" as const };
-    }
-    if (lcu.isBulkDownloadRunning() || jobs.writer()) {
-      return { started: false, reason: "already-running" as const };
-    }
-    const win = senderWindow(event);
-    // The download adds data and replaces the stored timeline of each game it completes
-    if (!(await askBackupFirst(win, "downloading full match data", "pre-download", true))) {
-      return { started: false, reason: "cancelled" as const };
-    }
-    void lcu.startBulkDownload(puuids, win);
-    return { started: true as const };
-  });
-
   ipcMain.handle("data-download:start", async (event, raw: unknown) => {
     const checked = downloadOptions(raw);
     if (!checked) return { started: false, reason: "unsupported" as const };
@@ -862,9 +727,8 @@ export function registerIpcHandlers() {
   });
 
   setOutsideWriter(() => {
-    if (lcu.isBulkDownloadRunning()) return "Bulk download";
     if (lcu.isBackfillRunning()) return "Match history backfill";
-    return activeTimelineBackfill ? "Timeline backfill" : null;
+    return null;
   });
 
   ipcMain.handle("jobs:state", (event) => {
@@ -881,12 +745,6 @@ export function registerIpcHandlers() {
       if (typeof id === "string") act(id);
     });
   }
-
-  ipcMain.handle("lcu:bulk-download-status", () => lcu.getBulkDownloadProgress());
-
-  ipcMain.handle("lcu:bulk-download-stop", () => {
-    lcu.cancelBulkDownload();
-  });
 
   ipcMain.handle("lcu:cancel-backfill", () => {
     lcu.cancelBackfill();
@@ -1124,18 +982,6 @@ export function registerIpcHandlers() {
 
   ipcMain.handle("db:list-accounts", () => {
     return db.listAccountsWithData();
-  });
-
-  ipcMain.handle("db:get-resolved-platform", () => {
-    const platform = db.getResolvedPlatform();
-    if (!platform) {
-      console.warn("[db] get resolved platform handler: no platform configured");
-      return {
-        error: "No platform configured. Start the League client once.",
-      };
-    }
-    const route = riot.regionalRoute(platform);
-    return { platform, route };
   });
 
   ipcMain.handle("db:get-account-snapshot", (_event, puuid: string) => {

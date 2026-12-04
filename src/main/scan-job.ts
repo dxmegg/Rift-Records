@@ -46,10 +46,10 @@ function readReport(file: string): Report {
 // What fixes each deep finding today; the repair plan takes over in a later step
 const DEEP_FIXES: Record<DeepCheckId, string> = {
   "deep-participants":
-    "Settings › Sync & repair › Repair (rebuilds the players from the stored games)",
-  "deep-teams": "Settings › Sync & repair › Teams and bans (from the stored game)",
-  "deep-owner-win": "Settings › Sync & repair › Repair",
-  "deep-timeline": "Settings › Sync & repair › Timeline fields (from the stored timeline)",
+    "Database Manager › Repair Center › Repair (rebuilds the players from the stored games)",
+  "deep-teams": "Database Manager › Repair Center › Teams and bans (from the stored game)",
+  "deep-owner-win": "Database Manager › Repair Center › Repair",
+  "deep-timeline": "Database Manager › Repair Center › Timeline fields (from the stored timeline)",
 };
 
 function fileCheck(id: string, label: string, problems: string[]): MissingDataCheck {

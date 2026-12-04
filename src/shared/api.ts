@@ -4,7 +4,6 @@
 // src/renderer/lib/types.ts re-exports all of it, so renderer imports are
 // unchanged.
 
-import type { BulkDownloadProgress } from "./bulk-download";
 import type {
   DataDownloadOptions,
   DataDownloadState,
@@ -2005,40 +2004,6 @@ export interface BackfillResult {
   cancelled: boolean;
 }
 
-export interface RiotSyncResult {
-  added: number;
-  scanned: number;
-  totalGames: number;
-  complete: boolean;
-  cancelled: boolean;
-  error?: string;
-}
-
-export interface RiotSyncOptions {
-  refreshExisting?: boolean;
-}
-
-export interface RiotSyncProgress {
-  phase: string;
-  accountIndex: number;
-  accountTotal: number;
-  currentGame: number;
-  totalGames: number;
-  currentAccount: string;
-}
-
-export interface ResolvedPlatform {
-  platform: string;
-  route: string;
-}
-
-export interface RiotAccountConfig {
-  id: string;
-  gameName: string;
-  tagLine: string;
-  platform: string;
-}
-
 export interface ProfileRankedEntry {
   tier: string;
   rank: string;
@@ -2454,17 +2419,6 @@ export interface ElectronAPI {
   getMatchDetail: (gameId: number) => Promise<MatchDetail>;
   getTimeline: (gameId: number) => Promise<TimelineData | null>;
   reparseTimelines: (limit: number) => Promise<number>;
-  timelineBackfillStart: (options: {
-    limit: number;
-  }) => Promise<{ started: true } | { started: false; reason: "already-running" }>;
-  timelineBackfillStatus: () => Promise<TimelineBackfillProgress | null>;
-  timelineBackfillStop: () => Promise<{ stopped: boolean }>;
-  onTimelineBackfillProgress: (
-    callback: (progress: TimelineBackfillProgress) => void,
-  ) => () => void;
-  onTimelineBackfillDone: (
-    callback: (payload: { cancelled: boolean; progress: TimelineBackfillProgress | null }) => void,
-  ) => () => void;
   toggleFavorite: (gameId: number) => Promise<boolean>;
   getChampionStats: (
     patch?: string,
@@ -2664,7 +2618,7 @@ export interface ElectronAPI {
   ) => Promise<GlobalChampionDetail>;
   getAllSummonerPuuids: () => Promise<string[]>;
   listAccountsWithData: () => Promise<AccountListItem[]>;
-  getResolvedPlatform: () => Promise<ResolvedPlatform | { error: string }>;
+
   getAccountSnapshot: (puuid: string) => Promise<AccountSnapshot | null>;
   getCurrentPuuid: () => Promise<string | null>;
   getSavedSummoners: () => Promise<
@@ -2693,20 +2647,6 @@ export interface ElectronAPI {
     force?: boolean,
   ) => Promise<ProfileData | { error: string } | null>;
   refreshGames: () => Promise<{ newGames: number; totalGames: number } | { error: string }>;
-  syncRiotHistory: (options?: RiotSyncOptions) => Promise<RiotSyncResult | { error: string }>;
-  riotCancelSync: () => Promise<{ cancelled: true }>;
-  onRiotSyncProgress: (callback: (progress: RiotSyncProgress) => void) => () => void;
-  listRiotAccounts: () => Promise<RiotAccountConfig[]>;
-  removeRiotAccount: (id: string) => Promise<RiotAccountConfig[]>;
-  backfillHistory: (forceFull?: boolean) => Promise<BackfillResult | { error: string }>;
-  startBulkDownload: (
-    puuids: string[],
-  ) => Promise<
-    { started: true } | { started: false; reason: "no-accounts" | "already-running" | "cancelled" }
-  >;
-  stopBulkDownload: () => Promise<void>;
-  getBulkDownloadStatus: () => Promise<BulkDownloadProgress | null>;
-  onBulkDownloadProgress: (callback: (progress: BulkDownloadProgress) => void) => () => void;
   startDataDownload: (options: DataDownloadOptions) => Promise<
     | { started: true }
     | {
@@ -2868,15 +2808,6 @@ export interface ElectronAPI {
   closeWindow: () => Promise<void>;
   isWindowMaximized: () => Promise<boolean>;
   onMaximizedChanged: (callback: (maximized: boolean) => void) => () => void;
-}
-
-export interface TimelineBackfillProgress {
-  current: number;
-  total: number;
-  succeeded: number;
-  failed: number;
-  skipped: number;
-  currentGameId: string | null;
 }
 
 export interface ExportProgress {

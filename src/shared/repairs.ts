@@ -1,4 +1,4 @@
-// The repairs that exist today (Settings › Sync & repair and Saved accounts), as the Repair
+// The repairs that exist today (Repair Center and Saved accounts), as the Repair
 // Center lists them. Texts come from the code they run; see repair-job.ts.
 
 export type RepairToolId =
