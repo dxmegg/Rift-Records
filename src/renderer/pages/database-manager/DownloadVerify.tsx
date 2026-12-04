@@ -43,7 +43,7 @@ export function VerifyPanel({ verify }: { verify: DownloadVerify }) {
                 <td className="px-2 py-1">
                   {line.after > 0 && (
                     <Link
-                      to="/wip/database-manager/scanner"
+                      to={`/wip/database-manager/scanner?check=${encodeURIComponent(line.id)}`}
                       className="text-lol-gold hover:underline"
                     >
                       Open in Scanner

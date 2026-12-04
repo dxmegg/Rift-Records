@@ -1409,9 +1409,17 @@ export function registerIpcHandlers() {
   // The folders come from native dialogs in the main process, never from the renderer
   ipcMain.handle("storage:info", () => getStorageInfo());
   ipcMain.handle("db:scan-missing", (_event, options: unknown) => {
-    const { puuid, queue, only } = (options ?? {}) as Record<string, unknown>;
+    const { puuid, puuids, everything, queue, only } = (options ?? {}) as Record<string, unknown>;
+    const picked =
+      Array.isArray(puuids) &&
+      puuids.length > 0 &&
+      puuids.every((p) => typeof p === "string" && p !== "")
+        ? (puuids as string[])
+        : undefined;
     return runScanJob({
-      puuid: typeof puuid === "string" && puuid !== "" ? puuid : null,
+      puuid: !picked && typeof puuid === "string" && puuid !== "" ? puuid : null,
+      puuids: picked,
+      everything: everything === true,
       queue: typeof queue === "number" && Number.isFinite(queue) ? queue : undefined,
       only: typeof only === "string" ? only : undefined,
     });

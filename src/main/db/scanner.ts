@@ -210,7 +210,13 @@ function championCheck(known: readonly number[]): Check | null {
 export type ScanOptions = {
   // One account, or null for every saved account
   puuid: string | null;
-  // A queue or queue scope as the views take it; absent leaves out the queues hidden in Settings
+  // These accounts instead (puuid is then null)
+  puuids?: string[];
+  // Every stored game but the looked-up ones: hidden queues and games of accounts no longer
+  // shown too (orphans of a removed account), which the views leave out
+  everything?: boolean;
+  // A queue or queue scope as the views take it; absent leaves out the queues hidden in Settings,
+  // except with everything
   queue?: number;
   // Only this check
   only?: string;
@@ -224,11 +230,21 @@ type Step = { id: string; label: string; run: () => MissingDataCheck };
 // The scope's game count and one step per check, so a job can run them apart and keep the window
 // responsive. Games looked up for other players never count.
 export function planScan(options: ScanOptions): { games: number; steps: Step[] } {
-  const where = options.puuid
-    ? ["g.source != 'search-import'", "g.puuid = ?"]
-    : [localGamesFilter("g")];
-  const params: unknown[] = options.puuid ? [options.puuid] : [];
-  applyQueueFilter(where, params, options.queue);
+  const where = ["g.source != 'search-import'"];
+  const params: unknown[] = [];
+  if (options.everything) {
+    // No account filter
+  } else if (options.puuids) {
+    where.push("g.puuid IN (SELECT value FROM json_each(?))");
+    params.push(JSON.stringify(options.puuids));
+  } else if (options.puuid) {
+    where.push("g.puuid = ?");
+    params.push(options.puuid);
+  } else {
+    where[0] = localGamesFilter("g");
+  }
+  // An empty list is no queue filter at all, so Everything keeps the hidden queues
+  applyQueueFilter(where, params, options.queue ?? (options.everything ? [] : undefined));
   if (options.gameIds) {
     // One bound JSON list: thousands of ids stay out of the SQL text
     where.push("g.game_id IN (SELECT value FROM json_each(?))");
@@ -248,7 +264,7 @@ export function planScan(options: ScanOptions): { games: number; steps: Step[] }
     run: () => runCheck(check, scope, params),
   }));
   if (!options.gameIds && (!options.only || options.only === "accounts")) {
-    steps.push({ id: "accounts", label: "Accounts", run: () => accountsCheck(options.puuid) });
+    steps.push({ id: "accounts", label: "Accounts", run: () => accountsCheck(options) });
   }
   return { games, steps };
 }
@@ -291,15 +307,25 @@ function runCheck(check: Check, scope: string, params: unknown[]): MissingDataCh
 }
 
 // Saved accounts with no game of their own: often a duplicate left by a name change
-function accountsCheck(puuid: string | null): MissingDataCheck {
-  const scope = puuid ? "WHERE s.puuid = ?" : "";
+function accountsCheck(options: ScanOptions): MissingDataCheck {
+  const [table, scope, params] = options.everything
+    ? ["summoner", "", []]
+    : options.puuids
+      ? [
+          "visible_summoner",
+          "WHERE s.puuid IN (SELECT value FROM json_each(?))",
+          [JSON.stringify(options.puuids)],
+        ]
+      : options.puuid
+        ? ["visible_summoner", "WHERE s.puuid = ?", [options.puuid]]
+        : ["visible_summoner", "", []];
   const counts = db
     .prepare(
       `SELECT COUNT(*) AS expected,
               COALESCE(SUM(NOT EXISTS (SELECT 1 FROM games g WHERE g.puuid = s.puuid AND g.source != 'search-import')), 0) AS missing
-       FROM visible_summoner s ${scope}`,
+       FROM ${table} s ${scope}`,
     )
-    .get(...(puuid ? [puuid] : [])) as { expected: number; missing: number };
+    .get(...params) as { expected: number; missing: number };
   return {
     id: "accounts",
     label: "Accounts without games",

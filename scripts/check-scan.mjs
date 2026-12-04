@@ -1,6 +1,6 @@
 // node --no-warnings scripts/check-scan.mjs
 import assert from "node:assert/strict";
-import { scanDelta, verifySummary } from "../src/shared/scan.ts";
+import { scanDelta, scopeKey, verifySummary } from "../src/shared/scan.ts";
 
 // New gaps and fixed ones are counted apart, so they do not cancel out
 assert.deepEqual(scanDelta({ timeline: 10, bans: 2 }, { timeline: 4, bans: 5 }), {
@@ -21,3 +21,21 @@ assert.deepEqual(verifySummary(null, { augments: 2 }), [
 assert.deepEqual(verifySummary({ raw: 0 }, { raw: 0 }), []);
 // Fixed completely still shows, as 0 after
 assert.deepEqual(verifySummary({ pings: 3 }, { pings: 0 }), [{ id: "pings", before: 3, after: 0 }]);
+
+// The saved report's key: the same picked accounts in any order share a key, and every scope
+// gets its own. The hash comes from outside so this file needs no crypto.
+const fakeHash = (text) => `h(${text})`;
+assert.equal(scopeKey({ puuid: null }, fakeHash), "all|visible");
+assert.equal(scopeKey({ puuid: "a", queue: 450 }, fakeHash), "h(a)|450");
+assert.equal(
+  scopeKey({ puuid: null, puuids: ["b", "a"] }, fakeHash),
+  scopeKey({ puuid: null, puuids: ["a", "b"] }, fakeHash),
+);
+assert.notEqual(
+  scopeKey({ puuid: null, puuids: ["a"] }, fakeHash),
+  scopeKey({ puuid: "a" }, fakeHash),
+);
+assert.notEqual(
+  scopeKey({ puuid: null, everything: true }, fakeHash),
+  scopeKey({ puuid: null }, fakeHash),
+);

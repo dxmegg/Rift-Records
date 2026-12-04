@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import type {
   AccountListItem,
   MissingDataCheck,
@@ -25,6 +25,7 @@ import { JobPanel } from "../../components/jobs/JobPanel";
 import { Panel } from "../../components/Panel";
 import QueueSelect, { queueLabel } from "../../components/QueueSelect";
 import StatCard from "../../components/StatCard";
+import { AccountPicker } from "../../components/settings/BulkDownload";
 import { Button } from "../../components/settings/parts";
 import { getAccountsWithData } from "../../hooks/useChampions";
 import { useActiveAccount } from "../../hooks/useActiveAccount";
@@ -32,7 +33,7 @@ import { useJobs } from "../../hooks/useJobs";
 import { ALL_ACCOUNTS_SENTINEL } from "../../lib/accountsEvent";
 import { formatNumber, formatTimeAgo } from "../../lib/format";
 import { useScopedQueue } from "../../lib/historyScope";
-import { getLastScan, setLastScan } from "../../lib/lastScan";
+import { getLastScan, type ScanAccounts, setLastScan } from "../../lib/lastScan";
 import { ManagerHeader } from "./Header";
 
 // Database Manager: which stored games lack data the app shows, or hold data that disagrees with
@@ -74,12 +75,14 @@ function CheckRow({
   check,
   busy,
   onRecheck,
+  initiallyOpen,
 }: {
   check: MissingDataCheck;
   busy: boolean;
   onRecheck: () => void;
+  initiallyOpen: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   const [copied, setCopied] = useState<string | null>(null);
   const empty = check.missing === 0;
   const unit = check.unit === "accounts" ? "accounts" : "games";
@@ -262,7 +265,13 @@ export default function Scanner() {
   const [activeAccount] = useActiveAccount();
   const { jobs, now } = useJobs();
   const [accounts, setAccounts] = useState<AccountListItem[]>([]);
-  const [allAccounts, setAllAccounts] = useState(() => getLastScan()?.everyAccount ?? false);
+  const [accountChoice, setAccountChoice] = useState<ScanAccounts>(
+    () => getLastScan()?.accounts ?? "account",
+  );
+  const [picked, setPicked] = useState<string[] | null>(() => getLastScan()?.picked ?? null);
+  // A link from another tool (Verify in the downloader) names one check to run right away
+  const [params, setParams] = useSearchParams();
+  const [linkedCheck, setLinkedCheck] = useState<string | null>(null);
   const [localQueue, setLocalQueue] = useState<number | undefined>(() => getLastScan()?.queue);
   const queue = useScopedQueue(localQueue);
   const [last, setLast] = useState(getLastScan);
@@ -285,26 +294,41 @@ export default function Scanner() {
   }, []);
 
   const hasActive = activeAccount !== ALL_ACCOUNTS_SENTINEL;
-  const everyAccount = allAccounts || !hasActive;
+  const choice = accountChoice === "account" && !hasActive ? "all" : accountChoice;
+  const noPick = choice === "picked" && !picked?.length;
   const active = accounts.find((account) => account.puuid === activeAccount);
   const activeName = active?.gameName
     ? `${active.gameName}${active.tagLine ? `#${active.tagLine}` : ""}`
     : "Selected account";
-  const scopeName = `${everyAccount ? "all accounts" : activeName} · ${scopeQueueLabel(queue)}`;
+  const accountsName = {
+    account: activeName,
+    all: "all accounts",
+    picked: `${picked?.length ?? 0} picked ${picked?.length === 1 ? "account" : "accounts"}`,
+    everything: "everything stored",
+  }[choice];
+  const scopeName = `${accountsName} · ${scopeQueueLabel(queue)}`;
 
-  const run = async (only?: string) => {
+  // recheck: one check run again on the choice of the scan it updates, whatever the page shows
+  // now; without it, `only` is a new scan of that one check on the page's choice
+  const run = async (only?: string, recheck = true) => {
     setScanning(true);
     setError(null);
     try {
-      // A recheck runs on the choice of the scan it updates, whatever the page shows now
       const request =
-        only && last ? last.request : { puuid: everyAccount ? null : activeAccount, queue };
+        only && recheck && last
+          ? last.request
+          : {
+              puuid: choice === "account" ? activeAccount : null,
+              puuids: choice === "picked" ? (picked ?? undefined) : undefined,
+              everything: choice === "everything" || undefined,
+              queue,
+            };
       const result = await window.api.scanMissingData({ ...request, only });
       if (!result.ok) {
         if (result.reason !== "stopped") setError(result.message);
         return;
       }
-      if (only && last) {
+      if (only && recheck && last) {
         // One check run again: the rest of the last scan stays as it was
         const checks = last.scan.checks.map(
           (check) => result.scan.checks.find((fresh) => fresh.id === check.id) ?? check,
@@ -316,7 +340,8 @@ export default function Scanner() {
       }
       const next = {
         scan: result.scan,
-        everyAccount,
+        accounts: choice,
+        picked,
         queue: localQueue,
         scope: scopeName,
         request,
@@ -330,36 +355,73 @@ export default function Scanner() {
     }
   };
 
+  const linked = params.get("check");
+  useEffect(() => {
+    if (!linked) return;
+    // Once: the address is cleared so going back or a recheck does not run it again
+    setParams({}, { replace: true });
+    setLinkedCheck(linked);
+    void run(linked, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs for a new link only
+  }, [linked]);
+
+  const ACCOUNT_CHIPS: { id: ScanAccounts; label: string; hint?: string }[] = [
+    { id: "account", label: hasActive ? activeName : "Selected account" },
+    { id: "all", label: "All accounts", hint: "Every account shown in the app" },
+    { id: "picked", label: "Picked accounts" },
+    {
+      id: "everything",
+      label: "Everything",
+      hint: "Every stored game, with the hidden queues and the games of accounts no longer shown",
+    },
+  ];
+
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
       <ManagerHeader title="Database Scanner" />
       <Panel className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <FilterChip
-            active={!everyAccount}
-            disabled={!hasActive || scanning}
-            title={hasActive ? undefined : "Pick an account in the top bar first"}
-            onClick={() => setAllAccounts(false)}
-          >
-            {hasActive ? activeName : "Selected account"}
-          </FilterChip>
-          <FilterChip
-            active={everyAccount}
-            disabled={scanning}
-            onClick={() => setAllAccounts(true)}
-          >
-            All accounts
-          </FilterChip>
+          {ACCOUNT_CHIPS.map(({ id, label, hint }) => (
+            <FilterChip
+              key={id}
+              active={choice === id}
+              disabled={scanning || (id === "account" && !hasActive)}
+              title={id === "account" && !hasActive ? "Pick an account in the top bar first" : hint}
+              onClick={() => setAccountChoice(id)}
+            >
+              {label}
+            </FilterChip>
+          ))}
           <QueueSelect value={localQueue} onChange={setLocalQueue} />
-          <Button disabled={scanning} onClick={() => void run()}>
+          <Button
+            disabled={scanning || noPick}
+            title={noPick ? "Pick the accounts first" : undefined}
+            onClick={() => void run()}
+          >
             {scanning ? "Scanning…" : "Scan"}
           </Button>
         </div>
+        {choice === "picked" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <AccountPicker
+              label="Pick accounts…"
+              confirmVerb="Use"
+              disabled={scanning}
+              onConfirm={setPicked}
+            />
+            <span className="text-[12px] text-lol-text">
+              {picked?.length
+                ? `${picked.length} ${picked.length === 1 ? "account" : "accounts"} picked`
+                : "No accounts picked yet"}
+            </span>
+          </div>
+        )}
         <p className="text-[11.5px] text-lol-text">
           Counts stored games that lack data the app shows or hold data that disagrees with itself.
           Each check only counts the games that should have it (no timeline is expected from custom
           Mayhem, no bans from ARAM). The mode in the top bar and the hidden queues apply as in
-          every view. Read-only: nothing is changed or downloaded.
+          every view; Everything also takes in the hidden queues. Read-only: nothing is changed or
+          downloaded.
         </p>
       </Panel>
 
@@ -412,6 +474,7 @@ export default function Scanner() {
                               check={check}
                               busy={scanning}
                               onRecheck={() => void run(check.id)}
+                              initiallyOpen={check.id === linkedCheck}
                             />
                           ))}
                         </tbody>

@@ -4,7 +4,7 @@ import path from "path";
 import { setImmediate as nextTurn } from "timers/promises";
 import type { ScanResult } from "../shared/api";
 import { isActive } from "../shared/jobs";
-import type { ScanCounts } from "../shared/scan";
+import { type ScanCounts, scopeKey } from "../shared/scan";
 import { planScan, type ScanOptions } from "./db/scanner";
 import * as dragon from "./dragon";
 import { jobs } from "./jobs";
@@ -17,13 +17,7 @@ const REPORT_FILE = "scan-report.json";
 
 type Report = Record<string, { at: number; missing: ScanCounts }>;
 
-// The account goes in hashed: the file sits in the logs folder, which gets handed on
-function scopeKey(options: ScanOptions): string {
-  const account = options.puuid
-    ? crypto.createHash("sha256").update(options.puuid).digest("hex").slice(0, 12)
-    : "all";
-  return `${account}|${options.queue ?? "visible"}`;
-}
+const hash = (text: string) => crypto.createHash("sha256").update(text).digest("hex").slice(0, 12);
 
 function readReport(file: string): Report {
   try {
@@ -68,7 +62,7 @@ export function runScanJob(options: ScanOptions): Promise<ScanResult> {
           if (!options.only) {
             const file = path.join(getLogsDir(), REPORT_FILE);
             const report = readReport(file);
-            const key = scopeKey(options);
+            const key = scopeKey(options, hash);
             previous = report[key];
             report[key] = { at: Date.now(), missing };
             fs.mkdirSync(path.dirname(file), { recursive: true });

@@ -2721,10 +2721,13 @@ export interface ElectronAPI {
   }>;
   onExportProgress: (callback: (progress: ExportProgress) => void) => () => void;
   getDbStats: () => Promise<DbStats>;
-  // null scans every saved account
+  // null scans every saved account; `puuids` these accounts instead; `everything` every stored
+  // game, hidden queues and accounts included
   // Runs as a Database Manager job; `queue` as the views take it, `only` one check
   scanMissingData: (options: {
     puuid: string | null;
+    puuids?: string[];
+    everything?: boolean;
     queue?: number;
     only?: string;
   }) => Promise<ScanResult>;

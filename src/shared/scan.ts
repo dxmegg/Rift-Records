@@ -28,3 +28,25 @@ export function verifySummary(before: ScanCounts | null, after: ScanCounts): Ver
     .map(([id, now]) => ({ id, before: before ? (before[id] ?? 0) : null, after: now }))
     .filter((line) => (line.before ?? 0) > 0 || line.after > 0);
 }
+
+// Which accounts and queues a scan covers, as the scan report keys it
+export type ScanScope = {
+  puuid: string | null;
+  puuids?: string[];
+  everything?: boolean;
+  queue?: number;
+};
+
+// The report key of a scope. Accounts go in hashed (the report sits in the logs folder, which
+// gets handed on); the caller passes the hash so this file stays free of Node imports.
+export function scopeKey(scope: ScanScope, hash: (text: string) => string): string {
+  const accounts = scope.everything
+    ? "everything"
+    : scope.puuids
+      ? `picked:${hash([...scope.puuids].sort().join(","))}`
+      : scope.puuid
+        ? hash(scope.puuid)
+        : "all";
+  // Everything takes in the hidden queues too, so its "no queue" is not the views' one
+  return `${accounts}|${scope.queue ?? (scope.everything ? "any" : "visible")}`;
+}
