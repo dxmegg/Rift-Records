@@ -149,7 +149,10 @@ export function RepairPlanPanel({ checks, onClose }: { checks: string[]; onClose
                           variant="subtle"
                           title="Opens the downloader with these games (SGP single, refresh); you start it there"
                           onClick={() =>
-                            void navigate(DOWNLOADER_PATH, downloaderLink(action.games))
+                            void navigate(
+                              DOWNLOADER_PATH,
+                              downloaderLink(action.games, "the repair plan"),
+                            )
                           }
                         >
                           Open in downloader

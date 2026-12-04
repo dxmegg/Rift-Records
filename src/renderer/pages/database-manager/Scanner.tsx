@@ -108,7 +108,7 @@ function CheckRow({
       if (games.length === 0) {
         return setFixNote("Nothing to download: these games can be rebuilt from stored data.");
       }
-      void navigate(DOWNLOADER_PATH, downloaderLink(games));
+      void navigate(DOWNLOADER_PATH, downloaderLink(games, "the scanner"));
     } catch (err: unknown) {
       setFixNote(
         `Could not plan the download: ${err instanceof Error ? err.message : String(err)}`,

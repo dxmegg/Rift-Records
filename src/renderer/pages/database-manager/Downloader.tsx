@@ -264,8 +264,10 @@ export default function Downloader() {
   const navigate = useNavigate();
   const [linkNote, setLinkNote] = useState<string | null>(null);
   useEffect(() => {
-    const ids = readDownloaderLink(location.state);
-    if (!ids) return;
+    const link = readDownloaderLink(location.state);
+    if (!link) return;
+    const { ids } = link;
+    const from = link.from ? ` from ${link.from}` : "";
     // Read once: the state is cleared so going back or a refresh does not fill it again
     void navigate(location.pathname, { replace: true, state: null });
     const taken = ids.slice(0, MAX_TARGET_IDS);
@@ -276,8 +278,8 @@ export default function Downloader() {
     setTargets({ ...NO_TARGETS, ids: taken.join("\n") });
     setLinkNote(
       ids.length > MAX_TARGET_IDS
-        ? `First ${MAX_TARGET_IDS} of ${ids.length} games sent here: start again with the rest after this run.`
-        : `${ids.length} ${ids.length === 1 ? "game" : "games"} sent here to download again.`,
+        ? `First ${MAX_TARGET_IDS} of ${ids.length} games sent here${from}: start again with the rest after this run.`
+        : `${ids.length} ${ids.length === 1 ? "game" : "games"} sent here${from} to download again.`,
     );
   }, [location.state, location.pathname, navigate]);
   // Picked before Start, so Check and plan can use them too
@@ -627,14 +629,13 @@ export default function Downloader() {
         <TransferProgress label="Loading" percent={null} />
       ) : (
         <>
-          {job ? (
+          {/* Shown from the first run: an empty panel here hung between the sections */}
+          {job && (
             <JobPanel
               job={job}
               now={now}
               extra={progress && <DownloadExtras progress={progress} now={now} />}
             />
-          ) : (
-            <EmptyState variant="roomy" text="Nothing has run yet in this session." />
           )}
           {state.verify && !active && <VerifyPanel verify={state.verify} />}
           <RowsPanel rows={state.rows} retry={retry} />

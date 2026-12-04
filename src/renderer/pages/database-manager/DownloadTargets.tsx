@@ -95,8 +95,8 @@ export function DownloadTargets({
               value={value.patch}
               disabled={disabled || idsOnly}
               onChange={(event) => set({ patch: event.target.value })}
-              placeholder="16.23"
-              className={`${INPUT_CLASS} w-24 disabled:opacity-40`}
+              placeholder="e.g. 16.23"
+              className={`${INPUT_CLASS} w-24 placeholder:text-lol-text/40 disabled:opacity-40`}
             />
           </label>
           <div className="space-y-1.5">

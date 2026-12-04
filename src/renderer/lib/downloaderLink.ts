@@ -4,19 +4,26 @@
 
 export const DOWNLOADER_PATH = "/wip/database-manager/downloader";
 
-export type DownloaderLink = { gameIds: number[] };
+// from: the page that sent the games, named in the note on the downloader
+export type DownloaderLink = { gameIds: number[]; from: string };
 
-export function downloaderLink(gameIds: readonly number[]): { state: DownloaderLink } {
-  return { state: { gameIds: [...gameIds] } };
+export function downloaderLink(
+  gameIds: readonly number[],
+  from: string,
+): { state: DownloaderLink } {
+  return { state: { gameIds: [...gameIds], from } };
 }
 
-// The ids a link brought, or null when the page was opened some other way
-export function readDownloaderLink(state: unknown): number[] | null {
+// The ids a link brought and who sent them, or null when the page was opened some other way
+export function readDownloaderLink(state: unknown): { ids: number[]; from: string | null } | null {
   if (typeof state !== "object" || state === null || !("gameIds" in state)) return null;
   const ids = state.gameIds;
-  return Array.isArray(ids) &&
-    ids.length > 0 &&
-    ids.every((id) => Number.isSafeInteger(id) && id > 0)
-    ? (ids as number[])
-    : null;
+  if (
+    !Array.isArray(ids) ||
+    ids.length === 0 ||
+    !ids.every((id) => Number.isSafeInteger(id) && id > 0)
+  )
+    return null;
+  const from = "from" in state && typeof state.from === "string" ? state.from : null;
+  return { ids: ids as number[], from };
 }

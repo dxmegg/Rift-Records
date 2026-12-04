@@ -243,7 +243,12 @@ export default function GameInspector() {
                     variant="subtle"
                     className="h-7"
                     title="Opens the downloader with this game (SGP single, refresh); you start it there"
-                    onClick={() => void navigate(DOWNLOADER_PATH, downloaderLink([game.gameId]))}
+                    onClick={() =>
+                      void navigate(
+                        DOWNLOADER_PATH,
+                        downloaderLink([game.gameId], "the game inspector"),
+                      )
+                    }
                   >
                     Download again
                   </Button>
