@@ -166,7 +166,7 @@ The **mode accent** marks where you are: the active navigation item, panel headi
 | Summoner's Rift | #0e1411 | #121a16 | #17211d | #242827 | #424845 |
 | Arena | #14100e | #1a1512 | #211b17 | #282624 | #484442 |
 
-- **Ink:** **Ink Bright** ({colors.ink-bright}) for values and headings of pages, **Ink** ({colors.ink}) for body text, **Ink Muted** ({colors.ink-muted}) for captions and table headers, **Ink Disabled** ({colors.ink-disabled}). All neutral; no warm or tinted greys.
+- **Ink:** **Ink Bright** ({colors.ink-bright}) for values and headings of pages, **Ink** ({colors.ink}) for body text, **Ink Muted** ({colors.ink-muted}) for captions and table headers, **Ink Disabled** ({colors.ink-disabled}), for disabled controls only: it sits near 4:1 on a card, below the 4.5:1 that readable text needs. All neutral; no warm or tinted greys.
 - **Button White** ({colors.button-white}) with **On Button White** ({colors.on-button-white}): the primary button in every mode.
 
 ### Quality ladder
@@ -181,7 +181,7 @@ Stat values are coloured by how good they are, like item rarity in games: each s
 | q5 | elite | **Quality Elite** ({colors.quality-elite}) |
 | prestige | perfect or near-perfect: 90–100% rates, very high KDA, score 9–10 | **Prestige Gold** ({colors.prestige-gold}), animated shine |
 
-Thresholds per stat live in code. q5 sits close to the Arena accent; the overlap is accepted (owner's decision). Colour only the key values of a panel (two to four), not every number.
+Thresholds per stat and per mode live in code. The ladder is colour only, by the owner's choice (no extra marks for colour-blind users). q5 sits close to the Arena accent; the overlap is accepted (owner's decision). Colour only the key values of a panel (two to four), not every number.
 
 ### Semantic
 - **Victory Green** ({colors.victory-green}) and **Defeat Red** ({colors.defeat-red}): game results. Also the faint row tint and the champion icon frame by result. A remake is neither and stays in neutral ink.
@@ -226,7 +226,7 @@ A full-height desktop window: a collapsible left sidebar (navigation grouped und
 Spacing follows a 4px base with roomy panels: panel padding 16px, gaps between panels 14px, tile padding 12px, list rows padded 6px. Where in doubt, add space between groups rather than shrinking text. There are no breakpoints beyond window resizing; the sidebar collapses to icons by user choice.
 
 ### Motion
-Motion only when layout changes: the sidebar collapsing (200ms), a panel opening, a menu or drawer sliding in or out. Hover, focus and colour changes are instant. The one decorative exception is the prestige shine.
+Motion only when layout changes: the sidebar collapsing (200ms), a panel opening, a menu or drawer sliding in or out. Hover gets one short colour transition (about 80ms, background and border only) so states do not jump; nothing moves or scales on hover. The one decorative exception is the prestige shine.
 
 A Settings switch **"Animations"** (on by default) turns all of it off: layout changes snap, the prestige shine becomes static. The app also follows the system's reduced-motion setting.
 
@@ -253,7 +253,7 @@ Solid, precise and compact: small controls, hard edges, uppercase labels, no orn
 - **Primary:** Button White fill with dark text, in every mode; 4px corners, 8px × 16px padding, 13px medium. Hover: full white. The accent never fills a button: on light accents (ALL, ARAM) white text would be unreadable.
 - **Secondary:** the active card tone with bright ink; hover one tone lighter.
 - **Ghost:** no fill; hover takes the hover card tone.
-- **Focus:** a 2px ring in the mode accent. Disabled: Ink Disabled text, no fill change.
+- **Focus:** a 2px ring in the mode accent, offset 2px from the button so it stays visible on the white fill; at least 3:1 against the background. Disabled: Ink Disabled text, no fill change.
 
 ### Chips (filters)
 - **Style:** 3px corners, card fill, 1px seam, Ink text, 11px uppercase label.
@@ -296,14 +296,15 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 - **Do** colour two to four key values per panel with the quality ladder, and give perfect results animated gold.
 - **Do** set numbers in IBM Plex Mono, right-aligned; hero values in Chakra Petch.
 - **Do** mark sorting, focus and selection with the mode accent.
-- **Do** animate only layout changes and the prestige shine, and respect the Animations switch.
+- **Do** animate only layout changes, the prestige shine and the 80ms hover colour change, and respect the Animations switch.
+- **Do** keep a visible keyboard focus ring on every interactive element.
 
 ### Don't:
 - **Don't** add shadows, glow, glass or blur to the matte look; glossy is a separate layer.
 - **Don't** round corners beyond 6px, and don't use bevelled corners or coloured top edges.
 - **Don't** fill buttons with the mode accent.
 - **Don't** use gold for anything but prestige, or red and green for anything but bad and good.
-- **Don't** use warm or tinted greys for text.
+- **Don't** use warm or tinted greys for text, or Ink Disabled for anything but disabled controls.
 - **Don't** show a remake as a win or a loss.
 - **Don't** use Riot's logos, artwork or brand marks as decoration; borrow the game-client genre, not its assets.
 - **Don't** put chart series colours on chrome.
