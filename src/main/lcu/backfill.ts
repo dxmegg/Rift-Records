@@ -82,9 +82,7 @@ async function runBackfillForAccount(
   let realPuuid = account.puuid;
   if (gameName && tagLine) {
     try {
-      console.log(
-        `[backfill] puuid resolve: gameName=${gameName} tagLine=${tagLine} lcuPuuidLen=${account.puuid.length}`,
-      );
+      console.log(`[backfill] puuid resolve by Riot ID (lcuPuuidLen=${account.puuid.length})`);
       const riotAccount = await accountByRiotId(
         regionalRoute(platform),
         platform,
@@ -92,9 +90,7 @@ async function runBackfillForAccount(
         tagLine,
       );
       realPuuid = riotAccount.puuid;
-      console.log(
-        `[backfill] resolved real Riot PUUID: ${realPuuid.slice(0, 12)}... (len=${realPuuid.length})`,
-      );
+      console.log(`[backfill] resolved real Riot PUUID (len=${realPuuid.length})`);
       if (realPuuid.length !== 78) {
         console.warn(
           `[backfill] WARNING: resolved puuid has length ${realPuuid.length}, expected 78 — Riot API may reject it`,
@@ -123,9 +119,7 @@ async function runBackfillForAccount(
   // too. Tracked per account, since a newly added one still needs a full walk.
   const completedKey = `backfill_complete_${account.puuid}`;
   const walkedBefore = !forceFull && db.getSetting(completedKey) === "1";
-  console.log(
-    `[backfill] start: puuid=${realPuuid.slice(0, 12)}... (len=${realPuuid.length}) platform=${platform}`,
-  );
+  console.log(`[backfill] start: puuid len=${realPuuid.length} platform=${platform}`);
 
   const walk = (from: string) =>
     fetchAllMatchIds(

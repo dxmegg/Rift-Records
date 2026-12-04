@@ -24,6 +24,7 @@ import {
   type RateLimit,
 } from "../shared/rate-limit";
 import { getChampionDataVersion } from "./dragon";
+import { redactRiotPath } from "../shared/redact-riot-path";
 
 export type RiotRegionalRoute = "americas" | "europe" | "asia" | "sea";
 
@@ -32,7 +33,7 @@ export class RiotApiError extends Error {
     readonly status: number,
     readonly endpoint: string,
   ) {
-    super(`Riot API returned ${status} for ${endpoint}`);
+    super(`Riot API returned ${status} for ${redactRiotPath(endpoint)}`);
   }
 }
 
@@ -313,7 +314,7 @@ async function riotFetch<T>(
           : Math.min(2 ** attempt * 1000, 60_000);
       rateLimitPausedUntil = Math.max(rateLimitPausedUntil, Date.now() + retryAfterMs);
       console.warn(
-        `${logPrefix}Riot API 429 on ${proxyUrl}, pausing for ${Math.round(retryAfterMs / 1000)}s (attempt ${attempt + 1}/${MAX_RATE_LIMIT_RETRIES})`,
+        `${logPrefix}Riot API 429 on ${redactRiotPath(proxyUrl)}, pausing for ${Math.round(retryAfterMs / 1000)}s (attempt ${attempt + 1}/${MAX_RATE_LIMIT_RETRIES})`,
       );
       continue;
     }
@@ -325,7 +326,7 @@ async function riotFetch<T>(
       else markFailure("riot", `HTTP ${response.status}`);
       if (response.status !== 404) {
         console.error(
-          `${logPrefix}Riot API error ${response.status} for ${proxyUrl}: ${body || "<empty response>"}`,
+          `${logPrefix}Riot API error ${response.status} for ${redactRiotPath(proxyUrl)}: ${body || "<empty response>"}`,
         );
       }
       throw new RiotApiError(response.status, proxyUrl);
@@ -360,10 +361,10 @@ export async function resolveRiotPuuid(
 ): Promise<string> {
   const route = regionalRoute(platform);
   const url = `https://${route}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`;
-  const data = await riotFetch<{ puuid: string }>(url, route, undefined, `account-v1-${gameName}`);
+  const data = await riotFetch<{ puuid: string }>(url, route, undefined, "account-v1");
   if (!data?.puuid) {
-    console.warn("[riot] resolveRiotPuuid missing puuid:", { gameName, tagLine });
-    throw new Error(`Could not resolve puuid for ${gameName}#${tagLine}`);
+    console.warn("[riot] resolveRiotPuuid missing puuid");
+    throw new Error("Could not resolve the account's puuid");
   }
   return data.puuid;
 }
@@ -772,11 +773,11 @@ async function syncRiotAccount(
       resolvedPuuids.set(cacheKey, puuid);
     }
   } else {
-    console.warn("[riot] syncRiotAccount missing Riot ID; using identity puuid:", {
-      puuid: identity.puuid,
-    });
+    console.warn("[riot] syncRiotAccount missing Riot ID; using identity puuid");
   }
   const tag = `${identity.gameName ?? puuid}#${identity.tagLine ?? ""}`;
+  // Logs name the account by its place in the run, never by its Riot ID
+  const logTag = `account ${(options.accountIndex ?? 0) + 1}`;
   // The API is asked with `puuid`; rows are written under the account this database already has
   const localPuuid =
     identity.gameName && identity.tagLine
@@ -816,7 +817,7 @@ async function syncRiotAccount(
         `https://${route}.api.riotgames.com/lol/match/v5/matches/by-puuid/${encodeURIComponent(puuid)}/ids?start=${start}&count=${count}`,
         route,
         undefined,
-        tag,
+        logTag,
       );
     } catch (err) {
       console.error("[sync] by-puuid failed:", err);
@@ -869,7 +870,7 @@ async function syncRiotAccount(
         `https://${route}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(toMatchV5Id(id, identity.platform))}`,
         route,
         undefined,
-        tag,
+        logTag,
       );
       const normalized = normalizeMatchPayload(payload, id, puuid, localPuuid);
       const trackedPentakiller = normalized.participants.find(
@@ -889,11 +890,11 @@ async function syncRiotAccount(
           if (pentakillTime !== null) {
             db.setParticipantPentakillTime(id, localPuuid, pentakillTime);
           } else {
-            console.warn(`[sync ${tag}] No pentakill event found in timeline for match ${id}`);
+            console.warn(`[sync ${logTag}] No pentakill event found in timeline for match ${id}`);
           }
         } catch (timelineError) {
           console.warn(
-            `[sync ${tag}] Failed to fetch pentakill timeline for match ${id}:`,
+            `[sync ${logTag}] Failed to fetch pentakill timeline for match ${id}:`,
             timelineError,
           );
         }
@@ -901,7 +902,9 @@ async function syncRiotAccount(
       processed++;
     } catch (err) {
       if (err instanceof RiotApiError && err.status === 404) {
-        console.warn(`[sync ${tag}] Match ${id} not available on Riot's servers (404), skipping.`);
+        console.warn(
+          `[sync ${logTag}] Match ${id} not available on Riot's servers (404), skipping.`,
+        );
         db.markIgnoredGame(id);
         processed++;
         continue;
