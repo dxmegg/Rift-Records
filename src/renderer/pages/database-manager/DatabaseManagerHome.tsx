@@ -9,12 +9,14 @@ import { useJobs } from "../../hooks/useJobs";
 import { formatBytes, formatNumber, formatTimeAgo } from "../../lib/format";
 import { getLastScan } from "../../lib/lastScan";
 import { STATE_LABELS } from "../../components/jobs/JobPanel";
+import { REPAIR_TOOLS } from "../../../shared/repairs";
 
 // Database Manager: what the database holds and the state of each tool, each opening its page
 
 const PAGE_OF: Record<string, string> = {
   download: "/wip/database-manager/downloader",
   scan: "/wip/database-manager/scanner",
+  repair: "/wip/database-manager/repair",
 };
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -109,6 +111,7 @@ export default function DatabaseManagerHome() {
   const running = jobs.filter(isActive);
   const lastEnded = jobs.filter((job) => !isActive(job)).at(-1)?.id ?? null;
   const lastDownload = jobs.filter((job) => job.kind === "download").at(-1);
+  const lastRepair = jobs.filter((job) => job.kind === "repair").at(-1);
   const lastFailure = useMemo(() => jobs.filter((job) => job.state === "failed").at(-1), [jobs]);
   const last = getLastScan();
   const scan = last?.scan;
@@ -164,6 +167,16 @@ export default function DatabaseManagerHome() {
         <Card title="Game Inspector" to="/wip/database-manager/game">
           <p className="text-[12.5px] text-lol-text">
             Everything stored about one game, table by table, and each check for it.
+          </p>
+        </Card>
+        <Card title="Repair Center" to="/wip/database-manager/repair">
+          <p className="text-[12.5px] text-lol-text">
+            {REPAIR_TOOLS.length} repair tools, each as a job with its backup question.
+          </p>
+          <p className="text-[12.5px] text-lol-text-bright">
+            {lastRepair
+              ? `Last run: ${lastRepair.title} · ${STATE_LABELS[lastRepair.state]} · ${formatTimeAgo(lastRepair.endedAt ?? lastRepair.startedAt)}`
+              : "No repair yet in this session."}
           </p>
         </Card>
         <Card title="Jobs & Logs" to="/wip/database-manager/jobs">
