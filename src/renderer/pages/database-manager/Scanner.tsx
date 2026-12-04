@@ -38,9 +38,10 @@ import { DOWNLOADER_PATH, downloaderLink } from "../../lib/downloaderLink";
 import { getLastScan, type ScanAccounts, setLastScan } from "../../lib/lastScan";
 import { REPAIR_FOR } from "../../../shared/repair-plan";
 import { ManagerHeader } from "./Header";
+import { RepairPlanPanel } from "./RepairPlanPanel";
 
 // Database Manager: which stored games lack data the app shows, or hold data that disagrees with
-// itself. Read-only, nothing is fixed from here.
+// itself. Picked findings get a repair plan, which runs only after the backup question.
 
 const percent = (part: number, whole: number) =>
   whole === 0 ? "–" : `${Math.round((part / whole) * 100)}%`;
@@ -80,11 +81,15 @@ function CheckRow({
   busy,
   onRecheck,
   initiallyOpen,
+  selected,
+  onSelect,
 }: {
   check: MissingDataCheck;
   busy: boolean;
   onRecheck: () => void;
   initiallyOpen: boolean;
+  selected: boolean;
+  onSelect: (on: boolean) => void;
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const [copied, setCopied] = useState<string | null>(null);
@@ -125,6 +130,16 @@ function CheckRow({
         className={`border-t border-white/[0.05] ${empty ? "text-lol-text/50" : "cursor-pointer text-lol-text-bright hover:bg-white/[0.03]"}`}
         onClick={empty ? undefined : () => setOpen((value) => !value)}
       >
+        <td className="w-6 px-2 py-2" onClick={(event) => event.stopPropagation()}>
+          {!empty && (
+            <input
+              type="checkbox"
+              aria-label={`Pick ${check.label} for the repair plan`}
+              checked={selected}
+              onChange={(event) => onSelect(event.target.checked)}
+            />
+          )}
+        </td>
         <td className="whitespace-nowrap px-2 py-2 font-semibold">
           {!empty && <span className="mr-1.5 inline-block w-3">{open ? "▾" : "▸"}</span>}
           {check.label}
@@ -162,7 +177,7 @@ function CheckRow({
       </tr>
       {open && (
         <tr>
-          <td colSpan={6} className="px-2 pb-3">
+          <td colSpan={7} className="px-2 pb-3">
             <div className="space-y-2 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
               <p className="text-[12px] text-lol-text">
                 <span className="font-semibold text-lol-text-bright">How to fix: </span>
@@ -322,6 +337,9 @@ export default function Scanner() {
   const scan = last?.scan ?? null;
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Findings picked for the repair plan, and the ones the open plan was made for
+  const [selected, setSelected] = useState<string[]>([]);
+  const [planned, setPlanned] = useState<string[] | null>(null);
   const scanJob = useMemo(() => jobs.filter((job) => job.kind === "scan").at(-1) ?? null, [jobs]);
 
   useEffect(() => {
@@ -400,6 +418,9 @@ export default function Scanner() {
       };
       setLastScan(next);
       setLast(next);
+      // A new scan: picks and plan belonged to the old one
+      setSelected([]);
+      setPlanned(null);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -492,8 +513,8 @@ export default function Scanner() {
           Counts stored games that lack data the app shows or hold data that disagrees with itself.
           Each check only counts the games that should have it (no timeline is expected from custom
           Mayhem, no bans from ARAM). The mode in the top bar and the hidden queues apply as in
-          every view; Everything also takes in the hidden queues. Read-only: nothing is changed or
-          downloaded.
+          every view; Everything also takes in the hidden queues. The scan changes nothing; a repair
+          plan writes only after Repair and the backup question.
         </p>
       </Panel>
 
@@ -516,6 +537,38 @@ export default function Scanner() {
           ) : (
             <>
               <Summary scan={scan} />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="subtle"
+                  disabled={scanning}
+                  onClick={() =>
+                    setSelected(
+                      scan.checks.filter((check) => check.missing > 0).map((check) => check.id),
+                    )
+                  }
+                >
+                  Select all with gaps
+                </Button>
+                <Button
+                  variant="subtle"
+                  disabled={selected.length === 0}
+                  onClick={() => setSelected([])}
+                >
+                  Clear
+                </Button>
+                <Button
+                  disabled={scanning || selected.length === 0}
+                  title={
+                    selected.length === 0
+                      ? "Pick findings with the boxes on the left first"
+                      : "Shows what would be repaired, and how, before anything changes"
+                  }
+                  onClick={() => setPlanned([...selected])}
+                >
+                  Plan repair ({selected.length} {selected.length === 1 ? "finding" : "findings"})
+                </Button>
+              </div>
+              {planned && <RepairPlanPanel checks={planned} onClose={() => setPlanned(null)} />}
               {GROUPS.map((group) => {
                 const checks = scan.checks.filter((check) => check.group === group.id);
                 if (checks.length === 0) return null;
@@ -531,6 +584,7 @@ export default function Scanner() {
                       <table className="w-full min-w-[720px] text-left text-[12.5px]">
                         <thead className="text-[11px] uppercase tracking-wider text-lol-text">
                           <tr>
+                            <th className="w-6 px-2 py-1.5" />
                             <th className="px-2 py-1.5 font-semibold">Check</th>
                             <th className="px-2 py-1.5 font-semibold">Severity</th>
                             <th className="px-2 py-1.5 font-semibold">What it means</th>
@@ -547,6 +601,12 @@ export default function Scanner() {
                               busy={scanning}
                               onRecheck={() => void run(check.id)}
                               initiallyOpen={check.id === linkedCheck}
+                              selected={selected.includes(check.id)}
+                              onSelect={(on) =>
+                                setSelected((ids) =>
+                                  on ? [...ids, check.id] : ids.filter((id) => id !== check.id),
+                                )
+                              }
                             />
                           ))}
                         </tbody>
