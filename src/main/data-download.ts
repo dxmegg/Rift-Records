@@ -435,8 +435,10 @@ function narrowIds(run: Run, ids: number[]): number[] {
 
 async function runSgpBulk(run: Run): Promise<void> {
   const { current, signal } = run;
-  const ids = await sgpIds(run);
   const targets = storedTargets(run);
+  // Listing takes a few requests per account: none when there is nothing to do
+  if (targets.length === 0) return;
+  const ids = await sgpIds(run);
   const listed = new Set(ids);
   const wanted = new Set(targets.filter((g) => listed.has(g.gameId)).map((g) => g.gameId));
   const unlisted = targets.filter((g) => !wanted.has(g.gameId));
@@ -566,9 +568,14 @@ function notFound(err: unknown): boolean {
 
 async function runMatchV5(run: Run, deep: boolean): Promise<void> {
   const { account, current, signal } = run;
+  // Stored games first: an account with nothing to do needs no lookup on Riot's servers
+  const all = run.mode === "new" ? [] : storedTargets(run);
+  if (run.mode !== "new" && all.length === 0) return;
   const platform = account.platform;
   if (!platform || !account.gameName || !account.tagLine) {
-    throw new Error(`${account.name} has no Riot ID or server stored: sign in with it once`);
+    // One such account must not end the run, which may have more accounts and steps
+    log("warn", `${account.name} has no Riot ID or server stored, skipped: sign in with it once`);
+    return;
   }
   current.phase = "preparing";
   current.step = `${accountStep(run)} · looking up the account on Riot's servers`;
@@ -586,7 +593,6 @@ async function runMatchV5(run: Run, deep: boolean): Promise<void> {
     riot.normalizeMatchPayload(payload, gameId, puuid, account.puuid);
 
   if (run.mode !== "new") {
-    const all = storedTargets(run);
     const games = all.filter((game) => !NOT_ON_MATCH_V5.has(game.queueId ?? -1));
     if (games.length < all.length) {
       current.total += all.length - games.length;
@@ -743,6 +749,8 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
     stepResults: [],
   };
   progress = current;
+  // Bytes the app's other Riot requests received before this run are not the run's
+  riotStepStart = { bytes: 0, received: riot.getRiotPacing().receivedBytes };
   lastVerify = null;
   verifyCounted = new Map();
   verifyTouched = new Map();
@@ -842,7 +850,11 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
       ? {
           options,
           stepIndex: Math.max(0, current.stepIndex - 1),
-          accountIndex: Math.max(0, current.accountIndex - 1),
+          // Stopped before its first account: keep the account a Continue started from
+          accountIndex: Math.max(
+            stepsOf(options)[Math.max(0, current.stepIndex - 1)]?.fromAccount ?? 0,
+            current.accountIndex - 1,
+          ),
           doneIds: [...stepHandled],
           connection: db.getDatabase(),
         }

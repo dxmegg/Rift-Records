@@ -79,6 +79,23 @@ function senderWindow(event: { sender: Electron.WebContents }): BrowserWindow | 
   return BrowserWindow.fromWebContents(event.sender);
 }
 
+// Start and Continue end the same way: nothing else writing, the backup question, then the run
+async function startDownloadAfterBackup(
+  event: Electron.IpcMainInvokeEvent,
+  options: DataDownloadOptions,
+) {
+  const by = writeBlocker();
+  if (by) return { started: false as const, reason: "already-running" as const, by };
+  const win = senderWindow(event);
+  if (!(await askBackupFirst(win, "downloading match data", "pre-download", true))) {
+    return { started: false as const, reason: "cancelled" as const };
+  }
+  const started = dataDownload.startDataDownload(options, win);
+  return started.started
+    ? { started: true as const }
+    : { started: false as const, reason: "already-running" as const, by: started.by };
+}
+
 // Download options as the window sent them: null when anything is malformed
 function downloadOptions(raw: unknown): DataDownloadOptions | null {
   const options = raw as Partial<DataDownloadOptions> | null;
@@ -829,37 +846,19 @@ export function registerIpcHandlers() {
   ipcMain.handle("data-download:start", async (event, raw: unknown) => {
     const checked = downloadOptions(raw);
     if (!checked) return { started: false, reason: "unsupported" as const };
-    const by = writeBlocker();
-    if (by) return { started: false, reason: "already-running" as const, by };
     const refusal = dataDownload.checkDataDownload(checked);
     if (refusal) return { started: false, reason: refusal };
-    const win = senderWindow(event);
-    if (!(await askBackupFirst(win, "downloading match data", "pre-download", true))) {
-      return { started: false, reason: "cancelled" as const };
-    }
-    const started = dataDownload.startDataDownload(checked, win);
-    return started.started
-      ? { started: true as const }
-      : { started: false as const, reason: "already-running" as const, by: started.by };
+    return startDownloadAfterBackup(event, checked);
   });
 
   // The stopped run's rest: its options never leave the main process, so the checks run here
   ipcMain.handle("data-download:continue", async (event) => {
     const options = dataDownload.continuePoint();
     if (!options) return { started: false as const, reason: "cannot-continue" as const };
-    const by = writeBlocker();
-    if (by) return { started: false as const, reason: "already-running" as const, by };
     const checks = await dataDownload.runPreflight(options);
     if (preflightBlocks(checks))
       return { started: false as const, reason: "blocked" as const, checks };
-    const win = senderWindow(event);
-    if (!(await askBackupFirst(win, "downloading match data", "pre-download", true))) {
-      return { started: false as const, reason: "cancelled" as const };
-    }
-    const started = dataDownload.startDataDownload(options, win);
-    return started.started
-      ? { started: true as const }
-      : { started: false as const, reason: "already-running" as const, by: started.by };
+    return startDownloadAfterBackup(event, options);
   });
 
   ipcMain.handle("data-download:state", () => dataDownload.getDataDownloadState());

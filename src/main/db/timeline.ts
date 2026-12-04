@@ -796,7 +796,11 @@ export function listDownloadTargets(
   let setAside: number[] = [];
   if (mode === "missing") {
     const ignored = getIgnoredGameIds();
-    setAside = games.filter((game) => ignored.has(game.game_id)).map((game) => game.game_id);
+    // Only those the targets pick, so a narrowed plan does not count the whole account
+    setAside = applyTargetFilter(
+      games.filter((game) => ignored.has(game.game_id)),
+      filter,
+    ).map((game) => game.game_id);
     games = games.filter((game) => !ignored.has(game.game_id));
   }
   return { games: applyTargetFilter(games, filter), setAside };

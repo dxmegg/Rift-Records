@@ -263,6 +263,8 @@ assert.deepEqual(targets("lcu-timeline"), { ids: [7002, 7003], setAside: 0 });
 assert.deepEqual(targets("lcu-timeline", { queueId: 3270 }), { ids: [7003], setAside: 0 });
 markIgnoredGame(7002);
 assert.deepEqual(targets("sgp-single"), { ids: [], setAside: 1 });
+// A game set aside but outside the targets is not counted as set aside
+assert.deepEqual(targets("sgp-single", { queueId: 900 }), { ids: [], setAside: 0 });
 db.prepare("DELETE FROM ignored_games WHERE game_id = 7002").run();
 // The scanner agrees with the downloader on what a gap is
 const scan = scanMissingData(ALICE);
