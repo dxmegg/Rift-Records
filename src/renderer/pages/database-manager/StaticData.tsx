@@ -24,10 +24,7 @@ const SETS: Record<StaticSet, { label: string; source: string }> = {
 };
 
 function version(id: StaticSet, championVersion: string): string {
-  if (id === "champions") return championVersion;
-  // The address is fixed in the app; changing it is a separate change
-  if (id === "runes") return "fixed version 16.18.1";
-  return "latest";
+  return id === "champions" || id === "runes" ? championVersion : "latest";
 }
 
 function downloaded(savedAt: number | null): string {

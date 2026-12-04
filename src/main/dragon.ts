@@ -3,7 +3,7 @@ import path from "path";
 import { getDataDir } from "./paths";
 import augmentDescriptions from "./augment-descriptions.json";
 import { addQueueLabels, QUEUE_LABELS, toQueueNames } from "../shared/queues";
-import type { StaticSet } from "../shared/static-data";
+import { type StaticSet, withModeChampions } from "../shared/static-data";
 
 // Every one of these requests gates something the UI waits on: champion data
 // blocks dragon:champions, db:teammate-detail and data:repair-puuids, and a
@@ -298,6 +298,16 @@ export type ItemInfo = {
   categories?: string[];
 };
 
+// Runes from the newest Data Dragon version: the one the champion data came from, else asked again
+async function runesUrl(): Promise<string> {
+  await waitForChampionData();
+  const version =
+    championDataVersion !== "none"
+      ? championDataVersion
+      : String((await fetchJson("https://ddragon.leagueoflegends.com/api/versions.json"))[0]);
+  return `https://ddragon.leagueoflegends.com/cdn/${version}/data/en_US/runesReforged.json`;
+}
+
 let runeDataCache: Record<
   number,
   { name: string; longDesc: string; icon: string; category: "keystone" | "secondary" | "tree" }
@@ -309,9 +319,7 @@ export async function loadRuneData() {
   }
   if (runeDataCache) return runeDataCache;
   try {
-    const roots = (await fetchJson(
-      "https://ddragon.leagueoflegends.com/cdn/16.18.1/data/en_US/runesReforged.json",
-    )) as any[];
+    const roots = (await fetchJson(await runesUrl())) as any[];
     const data: Record<
       number,
       { name: string; longDesc: string; icon: string; category: "keystone" | "secondary" | "tree" }
@@ -384,9 +392,7 @@ let runeTreeLayoutCache: Record<
 export async function loadRuneTreeLayout() {
   if (runeTreeLayoutCache) return runeTreeLayoutCache;
   try {
-    const roots = (await fetchJson(
-      "https://ddragon.leagueoflegends.com/cdn/16.18.1/data/en_US/runesReforged.json",
-    )) as any[];
+    const roots = (await fetchJson(await runesUrl())) as any[];
     const layout: Record<
       number,
       { id: number; key: string; name: string; icon: string; slots: number[][] }
@@ -686,13 +692,19 @@ export async function waitForChampionData() {
   if (championReady) await championReady;
 }
 
+// Rebuilt only when the cache object is replaced (a new download or the disk copy)
+let modeChampions = { from: championCache, all: withModeChampions(championCache) };
+
 export function getChampionData() {
-  return championCache;
+  if (modeChampions.from !== championCache) {
+    modeChampions = { from: championCache, all: withModeChampions(championCache) };
+  }
+  return modeChampions.all;
 }
 
 export function getChampionClasses(): Record<number, string> {
   const map: Record<number, string> = {};
-  for (const [id, champ] of Object.entries(championCache)) {
+  for (const [id, champ] of Object.entries(getChampionData())) {
     if (champ.class) map[Number(id)] = champ.class;
   }
   return map;
@@ -1048,6 +1060,7 @@ export async function refreshStaticSet(id: StaticSet): Promise<void> {
     await loadAugmentData();
   } else if (id === "runes") {
     runeDataCache = null;
+    runeTreeLayoutCache = null;
     await loadRuneData();
   } else if (id === "spells") {
     spellCache = null;
@@ -1070,7 +1083,7 @@ export async function knownStaticIds(): Promise<Record<StaticSet, Record<number,
     loadQueueNames(),
   ]);
   return {
-    champions: championCache,
+    champions: getChampionData(),
     items,
     augments,
     runes: runes ?? {},

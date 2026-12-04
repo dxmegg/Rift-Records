@@ -324,16 +324,21 @@ export async function initDatabase({
 
 // Checkpoints the WAL and releases the file. Without this a quit leaves the
 // -wal alongside the database to be replayed on next launch.
+// SQLite's advice before closing: analyzes only tables that need it, time-limited by default.
+// Only when the app quits: restoring a backup or setting a damaged file aside must not write to it
+export function optimizeDatabase() {
+  if (!db || !db.open) return;
+  try {
+    db.pragma("optimize");
+  } catch (err) {
+    // Only query plans lose; quitting must go on
+    console.error("PRAGMA optimize failed:", err);
+  }
+}
+
 export function closeDatabase() {
   if (!db || !db.open) return;
   resetParticipantStatements();
-  try {
-    // SQLite's advice before closing: analyzes only tables that need it, time-limited by default
-    db.pragma("optimize");
-  } catch (err) {
-    // Only query plans lose; closing must go on
-    console.error("PRAGMA optimize failed:", err);
-  }
   try {
     db.close();
   } catch (err) {
