@@ -190,6 +190,12 @@ export function DownloadHelp() {
             Narrow the games: pasted game ids (up to {MAX_TARGET_IDS}, with or without the server
             prefix), a date range, a patch like 16.23 or one queue. Empty means all.
           </Term>
+          <Term name="Sent from another page">
+            The Scanner's findings, a repair plan and the Game Inspector's Download again open this
+            page with SGP single, Refresh stored and the games' ids filled in. Check missing games
+            in Accounts opens it with that account picked and LCU game details, New games. A note
+            above the targets says where the games came from; nothing starts on its own.
+          </Term>
           <Term name="Steps">
             "Add step" puts the source and mode above on a list; Start then runs the list one step
             after another over the same accounts (at most {MAX_STEPS}). New games can only be the
@@ -259,6 +265,10 @@ export function DownloadHelp() {
             </li>
             <li>The skill order from the client's timeline.</li>
             <li>Games of accounts never signed in to this app.</li>
+            <li>
+              Games deleted in the Game Inspector: downloads and syncs skip them, so they do not
+              come back.
+            </li>
           </ul>
         </Section>
 

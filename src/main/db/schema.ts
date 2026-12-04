@@ -1814,7 +1814,7 @@ export type MigrationProgress = (text: string) => void;
 // Lets the progress window repaint and the system see the program is alive
 const yieldToUi = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function freeBytesNextToDb(): number {
+export function freeBytesNextToDb(): number {
   const stats = fs.statfsSync(path.dirname(getDbPath()));
   return stats.bavail * stats.bsize;
 }

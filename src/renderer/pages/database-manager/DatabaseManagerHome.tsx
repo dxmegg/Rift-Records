@@ -19,6 +19,10 @@ const PAGE_OF: Record<string, string> = {
   scan: "/wip/database-manager/scanner",
   repair: "/wip/database-manager/repair",
   backup: "/wip/database-manager/backups",
+  accounts: "/wip/database-manager/accounts",
+  static: "/wip/database-manager/static",
+  maintenance: "/wip/database-manager/maintenance",
+  tables: "/wip/database-manager/tables",
 };
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -141,7 +145,63 @@ function Overview({ lastEnded }: { lastEnded: string | null }) {
   );
 }
 
-export default function DatabaseManagerHome() {
+function AccountsLine({ lastEnded }: { lastEnded: string | null }) {
+  const [line, setLine] = useState<string | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    window.api
+      .getAccountData()
+      .then((accounts) => {
+        if (!mounted) return;
+        const newest = Math.max(0, ...accounts.map((a) => a.riotDataAt ?? 0));
+        setLine(
+          `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"} · ${
+            newest ? `Riot data from ${formatTimeAgo(newest)}` : "never refreshed"
+          }`,
+        );
+      })
+      .catch((err: unknown) => {
+        if (mounted)
+          setLine(
+            `Could not read the accounts: ${err instanceof Error ? err.message : String(err)}`,
+          );
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [lastEnded]);
+  return <p className="text-[12.5px] text-fg">{line ?? "Loading…"}</p>;
+}
+
+function MaintenanceLine({ lastEnded }: { lastEnded: string | null }) {
+  const [line, setLine] = useState<string | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    window.api
+      .getLastMeasure()
+      .then((size) => {
+        if (!mounted) return;
+        setLine(
+          size
+            ? `${formatBytes(size.fileBytes)} · ${formatBytes(size.freeBytes)} free · measured ${formatTimeAgo(size.at)}`
+            : "Not measured yet",
+        );
+      })
+      .catch((err: unknown) => {
+        if (mounted)
+          setLine(
+            `Could not read the measure: ${err instanceof Error ? err.message : String(err)}`,
+          );
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [lastEnded]);
+  return <p className="text-[12.5px] text-fg">{line ?? "Loading…"}</p>;
+}
+
+// embedded: inside the Settings tab, which already names it
+export default function DatabaseManagerHome({ embedded = false }: { embedded?: boolean }) {
   const { jobs, ready, error, now } = useJobs();
   const running = jobs.filter(isActive);
   const lastEnded = jobs.filter((job) => !isActive(job)).at(-1)?.id ?? null;
@@ -154,9 +214,11 @@ export default function DatabaseManagerHome() {
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
-      <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
-        Database Manager
-      </h1>
+      {!embedded && (
+        <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
+          Database Manager
+        </h1>
+      )}
 
       {running.map((job) => {
         const { percent } = jobStats(job, now);
@@ -219,6 +281,28 @@ export default function DatabaseManagerHome() {
             Every backup, checked or compared with the current database.
           </p>
           <BackupsCard lastEnded={lastEnded} />
+        </Card>
+        <Card title="Accounts" to="/wip/database-manager/accounts">
+          <p className="text-[12.5px] text-fg-muted">
+            Every saved account's rank, mastery and challenges, refreshed as a job.
+          </p>
+          <AccountsLine lastEnded={lastEnded} />
+        </Card>
+        <Card title="Static data" to="/wip/database-manager/static">
+          <p className="text-[12.5px] text-fg-muted">
+            Champion, item and augment data the views draw from, and the ids it does not know.
+          </p>
+        </Card>
+        <Card title="Maintenance" to="/wip/database-manager/maintenance">
+          <p className="text-[12.5px] text-fg-muted">
+            Size of every table and index, and compacting the file at the next start.
+          </p>
+          <MaintenanceLine lastEnded={lastEnded} />
+        </Card>
+        <Card title="Table Browser" to="/wip/database-manager/tables">
+          <p className="text-[12.5px] text-fg-muted">
+            Read-only pages of any table, with player ids masked.
+          </p>
         </Card>
         <Card title="Jobs & Logs" to="/wip/database-manager/jobs">
           <p className="text-[12.5px] text-lol-text">Every job of this session and its log.</p>

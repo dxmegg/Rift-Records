@@ -5,6 +5,7 @@ import fs from "fs";
 import path from "path";
 import {
   closeDatabase,
+  optimizeDatabase,
   getSetting,
   checkScoreBackfill,
   repairDerivedScores,
@@ -465,6 +466,7 @@ app.on("will-quit", () => {
   // resolved icon does not have to be re-resolved next launch.
   // (augmentIconFlushTimer is a no-op if there is nothing pending.)
   flushAugmentIconCache();
+  optimizeDatabase();
   closeDatabase();
 });
 

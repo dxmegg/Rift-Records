@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { AboutSection } from "../components/AboutSection";
 import { AccountsSections, useAccountSettings } from "../components/settings/accounts";
@@ -6,6 +7,7 @@ import { DataSections, useDataSettings } from "../components/settings/data";
 import { DiagnosticsSections } from "../components/settings/diagnostics";
 import { GeneralSections, useGeneralSettings } from "../components/settings/general";
 import { SyncSections, useSyncSettings } from "../components/settings/sync";
+import DatabaseManagerHome from "./database-manager/DatabaseManagerHome";
 
 const SETTINGS_TABS = [
   { id: "general", label: "General", hint: "Startup behaviour and which games count" },
@@ -13,11 +15,24 @@ const SETTINGS_TABS = [
   { id: "sync", label: "Sync & repair", hint: "Fetch history and recalculate scores" },
   { id: "data", label: "Backups", hint: "Export, import and database snapshots" },
   { id: "diagnostics", label: "Diagnostics", hint: "Versions, connections and folders" },
+  {
+    id: "manager",
+    label: "Database Manager",
+    hint: "Download, scan, repair and inspect the database",
+  },
   { id: "about", label: "About", hint: "Version, your data, legal notices and licenses" },
 ] as const;
 
 export default function Settings() {
-  const [tab, setTab] = useState<(typeof SETTINGS_TABS)[number]["id"]>("general");
+  // Another page can open a tab: navigate("/settings", { state: { tab } })
+  const location = useLocation();
+  const [tab, setTab] = useState<(typeof SETTINGS_TABS)[number]["id"]>(() => {
+    const asked: unknown =
+      typeof location.state === "object" && location.state !== null && "tab" in location.state
+        ? location.state.tab
+        : null;
+    return SETTINGS_TABS.find((t) => t.id === asked)?.id ?? "general";
+  });
   const [mode, setMode] = useActiveMode();
   // The state lives here, not in the sections: they unmount when the tab changes, and progress and
   // status messages have to survive that
@@ -69,6 +84,11 @@ export default function Settings() {
         {tab === "general" && <GeneralSections settings={general} setMode={setMode} />}
         {tab === "diagnostics" && <DiagnosticsSections />}
         {tab === "about" && <AboutSection />}
+        {tab === "manager" && (
+          <div className="lg:col-span-2">
+            <DatabaseManagerHome embedded />
+          </div>
+        )}
       </div>
     </div>
   );

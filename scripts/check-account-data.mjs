@@ -22,7 +22,7 @@ assert.deepEqual(mergeAccountData(stored, null, null, NOW), stored);
 const riot = {
   summonerLevel: 301,
   profileIconId: null,
-  rankedSolo: null,
+  rankedSolo: undefined,
   rankedFlex: { tier: "SILVER", division: "I", leaguePoints: 0, wins: 1, losses: 0 },
   mastery: [1, 2, 3, 4, 5, 6].map((id) => ({
     championId: id,
@@ -33,7 +33,12 @@ const riot = {
 const afterRiot = mergeAccountData(stored, riot, null, NOW);
 assert.equal(afterRiot.summonerLevel, 301);
 assert.equal(afterRiot.profileIconId, 7, "a missing icon keeps the stored one");
-assert.deepEqual(afterRiot.rankedSolo, stored.rankedSolo, "a missing rank keeps the stored one");
+assert.deepEqual(afterRiot.rankedSolo, stored.rankedSolo, "a rank not read keeps the stored one");
+assert.equal(
+  mergeAccountData(stored, { ...riot, rankedSolo: null }, null, NOW).rankedSolo,
+  null,
+  "a league list without the queue is unranked: the old rank goes",
+);
 assert.equal(afterRiot.rankedFlex?.tier, "SILVER");
 assert.deepEqual(
   afterRiot.masteryFull?.map((m) => m.championId),

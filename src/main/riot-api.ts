@@ -25,6 +25,7 @@ import {
 } from "../shared/rate-limit";
 import { getChampionDataVersion } from "./dragon";
 import { redactRiotPath } from "../shared/redact-riot-path";
+import { getDeletedGameIds } from "./db/matches";
 
 export type RiotRegionalRoute = "americas" | "europe" | "asia" | "sea";
 
@@ -33,7 +34,7 @@ export class RiotApiError extends Error {
     readonly status: number,
     readonly endpoint: string,
   ) {
-    super(`Riot API returned ${status} for ${redactRiotPath(endpoint)}`);
+    super(`Riot API returned ${status} for ${endpoint}`);
   }
 }
 
@@ -329,7 +330,8 @@ async function riotFetch<T>(
           `${logPrefix}Riot API error ${response.status} for ${redactRiotPath(proxyUrl)}: ${body || "<empty response>"}`,
         );
       }
-      throw new RiotApiError(response.status, proxyUrl);
+      // Logged errors print their fields too, so the address is redacted before it is kept
+      throw new RiotApiError(response.status, redactRiotPath(proxyUrl));
     }
     const parsed = JSON.parse(body) as T;
     markSuccess("riot");
@@ -619,6 +621,7 @@ export async function getProfileData(
       })) ?? null,
     rankedSolo: rankedEntry(league, "RANKED_SOLO_5x5"),
     rankedFlex: rankedEntry(league, "RANKED_FLEX_SR"),
+    leagueRead: league !== null,
   };
 }
 
@@ -801,6 +804,8 @@ async function syncRiotAccount(
   const accountTotal = options.accountTotal ?? 1;
   const known = db.getAllKnownGameIds();
   const ignored = db.getIgnoredGameIds();
+  // A game deleted in the inspector stays deleted, also when stored games are refreshed
+  const deleted = getDeletedGameIds();
   const pageSize = 100;
   const configuredPage = Number(db.getSetting("riot_sync_page_size") ?? pageSize);
   const count = Math.min(
@@ -831,7 +836,7 @@ async function syncRiotAccount(
     }
     for (const raw of page) {
       const id = normalizeMatchId(raw);
-      if (id === null || ids.includes(id)) continue;
+      if (id === null || ids.includes(id) || deleted.has(id)) continue;
       if (refreshExisting || !ignored.has(id)) ids.push(id);
     }
     options.onProgress?.({

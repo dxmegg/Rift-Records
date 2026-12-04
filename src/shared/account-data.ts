@@ -32,6 +32,9 @@ export type SavedAccountData = AccountData & {
   gameName: string | null;
   tagLine: string | null;
   platform: string | null;
+  // Same count as the account pickers: imports from search do not count
+  games: number;
+  lastSyncAt: number | null;
 };
 
 export const EMPTY_ACCOUNT_DATA: AccountData = {
@@ -57,8 +60,9 @@ export interface RiotMastery {
 export interface AccountFromRiot {
   summonerLevel: number | null;
   profileIconId: number | null;
-  rankedSolo: RankEntry | null;
-  rankedFlex: RankEntry | null;
+  // null: the league list came back without this queue (unranked); undefined: it was not read
+  rankedSolo: RankEntry | null | undefined;
+  rankedFlex: RankEntry | null | undefined;
   mastery: RiotMastery[] | null;
 }
 
@@ -91,8 +95,8 @@ export function mergeAccountData(
   return {
     summonerLevel: fromRiot?.summonerLevel ?? stored.summonerLevel,
     profileIconId: fromRiot?.profileIconId ?? stored.profileIconId,
-    rankedSolo: fromRiot?.rankedSolo ?? stored.rankedSolo,
-    rankedFlex: fromRiot?.rankedFlex ?? stored.rankedFlex,
+    rankedSolo: fromRiot?.rankedSolo === undefined ? stored.rankedSolo : fromRiot.rankedSolo,
+    rankedFlex: fromRiot?.rankedFlex === undefined ? stored.rankedFlex : fromRiot.rankedFlex,
     masteryFull,
     masteryTop: newMastery ? (masteryFull?.slice(0, TOP_MASTERY) ?? null) : stored.masteryTop,
     challenges: fromClient?.challenges ?? stored.challenges,

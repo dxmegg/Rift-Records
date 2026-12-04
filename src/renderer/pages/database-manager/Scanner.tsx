@@ -38,6 +38,7 @@ import { useScopedQueue } from "../../lib/historyScope";
 import { DOWNLOADER_PATH, downloaderLink } from "../../lib/downloaderLink";
 import { getLastScan, type ScanAccounts, setLastScan } from "../../lib/lastScan";
 import { REPAIR_FOR } from "../../../shared/repair-plan";
+import { ByQueue } from "./ByQueue";
 import { ManagerHeader } from "./Header";
 import { RepairPlanPanel } from "./RepairPlanPanel";
 
@@ -340,6 +341,7 @@ export default function Scanner() {
   // Findings picked for the repair plan, and the ones the open plan was made for
   const [selected, setSelected] = useState<string[]>([]);
   const [planned, setPlanned] = useState<string[] | null>(null);
+  const [view, setView] = useState<"check" | "queue">("check");
   const scanJob = useMemo(() => jobs.filter((job) => job.kind === "scan").at(-1) ?? null, [jobs]);
 
   useEffect(() => {
@@ -371,20 +373,28 @@ export default function Scanner() {
   const scopeName = `${accountsName} · ${scopeQueueLabel(queue)}`;
 
   // recheck: one check run again on the choice of the scan it updates, whatever the page shows
-  // now; without it, `only` is a new scan of that one check on the page's choice
-  const run = async (only?: string, recheck = true, mode: ScanMode = "quick") => {
+  // now; without it, `only` is a new scan of that one check on the page's choice. linkedQueue: a
+  // cell of the By queue view, scanned over every stored game like the count it came from
+  const run = async (
+    only?: string,
+    recheck = true,
+    mode: ScanMode = "quick",
+    linkedQueue?: number,
+  ) => {
     setScanning(true);
     setError(null);
     try {
       const request =
-        only && recheck && last
-          ? last.request
-          : {
-              puuid: choice === "account" ? activeAccount : null,
-              puuids: choice === "picked" ? (picked ?? undefined) : undefined,
-              everything: choice === "everything" || undefined,
-              queue,
-            };
+        linkedQueue !== undefined
+          ? { puuid: null, everything: true, queue: linkedQueue }
+          : only && recheck && last
+            ? last.request
+            : {
+                puuid: choice === "account" ? activeAccount : null,
+                puuids: choice === "picked" ? (picked ?? undefined) : undefined,
+                everything: choice === "everything" || undefined,
+                queue,
+              };
       // A recheck of one check is always a quick one
       const result = await window.api.scanMissingData({
         ...request,
@@ -407,13 +417,15 @@ export default function Scanner() {
       }
       const next = {
         scan: result.scan,
-        accounts: choice,
+        accounts: linkedQueue !== undefined ? ("everything" as const) : choice,
         picked,
-        queue: localQueue,
+        queue: linkedQueue ?? localQueue,
         scope:
-          mode === "quick"
-            ? scopeName
-            : `${scopeName} · ${mode === "deep" ? "deep" : "full file check"}`,
+          linkedQueue !== undefined
+            ? `everything stored · ${scopeQueueLabel(linkedQueue)}`
+            : mode === "quick"
+              ? scopeName
+              : `${scopeName} · ${mode === "deep" ? "deep" : "full file check"}`,
         request,
       };
       setLastScan(next);
@@ -429,12 +441,21 @@ export default function Scanner() {
   };
 
   const linked = params.get("check");
+  const linkedQueue = params.get("queue");
   useEffect(() => {
     if (!linked) return;
     // Once: the address is cleared so going back or a recheck does not run it again
     setParams({}, { replace: true });
     setLinkedCheck(linked);
-    void run(linked, false);
+    const queueId = linkedQueue === null ? NaN : Number(linkedQueue);
+    if (Number.isInteger(queueId)) {
+      setView("check");
+      setAccountChoice("everything");
+      setLocalQueue(queueId);
+      void run(linked, false, "quick", queueId);
+    } else {
+      void run(linked, false);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs for a new link only
   }, [linked]);
 
@@ -520,7 +541,25 @@ export default function Scanner() {
 
       {scanJob && isActive(scanJob) && <JobPanel job={scanJob} now={now} />}
 
-      {error ? (
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterChip active={view === "check"} onClick={() => setView("check")}>
+          By check
+        </FilterChip>
+        <FilterChip
+          active={view === "queue"}
+          title="Which data each queue's games have, over every stored game"
+          onClick={() => setView("queue")}
+        >
+          By queue
+        </FilterChip>
+      </div>
+
+      {view === "queue" ? (
+        <ByQueue
+          busy={scanning || (scanJob !== null && isActive(scanJob))}
+          onOpen={(check, queueId) => setParams({ check, queue: String(queueId) })}
+        />
+      ) : error ? (
         <EmptyState variant="roomy" text={`The scan failed: ${error}`} className="text-lol-loss" />
       ) : !scan ? (
         !scanning && <EmptyState variant="roomy" text="Run a scan to see what is missing." />

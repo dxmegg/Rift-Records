@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { Link } from "react-router-dom";
 import type { BackupInfo } from "../../lib/types";
 import {
   type ExportProgress,
@@ -423,7 +424,17 @@ export function DataSections({
 
       <StorageFolders onChanged={() => void window.api.listBackups().then(setBackups)} />
 
-      <Section title="Backups">
+      <Section
+        title="Backups"
+        action={
+          <Link
+            to="/wip/database-manager/backups"
+            className="text-[12.5px] text-accent hover:underline"
+          >
+            Check or compare backups ›
+          </Link>
+        }
+      >
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-4 rounded-xl border border-lol-border/50 bg-black/25 px-4 py-3 text-xs transition-colors hover:border-lol-crimson/40">
             <div>

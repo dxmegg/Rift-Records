@@ -347,6 +347,14 @@ async function sgp(puuid: string): Promise<SgpSession> {
   return sgpSession;
 }
 
+// Listed ids the database lacks and no source has answered it does not have: what New games
+// downloads, and what Check and plan counts for it
+function unstoredIds(ids: number[]): number[] {
+  const known = db.getAllKnownGameIds();
+  const ignored = db.getIgnoredGameIds();
+  return ids.filter((id) => !known.has(id) && !ignored.has(id));
+}
+
 async function sgpIds(run: Run): Promise<number[]> {
   run.current.phase = "preparing";
   run.current.step = `${accountStep(run)} · listing games on the match history service`;
@@ -531,12 +539,7 @@ async function runSgpSingle(run: Run): Promise<void> {
 
 async function runLcuDetails(run: Run): Promise<void> {
   const ids = await sgpIds(run);
-  const known = db.getAllKnownGameIds();
-  const ignored = db.getIgnoredGameIds();
-  const pending = narrowIds(
-    run,
-    ids.filter((id) => !known.has(id) && !ignored.has(id)),
-  );
+  const pending = narrowIds(run, unstoredIds(ids));
   log("info", `${run.account.name}: ${pending.length} listed games are not stored`);
   const owner = { gameName: run.account.gameName, tagLine: run.account.tagLine };
   await runGames(
@@ -881,10 +884,54 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
 // What a run would work through, step by step, from the database only: no source is asked
 export async function planDataDownload(options: DataDownloadOptions): Promise<StepPlan[]> {
   const accounts = await resolveAccounts(options);
-  return stepsOf(options).map((step) => ({
-    ...planStep(step, accounts, options.filter),
-    step,
-  }));
+  const plans: StepPlan[] = [];
+  for (const step of stepsOf(options)) {
+    const plan =
+      step.source === "lcu-details"
+        ? planTotals(await listUnstored(accounts, options.filter), null)
+        : planStep(step, accounts, options.filter);
+    plans.push({ ...plan, step });
+  }
+  return plans;
+}
+
+// New games from the client: each account's list on the match history service minus what is
+// stored, read only (needs the client, a few seconds per account)
+async function listUnstored(
+  accounts: Account[],
+  filter: TargetFilter | undefined,
+): Promise<PlanAccount[]> {
+  const plan: PlanAccount[] = [];
+  for (const account of accounts) {
+    try {
+      const session = await sgp(account.puuid);
+      const { ids } = await fetchAllMatchIds(
+        session.host,
+        account.puuid,
+        session.token,
+        () => false,
+      );
+      const wanted = filter?.gameIds ? new Set(filter.gameIds) : null;
+      const pending = unstoredIds(ids).filter((id) => !wanted || wanted.has(id));
+      plan.push({
+        account: account.name,
+        games: pending.length,
+        setAside: 0,
+        notOnSource: 0,
+        note: `${ids.length} games on the service's list`,
+      });
+    } catch (err) {
+      // One account the service cannot list leaves its count unknown, the others still count
+      plan.push({
+        account: account.name,
+        games: null,
+        setAside: 0,
+        notOnSource: 0,
+        note: `Could not list the games: ${errorText(err)}`,
+      });
+    }
+  }
+  return plan;
 }
 
 function planStep(

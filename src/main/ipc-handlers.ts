@@ -21,11 +21,14 @@ import type { ConfirmOptions } from "../shared/confirm";
 import { cacheDragonAsset } from "./dragon-assets";
 import { getBackupDir, getDbDir } from "./paths";
 import { databaseFacts, getDiagnostics } from "./diagnostics";
-import { runScanJob } from "./scan-job";
+import { lastCoverage, runCoverageJob, runScanJob } from "./scan-job";
+import { compactState, lastMeasure, measureDatabase, setCompactPending } from "./maintenance";
+import { browseTable, countTableRows, tableSchema } from "./db/table-browser";
 import { planForGame, planFromLastScan, runRepairPlanJob, runRepairTool } from "./repair-job";
 import { notifyGamesUpdated } from "./lcu/backfill";
 import { compareBackup, verifyBackup } from "./backup-check";
 import { refreshAccountData } from "./account-data-job";
+import { refreshStaticData, staticDataState } from "./static-data-job";
 import { deleteGame, deleteGamePreview, storedGameRaw } from "./db/matches";
 import { anonymizeRaw } from "../shared/anonymize-raw";
 import { REPAIR_TOOLS } from "../shared/repairs";
@@ -34,6 +37,7 @@ import { changeBackupFolder, changeDbFolder, getStorageInfo } from "./storage";
 import { openExternalUrl } from "./security";
 import { applyAutoStart, isAutoStartSupported } from "./autostart";
 import { dbg } from "../shared/debug";
+import type { BrowseQuery } from "../shared/table-browser";
 import {
   getCachedDashboard,
   invalidateDashboardCache,
@@ -41,8 +45,6 @@ import {
   setCachedDashboard,
 } from "./db/dashboard-cache";
 import { invalidateAllCaches } from "./db/cache";
-import { backfillTeamsLocal } from "./db/backfill-teams-local";
-import { backfillTimelineLocal } from "./db/backfill-timeline-local";
 import type { BackfillProgress } from "./db/timeline";
 import type {
   GameDeleteResult,
@@ -299,18 +301,6 @@ export function registerIpcHandlers() {
     if (!activeTimelineBackfill) return { stopped: false };
     activeTimelineBackfill.signal.cancelled = true;
     return { stopped: true };
-  });
-
-  ipcMain.handle("db:backfill-teams-local", (_event, options?: { limit?: number }) => {
-    const result = backfillTeamsLocal(options);
-    console.log("[db] backfill-teams-local handler done:", result);
-    return result;
-  });
-
-  ipcMain.handle("db:backfill-timeline-local", (_event, options?: { limit?: number }) => {
-    const result = backfillTimelineLocal(options);
-    console.log("[db] backfill-timeline-local handler done:", result);
-    return result;
   });
 
   ipcMain.handle("db:toggle-favorite", (_event, gameId: number) => {
@@ -1156,15 +1146,6 @@ export function registerIpcHandlers() {
     return db.listSavedSummoners();
   });
 
-  ipcMain.handle("db:merge-duplicate-accounts", (event) => {
-    const result = db.mergeDuplicateAccounts();
-    invalidateDashboardCache();
-    invalidateAllCaches();
-    senderWindow(event)?.webContents.send("lcu:games-updated");
-    console.log("[db] merge duplicate accounts handler done:", { merged: result.merged });
-    return result;
-  });
-
   ipcMain.handle("db:delete-summoner", async (event, puuid: string) => {
     const go = await askBackupFirst(
       senderWindow(event),
@@ -1177,12 +1158,6 @@ export function registerIpcHandlers() {
     invalidateDashboardCacheForAccount(puuid);
     invalidateAllCaches();
     senderWindow(event)?.webContents.send("lcu:games-updated");
-    return result;
-  });
-
-  ipcMain.handle("db:restore-older-games", () => {
-    const result = db.restoreOlderGames();
-    invalidateDashboardCache();
     return result;
   });
 
@@ -1354,40 +1329,14 @@ export function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle("data:repair-puuids", async (event) => {
-    // Repair rescoring needs champion classes; wait so a repair triggered
-    // right after launch doesn't score with default weights.
-    await dragon.waitForChampionData();
-    // A repair reassigns game ownership and rewrites every derived stat, so
-    // there is no undo for it short of the snapshot offered here.
-    const win = senderWindow(event);
-    if (!(await askBackupFirst(win, "repairing data", "pre-repair", true))) {
-      return { cancelled: true };
-    }
-    const result = db.repairPuuids();
-    invalidateDashboardCache();
-    return result;
-  });
-
-  ipcMain.handle("data:recalculate-scores", async (event) => {
-    try {
-      // Scoring weights by champion class, so wait for the class data on a fresh launch
-      await dragon.waitForChampionData();
-      const result = db.recalculateAllScores();
-      invalidateDashboardCache();
-      senderWindow(event)?.webContents.send("lcu:games-updated");
-      return result;
-    } catch (err: any) {
-      return { error: err.message as string };
-    }
-  });
-
   // Backups
   ipcMain.handle("backup:list", () => {
     return backup.listBackups();
   });
 
   ipcMain.handle("accounts:data", () => db.listAccountData());
+  ipcMain.handle("static:state", () => staticDataState());
+  ipcMain.handle("static:refresh", () => refreshStaticData());
   ipcMain.handle(
     "accounts:refresh-data",
     async (event, puuids: unknown): Promise<AccountRefreshResult> => {
@@ -1470,6 +1419,32 @@ export function registerIpcHandlers() {
       only: typeof only === "string" ? only : undefined,
     });
   });
+  ipcMain.handle("scan:coverage", () => runCoverageJob());
+  ipcMain.handle("scan:coverage-last", () => lastCoverage());
+  ipcMain.handle("maintenance:measure", () => measureDatabase());
+  ipcMain.handle("maintenance:last", () => lastMeasure());
+  ipcMain.handle("tables:schema", () => {
+    const schema = tableSchema();
+    const measured = new Map(lastMeasure()?.objects.map((o) => [o.name, o.rows]) ?? []);
+    return {
+      schema,
+      rows: Object.fromEntries(
+        Object.keys(schema).map((name) => [name, measured.get(name) ?? null]),
+      ),
+    };
+  });
+  ipcMain.handle("tables:count", (_event, table: unknown) => countTableRows(String(table)));
+  // The query is checked against the database's own names in browseSql; anything else fails there
+  ipcMain.handle("tables:browse", (_event, query: unknown, showIds: unknown) => {
+    try {
+      return { ok: true, ...browseTable(query as BrowseQuery, showIds === true) };
+    } catch (err) {
+      // A refused query is an answer for the page, not a failure of the app
+      return { ok: false, message: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipcMain.handle("maintenance:compact-state", () => compactState());
+  ipcMain.handle("maintenance:compact", (_event, on: unknown) => setCompactPending(on === true));
   // The window names checks of the last scan; the plan is worked out here, never taken from it
   const checkIds = (value: unknown): string[] =>
     Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];

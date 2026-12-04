@@ -39,6 +39,10 @@ const JobsPage = lazy(() => import("./pages/database-manager/JobsPage"));
 const GameInspector = lazy(() => import("./pages/database-manager/GameInspector"));
 const RepairCenter = lazy(() => import("./pages/database-manager/RepairCenter"));
 const Backups = lazy(() => import("./pages/database-manager/Backups"));
+const Accounts = lazy(() => import("./pages/database-manager/Accounts"));
+const StaticData = lazy(() => import("./pages/database-manager/StaticData"));
+const Maintenance = lazy(() => import("./pages/database-manager/Maintenance"));
+const TableBrowser = lazy(() => import("./pages/database-manager/TableBrowser"));
 const WipSettings = lazy(() => import("./pages/WipSettings"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew"));
 
@@ -130,62 +134,17 @@ export default function App() {
               </DevOnly>
             }
           />
-          <Route
-            path="/wip/database-manager"
-            element={
-              <DevOnly>
-                <DatabaseManagerHome />
-              </DevOnly>
-            }
-          />
-          <Route
-            path="/wip/database-manager/downloader"
-            element={
-              <DevOnly>
-                <Downloader />
-              </DevOnly>
-            }
-          />
-          <Route
-            path="/wip/database-manager/scanner"
-            element={
-              <DevOnly>
-                <Scanner />
-              </DevOnly>
-            }
-          />
-          <Route
-            path="/wip/database-manager/jobs"
-            element={
-              <DevOnly>
-                <JobsPage />
-              </DevOnly>
-            }
-          />
-          <Route
-            path="/wip/database-manager/game/:gameId?"
-            element={
-              <DevOnly>
-                <GameInspector />
-              </DevOnly>
-            }
-          />
-          <Route
-            path="/wip/database-manager/repair"
-            element={
-              <DevOnly>
-                <RepairCenter />
-              </DevOnly>
-            }
-          />
-          <Route
-            path="/wip/database-manager/backups"
-            element={
-              <DevOnly>
-                <Backups />
-              </DevOnly>
-            }
-          />
+          <Route path="/wip/database-manager" element={<DatabaseManagerHome />} />
+          <Route path="/wip/database-manager/downloader" element={<Downloader />} />
+          <Route path="/wip/database-manager/scanner" element={<Scanner />} />
+          <Route path="/wip/database-manager/jobs" element={<JobsPage />} />
+          <Route path="/wip/database-manager/game/:gameId?" element={<GameInspector />} />
+          <Route path="/wip/database-manager/repair" element={<RepairCenter />} />
+          <Route path="/wip/database-manager/backups" element={<Backups />} />
+          <Route path="/wip/database-manager/accounts" element={<Accounts />} />
+          <Route path="/wip/database-manager/static" element={<StaticData />} />
+          <Route path="/wip/database-manager/maintenance" element={<Maintenance />} />
+          <Route path="/wip/database-manager/tables" element={<TableBrowser />} />
           {/* Old addresses of the two tools, from before the Database Manager */}
           <Route
             path="/wip/data-download"

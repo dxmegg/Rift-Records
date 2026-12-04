@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ChampionIcon from "./ChampionIcon";
+import { MODE_CHAMPION_OFFSET } from "../../shared/static-data";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 
 interface ChampionComboboxProps {
@@ -27,9 +28,13 @@ export function ChampionCombobox({
   const inputRef = useRef<HTMLInputElement>(null);
 
   const allChampions = useMemo(() => {
-    return Object.entries(champData)
-      .map(([id, c]) => ({ id: Number(id), name: c.name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+    return (
+      Object.entries(champData)
+        .map(([id, c]) => ({ id: Number(id), name: c.name }))
+        // The mode copies share the champion's name: one entry per champion
+        .filter((c) => c.id < MODE_CHAMPION_OFFSET)
+        .sort((a, b) => a.name.localeCompare(b.name))
+    );
   }, [champData]);
 
   const filtered = useMemo(() => {

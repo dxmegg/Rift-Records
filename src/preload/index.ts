@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { BulkDownloadProgress } from "../shared/bulk-download";
 import type { DataDownloadOptions, DataDownloadState } from "../shared/data-download";
 import type { JobsUpdate } from "../shared/jobs";
+import type { BrowseQuery } from "../shared/table-browser";
 import type { ConfirmRequest } from "../shared/confirm";
 import type { RepairToolId } from "../shared/repairs";
 import type {
@@ -25,7 +26,6 @@ import type {
   RiotSyncProgress,
   RiotAccountConfig,
   ResolvedPlatform,
-  RestoreOlderGamesResult,
   HomeAccountFilter,
   HomeTimePeriod,
   TimelineBackfillProgress,
@@ -33,8 +33,6 @@ import type {
   ImportProgress,
   OwnedItemStats,
   OwnedItemStatsResult,
-  BackfillTeamsLocalResult,
-  BackfillTimelineLocalResult,
   ChampionTeamObjectives,
   TrendsRange,
 } from "../shared/api";
@@ -77,12 +75,6 @@ const api: ElectronAPI = {
 
   reparseTimelines: (limit: number): Promise<number> =>
     ipcRenderer.invoke("db:timeline-reparse", limit),
-
-  backfillTeamsLocal: (options?: { limit?: number }): Promise<BackfillTeamsLocalResult> =>
-    ipcRenderer.invoke("db:backfill-teams-local", options),
-
-  backfillTimelineLocal: (options?: { limit?: number }): Promise<BackfillTimelineLocalResult> =>
-    ipcRenderer.invoke("db:backfill-timeline-local", options),
 
   timelineBackfillStart: (options: { limit: number }) =>
     ipcRenderer.invoke("db:timeline-backfill-start", options),
@@ -445,7 +437,6 @@ const api: ElectronAPI = {
   getCurrentPuuid: () => ipcRenderer.invoke("lcu:current-puuid"),
 
   getSavedSummoners: () => ipcRenderer.invoke("db:saved-summoners"),
-  mergeDuplicateAccounts: () => ipcRenderer.invoke("db:merge-duplicate-accounts"),
   deleteSummoner: (puuid: string) => ipcRenderer.invoke("db:delete-summoner", puuid),
 
   getProfile: () => ipcRenderer.invoke("db:profile"),
@@ -497,14 +488,10 @@ const api: ElectronAPI = {
     error?: string;
   }> => ipcRenderer.invoke("data:import"),
 
-  repairPuuids: () => ipcRenderer.invoke("data:repair-puuids"),
-  recalculateScores: () => ipcRenderer.invoke("data:recalculate-scores"),
-
-  restoreOlderGames: (): Promise<RestoreOlderGamesResult | { error: string }> =>
-    ipcRenderer.invoke("db:restore-older-games"),
-
   listBackups: () => ipcRenderer.invoke("backup:list"),
   getAccountData: () => ipcRenderer.invoke("accounts:data"),
+  getStaticDataState: () => ipcRenderer.invoke("static:state"),
+  refreshStaticData: () => ipcRenderer.invoke("static:refresh"),
   refreshAccountData: (puuids: string[] | null) =>
     ipcRenderer.invoke("accounts:refresh-data", puuids),
   verifyBackup: (file: string) => ipcRenderer.invoke("backup:verify", file),
@@ -527,6 +514,16 @@ const api: ElectronAPI = {
     queue?: number;
     only?: string;
   }) => ipcRenderer.invoke("db:scan-missing", options),
+  countCoverage: () => ipcRenderer.invoke("scan:coverage"),
+  getLastCoverage: () => ipcRenderer.invoke("scan:coverage-last"),
+  measureDatabase: () => ipcRenderer.invoke("maintenance:measure"),
+  getLastMeasure: () => ipcRenderer.invoke("maintenance:last"),
+  getTableSchema: () => ipcRenderer.invoke("tables:schema"),
+  countTableRows: (table: string) => ipcRenderer.invoke("tables:count", table),
+  browseTable: (query: BrowseQuery, showIds: boolean) =>
+    ipcRenderer.invoke("tables:browse", query, showIds),
+  getCompactState: () => ipcRenderer.invoke("maintenance:compact-state"),
+  setCompactPending: (on: boolean) => ipcRenderer.invoke("maintenance:compact", on),
   repairPlan: (checks: string[]) => ipcRenderer.invoke("repair:plan", checks),
   runRepair: (checks: string[], gameId?: number) =>
     ipcRenderer.invoke("repair:run", checks, gameId),

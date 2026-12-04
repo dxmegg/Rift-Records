@@ -38,14 +38,18 @@ async function fromRiot(account: db.SavedAccountData): Promise<AccountFromRiot |
   return {
     summonerLevel: profile.summonerLevel,
     profileIconId: profile.profileIconId,
-    rankedSolo: rank(profile.rankedSolo),
-    rankedFlex: rank(profile.rankedFlex),
+    rankedSolo: profile.leagueRead ? rank(profile.rankedSolo) : undefined,
+    rankedFlex: profile.leagueRead ? rank(profile.rankedFlex) : undefined,
     mastery: profile.allMasteryChampions ?? null,
   };
 }
 
 const errorKind = (err: unknown) =>
-  err instanceof RiotApiError ? `Riot API ${err.status}` : "not reachable";
+  err instanceof RiotApiError
+    ? `Riot API ${err.status}`
+    : err instanceof Error
+      ? err.name
+      : "error";
 
 export function refreshAccountData(puuids: string[] | null): Promise<AccountRefreshResult> {
   const accounts = db
