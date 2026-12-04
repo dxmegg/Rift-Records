@@ -621,6 +621,7 @@ export async function getProfileData(
       })) ?? null,
     rankedSolo: rankedEntry(league, "RANKED_SOLO_5x5"),
     rankedFlex: rankedEntry(league, "RANKED_FLEX_SR"),
+    leagueRead: league !== null,
   };
 }
 

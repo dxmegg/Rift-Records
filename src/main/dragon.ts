@@ -2,7 +2,8 @@ import fs from "fs";
 import path from "path";
 import { getDataDir } from "./paths";
 import augmentDescriptions from "./augment-descriptions.json";
-import { addQueueLabels, toQueueNames } from "../shared/queues";
+import { addQueueLabels, QUEUE_LABELS, toQueueNames } from "../shared/queues";
+import type { StaticSet } from "../shared/static-data";
 
 // Every one of these requests gates something the UI waits on: champion data
 // blocks dragon:champions, db:teammate-detail and data:repair-puuids, and a
@@ -971,4 +972,109 @@ export function resolveAugmentIcon(id: number, patch?: string): Promise<string |
     augmentIconPending.set(key, pending);
   }
   return pending;
+}
+
+// ---- Static data panel: what each set holds on disk, and a forced refresh ----
+
+// The disk file of each set's current ("latest") copy; champions keep their own file
+const SET_FILES: Record<Exclude<StaticSet, "champions">, string> = {
+  items: "items2-latest",
+  augments: "augments-latest",
+  runes: "runes",
+  spells: "spells",
+  queues: "queue-names",
+};
+
+export type StaticSetFile = { savedAt: number | null; entries: number | null };
+
+// savedAt 0 marks a copy a refresh could not replace (see expireDragonCache)
+function setFileState(id: StaticSet): StaticSetFile {
+  try {
+    if (id === "champions") {
+      const file = championCacheFile();
+      const raw = JSON.parse(fs.readFileSync(file, "utf8"));
+      return {
+        savedAt: fs.statSync(file).mtimeMs,
+        entries: raw?.champions ? Object.keys(raw.champions).length : null,
+      };
+    }
+    const raw = JSON.parse(fs.readFileSync(dragonCacheFile(SET_FILES[id]), "utf8"));
+    return {
+      savedAt: typeof raw?.savedAt === "number" ? raw.savedAt : null,
+      entries: raw?.data ? Object.keys(raw.data).length : null,
+    };
+  } catch {
+    // Never downloaded yet: the panel says so
+    return { savedAt: null, entries: null };
+  }
+}
+
+export function staticDataFiles(): Record<StaticSet, StaticSetFile> & {
+  championVersion: string;
+} {
+  return {
+    champions: setFileState("champions"),
+    items: setFileState("items"),
+    augments: setFileState("augments"),
+    runes: setFileState("runes"),
+    spells: setFileState("spells"),
+    queues: setFileState("queues"),
+    championVersion: championDataVersion,
+  };
+}
+
+// Makes the next load fetch again while the old copy stays as the offline fallback
+function expireDragonCache(name: string): void {
+  const data = readDragonCacheStale<unknown>(name);
+  if (data !== null) {
+    fs.writeFileSync(dragonCacheFile(name), JSON.stringify({ savedAt: 0, data }));
+  }
+}
+
+// Fetches one set again, as if its cache had run out; offline it keeps the old copy
+export async function refreshStaticSet(id: StaticSet): Promise<void> {
+  if (id === "champions") {
+    await loadChampionData();
+    return;
+  }
+  expireDragonCache(SET_FILES[id]);
+  if (id === "items") {
+    itemCache.delete("latest");
+    itemPromises.delete("latest");
+    await loadItemData();
+  } else if (id === "augments") {
+    augmentCaches.delete("latest");
+    augmentPromises.delete("latest");
+    await loadAugmentData();
+  } else if (id === "runes") {
+    runeDataCache = null;
+    await loadRuneData();
+  } else if (id === "spells") {
+    spellCache = null;
+    spellPromise = null;
+    await loadSummonerSpellData();
+  } else {
+    queueNames = null;
+    await loadQueueNames();
+  }
+}
+
+export async function knownStaticIds(): Promise<Record<StaticSet, Record<number, unknown>>> {
+  await waitForChampionData();
+  const settle = <T>(p: Promise<T>, fallback: T) => p.catch(() => fallback);
+  const [items, augments, runes, spells, queues] = await Promise.all([
+    settle(loadItemData(), {}),
+    settle(loadAugmentData(), {}),
+    settle(loadRuneData(), null),
+    settle(loadSummonerSpellData(), {}),
+    loadQueueNames(),
+  ]);
+  return {
+    champions: championCache,
+    items,
+    augments,
+    runes: runes ?? {},
+    spells,
+    queues: { ...QUEUE_LABELS, ...queues },
+  };
 }

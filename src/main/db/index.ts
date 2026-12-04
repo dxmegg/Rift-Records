@@ -328,6 +328,13 @@ export function closeDatabase() {
   if (!db || !db.open) return;
   resetParticipantStatements();
   try {
+    // SQLite's advice before closing: analyzes only tables that need it, time-limited by default
+    db.pragma("optimize");
+  } catch (err) {
+    // Only query plans lose; closing must go on
+    console.error("PRAGMA optimize failed:", err);
+  }
+  try {
     db.close();
   } catch (err) {
     console.error("Failed to close database:", err);

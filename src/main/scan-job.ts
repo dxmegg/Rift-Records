@@ -2,12 +2,19 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import { setImmediate as nextTurn } from "timers/promises";
-import type { MissingDataCheck, ScanResult } from "../shared/api";
+import type { CoverageResult, MissingDataCheck, QueueCoverage, ScanResult } from "../shared/api";
 import type { DeepCheckId, DeepFinding } from "../shared/deep-scan";
 import { isActive } from "../shared/jobs";
 import { type ScanCounts, scopeKey } from "../shared/scan";
 import { getDbPath } from "./db/connection";
-import { deepChecks, planScan, type ScanOptions, scopeGameIds } from "./db/scanner";
+import {
+  coverageQueues,
+  coverageSteps,
+  deepChecks,
+  planScan,
+  type ScanOptions,
+  scopeGameIds,
+} from "./db/scanner";
 import * as dragon from "./dragon";
 import { jobs } from "./jobs";
 import { getLogsDir } from "./logger";
@@ -21,7 +28,9 @@ import type { DeepWorkerInput, DeepWorkerMessage } from "./scan-deep-worker";
 // The last full scan of each scope, counts only (no player ids), so the next one can say what changed
 const REPORT_FILE = "scan-report.json";
 
-type Report = Record<string, { at: number; missing: ScanCounts }>;
+// The "By queue" count sits under its own key, with the per-queue rows next to the totals
+type Report = Record<string, { at: number; missing: ScanCounts; queues?: QueueCoverage["queues"] }>;
+const COVERAGE_KEY = "everything|by-queue";
 
 const hash = (text: string) => crypto.createHash("sha256").update(text).digest("hex").slice(0, 12);
 
@@ -240,6 +249,63 @@ export function runScanJob(options: ScanOptions): Promise<ScanResult> {
               previous,
             },
           });
+        } catch (err) {
+          resolve({
+            ok: false,
+            reason: ctx.signal.aborted ? "stopped" : "failed",
+            message: err instanceof Error ? err.message : String(err),
+          });
+          throw err;
+        }
+      },
+    });
+    if (!started.started) resolve({ ok: false, reason: "busy", message: started.by });
+  });
+}
+
+export function lastCoverage(): QueueCoverage | null {
+  const entry = readReport(path.join(getLogsDir(), REPORT_FILE))[COVERAGE_KEY];
+  return entry?.queues ? { at: entry.at, queues: entry.queues } : null;
+}
+
+// The "By queue" view's count: every stored game, one step per check grouped by queue
+export function runCoverageJob(): Promise<CoverageResult> {
+  if (jobs.state().jobs.some((job) => job.kind === "scan" && isActive(job))) {
+    return Promise.resolve({ ok: false, reason: "busy", message: "A scan is already running" });
+  }
+  return new Promise((resolve) => {
+    const started = jobs.start({
+      kind: "scan",
+      title: "Database scan · by queue",
+      phases: [],
+      writes: false,
+      logFile: "database-manager",
+      run: async (ctx) => {
+        try {
+          const startedAt = performance.now();
+          const steps = coverageSteps();
+          ctx.setPhases(steps.map((step) => ({ id: step.id, label: step.label })));
+          const results = [];
+          for (const [index, step] of steps.entries()) {
+            await ctx.checkpoint();
+            ctx.phase(index, step.label);
+            results.push({ id: step.id, rows: step.run() });
+            ctx.progress({ done: index + 1, total: steps.length });
+            await nextTurn();
+          }
+          const queues = coverageQueues(results);
+          const tookMs = Math.round(performance.now() - startedAt);
+          ctx.log("info", `Counted ${queues.length} queues in ${tookMs} ms`);
+          const missing = Object.fromEntries(
+            results.map(({ id, rows }) => [id, rows.reduce((sum, row) => sum + row.missing, 0)]),
+          );
+          const coverage = { at: Date.now(), queues };
+          const file = path.join(getLogsDir(), REPORT_FILE);
+          const report = readReport(file);
+          report[COVERAGE_KEY] = { at: coverage.at, missing, queues };
+          fs.mkdirSync(path.dirname(file), { recursive: true });
+          fs.writeFileSync(file, JSON.stringify(report, null, 2));
+          resolve({ ok: true, coverage: { ...coverage, tookMs } });
         } catch (err) {
           resolve({
             ok: false,

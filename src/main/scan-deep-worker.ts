@@ -18,7 +18,11 @@ export type DeepWorkerInput =
   | { task: "games"; dbPath: string; gameIds: number[] }
   | { task: "file"; dbPath: string; full: boolean }
   // Rows per table and every game id, for a backup's check and its comparison
-  | { task: "counts"; dbPath: string };
+  | { task: "counts"; dbPath: string }
+  // The Maintenance panel's measure: rows and bytes of every table and index
+  | { task: "size"; dbPath: string }
+  // The static data panel: each champion, item, spell, rune, augment and queue id stored games use
+  | { task: "used-ids"; dbPath: string };
 
 export type DeepWorkerMessage =
   | { type: "progress"; done: number; total: number }
@@ -32,6 +36,14 @@ export type DeepWorkerMessage =
       // null when the file has no accounts table
       accounts: number | null;
     }
+  | {
+      type: "size";
+      // bytes null when dbstat cannot be read
+      objects: Array<{ name: string; table: string; rows: number | null; bytes: number | null }>;
+      rawBytes: number;
+      freeBytes: number;
+    }
+  | { type: "used-ids"; used: Record<string, Array<{ id: number; games: number }>> }
   | { type: "done"; peakHeapBytes: number; stopped: boolean };
 
 const BATCH = 200;
@@ -162,7 +174,7 @@ function checkFile(conn: Database.Database, full: boolean): void {
   send({ type: "file", problems });
 }
 
-function countRows(conn: Database.Database): void {
+function tableRows(conn: Database.Database): Record<string, number> {
   const names = (
     conn
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
@@ -172,6 +184,12 @@ function countRows(conn: Database.Database): void {
   for (const name of names) {
     tables[name] = (conn.prepare(`SELECT COUNT(*) AS n FROM "${name}"`).get() as { n: number }).n;
   }
+  return tables;
+}
+
+function countRows(conn: Database.Database): void {
+  const tables = tableRows(conn);
+  const names = Object.keys(tables);
   const gameIds = names.includes("games")
     ? (conn.prepare("SELECT game_id FROM games").pluck().all() as number[])
     : [];
@@ -184,11 +202,82 @@ function countRows(conn: Database.Database): void {
   });
 }
 
+function measureSize(conn: Database.Database): void {
+  const rows = tableRows(conn);
+  const pragma = (name: string) => conn.pragma(name, { simple: true }) as number;
+  let bytes: Map<string, number> | null = null;
+  try {
+    bytes = new Map(
+      (
+        conn.prepare("SELECT name, SUM(pgsize) AS bytes FROM dbstat GROUP BY name").all() as {
+          name: string;
+          bytes: number;
+        }[]
+      ).map((row) => [row.name, row.bytes]),
+    );
+  } catch (err) {
+    // A build without dbstat: the panel shows rows only and says why
+    console.warn("[maintenance] dbstat not available:", err);
+  }
+  const objects = (
+    conn
+      .prepare(
+        "SELECT name, tbl_name AS tbl FROM sqlite_master WHERE type IN ('table', 'index') AND name NOT LIKE 'sqlite_stat%'",
+      )
+      .all() as { name: string; tbl: string }[]
+  ).map(({ name, tbl }) => ({
+    name,
+    table: tbl,
+    rows: rows[name] ?? null,
+    bytes: bytes ? (bytes.get(name) ?? 0) : null,
+  }));
+  const rawBytes = rows.games
+    ? (
+        conn.prepare("SELECT COALESCE(SUM(length(raw_gz)), 0) AS n FROM games").get() as {
+          n: number;
+        }
+      ).n
+    : 0;
+  send({
+    type: "size",
+    objects,
+    rawBytes,
+    freeBytes: pragma("freelist_count") * pragma("page_size"),
+  });
+}
+
+function usedIds(conn: Database.Database): void {
+  const participant = (kind: string, column: string) =>
+    `SELECT '${kind}' AS kind, ${column} AS id, game_id FROM match_participants`;
+  const parts = [
+    participant("champions", "champion_id"),
+    ...[0, 1, 2, 3, 4, 5, 6].map((n) => participant("items", `item${n}`)),
+    participant("spells", "spell1"),
+    participant("spells", "spell2"),
+    ...[0, 1, 2, 3, 4, 5].map((n) => participant("runes", `rune${n}`)),
+    "SELECT 'augments', augment_id, game_id FROM match_participant_augments",
+    "SELECT 'queues', queue_id, game_id FROM games",
+  ];
+  const rows = conn
+    .prepare(
+      `SELECT kind, id, COUNT(DISTINCT game_id) AS games
+         FROM (${parts.join(" UNION ALL ")})
+        WHERE id IS NOT NULL AND id > 0
+        GROUP BY kind, id`,
+    )
+    .all() as Array<{ kind: string; id: number; games: number }>;
+  const used: Record<string, Array<{ id: number; games: number }>> = {};
+  for (const row of rows) (used[row.kind] ??= []).push({ id: row.id, games: row.games });
+  send({ type: "used-ids", used });
+}
+
 async function main(): Promise<void> {
   const conn = new Database(input.dbPath, { readonly: true, fileMustExist: true });
   try {
     if (input.task === "games") await readGames(conn, input.gameIds);
     else if (input.task === "counts") countRows(conn);
+    else if (input.task === "size") measureSize(conn);
+    else if (input.task === "used-ids") usedIds(conn);
     else checkFile(conn, input.full);
   } finally {
     conn.close();

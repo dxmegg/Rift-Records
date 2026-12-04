@@ -24,8 +24,13 @@ const UNKNOWN = "unknown";
 const name = (account: SavedAccountData) =>
   account.gameName ? `${account.gameName}#${account.tagLine ?? ""}` : "Unnamed account";
 
-const rank = (entry: RankEntry | null) =>
-  entry ? `${entry.tier} ${entry.division} · ${entry.leaguePoints} LP` : UNKNOWN;
+// No rank after a Riot refresh is unranked; before any refresh it is unknown
+const rank = (entry: RankEntry | null, account: SavedAccountData) =>
+  entry
+    ? `${entry.tier} ${entry.division} · ${entry.leaguePoints} LP`
+    : account.riotDataAt === null
+      ? UNKNOWN
+      : "Unranked";
 
 const since = (at: number | null) => (at === null ? "never" : formatTimeAgo(at));
 
@@ -190,7 +195,7 @@ export default function Accounts() {
           state={{ tab: "accounts" }}
           className="text-[12.5px] text-accent hover:underline"
         >
-          Merge or delete accounts in Settings ›
+          Hide or delete accounts in Settings ›
         </Link>
         {result && !result.ok && result.reason !== "cancelled" && (
           <span className="text-[12.5px] text-brand-loss">
@@ -248,8 +253,12 @@ export default function Accounts() {
                       </td>
                       <td className="px-2 py-1.5 uppercase">{account.platform ?? UNKNOWN}</td>
                       <td className="px-2 py-1.5">{account.summonerLevel ?? UNKNOWN}</td>
-                      <td className="whitespace-nowrap px-2 py-1.5">{rank(account.rankedSolo)}</td>
-                      <td className="whitespace-nowrap px-2 py-1.5">{rank(account.rankedFlex)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5">
+                        {rank(account.rankedSolo, account)}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-1.5">
+                        {rank(account.rankedFlex, account)}
+                      </td>
                       <td className="px-2 py-1.5">
                         {score === null ? UNKNOWN : formatNumber(score)}
                       </td>

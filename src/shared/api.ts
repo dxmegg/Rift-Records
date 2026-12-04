@@ -19,6 +19,9 @@ import type { RepairAction } from "./repair-plan";
 import type { RepairToolId } from "./repairs";
 import type { CountRow } from "./backup-compare";
 import type { SavedAccountData } from "./account-data";
+import type { StaticSet } from "./static-data";
+import type { QueueCounts } from "./coverage";
+import type { BrowseQuery, TableSchema } from "./table-browser";
 
 export interface GameRecord {
   game_id: number;
@@ -72,25 +75,6 @@ export interface LocalProfile {
   name: string | null;
   profileIcon: number | null;
   platform: string | null;
-}
-
-export interface RestoreOlderGamesResult {
-  restored: number;
-  remaining: number;
-}
-
-export interface MergeDuplicateAccountDetail {
-  gameName: string;
-  tagLine: string;
-  stalePuuid: string;
-  canonicalPuuid: string;
-  movedGames: number;
-  movedTrackedRows: number;
-}
-
-export interface MergeDuplicateAccountsResult {
-  merged: number;
-  details: MergeDuplicateAccountDetail[];
 }
 
 export interface GameAugment {
@@ -2021,22 +2005,6 @@ export interface BackfillResult {
   cancelled: boolean;
 }
 
-export interface BackfillTeamsLocalResult {
-  total: number;
-  processed: number;
-  inserted: number;
-  skipped: number;
-  errors: number;
-}
-
-export interface BackfillTimelineLocalResult {
-  total: number;
-  processed: number;
-  updated: number;
-  skipped: number;
-  errors: number;
-}
-
 export interface RiotSyncResult {
   added: number;
   scanned: number;
@@ -2148,6 +2116,8 @@ export interface ProfileData {
   topMasteryChampions: ProfileMasteryChampion[] | null;
   // Every champion the Riot API has mastery for; null when it did not say
   allMasteryChampions?: ProfileMasteryChampion[] | null;
+  // false when the league list could not be read, so no rank above means unknown, not unranked
+  leagueRead?: boolean;
   rankedSolo: ProfileRankedEntry | null;
   rankedFlex: ProfileRankedEntry | null;
 }
@@ -2262,6 +2232,34 @@ export interface MissingDataScan {
   previous?: { at: number; missing: Record<string, number> };
 }
 
+// The Maintenance panel's last measure (bytes null when dbstat could not be read) and the
+// compacting the next start does
+export type MaintenanceSize = {
+  at: number;
+  fileBytes: number;
+  walBytes: number;
+  freeBytes: number;
+  rawBytes: number;
+  objects: Array<{ name: string; table: string; rows: number | null; bytes: number | null }>;
+};
+
+export type CompactState = {
+  pending: boolean;
+  reclaimBytes: number;
+  needBytes: number;
+  diskFreeBytes: number;
+};
+
+// The Scanner's "By queue" count over every stored game (rows as coverageRows takes them)
+export type QueueCoverage = {
+  at: number;
+  queues: QueueCounts[];
+};
+
+export type CoverageResult =
+  | { ok: true; coverage: QueueCoverage & { tookMs: number } }
+  | { ok: false; reason: "stopped" | "busy" | "failed"; message: string };
+
 export type ScanResult =
   | { ok: true; scan: MissingDataScan }
   | { ok: false; reason: "stopped" | "busy" | "failed"; message: string };
@@ -2292,6 +2290,17 @@ export type BackupCompare = {
 export type GameDeleteResult =
   | { ok: true; tables: Record<string, number> }
   | { ok: false; reason: "cancelled" | "busy" | "failed"; message: string };
+
+export type StaticDataState = {
+  championVersion: string;
+  sets: Array<{
+    id: StaticSet;
+    // savedAt 0: a refresh failed and the old copy is used; null: never downloaded
+    savedAt: number | null;
+    entries: number | null;
+    unknown: Array<{ id: number; games: number }>;
+  }>;
+};
 
 export type AccountRefreshResult =
   | { ok: true; refreshed: number; total: number }
@@ -2445,8 +2454,6 @@ export interface ElectronAPI {
   getMatchDetail: (gameId: number) => Promise<MatchDetail>;
   getTimeline: (gameId: number) => Promise<TimelineData | null>;
   reparseTimelines: (limit: number) => Promise<number>;
-  backfillTeamsLocal: (options?: { limit?: number }) => Promise<BackfillTeamsLocalResult>;
-  backfillTimelineLocal: (options?: { limit?: number }) => Promise<BackfillTimelineLocalResult>;
   timelineBackfillStart: (options: {
     limit: number;
   }) => Promise<{ started: true } | { started: false; reason: "already-running" }>;
@@ -2670,7 +2677,6 @@ export interface ElectronAPI {
       games: number;
     }>
   >;
-  mergeDuplicateAccounts: () => Promise<MergeDuplicateAccountsResult>;
   deleteSummoner: (
     puuid: string,
   ) => Promise<{ deletedGames: number; deletedTrackedRows: number } | { cancelled: true }>;
@@ -2786,6 +2792,24 @@ export interface ElectronAPI {
     queue?: number;
     only?: string;
   }) => Promise<ScanResult>;
+  // The Scanner's "By queue" view: count again as a scan job, or the last saved count
+  countCoverage: () => Promise<CoverageResult>;
+  // Maintenance: measure as a job (no writes), the last measure, and compacting at the next start
+  measureDatabase: () => Promise<{ ok: true } | { ok: false; message: string }>;
+  getLastMeasure: () => Promise<MaintenanceSize | null>;
+  // Table browser, read-only: the tables (rows from the last measure, null when not measured),
+  // one table's rows counted, and one page with player ids masked unless showIds
+  getTableSchema: () => Promise<{ schema: TableSchema; rows: Record<string, number | null> }>;
+  countTableRows: (table: string) => Promise<number>;
+  browseTable: (
+    query: BrowseQuery,
+    showIds: boolean,
+  ) => Promise<{ ok: true; columns: string[]; rows: string[][] } | { ok: false; message: string }>;
+  getCompactState: () => Promise<CompactState>;
+  setCompactPending: (
+    on: boolean,
+  ) => Promise<{ ok: true; state: CompactState } | { ok: false; message: string }>;
+  getLastCoverage: () => Promise<QueueCoverage | null>;
   // The repair plan for checks of the last scan, worked out in the main process
   repairPlan: (
     checks: string[],
@@ -2810,16 +2834,13 @@ export interface ElectronAPI {
     error?: string;
   }>;
   onImportProgress: (callback: (progress: ImportProgress) => void) => () => void;
-  repairPuuids: () => Promise<
-    | { repairedGames: number; discoveredAccounts: number; rebuiltGames: number }
-    | { cancelled: true }
-  >;
-  recalculateScores: () => Promise<{ games: number; ms: number } | { error: string }>;
-  restoreOlderGames: () => Promise<RestoreOlderGamesResult | { error: string }>;
   listBackups: () => Promise<BackupInfo[]>;
   // Read-only jobs: a packed backup is unpacked into the temp folder and removed after
   // Every saved account with its stored account data
   getAccountData: () => Promise<SavedAccountData[]>;
+  getStaticDataState: () => Promise<StaticDataState>;
+  // Downloads every static data set again as a job; nothing goes into the database
+  refreshStaticData: () => Promise<{ ok: true } | { ok: false; message: string }>;
   // Asks about a backup, then refreshes the accounts (null: all) as a job
   refreshAccountData: (puuids: string[] | null) => Promise<AccountRefreshResult>;
   verifyBackup: (file: string) => Promise<BackupCheckResult<BackupVerify>>;

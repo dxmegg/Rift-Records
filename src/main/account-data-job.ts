@@ -38,8 +38,8 @@ async function fromRiot(account: db.SavedAccountData): Promise<AccountFromRiot |
   return {
     summonerLevel: profile.summonerLevel,
     profileIconId: profile.profileIconId,
-    rankedSolo: rank(profile.rankedSolo),
-    rankedFlex: rank(profile.rankedFlex),
+    rankedSolo: profile.leagueRead ? rank(profile.rankedSolo) : undefined,
+    rankedFlex: profile.leagueRead ? rank(profile.rankedFlex) : undefined,
     mastery: profile.allMasteryChampions ?? null,
   };
 }

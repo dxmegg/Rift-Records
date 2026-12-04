@@ -1,0 +1,146 @@
+import { useEffect, useState } from "react";
+import type { QueueCoverage } from "../../../shared/api";
+import { COVERAGE_CHECKS, type CoverageCell, coverageRows } from "../../../shared/coverage";
+import { EmptyState } from "../../components/EmptyState";
+import { Panel } from "../../components/Panel";
+import { queueLabel } from "../../components/QueueSelect";
+import { Button } from "../../components/settings/parts";
+import { formatNumber, formatTimeAgo } from "../../lib/format";
+
+// The Scanner's "By queue" view: for every queue with stored games, how many of the games each
+// check applies to have that data. Counted over every stored game as a scan job; the last count is
+// saved with the scan report.
+
+const LABELS: Record<(typeof COVERAGE_CHECKS)[number], string> = {
+  timeline: "Timeline",
+  teams: "Teams",
+  bans: "Bans",
+  challenges: "Challenges",
+  pings: "Pings",
+  augments: "Augments",
+  raw: "Raw game",
+};
+
+const tone = (cell: NonNullable<CoverageCell>) =>
+  cell.have === cell.of ? "text-lol-win" : cell.percent >= 50 ? "text-lol-gold" : "text-lol-loss";
+
+export function ByQueue({
+  busy,
+  onOpen,
+}: {
+  busy: boolean;
+  // A cell opens the usual list of that check, scanned for that queue over every stored game
+  onOpen: (check: string, queueId: number) => void;
+}) {
+  const [coverage, setCoverage] = useState<QueueCoverage | null | undefined>(undefined);
+  const [counting, setCounting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    window.api
+      .getLastCoverage()
+      .then((last) => mounted && setCoverage(last))
+      .catch((err: unknown) => {
+        if (mounted) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const count = async () => {
+    setCounting(true);
+    setError(null);
+    try {
+      const result = await window.api.countCoverage();
+      if (result.ok) setCoverage(result.coverage);
+      else if (result.reason !== "stopped") setError(result.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setCounting(false);
+    }
+  };
+
+  const rows = coverage ? coverageRows(coverage.queues) : [];
+
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button disabled={busy || counting} onClick={() => void count()}>
+          {counting ? "Counting…" : coverage ? "Count again" : "Count by queue"}
+        </Button>
+        {coverage && (
+          <span className="text-[12px] text-lol-text">
+            Counted {formatTimeAgo(coverage.at)} over every stored game
+          </span>
+        )}
+        {error && <span className="text-[12px] text-lol-loss">{error}</span>}
+      </div>
+      {coverage === undefined && !error ? null : !coverage ? (
+        <EmptyState
+          variant="roomy"
+          text="Not counted yet: Count by queue reads every stored game, nothing changes."
+        />
+      ) : rows.length === 0 ? (
+        <EmptyState variant="roomy" text="No stored games." />
+      ) : (
+        <Panel className="overflow-x-auto p-0">
+          <table className="w-full min-w-[900px] text-left text-[12.5px]">
+            <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+              <tr>
+                <th className="px-3 py-2 font-semibold">Queue</th>
+                <th className="px-3 py-2 text-right font-semibold">Games</th>
+                {COVERAGE_CHECKS.map((id) => (
+                  <th key={id} className="whitespace-nowrap px-3 py-2 text-right font-semibold">
+                    {LABELS[id]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="tabular-nums">
+              {rows.map((row) => (
+                <tr key={row.queueId} className="border-t border-line/40">
+                  <td className="max-w-[220px] truncate px-3 py-1.5 text-lol-text-bright">
+                    {queueLabel(row.queueId)}
+                  </td>
+                  <td className="px-3 py-1.5 text-right text-lol-text">
+                    {formatNumber(row.games)}
+                  </td>
+                  {COVERAGE_CHECKS.map((id) => {
+                    const cell = row.cells[id];
+                    if (!cell) {
+                      return (
+                        <td
+                          key={id}
+                          className="px-3 py-1.5 text-right text-lol-text/60"
+                          title={`${LABELS[id]}: not expected in this queue`}
+                        >
+                          n/a
+                        </td>
+                      );
+                    }
+                    return (
+                      <td key={id} className="px-1 py-0.5 text-right">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className={`w-full whitespace-nowrap rounded px-2 py-1 text-right hover:bg-surface-hover ${tone(cell)}`}
+                          title={`${LABELS[id]} · ${queueLabel(row.queueId)}: ${formatNumber(cell.have)} of ${formatNumber(cell.of)} games have it, ${formatNumber(cell.of - cell.have)} missing. Click to list them.`}
+                          onClick={() => onOpen(id, row.queueId)}
+                        >
+                          {formatNumber(cell.have)} of {formatNumber(cell.of)} ({cell.percent}%)
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      )}
+    </div>
+  );
+}

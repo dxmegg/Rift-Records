@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { Link } from "react-router-dom";
 import { useActiveAccount } from "../../hooks/useActiveAccount";
 import { invalidateAccountsCache } from "../../hooks/useChampions";
 import { ALL_ACCOUNTS_SENTINEL } from "../../lib/accountsEvent";
@@ -41,7 +42,6 @@ export function useAccountSettings() {
   const [hiddenAccounts, setHiddenAccounts] = useState<Set<string>>(new Set());
   const [activeAccount, setActiveAccount] = useActiveAccount();
   const [summonerStatus, setSummonerStatus] = useState<string | null>(null);
-  const [mergingDuplicates, setMergingDuplicates] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -112,26 +112,6 @@ export function useAccountSettings() {
     [refreshSavedSummoners],
   );
 
-  const handleMergeDuplicateAccounts = useCallback(async () => {
-    setMergingDuplicates(true);
-    setSummonerStatus(null);
-    try {
-      if (typeof window.api.mergeDuplicateAccounts !== "function") {
-        throw new Error("Merge duplicate accounts is not available yet — restart the application.");
-      }
-      const result = await window.api.mergeDuplicateAccounts();
-      await refreshSavedSummoners();
-      setSummonerStatus(
-        result.merged === 0 ? "No duplicates found" : `Merged ${result.merged} accounts`,
-      );
-    } catch (err) {
-      console.error("[settings] merge duplicate accounts failed:", err);
-      setSummonerStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setMergingDuplicates(false);
-    }
-  }, [refreshSavedSummoners]);
-
   const handleRemoveRiotAccount = useCallback(async (id: string) => {
     setRiotAccountStatus(null);
     try {
@@ -165,9 +145,7 @@ export function useAccountSettings() {
     setConfirmDeleteSummoner,
     hiddenAccounts,
     summonerStatus,
-    mergingDuplicates,
     handleDeleteSummoner,
-    handleMergeDuplicateAccounts,
     handleRemoveRiotAccount,
     handleAccountToggle,
   };
@@ -235,9 +213,7 @@ export function AccountsSections({
     setConfirmDeleteSummoner,
     hiddenAccounts,
     summonerStatus,
-    mergingDuplicates,
     handleDeleteSummoner,
-    handleMergeDuplicateAccounts,
     handleAccountToggle,
   } = settings;
 
@@ -246,13 +222,12 @@ export function AccountsSections({
       <Section
         title="Saved accounts"
         action={
-          <Button
-            variant="neutral"
-            onClick={() => void handleMergeDuplicateAccounts()}
-            disabled={mergingDuplicates}
+          <Link
+            to="/wip/database-manager/repair"
+            className="text-[12.5px] text-accent hover:underline"
           >
-            {mergingDuplicates ? "Merging..." : "Merge duplicate accounts"}
-          </Button>
+            Merge duplicates in Repair Center ›
+          </Link>
         }
         className="lg:col-span-2"
       >

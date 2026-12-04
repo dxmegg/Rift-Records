@@ -5,7 +5,8 @@ export function ManagerHeader({ title }: { title: string }) {
   return (
     <div className="space-y-1.5">
       <Link
-        to="/wip/database-manager"
+        to="/settings"
+        state={{ tab: "manager" }}
         className="text-[12px] text-lol-text hover:text-lol-text-bright"
       >
         ← Database Manager

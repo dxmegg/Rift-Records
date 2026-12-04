@@ -7,6 +7,7 @@ import type {
   ScanSeverity,
 } from "../../shared/api";
 import { DEEP_CHECKS, type DeepCheckId, type DeepFinding } from "../../shared/deep-scan";
+import { COVERAGE_CHECKS, type QueueCounts } from "../../shared/coverage";
 import type { ScanCounts } from "../../shared/scan";
 import {
   ARENA_QUEUE_IDS,
@@ -274,6 +275,55 @@ export function planScan(options: ScanOptions): { games: number; steps: Step[] }
     steps.push({ id: "accounts", label: "Accounts", run: () => accountsCheck(options) });
   }
   return { games, steps };
+}
+
+// The Scanner's "By queue" view: each coverage check once over every stored game, grouped by
+// queue, with the same expected and missing conditions as the scan
+export function coverageSteps(): Array<{
+  id: string;
+  label: string;
+  run: () => Array<{ queueId: number; games: number; expected: number; missing: number }>;
+}> {
+  const { scope, params } = scopeWhere({ puuid: null, everything: true });
+  return CHECKS.filter((check) => (COVERAGE_CHECKS as readonly string[]).includes(check.id)).map(
+    (check) => ({
+      id: check.id,
+      label: check.label,
+      run: () =>
+        db
+          .prepare(
+            `SELECT g.queue_id AS queueId, COUNT(*) AS games,
+                    COALESCE(SUM(CASE WHEN ${check.expected} THEN 1 ELSE 0 END), 0) AS expected,
+                    COALESCE(SUM(CASE WHEN (${check.expected}) AND (${check.missing}) THEN 1 ELSE 0 END), 0) AS missing
+             FROM games g WHERE ${scope} GROUP BY g.queue_id`,
+          )
+          .all(...params) as Array<{
+          queueId: number;
+          games: number;
+          expected: number;
+          missing: number;
+        }>,
+    }),
+  );
+}
+
+// The steps' rows as one entry per queue
+export function coverageQueues(
+  results: Array<{ id: string; rows: ReturnType<ReturnType<typeof coverageSteps>[number]["run"]> }>,
+): QueueCounts[] {
+  const byQueue = new Map<number, QueueCounts>();
+  for (const { id, rows } of results) {
+    for (const row of rows) {
+      const queue = byQueue.get(row.queueId) ?? {
+        queueId: row.queueId,
+        games: row.games,
+        checks: [],
+      };
+      queue.checks.push({ id, expected: row.expected, missing: row.missing });
+      byQueue.set(row.queueId, queue);
+    }
+  }
+  return [...byQueue.values()];
 }
 
 // The scope's games, for the deep scan's worker

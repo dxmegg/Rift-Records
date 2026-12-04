@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { Link } from "react-router-dom";
 import { useBackfill } from "../../hooks/useBackfill";
 import { useTimelineBackfill } from "../../hooks/useTimelineBackfill";
 import type { RiotSyncOptions, RiotSyncProgress } from "../../../shared/api";
@@ -25,9 +26,6 @@ export function useSyncSettings() {
     platform: string;
     route: string;
   } | null>(null);
-  const [repairing, setRepairing] = useState(false);
-  const [recalculating, setRecalculating] = useState(false);
-  const [restoring, setRestoring] = useState(false);
   const [timelineLimit, setTimelineLimit] = useState(100);
   const [timelineMessage, setTimelineMessage] = useState<string | null>(null);
 
@@ -105,65 +103,6 @@ export function useSyncSettings() {
     void window.api.riotCancelSync();
   }, []);
 
-  const handleRepair = useCallback(async () => {
-    setRepairing(true);
-    setBackfillStatus("Repairing game data...");
-    try {
-      const result = await window.api.repairPuuids();
-      if ("cancelled" in result) {
-        setBackfillStatus(null);
-      } else if ("error" in result) {
-        setBackfillStatus(`Error: ${result.error}`);
-      } else {
-        setBackfillStatus(
-          `Repaired ${result.repairedGames} game(s), rebuilt ${result.rebuiltGames} game(s)`,
-        );
-      }
-    } catch (err: unknown) {
-      setBackfillStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setRepairing(false);
-    }
-  }, []);
-
-  const handleRecalculateScores = useCallback(async () => {
-    setRecalculating(true);
-    setBackfillStatus("Recalculating scores...");
-    try {
-      const result = await window.api.recalculateScores();
-      setBackfillStatus(
-        "error" in result
-          ? `Error: ${result.error}`
-          : `Recalculated scores for ${result.games.toLocaleString()} game(s) in ${(result.ms / 1000).toFixed(1)} s`,
-      );
-    } catch (err: unknown) {
-      setBackfillStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setRecalculating(false);
-    }
-  }, []);
-
-  const handleRestoreOlderGames = useCallback(async () => {
-    setRestoring(true);
-    setBackfillStatus("Restoring ignored games...");
-    try {
-      const result = await window.api.restoreOlderGames();
-      if ("error" in result) {
-        setBackfillStatus(`Error: ${result.error}`);
-      } else if (result.restored === 0) {
-        setBackfillStatus(`Nothing to restore (${result.remaining} still ignored)`);
-      } else {
-        setBackfillStatus(
-          `Restored ${result.restored} game(s). Run Force Backfill to re-scan them.`,
-        );
-      }
-    } catch (err: unknown) {
-      setBackfillStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setRestoring(false);
-    }
-  }, []);
-
   const handleBackfill = useCallback(async () => {
     setBackfillStatus("Fetching your match list from Riot...");
     try {
@@ -234,34 +173,6 @@ export function useSyncSettings() {
     await stopTimelineBackfill();
   }, [stopTimelineBackfill]);
 
-  const handleTeamsBackfill = useCallback(async () => {
-    setBackfillStatus("Backfilling teams and bans from local payloads...");
-    try {
-      const result = await window.api.backfillTeamsLocal();
-      setBackfillStatus(
-        `Teams/bans backfill: ${result.inserted} inserted, ${result.skipped} skipped, ${result.errors} errors.`,
-      );
-    } catch (err) {
-      setBackfillStatus(
-        `Teams/bans backfill failed: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
-  }, []);
-
-  const handleTimelineFieldsBackfill = useCallback(async () => {
-    setBackfillStatus("Backfilling timeline fields from local payloads...");
-    try {
-      const result = await window.api.backfillTimelineLocal();
-      setBackfillStatus(
-        `Timeline fields backfill: ${result.updated} updated, ${result.skipped} skipped, ${result.errors} errors.`,
-      );
-    } catch (err) {
-      setBackfillStatus(
-        `Timeline fields backfill failed: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
-  }, []);
-
   useEffect(() => {
     if (!timelineMessage) return;
     const timer = window.setTimeout(() => setTimelineMessage(null), 8_000);
@@ -280,24 +191,16 @@ export function useSyncSettings() {
     riotSyncStatus,
     riotSyncProgress,
     resolvedPlatform,
-    repairing,
-    recalculating,
-    restoring,
     timelineLimit,
     setTimelineLimit,
     timelineMessage,
     handleRiotSync,
     handleRiotRefresh,
     handleRiotCancel,
-    handleRepair,
-    handleRecalculateScores,
-    handleRestoreOlderGames,
     handleBackfill,
     handleForceFullBackfill,
     handleTimelineStart,
     handleTimelineStop,
-    handleTeamsBackfill,
-    handleTimelineFieldsBackfill,
   };
 }
 
@@ -321,24 +224,16 @@ export function SyncSections({
     riotSyncStatus,
     riotSyncProgress,
     resolvedPlatform,
-    repairing,
-    recalculating,
-    restoring,
     timelineLimit,
     setTimelineLimit,
     timelineMessage,
     handleRiotSync,
     handleRiotRefresh,
     handleRiotCancel,
-    handleRepair,
-    handleRecalculateScores,
-    handleRestoreOlderGames,
     handleBackfill,
     handleForceFullBackfill,
     handleTimelineStart,
     handleTimelineStop,
-    handleTeamsBackfill,
-    handleTimelineFieldsBackfill,
   } = settings;
 
   return (
@@ -409,65 +304,17 @@ export function SyncSections({
         <p className="mt-2 text-[10px] font-bold uppercase tracking-widest text-lol-gold">
           Fix stored data
         </p>
-        {wip && (
-          <ActionRow name="Repair" description="Reassign games to your accounts and rebuild stats.">
-            <Button variant="subtle" onClick={handleRepair} disabled={repairing} className="w-28">
-              {repairing ? "Working..." : "Repair"}
-            </Button>
-          </ActionRow>
-        )}
-        {!wip && (
-          <ActionRow
-            name="Recalculate scores"
-            description="Rescore every game with the current system."
+        <ActionRow
+          name="Repair tools"
+          description="Repair, recalculate scores, teams and bans, timeline fields and more, each with what it changes and a backup first."
+        >
+          <Link
+            to="/wip/database-manager/repair"
+            className="text-[12.5px] text-accent hover:underline"
           >
-            <Button
-              variant="subtle"
-              onClick={handleRecalculateScores}
-              disabled={recalculating || anyRunning}
-              className="w-28"
-            >
-              {recalculating ? "Working..." : "Run"}
-            </Button>
-          </ActionRow>
-        )}
-        {wip && (
-          <>
-            <ActionRow
-              name="Restore older games"
-              description="Look again at games skipped earlier."
-            >
-              <Button
-                variant="subtle"
-                onClick={handleRestoreOlderGames}
-                disabled={restoring}
-                className="w-28"
-              >
-                {restoring ? "Working..." : "Restore"}
-              </Button>
-            </ActionRow>
-            <ActionRow name="Teams and bans" description="Rebuild them from the stored match data.">
-              <Button
-                variant="subtle"
-                onClick={handleTeamsBackfill}
-                disabled={anyRunning}
-                className="w-28"
-              >
-                Rebuild
-              </Button>
-            </ActionRow>
-            <ActionRow name="Timeline fields" description="Rebuild them from the stored timelines.">
-              <Button
-                variant="subtle"
-                onClick={handleTimelineFieldsBackfill}
-                disabled={anyRunning}
-                className="w-28"
-              >
-                Rebuild
-              </Button>
-            </ActionRow>
-          </>
-        )}
+            Open in Repair Center ›
+          </Link>
+        </ActionRow>
         {backfillStatus && <p className="text-[12.5px] text-lol-text">{backfillStatus}</p>}
         {riotSyncing && (
           <div className="mt-2 space-y-1">

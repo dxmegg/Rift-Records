@@ -67,11 +67,31 @@ const rows = [
   { game_id: 2, puuid: "p-b", game_name: null },
   { game_id: 3, puuid: "p-a", game_name: "Alice" },
 ];
-assert.deepEqual(maskPlayerIds(rows), [
+assert.deepEqual(maskPlayerIds(rows, "match_participants"), [
   { game_id: 1, puuid: "Player 1", game_name: "Player 2" },
   { game_id: 2, puuid: "Player 3", game_name: null },
   { game_id: 3, puuid: "Player 1", game_name: "Player 2" },
 ]);
+
+// Settings: ids in keys and in the values that hold accounts
+const id = "0a1b2c3d-1111-2222-3333-444455556666";
+assert.deepEqual(
+  maskPlayerIds(
+    [
+      { key: `backfill_complete_${id}`, value: "1" },
+      { key: "active_account", value: id },
+      { key: "riot_accounts", value: '[{"gameName":"Someone"}]' },
+      { key: "theme", value: "dark" },
+    ],
+    "settings",
+  ),
+  [
+    { key: "backfill_complete_Player 1", value: "1" },
+    { key: "active_account", value: "hidden" },
+    { key: "riot_accounts", value: "hidden" },
+    { key: "theme", value: "dark" },
+  ],
+);
 
 // BLOBs as their size, never their content
 assert.equal(cellText(new Uint8Array(12)), "12 bytes");

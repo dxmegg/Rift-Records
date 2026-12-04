@@ -18,6 +18,8 @@ export type BrowseQuery = {
 };
 
 export const MAX_PAGE_SIZE = 200;
+// Above this many rows "contains" is refused: LIKE '%…%' cannot use an index and reads every row
+export const CONTAINS_MAX_ROWS = 100_000;
 const DEFAULT_PAGE_SIZE = 50;
 
 const quote = (name: string) => `"${name}"`;
@@ -68,18 +70,34 @@ export function browseSql(
 // Columns that name a player (checked against the real database, 2026-12-04)
 export const PLAYER_ID_COLUMNS = ["puuid", "game_name", "tag_line", "summoner_id", "account_id"];
 
+// Settings that hold account ids in their value (checked against the real database, 2026-12-04);
+// other keys can hold an account's id in the key itself (backfill_complete_<id>)
+const SETTINGS_WITH_IDS = ["active_account", "hidden_accounts", "riot_accounts", "riot_puuid"];
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+
 // "Player N" in place of each id, the same value the same number on the page
 export function maskPlayerIds(
   rows: Array<Record<string, unknown>>,
+  table: string,
 ): Array<Record<string, unknown>> {
   const numbers = new Map<unknown, number>();
+  const player = (value: unknown) => {
+    if (!numbers.has(value)) numbers.set(value, numbers.size + 1);
+    return `Player ${numbers.get(value)}`;
+  };
   return rows.map((row) => {
     const masked = { ...row };
     for (const column of PLAYER_ID_COLUMNS) {
-      const value = row[column];
-      if (value == null) continue;
-      if (!numbers.has(value)) numbers.set(value, numbers.size + 1);
-      masked[column] = `Player ${numbers.get(value)}`;
+      if (row[column] != null) masked[column] = player(row[column]);
+    }
+    if (table === "settings") {
+      if (typeof row.key === "string") {
+        masked.key = row.key.replace(UUID, (id) => player(id.toLowerCase()));
+        if (SETTINGS_WITH_IDS.includes(row.key) && row.value != null) masked.value = "hidden";
+      }
+      if (typeof masked.value === "string") {
+        masked.value = masked.value.replace(UUID, (id) => player(id.toLowerCase()));
+      }
     }
     return masked;
   });

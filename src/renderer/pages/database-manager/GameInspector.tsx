@@ -14,6 +14,7 @@ import { DOWNLOADER_PATH, downloaderLink } from "../../lib/downloaderLink";
 import { ManagerHeader } from "./Header";
 import { VerifyPanel } from "./DownloadVerify";
 import { inspectorPath } from "./Scanner";
+import { tableBrowserPath } from "./TableBrowser";
 
 // Database Manager: everything stored about one game and how it fares in each scanner check.
 // Writes only through its buttons: Rebuild and Delete ask about a backup first.
@@ -314,9 +315,19 @@ export default function GameInspector() {
                   key={table.name}
                   className={`flex justify-between gap-3 text-[12.5px] ${table.rows === 0 ? "text-lol-text/50" : "text-lol-text-bright"}`}
                 >
-                  <span className="min-w-0 truncate font-mono text-[11.5px]" title={table.name}>
-                    {table.name}
-                  </span>
+                  {table.rows > 0 && gameId !== null ? (
+                    <Link
+                      to={tableBrowserPath(table.name, gameId)}
+                      className="min-w-0 truncate font-mono text-[11.5px] hover:text-accent hover:underline"
+                      title={`Open ${table.name} in the table browser, this game only`}
+                    >
+                      {table.name}
+                    </Link>
+                  ) : (
+                    <span className="min-w-0 truncate font-mono text-[11.5px]" title={table.name}>
+                      {table.name}
+                    </span>
+                  )}
                   <span className="tabular-nums">{formatNumber(table.rows)}</span>
                 </div>
               ))}
