@@ -7,6 +7,7 @@ import { queueLabel } from "../../components/QueueSelect";
 import { TransferProgress } from "../../components/TransferProgress";
 import { Button, INPUT_CLASS } from "../../components/settings/parts";
 import { formatDuration, formatNumber } from "../../lib/format";
+import { DOWNLOADER_PATH, downloaderLink } from "../../lib/downloaderLink";
 import { ManagerHeader } from "./Header";
 import { inspectorPath } from "./Scanner";
 
@@ -106,12 +107,22 @@ export default function GameInspector() {
             <Panel className="space-y-2">
               <div className="flex items-baseline justify-between gap-2">
                 <h2 className="font-display text-[16px] font-bold text-lol-text-bright">Game</h2>
-                <Link
-                  to={`/match/${game.gameId}`}
-                  className="text-[12px] text-lol-text hover:text-lol-text-bright"
-                >
-                  Open match →
-                </Link>
+                <span className="flex items-center gap-3">
+                  <Button
+                    variant="subtle"
+                    className="h-7"
+                    title="Opens the downloader with this game (SGP single, refresh); you start it there"
+                    onClick={() => void navigate(DOWNLOADER_PATH, downloaderLink([game.gameId]))}
+                  >
+                    Download again
+                  </Button>
+                  <Link
+                    to={`/match/${game.gameId}`}
+                    className="text-[12px] text-lol-text hover:text-lol-text-bright"
+                  >
+                    Open match →
+                  </Link>
+                </span>
               </div>
               <Fact label="ID" value={String(game.gameId)} />
               <Fact label="Queue" value={`${queueLabel(game.queueId)} (${game.queueId})`} />

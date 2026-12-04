@@ -4,6 +4,7 @@ import {
   MODE_LABELS,
   SOURCE_LABELS,
   SOURCE_MODES,
+  MAX_TARGET_IDS,
   NO_TARGETS,
   downloadSpeed,
   failedGameIds,
@@ -23,6 +24,8 @@ import {
   type RowResult,
   type TargetsInput,
 } from "../../../shared/data-download";
+import { useLocation, useNavigate } from "react-router-dom";
+import { readDownloaderLink } from "../../lib/downloaderLink";
 import { smartFillSteps } from "../../../shared/source-capabilities";
 import { EmptyState } from "../../components/EmptyState";
 import { FilterChip } from "../../components/FilterChip";
@@ -256,6 +259,27 @@ export default function Downloader() {
   const [scope, setScope] = useState<AccountScope>("current");
   const [message, setMessage] = useState<string | null>(null);
   const [targets, setTargets] = useState<TargetsInput>(NO_TARGETS);
+  // Games sent from the scanner or the game inspector: fetched again with SGP single
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [linkNote, setLinkNote] = useState<string | null>(null);
+  useEffect(() => {
+    const ids = readDownloaderLink(location.state);
+    if (!ids) return;
+    // Read once: the state is cleared so going back or a refresh does not fill it again
+    void navigate(location.pathname, { replace: true, state: null });
+    const taken = ids.slice(0, MAX_TARGET_IDS);
+    setSource("sgp-single");
+    setMode("refresh");
+    setScope("all");
+    setSteps([]);
+    setTargets({ ...NO_TARGETS, ids: taken.join("\n") });
+    setLinkNote(
+      ids.length > MAX_TARGET_IDS
+        ? `First ${MAX_TARGET_IDS} of ${ids.length} games sent here: start again with the rest after this run.`
+        : `${ids.length} ${ids.length === 1 ? "game" : "games"} sent here to download again.`,
+    );
+  }, [location.state, location.pathname, navigate]);
   // Picked before Start, so Check and plan can use them too
   const [picked, setPicked] = useState<string[] | null>(null);
   const [steps, setSteps] = useState<DownloadStep[]>([]);
@@ -546,6 +570,7 @@ export default function Downloader() {
           disabled={active}
           onChange={setSteps}
         />
+        {linkNote && <p className="text-[12px] text-lol-gold">{linkNote}</p>}
         <DownloadTargets
           value={targets}
           onChange={setTargets}

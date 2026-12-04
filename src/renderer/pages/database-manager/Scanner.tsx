@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type {
   AccountListItem,
   MissingDataCheck,
@@ -34,7 +34,9 @@ import { useJobs } from "../../hooks/useJobs";
 import { ALL_ACCOUNTS_SENTINEL } from "../../lib/accountsEvent";
 import { formatNumber, formatTimeAgo } from "../../lib/format";
 import { useScopedQueue } from "../../lib/historyScope";
+import { DOWNLOADER_PATH, downloaderLink } from "../../lib/downloaderLink";
 import { getLastScan, type ScanAccounts, setLastScan } from "../../lib/lastScan";
+import { REPAIR_FOR } from "../../../shared/repair-plan";
 import { ManagerHeader } from "./Header";
 
 // Database Manager: which stored games lack data the app shows, or hold data that disagrees with
@@ -86,6 +88,27 @@ function CheckRow({
 }) {
   const [open, setOpen] = useState(initiallyOpen);
   const [copied, setCopied] = useState<string | null>(null);
+  const navigate = useNavigate();
+  // Checks a download can fix; a local rebuild falls back to one for games without stored data
+  const downloadable = ["download", "rebuild-local"].includes(REPAIR_FOR[check.id] ?? "none");
+  const [fixNote, setFixNote] = useState<string | null>(null);
+  const fixWithDownloader = async () => {
+    setFixNote(null);
+    try {
+      // Every game of the check, not only the newest shown, worked out in the main process
+      const result = await window.api.repairPlan([check.id]);
+      if (!result.ok) return setFixNote(result.message);
+      const games = result.plan.find((action) => action.id === "download")?.games ?? [];
+      if (games.length === 0) {
+        return setFixNote("Nothing to download: these games can be rebuilt from stored data.");
+      }
+      void navigate(DOWNLOADER_PATH, downloaderLink(games));
+    } catch (err: unknown) {
+      setFixNote(
+        `Could not plan the download: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  };
   const empty = check.missing === 0;
   const unit = check.unit;
   const copy = async () => {
@@ -143,9 +166,20 @@ function CheckRow({
             <div className="space-y-2 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
               <p className="text-[12px] text-lol-text">
                 <span className="font-semibold text-lol-text-bright">How to fix: </span>
-                {check.fix ? `${check.fix}.` : "Nothing can bring it back."} Fixing from here comes
-                in a later stage.
+                {check.fix ? `${check.fix}.` : "Nothing can bring it back."}
               </p>
+              {downloadable && (
+                <div className="flex flex-wrap items-center gap-2 text-[12px] text-lol-text">
+                  <Button
+                    variant="subtle"
+                    title="Opens the downloader with these games (SGP single, refresh); you start it there"
+                    onClick={() => void fixWithDownloader()}
+                  >
+                    Fix with downloader
+                  </Button>
+                  {fixNote && <span>{fixNote}</span>}
+                </div>
+              )}
               {check.games.length > 0 && (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-lol-text">
