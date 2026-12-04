@@ -73,9 +73,6 @@ export default function Profile() {
     return livePuuid ?? accounts[0]?.puuid ?? null;
   }, [activeAccountRaw, livePuuid, accounts]);
   const isAllAccounts = activeAccountRaw === ALL_ACCOUNTS_SENTINEL;
-  const [syncing, setSyncing] = useState(false);
-  const [scannedCount, setScannedCount] = useState(0);
-  const [totalCount, setTotalCount] = useState(0);
   const loadRequestIdRef = useRef(0);
   const selectedPuuidRef = useRef(selectedPuuid);
   const profileRef = useRef(profile);
@@ -229,46 +226,13 @@ export default function Profile() {
     [livePuuid, log],
   );
 
-  const handleRefresh = useCallback(async () => {
-    if (!selectedPuuid) return;
-    setSyncing(true);
-    setSyncError(null);
-    try {
-      const result = await window.api.syncAccountHistory(selectedPuuid);
-      if (!result.ok) {
-        setSyncError(result.error ?? "Sync failed");
-      } else {
-        await loadLocalProfile(selectedPuuid, { silent: true });
-      }
-    } finally {
-      setSyncing(false);
-    }
-  }, [selectedPuuid, loadLocalProfile]);
-
   useEffect(() => {
     setSyncError(null);
-    setScannedCount(0);
-    setTotalCount(0);
     if (!selectedPuuid) return;
     const sameAccount = profileRef.current?.puuid === selectedPuuid;
     if (!sameAccount) setProfile(null);
     void loadLocalProfile(selectedPuuid, { silent: sameAccount });
   }, [selectedPuuid, loadLocalProfile, livePuuid]);
-
-  useEffect(() => {
-    if (syncing) {
-      return window.api.onBackfillProgress((progress) => {
-        setScannedCount(progress.current);
-        setTotalCount(progress.total);
-      });
-    }
-
-    const resetTimer = window.setTimeout(() => {
-      setScannedCount(0);
-      setTotalCount(0);
-    }, 500);
-    return () => window.clearTimeout(resetTimer);
-  }, [syncing]);
 
   const selectedAccount = accounts.find((account) => account.puuid === selectedPuuid);
   const header = (
@@ -285,10 +249,6 @@ export default function Profile() {
       accounts={accounts}
       activePuuid={isAllAccounts ? null : selectedPuuid}
       livePuuid={livePuuid}
-      onRefresh={handleRefresh}
-      refreshing={syncing}
-      scannedCount={scannedCount}
-      totalCount={totalCount}
       syncError={syncError}
       onDismissError={() => setSyncError(null)}
       timePeriod={timePeriod}

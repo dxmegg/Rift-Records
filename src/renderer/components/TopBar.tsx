@@ -56,14 +56,17 @@ export function TopBar() {
   const status = useLcuStatus();
   const { running: backfilling } = useBackfill();
   const [mode] = useActiveMode();
-  const [refreshing, setRefreshing] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
 
-  const handleRefresh = useCallback(async () => {
-    setRefreshing(true);
+  // Check: the client's 20 newest games, downloading the ones not stored yet
+  const handleCheck = useCallback(async () => {
+    setChecking(true);
     try {
-      await window.api.refreshGames();
+      const result = await window.api.refreshGames();
+      setCheckError("error" in result ? result.error : null);
     } finally {
-      setRefreshing(false);
+      setChecking(false);
     }
   }, []);
 
@@ -74,23 +77,13 @@ export function TopBar() {
           <span className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
           {STATUS_LABEL[status]}
         </div>
-        {backfilling ? (
+        {backfilling && (
           <button
             type="button"
             onClick={() => window.api.cancelBackfill()}
             className="rounded-full bg-lol-crimson px-3 py-1 text-[11.5px] font-semibold text-white hover:bg-lol-crimson-bright"
           >
             Cancel
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            className="inline-flex items-center gap-1.5 rounded-full bg-lol-crimson px-3 py-1 text-[11.5px] font-semibold text-white shadow-[0_2px_12px_var(--theme-crimson-glow)] transition-all hover:bg-lol-crimson-bright disabled:opacity-50"
-          >
-            <RefreshIcon className={`h-3 w-3 ${refreshing ? "animate-spin" : ""}`} />
-            {refreshing ? "Syncing..." : "Sync"}
           </button>
         )}
       </div>
@@ -138,6 +131,26 @@ export function TopBar() {
         >
           <SettingsIcon className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
         </NavLink>
+        <button
+          type="button"
+          onClick={handleCheck}
+          disabled={checking || backfilling}
+          title={
+            checkError
+              ? `Check failed: ${checkError}`
+              : checking
+                ? "Checking the League client…"
+                : "Check: download the newest games missing from the League client"
+          }
+          aria-label="Check for new games"
+          className={`titlebar-no-drag group mr-1 flex h-8 w-8 items-center justify-center rounded-full border bg-lol-card/60 transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60 disabled:opacity-50 ${
+            checkError ? "border-lol-loss/60 text-lol-loss" : "border-lol-border/60 text-lol-text"
+          }`}
+        >
+          <RefreshIcon
+            className={`h-4 w-4 transition-transform duration-300 group-hover:rotate-180 ${checking ? "animate-spin" : ""}`}
+          />
+        </button>
         <WindowControls />
       </div>
     </header>

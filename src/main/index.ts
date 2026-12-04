@@ -204,6 +204,20 @@ function createWindow(): BrowserWindow {
     }, 6_000);
   });
 
+  // Electron shows no right-click menu of its own: offer copy and paste where they apply.
+  // Views with their own menu prevent the default, and then this event does not fire.
+  mainWindow.webContents.on("context-menu", (_event, params) => {
+    const { editFlags, isEditable, selectionText } = params;
+    const items: Electron.MenuItemConstructorOptions[] = [];
+    if (isEditable) items.push({ role: "cut", enabled: editFlags.canCut });
+    if (isEditable || selectionText.trim())
+      items.push({ role: "copy", enabled: editFlags.canCopy });
+    if (isEditable) items.push({ role: "paste", enabled: editFlags.canPaste });
+    if (items.length === 0) return;
+    items.push({ type: "separator" }, { role: "selectAll" });
+    Menu.buildFromTemplate(items).popup({ window: mainWindow ?? undefined });
+  });
+
   // A frameless window carries no menu bar, so Electron's default
   // View > Toggle Developer Tools accelerator never reaches it. Bind the usual
   // keys directly instead — in the packaged build too, since a user reporting a

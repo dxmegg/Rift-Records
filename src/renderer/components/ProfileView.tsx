@@ -7,7 +7,6 @@ import { formatTimeAgo } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import type { ProfileData, ProfileRankedEntry } from "../lib/types";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChampionMastery } from "./ChampionMastery";
@@ -45,10 +44,6 @@ export function ProfileHeader({
   accounts,
   activePuuid,
   livePuuid,
-  onRefresh,
-  refreshing,
-  scannedCount,
-  totalCount,
   syncError,
   onDismissError,
   timePeriod,
@@ -67,10 +62,6 @@ export function ProfileHeader({
   // null means the "All accounts" view
   activePuuid: string | null;
   livePuuid: string | null;
-  onRefresh: () => void;
-  refreshing: boolean;
-  scannedCount: number;
-  totalCount: number;
   syncError: string | null;
   onDismissError: () => void;
   // One period drives every section of the page
@@ -111,7 +102,6 @@ export function ProfileHeader({
   const splashKey = splashChampionId != null ? champData[splashChampionId]?.key : undefined;
   const art = { ...DEFAULT_SPLASH, ...splashPref };
   const isLive = mode === "single" && activePuuid !== null && activePuuid === livePuuid;
-  const progress = totalCount > 0 ? Math.min(100, (scannedCount / totalCount) * 100) : 0;
 
   return (
     <div className="flex flex-col gap-3">
@@ -230,25 +220,6 @@ export function ProfileHeader({
               ))}
             </TabsList>
           </Tabs>
-          <Button
-            onClick={onRefresh}
-            disabled={refreshing}
-            className="h-auto rounded-lg bg-lol-crimson px-5 py-2 font-display text-[13px] font-semibold text-white transition-opacity hover:bg-lol-crimson hover:opacity-90 disabled:opacity-50"
-          >
-            {refreshing ? "Refreshing..." : "Refresh"}
-          </Button>
-          {refreshing && (
-            <div className="flex w-56 flex-col items-end gap-1">
-              <Progress
-                value={progress}
-                className="h-1.5 bg-lol-border/60"
-                indicatorClassName="bg-lol-gold duration-300"
-              />
-              <span className="text-[11px] tabular-nums text-lol-text">
-                {scannedCount} out of {totalCount || "?"} games scanned
-              </span>
-            </div>
-          )}
         </div>
       </section>
 
