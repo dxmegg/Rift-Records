@@ -298,7 +298,7 @@ export function stopBackupSchedule(): void {
 // inside the backup directory: the name arrives from the renderer, and joining
 // an arbitrary string onto a path is how a "restore" ends up reading somewhere
 // else entirely.
-function resolveBackup(file: string): string {
+export function resolveBackup(file: string): string {
   if (!FILE_RE.test(file)) throw new Error("Not a backup file name");
   const full = path.join(getBackupDir(), file);
   if (!fs.existsSync(full)) throw new Error("That backup no longer exists");

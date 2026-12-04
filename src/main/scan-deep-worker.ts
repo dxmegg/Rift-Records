@@ -16,12 +16,21 @@ import { parseTimeline } from "./timeline";
 
 export type DeepWorkerInput =
   | { task: "games"; dbPath: string; gameIds: number[] }
-  | { task: "file"; dbPath: string; full: boolean };
+  | { task: "file"; dbPath: string; full: boolean }
+  // Rows per table and every game id, for a backup's check and its comparison
+  | { task: "counts"; dbPath: string };
 
 export type DeepWorkerMessage =
   | { type: "progress"; done: number; total: number }
   | { type: "findings"; findings: DeepFinding[]; read: number }
   | { type: "file"; problems: string[] }
+  | {
+      type: "counts";
+      schema: number;
+      tables: Record<string, number>;
+      gameIds: number[];
+      accounts: number;
+    }
   | { type: "done"; peakHeapBytes: number; stopped: boolean };
 
 const BATCH = 200;
@@ -152,10 +161,33 @@ function checkFile(conn: Database.Database, full: boolean): void {
   send({ type: "file", problems });
 }
 
+function countRows(conn: Database.Database): void {
+  const names = (
+    conn
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+      .all() as { name: string }[]
+  ).map((row) => row.name);
+  const tables: Record<string, number> = {};
+  for (const name of names) {
+    tables[name] = (conn.prepare(`SELECT COUNT(*) AS n FROM "${name}"`).get() as { n: number }).n;
+  }
+  const gameIds = names.includes("games")
+    ? (conn.prepare("SELECT game_id FROM games").pluck().all() as number[])
+    : [];
+  send({
+    type: "counts",
+    schema: conn.pragma("user_version", { simple: true }) as number,
+    tables,
+    gameIds,
+    accounts: tables.summoner ?? 0,
+  });
+}
+
 async function main(): Promise<void> {
   const conn = new Database(input.dbPath, { readonly: true, fileMustExist: true });
   try {
     if (input.task === "games") await readGames(conn, input.gameIds);
+    else if (input.task === "counts") countRows(conn);
     else checkFile(conn, input.full);
   } finally {
     conn.close();

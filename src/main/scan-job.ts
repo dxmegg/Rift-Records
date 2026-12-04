@@ -63,7 +63,7 @@ function fileCheck(id: string, label: string, problems: string[]): MissingDataCh
 
 // One worker run to its end. Stop asks the worker to finish its batch, and ends it after 5 s.
 // Pausing does not reach the worker: it keeps reading until done or stopped.
-function runWorker(
+export function runWorker(
   input: DeepWorkerInput,
   signal: AbortSignal,
   onMessage: (message: DeepWorkerMessage) => void,

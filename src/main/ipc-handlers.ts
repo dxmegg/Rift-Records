@@ -24,6 +24,7 @@ import { databaseFacts, getDiagnostics } from "./diagnostics";
 import { runScanJob } from "./scan-job";
 import { planForGame, planFromLastScan, runRepairPlanJob, runRepairTool } from "./repair-job";
 import { notifyGamesUpdated } from "./lcu/backfill";
+import { compareBackup, verifyBackup } from "./backup-check";
 import { deleteGame, deleteGamePreview, storedGameRaw } from "./db/matches";
 import { anonymizeRaw } from "../shared/anonymize-raw";
 import { REPAIR_TOOLS } from "../shared/repairs";
@@ -1383,6 +1384,17 @@ export function registerIpcHandlers() {
   ipcMain.handle("backup:list", () => {
     return backup.listBackups();
   });
+
+  ipcMain.handle("backup:verify", (_event, file: unknown) =>
+    typeof file === "string"
+      ? verifyBackup(file)
+      : { ok: false, reason: "failed", message: "Not a backup file name" },
+  );
+  ipcMain.handle("backup:compare", (_event, file: unknown) =>
+    typeof file === "string"
+      ? compareBackup(file)
+      : { ok: false, reason: "failed", message: "Not a backup file name" },
+  );
 
   ipcMain.handle("backup:create", async () => {
     try {

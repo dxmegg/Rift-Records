@@ -17,6 +17,7 @@ import type { SmartFillPlan } from "./source-capabilities";
 import type { ConfirmRequest } from "./confirm";
 import type { RepairAction } from "./repair-plan";
 import type { RepairToolId } from "./repairs";
+import type { CountRow } from "./backup-compare";
 
 export interface GameRecord {
   game_id: number;
@@ -2263,6 +2264,27 @@ export type ScanResult =
   | { ok: false; reason: "stopped" | "busy" | "failed"; message: string };
 
 // A repair job's end: what it did and, for a repair plan, the gaps of its games before → after
+export type BackupCheckResult<T> =
+  | { ok: true; result: T }
+  | { ok: false; reason: "busy" | "stopped" | "failed"; message: string };
+
+export type BackupVerify = {
+  file: string;
+  at: number;
+  schema: number;
+  games: number;
+  accounts: number;
+  // quick_check and foreign key problems; empty when the file is sound
+  problems: string[];
+};
+
+export type BackupCompare = {
+  file: string;
+  rows: CountRow[];
+  onlyBackup: number[];
+  onlyCurrent: number[];
+};
+
 export type GameDeleteResult =
   | { ok: true; tables: Record<string, number> }
   | { ok: false; reason: "cancelled" | "busy" | "failed"; message: string };
@@ -2787,6 +2809,9 @@ export interface ElectronAPI {
   recalculateScores: () => Promise<{ games: number; ms: number } | { error: string }>;
   restoreOlderGames: () => Promise<RestoreOlderGamesResult | { error: string }>;
   listBackups: () => Promise<BackupInfo[]>;
+  // Read-only jobs: a packed backup is unpacked into the temp folder and removed after
+  verifyBackup: (file: string) => Promise<BackupCheckResult<BackupVerify>>;
+  compareBackup: (file: string) => Promise<BackupCheckResult<BackupCompare>>;
   createBackup: () => Promise<{ success: boolean; backup?: BackupInfo; error?: string }>;
   restoreBackup: (
     file: string,

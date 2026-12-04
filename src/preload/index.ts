@@ -504,6 +504,8 @@ const api: ElectronAPI = {
     ipcRenderer.invoke("db:restore-older-games"),
 
   listBackups: () => ipcRenderer.invoke("backup:list"),
+  verifyBackup: (file: string) => ipcRenderer.invoke("backup:verify", file),
+  compareBackup: (file: string) => ipcRenderer.invoke("backup:compare", file),
 
   createBackup: () => ipcRenderer.invoke("backup:create"),
 

@@ -8,6 +8,7 @@ import { TransferProgress } from "../../components/TransferProgress";
 import { useJobs } from "../../hooks/useJobs";
 import { formatBytes, formatNumber, formatTimeAgo } from "../../lib/format";
 import { getLastScan } from "../../lib/lastScan";
+import { getLastBackupCheck } from "../../lib/lastBackupCheck";
 import { STATE_LABELS } from "../../components/jobs/JobPanel";
 import { REPAIR_TOOLS } from "../../../shared/repairs";
 
@@ -17,6 +18,7 @@ const PAGE_OF: Record<string, string> = {
   download: "/wip/database-manager/downloader",
   scan: "/wip/database-manager/scanner",
   repair: "/wip/database-manager/repair",
+  backup: "/wip/database-manager/backups",
 };
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -53,6 +55,39 @@ function Card({ title, to, children }: { title: string; to?: string; children: R
 function jobLine(job: JobSnapshot): string {
   const done = job.total === null ? `${job.done}` : `${job.done} / ${job.total}`;
   return `${STATE_LABELS[job.state]} · ${done} · ${formatTimeAgo(job.endedAt ?? job.startedAt)}`;
+}
+
+function BackupsCard({ lastEnded }: { lastEnded: string | null }) {
+  const [backups, setBackups] = useState<BackupInfo[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const checked = getLastBackupCheck();
+  useEffect(() => {
+    let mounted = true;
+    window.api
+      .listBackups()
+      .then((list) => {
+        if (mounted) setBackups(list);
+      })
+      .catch((err: unknown) => {
+        if (mounted) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [lastEnded]);
+  if (error) return <p className="text-[12.5px] text-lol-loss">Could not list them: {error}</p>;
+  if (!backups) return <p className="text-[12.5px] text-lol-text">Loading…</p>;
+  return (
+    <p className="text-[12.5px] text-lol-text-bright">
+      {backups.length === 0
+        ? "No backups yet."
+        : `${backups.length} ${backups.length === 1 ? "backup" : "backups"} · newest ${formatTimeAgo(backups[0].created)}`}
+      {" · "}
+      {checked
+        ? `last verified ${formatTimeAgo(checked.at)}, ${checked.problems.length === 0 ? "OK" : `${checked.problems.length} problems`}`
+        : "not verified yet"}
+    </p>
+  );
 }
 
 function Overview({ lastEnded }: { lastEnded: string | null }) {
@@ -178,6 +213,12 @@ export default function DatabaseManagerHome() {
               ? `Last run: ${lastRepair.title} · ${STATE_LABELS[lastRepair.state]} · ${formatTimeAgo(lastRepair.endedAt ?? lastRepair.startedAt)}`
               : "No repair yet in this session."}
           </p>
+        </Card>
+        <Card title="Backups" to="/wip/database-manager/backups">
+          <p className="text-[12.5px] text-lol-text">
+            Every backup, checked or compared with the current database.
+          </p>
+          <BackupsCard lastEnded={lastEnded} />
         </Card>
         <Card title="Jobs & Logs" to="/wip/database-manager/jobs">
           <p className="text-[12.5px] text-lol-text">Every job of this session and its log.</p>
