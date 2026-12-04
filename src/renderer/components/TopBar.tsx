@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { NavLink, useLocation } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { AccountMenu } from "./AccountMenu";
 import { UpdateButton } from "./UpdateButton";
 import { NotificationCenter } from "./NotificationCenter";
@@ -8,7 +8,7 @@ import { useBackfill } from "../hooks/useBackfill";
 import { useAppBusy } from "../hooks/useAppBusy";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import type { LcuStatus } from "../lib/types";
-import { RefreshIcon, SettingsIcon, SparklesIcon } from "./icons";
+import { ChevronLeftIcon, RefreshIcon, SettingsIcon, SparklesIcon } from "./icons";
 import { WindowControls } from "./WindowControls";
 
 const STATUS_DOT: Record<LcuStatus, string> = {
@@ -53,6 +53,9 @@ const PAGE_TITLES: Record<string, string> = {
 
 export function TopBar() {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  // The router keeps its position in history.state.idx; 0 means this is the window's first page
+  const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
   const segment = pathname.split("/")[1] ?? "";
   // The Database Manager lives under /wip but belongs to Settings
   const inDatabaseManager =
@@ -79,6 +82,16 @@ export function TopBar() {
 
   return (
     <header className="titlebar-drag relative z-30 flex h-12 w-full shrink-0 items-center gap-3 border-b border-lol-border/40 bg-black/25 pl-4 backdrop-blur">
+      <button
+        type="button"
+        onClick={() => navigate(-1)}
+        disabled={!canGoBack}
+        title="Back"
+        aria-label="Back"
+        className="titlebar-no-drag flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-lol-border/60 bg-lol-card/60 text-lol-text transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60 disabled:pointer-events-none disabled:opacity-40"
+      >
+        <ChevronLeftIcon className="h-4 w-4" />
+      </button>
       <div className="titlebar-no-drag flex items-center gap-1.5 rounded-full border border-lol-border/60 bg-lol-card/60 p-1 pr-1.5">
         <div className="flex items-center gap-2 px-2.5 text-[12px] text-lol-text">
           <span className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
