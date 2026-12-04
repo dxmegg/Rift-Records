@@ -98,6 +98,7 @@ export async function writeExportTo(
       db.prepare("SELECT key, value FROM settings").all() as { key: string; value: string }[]
     ).filter((setting) => !LOCAL_SETTINGS.has(setting.key));
     const ignoredGames = db.prepare("SELECT game_id FROM ignored_games").all();
+    const deletedGames = db.prepare("SELECT game_id FROM deleted_games").all();
     const riotSyncState = db
       .prepare("SELECT puuid, platform, last_sync_at, last_match_id, complete FROM riot_sync_state")
       .all();
@@ -113,12 +114,16 @@ export async function writeExportTo(
       timelineFrame: totalFrames,
       timelineEvent: totalEvents,
     };
-    // v7 added trackedAccount, challenges and telemetry records; v6 files still import
-    await write({ type: "header", version: 7, exportedAt: Date.now(), totals });
+    // v7 added trackedAccount, challenges and telemetry records, v8 deletedGame; v6 files still
+    // import
+    await write({ type: "header", version: 8, exportedAt: Date.now(), totals });
     for (const summoner of summoners) await write({ type: "summoner", data: summoner });
     for (const setting of settings) await write({ type: "setting", data: setting });
     for (const ignoredGame of ignoredGames) {
       await write({ type: "ignoredGame", data: ignoredGame });
+    }
+    for (const deletedGame of deletedGames) {
+      await write({ type: "deletedGame", data: deletedGame });
     }
     for (const syncState of riotSyncState) {
       await write({ type: "riotSyncState", data: syncState });
@@ -561,6 +566,7 @@ export async function importData(
   pipeline(file, input, () => {});
   const restoreSetting = db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)");
   const restoreIgnoredGame = db.prepare("INSERT OR IGNORE INTO ignored_games (game_id) VALUES (?)");
+  const restoreDeletedGame = db.prepare("INSERT OR IGNORE INTO deleted_games (game_id) VALUES (?)");
   const restoreSyncState = db.prepare(`
       INSERT OR REPLACE INTO riot_sync_state
         (puuid, platform, last_sync_at, last_match_id, complete)
@@ -791,6 +797,9 @@ export async function importData(
         break;
       case "ignoredGame":
         restoreIgnoredGame.run(record.data.game_id);
+        break;
+      case "deletedGame":
+        restoreDeletedGame.run(record.data.game_id);
         break;
       case "riotSyncState":
         restoreSyncState.run(

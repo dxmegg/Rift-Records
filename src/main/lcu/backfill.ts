@@ -1,4 +1,4 @@
-import { isIgnoredGame } from "../db/matches";
+import { getDeletedGameIds, isDeletedGame } from "../db/matches";
 import { BrowserWindow } from "electron";
 import * as db from "../db";
 import { invalidateDashboardCache } from "../db/dashboard-cache";
@@ -155,9 +155,9 @@ async function runBackfillForAccount(
     );
   }
 
-  // A game deleted in the Database Manager stays on the skipped list and is not brought back
-  const ignored = db.getIgnoredGameIds();
-  const pending = ids.filter((id) => !known.has(id) && !ignored.has(id));
+  // A game deleted in the Database Manager is not brought back
+  const deleted = getDeletedGameIds();
+  const pending = ids.filter((id) => !known.has(id) && !deleted.has(id));
 
   const progress = (current: number, added: number) => {
     if (win && !win.isDestroyed()) {
@@ -182,7 +182,7 @@ async function runBackfillForAccount(
     }
 
     // Deleted while its details were fetched
-    if (isIgnoredGame(gameId)) {
+    if (isDeletedGame(gameId)) {
       progress(i + 1, added);
       continue;
     }
@@ -331,9 +331,9 @@ export async function fetchNewGames(
 
   const games = historyResponse.games?.games || historyResponse.games || [];
 
-  const ignored = db.getIgnoredGameIds();
+  const deleted = getDeletedGameIds();
   for (const game of games) {
-    if (db.gameExists(game.gameId) || ignored.has(game.gameId)) continue;
+    if (db.gameExists(game.gameId) || deleted.has(game.gameId)) continue;
     let fullGame: any;
     try {
       fullGame = await fetchGameDetails(game.gameId);
@@ -342,7 +342,7 @@ export async function fetchNewGames(
     }
 
     // Deleted while its details were fetched
-    if (isIgnoredGame(game.gameId)) continue;
+    if (isDeletedGame(game.gameId)) continue;
     const inserted = db.insertGameFull(fullGame, trackedSummoner.puuid, "lcu");
     if (inserted) {
       newGamesCount++;

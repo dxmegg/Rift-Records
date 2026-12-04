@@ -20,6 +20,7 @@ import {
   listGamesMissingFullData,
   listDownloadTargets,
   markIgnoredGame,
+  getIgnoredGameIds as getIgnoredIds,
   scanMissingData,
   countMissing,
   inspectGame,
@@ -30,7 +31,8 @@ import {
 } from "../../src/main/db";
 import { MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
 import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
-import { deleteGame, deleteGamePreview, isIgnoredGame } from "../../src/main/db/matches";
+import { SCHEMA_VERSION } from "../../src/main/db/schema";
+import { deleteGame, deleteGamePreview, isDeletedGame } from "../../src/main/db/matches";
 import { restoreSummonerFull } from "../../src/main/db/summoner";
 import {
   createBackup,
@@ -577,7 +579,7 @@ db.exec(`
 // The monthly slot, so the backup taken ahead of the upgrade leaves it alone
 const oldSnapshot = await createBackup("monthly");
 await openDb("v33");
-assert.equal(db.pragma("user_version", { simple: true }), 34);
+assert.equal(db.pragma("user_version", { simple: true }), SCHEMA_VERSION);
 const shape = (name: string) =>
   db.prepare("SELECT type, sql FROM sqlite_master WHERE name = ?").get(name) as {
     type: string;
@@ -620,7 +622,7 @@ await assert.rejects(
 );
 fs.statfsSync = statfs;
 assert.equal(asked, false);
-assert.equal(db.pragma("user_version", { simple: true }), 34);
+assert.equal(db.pragma("user_version", { simple: true }), SCHEMA_VERSION);
 assert.deepEqual(await restoreBackup(oldSnapshot.file), { games: 4 });
 assert.deepEqual(fingerprint(), beforeUpgrade);
 
@@ -813,7 +815,7 @@ const withGame = (gameId: number) =>
   (
     db
       .prepare(
-        "SELECT m.name FROM sqlite_master m WHERE m.type = 'table' AND m.name <> 'ignored_games' AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) WHERE name = 'game_id')",
+        "SELECT m.name FROM sqlite_master m WHERE m.type = 'table' AND m.name NOT IN ('ignored_games', 'deleted_games') AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) WHERE name = 'game_id')",
       )
       .pluck()
       .all() as string[]
@@ -832,9 +834,21 @@ assert.ok(preview.tables.games === 1 && (preview.tables.match_participants ?? 0)
 assert.deepEqual(deleteGame(1001), preview);
 assert.equal(withGame(1001), 0);
 assert.equal(withGame(1003), otherBefore);
-assert.equal(isIgnoredGame(1001), true);
+// Set aside for downloads and deleted for the League client sync; a game a server only lacked
+// stays out of the deleted list, so the client may still add it
+assert.equal(isDeletedGame(1001), true);
+assert.ok(getIgnoredIds().has(1001));
+markIgnoredGame(1999);
+assert.equal(isDeletedGame(1999), false);
 assert.deepEqual(db.pragma("foreign_key_check"), []);
 assert.deepEqual(deleteGamePreview(1001), { tables: {} });
+// The deleted list goes with a full export
+const deletedFile = path.join(base, "deleted.json.gz");
+await writeExportTo(deletedFile);
+await openDb("deleted-imported");
+await importData(deletedFile);
+assert.equal(isDeletedGame(1001), true);
+assert.equal(isDeletedGame(1999), false);
 
 closeDatabase();
 console.log("transfer checks passed");

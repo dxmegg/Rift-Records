@@ -425,6 +425,12 @@ export function createTables() {
       game_id INTEGER PRIMARY KEY
     );
 
+    -- Games deleted in the Database Manager: no source brings them back. ignored_games also
+    -- holds games a server did not have, which the League client may still add
+    CREATE TABLE IF NOT EXISTS deleted_games (
+      game_id INTEGER PRIMARY KEY
+    );
+
     CREATE TABLE IF NOT EXISTS riot_sync_state (
       puuid        TEXT PRIMARY KEY,
       platform     TEXT NOT NULL,
@@ -532,7 +538,7 @@ export function createIndexes() {
 // versioning, so it could be missing any subset of the columns v1 adds — which
 // is why each step checks for its column rather than assuming. A database that
 // createTables just built is also version 0, and lands on the same no-op path.
-export const SCHEMA_VERSION = 34;
+export const SCHEMA_VERSION = 35;
 
 export function tableColumns(table: string): Set<string> {
   const rows = db.pragma(`table_info(${table})`) as { name: string }[];
@@ -1777,6 +1783,11 @@ export function migrateToV33(): void {
   backfillEogTelemetry();
 }
 
+// The list of games deleted in the Database Manager, apart from ignored_games
+export function migrateToV35(): void {
+  db.exec("CREATE TABLE IF NOT EXISTS deleted_games (game_id INTEGER PRIMARY KEY)");
+}
+
 export type MigrationProgress = (text: string) => void;
 
 // Lets the progress window repaint and the system see the program is alive
@@ -2170,6 +2181,7 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
   if (current < 32) migrateToV32();
   if (current < 33) migrateToV33();
   if (current < 34) await migrateToV34(onProgress, backupFirst);
+  if (current < 35) migrateToV35();
 
   db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }

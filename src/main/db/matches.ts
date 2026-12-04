@@ -856,6 +856,7 @@ function gameTables(): string[] {
     .filter(
       (name) =>
         name !== "ignored_games" &&
+        name !== "deleted_games" &&
         (db.prepare(`PRAGMA table_info("${name}")`).all() as { name: string }[]).some(
           (column) => column.name === "game_id",
         ),
@@ -886,7 +887,9 @@ export function deleteGame(gameId: number): { tables: Record<string, number> } {
       const { changes } = db.prepare(`DELETE FROM "${name}" WHERE game_id = ?`).run(gameId);
       if (changes > 0) tables[name] = changes;
     }
+    // Downloads skip it as a set-aside game, the League client sync as a deleted one
     markIgnoredGame(gameId);
+    db.prepare("INSERT OR IGNORE INTO deleted_games (game_id) VALUES (?)").run(gameId);
     return { tables };
   })();
 }
@@ -899,8 +902,13 @@ export function storedGameRaw(gameId: number): unknown {
   return row?.raw_gz ? JSON.parse(zlib.gunzipSync(row.raw_gz).toString("utf8")) : null;
 }
 
-export function isIgnoredGame(gameId: number): boolean {
-  return db.prepare("SELECT 1 FROM ignored_games WHERE game_id = ?").get(gameId) !== undefined;
+export function isDeletedGame(gameId: number): boolean {
+  return db.prepare("SELECT 1 FROM deleted_games WHERE game_id = ?").get(gameId) !== undefined;
+}
+
+export function getDeletedGameIds(): Set<number> {
+  const rows = db.prepare("SELECT game_id FROM deleted_games").all() as { game_id: number }[];
+  return new Set(rows.map((row) => row.game_id));
 }
 
 export function getIgnoredGameIds(): Set<number> {
