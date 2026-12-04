@@ -11,6 +11,7 @@ import {
 import { RIOT_LIMITS, scaleLimits } from "../../../shared/rate-limit";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
 import { Button, formatDuration } from "../../components/settings/parts";
+import { TIP_CLASS } from "../../components/TimeSeriesChart";
 
 // Everything the Downloader page does not explain on itself, in one "How to use" popover
 
@@ -133,7 +134,9 @@ export function DownloadHelp() {
           <CircleHelpIcon className="size-3.5" /> How to use
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="max-h-[75vh] w-[min(720px,calc(100vw-2rem))] space-y-4 overflow-y-auto p-4">
+      <PopoverContent
+        className={`${TIP_CLASS} max-h-[75vh] w-[min(720px,calc(100vw-2rem))] space-y-4 overflow-y-auto p-4 text-left`}
+      >
         <Section title="In short">
           <p>
             Pick a source (or Smart fill), a mode and the accounts, optionally narrow the games with
