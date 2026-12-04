@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4-b (2026-12-04)
+
+- Removed the Sync & repair tab from Settings: downloads and repairs live in the Database Manager
+- Backups in Settings keep export, import, folders and automatic backups; backing up, restoring, checking and comparing moved to the Database Manager
+- Scanner fix hints now point to the Repair Center
+
 ## 1.0.4 (2026-12-04)
 
 - New Database Manager tab in Settings: find stored games with missing data, repair them, download what is missing, check and compare backups, and see how big each table is

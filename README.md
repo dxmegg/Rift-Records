@@ -6,6 +6,12 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 
 ## Recent Changes
 
+**1.0.4-b**
+
+- **(REMOVED)** Sync & repair tab in Settings: downloads and repairs are in the Database Manager
+- **(CHANGED)** Backups in Settings keeps export, import, folders and automatic backups; the rest moved to the Database Manager
+- Various small fixes
+
 **1.0.4**
 
 - **(NEW)** Database Manager in Settings: scan for missing data, repair, download, check backups and table sizes
@@ -32,13 +38,6 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 
 - **(IMPROVED)** Much faster export, and faster import
 - **(IMPROVED)** Animated progress bar with a percentage for export and import
-- Various small fixes
-
-**1.0.1**
-
-- **(IMPROVED)** Safer backups: plain `.db` backups are kept, and a failed restore puts your current database back
-- **(IMPROVED)** More accurate Diagnostics page, and unexpected errors reach the log files
-- Fixed an "EPIPE: broken pipe" error window
 - Various small fixes
 
 Full history: [CHANGELOG.md](CHANGELOG.md) · [Early builds changelog](CHANGELOG-EARLY.md)
