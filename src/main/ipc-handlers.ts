@@ -789,40 +789,6 @@ export function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle("backfill:sync-account", async (event, puuid: string) => {
-    console.log("[backfill] sync-account requested:", { puuid });
-    const writing = jobs.writer();
-    if (writing) return { ok: false, error: `${writing} is running; try again when it ends` };
-    try {
-      const snapshot = db.getAccountSnapshot(puuid);
-      if (!snapshot) {
-        return { ok: false, error: "Account not found in local cache" };
-      }
-      if (!snapshot.gameName || !snapshot.platform) {
-        return {
-          ok: false,
-          error: "Account has no cached identity — log in with it once in League Client",
-        };
-      }
-
-      await lcu.backfillHistoryForAccount(
-        {
-          puuid: snapshot.puuid,
-          gameName: snapshot.gameName,
-          tagLine: snapshot.tagLine ?? "",
-          platform: snapshot.platform,
-        },
-        senderWindow(event),
-        false,
-      );
-      return { ok: true };
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : String(err);
-      console.warn("[backfill] sync-account failed:", message);
-      return { ok: false, error: message };
-    }
-  });
-
   ipcMain.handle("lcu:bulk-download-start", async (event, puuids: unknown) => {
     if (
       !Array.isArray(puuids) ||

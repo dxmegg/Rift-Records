@@ -302,7 +302,6 @@ const api: ElectronAPI = {
     ipcRenderer.invoke("riot:remove-account", { id }),
 
   backfillHistory: (forceFull = false) => ipcRenderer.invoke("lcu:backfill", forceFull),
-  syncAccountHistory: (puuid: string) => ipcRenderer.invoke("backfill:sync-account", puuid),
 
   startBulkDownload: (puuids: string[]) => ipcRenderer.invoke("lcu:bulk-download-start", puuids),
   stopBulkDownload: () => ipcRenderer.invoke("lcu:bulk-download-stop"),

@@ -2639,7 +2639,6 @@ export interface ElectronAPI {
   listRiotAccounts: () => Promise<RiotAccountConfig[]>;
   removeRiotAccount: (id: string) => Promise<RiotAccountConfig[]>;
   backfillHistory: (forceFull?: boolean) => Promise<BackfillResult | { error: string }>;
-  syncAccountHistory: (puuid: string) => Promise<{ ok: boolean; error?: string }>;
   startBulkDownload: (
     puuids: string[],
   ) => Promise<
