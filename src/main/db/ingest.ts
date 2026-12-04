@@ -315,6 +315,7 @@ export function insertGameFull(
       writeParticipants(gameData.gameId, participants, rows, gameData);
       const adopted = adopting && adoptGameStmt.run(puuid, source, gameData.gameId).changes > 0;
       if (adopted) {
+        setSetting("last_game_added_at", String(Date.now()));
         // The augments stored so far were the searched player's
         db.prepare("DELETE FROM game_augments WHERE game_id = ?").run(gameData.gameId);
         insertStatsStmt.run({ game_id: gameData.gameId, ...ownerStats });
