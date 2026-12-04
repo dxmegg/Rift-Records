@@ -582,8 +582,14 @@ export function saveAccountData(puuid: string, data: AccountData): void {
 export function listAccountData(): SavedAccountData[] {
   const rows = db
     .prepare(
-      `SELECT puuid, game_name, tag_line, platform, ${ACCOUNT_DATA_COLUMNS}
-         FROM summoner ORDER BY last_seen DESC`,
+      `SELECT s.puuid, s.game_name, s.tag_line, s.platform, ${ACCOUNT_DATA_COLUMNS},
+              (SELECT COUNT(*)
+                 FROM tracked_game_stats tgs
+                 JOIN games g ON g.game_id = tgs.game_id
+                WHERE tgs.puuid = s.puuid
+                  AND g.source != 'search-import') AS games,
+              (SELECT MAX(last_sync_at) FROM riot_sync_state r WHERE r.puuid = s.puuid) AS last_sync_at
+         FROM summoner s ORDER BY s.last_seen DESC`,
     )
     .all() as Array<
     AccountDataRow & {
@@ -591,6 +597,8 @@ export function listAccountData(): SavedAccountData[] {
       game_name: string | null;
       tag_line: string | null;
       platform: string | null;
+      games: number;
+      last_sync_at: number | null;
     }
   >;
   return rows.map((row) => ({
@@ -599,6 +607,8 @@ export function listAccountData(): SavedAccountData[] {
     gameName: row.game_name,
     tagLine: row.tag_line,
     platform: row.platform,
+    games: row.games,
+    lastSyncAt: row.last_sync_at,
   }));
 }
 

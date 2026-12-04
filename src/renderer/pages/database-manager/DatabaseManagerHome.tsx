@@ -19,6 +19,7 @@ const PAGE_OF: Record<string, string> = {
   scan: "/wip/database-manager/scanner",
   repair: "/wip/database-manager/repair",
   backup: "/wip/database-manager/backups",
+  accounts: "/wip/database-manager/accounts",
 };
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -141,6 +142,34 @@ function Overview({ lastEnded }: { lastEnded: string | null }) {
   );
 }
 
+function AccountsLine({ lastEnded }: { lastEnded: string | null }) {
+  const [line, setLine] = useState<string | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    window.api
+      .getAccountData()
+      .then((accounts) => {
+        if (!mounted) return;
+        const newest = Math.max(0, ...accounts.map((a) => a.riotDataAt ?? 0));
+        setLine(
+          `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"} · ${
+            newest ? `Riot data from ${formatTimeAgo(newest)}` : "never refreshed"
+          }`,
+        );
+      })
+      .catch((err: unknown) => {
+        if (mounted)
+          setLine(
+            `Could not read the accounts: ${err instanceof Error ? err.message : String(err)}`,
+          );
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [lastEnded]);
+  return <p className="text-[12.5px] text-fg">{line ?? "Loading…"}</p>;
+}
+
 export default function DatabaseManagerHome() {
   const { jobs, ready, error, now } = useJobs();
   const running = jobs.filter(isActive);
@@ -219,6 +248,12 @@ export default function DatabaseManagerHome() {
             Every backup, checked or compared with the current database.
           </p>
           <BackupsCard lastEnded={lastEnded} />
+        </Card>
+        <Card title="Accounts" to="/wip/database-manager/accounts">
+          <p className="text-[12.5px] text-fg-muted">
+            Every saved account's rank, mastery and challenges, refreshed as a job.
+          </p>
+          <AccountsLine lastEnded={lastEnded} />
         </Card>
         <Card title="Jobs & Logs" to="/wip/database-manager/jobs">
           <p className="text-[12.5px] text-lol-text">Every job of this session and its log.</p>

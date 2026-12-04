@@ -25,7 +25,7 @@ import {
   type TargetsInput,
 } from "../../../shared/data-download";
 import { useLocation, useNavigate } from "react-router-dom";
-import { readDownloaderLink } from "../../lib/downloaderLink";
+import { readAccountLink, readDownloaderLink } from "../../lib/downloaderLink";
 import { smartFillSteps } from "../../../shared/source-capabilities";
 import { EmptyState } from "../../components/EmptyState";
 import { FilterChip } from "../../components/FilterChip";
@@ -264,6 +264,21 @@ export default function Downloader() {
   const navigate = useNavigate();
   const [linkNote, setLinkNote] = useState<string | null>(null);
   useEffect(() => {
+    const account = readAccountLink(location.state);
+    if (account) {
+      void navigate(location.pathname, { replace: true, state: null });
+      // Games on the service the database lacks: the client's New games
+      setSource("lcu-details");
+      setMode("new");
+      setSteps([]);
+      setTargets(NO_TARGETS);
+      setScope("picked");
+      setPicked([account.puuid]);
+      setLinkNote(
+        `1 account sent here${account.from ? ` from ${account.from}` : ""}: press Check and plan to see its missing games.`,
+      );
+      return;
+    }
     const link = readDownloaderLink(location.state);
     if (!link) return;
     const { ids } = link;

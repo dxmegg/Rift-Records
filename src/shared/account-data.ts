@@ -32,6 +32,9 @@ export type SavedAccountData = AccountData & {
   gameName: string | null;
   tagLine: string | null;
   platform: string | null;
+  // Same count as the account pickers: imports from search do not count
+  games: number;
+  lastSyncAt: number | null;
 };
 
 export const EMPTY_ACCOUNT_DATA: AccountData = {

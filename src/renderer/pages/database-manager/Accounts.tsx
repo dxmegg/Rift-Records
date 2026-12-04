@@ -1,0 +1,282 @@
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import type { AccountRefreshResult, RankEntry } from "../../../shared/api";
+import type { SavedAccountData } from "../../../shared/account-data";
+import { isActive } from "../../../shared/jobs";
+import ChampionIcon from "../../components/ChampionIcon";
+import { EmptyState } from "../../components/EmptyState";
+import { JobPanel } from "../../components/jobs/JobPanel";
+import { Panel } from "../../components/Panel";
+import { TransferProgress } from "../../components/TransferProgress";
+import { Checkbox } from "../../components/ui/checkbox";
+import { Button } from "../../components/settings/parts";
+import { getChampionName, useChampionData } from "../../hooks/useChampions";
+import { useJobs } from "../../hooks/useJobs";
+import { DOWNLOADER_PATH, accountDownloaderLink } from "../../lib/downloaderLink";
+import { formatNumber, formatTimeAgo } from "../../lib/format";
+import { ManagerHeader } from "./Header";
+
+// Database Manager: every saved account with what the app knows about it, a job to refresh it from
+// the Riot API (and the client for the signed-in account) and a way to check its missing games
+
+const UNKNOWN = "unknown";
+
+const name = (account: SavedAccountData) =>
+  account.gameName ? `${account.gameName}#${account.tagLine ?? ""}` : "Unnamed account";
+
+const rank = (entry: RankEntry | null) =>
+  entry ? `${entry.tier} ${entry.division} · ${entry.leaguePoints} LP` : UNKNOWN;
+
+const since = (at: number | null) => (at === null ? "never" : formatTimeAgo(at));
+
+const masteryScore = (account: SavedAccountData) =>
+  account.masteryFull ? account.masteryFull.reduce((sum, m) => sum + m.level, 0) : null;
+
+const HEADS = [
+  "Account",
+  "Platform",
+  "Level",
+  "Solo",
+  "Flex",
+  "Mastery score",
+  "Challenge points",
+  "Games",
+  "Last Riot sync",
+  "Riot data",
+  "Client data",
+];
+
+function Details({ account }: { account: SavedAccountData }) {
+  const champions = useChampionData();
+  const navigate = useNavigate();
+  return (
+    <div className="grid gap-5 p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
+      <div className="space-y-2">
+        <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+          Mastery {account.masteryFull ? `· ${account.masteryFull.length} champions` : ""}
+        </div>
+        {account.masteryFull?.length ? (
+          <div className="max-h-[360px] overflow-y-auto pr-2">
+            {account.masteryFull.map((m) => (
+              <div
+                key={m.championId}
+                className="grid grid-cols-[28px_1fr_auto_auto] items-center gap-3 border-t border-line/40 py-1.5 text-[12.5px]"
+              >
+                <ChampionIcon championId={m.championId} size={28} />
+                <span className="truncate text-fg">{getChampionName(champions, m.championId)}</span>
+                <span className="tabular-nums text-fg-muted">Level {m.level}</span>
+                <span className="w-24 text-right tabular-nums text-fg">
+                  {formatNumber(m.points)} pts
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-[12.5px] text-fg-muted">
+            {account.masteryFull ? "No champion with mastery." : "Unknown: refresh the data."}
+          </p>
+        )}
+      </div>
+      <div className="space-y-3 text-[12.5px]">
+        <div className="space-y-1">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+            Challenges
+          </div>
+          <p className="text-fg">
+            {account.challenges
+              ? `${account.challenges.level || UNKNOWN} · ${formatNumber(account.challenges.points)} points${
+                  account.challenges.percentile === null
+                    ? ""
+                    : ` · position percentile ${account.challenges.percentile}`
+                }`
+              : UNKNOWN}
+          </p>
+        </div>
+        <div className="space-y-1">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+            Honor
+          </div>
+          <p className="text-fg">
+            {account.honor
+              ? `Level ${account.honor.level}${account.honor.checkpoint >= 0 ? ` · checkpoint ${account.honor.checkpoint}` : ""}`
+              : UNKNOWN}
+          </p>
+        </div>
+        <p className="text-fg-muted">
+          Challenges and honor come only from the League client, for the account signed in to it.
+        </p>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            void navigate(
+              DOWNLOADER_PATH,
+              accountDownloaderLink(account.puuid, "the accounts panel"),
+            )
+          }
+        >
+          Check missing games
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export default function Accounts() {
+  const { jobs, now } = useJobs();
+  const [accounts, setAccounts] = useState<SavedAccountData[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [open, setOpen] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [result, setResult] = useState<AccountRefreshResult | null>(null);
+  const job = useMemo(() => jobs.filter((j) => j.kind === "accounts").at(-1) ?? null, [jobs]);
+  const running = job !== null && isActive(job);
+  // Read again each time a refresh ends
+  const lastEnded = job && !running ? job.id : null;
+
+  useEffect(() => {
+    let mounted = true;
+    window.api
+      .getAccountData()
+      .then((list) => mounted && setAccounts(list))
+      .catch((err: unknown) => {
+        if (mounted) setError(err instanceof Error ? err.message : String(err));
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [lastEnded]);
+
+  const refresh = async () => {
+    setStarting(true);
+    setResult(null);
+    try {
+      setResult(await window.api.refreshAccountData(picked.size ? [...picked] : null));
+    } catch (err: unknown) {
+      setResult({
+        ok: false,
+        reason: "failed",
+        message: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const toggle = (puuid: string, on: boolean) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      if (on) next.add(puuid);
+      else next.delete(puuid);
+      return next;
+    });
+
+  return (
+    <div className="flex min-h-full w-full flex-col gap-5">
+      <ManagerHeader title="Accounts" />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button disabled={running || starting || accounts === null} onClick={() => void refresh()}>
+          {picked.size
+            ? `Refresh account data (${picked.size} picked)`
+            : "Refresh account data (all)"}
+        </Button>
+        {picked.size > 0 && (
+          <Button variant="subtle" onClick={() => setPicked(new Set())}>
+            Clear picks
+          </Button>
+        )}
+        <Link
+          to="/settings"
+          state={{ tab: "accounts" }}
+          className="text-[12.5px] text-accent hover:underline"
+        >
+          Merge or delete accounts in Settings ›
+        </Link>
+        {result && !result.ok && result.reason !== "cancelled" && (
+          <span className="text-[12.5px] text-brand-loss">
+            {result.reason === "busy" ? `Busy: ${result.message}` : result.message}
+          </span>
+        )}
+        {result?.ok && (
+          <span className="text-[12.5px] text-fg-muted">
+            Refreshed {result.refreshed} of {result.total} accounts; the log says why any was left
+            out.
+          </span>
+        )}
+      </div>
+      {job && <JobPanel job={job} now={now} />}
+
+      {error ? (
+        <EmptyState text={`Could not read the accounts: ${error}`} className="text-brand-loss" />
+      ) : accounts === null ? (
+        <TransferProgress label="Loading" percent={null} />
+      ) : accounts.length === 0 ? (
+        <EmptyState variant="roomy" text="No saved accounts yet." />
+      ) : (
+        <Panel className="overflow-x-auto p-0">
+          <table className="w-full min-w-[1100px] text-left text-[12.5px]">
+            <thead className="text-[10.5px] uppercase tracking-wider text-fg-muted">
+              <tr>
+                <th className="w-8 px-2 py-2" />
+                {HEADS.map((head) => (
+                  <th key={head} className="whitespace-nowrap px-2 py-2 font-semibold">
+                    {head}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="tabular-nums text-fg">
+              {accounts.map((account) => {
+                const expanded = open === account.puuid;
+                const score = masteryScore(account);
+                return (
+                  <Fragment key={account.puuid}>
+                    <tr
+                      className="cursor-pointer border-t border-line/40 hover:bg-surface-hover"
+                      onClick={() => setOpen(expanded ? null : account.puuid)}
+                    >
+                      <td className="px-2 py-1.5" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={picked.has(account.puuid)}
+                          onCheckedChange={(on) => toggle(account.puuid, on === true)}
+                          aria-label={`Pick ${name(account)}`}
+                        />
+                      </td>
+                      <td className="max-w-[220px] truncate px-2 py-1.5" title={name(account)}>
+                        {expanded ? "▾ " : "▸ "}
+                        {name(account)}
+                      </td>
+                      <td className="px-2 py-1.5 uppercase">{account.platform ?? UNKNOWN}</td>
+                      <td className="px-2 py-1.5">{account.summonerLevel ?? UNKNOWN}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5">{rank(account.rankedSolo)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5">{rank(account.rankedFlex)}</td>
+                      <td className="px-2 py-1.5">
+                        {score === null ? UNKNOWN : formatNumber(score)}
+                      </td>
+                      <td className="px-2 py-1.5">
+                        {account.challenges ? formatNumber(account.challenges.points) : UNKNOWN}
+                      </td>
+                      <td className="px-2 py-1.5">{formatNumber(account.games)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5">{since(account.lastSyncAt)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5">{since(account.riotDataAt)}</td>
+                      <td className="whitespace-nowrap px-2 py-1.5">
+                        {since(account.clientDataAt)}
+                      </td>
+                    </tr>
+                    {expanded && (
+                      <tr className="border-t border-line/40 bg-surface">
+                        <td colSpan={HEADS.length + 1}>
+                          <Details account={account} />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </Panel>
+      )}
+    </div>
+  );
+}

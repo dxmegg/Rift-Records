@@ -14,6 +14,21 @@ export function downloaderLink(
   return { state: { gameIds: [...gameIds], from } };
 }
 
+// One account to check for missing games: the downloader opens with it picked
+export function accountDownloaderLink(
+  puuid: string,
+  from: string,
+): { state: { puuid: string; from: string } } {
+  return { state: { puuid, from } };
+}
+
+export function readAccountLink(state: unknown): { puuid: string; from: string | null } | null {
+  if (typeof state !== "object" || state === null || !("puuid" in state)) return null;
+  if (typeof state.puuid !== "string" || state.puuid === "") return null;
+  const from = "from" in state && typeof state.from === "string" ? state.from : null;
+  return { puuid: state.puuid, from };
+}
+
 // The ids a link brought and who sent them, or null when the page was opened some other way
 export function readDownloaderLink(state: unknown): { ids: number[]; from: string | null } | null {
   if (typeof state !== "object" || state === null || !("gameIds" in state)) return null;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { AboutSection } from "../components/AboutSection";
 import { AccountsSections, useAccountSettings } from "../components/settings/accounts";
@@ -17,7 +18,15 @@ const SETTINGS_TABS = [
 ] as const;
 
 export default function Settings() {
-  const [tab, setTab] = useState<(typeof SETTINGS_TABS)[number]["id"]>("general");
+  // Another page can open a tab: navigate("/settings", { state: { tab } })
+  const location = useLocation();
+  const [tab, setTab] = useState<(typeof SETTINGS_TABS)[number]["id"]>(() => {
+    const asked: unknown =
+      typeof location.state === "object" && location.state !== null && "tab" in location.state
+        ? location.state.tab
+        : null;
+    return SETTINGS_TABS.find((t) => t.id === asked)?.id ?? "general";
+  });
   const [mode, setMode] = useActiveMode();
   // The state lives here, not in the sections: they unmount when the tab changes, and progress and
   // status messages have to survive that
