@@ -22,7 +22,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 # Zasady pracy
 
-- Pracuj na `redesign`. Domyślnie sam commit, na polecenie. Push tylko, gdy o niego poproszę;
+- Pracuj na `redesign`. Commit na polecenie, zaraz po nim push na `redesign`;
   merge do `main` tylko przy wydaniu.
 - Nie dopisuj Claude jako współautora.
 - Nowa logika dostaje mały test w `scripts/`.

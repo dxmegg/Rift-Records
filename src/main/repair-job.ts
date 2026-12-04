@@ -51,7 +51,14 @@ const TOOLS: Record<RepairToolId, () => Promise<string>> = {
     const result = backfillTimelineLocal();
     return `${result.updated} timelines rebuilt, ${result.skipped} already up to date, ${result.errors} failed`;
   },
-  "merge-accounts": async () => `${db.mergeDuplicateAccounts().merged} accounts merged`,
+  "merge-accounts": async () => {
+    const merged = db.mergeDuplicateAccounts().merged;
+    if (merged === 0) return "0 accounts merged";
+    // Moved rows can lose their score (seen on a copy): rescore the games left without one
+    await dragon.waitForChampionData();
+    const rescored = backfillScores(missingGameIds({ puuid: null, everything: true }, "score"));
+    return `${merged} accounts merged, ${rescored} games rescored`;
+  },
   "restore-older-games": async () => {
     const result = db.restoreOlderGames();
     return `${result.restored} games back from the skipped list, ${result.remaining} still skipped`;
