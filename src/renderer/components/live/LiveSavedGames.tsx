@@ -50,9 +50,9 @@ export function LiveSavedGames() {
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-lol-border/25 py-2 transition-colors hover:bg-white/5"
               >
                 <span
-                  className={`w-[64px] font-display text-[13px] font-bold ${win ? "text-lol-win" : "text-lol-loss"}`}
+                  className={`w-[64px] font-display text-[13px] font-bold ${m.is_remake ? "text-lol-text" : win ? "text-lol-win" : "text-lol-loss"}`}
                 >
-                  {win ? "Victory" : "Defeat"}
+                  {m.is_remake ? "Remake" : win ? "Victory" : "Defeat"}
                 </span>
                 <ChampionIcon championId={m.champion_id} size={34} className="rounded-lg" />
                 <span className="w-[110px] font-display text-[14px] font-bold tabular-nums text-lol-text-bright">

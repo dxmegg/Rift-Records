@@ -114,13 +114,15 @@ export default function MatchDetailPage() {
           >
             <div
               className={`flex w-[112px] flex-col items-center justify-center gap-0.5 border-r px-2 text-center ${
-                win
-                  ? "border-lol-win/40 bg-lol-win/25 text-lol-win"
-                  : "border-lol-loss/40 bg-lol-loss/25 text-lol-loss"
+                detail.game.is_remake
+                  ? "border-lol-border/60 bg-white/[0.04] text-lol-text"
+                  : win
+                    ? "border-lol-win/40 bg-lol-win/25 text-lol-win"
+                    : "border-lol-loss/40 bg-lol-loss/25 text-lol-loss"
               }`}
             >
               <span className="font-display text-[24px] font-bold uppercase tracking-wider">
-                {win ? "Win" : "Loss"}
+                {detail.game.is_remake ? "Remake" : win ? "Win" : "Loss"}
               </span>
               <span className="font-display text-[15px] font-semibold tabular-nums text-lol-text-bright">
                 {formatDuration(detail.game.game_duration)}

@@ -28,6 +28,7 @@ export interface GameRecord {
   game_mode: string;
   game_creation: number;
   game_duration: number;
+  is_remake?: number;
   puuid?: string;
   game_version?: string | null;
 }

@@ -92,6 +92,7 @@ export default function MatchScoreboard({
             patch={detail.game.game_version}
             gameDuration={detail.game.game_duration}
             queueId={detail.game.queue_id}
+            remake={detail.game.is_remake === 1}
             onPlayerClick={onPlayerClick}
           />
         ))}
@@ -443,6 +444,7 @@ function TeamScoreboard({
   patch,
   gameDuration,
   queueId,
+  remake,
   onPlayerClick,
 }: {
   teamId: number;
@@ -453,6 +455,7 @@ function TeamScoreboard({
   patch?: string | null;
   gameDuration: number;
   queueId: number;
+  remake?: boolean;
   onPlayerClick?: (player: {
     puuid: string | null;
     gameName: string | null;
@@ -475,7 +478,7 @@ function TeamScoreboard({
         <span
           className={`text-[15px] font-display font-bold uppercase tracking-wider ${isWin ? "text-lol-win" : "text-lol-loss"}`}
         >
-          Team {teamId === 100 ? "1" : "2"} — {isWin ? "Victory" : "Defeat"}
+          Team {teamId === 100 ? "1" : "2"} — {remake ? "Remake" : isWin ? "Victory" : "Defeat"}
         </span>
         <div className="ml-auto flex flex-wrap items-baseline gap-x-5 gap-y-1">
           <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">

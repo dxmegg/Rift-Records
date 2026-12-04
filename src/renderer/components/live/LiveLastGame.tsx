@@ -79,9 +79,10 @@ export function LiveLastGame() {
         <ChampionIcon championId={match.champion_id} size={64} className="rounded-2xl" />
         <div>
           <div
-            className={`font-display text-[24px] font-bold leading-tight ${win ? "text-lol-win" : "text-lol-loss"}`}
+            className={`font-display text-[24px] font-bold leading-tight ${match.is_remake ? "text-lol-text" : win ? "text-lol-win" : "text-lol-loss"}`}
           >
-            {win ? "Victory" : "Defeat"} · {fmtClock(match.game_duration)}
+            {match.is_remake ? "Remake" : win ? "Victory" : "Defeat"} ·{" "}
+            {fmtClock(match.game_duration)}
           </div>
           <div className="font-display text-[20px] font-bold text-lol-text-bright">
             {match.kills} / <span className="text-lol-loss">{match.deaths}</span> / {match.assists}

@@ -1048,9 +1048,9 @@ export function HomeDashboard({
                     {getChampionName(champData, lastMatch.champion_id)}
                   </div>
                   <div
-                    className={`font-display text-[12px] font-bold uppercase tracking-wider ${lastMatch.win ? "text-lol-win" : "text-lol-loss"}`}
+                    className={`font-display text-[12px] font-bold uppercase tracking-wider ${lastMatch.is_remake ? "text-lol-text" : lastMatch.win ? "text-lol-win" : "text-lol-loss"}`}
                   >
-                    {lastMatch.win ? "Victory" : "Defeat"}
+                    {lastMatch.is_remake ? "Remake" : lastMatch.win ? "Victory" : "Defeat"}
                   </div>
                   <div className="text-[11.5px] text-lol-text">
                     {formatDuration(lastMatch.game_duration)} ·{" "}
