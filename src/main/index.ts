@@ -104,7 +104,9 @@ const SOFTWARE_RENDER_FLAG = "--software-render";
 const softwareRender = process.argv.includes(SOFTWARE_RENDER_FLAG);
 if (softwareRender) app.disableHardwareAcceleration();
 app.on("child-process-gone", (_event, details) => {
-  if (details.type !== "GPU" || softwareRender) return;
+  // In dev the relaunched copy is detached from electron-vite, which stops the renderer server
+  // on exit and leaves a blank window; Chromium restarts the GPU process on its own instead.
+  if (details.type !== "GPU" || softwareRender || !app.isPackaged) return;
   console.error("GPU process gone, restarting with software rendering:", details.reason);
   app.relaunch({
     args: [...process.argv.slice(1), SOFTWARE_RENDER_FLAG],
