@@ -3,6 +3,7 @@ import type { BulkDownloadProgress } from "../shared/bulk-download";
 import type { DataDownloadOptions, DataDownloadState } from "../shared/data-download";
 import type { JobsUpdate } from "../shared/jobs";
 import type { ConfirmRequest } from "../shared/confirm";
+import type { RepairToolId } from "../shared/repairs";
 import type {
   ScanMode,
   BackfillProgress,
@@ -521,6 +522,9 @@ const api: ElectronAPI = {
     queue?: number;
     only?: string;
   }) => ipcRenderer.invoke("db:scan-missing", options),
+  repairPlan: (checks: string[]) => ipcRenderer.invoke("repair:plan", checks),
+  runRepair: (checks: string[]) => ipcRenderer.invoke("repair:run", checks),
+  runRepairTool: (id: RepairToolId) => ipcRenderer.invoke("repair:tool", id),
   inspectGame: (gameId: number) => ipcRenderer.invoke("db:inspect-game", gameId),
   getDiagnostics: (probe: boolean) => ipcRenderer.invoke("app:diagnostics", probe),
   getDatabaseFacts: () => ipcRenderer.invoke("db:facts"),

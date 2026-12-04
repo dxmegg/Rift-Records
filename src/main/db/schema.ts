@@ -595,20 +595,23 @@ interface NormalizeResult {
 // Re-derives match_participants and match_participant_augments for every game
 // that still has its payload. This is the one place that turns a stored payload
 // into rows, shared by the v2 migration and by Repair — so the two can't drift
-// into disagreeing about what a participant row should contain.
-export function rebuildParticipantsFromPayloads(): NormalizeResult {
+// into disagreeing about what a participant row should contain. With a list, only those games
+// (the repair of chosen games in rebuild-games.ts); the migrations call it without one.
+export function rebuildParticipantsFromPayloads(gameIds?: readonly number[]): NormalizeResult {
   const page = db.prepare(`
     SELECT game_id, is_remake, queue_id, game_version, raw_gz
     FROM games
     WHERE raw_gz IS NOT NULL AND game_id > ?
+      ${gameIds ? "AND game_id IN (SELECT value FROM json_each(?))" : ""}
     ORDER BY game_id
     LIMIT ?
   `);
+  const list = gameIds ? [JSON.stringify(gameIds)] : [];
 
   let lastId = 0;
   const result: NormalizeResult = { normalized: 0, unusable: 0 };
   for (;;) {
-    const rows = page.all(lastId, PAYLOAD_PAGE_SIZE) as {
+    const rows = page.all(lastId, ...list, PAYLOAD_PAGE_SIZE) as {
       game_id: number;
       is_remake: number;
       queue_id: number | null;

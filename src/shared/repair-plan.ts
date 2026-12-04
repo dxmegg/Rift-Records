@@ -80,7 +80,8 @@ const ACTIONS: Record<RepairActionId, { label: string; source: string; note: str
 
 const ORDER = Object.keys(ACTIONS) as RepairActionId[];
 
-// hasRaw: games with their stored game; hasTimelineRaw: games with their stored timeline
+// findings: only checks that found something. hasRaw: games with their stored game;
+// hasTimelineRaw: games with their stored timeline
 export function buildRepairPlan(
   findings: readonly RepairFinding[],
   hasRaw: ReadonlySet<number>,
@@ -95,13 +96,12 @@ export function buildRepairPlan(
   };
   for (const finding of findings) {
     const id = REPAIR_FOR[finding.check] ?? "none";
-    if (id === "rebuild-local") {
+    // A finding without games (accounts, the database file) still names its action
+    if (id === "rebuild-local" && finding.gameIds.length > 0) {
       const stored = FROM_TIMELINE.has(finding.check) ? hasTimelineRaw : hasRaw;
-      add(
-        "rebuild-local",
-        finding.gameIds.filter((gameId) => stored.has(gameId)),
-      );
+      const local = finding.gameIds.filter((gameId) => stored.has(gameId));
       const rest = finding.gameIds.filter((gameId) => !stored.has(gameId));
+      if (local.length > 0) add("rebuild-local", local);
       if (rest.length > 0) add("download", rest);
       continue;
     }
@@ -111,17 +111,12 @@ export function buildRepairPlan(
       notes.set("none", (notes.get("none") ?? new Set()).add(note));
     }
   }
-  return (
-    ORDER.filter((id) => games.has(id))
-      .map((id) => ({
-        id,
-        label: ACTIONS[id].label,
-        games: [...(games.get(id) ?? [])].sort((a, b) => a - b),
-        needsBackup: id !== "none",
-        source: ACTIONS[id].source,
-        note: id === "none" ? [...(notes.get("none") ?? [])].join(". ") : ACTIONS[id].note,
-      }))
-      // A rebuild whose games all went to download leaves nothing behind
-      .filter((action) => action.games.length > 0 || action.id === "merge-accounts")
-  );
+  return ORDER.filter((id) => games.has(id)).map((id) => ({
+    id,
+    label: ACTIONS[id].label,
+    games: [...(games.get(id) ?? [])].sort((a, b) => a - b),
+    needsBackup: id !== "none",
+    source: ACTIONS[id].source,
+    note: id === "none" ? [...(notes.get("none") ?? [])].join(". ") : ACTIONS[id].note,
+  }));
 }

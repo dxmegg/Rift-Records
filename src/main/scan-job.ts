@@ -98,6 +98,15 @@ function runWorker(
   });
 }
 
+// What the last whole scan looked at, and every game each deep check found (the page gets only the
+// newest 100). The repair plan starts from here; quick checks are counted again when it is made.
+type LastScan = { options: ScanOptions; deep: Record<string, number[]>; missing: ScanCounts };
+let lastScan: LastScan | null = null;
+
+export function lastScanFindings(): LastScan | null {
+  return lastScan;
+}
+
 export function runScanJob(options: ScanOptions): Promise<ScanResult> {
   if (jobs.state().jobs.some((job) => job.kind === "scan" && isActive(job))) {
     return Promise.resolve({ ok: false, reason: "busy", message: "A scan is already running" });
@@ -143,12 +152,13 @@ export function runScanJob(options: ScanOptions): Promise<ScanResult> {
             await nextTurn();
           }
           const dbPath = getDbPath();
+          const deepFindings: DeepFinding[] = [];
           let phase = steps.length;
           if (mode === "deep") {
             await ctx.checkpoint();
             ctx.phase(phase, "Read stored games");
             const gameIds = scopeGameIds(options);
-            const findings: DeepFinding[] = [];
+            const findings = deepFindings;
             let read = 0;
             const run = await runWorker(
               { task: "games", dbPath, gameIds },
@@ -193,6 +203,11 @@ export function runScanJob(options: ScanOptions): Promise<ScanResult> {
           // A stop asked during the worker ends the job here, as a stopped scan
           await ctx.checkpoint();
           const missing = Object.fromEntries(checks.map((check) => [check.id, check.missing]));
+          if (!options.only && mode !== "integrity") {
+            const deep: Record<string, number[]> = {};
+            for (const finding of deepFindings) (deep[finding.check] ??= []).push(finding.gameId);
+            lastScan = { options: { ...options, knownChampions }, deep, missing };
+          }
           const gaps = checks.filter((check) => check.missing > 0).length;
           ctx.log("info", `Done: ${gaps} of ${checks.length} checks found gaps`);
           let previous: { at: number; missing: ScanCounts } | undefined;

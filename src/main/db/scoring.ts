@@ -273,15 +273,19 @@ function rescoreParticipants(
   }
 }
 
-export function backfillScores(): number {
+// Without a list, every game; with one, only those (the repair of chosen games)
+export function backfillScores(gameIds?: readonly number[]): number {
+  const only = gameIds ? "WHERE game_id IN (SELECT value FROM json_each(?))" : "";
+  const list = gameIds ? [JSON.stringify(gameIds)] : [];
   const games = db
     .prepare(`
       SELECT g.game_id, g.puuid, g.is_remake,
              ps.champion_id, ps.kills, ps.deaths, ps.assists
       FROM games g
       JOIN player_stats ps ON g.game_id = ps.game_id
+      ${only.replace("game_id", "g.game_id")}
     `)
-    .all() as {
+    .all(...list) as {
     game_id: number;
     puuid: string;
     is_remake: number;
@@ -293,8 +297,8 @@ export function backfillScores(): number {
 
   const participants = groupByGame(
     db
-      .prepare(`SELECT game_id, ${SCORE_ROW_COLUMNS} FROM match_participants`)
-      .all() as (ScoreRow & { game_id: number })[],
+      .prepare(`SELECT game_id, ${SCORE_ROW_COLUMNS} FROM match_participants ${only}`)
+      .all(...list) as (ScoreRow & { game_id: number })[],
   );
 
   const updateStmt = db.prepare(

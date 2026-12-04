@@ -692,13 +692,19 @@ export function markTimelineFetchError(gameId: number, error: string): void {
   `).run(gameId, Date.now(), error);
 }
 
-export function reparsedTimelines(limit: number): number {
+export function reparsedTimelines(limit: number, gameIds?: readonly number[]): number {
   // Reads stored raw_gz from match_timeline_status, re-parses with the current
   // parseTimeline, and rewrites frames + events. Used after a parser fix so we
-  // don't have to re-fetch from Riot.
+  // don't have to re-fetch from Riot. With a list, only those games (the repair of chosen games).
+  const only = gameIds ? "AND game_id IN (SELECT value FROM json_each(?))" : "";
   const rows = db
-    .prepare("SELECT game_id, raw_gz FROM match_timeline_status WHERE raw_gz IS NOT NULL LIMIT ?")
-    .all(limit) as Array<{ game_id: number; raw_gz: Buffer }>;
+    .prepare(
+      `SELECT game_id, raw_gz FROM match_timeline_status WHERE raw_gz IS NOT NULL ${only} LIMIT ?`,
+    )
+    .all(...(gameIds ? [JSON.stringify(gameIds)] : []), limit) as Array<{
+    game_id: number;
+    raw_gz: Buffer;
+  }>;
   let updated = 0;
   for (const row of rows) {
     try {

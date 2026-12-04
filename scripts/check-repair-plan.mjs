@@ -46,6 +46,24 @@ assert.match(champions.none.note ?? "", /Data Dragon/);
 const owners = byId(buildRepairPlan([{ check: "your-win", gameIds: [4] }], none, none));
 assert.match(owners["repair-owners"].note ?? "", /whole database/);
 
+// A finding without games (accounts, the database file) still names its action; games that all
+// lack their stored data leave no empty rebuild behind
+const gameless = byId(
+  buildRepairPlan(
+    [
+      { check: "accounts", gameIds: [] },
+      { check: "file", gameIds: [] },
+      { check: "teams", gameIds: [7] },
+    ],
+    none,
+    none,
+  ),
+);
+assert.deepEqual(gameless["merge-accounts"].games, []);
+assert.match(gameless.none.note ?? "", /Restore a backup/);
+assert.equal(gameless["rebuild-local"], undefined);
+assert.deepEqual(gameless.download.games, [7]);
+
 // Actions come in a fixed order: local first, can't-fix last
 assert.deepEqual(
   buildRepairPlan(

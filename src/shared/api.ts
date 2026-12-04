@@ -8,12 +8,15 @@ import type { BulkDownloadProgress } from "./bulk-download";
 import type {
   DataDownloadOptions,
   DataDownloadState,
+  DownloadVerify,
   StepPlan,
   PreflightCheck,
 } from "./data-download";
 import type { JobsState, JobsUpdate } from "./jobs";
 import type { SmartFillPlan } from "./source-capabilities";
 import type { ConfirmRequest } from "./confirm";
+import type { RepairAction } from "./repair-plan";
+import type { RepairToolId } from "./repairs";
 
 export interface GameRecord {
   game_id: number;
@@ -2259,6 +2262,17 @@ export type ScanResult =
   | { ok: true; scan: MissingDataScan }
   | { ok: false; reason: "stopped" | "busy" | "failed"; message: string };
 
+// A repair job's end: what it did and, for a repair plan, the gaps of its games before → after
+export type RepairRunResult =
+  | {
+      ok: true;
+      summary: string;
+      verify: DownloadVerify | null;
+      // Games a rebuild left as they were, with the reason
+      skipped: Array<{ gameId: number; reason: string }>;
+    }
+  | { ok: false; reason: "cancelled" | "busy" | "stopped" | "failed"; message: string };
+
 export interface GameInspection {
   gameId: number;
   queueId: number;
@@ -2738,6 +2752,14 @@ export interface ElectronAPI {
     queue?: number;
     only?: string;
   }) => Promise<ScanResult>;
+  // The repair plan for checks of the last scan, worked out in the main process
+  repairPlan: (
+    checks: string[],
+  ) => Promise<{ ok: true; plan: RepairAction[] } | { ok: false; message: string }>;
+  // Asks about a backup, then runs the plan as a job
+  runRepair: (checks: string[]) => Promise<RepairRunResult>;
+  // One of the existing repairs as a job, with the backup question when it writes much
+  runRepairTool: (id: RepairToolId) => Promise<RepairRunResult>;
   inspectGame: (gameId: number) => Promise<GameInspection | null>;
   getAchievementTotals: (queue?: number, account?: string) => Promise<AchievementTotals>;
   getChallenges: () => Promise<ChallengesData>;

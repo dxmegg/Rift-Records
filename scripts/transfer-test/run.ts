@@ -29,6 +29,7 @@ import {
   getTrendsAugments,
 } from "../../src/main/db";
 import { MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
+import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
 import { restoreSummonerFull } from "../../src/main/db/summoner";
 import {
   createBackup,
@@ -769,6 +770,42 @@ assert.equal(
 );
 // ARAM games have no augments and never count as games of the tab
 assert.equal(getTrendsAugments(450, ALICE, "all").games, 0);
+
+// ---- the repair of chosen games rebuilds them from their stored data, and only them ----
+await openDb("rebuild");
+seed();
+const rowsOf = (gameId: number) =>
+  db
+    .prepare("SELECT * FROM match_participants WHERE game_id = ? ORDER BY participant_id")
+    .all(gameId);
+const untouched = rowsOf(1003);
+// 1001 lost its players, 1002 its stored game, 1004's owner row went back to the API's id
+db.prepare("DELETE FROM match_participants WHERE game_id = 1001").run();
+db.prepare("UPDATE games SET raw_gz = NULL WHERE game_id = 1002").run();
+const players1002 = rowsOf(1002);
+const rebuilt = rebuildGamesFromRaw([1001, 1002, 1004]);
+assert.equal(rebuilt.rebuilt, 2);
+assert.deepEqual(rebuilt.skipped, [{ gameId: 1002, reason: "no stored data, download again" }]);
+assert.equal(rowsOf(1001).length, 10);
+// A game without its stored data keeps its rows, another game is not touched at all
+assert.deepEqual(rowsOf(1002), players1002);
+assert.deepEqual(rowsOf(1003), untouched);
+// The owner's row is under the saved account's id again, so the owner checks still pass
+assert.equal(
+  db
+    .prepare("SELECT COUNT(*) FROM match_participants WHERE game_id = 1004 AND puuid = ?")
+    .pluck()
+    .get(ALICE),
+  1,
+);
+assert.deepEqual(
+  [
+    countMissing({ puuid: null, gameIds: [1001, 1004] })["your-win"],
+    countMissing({ puuid: null, gameIds: [1001, 1004] }).participants,
+  ],
+  [0, 0],
+);
+assert.deepEqual(rebuildGamesFromRaw([]), { rebuilt: 0, timelines: 0, skipped: [] });
 
 closeDatabase();
 console.log("transfer checks passed");

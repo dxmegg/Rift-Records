@@ -22,6 +22,8 @@ import { cacheDragonAsset } from "./dragon-assets";
 import { getBackupDir, getDbDir } from "./paths";
 import { databaseFacts, getDiagnostics } from "./diagnostics";
 import { runScanJob } from "./scan-job";
+import { planFromLastScan, runRepairPlanJob, runRepairTool } from "./repair-job";
+import { REPAIR_TOOLS } from "../shared/repairs";
 import { getLogsDir } from "./logger";
 import { changeBackupFolder, changeDbFolder, getStorageInfo } from "./storage";
 import { openExternalUrl } from "./security";
@@ -38,6 +40,7 @@ import { backfillTeamsLocal } from "./db/backfill-teams-local";
 import { backfillTimelineLocal } from "./db/backfill-timeline-local";
 import type { BackfillProgress } from "./db/timeline";
 import type {
+  RepairRunResult,
   DashboardData,
   HomeAccountFilter,
   HomeDashboardPayload,
@@ -1427,6 +1430,34 @@ export function registerIpcHandlers() {
       queue: typeof queue === "number" && Number.isFinite(queue) ? queue : undefined,
       only: typeof only === "string" ? only : undefined,
     });
+  });
+  // The window names checks of the last scan; the plan is worked out here, never taken from it
+  const checkIds = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
+  ipcMain.handle("repair:plan", (_event, checks: unknown) => planFromLastScan(checkIds(checks)));
+  ipcMain.handle("repair:run", async (event, checks: unknown): Promise<RepairRunResult> => {
+    const planned = planFromLastScan(checkIds(checks));
+    if (!planned.ok) return { ok: false, reason: "failed", message: planned.message };
+    const win = senderWindow(event);
+    if (
+      planned.plan.some((action) => action.needsBackup && action.id !== "download") &&
+      !(await askBackupFirst(win, "repairing these games", "pre-repair", true))
+    ) {
+      return { ok: false, reason: "cancelled", message: "Cancelled" };
+    }
+    return runRepairPlanJob(planned.plan, win);
+  });
+  ipcMain.handle("repair:tool", async (event, id: unknown): Promise<RepairRunResult> => {
+    const tool = REPAIR_TOOLS.find((t) => t.id === id);
+    if (!tool) return { ok: false, reason: "failed", message: "Unknown repair" };
+    const win = senderWindow(event);
+    if (
+      tool.needsBackup &&
+      !(await askBackupFirst(win, `running ${tool.title}`, "pre-repair", true))
+    ) {
+      return { ok: false, reason: "cancelled", message: "Cancelled" };
+    }
+    return runRepairTool(tool.id, win);
   });
   ipcMain.handle("db:inspect-game", (_event, gameId: unknown) =>
     typeof gameId === "number" && Number.isInteger(gameId)

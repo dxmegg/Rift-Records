@@ -407,7 +407,26 @@ export function scanMissingData(
 }
 
 export function checkLabel(id: string): string {
-  return CHECKS.find((check) => check.id === id)?.label ?? id;
+  return (
+    CHECKS.find((check) => check.id === id)?.label ??
+    (id in DEEP_CHECKS ? DEEP_CHECKS[id as DeepCheckId].label : id)
+  );
+}
+
+// Every game of the scope that one quick check finds now, not only the newest shown: what the
+// repair plan works from. An unknown check, or one about accounts, has no games.
+export function missingGameIds(options: ScanOptions, checkId: string): number[] {
+  const champion = championCheck(options.knownChampions ?? []);
+  const check = [...CHECKS, ...(champion ? [champion] : [])].find((c) => c.id === checkId);
+  if (!check) return [];
+  const { scope, params } = scopeWhere(options);
+  return (
+    db
+      .prepare(
+        `SELECT g.game_id AS id FROM games g WHERE ${scope} AND ${check.expected} AND ${check.missing}`,
+      )
+      .all(...params) as { id: number }[]
+  ).map((row) => row.id);
 }
 
 // Gaps per check at once, without a job: for a download's games (usually hundreds)
