@@ -6,6 +6,15 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 
 ## Recent Changes
 
+**1.1.0**
+
+- **(NEW)** New look: AMOLED black, matte square panels, IBM Plex fonts, and an Appearance tab in Settings
+- **(NEW)** Stats coloured by how good they are against your own games in each mode; gold only for top results and records
+- **(NEW)** Collapsible sidebar in groups, a back button and a notification center
+- **(IMPROVED)** Calmer Trends, Match History, Records and Home; Data Downloader and Storage easier to read
+- **(CHANGED)** Dates and numbers in one English format; remakes show as "Remake"
+- Various small fixes
+
 **1.0.4-b**
 
 - **(REMOVED)** Sync & repair tab in Settings: downloads and repairs are in the Database Manager
@@ -32,12 +41,6 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 **1.0.2-b**
 
 - **(NEW)** Added an easter egg
-- Various small fixes
-
-**1.0.2**
-
-- **(IMPROVED)** Much faster export, and faster import
-- **(IMPROVED)** Animated progress bar with a percentage for export and import
 - Various small fixes
 
 Full history: [CHANGELOG.md](CHANGELOG.md) · [Early builds changelog](CHANGELOG-EARLY.md)

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0 (2026-12-05)
+
+- New look: AMOLED black window, matte panels with square corners, IBM Plex Sans for text and IBM Plex Mono for numbers, one accent colour per mode
+- New Appearance tab in Settings: AMOLED background, matte or glossy panels, animations
+- Stats are coloured by how good they are (poor, good, great, elite) against your own games in each mode; gold with a shine only for top results and records
+- Win rates are graded with the number of games in mind, so a short lucky run no longer shows as elite; the hover says how many games it rests on
+- Trends, Items and Augments use the same colour scale as the rest of the app; averages that mix modes are no longer coloured
+- Sidebar in groups (Play, Analytics, Social & progress) that can be collapsed, and a back button in the title bar
+- Notification center and an indicator when the app is busy; games of a searched player who is one of your accounts are saved as your own
+- Dates in English everywhere ("today", "3 days ago", "4 Dec"), and one number format with K only from 100 000
+- Calmer screens: fewer competing colours in Trends, Match History, Records and Home; Records hides cards that make no sense in a mode
+- Data Downloader in four numbered sections, with the chosen source described under its buttons
+- Storage shows the main tables first, with the rest under "Show all tables"; account lists get a search field from 12 accounts
+- Remakes show as "Remake" instead of a win or a loss
+- The kill map shows the map the game was played on
+- Fixed cut-off labels in Home, Your Profile, Match History and Records
+
 ## 1.0.4-b (2026-12-04)
 
 - Removed the Sync & repair tab from Settings: downloads and repairs live in the Database Manager
