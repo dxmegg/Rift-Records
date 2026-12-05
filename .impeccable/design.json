@@ -527,7 +527,12 @@
       {
         "name": "prestige-shine",
         "value": "light sweep ~1.2s, every ~6s",
-        "purpose": "The one decorative motion: gold prestige values."
+        "purpose": "Decorative motion: gold prestige values."
+      },
+      {
+        "name": "in-game-dot",
+        "value": "pulse, Tailwind animate-pulse",
+        "purpose": "Decorative motion: the dot beside Live game in the sidebar while a game runs; off with reduced motion."
       }
     ],
     "breakpoints": []

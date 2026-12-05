@@ -77,11 +77,11 @@ export function LiveScouting({ players, allyTeam }: { players: LivePlayer[]; all
     return (
       <div
         key={p.riotId || p.summonerName}
-        className="grid grid-cols-[minmax(150px,1fr)_minmax(0,1.5fr)_minmax(0,1.3fr)] items-center gap-x-4 gap-y-1 rounded-xl border border-lol-border/60 bg-black/25 px-3.5 py-2.5"
+        className="grid grid-cols-[minmax(150px,1fr)_minmax(0,1.5fr)_minmax(0,1.3fr)] items-center gap-x-4 gap-y-1 rounded-card border border-lol-border/60 bg-black/25 px-3.5 py-2.5"
       >
         <Who player={p} fallback={p.championName} ally={isAlly} size={30} />
 
-        <div className="text-[12.5px] leading-snug text-lol-text">
+        <div className="text-body leading-snug text-lol-text">
           {same ? (
             <>
               {isAlly ? "Teamed" : "Faced"} <b className="text-lol-text-bright">{same.games}×</b>
@@ -90,21 +90,21 @@ export function LiveScouting({ players, allyTeam }: { players: LivePlayer[]; all
                 {pct(same.wins, same.games)}%
               </b>{" "}
               your win rate
-              <span className="text-lol-text/60">
+              <span className="text-fg-subtle">
                 {" · "}last {formatTimeAgo(same.lastPlayed)}
               </span>
             </>
           ) : (
-            <span className="text-lol-text/70">First meeting</span>
+            <span className="text-fg-subtle">First meeting</span>
           )}
           {other && (
-            <div className="text-[11.5px] text-lol-text/70">
+            <div className="text-caption text-fg-subtle">
               Also {isAlly ? "faced" : "teamed"} {other.games}×
             </div>
           )}
         </div>
 
-        <div className="text-[12.5px] leading-snug text-lol-text">
+        <div className="text-body leading-snug text-lol-text">
           {versus && versus.games > 0 ? (
             <>
               {isAlly ? "With" : "Against"} {champName}:{" "}
@@ -115,7 +115,7 @@ export function LiveScouting({ players, allyTeam }: { players: LivePlayer[]; all
               </b>
             </>
           ) : (
-            <span className="text-lol-text/70">
+            <span className="text-fg-subtle">
               {isAlly ? "Never teamed with" : "Never faced"} {champName} on this champion
             </span>
           )}
@@ -130,10 +130,10 @@ export function LiveScouting({ players, allyTeam }: { players: LivePlayer[]; all
 
   return (
     <Panel variant="tile">
-      <Title aside={<span className="text-[13px] text-lol-text">From your match history</span>}>
+      <Title aside={<span className="text-body text-lol-text">From your match history</span>}>
         Scouting
       </Title>
-      <p className="mb-3 text-[12.5px] text-lol-text">
+      <p className="mb-3 text-body text-lol-text">
         Whether you have played with or against each of them before, and how{" "}
         {myChampionId != null ? getChampionName(champData, myChampionId) : "your champion"} has done
         against or alongside their champion.
@@ -141,7 +141,7 @@ export function LiveScouting({ players, allyTeam }: { players: LivePlayer[]; all
       <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2">
         <div>
           <div
-            className={`mb-2 font-display text-[11px] font-bold uppercase tracking-widest ${SIDE.enemy.text}`}
+            className={`mb-2 font-display text-label font-bold uppercase tracking-widest ${SIDE.enemy.text}`}
           >
             Enemies
           </div>
@@ -149,7 +149,7 @@ export function LiveScouting({ players, allyTeam }: { players: LivePlayer[]; all
         </div>
         <div>
           <div
-            className={`mb-2 font-display text-[11px] font-bold uppercase tracking-widest ${SIDE.ally.text}`}
+            className={`mb-2 font-display text-label font-bold uppercase tracking-widest ${SIDE.ally.text}`}
           >
             Your team
           </div>

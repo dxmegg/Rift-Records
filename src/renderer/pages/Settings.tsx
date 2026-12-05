@@ -44,16 +44,16 @@ export default function Settings() {
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
       <div className="shrink-0">
-        <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
+        <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
           Settings
         </h1>
-        <p className="mt-2 text-[13px] text-lol-text">
+        <p className="mt-2 text-body text-lol-text">
           {SETTINGS_TABS.find((t) => t.id === tab)?.hint}
         </p>
       </div>
       <div
         role="tablist"
-        className="flex w-fit shrink-0 flex-wrap gap-1 rounded-xl border border-lol-border/60 bg-black/30 p-1"
+        className="flex w-fit shrink-0 flex-wrap gap-1 rounded-card border border-lol-border/60 bg-black/30 p-1"
       >
         {SETTINGS_TABS.map((t) => (
           <button
@@ -62,7 +62,7 @@ export default function Settings() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`h-9 rounded-lg px-5 text-xs font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60 ${
+            className={`h-9 rounded-tile px-5 text-caption font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
               tab === t.id
                 ? "bg-lol-crimson/35 text-lol-text-bright"
                 : "text-lol-text hover:bg-white/5 hover:text-lol-text-bright"

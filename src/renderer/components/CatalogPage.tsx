@@ -120,8 +120,8 @@ export function CatalogPage({
     <button
       type="button"
       onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : true }))}
-      className={`${align} text-[10px] font-bold uppercase tracking-wider transition-colors hover:text-lol-text-bright ${
-        sort.key === key ? "text-lol-gold" : "text-lol-text"
+      className={`${align} text-label font-bold uppercase tracking-wider transition-colors hover:text-lol-text-bright ${
+        sort.key === key ? "text-fg-subtle" : "text-lol-text"
       }`}
     >
       {label}
@@ -136,18 +136,18 @@ export function CatalogPage({
       onClick={() => row && onOpen(row.id)}
       className="app-tile flex min-w-0 items-center gap-3 !p-3 text-left"
     >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-black/30">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-tile bg-black/30">
         {row?.icon(44)}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[10px] font-bold uppercase tracking-widest text-lol-gold">
+        <span className="block text-label font-bold uppercase tracking-widest text-fg-subtle">
           {label}
         </span>
-        <span className="block truncate font-display text-[14px] font-bold text-lol-text-bright">
+        <span className="block font-display text-title font-bold text-lol-text-bright [overflow-wrap:anywhere]">
           {row?.name ?? "Not enough games"}
         </span>
       </span>
-      <span className="shrink-0 font-display text-[18px] font-bold tabular-nums text-lol-text-bright">
+      <span className="shrink-0 font-display text-section font-bold tabular-nums text-lol-text-bright">
         {row ? value(row) : "—"}
       </span>
     </button>
@@ -157,10 +157,10 @@ export function CatalogPage({
     <div className="flex min-h-full w-full flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
+          <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
             {title}
           </h1>
-          <p className="mt-2 text-[13px] text-lol-text">
+          <p className="mt-2 text-body text-lol-text">
             {subtitle}
             {!loading &&
               ` · ${formatNumber(rows.length)} ${noun} · ${formatNumber(totals.games)} picks · ${totals.average.toFixed(1)}% average win rate`}
@@ -188,7 +188,7 @@ export function CatalogPage({
                 <span style={{ color: group === g.value ? undefined : g.color }}>{g.value}</span>
               </FilterChip>
             ))}
-            <span className="ml-3 text-[10px] font-bold uppercase tracking-wider text-lol-text">
+            <span className="ml-3 text-label font-bold uppercase tracking-wider text-lol-text">
               Min games
             </span>
             {[0, 10, 25, 50].map((n) => (
@@ -205,22 +205,22 @@ export function CatalogPage({
             />
           </div>
           <div className={`${COLUMNS} pb-2`}>
-            <span className="text-right text-[10px] font-bold text-lol-text">#</span>
+            <span className="text-right text-caption font-bold text-lol-text">#</span>
             {header("name", "Name", "text-left")}
             {header("games", "Picks", "text-left")}
             {header("winRate", "Win rate", "text-left")}
-            <span className="text-right text-[10px] font-bold uppercase tracking-wider text-lol-text">
+            <span className="text-right text-label font-bold uppercase tracking-wider text-lol-text">
               Vs avg
             </span>
             {header("trend", "Trend")}
-            <span className="text-right text-[10px] font-bold uppercase tracking-wider text-lol-text">
+            <span className="text-right text-label font-bold uppercase tracking-wider text-lol-text">
               {extraLabel}
             </span>
           </div>
         </div>
 
         {loading || visible.length === 0 ? (
-          <div className="py-10 text-center text-sm text-lol-text">
+          <div className="py-10 text-center text-body text-lol-text">
             {loading ? "Loading…" : `No ${noun} match these filters.`}
           </div>
         ) : (
@@ -238,27 +238,27 @@ export function CatalogPage({
                 }}
                 className={`${COLUMNS} w-full border-b border-lol-border/30 py-2 text-left transition-colors last:border-0 hover:bg-white/[0.05]`}
               >
-                <span className="text-right text-xs tabular-nums text-lol-text/60">
+                <span className="text-right text-caption font-mono tabular-nums text-fg-subtle">
                   {index + 1}
                 </span>
                 <span className="flex min-w-0 items-center gap-3">
                   <span
-                    className="shrink-0 overflow-hidden rounded-lg border"
+                    className="shrink-0 overflow-hidden rounded-tile border"
                     style={{ borderColor: row.color }}
                   >
                     {row.icon(34)}
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-[14px] font-semibold text-lol-text-bright">
+                    <span className="block text-title font-semibold text-lol-text-bright [overflow-wrap:anywhere]">
                       {row.name}
                     </span>
-                    <span className="block text-[11px] font-semibold" style={{ color: row.color }}>
+                    <span className="block text-caption font-semibold" style={{ color: row.color }}>
                       {row.group}
                     </span>
                   </span>
                 </span>
                 <span>
-                  <span className="text-[13px] tabular-nums text-lol-text-bright">
+                  <span className="text-body font-mono tabular-nums text-lol-text-bright">
                     {formatNumber(row.games)}
                   </span>
                   <span className="mt-1 block h-1 overflow-hidden rounded-full bg-white/[0.07]">
@@ -272,7 +272,7 @@ export function CatalogPage({
                 </span>
                 <span className="flex items-center gap-2">
                   <span
-                    className={`w-14 font-display text-[15px] font-bold tabular-nums ${tone(wr - 50)}`}
+                    className={`w-14 font-display text-title font-bold tabular-nums ${tone(wr - 50)}`}
                   >
                     {wr.toFixed(1)}%
                   </span>
@@ -284,15 +284,17 @@ export function CatalogPage({
                     <span className="absolute inset-y-0 left-1/2 w-px bg-white/40" />
                   </span>
                 </span>
-                <span className={`text-right text-xs tabular-nums ${tone(wr - totals.average)}`}>
+                <span
+                  className={`text-right text-caption font-mono tabular-nums ${tone(wr - totals.average)}`}
+                >
                   {signed(wr - totals.average)}
                 </span>
                 <span
-                  className={`text-right text-xs tabular-nums ${row.trend == null ? "text-lol-text/50" : tone(row.trend)}`}
+                  className={`text-right text-caption font-mono tabular-nums ${row.trend == null ? "text-fg-subtle" : tone(row.trend)}`}
                 >
                   {row.trend == null ? "—" : signed(row.trend)}
                 </span>
-                <span className="flex items-center justify-end gap-1 text-xs text-lol-text">
+                <span className="flex items-center justify-end gap-1 text-caption text-lol-text">
                   {row.extra}
                 </span>
               </button>

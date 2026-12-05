@@ -53,7 +53,7 @@ export function MatchPlayerTimeline({
       <Panel variant="tile">
         <Title
           aside={
-            <span className="text-[13px] text-lol-text">
+            <span className="text-body text-lol-text">
               {minutes > 0 && `${((frames.at(-1)?.cs ?? 0) / minutes).toFixed(1)} CS/min`}
               {takedown != null && ` · last takedown ${clock(takedown)}`}
               {player.skinName ? ` · skin ${player.skinName}` : ""}
@@ -72,11 +72,11 @@ export function MatchPlayerTimeline({
               title={p.summonerName}
               aria-label={p.summonerName}
               onClick={() => setPicked(p.participantId)}
-              className={`rounded-lg border-2 p-0.5 ${
-                p === player ? "border-lol-gold" : "border-transparent opacity-60"
+              className={`rounded-tile border-2 p-0.5 ${
+                p === player ? "border-lol-crimson" : "border-transparent opacity-60"
               }`}
             >
-              <ChampionIcon championId={p.championId} size={36} className="rounded-md" />
+              <ChampionIcon championId={p.championId} size={36} className="rounded-tile" />
             </button>
           ))}
         </div>
@@ -108,14 +108,14 @@ export function MatchPlayerTimeline({
             {skills.map((skill, i) => (
               <li
                 key={i}
-                className={`flex w-9 flex-col items-center rounded-md border border-lol-border/60 py-1 ${
+                className={`flex w-9 flex-col items-center rounded-tile border border-lol-border/60 py-1 ${
                   skill === "R"
                     ? "bg-lol-gold/15 text-lol-gold"
                     : "bg-black/25 text-lol-text-bright"
                 }`}
               >
-                <span className="text-[10px] text-lol-text">{i + 1}</span>
-                <span className="text-[14px] font-bold">{skill}</span>
+                <span className="text-caption text-lol-text">{i + 1}</span>
+                <span className="text-title font-bold">{skill}</span>
               </li>
             ))}
           </ol>
@@ -124,16 +124,16 @@ export function MatchPlayerTimeline({
 
       {visits.length > 0 && (
         <Panel variant="tile">
-          <Title aside={<span className="text-[13px] text-lol-text">Faded: sold</span>}>
+          <Title aside={<span className="text-body text-lol-text">Faded: sold</span>}>
             Item order
           </Title>
           <ol className="flex flex-wrap gap-2">
             {visits.map((visit, i) => (
               <li
                 key={i}
-                className="rounded-lg border border-lol-border/60 bg-black/25 px-2 py-1.5"
+                className="rounded-tile border border-lol-border/60 bg-black/25 px-2 py-1.5"
               >
-                <div className="mb-1 text-[11px] tabular-nums text-lol-text">
+                <div className="mb-1 text-caption font-mono tabular-nums text-lol-text">
                   {clock(visit[0].ms)}
                 </div>
                 <div className="flex gap-1">

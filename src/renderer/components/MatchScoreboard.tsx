@@ -58,7 +58,7 @@ export default function MatchScoreboard({
 
   if (participants.length === 0) {
     return (
-      <div className="text-sm text-lol-text text-center py-4">Full game data not available.</div>
+      <div className="text-body text-lol-text text-center py-4">Full game data not available.</div>
     );
   }
 
@@ -236,7 +236,7 @@ function ArenaTeamBlock({
         }`}
       >
         <span
-          className={`text-sm font-display font-bold uppercase tracking-wider ${
+          className={`text-body font-display font-bold uppercase tracking-wider ${
             isTopThree ? "text-lol-win" : "text-lol-loss"
           }`}
         >
@@ -244,29 +244,29 @@ function ArenaTeamBlock({
           {isTopThree ? " — Victory" : " — Defeat"}
         </span>
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="KDA">
               <span className="text-lol-text-bright">
                 {formatKDA(totals.kills, totals.deaths, totals.assists)}
               </span>
             </TeamStat>
           </div>
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Damage">
               <span className="text-red-400">{compact(totals.dmg)}</span>
             </TeamStat>
           </div>
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Taken">
               <span className="text-sky-400">{compact(totals.taken)}</span>
             </TeamStat>
           </div>
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Gold">
               <span className="text-lol-gold">{compact(totals.gold)}</span>
             </TeamStat>
           </div>
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Heal">
               <span className="text-emerald-400">{compact(totals.heal)}</span>
             </TeamStat>
@@ -282,7 +282,7 @@ function ArenaTeamBlock({
       />
 
       <div
-        className={`px-4 py-1.5 border-b border-lol-border/40 grid ${ARENA_GRID_COLS} gap-2 items-center text-[10px] font-bold text-lol-text uppercase tracking-wider bg-white/[0.015]`}
+        className={`px-4 py-1.5 border-b border-lol-border/40 grid ${ARENA_GRID_COLS} gap-2 items-center text-label font-bold text-lol-text uppercase tracking-wider bg-white/[0.015]`}
       >
         <span></span>
         <span className="text-left">Player</span>
@@ -340,24 +340,24 @@ function ArenaPlayerRow({
   return (
     <div
       className={`px-4 py-2 border-b border-lol-border/20 last:border-b-0 grid ${ARENA_GRID_COLS} gap-2 items-center transition-colors hover:bg-white/[0.03] ${
-        p.isSelf ? "border-l-2 border-l-lol-gold bg-lol-gold/[0.06]" : ""
+        p.isSelf ? "bg-card-active" : ""
       }`}
     >
       <div className="relative flex items-center gap-0.5">
         <ChampionIcon
           championId={p.championId}
           size={34}
-          className="rounded-lg ring-1 ring-lol-border"
+          className="rounded-tile ring-1 ring-lol-border"
         />
         <div className="flex flex-col gap-0.5">
-          <div className="rounded-md border border-lol-border/50 bg-black/30 p-0.5">
+          <div className="rounded-tile border border-lol-border/50 bg-black/30 p-0.5">
             <SummonerSpellIcon spellId={p.spell1Id} size={15} />
           </div>
-          <div className="rounded-md border border-lol-border/50 bg-black/30 p-0.5">
+          <div className="rounded-tile border border-lol-border/50 bg-black/30 p-0.5">
             <SummonerSpellIcon spellId={p.spell2Id} size={15} />
           </div>
         </div>
-        <span className="absolute -left-1 -top-1 text-[9px] font-semibold text-lol-text-bright">
+        <span className="absolute -left-1 -top-1 text-caption font-semibold text-lol-text-bright">
           {placement != null ? placement : "—"}
         </span>
       </div>
@@ -374,14 +374,14 @@ function ArenaPlayerRow({
             });
           }}
           disabled={!onPlayerClick || !p.puuid}
-          className={`text-xs font-display truncate text-left max-w-full transition-colors ${
+          className={`text-caption font-display truncate text-left max-w-full transition-colors ${
             p.isSelf ? "text-lol-gold font-semibold" : "text-lol-text-bright"
           } ${onPlayerClick && p.puuid ? "cursor-pointer hover:text-lol-gold" : "cursor-default"}`}
           title={p.gameName && p.tagLine ? `${p.gameName}#${p.tagLine}` : undefined}
         >
           {p.summonerName}
         </button>
-        <div className="text-[10px] font-display text-lol-text truncate transition-colors hover:text-lol-gold">
+        <div className="text-caption font-display text-lol-text truncate transition-colors hover:text-lol-gold">
           {getChampionName(champData, p.championId)}
           {p.premadeGroup ? (
             <span className="ml-1 text-lol-gold">· premade {p.premadeGroup}</span>
@@ -390,11 +390,11 @@ function ArenaPlayerRow({
       </div>
 
       <div className="text-center">
-        <div className="whitespace-nowrap font-display text-[13px] font-semibold text-lol-text-bright">
+        <div className="whitespace-nowrap font-display text-body font-semibold text-lol-text-bright">
           {formatKDA(p.kills, p.deaths, p.assists)}
         </div>
         <div
-          className={`text-[11px] ${
+          className={`text-caption ${
             parseFloat(kda) >= 3 || kda === "Perfect" ? "text-lol-gold" : "text-lol-text"
           }`}
         >
@@ -405,27 +405,27 @@ function ArenaPlayerRow({
       <ScoreboardBar value={p.totalDamageDealtToChampions} max={maxStats.dmg} color="bg-lol-loss" />
       <ScoreboardBar value={p.totalDamageTaken} max={maxStats.taken} color="bg-lol-assist" />
 
-      <div className="text-right font-display text-[12.5px] font-semibold text-lol-gold">
+      <div className="text-right font-display text-body font-semibold text-lol-gold">
         {p.goldEarned >= 1000 ? `${(p.goldEarned / 1000).toFixed(1)}k` : p.goldEarned}
       </div>
-      <div className="text-right font-display text-[12.5px] font-semibold text-lol-win">
+      <div className="text-right font-display text-body font-semibold text-lol-win">
         {p.totalHeal >= 1000 ? `${(p.totalHeal / 1000).toFixed(1)}k` : p.totalHeal}
       </div>
 
       <div className="flex gap-0.5 justify-center">
         {p.items.slice(0, 6).map((itemId, i) => (
-          <div key={i} className="rounded-md border border-lol-border/50 bg-black/30 p-0.5">
+          <div key={i} className="rounded-tile border border-lol-border/50 bg-black/30 p-0.5">
             <ItemIcon itemId={itemId} size={22} patch={patch} />
           </div>
         ))}
-        <div className="ml-0.5 rounded-md border border-lol-border/50 bg-black/30 p-0.5">
+        <div className="ml-0.5 rounded-tile border border-lol-border/50 bg-black/30 p-0.5">
           <ItemIcon itemId={p.items[6] ?? 0} size={22} patch={patch} />
         </div>
       </div>
 
       <div className="flex items-center gap-1 justify-center">
         {p.augments.map((augId, i) => (
-          <div key={i} className="rounded-md border border-lol-border/50 bg-black/30 p-0.5">
+          <div key={i} className="rounded-tile border border-lol-border/50 bg-black/30 p-0.5">
             <AugmentIcon augmentId={augId} size={22} patch={patch} />
           </div>
         ))}
@@ -476,12 +476,12 @@ function TeamScoreboard({
         className={`px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 ${isWin ? "bg-gradient-to-r from-lol-win/30 via-lol-win/10 to-transparent" : "bg-gradient-to-r from-lol-loss/30 via-lol-loss/10 to-transparent"}`}
       >
         <span
-          className={`text-[15px] font-display font-bold uppercase tracking-wider ${isWin ? "text-lol-win" : "text-lol-loss"}`}
+          className={`text-title font-display font-bold uppercase tracking-wider ${isWin ? "text-lol-win" : "text-lol-loss"}`}
         >
           Team {teamId === 100 ? "1" : "2"} — {remake ? "Remake" : isWin ? "Victory" : "Defeat"}
         </span>
         <div className="ml-auto flex flex-wrap items-baseline gap-x-5 gap-y-1">
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Avg score">
               <span
                 className={totals.avgScore != null ? scoreColor(totals.avgScore) : "text-lol-text"}
@@ -490,34 +490,34 @@ function TeamScoreboard({
               </span>
             </TeamStat>
           </div>
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="KDA">
               <span className="text-lol-text-bright">
                 {formatKDA(totals.kills, totals.deaths, totals.assists)}
               </span>
             </TeamStat>
           </div>
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Damage">
               <span className="text-red-400">{compact(totals.dmg)}</span>
             </TeamStat>
           </div>
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Taken">
               <span className="text-sky-400">{compact(totals.taken)}</span>
             </TeamStat>
           </div>
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="CS">
               <span className="text-lol-text-bright">{formatNumber(totals.cs)}</span>
             </TeamStat>
           </div>
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Gold">
               <span className="text-lol-gold">{compact(totals.gold)}</span>
             </TeamStat>
           </div>
-          <div className="flex items-baseline rounded-lg bg-black/25 px-2.5 py-1">
+          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Heal">
               <span className="text-emerald-400">{compact(totals.heal)}</span>
             </TeamStat>
@@ -535,7 +535,7 @@ function TeamScoreboard({
       {/* Column headers */}
       <div className="p-3 pt-2">
         <div
-          className={`mb-2 grid ${GRID_COLS} items-center gap-x-3 px-3 text-[10.5px] font-bold uppercase tracking-widest text-lol-text`}
+          className={`mb-2 grid ${GRID_COLS} items-center gap-x-3 px-3 text-label font-bold uppercase tracking-widest text-lol-text`}
         >
           <span>Player</span>
           <span className="text-center">Score</span>
@@ -606,8 +606,8 @@ function computeTeamTotals(players: ParsedParticipant[], scores: Map<number, Sco
 function TeamStat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-      <span className="text-[10px] font-bold uppercase tracking-wider text-lol-text">{label}</span>
-      <span className="font-display text-[12.5px] font-semibold tabular-nums">{children}</span>
+      <span className="text-label font-bold uppercase tracking-wider text-lol-text">{label}</span>
+      <span className="font-display text-body font-semibold tabular-nums">{children}</span>
     </div>
   );
 }
@@ -617,7 +617,7 @@ function ScoreboardBar({ value, max, color }: { value: number; max: number; colo
   const pct = max > 0 ? Math.round((value / max) * 100) : 0;
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-right font-display text-[12px] font-semibold tabular-nums text-lol-text-bright">
+      <span className="text-right font-display text-caption font-semibold tabular-nums text-lol-text-bright">
         {value >= 1000 ? `${(value / 1000).toFixed(1)}k` : value}
       </span>
       <div className="h-1 overflow-hidden rounded-full bg-white/[0.07]">
@@ -630,7 +630,7 @@ function ScoreboardBar({ value, max, color }: { value: number; max: number; colo
 // Same card look as the Match History list: dark card, value on top, a coloured line scaled to the
 // best player in the game, per-minute rate underneath.
 const CARD_CLASS =
-  "grid items-center gap-x-3 rounded-xl border border-lol-border bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_60%),color-mix(in_oklab,var(--theme-card)_40%,black)] px-3 py-2.5 transition-colors hover:border-lol-border-hover";
+  "grid items-center gap-x-3 rounded-card border border-lol-border bg-lol-card px-3 py-2.5 transition-colors hover:border-lol-border-hover";
 
 function scoreClass(score: number) {
   if (score >= 8) return "bg-lol-win/15 text-lol-win";
@@ -655,15 +655,15 @@ function BarStat({
   const pct = max > 0 ? Math.min(100, (total / max) * 100) : 0;
   return (
     <div className="pr-2">
-      <div className="font-display text-[16px] font-bold tabular-nums text-lol-text-bright">
+      <div className="font-display text-title font-bold tabular-nums text-lol-text-bright">
         {formatNumber(total)}
       </div>
       <div className="my-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
         <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
       </div>
-      <div className="text-[12px] tabular-nums text-lol-text">
+      <div className="text-caption font-mono tabular-nums text-lol-text">
         {perMin}
-        <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide">{unit}</span>
+        <span className="ml-1 text-label font-semibold uppercase tracking-wide">{unit}</span>
       </div>
     </div>
   );
@@ -698,23 +698,17 @@ function PlayerRow({
   const perMin = (v: number) => formatNumber(Math.round(v / minutes));
 
   return (
-    <div
-      className={`${CARD_CLASS} ${GRID_COLS} ${
-        p.win
-          ? "shadow-[inset_4px_0_0_var(--theme-win)]"
-          : "shadow-[inset_4px_0_0_var(--theme-loss)]"
-      } ${p.isSelf ? "!border-lol-gold/70 bg-lol-gold/[0.05]" : ""}`}
-    >
+    <div className={`${CARD_CLASS} ${GRID_COLS} ${p.isSelf ? "bg-card-active" : ""}`}>
       {/* Champion, summoner spells and names */}
       <div className="flex min-w-0 items-center gap-3">
         <ChampionIcon
           championId={p.championId}
           size={56}
-          className="h-14 w-14 shrink-0 rounded-lg border border-lol-border-hover object-cover"
+          className="h-14 w-14 shrink-0 rounded-tile border border-lol-border-hover object-cover"
         />
         <div className="flex shrink-0 flex-col gap-1">
           {[p.spell1Id, p.spell2Id].map((spell, i) => (
-            <div key={i} className="rounded-md border border-lol-border/50 bg-black/30 p-0.5">
+            <div key={i} className="rounded-tile border border-lol-border/50 bg-black/30 p-0.5">
               <SummonerSpellIcon spellId={spell} size={22} />
             </div>
           ))}
@@ -731,14 +725,14 @@ function PlayerRow({
               });
             }}
             disabled={!onPlayerClick || !p.puuid}
-            className={`block max-w-full truncate text-left font-display text-[15px] font-semibold transition-colors ${
+            className={`block max-w-full truncate text-left font-display text-title font-semibold transition-colors ${
               p.isSelf ? "text-lol-gold" : "text-lol-text-bright hover:text-lol-gold"
             } ${onPlayerClick && p.puuid ? "cursor-pointer" : "cursor-default"}`}
             title={p.gameName && p.tagLine ? `${p.gameName}#${p.tagLine}` : undefined}
           >
             {p.summonerName}
           </button>
-          <div className="truncate text-[12px] text-lol-text">
+          <div className="truncate text-caption text-lol-text">
             {getChampionName(champData, p.championId)}
             {p.premadeGroup ? (
               <span className="ml-1 text-lol-gold">· premade {p.premadeGroup}</span>
@@ -750,11 +744,11 @@ function PlayerRow({
       <ScoreCell score={score} />
 
       <div>
-        <div className="whitespace-nowrap font-display text-[18px] font-bold tabular-nums text-lol-text-bright">
+        <div className="whitespace-nowrap font-display text-section font-bold tabular-nums text-lol-text-bright">
           {p.kills} / <span className="text-lol-loss">{p.deaths}</span> / {p.assists}
         </div>
         <div
-          className={`text-[12.5px] font-semibold ${
+          className={`text-body font-semibold ${
             parseFloat(kda) >= 4 || kda === "Perfect" ? "text-lol-gold" : "text-lol-text"
           }`}
         >
@@ -785,20 +779,20 @@ function PlayerRow({
       />
 
       <div>
-        <div className="font-display text-[16px] font-bold tabular-nums text-lol-gold">
+        <div className="font-display text-title font-bold tabular-nums text-lol-gold">
           {formatNumber(p.goldEarned)}
         </div>
-        <div className="mt-1 text-[12px] tabular-nums text-lol-text">
+        <div className="mt-1 text-caption font-mono tabular-nums text-lol-text">
           {perMin(p.goldEarned)}
-          <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide">gpm</span>
+          <span className="ml-1 text-label font-semibold uppercase tracking-wide">gpm</span>
         </div>
       </div>
 
       <div>
-        <div className="font-display text-[16px] font-bold tabular-nums text-lol-text-bright">
+        <div className="font-display text-title font-bold tabular-nums text-lol-text-bright">
           {p.cs}
         </div>
-        <div className="mt-1 text-[12px] tabular-nums text-lol-text">
+        <div className="mt-1 text-caption font-mono tabular-nums text-lol-text">
           {(p.cs / minutes).toFixed(1)}/min
         </div>
       </div>
@@ -820,7 +814,10 @@ function PlayerRow({
         {showAugments ? (
           <div className="grid grid-cols-[repeat(3,36px)] gap-1">
             {p.augments.map((augId, i) => (
-              <div key={i} className="h-9 w-9 overflow-hidden rounded-lg border border-lol-gold/40">
+              <div
+                key={i}
+                className="h-9 w-9 overflow-hidden rounded-tile border border-lol-gold/40"
+              >
                 <AugmentIcon augmentId={augId} size={36} patch={patch} />
               </div>
             ))}
@@ -850,7 +847,7 @@ function ScoreCell({ score }: { score?: ScoreBreakdown }) {
       onMouseLeave={() => setAnchor(null)}
     >
       <span
-        className={`w-14 rounded-lg py-1.5 text-center font-display text-[18px] font-bold tabular-nums ${
+        className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ${
           score ? scoreClass(score.score) : "text-lol-text"
         }`}
       >
@@ -858,7 +855,7 @@ function ScoreCell({ score }: { score?: ScoreBreakdown }) {
       </span>
       {score?.badge && (
         <span
-          className={`rounded px-1.5 py-px font-display text-[10px] font-bold tracking-wide ${
+          className={`rounded-tile px-1.5 py-px font-display text-caption font-bold tracking-wide ${
             score.badge === "MVP" ? "bg-lol-gold text-[#241705]" : "bg-violet-400 text-[#150c33]"
           }`}
         >

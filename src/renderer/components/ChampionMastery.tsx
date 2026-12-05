@@ -18,14 +18,14 @@ export function ChampionMastery({
         >
           <ChampionIcon championId={row.championId} size={38} className="rounded-full" />
           <div>
-            <b className="block font-display text-[14.5px] font-semibold text-lol-text-bright">
+            <b className="block font-display text-title font-semibold text-lol-text-bright">
               {getChampionName(champData, row.championId)}
             </b>
-            <small className="text-[12.5px] text-lol-text">
+            <small className="text-body text-lol-text">
               {(row.championPoints / 1000).toFixed(1)}K points
             </small>
           </div>
-          <span className="rounded-md border border-lol-gold/45 px-2 py-0.5 font-display text-[12px] font-semibold text-lol-gold">
+          <span className="rounded-tile border border-lol-gold/45 px-2 py-0.5 font-display text-caption font-semibold text-lol-gold">
             Level {row.championLevel}
           </span>
         </div>

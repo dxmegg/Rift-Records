@@ -39,7 +39,7 @@ export function UpdateButton() {
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`group relative flex h-8 w-8 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60 ${
+        className={`group relative flex h-8 w-8 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
           open
             ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
             : "border-lol-border/60 bg-lol-card/60 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
@@ -51,7 +51,7 @@ export function UpdateButton() {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-[440px] rounded-2xl border border-lol-border bg-[var(--theme-card)] p-4 text-left shadow-[0_18px_40px_-12px_rgba(0,0,0,0.9)]">
+        <div className="absolute right-0 top-full z-50 mt-2 w-[440px] rounded-card border border-lol-border bg-[var(--theme-card)] p-4 text-left">
           <UpdatePanel />
         </div>
       )}

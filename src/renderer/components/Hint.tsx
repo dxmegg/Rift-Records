@@ -12,7 +12,7 @@ export function Hint({ text, children }: { text: ReactNode; children: ReactNode 
         <span className="inline-flex min-w-0 max-w-full">{children}</span>
       </TooltipTrigger>
       <TooltipContent
-        className={`${TIP_CLASS} max-w-xs whitespace-normal text-left text-[12.5px] leading-snug text-lol-text-bright`}
+        className={`${TIP_CLASS} max-w-xs whitespace-normal text-left text-body leading-snug text-lol-text-bright`}
       >
         {text}
       </TooltipContent>

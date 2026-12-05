@@ -41,20 +41,20 @@ function ToolCard({
 }) {
   return (
     <Panel variant="tile" className="flex h-full flex-col gap-2">
-      <div className="font-display text-[16px] font-bold text-lol-text-bright">{tool.title}</div>
-      <p className="text-[12.5px] text-lol-text">
+      <div className="font-display text-title font-bold text-lol-text-bright">{tool.title}</div>
+      <p className="text-body text-lol-text">
         <span className="font-semibold text-lol-text-bright">What it does: </span>
         {tool.what}
       </p>
-      <p className="text-[12.5px] text-lol-text">
+      <p className="text-body text-lol-text">
         <span className="font-semibold text-lol-text-bright">Risk: </span>
         {tool.risk}
       </p>
-      <p className="text-[12.5px] text-lol-text">
+      <p className="text-body text-lol-text">
         <span className="font-semibold text-lol-text-bright">Backup first: </span>
         {tool.needsBackup ? "yes" : "no"}
       </p>
-      <p className="text-[12.5px] text-lol-text-bright">
+      <p className="text-body text-lol-text-bright">
         {last
           ? `Last run ${formatTimeAgo(last.job.endedAt ?? last.job.startedAt)}: ${
               last.job.state === "failed"
@@ -66,7 +66,7 @@ function ToolCard({
           : "Not run since the app started."}
       </p>
       {result && !result.ok && result.reason !== "cancelled" && (
-        <p className="text-[12.5px] text-lol-loss">
+        <p className="text-body text-lol-loss">
           {result.reason === "busy" ? `Busy: ${result.message}` : result.message}
         </p>
       )}
@@ -108,7 +108,7 @@ export default function RepairCenter() {
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
       <ManagerHeader title="Repair Center" />
-      <p className="text-[12.5px] text-lol-text">
+      <p className="text-body text-lol-text">
         Each repair works on the whole database. To fix chosen games, plan a repair in the{" "}
         <Link to="/wip/database-manager/scanner" className="text-lol-gold hover:underline">
           Scanner
@@ -128,7 +128,7 @@ export default function RepairCenter() {
           />
         ))}
       </div>
-      <p className="text-[12.5px] text-lol-text">
+      <p className="text-body text-lol-text">
         Downloads (backfill, timelines) are in the{" "}
         <Link to="/wip/database-manager/downloader" className="text-lol-gold hover:underline">
           Data Downloader →

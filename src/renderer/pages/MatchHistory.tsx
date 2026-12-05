@@ -32,7 +32,7 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: ReactN
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-lol-text-bright hover:bg-white/5"
+      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-body text-lol-text-bright hover:bg-white/5"
     >
       {children}
     </button>
@@ -40,7 +40,7 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: ReactN
 }
 
 // Every toolbar control is 38px tall with the same radius as the search box and tabs
-const SELECT_CLASS = "h-[38px] rounded-lg px-3.5";
+const SELECT_CLASS = "h-[38px] rounded-tile px-3.5";
 
 const NO_OPTIONS: MatchFilterOptions = {
   patches: [],
@@ -213,13 +213,13 @@ export default function MatchHistoryTab() {
     <div className="flex min-h-full w-full flex-col gap-5 pr-4">
       <Panel variant="featured">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className="font-display text-[22px] font-bold text-lol-text-bright">
+          <h1 className="font-display text-section font-bold text-lol-text-bright">
             Match History
-            <span className="ml-3 text-[13px] font-normal text-lol-text">{total} games</span>
+            <span className="ml-3 text-body font-normal text-lol-text">{total} games</span>
           </h1>
         </div>
 
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-lol-border/60 bg-black/20 p-2">
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-card border border-lol-border/60 bg-black/20 p-2">
           <ResultTabs value={resultFilter} onChange={setResultFilter} className="h-[38px]" />
           <ChampionCombobox
             value={championFilter ?? null}
@@ -271,7 +271,7 @@ export default function MatchHistoryTab() {
                   className={`h-3.5 w-3.5 transition-transform ${sortDir === "asc" ? "rotate-180" : ""}`}
                 />
               }
-              className="!h-[38px] !rounded-lg !px-3.5"
+              className="!h-[38px] !rounded-tile !px-3.5"
             >
               {sortDir === "desc" ? "High → Low" : "Low → High"}
             </FilterChip>
@@ -286,7 +286,7 @@ export default function MatchHistoryTab() {
                     fill={favoritesOnly ? "currentColor" : "none"}
                   />
                 }
-                className={`!h-[38px] !rounded-lg !px-3.5 ${favoritesOnly ? "!text-amber-400" : ""}`}
+                className={`!h-[38px] !rounded-tile !px-3.5 ${favoritesOnly ? "!text-amber-400" : ""}`}
               >
                 Favorites
               </FilterChip>
@@ -295,15 +295,15 @@ export default function MatchHistoryTab() {
         </div>
 
         {loading && matches.length === 0 && (
-          <p className="py-8 text-center text-sm text-lol-text">Loading matches...</p>
+          <p className="py-8 text-center text-body text-lol-text">Loading matches...</p>
         )}
         {!loading && error && matches.length === 0 && (
-          <p className="py-8 text-center text-sm text-lol-loss">
+          <p className="py-8 text-center text-body text-lol-loss">
             Unable to load matches: {error.message}
           </p>
         )}
         {!loading && !error && matches.length === 0 && (
-          <p className="py-8 text-center text-sm text-lol-text">
+          <p className="py-8 text-center text-body text-lol-text">
             No games match the current filters.
           </p>
         )}
@@ -339,7 +339,7 @@ export default function MatchHistoryTab() {
 
         {hasMore && <div ref={sentinelRef} className="h-1" />}
         {loading && matches.length > 0 && (
-          <div className="py-3 text-center text-sm text-lol-text">Loading...</div>
+          <div className="py-3 text-center text-body text-lol-text">Loading...</div>
         )}
       </Panel>
 

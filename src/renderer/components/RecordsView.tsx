@@ -17,7 +17,7 @@ import { HeroTile, PageHero } from "./SplashHero";
 import { Title } from "./live/shared";
 import { PEAK_ROWS, formatPeak } from "../lib/liveStats";
 
-const ROW = "rounded-xl border border-lol-border/40 bg-black/25";
+const ROW = "rounded-card border border-lol-border/40 bg-black/25";
 const DURATION_KEYS = new Set([
   "fastestWin",
   "fastestLoss",
@@ -235,7 +235,7 @@ function RecordCard({ entry, color }: { entry: Entry; color: string }) {
     <Link
       to={`/match/${match.game_id}`}
       title="Open the match"
-      className="group relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-lol-border/60 bg-black/30 p-4 transition-colors hover:border-lol-border-hover"
+      className="group relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-card border border-lol-border/60 bg-black/30 p-4 transition-colors hover:border-lol-border-hover"
       style={{ boxShadow: `inset 0 3px 0 ${color}` }}
     >
       {splash && (
@@ -250,33 +250,33 @@ function RecordCard({ entry, color }: { entry: Entry; color: string }) {
         />
       )}
       <div className="relative">
-        <div className="font-display text-[11px] font-bold uppercase tracking-widest text-lol-text-bright">
+        <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text-bright">
           {entry.label}
         </div>
-        <div className="text-[11px] text-lol-text">{entry.hint}</div>
+        <div className="text-caption text-lol-text">{entry.hint}</div>
       </div>
       <div
-        className="relative font-display text-[36px] font-bold leading-none tabular-nums"
+        className="relative font-display text-display font-bold leading-none tabular-nums"
         style={{ color }}
       >
         {entry.value}
       </div>
       <div className="relative flex items-center gap-2.5">
-        <ChampionIcon championId={match.champion_id} size={36} className="rounded-lg" />
+        <ChampionIcon championId={match.champion_id} size={36} className="rounded-tile" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-semibold text-lol-text-bright">
+          <div className="truncate text-body font-semibold text-lol-text-bright">
             {getChampionName(champions, match.champion_id)}
-            <span className="ml-2 font-normal tabular-nums text-lol-text">
+            <span className="ml-2 font-normal font-mono tabular-nums text-lol-text">
               {formatKDA(match.kills, match.deaths, match.assists)}
             </span>
           </div>
-          <div className="truncate text-[11px] text-lol-text">
+          <div className="text-caption text-lol-text [overflow-wrap:anywhere]">
             {entry.when ?? `${recordDate(match.game_creation)} · ${queueLabel(match.queue_id)}`}
           </div>
         </div>
         {!entry.when && (
           <span
-            className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+            className={`rounded-tile px-1.5 py-0.5 text-caption font-bold ${
               match.win ? "bg-lol-win/15 text-lol-win" : "bg-lol-loss/15 text-lol-loss"
             }`}
           >
@@ -289,7 +289,7 @@ function RecordCard({ entry, color }: { entry: Entry; color: string }) {
 }
 
 function aside(text: string) {
-  return <span className="text-[12px] text-lol-text">{text}</span>;
+  return <span className="text-caption text-lol-text">{text}</span>;
 }
 
 // Which champions own the most records
@@ -310,17 +310,17 @@ function RecordHolders({ groups }: { groups: Group[] }) {
             to={`/champions/${id}`}
             className={`flex items-center gap-3 px-3 py-2 transition-colors hover:bg-white/[0.04] ${ROW}`}
           >
-            <span className="w-4 font-display text-[13px] font-bold text-lol-text/60">
-              {index + 1}
-            </span>
-            <ChampionIcon championId={id} size={38} className="rounded-lg" />
+            <span className="w-4 font-display text-body font-bold text-fg-subtle">{index + 1}</span>
+            <ChampionIcon championId={id} size={38} className="rounded-tile" />
             <div className="min-w-0 flex-1">
-              <div className="truncate font-display text-[14px] font-bold text-lol-text-bright">
+              <div className="truncate font-display text-title font-bold text-lol-text-bright">
                 {getChampionName(champions, id)}
               </div>
-              <div className="truncate text-[11px] text-lol-text">{labels.join(" · ")}</div>
+              <div className="text-caption text-lol-text [overflow-wrap:anywhere]">
+                {labels.join(" · ")}
+              </div>
             </div>
-            <span className="font-display text-[20px] font-bold tabular-nums text-lol-gold">
+            <span className="font-display text-section font-bold tabular-nums text-lol-gold">
               {labels.length}
             </span>
           </Link>
@@ -346,15 +346,15 @@ function ListRow({
   const body = (
     <>
       {championId !== undefined ? (
-        <ChampionIcon championId={championId} size={38} className="rounded-lg" />
+        <ChampionIcon championId={championId} size={38} className="rounded-tile" />
       ) : (
-        <span className="h-[38px] w-[38px] shrink-0 rounded-lg border border-lol-border/60" />
+        <span className="h-[38px] w-[38px] shrink-0 rounded-tile border border-lol-border/60" />
       )}
       <div className="min-w-0 flex-1">
-        <div className="truncate font-display text-[14px] font-bold text-lol-text-bright">
+        <div className="font-display text-title font-bold text-lol-text-bright [overflow-wrap:anywhere]">
           {title}
         </div>
-        <div className="text-[11px] text-lol-text">{sub}</div>
+        <div className="text-caption text-lol-text">{sub}</div>
       </div>
       {value}
     </>
@@ -382,7 +382,7 @@ const MULTIKILLS = [
 function Message({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="app-tile text-center">
-      <p className="text-sm font-semibold text-lol-text-bright">{title}</p>
+      <p className="text-body font-semibold text-lol-text-bright">{title}</p>
       {children}
     </div>
   );
@@ -444,7 +444,7 @@ export function RecordsView({
           label="Latest record"
           value={latest ? latest.label : "—"}
           sub={latest ? recordDate(latest.gameCreation) : undefined}
-          valueClass="!text-[18px] text-lol-gold"
+          valueClass="!text-section !leading-tight !whitespace-normal text-lol-gold"
         />
       </PageHero>
 
@@ -459,7 +459,7 @@ export function RecordsView({
                   .getElementById(`records-${group.id}`)
                   ?.scrollIntoView({ behavior: "smooth", block: "start" })
               }
-              className="flex items-center gap-2 rounded-lg border border-lol-border/60 bg-lol-card/40 px-3 py-1.5 text-xs font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
+              className="flex items-center gap-2 rounded-tile border border-lol-border/60 bg-lol-card/40 px-3 py-1.5 text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
             >
               <i className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
               {group.title}
@@ -485,11 +485,11 @@ export function RecordsView({
 
       {error ? (
         <Message title="Failed to load records.">
-          <p className="mt-1 text-xs text-lol-text">{error}</p>
+          <p className="mt-1 text-caption text-lol-text">{error}</p>
           <button
             type="button"
             onClick={() => void onRetry()}
-            className="mt-4 rounded-md border border-lol-border px-3 py-1.5 text-xs font-semibold text-lol-text transition-colors hover:border-lol-gold/60 hover:text-lol-text-bright"
+            className="mt-4 rounded-tile border border-lol-border px-3 py-1.5 text-caption font-semibold text-lol-text transition-colors hover:border-line-hover hover:text-lol-text-bright"
           >
             Retry
           </button>
@@ -498,7 +498,9 @@ export function RecordsView({
         <Message title="Loading records…" />
       ) : data.totalGames === 0 ? (
         <Message title="No records yet">
-          <p className="mt-1 text-xs text-lol-text">Play more matches to set personal bests.</p>
+          <p className="mt-1 text-caption text-lol-text">
+            Play more matches to set personal bests.
+          </p>
         </Message>
       ) : (
         <>
@@ -517,7 +519,7 @@ export function RecordsView({
 
           {!groups.some((g) => g.id === "raw") && (
             <Message title="Raw Numbers: nothing recorded yet">
-              <p className="mt-1 text-xs text-lol-text">
+              <p className="mt-1 text-caption text-lol-text">
                 Champion stats are saved while a game is played with the app open.
               </p>
             </Message>
@@ -530,15 +532,15 @@ export function RecordsView({
                 {MULTIKILLS.map(([key, label, color]) => (
                   <div key={key} className={`p-4 text-center ${ROW}`}>
                     <div
-                      className="font-display text-[38px] font-bold leading-none tabular-nums"
+                      className="font-display text-display font-bold leading-none tabular-nums"
                       style={{ color }}
                     >
                       {formatNumber(data.multikillTotals![key])}
                     </div>
-                    <div className="mt-2 text-[11px] font-bold uppercase tracking-widest text-lol-text">
+                    <div className="mt-2 text-label font-bold uppercase tracking-widest text-lol-text">
                       {label}
                     </div>
-                    <div className="mt-1 text-[11px] text-lol-text/70">
+                    <div className="mt-1 text-caption text-fg-subtle">
                       {(data.multikillTotals![key] / data.totalGames).toFixed(2)} per game
                     </div>
                   </div>
@@ -562,7 +564,7 @@ export function RecordsView({
                       title={entry?.label ?? record.label}
                       sub={recordDate(record.gameCreation)}
                       value={
-                        <span className="font-display text-[17px] font-bold tabular-nums text-lol-gold">
+                        <span className="font-display text-section font-bold tabular-nums text-lol-gold">
                           {entry?.value ?? formatValue(record.key, record.value)}
                         </span>
                       }
@@ -592,7 +594,7 @@ export function RecordsView({
               <Title aside={aside("click a value to open the match")}>Best by queue</Title>
               <div className="overflow-x-auto">
                 <div className="flex min-w-[820px] flex-col gap-1.5">
-                  <div className="grid grid-cols-[minmax(160px,1.2fr)_repeat(3,minmax(170px,1fr))_110px] gap-3 px-3 text-[10px] font-bold uppercase tracking-widest text-lol-text">
+                  <div className="grid grid-cols-[minmax(160px,1.2fr)_repeat(3,minmax(170px,1fr))_110px] gap-3 px-3 text-label font-bold uppercase tracking-widest text-lol-text">
                     <span>Queue</span>
                     <span>Most kills</span>
                     <span>Best KDA</span>
@@ -604,7 +606,7 @@ export function RecordsView({
                       key={row.queueLabel}
                       className={`grid grid-cols-[minmax(160px,1.2fr)_repeat(3,minmax(170px,1fr))_110px] items-center gap-3 px-3 py-2 ${ROW}`}
                     >
-                      <b className="truncate font-display text-[14px] text-lol-text-bright">
+                      <b className="font-display text-title text-lol-text-bright [overflow-wrap:anywhere]">
                         {row.queueLabel}
                       </b>
                       {(
@@ -617,22 +619,22 @@ export function RecordsView({
                         <Link
                           key={key}
                           to={`/match/${record.match.game_id}`}
-                          className="flex items-center gap-2.5 rounded-lg px-1 py-0.5 hover:bg-white/[0.06]"
+                          className="flex items-center gap-2.5 rounded-tile px-1 py-0.5 hover:bg-white/[0.06]"
                           title={getChampionName(champions, record.match.champion_id)}
                         >
                           <ChampionIcon
                             championId={record.match.champion_id}
                             size={30}
-                            className="rounded-md"
+                            className="rounded-tile"
                           />
-                          <span className="font-display text-[15px] font-bold tabular-nums text-lol-text-bright">
+                          <span className="font-display text-title font-bold tabular-nums text-lol-text-bright">
                             {key === "kda" && record.match.deaths === 0
                               ? "Perfect"
                               : formatValue(key, record.value)}
                           </span>
                         </Link>
                       ))}
-                      <span className="text-right font-display text-[15px] font-bold tabular-nums text-lol-win">
+                      <span className="text-right font-display text-title font-bold tabular-nums text-lol-win">
                         {row.bestWinStreak.count}
                       </span>
                     </div>

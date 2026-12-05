@@ -80,7 +80,8 @@ export function formatPlain(value: number | null | undefined, maxDecimals = 2): 
   const [intPart, decPart] = String(rounded).split(".");
   const sign = intPart.startsWith("-") ? "-" : "";
   const digits = sign ? intPart.slice(1) : intPart;
-  const withSpaces = digits.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  // No-break space, so "1 237" never splits across two lines
+  const withSpaces = digits.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0");
   return decPart ? `${sign}${withSpaces}.${decPart}` : `${sign}${withSpaces}`;
 }
 

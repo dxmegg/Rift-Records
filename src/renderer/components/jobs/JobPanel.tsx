@@ -16,12 +16,12 @@ export const STATE_LABELS: Record<JobState, string> = {
 
 export function Counter({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="min-w-0 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-2">
-      <div className="truncate text-[11px] uppercase tracking-wider text-lol-text" title={label}>
+    <div className="min-w-0 rounded-tile border border-white/[0.06] bg-white/[0.02] px-3 py-2">
+      <div className="truncate text-label uppercase tracking-wider text-lol-text" title={label}>
         {label}
       </div>
       <div
-        className="truncate text-[16px] font-bold tabular-nums text-lol-text-bright"
+        className="truncate text-title font-bold font-mono tabular-nums text-lol-text-bright"
         title={String(value)}
       >
         {value}
@@ -98,7 +98,7 @@ export function JobPanel({
           <Button variant="destructive" onClick={() => act(window.api.stopJob)}>
             Stop
           </Button>
-          {message && <span className="text-[12.5px] text-lol-loss">{message}</span>}
+          {message && <span className="text-body text-lol-loss">{message}</span>}
         </div>
       )}
       {extra}

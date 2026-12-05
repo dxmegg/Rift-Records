@@ -15,22 +15,22 @@ export default function WinRateBar({
 
   return (
     <div className="flex items-center gap-2">
-      <div className="flex-1 h-2.5 bg-[#a51e1e]/20 rounded-full overflow-hidden min-w-16">
+      <div className="flex-1 h-2.5 bg-lol-loss/20 rounded-full overflow-hidden min-w-16">
         <div
-          className="h-full rounded-full transition-all bg-[#15803d] shadow-[0_0_10px_rgba(21,128,61,0.45)]"
+          className="h-full rounded-full transition-colors bg-lol-win"
           style={{ width: `${rate}%` }}
         />
       </div>
       {showPercent && (
         <span
-          className={`text-sm font-semibold min-w-12 text-right ${
+          className={`text-body font-semibold min-w-12 text-right ${
             percentClassName
               ? percentClassName(rate)
               : rate >= 60
-                ? "text-[#15803d]"
+                ? "text-lol-win"
                 : rate >= 50
                   ? "text-sky-400"
-                  : "text-[#a51e1e]"
+                  : "text-lol-loss"
           }`}
         >
           {rate.toFixed(1)}%

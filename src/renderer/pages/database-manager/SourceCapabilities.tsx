@@ -20,11 +20,11 @@ export function SourceCapabilities() {
   return (
     <Panel>
       <details>
-        <summary className="cursor-pointer font-display text-[16px] font-bold text-lol-text-bright">
+        <summary className="cursor-pointer font-display text-title font-bold text-lol-text-bright">
           What each source can do
         </summary>
         <div className="mt-3 overflow-x-auto">
-          <table className="tbl w-full min-w-[760px] text-left text-[12.5px]">
+          <table className="tbl w-full min-w-[760px] text-left text-body">
             <thead>
               <tr>
                 <th className="cursor-default">Source</th>
@@ -45,7 +45,7 @@ export function SourceCapabilities() {
                   <td className="min-w-[130px] font-semibold">
                     {SOURCE_LABELS[row.source]}
                     {row.note && (
-                      <div className="whitespace-normal text-[11px] font-normal text-lol-text">
+                      <div className="whitespace-normal text-caption font-normal text-lol-text">
                         {row.note}
                       </div>
                     )}
@@ -71,7 +71,7 @@ export function SourceCapabilities() {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11.5px] text-lol-text">
+        <p className="mt-2 text-caption text-lol-text">
           From the app&apos;s code and checks on live data. &quot;Not measured yet&quot; means
           nobody has checked how far back the source reaches.
         </p>

@@ -72,11 +72,11 @@ export function ByQueue({
           {counting ? "Counting…" : coverage ? "Count again" : "Count by queue"}
         </Button>
         {coverage && (
-          <span className="text-[12px] text-lol-text">
+          <span className="text-caption text-lol-text">
             Counted {formatTimeAgo(coverage.at)} over every stored game
           </span>
         )}
-        {error && <span className="text-[12px] text-lol-loss">{error}</span>}
+        {error && <span className="text-caption text-lol-loss">{error}</span>}
       </div>
       {coverage === undefined && !error ? null : !coverage ? (
         <EmptyState
@@ -87,8 +87,8 @@ export function ByQueue({
         <EmptyState variant="roomy" text="No stored games." />
       ) : (
         <Panel className="overflow-x-auto p-0">
-          <table className="w-full min-w-[900px] text-left text-[12.5px]">
-            <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+          <table className="w-full min-w-[900px] text-left text-body">
+            <thead className="text-label uppercase tracking-wider text-lol-text">
               <tr>
                 <th className="px-3 py-2 font-semibold">Queue</th>
                 <th className="px-3 py-2 text-right font-semibold">Games</th>
@@ -99,7 +99,7 @@ export function ByQueue({
                 ))}
               </tr>
             </thead>
-            <tbody className="tabular-nums">
+            <tbody className="font-mono tabular-nums">
               {rows.map((row) => (
                 <tr key={row.queueId} className="border-t border-line/40">
                   <td className="max-w-[220px] truncate px-3 py-1.5 text-lol-text-bright">
@@ -114,7 +114,7 @@ export function ByQueue({
                       return (
                         <td
                           key={id}
-                          className="px-3 py-1.5 text-right text-lol-text/60"
+                          className="px-3 py-1.5 text-right text-fg-subtle"
                           title={`${LABELS[id]}: not expected in this queue`}
                         >
                           n/a
@@ -126,7 +126,7 @@ export function ByQueue({
                         <button
                           type="button"
                           disabled={busy}
-                          className={`w-full whitespace-nowrap rounded px-2 py-1 text-right hover:bg-surface-hover ${tone(cell)}`}
+                          className={`w-full whitespace-nowrap rounded-tile px-2 py-1 text-right hover:bg-surface-hover ${tone(cell)}`}
                           title={`${LABELS[id]} · ${queueLabel(row.queueId)}: ${formatNumber(cell.have)} of ${formatNumber(cell.of)} games have it, ${formatNumber(cell.of - cell.have)} missing. Click to list them.`}
                           onClick={() => onOpen(id, row.queueId)}
                         >

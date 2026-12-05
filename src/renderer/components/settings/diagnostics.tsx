@@ -15,7 +15,7 @@ const CLIENT: Record<Diagnostics["clientStatus"], string> = {
 type Tone = "good" | "wait" | "bad" | "idle";
 
 const DOTS: Record<Tone, string> = {
-  good: "bg-lol-win shadow-[0_0_8px_var(--theme-win)]",
+  good: "bg-lol-win",
   wait: "bg-amber-400",
   bad: "bg-lol-loss",
   idle: "bg-lol-text/40",
@@ -128,9 +128,9 @@ function Toast({ children }: { children: ReactNode }) {
   return (
     <div
       role="status"
-      className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-2xl border border-white/15 bg-white/[0.08] px-4 py-3 text-[13px] font-semibold text-lol-text-bright shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_18px_40px_-12px_rgba(0,0,0,0.8)] backdrop-blur-xl backdrop-saturate-150 animate-in fade-in-0 slide-in-from-bottom-3"
+      className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-card border border-white/15 bg-white/[0.08] px-4 py-3 text-body font-semibold text-lol-text-bright backdrop-saturate-150 animate-in fade-in-0 slide-in-from-bottom-3"
     >
-      <span className="h-2 w-2 rounded-full bg-lol-win shadow-[0_0_8px_var(--theme-win)]" />
+      <span className="h-2 w-2 rounded-full bg-lol-win" />
       {children}
     </div>
   );
@@ -242,7 +242,7 @@ export function DiagnosticsSections() {
         )}
       </div>
 
-      {error && <p className="text-[12.5px] text-lol-loss">{error}</p>}
+      {error && <p className="text-body text-lol-loss">{error}</p>}
 
       {data && (
         <>
@@ -256,29 +256,29 @@ export function DiagnosticsSections() {
                 return (
                   <div
                     key={service.id}
-                    className="rounded-xl border border-lol-border/50 bg-black/25 px-4 py-3"
+                    className="rounded-card border border-lol-border/50 bg-black/25 px-4 py-3"
                   >
-                    <p className="text-[11px] font-bold uppercase tracking-widest text-lol-text">
+                    <p className="text-label font-bold uppercase tracking-widest text-lol-text">
                       {service.name}
                     </p>
-                    <p className="mt-1.5 flex items-center gap-2 font-display text-[16px] font-bold text-lol-text-bright">
+                    <p className="mt-1.5 flex items-center gap-2 font-display text-title font-bold text-lol-text-bright">
                       <span className={`h-2 w-2 shrink-0 rounded-full ${DOTS[service.tone]}`} />
                       {service.status}
                     </p>
-                    <p className="mt-1 text-[11.5px] text-lol-text" title={date(checked)}>
+                    <p className="mt-1 text-caption text-lol-text" title={date(checked)}>
                       {checked
                         ? `Last check: ${since(checked)}`
                         : "Not checked since the program started"}
                     </p>
                     {service.id === "history" && data.lastGameAdded && (
-                      <p className="text-[11.5px] text-lol-text" title={date(data.lastGameAdded)}>
+                      <p className="text-caption text-lol-text" title={date(data.lastGameAdded)}>
                         Last update: {since(data.lastGameAdded)}
                       </p>
                     )}
                     {service.details.map((detail) => (
                       <p
                         key={detail}
-                        className={`text-[11.5px] ${detail.startsWith("New version") ? "font-semibold text-lol-gold" : "text-lol-text"}`}
+                        className={`text-caption ${detail.startsWith("New version") ? "font-semibold text-lol-gold" : "text-lol-text"}`}
                       >
                         {detail}
                       </p>
@@ -294,10 +294,10 @@ export function DiagnosticsSections() {
               <dl className="divide-y divide-lol-border/30">
                 {programRows(data).map(([name, value]) => (
                   <div key={name} className="py-2">
-                    <dt className="text-[11px] font-bold uppercase tracking-widest text-lol-text">
+                    <dt className="text-label font-bold uppercase tracking-widest text-lol-text">
                       {name}
                     </dt>
-                    <dd className="select-text text-[13px] text-lol-text-bright">{value}</dd>
+                    <dd className="select-text text-body text-lol-text-bright">{value}</dd>
                   </div>
                 ))}
               </dl>
@@ -307,16 +307,16 @@ export function DiagnosticsSections() {
                 {databaseStats(data).map(([name, value]) => (
                   <div
                     key={name}
-                    className="rounded-xl border border-lol-border/50 bg-black/25 px-4 py-3"
+                    className="rounded-card border border-lol-border/50 bg-black/25 px-4 py-3"
                   >
-                    <dt className="text-[11px] font-bold uppercase tracking-widest text-lol-text">
+                    <dt className="text-label font-bold uppercase tracking-widest text-lol-text">
                       {name}
                     </dt>
-                    <dd className="mt-1 font-display text-[22px] font-bold tabular-nums text-lol-text-bright">
+                    <dd className="mt-1 font-display text-section font-bold tabular-nums text-lol-text-bright">
                       {value}
                     </dd>
                     {name === "Schema version" && (
-                      <dd className="mt-0.5 flex items-center gap-2 text-[11.5px] text-lol-text-bright">
+                      <dd className="mt-0.5 flex items-center gap-2 text-caption text-lol-text-bright">
                         <span
                           className={`h-2 w-2 shrink-0 rounded-full ${DOTS[schema(data).tone]}`}
                         />
@@ -326,7 +326,7 @@ export function DiagnosticsSections() {
                   </div>
                 ))}
               </dl>
-              <p className="text-[11.5px] text-lol-text">Newest game: {date(data.newestGame)}</p>
+              <p className="text-caption text-lol-text">Newest game: {date(data.newestGame)}</p>
             </Section>
           </div>
 
@@ -334,13 +334,13 @@ export function DiagnosticsSections() {
             {folders(data).map((folder) => (
               <div
                 key={folder.name}
-                className="flex items-center gap-4 rounded-xl border border-lol-border/50 bg-black/25 px-4 py-2.5"
+                className="flex items-center gap-4 rounded-card border border-lol-border/50 bg-black/25 px-4 py-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-bold uppercase tracking-widest text-lol-text">
+                  <p className="text-label font-bold uppercase tracking-widest text-lol-text">
                     {folder.name}
                   </p>
-                  <p className="select-text break-all font-mono text-[12px] text-lol-text-bright">
+                  <p className="select-text break-all font-mono text-caption text-lol-text-bright">
                     {folder.path}
                   </p>
                 </div>

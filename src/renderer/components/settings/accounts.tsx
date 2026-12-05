@@ -124,22 +124,19 @@ export function AccountsSections({
       <Section
         title="Saved accounts"
         action={
-          <Link
-            to="/wip/database-manager/repair"
-            className="text-[12.5px] text-accent hover:underline"
-          >
+          <Link to="/wip/database-manager/repair" className="text-body text-accent hover:underline">
             Merge duplicates in Repair Center ›
           </Link>
         }
         className="lg:col-span-2"
       >
-        <p className="text-[12.5px] text-lol-text mb-4">
+        <p className="text-body text-lol-text mb-4">
           The switch shows or hides an account's games everywhere; nothing is removed. Deleting one
           removes its summoner row and every game stored for it; games still owned by another saved
           account are kept.
         </p>
         {savedSummoners.length === 0 ? (
-          <p className="text-[12.5px] text-lol-text">No saved accounts yet.</p>
+          <p className="text-body text-lol-text">No saved accounts yet.</p>
         ) : (
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
             {savedSummoners.map((summoner) => {
@@ -201,7 +198,7 @@ export function AccountsSections({
             })}
           </div>
         )}
-        {summonerStatus && <p className="mt-3 text-[12.5px] text-lol-text">{summonerStatus}</p>}
+        {summonerStatus && <p className="mt-3 text-body text-lol-text">{summonerStatus}</p>}
       </Section>
     </>
   );

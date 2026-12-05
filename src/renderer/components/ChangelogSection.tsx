@@ -80,7 +80,7 @@ function Release({
         }`}
       />
       <div
-        className={`rounded-xl border p-4 ${
+        className={`rounded-card border p-4 ${
           latest
             ? "border-lol-crimson/45 bg-lol-crimson/[0.07]"
             : "border-lol-border/50 bg-black/20"
@@ -88,18 +88,18 @@ function Release({
       >
         <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
           <h3
-            className={`font-display font-bold text-lol-text-bright ${latest ? "text-[22px]" : "text-[17px]"}`}
+            className={`font-display font-bold text-lol-text-bright ${latest ? "text-section" : "text-section"}`}
           >
             v{release.version}
           </h3>
-          <span className="text-[12px] text-lol-text">{formatDate(release.date)}</span>
+          <span className="text-caption text-lol-text">{formatDate(release.date)}</span>
           {latest && (
-            <span className="rounded-full bg-lol-crimson px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-white">
+            <span className="rounded-full bg-lol-crimson px-2 py-0.5 text-label font-bold uppercase tracking-wider text-on-accent">
               Latest
             </span>
           )}
           {installed && (
-            <span className="rounded-full border border-lol-gold/50 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wider text-lol-gold">
+            <span className="rounded-full border border-lol-gold/50 px-2 py-0.5 text-label font-bold uppercase tracking-wider text-fg-subtle">
               Installed
             </span>
           )}
@@ -107,7 +107,7 @@ function Release({
             {counts.map(({ kind, n }) => (
               <span
                 key={kind}
-                className={`rounded-md border px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums ${KINDS[kind].className}`}
+                className={`rounded-tile border px-1.5 py-0.5 text-caption font-semibold font-mono tabular-nums ${KINDS[kind].className}`}
               >
                 {n} {KINDS[kind].label.toLowerCase()}
               </span>
@@ -118,12 +118,12 @@ function Release({
           {release.changes.map(({ text, kind }) => (
             <li key={text} className="flex items-start gap-3">
               <span
-                className={`mt-px w-[68px] shrink-0 rounded-md border py-0.5 text-center text-[10px] font-bold uppercase tracking-wider ${KINDS[kind].className}`}
+                className={`mt-px w-[68px] shrink-0 rounded-tile border py-0.5 text-center text-label font-bold uppercase tracking-wider ${KINDS[kind].className}`}
               >
                 {KINDS[kind].label}
               </span>
               <span
-                className={`leading-relaxed ${latest ? "text-[13.5px] text-lol-text-bright" : "text-[12.5px] text-lol-text"}`}
+                className={`leading-relaxed ${latest ? "text-body text-lol-text-bright" : "text-body text-lol-text"}`}
               >
                 {text}
               </span>
@@ -144,7 +144,7 @@ export function ChangelogSection() {
     <section className="app-tile min-w-0 lg:col-span-2">
       <Title
         aside={
-          <span className="text-[12px] text-lol-text">
+          <span className="text-caption text-lol-text">
             {RELEASES.length + EARLY.length} releases · {TOTAL_CHANGES} changes
           </span>
         }
@@ -165,7 +165,7 @@ export function ChangelogSection() {
         <button
           type="button"
           onClick={() => setShowAll(!showAll)}
-          className="mt-4 h-9 w-full rounded-lg border border-lol-border/60 text-[12px] font-bold uppercase tracking-wider text-lol-text transition-colors hover:border-lol-crimson/50 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60"
+          className="mt-4 h-9 w-full rounded-tile border border-lol-border/60 text-caption font-bold uppercase tracking-wider text-lol-text transition-colors hover:border-lol-crimson/50 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
         >
           {showAll
             ? "Show fewer releases"
@@ -173,7 +173,7 @@ export function ChangelogSection() {
         </button>
       )}
       <details className="mt-4">
-        <summary className="cursor-pointer rounded-lg border border-lol-border/60 px-4 py-2.5 text-[12px] font-bold uppercase tracking-wider text-lol-text transition-colors hover:border-lol-crimson/50 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60">
+        <summary className="cursor-pointer rounded-tile border border-lol-border/60 px-4 py-2.5 text-caption font-bold uppercase tracking-wider text-lol-text transition-colors hover:border-lol-crimson/50 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson">
           Early builds ({EARLY.length} releases)
         </summary>
         <ol className="ml-1.5 mt-4 border-l-2 border-lol-border/40">

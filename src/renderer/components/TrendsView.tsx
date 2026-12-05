@@ -96,16 +96,16 @@ export function Figure({
   style?: CSSProperties;
 }) {
   return (
-    <div className="border-l-[3px] border-lol-crimson px-3">
+    <div className="border-l border-lol-border px-3">
       <div
-        className={`font-display text-[22px] font-bold leading-tight tabular-nums ${className}`}
+        className={`font-display text-section font-bold leading-tight tabular-nums ${className}`}
         style={style}
       >
         {value}
       </div>
-      <div className="text-[12px] uppercase tracking-widest text-lol-text">
+      <div className="text-caption uppercase tracking-widest text-lol-text">
         {label}
-        {note && <span className="text-[13px] normal-case tracking-normal"> {note}</span>}
+        {note && <span className="text-body normal-case tracking-normal"> {note}</span>}
       </div>
     </div>
   );
@@ -160,7 +160,7 @@ export function TrendsView({
   const bar = (
     <div className="app-tile @container flex shrink-0 flex-col gap-1.5 !px-3 !py-2">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-[24px] font-bold text-lol-text-bright">Trends</h1>
+        <h1 className="font-display text-headline font-bold text-lol-text-bright">Trends</h1>
         <Figure label="matches" value={ready ? formatNumber(games) : "—"} />
         <Figure
           label="win rate"
@@ -198,9 +198,9 @@ export function TrendsView({
               key={t.id}
               aria-pressed={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`rounded-lg px-2.5 py-1 font-display text-[15px] @min-[1250px]:px-3 font-bold transition-colors ${
+              className={`rounded-tile px-2.5 py-1 font-display text-title @min-[1250px]:px-3 font-bold transition-colors ${
                 tab === t.id
-                  ? "bg-lol-crimson text-white"
+                  ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
                   : "text-lol-text-bright hover:bg-white/[0.08]"
               }`}
             >
@@ -210,7 +210,7 @@ export function TrendsView({
         </nav>
         <InfoTip>{TABS.find((t) => t.id === tab)?.about}</InfoTip>
         <div
-          className="ml-auto inline-flex flex-wrap gap-1 @max-[979px]:ml-0 @max-[979px]:w-full rounded-lg border-2 border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] p-0.5"
+          className="ml-auto inline-flex flex-wrap gap-1 @max-[979px]:ml-0 @max-[979px]:w-full rounded-tile border-2 border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] p-0.5"
           role="group"
           aria-label="Time range"
         >
@@ -222,9 +222,9 @@ export function TrendsView({
               aria-label={range.label}
               title={range.label}
               onClick={() => setTimeRange(range.value)}
-              className={`rounded-md px-2.5 py-1 font-display text-[13px] @max-[979px]:flex-1 font-bold transition-colors ${
+              className={`rounded-tile px-2.5 py-1 font-display text-body @max-[979px]:flex-1 font-bold transition-colors ${
                 timeRange === range.value
-                  ? "bg-lol-crimson text-white"
+                  ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
                   : "text-lol-text-bright hover:bg-white/[0.08]"
               }`}
             >
@@ -255,7 +255,7 @@ export function TrendsView({
     return frame(
       <>
         <div className="app-tile text-center">
-          <p className="text-sm font-semibold text-lol-text-bright">
+          <p className="text-body font-semibold text-lol-text-bright">
             {error
               ? "Failed to load trends."
               : data
@@ -264,11 +264,11 @@ export function TrendsView({
           </p>
           {error && (
             <>
-              <p className="mt-1 text-xs text-lol-text">{error}</p>
+              <p className="mt-1 text-caption text-lol-text">{error}</p>
               <button
                 type="button"
                 onClick={() => void onRetry()}
-                className="mt-4 rounded-md border border-lol-border px-3 py-1.5 text-xs font-semibold text-lol-text transition-colors hover:border-lol-gold/60 hover:text-lol-text-bright"
+                className="mt-4 rounded-tile border border-lol-border px-3 py-1.5 text-caption font-semibold text-lol-text transition-colors hover:border-line-hover hover:text-lol-text-bright"
               >
                 Retry
               </button>

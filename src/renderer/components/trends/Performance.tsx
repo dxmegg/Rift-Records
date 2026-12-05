@@ -56,7 +56,7 @@ function StatTile({
   return (
     <section className="app-tile flex min-w-0 flex-col !p-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-bold uppercase tracking-widest text-lol-gold">
+        <span className="text-caption font-bold uppercase tracking-widest text-fg-subtle">
           {label}
         </span>
         <InfoTip>
@@ -65,11 +65,11 @@ function StatTile({
         </InfoTip>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <b className="font-display text-[30px] font-bold leading-tight tabular-nums text-lol-text-bright">
+        <b className="font-display text-headline font-bold leading-tight tabular-nums text-lol-text-bright">
           {format(value)}
         </b>
         {before != null && (
-          <span className="text-[14px] text-lol-text">
+          <span className="text-title text-lol-text">
             <b style={{ color: tone(latest >= before) }}>
               {latest >= before ? "▲" : "▼"} {format(Math.abs(latest - before))}
             </b>
@@ -114,12 +114,12 @@ function StatTile({
           >
             <div className="relative min-w-0 flex-1">
               <div
-                className={`absolute inset-x-0 bottom-0 rounded-md transition-[filter] hover:brightness-125 ${
+                className={`absolute inset-x-0 bottom-0 rounded-tile transition-[filter] hover:brightness-125 ${
                   i === last ? "bg-lol-crimson" : "bg-lol-crimson/45"
                 }`}
                 style={{ height: `${Math.max(3, (series[i] / max) * 100)}%` }}
               >
-                <b className="absolute inset-x-0 -top-6 text-center text-[13px] font-semibold tabular-nums text-lol-text-bright">
+                <b className="absolute inset-x-0 -top-6 text-center text-body font-semibold font-mono tabular-nums text-lol-text-bright">
                   {format(series[i])}
                 </b>
               </div>
@@ -129,7 +129,7 @@ function StatTile({
       </div>
       <div className="mt-2 flex gap-2 text-center">
         {months.map((month) => (
-          <div key={month.from} className="min-w-0 flex-1 truncate text-[13px] text-lol-text">
+          <div key={month.from} className="min-w-0 flex-1 truncate text-body text-lol-text">
             {partLabel(month)}
           </div>
         ))}
@@ -172,21 +172,21 @@ function Champions({
                 to={`/champions/${c.championId}`}
                 className={`relative flex min-w-0 flex-col items-center gap-0.5 bg-[linear-gradient(165deg,color-mix(in_srgb,var(--theme-crimson)_28%,transparent),transparent_75%)] p-3 transition-[filter] hover:brightness-125 ${ROW}`}
               >
-                <span className="absolute right-2 top-1 font-display text-[20px] font-bold text-lol-text/60">
+                <span className="absolute right-2 top-1 font-display text-section font-bold text-fg-subtle">
                   #{i + 1}
                 </span>
-                <ChampionIcon championId={c.championId} size={52} className="rounded-xl" />
-                <span className="max-w-full truncate font-display text-[16px] font-bold text-lol-text-bright">
+                <ChampionIcon championId={c.championId} size={52} className="rounded-card" />
+                <span className="max-w-full truncate font-display text-title font-bold text-lol-text-bright">
                   {getChampionName(champions, c.championId)}
                 </span>
                 <b
-                  className="font-display text-[24px] leading-tight tabular-nums"
+                  className="font-display text-headline leading-tight tabular-nums"
                   style={{ color: rateColor(rate(c.wins, c.games), c.games) }}
                 >
                   {rate(c.wins, c.games).toFixed(0)}%
                 </b>
-                <span className="text-[14px] text-lol-text">{c.games} games</span>
-                <span className="text-[14px] text-lol-assist">
+                <span className="text-title text-lol-text">{c.games} games</span>
+                <span className="text-title text-lol-assist">
                   {kdaOf(c.kills, c.deaths, c.assists).toFixed(2)} KDA
                 </span>
               </Link>
@@ -201,15 +201,15 @@ function Champions({
                   to={`/champions/${c.championId}`}
                   className={`flex flex-1 items-center gap-3 px-3 py-1.5 hover:bg-white/[0.04] ${ROW}`}
                 >
-                  <span className="w-5 text-center font-display text-[14px] text-lol-text">
+                  <span className="w-5 text-center font-display text-title text-lol-text">
                     {i + 4}
                   </span>
                   <ChampionIcon championId={c.championId} size={32} />
-                  <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-lol-text-bright">
+                  <span className="min-w-0 flex-1 truncate text-title font-semibold text-lol-text-bright">
                     {getChampionName(champions, c.championId)}
                   </span>
-                  <span className="w-20 text-right text-[14px] text-lol-text">{c.games} games</span>
-                  <span className="w-20 text-right text-[14px] text-lol-assist">
+                  <span className="w-20 text-right text-title text-lol-text">{c.games} games</span>
+                  <span className="w-20 text-right text-title text-lol-assist">
                     {kdaOf(c.kills, c.deaths, c.assists).toFixed(2)} KDA
                   </span>
                   <div className="hidden h-2 w-24 overflow-hidden rounded-full bg-white/[0.08] sm:block">
@@ -222,7 +222,7 @@ function Champions({
                     />
                   </div>
                   <b
-                    className="w-12 text-right font-display text-[17px] tabular-nums"
+                    className="w-12 text-right font-display text-section tabular-nums"
                     style={{ color: rateColor(value, c.games) }}
                   >
                     {value.toFixed(0)}%
@@ -263,14 +263,14 @@ function Duos({ duos, average }: { duos: TrendsData["topDuos"]; average: number 
               <div key={duo.puuid} className={`flex items-center gap-3 px-3 py-1 ${ROW}`}>
                 <SummonerIcon iconId={duo.profileIcon} size={36} />
                 <div className="w-32 shrink-0">
-                  <div className="truncate text-[15px] font-bold text-lol-text-bright">
+                  <div className="truncate text-title font-bold text-lol-text-bright">
                     {duo.gameName}
                   </div>
-                  <div className="text-[13px] text-lol-text">{duo.games} games</div>
+                  <div className="text-body text-lol-text">{duo.games} games</div>
                 </div>
-                <div className="relative h-3 flex-1 overflow-hidden rounded bg-white/[0.06]">
+                <div className="relative h-3 flex-1 overflow-hidden rounded-tile bg-white/[0.06]">
                   <div
-                    className={`absolute inset-y-0.5 rounded ${delta >= 0 ? "bg-lol-win" : "bg-lol-loss"}`}
+                    className={`absolute inset-y-0.5 rounded-tile ${delta >= 0 ? "bg-lol-win" : "bg-lol-loss"}`}
                     style={
                       delta >= 0
                         ? { left: "50%", width: `${width}%` }
@@ -281,13 +281,13 @@ function Duos({ duos, average }: { duos: TrendsData["topDuos"]; average: number 
                 </div>
                 <div className="w-14 text-right leading-tight">
                   <b
-                    className="font-display text-[18px] tabular-nums"
+                    className="font-display text-section tabular-nums"
                     style={{ color: rateColor(duo.winRate, duo.games) }}
                   >
                     {duo.winRate.toFixed(0)}%
                   </b>
                   <div
-                    className="text-[13px] tabular-nums"
+                    className="text-body font-mono tabular-nums"
                     style={{ color: delta >= 0 ? "var(--theme-win)" : "var(--theme-loss)" }}
                   >
                     {delta >= 0 ? "+" : "−"}
@@ -320,7 +320,7 @@ function Damage({ data, games }: { data: TrendsData; games: number }) {
         <Empty />
       ) : (
         <div className="grid flex-1 auto-rows-fr items-center gap-2">
-          <div className="flex h-6 overflow-hidden rounded-md">
+          <div className="flex h-6 overflow-hidden rounded-tile">
             {types.map((t) => (
               <Hover
                 key={t.label}
@@ -333,7 +333,7 @@ function Damage({ data, games }: { data: TrendsData; games: number }) {
               </Hover>
             ))}
           </div>
-          <div className="flex flex-wrap justify-between gap-2 text-[14px] text-lol-text">
+          <div className="flex flex-wrap justify-between gap-2 text-title text-lol-text">
             {types.map((t) => (
               <span key={t.label} className="inline-flex items-center gap-1.5">
                 <i className="h-2 w-2 rounded-full" style={{ backgroundColor: t.color }} />
@@ -400,30 +400,30 @@ function Multikills({ data, className }: { data: TrendsData; className?: string 
                   }
                 >
                   <div
-                    className="rounded-xl border p-3 text-center"
+                    className="rounded-card border p-3 text-center"
                     style={{
                       borderColor: `color-mix(in srgb, ${color} 55%, transparent)`,
                       backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`,
                     }}
                   >
                     <div
-                      className="text-[13px] font-bold uppercase tracking-widest"
+                      className="text-body font-bold uppercase tracking-widest"
                       style={{ color }}
                     >
                       {label}
                     </div>
                     <div
-                      className="font-display text-[34px] font-bold leading-tight tabular-nums"
+                      className="font-display text-display font-bold leading-tight tabular-nums"
                       style={{ color }}
                     >
                       {now.toFixed(1)}
                     </div>
-                    <div className="text-[13px] text-lol-text">per 100 games</div>
-                    <div className="text-[14px] text-lol-text-bright">
+                    <div className="text-body text-lol-text">per 100 games</div>
+                    <div className="text-title text-lol-text-bright">
                       {formatNumber(m[key])} total
                     </div>
                     {then != null && (
-                      <div className="text-[13px] text-lol-text">
+                      <div className="text-body text-lol-text">
                         <b
                           style={{ color: now >= then ? "var(--theme-win)" : "var(--theme-loss)" }}
                         >
@@ -439,16 +439,16 @@ function Multikills({ data, className }: { data: TrendsData; className?: string 
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className={`px-3 py-2 text-center ${ROW}`}>
-              <div className="font-display text-[22px] font-bold tabular-nums text-lol-gold">
+              <div className="font-display text-section font-bold tabular-nums text-lol-gold">
                 {formatNumber(m.pentaGames)}
               </div>
-              <div className="text-[13px] text-lol-text">games with a pentakill</div>
+              <div className="text-body text-lol-text">games with a pentakill</div>
             </div>
             <div className={`px-3 py-2 text-center ${ROW}`}>
-              <div className="font-display text-[22px] font-bold tabular-nums text-lol-text-bright">
+              <div className="font-display text-section font-bold tabular-nums text-lol-text-bright">
                 {m.longestSpree}
               </div>
-              <div className="text-[13px] text-lol-text">longest killing spree</div>
+              <div className="text-body text-lol-text">longest killing spree</div>
             </div>
           </div>
         </div>
@@ -596,7 +596,7 @@ export function Performance({
               {roles.map((r) => (
                 <div key={r.role} className={`p-2 text-center ${ROW}`}>
                   <div
-                    className="font-display text-[22px] font-bold tabular-nums"
+                    className="font-display text-section font-bold tabular-nums"
                     style={{
                       color:
                         r.games < MIN_GAMES
@@ -606,10 +606,10 @@ export function Performance({
                   >
                     {rate(r.wins, r.games).toFixed(0)}%
                   </div>
-                  <div className="text-[12px] font-bold uppercase tracking-widest text-lol-text-bright">
+                  <div className="text-caption font-bold uppercase tracking-widest text-lol-text-bright">
                     {r.role}
                   </div>
-                  <div className="text-[14px] text-lol-text">{r.games} games</div>
+                  <div className="text-title text-lol-text">{r.games} games</div>
                 </div>
               ))}
             </div>

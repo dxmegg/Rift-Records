@@ -149,13 +149,13 @@ export default function TableBrowser() {
                 key={name}
                 type="button"
                 onClick={() => pick(name)}
-                className={`flex w-full justify-between gap-2 rounded px-2 py-1 text-left text-[12px] hover:bg-surface-hover ${
+                className={`flex w-full justify-between gap-2 rounded-tile px-2 py-1 text-left text-caption hover:bg-surface-hover ${
                   name === table ? "bg-surface-hover text-lol-text-bright" : "text-lol-text"
                 }`}
                 title={name}
               >
                 <span className="min-w-0 truncate font-mono">{name}</span>
-                <span className="shrink-0 tabular-nums">
+                <span className="shrink-0 font-mono tabular-nums">
                   {rowCounts[name] == null ? "–" : formatNumber(rowCounts[name])}
                 </span>
               </button>
@@ -171,10 +171,10 @@ export default function TableBrowser() {
             <div className="min-w-0 space-y-3">
               <Panel className="space-y-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[13px] font-semibold text-lol-text-bright">
+                  <span className="font-mono text-body font-semibold text-lol-text-bright">
                     {table}
                   </span>
-                  <span className="text-[12px] text-lol-text">
+                  <span className="text-caption text-lol-text">
                     {rows == null ? "counting rows…" : `${formatNumber(rows)} rows`}
                   </span>
                   <Popover>
@@ -189,7 +189,7 @@ export default function TableBrowser() {
                         return (
                           <label
                             key={column}
-                            className="flex items-center gap-2 py-0.5 font-mono text-[12px] text-lol-text-bright"
+                            className="flex items-center gap-2 py-0.5 font-mono text-caption text-lol-text-bright"
                           >
                             <Checkbox
                               checked={shown.includes(column)}
@@ -207,13 +207,13 @@ export default function TableBrowser() {
                       })}
                     </PopoverContent>
                   </Popover>
-                  <label className="flex items-center gap-2 text-[12px] text-lol-text">
+                  <label className="flex items-center gap-2 text-caption text-lol-text">
                     <Checkbox checked={showIds} onCheckedChange={(on) => setShowIds(on === true)} />
                     Show player IDs
                   </label>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[12px] text-lol-text">Sort</span>
+                  <span className="text-caption text-lol-text">Sort</span>
                   <FilterSelect
                     value={sort?.column}
                     onChange={(column) => {
@@ -233,7 +233,7 @@ export default function TableBrowser() {
                       {sort.desc ? "Descending" : "Ascending"}
                     </FilterChip>
                   )}
-                  <span className="ml-2 text-[12px] text-lol-text">Filter</span>
+                  <span className="ml-2 text-caption text-lol-text">Filter</span>
                   <FilterSelect
                     value={filterColumn}
                     onChange={setFilterColumn}
@@ -260,7 +260,7 @@ export default function TableBrowser() {
                   <input
                     value={filterValue}
                     onChange={(e) => setFilterValue(e.target.value)}
-                    className="h-8 w-40 rounded-md border border-line bg-surface px-2 text-[12.5px] text-lol-text-bright"
+                    className="h-8 w-40 rounded-tile border border-line bg-surface px-2 text-body text-lol-text-bright"
                     placeholder="value"
                   />
                   <Button
@@ -308,7 +308,7 @@ export default function TableBrowser() {
                 >
                   ‹ Prev
                 </Button>
-                <span className="text-[12px] tabular-nums text-lol-text">
+                <span className="text-caption font-mono tabular-nums text-lol-text">
                   Rows {formatNumber(page * pageSize + 1)}–
                   {formatNumber(page * pageSize + (result?.rows.length ?? 0))}
                 </span>
@@ -349,8 +349,8 @@ export default function TableBrowser() {
                 <EmptyState variant="roomy" text="No rows on this page." />
               ) : (
                 <Panel className="max-h-[70vh] overflow-auto p-0">
-                  <table className="text-left text-[12px]">
-                    <thead className="sticky top-0 bg-surface text-[10.5px] uppercase tracking-wider text-lol-text">
+                  <table className="text-left text-caption">
+                    <thead className="sticky top-0 bg-surface text-label uppercase tracking-wider text-lol-text">
                       <tr>
                         <th className="w-8 px-2 py-2">
                           <Checkbox
@@ -370,7 +370,7 @@ export default function TableBrowser() {
                         ))}
                       </tr>
                     </thead>
-                    <tbody className={`tabular-nums ${loading ? "opacity-60" : ""}`}>
+                    <tbody className={`font-mono tabular-nums ${loading ? "opacity-60" : ""}`}>
                       {result.rows.map((cells, i) => (
                         <tr key={i} className="border-t border-line/40">
                           <td className="px-2 py-1">
@@ -391,7 +391,7 @@ export default function TableBrowser() {
                             <td
                               key={j}
                               className={`max-w-[260px] truncate whitespace-nowrap px-2 py-1 ${
-                                cell === "NULL" ? "text-lol-text/50" : "text-lol-text-bright"
+                                cell === "NULL" ? "text-fg-subtle" : "text-lol-text-bright"
                               }`}
                               title={cell}
                             >

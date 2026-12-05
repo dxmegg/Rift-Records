@@ -39,7 +39,7 @@ export function ConfirmHost() {
             event.currentTarget.querySelector<HTMLElement>("[data-confirm-default]")?.focus();
         }}
       >
-        <DialogTitle className="flex items-center gap-2 pr-6 text-base text-lol-text-bright">
+        <DialogTitle className="flex items-center gap-2 pr-6 text-title text-lol-text-bright">
           <Icon className={`size-5 shrink-0 ${className}`} aria-hidden />
           {current.message}
         </DialogTitle>

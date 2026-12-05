@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 export const TIP_CLASS =
-  "rounded-xl border border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] px-3.5 py-2.5 text-center shadow-[0_12px_28px_-10px_rgba(0,0,0,0.9)]";
+  "rounded-card border border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] px-3.5 py-2.5 text-center";
 
 // The one layout of every Trends hover: title, big value, comparison, detail
 export function TipBody({
@@ -21,17 +21,17 @@ export function TipBody({
 }) {
   return (
     <>
-      <div className="text-[12px] font-bold uppercase tracking-widest text-lol-gold">{title}</div>
+      <div className="text-caption font-bold uppercase tracking-widest text-fg-subtle">{title}</div>
       {value != null && (
         <div
-          className="font-display text-[22px] font-bold leading-tight text-lol-text-bright"
+          className="font-display text-section font-bold leading-tight text-lol-text-bright"
           style={valueColor ? { color: valueColor } : undefined}
         >
           {value}
         </div>
       )}
-      {compare && <div className="text-[13px] text-lol-text-bright">{compare}</div>}
-      {detail && <div className="text-[13px] text-lol-text">{detail}</div>}
+      {compare && <div className="text-body text-lol-text-bright">{compare}</div>}
+      {detail && <div className="text-body text-lol-text">{detail}</div>}
     </>
   );
 }

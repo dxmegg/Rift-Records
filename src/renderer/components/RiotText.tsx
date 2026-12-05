@@ -76,10 +76,10 @@ const LABEL_CLASS: Record<string, string> = {
 
 // Blocks that break from the surrounding prose.
 const BLOCK_CLASS: Record<string, string> = {
-  rules: "mt-1 text-lol-text/80",
-  jaderules: "mt-1 text-lol-text/80",
-  jadelimit: "mt-1 text-lol-text/80",
-  flavortext: "mt-1.5 italic text-lol-text/60",
+  rules: "mt-1 text-fg-subtle",
+  jaderules: "mt-1 text-fg-subtle",
+  jadelimit: "mt-1 text-fg-subtle",
+  flavortext: "mt-1.5 italic text-fg-subtle",
 };
 
 type Token =
@@ -193,7 +193,7 @@ function build(tokens: Token[]): ReactNode[] {
       else
         top().push(
           <br key={key++} />,
-          <span key={key++} className="select-none text-lol-text/40">
+          <span key={key++} className="select-none text-fg-subtle">
             •&nbsp;
           </span>,
         );

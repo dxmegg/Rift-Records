@@ -7,5 +7,5 @@ export function HomeCard({
   children?: ReactNode;
   className?: string;
 }) {
-  return <div className={`relative glass-card rounded-2xl ${className}`}>{children}</div>;
+  return <div className={`relative glass-card rounded-card ${className}`}>{children}</div>;
 }

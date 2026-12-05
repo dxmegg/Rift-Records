@@ -47,9 +47,9 @@ export function JobLogView({ logs, jobId }: { logs: JobLogEntry[]; jobId?: strin
   return (
     <Panel className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-[16px] font-bold text-lol-text-bright">Log</h2>
+        <h2 className="font-display text-title font-bold text-lol-text-bright">Log</h2>
         <div className="flex items-center gap-2">
-          {copied && <span className="text-[12px] text-lol-text">{copied}</span>}
+          {copied && <span className="text-caption text-lol-text">{copied}</span>}
           <Button variant="subtle" disabled={shown.length === 0} onClick={() => void copy()}>
             Copy
           </Button>
@@ -80,7 +80,7 @@ export function JobLogView({ logs, jobId }: { logs: JobLogEntry[]; jobId?: strin
       ) : shown.length === 0 ? (
         <EmptyState text="No line matches the filter." />
       ) : (
-        <div className="max-h-[300px] overflow-auto font-mono text-[12px]">
+        <div className="max-h-[300px] overflow-auto font-mono text-caption">
           {[...shown].reverse().map((line) => (
             <div key={line.seq} className="flex gap-3 py-0.5">
               <span className="shrink-0 text-lol-text">{clock(line.at)}</span>
@@ -92,7 +92,7 @@ export function JobLogView({ logs, jobId }: { logs: JobLogEntry[]; jobId?: strin
           ))}
         </div>
       )}
-      <p className="text-[11.5px] text-lol-text">
+      <p className="text-caption text-lol-text">
         Also written to the logs folder, without tokens or player ids.
       </p>
     </Panel>

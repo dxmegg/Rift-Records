@@ -54,11 +54,11 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
 
   return (
     <section className="app-tile flex min-w-0 flex-col">
-      <Title aside={<span className="text-[12px] text-lol-text">{rows.length} different</span>}>
+      <Title aside={<span className="text-caption text-lol-text">{rows.length} different</span>}>
         {title}
       </Title>
       <div
-        className={`${GRID} pb-2 text-[11px] font-semibold tracking-wider text-lol-text/80 uppercase`}
+        className={`${GRID} pb-2 text-label font-semibold tracking-wider text-fg-subtle uppercase`}
       >
         <span>Name</span>
         {header("count", "Count")}
@@ -66,16 +66,16 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
       </div>
       <div className="flex max-h-[65vh] flex-col gap-1.5 overflow-y-auto">
         {sorted.length === 0 && (
-          <p className="py-4 text-center text-xs text-lol-text/70">No data</p>
+          <p className="py-4 text-center text-caption text-fg-subtle">No data</p>
         )}
         {sorted.slice(0, visible).map((r) => (
           <div
             key={r.id}
-            className={`${GRID} min-h-10 shrink-0 rounded-lg border border-lol-border/40 bg-black/25 text-[13px] tabular-nums`}
+            className={`${GRID} min-h-10 shrink-0 rounded-tile border border-lol-border/40 bg-black/25 text-body font-mono tabular-nums`}
           >
             <span className="flex min-w-0 items-center gap-2.5">
               <span className="shrink-0">{r.icon}</span>
-              <span className="truncate text-lol-text-bright">{r.name}</span>
+              <span className="text-lol-text-bright [overflow-wrap:anywhere]">{r.name}</span>
             </span>
             <span className="text-right text-lol-text">{formatNumber(r.count)}</span>
             <span className={`text-right ${rate(r) >= 0.5 ? "text-lol-win" : "text-lol-loss"}`}>
@@ -101,10 +101,10 @@ export default function MiscData() {
   return (
     <div className="flex w-full flex-col gap-5">
       <div>
-        <h1 className="font-display text-[34px] leading-none font-bold text-lol-text-bright">
+        <h1 className="font-display text-display leading-none font-bold text-lol-text-bright">
           Misc. Data
         </h1>
-        <p className="mt-2 text-[13px] text-lol-text">
+        <p className="mt-2 text-body text-lol-text">
           What the other players in your games picked and built. Your own accounts are left out.
         </p>
       </div>
@@ -115,7 +115,7 @@ export default function MiscData() {
           rows={(data?.champions ?? []).map((r) => ({
             ...r,
             name: getChampionName(champData, r.id),
-            icon: <ChampionIcon championId={r.id} size={26} className="rounded-md" />,
+            icon: <ChampionIcon championId={r.id} size={26} className="rounded-tile" />,
           }))}
         />
         <CountTable

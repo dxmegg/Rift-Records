@@ -11,7 +11,7 @@ import { useScopedQueue } from "../lib/historyScope";
 function From({ origin, children }: { origin: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-lol-text/70">
+      <h2 className="text-label font-semibold uppercase tracking-[0.18em] text-fg-subtle">
         Was on: {origin}
       </h2>
       {children}

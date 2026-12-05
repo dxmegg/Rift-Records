@@ -25,14 +25,14 @@ const STATE: Record<
 > = {
   ok: { label: "OK", className: "text-lol-win" },
   missing: { label: "Found", className: "text-lol-loss" },
-  "n/a": { label: "Not expected", className: "text-lol-text/60" },
+  "n/a": { label: "Not expected", className: "text-fg-subtle" },
 };
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-3 text-[12.5px]">
+    <div className="flex justify-between gap-3 text-body">
       <span className="shrink-0 text-lol-text">{label}</span>
-      <span className="min-w-0 break-all text-right tabular-nums text-lol-text-bright">
+      <span className="min-w-0 break-all text-right font-mono tabular-nums text-lol-text-bright">
         {value}
       </span>
     </div>
@@ -72,7 +72,7 @@ function StoredData({ gameId }: { gameId: number }) {
     <Panel className="space-y-2">
       <button
         type="button"
-        className="font-display text-[16px] font-bold text-lol-text-bright"
+        className="font-display text-title font-bold text-lol-text-bright"
         onClick={() => setOpen((value) => !value)}
       >
         {open ? "Stored data ▾" : "Show stored data ▸"}
@@ -86,7 +86,7 @@ function StoredData({ gameId }: { gameId: number }) {
           <EmptyState text="Only rows are stored for this game, no stored game data." />
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-lol-text">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-lol-text">
               <span>
                 {formatNumber(Math.ceil(raw.bytes / 1024))} KB as shown · player ids replaced with
                 Player N
@@ -98,7 +98,7 @@ function StoredData({ gameId }: { gameId: number }) {
                 </Button>
               </span>
             </div>
-            <pre className="max-h-[480px] overflow-auto rounded-lg border border-white/[0.06] bg-white/[0.02] p-3 font-mono text-[11.5px] text-lol-text-bright">
+            <pre className="max-h-[480px] overflow-auto rounded-tile border border-white/[0.06] bg-white/[0.02] p-3 font-mono text-caption text-lol-text-bright">
               {raw.json}
             </pre>
           </>
@@ -206,7 +206,7 @@ export default function GameInspector() {
         <Button disabled={!/^\d+$/.test(input.trim())} onClick={open}>
           Inspect
         </Button>
-        <span className="text-[11.5px] text-lol-text">
+        <span className="text-caption text-lol-text">
           What is stored for one game, table by table, and each scanner check for it.
         </span>
       </Panel>
@@ -238,7 +238,7 @@ export default function GameInspector() {
           <div className="flex flex-col gap-4">
             <Panel className="space-y-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="font-display text-[16px] font-bold text-lol-text-bright">Game</h2>
+                <h2 className="font-display text-title font-bold text-lol-text-bright">Game</h2>
                 <span className="flex flex-wrap items-center justify-end gap-2">
                   <Button
                     variant="subtle"
@@ -277,7 +277,7 @@ export default function GameInspector() {
                   </Button>
                   <Link
                     to={`/match/${game.gameId}`}
-                    className="text-[12px] text-lol-text hover:text-lol-text-bright"
+                    className="text-caption text-lol-text hover:text-lol-text-bright"
                   >
                     Open match →
                   </Link>
@@ -307,37 +307,37 @@ export default function GameInspector() {
               />
             </Panel>
             <Panel className="space-y-2">
-              <h2 className="font-display text-[16px] font-bold text-lol-text-bright">
+              <h2 className="font-display text-title font-bold text-lol-text-bright">
                 Stored rows
               </h2>
               {game.tables.map((table) => (
                 <div
                   key={table.name}
-                  className={`flex justify-between gap-3 text-[12.5px] ${table.rows === 0 ? "text-lol-text/50" : "text-lol-text-bright"}`}
+                  className={`flex justify-between gap-3 text-body ${table.rows === 0 ? "text-fg-subtle" : "text-lol-text-bright"}`}
                 >
                   {table.rows > 0 && gameId !== null ? (
                     <Link
                       to={tableBrowserPath(table.name, gameId)}
-                      className="min-w-0 truncate font-mono text-[11.5px] hover:text-accent hover:underline"
+                      className="min-w-0 truncate font-mono text-caption hover:text-accent hover:underline"
                       title={`Open ${table.name} in the table browser, this game only`}
                     >
                       {table.name}
                     </Link>
                   ) : (
-                    <span className="min-w-0 truncate font-mono text-[11.5px]" title={table.name}>
+                    <span className="min-w-0 truncate font-mono text-caption" title={table.name}>
                       {table.name}
                     </span>
                   )}
-                  <span className="tabular-nums">{formatNumber(table.rows)}</span>
+                  <span className="font-mono tabular-nums">{formatNumber(table.rows)}</span>
                 </div>
               ))}
             </Panel>
           </div>
           <Panel className="space-y-2">
-            <h2 className="font-display text-[16px] font-bold text-lol-text-bright">Checks</h2>
+            <h2 className="font-display text-title font-bold text-lol-text-bright">Checks</h2>
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-[12.5px]">
-                <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+              <table className="w-full min-w-[560px] text-left text-body">
+                <thead className="text-label uppercase tracking-wider text-lol-text">
                   <tr>
                     <th className="px-2 py-1.5 font-semibold">Check</th>
                     <th className="px-2 py-1.5 font-semibold">Result</th>

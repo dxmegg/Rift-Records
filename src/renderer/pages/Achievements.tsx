@@ -54,16 +54,16 @@ export default function Achievements() {
       <div className="app-tile app-tile-featured flex flex-wrap items-center gap-5">
         <Emblem tier={overall} size={92} />
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
+          <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
             Achievements
           </h1>
           <p
-            className="mt-2 font-display text-[18px] font-bold"
+            className="mt-2 font-display text-section font-bold"
             style={{ color: overall < 0 ? undefined : TIERS[overall].color }}
           >
             {overall < 0 ? "Unranked" : TIERS[overall].name}
           </p>
-          <p className="text-[13px] text-lol-text">
+          <p className="text-body text-lol-text">
             {formatNumber(points)} of {formatNumber(maxPoints)} points · {formatNumber(reached)} of{" "}
             {ACHIEVEMENTS.length * TIERS.length} tiers unlocked
           </p>
@@ -72,10 +72,10 @@ export default function Achievements() {
           {TIERS.map((tier, index) => (
             <div key={tier.name} className="flex w-16 flex-col items-center" title={tier.name}>
               <Emblem tier={index} size={30} />
-              <span className="font-display text-[15px] font-bold tabular-nums text-lol-text-bright">
+              <span className="font-display text-title font-bold tabular-nums text-lol-text-bright">
                 {graded.filter((a) => a.tier === index).length}
               </span>
-              <span className="max-w-full truncate text-[9px] uppercase text-lol-text">
+              <span className="max-w-full text-center text-caption leading-tight text-lol-text">
                 {tier.name}
               </span>
             </div>
@@ -84,7 +84,7 @@ export default function Achievements() {
       </div>
 
       {closest.length > 0 && (
-        <p className="text-[13px] text-lol-text">
+        <p className="text-body text-lol-text">
           <span className="font-bold text-lol-gold">Almost there: </span>
           {closest
             .map(
@@ -104,7 +104,7 @@ export default function Achievements() {
       </div>
 
       {loading || !data ? (
-        <div className="py-10 text-center text-sm text-lol-text">Loading…</div>
+        <div className="py-10 text-center text-body text-lol-text">Loading…</div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3">
           {shown.map((a) => {
@@ -114,14 +114,14 @@ export default function Achievements() {
                 <Emblem tier={a.tier} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate font-display text-[15px] font-bold text-lol-text-bright">
+                    <span className="truncate font-display text-title font-bold text-lol-text-bright">
                       {a.name}
                     </span>
-                    <span className="shrink-0 text-[11px] font-bold uppercase" style={{ color }}>
+                    <span className="shrink-0 text-label font-bold uppercase" style={{ color }}>
                       {a.tier < 0 ? "Locked" : TIERS[a.tier].name}
                     </span>
                   </div>
-                  <div className="text-[12px] text-lol-text">{a.description}</div>
+                  <div className="text-caption text-lol-text">{a.description}</div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                     <div
                       className="h-full rounded-full"
@@ -131,7 +131,7 @@ export default function Achievements() {
                       }}
                     />
                   </div>
-                  <div className="mt-1 flex justify-between text-[11px] tabular-nums text-lol-text">
+                  <div className="mt-1 flex justify-between text-caption font-mono tabular-nums text-lol-text">
                     <span title={formatNumber(a.value)}>{compact.format(a.value)}</span>
                     <span>
                       {a.next === undefined
@@ -144,7 +144,7 @@ export default function Achievements() {
                       <span
                         key={step}
                         title={`${TIERS[index].name}: ${formatNumber(step)}`}
-                        className="h-1.5 flex-1 rounded-sm"
+                        className="h-1.5 flex-1 rounded-item"
                         style={{
                           backgroundColor: TIERS[index].color,
                           opacity: index <= a.tier ? 1 : 0.18,

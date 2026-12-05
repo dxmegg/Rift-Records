@@ -69,7 +69,7 @@ const RESULT_OPTIONS = [
   {
     label: "All",
     value: "all",
-    active: "data-[state=active]:bg-lol-crimson data-[state=active]:text-white",
+    active: "data-[state=active]:bg-card-active data-[state=active]:text-lol-text-bright",
   },
   {
     label: "Wins",
@@ -102,7 +102,7 @@ export function ResultTabs({
           <TabsTrigger
             key={option.value}
             value={option.value}
-            className={`font-display text-[12px] font-semibold ${option.active}`}
+            className={`font-display text-caption font-semibold ${option.active}`}
           >
             {option.label}
           </TabsTrigger>

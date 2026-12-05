@@ -13,12 +13,12 @@ import { Title } from "./shared";
 
 function Metric({ label, value, tone = "" }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="rounded-xl border border-lol-border/60 bg-black/25 px-3 py-2">
-      <div className="font-display text-[10px] font-bold uppercase tracking-widest text-lol-text">
+    <div className="rounded-card border border-lol-border/60 bg-black/25 px-3 py-2">
+      <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
         {label}
       </div>
       <div
-        className={`font-display text-[17px] font-bold tabular-nums ${tone || "text-lol-text-bright"}`}
+        className={`font-display text-section font-bold tabular-nums ${tone || "text-lol-text-bright"}`}
       >
         {value}
       </div>
@@ -66,7 +66,7 @@ export function LiveLastGame() {
     <Panel variant="tile" accent={win ? "var(--color-lol-win)" : "var(--color-lol-loss)"}>
       <Title
         aside={
-          <span className="text-[13px] text-lol-text">
+          <span className="text-body text-lol-text">
             {QUEUE_LABELS[match.queue_id] ?? `Queue ${match.queue_id}`} ·{" "}
             {formatTimeAgo(gameEndedAt(match))}
           </span>
@@ -76,17 +76,17 @@ export function LiveLastGame() {
       </Title>
 
       <div className="flex flex-wrap items-center gap-5">
-        <ChampionIcon championId={match.champion_id} size={64} className="rounded-2xl" />
+        <ChampionIcon championId={match.champion_id} size={64} className="rounded-card" />
         <div>
           <div
-            className={`font-display text-[24px] font-bold leading-tight ${match.is_remake ? "text-lol-text" : win ? "text-lol-win" : "text-lol-loss"}`}
+            className={`font-display text-headline font-bold leading-tight ${match.is_remake ? "text-lol-text" : win ? "text-lol-win" : "text-lol-loss"}`}
           >
             {match.is_remake ? "Remake" : win ? "Victory" : "Defeat"} ·{" "}
             {fmtClock(match.game_duration)}
           </div>
-          <div className="font-display text-[20px] font-bold text-lol-text-bright">
+          <div className="font-display text-section font-bold text-lol-text-bright">
             {match.kills} / <span className="text-lol-loss">{match.deaths}</span> / {match.assists}
-            <span className="ml-3 text-[13px] font-semibold text-lol-win">
+            <span className="ml-3 text-body font-semibold text-lol-win">
               {kdaRatio(match.kills, match.deaths, match.assists).toFixed(2)} KDA
             </span>
           </div>
@@ -102,7 +102,7 @@ export function LiveLastGame() {
           {items.map((id, i) => (
             <span
               key={`${id}-${i}`}
-              className="inline-flex rounded-md border border-lol-border/50 bg-black/30 p-px"
+              className="inline-flex rounded-tile border border-lol-border/50 bg-black/30 p-px"
             >
               <ItemIcon itemId={id} size={30} />
             </span>
@@ -136,7 +136,7 @@ export function LiveLastGame() {
       </div>
 
       <div className="mt-4">
-        <div className="mb-2 font-display text-[10px] font-bold uppercase tracking-widest text-lol-text">
+        <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
           Your highest values this game
         </div>
         <PeakStats gameId={match.game_id} championId={match.champion_id} />

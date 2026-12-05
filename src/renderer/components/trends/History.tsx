@@ -124,10 +124,10 @@ function Sessions({ data }: { data: TrendsData }) {
                 className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 ${ROW}`}
               >
                 <div className="min-w-0 flex-1 @2xl:w-40 @2xl:flex-none">
-                  <div className="font-display text-[16px] font-bold text-lol-text-bright">
+                  <div className="font-display text-title font-bold text-lol-text-bright">
                     {dayOf(s.date)}
                   </div>
-                  <div className="truncate text-[14px] text-lol-text">
+                  <div className="truncate text-title text-lol-text">
                     {clockOf(s.date)} · {s.queueName}
                   </div>
                 </div>
@@ -142,7 +142,7 @@ function Sessions({ data }: { data: TrendsData }) {
                             <ChampionIcon
                               championId={game.championId}
                               size={52}
-                              className="rounded-lg"
+                              className="rounded-tile"
                             />
                             <div className="min-w-0">
                               <TipBody
@@ -184,20 +184,20 @@ function Sessions({ data }: { data: TrendsData }) {
                       }
                     >
                       <span
-                        className={`block rounded-lg border-[1.5px] hover:brightness-125 ${game.win ? "border-lol-win/70" : "border-lol-loss/70"}`}
+                        className={`block rounded-tile border-[1.5px] hover:brightness-125 ${game.win ? "border-lol-win/70" : "border-lol-loss/70"}`}
                       >
                         <ChampionIcon
                           championId={game.championId}
                           size={36}
-                          className="!flex rounded-[6px]"
+                          className="!flex rounded-tile"
                         />
                       </span>
                     </Hover>
                   ))}
                 </div>
                 <div className="w-48 shrink-0">
-                  <div className="flex items-baseline justify-between text-[14px] tabular-nums">
-                    <b className="font-display text-[17px]" style={{ color }}>
+                  <div className="flex items-baseline justify-between text-title font-mono tabular-nums">
+                    <b className="font-display text-section" style={{ color }}>
                       {value.toFixed(0)}%
                     </b>
                     <span>
@@ -206,10 +206,10 @@ function Sessions({ data }: { data: TrendsData }) {
                   </div>
                   <RateTrack value={value} color={color} />
                 </div>
-                <span className="w-16 shrink-0 text-right text-[14px] tabular-nums text-lol-text-bright">
+                <span className="w-16 shrink-0 text-right text-title font-mono tabular-nums text-lol-text-bright">
                   {formatPlaytime(s.duration)}
                 </span>
-                <span className="w-24 shrink-0 text-right text-[14px] tabular-nums">
+                <span className="w-24 shrink-0 text-right text-title font-mono tabular-nums">
                   <b style={{ color: kdaGrade(s.avgKda).color }}>{s.avgKda.toFixed(2)}</b>{" "}
                   <span className="text-lol-text">KDA</span>
                 </span>
@@ -247,12 +247,12 @@ function Queues({ breakdown }: { breakdown: TrendsData["queueBreakdown"] }) {
   const stat = (label: string, value: string, color?: string) => (
     <div>
       <div
-        className="font-display text-[20px] font-bold tabular-nums text-lol-text-bright"
+        className="font-display text-section font-bold tabular-nums text-lol-text-bright"
         style={color ? { color } : undefined}
       >
         {value}
       </div>
-      <div className="text-[13px] text-lol-text">{label}</div>
+      <div className="text-body text-lol-text">{label}</div>
     </div>
   );
   return (
@@ -394,14 +394,14 @@ function Patches({ patches, rangeLabel }: { patches: TrendsData["patches"]; rang
                     >
                       <div className="relative min-w-0 max-w-24 flex-1">
                         <div
-                          className="absolute inset-x-1 bottom-0 rounded-md transition-[filter] hover:brightness-125"
+                          className="absolute inset-x-1 bottom-0 rounded-tile transition-[filter] hover:brightness-125"
                           style={{
                             height: `${at(value)}%`,
                             backgroundColor: thin ? "var(--theme-border)" : winRateScale(value),
                           }}
                         >
                           <b
-                            className={`absolute inset-x-0 -top-6 text-center font-display text-[15px] tabular-nums ${thin ? "text-lol-text" : "text-lol-text-bright"}`}
+                            className={`absolute inset-x-0 -top-6 text-center font-display text-title tabular-nums ${thin ? "text-lol-text" : "text-lol-text-bright"}`}
                           >
                             {value.toFixed(0)}%
                           </b>
@@ -414,10 +414,10 @@ function Patches({ patches, rangeLabel }: { patches: TrendsData["patches"]; rang
               <div className="mt-2 flex justify-center gap-2 text-center">
                 {patches.map((p) => (
                   <div key={p.patch} className="min-w-0 max-w-24 flex-1">
-                    <div className="truncate text-[14px] font-semibold text-lol-text-bright">
+                    <div className="truncate text-title font-semibold text-lol-text-bright">
                       {formatPatch(p.patch)}
                     </div>
-                    <div className="whitespace-nowrap text-[13px] text-lol-text">
+                    <div className="whitespace-nowrap text-body text-lol-text">
                       {formatNumber(p.games)} {p.games === 1 ? "game" : "games"}
                     </div>
                   </div>
@@ -425,7 +425,7 @@ function Patches({ patches, rangeLabel }: { patches: TrendsData["patches"]; rang
               </div>
             </div>
           </div>
-          <div className="mt-2 flex items-center justify-end gap-2 text-[13px] text-lol-text">
+          <div className="mt-2 flex items-center justify-end gap-2 text-body text-lol-text">
             <i
               className="block w-5 border-t border-dashed border-[var(--theme-text)]/60"
               aria-hidden="true"

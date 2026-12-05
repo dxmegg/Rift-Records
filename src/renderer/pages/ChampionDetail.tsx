@@ -73,7 +73,7 @@ function Section({
 }) {
   return (
     <section className={`app-tile min-w-0 ${className}`}>
-      <Title aside={hint && <span className="text-[12px] text-lol-text">{hint}</span>}>
+      <Title aside={hint && <span className="text-caption text-lol-text">{hint}</span>}>
         {title}
       </Title>
       {children}
@@ -83,9 +83,9 @@ function Section({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-lol-border/40 py-1.5 text-[13px]">
+    <div className="flex items-baseline justify-between gap-3 border-b border-lol-border/40 py-1.5 text-body">
       <span className="text-lol-text">{label}</span>
-      <span className="font-semibold tabular-nums text-lol-text-bright">{value}</span>
+      <span className="font-semibold font-mono tabular-nums text-lol-text-bright">{value}</span>
     </div>
   );
 }
@@ -103,10 +103,10 @@ function RateRow({
   wins: number;
 }) {
   return (
-    <div className="mb-1.5 flex h-10 items-center gap-2.5 rounded-lg border border-lol-border/40 bg-black/25 px-2.5 last:mb-0">
+    <div className="mb-1.5 flex h-10 items-center gap-2.5 rounded-tile border border-lol-border/40 bg-black/25 px-2.5 last:mb-0">
       <div className="shrink-0">{icon}</div>
-      <span className="min-w-0 flex-1 truncate text-[13px] text-lol-text-bright">{name}</span>
-      <span className="shrink-0 text-[11px] tabular-nums text-lol-text">{games}x</span>
+      <span className="min-w-0 flex-1 truncate text-body text-lol-text-bright">{name}</span>
+      <span className="shrink-0 text-caption font-mono tabular-nums text-lol-text">{games}x</span>
       <div className="shrink-0">
         <WinRateBar wins={wins} total={games} />
       </div>
@@ -115,7 +115,7 @@ function RateRow({
 }
 
 function Empty({ text = "Not enough data" }: { text?: string }) {
-  return <p className="py-4 text-center text-xs text-lol-text/70">{text}</p>;
+  return <p className="py-4 text-center text-caption text-fg-subtle">{text}</p>;
 }
 
 function rateOf(row: { games: number; wins: number }): number {
@@ -372,7 +372,7 @@ export default function ChampionDetail() {
     <button
       type="button"
       onClick={() => navigate("/champions")}
-      className="self-start rounded-lg border border-lol-border bg-[var(--theme-card)] px-3 py-1.5 text-sm font-medium text-lol-text-bright transition-colors hover:border-lol-crimson/70"
+      className="self-start rounded-tile border border-lol-border bg-[var(--theme-card)] px-3 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson/70"
     >
       ← All champions
     </button>
@@ -382,7 +382,7 @@ export default function ChampionDetail() {
     return (
       <div className="flex w-full flex-col gap-5">
         {backButton}
-        <p className="py-10 text-center text-sm text-lol-text">Loading…</p>
+        <p className="py-10 text-center text-body text-lol-text">Loading…</p>
       </div>
     );
   }
@@ -390,7 +390,7 @@ export default function ChampionDetail() {
     return (
       <div className="flex w-full flex-col gap-5">
         {backButton}
-        <p className="py-10 text-center text-sm text-lol-text">
+        <p className="py-10 text-center text-body text-lol-text">
           {id === null ? "No games" : "No games with this champion"} for the selected filters.
         </p>
       </div>
@@ -413,20 +413,20 @@ export default function ChampionDetail() {
             <ChampionIcon
               championId={id}
               size={96}
-              className="shrink-0 rounded-2xl border border-lol-crimson/50 shadow-[0_0_28px_var(--theme-crimson-glow)]"
+              className="shrink-0 rounded-card border border-lol-crimson/50"
             />
           )}
           <div className="min-w-0">
-            <h1 className="font-display text-[34px] font-bold leading-none text-lol-text-bright">
+            <h1 className="font-display text-display font-bold leading-none text-lol-text-bright">
               {name}
             </h1>
-            <p className="mt-2 text-[13px] text-lol-text">
+            <p className="mt-2 text-body text-lol-text">
               {formatNumber(games)} games ·{" "}
               <span className="text-lol-win">{formatNumber(wins)}W</span>{" "}
               <span className="text-lol-loss">{formatNumber(games - wins)}L</span>
               {streak && (
                 <span
-                  className={`ml-3 rounded-md px-2 py-0.5 text-xs font-bold ${
+                  className={`ml-3 rounded-tile px-2 py-0.5 text-caption font-bold ${
                     streak.type === "W"
                       ? "bg-lol-win/15 text-lol-win"
                       : "bg-lol-loss/15 text-lol-loss"
@@ -437,14 +437,14 @@ export default function ChampionDetail() {
                 </span>
               )}
             </p>
-            <div className="mt-3 font-display text-[26px] font-bold leading-none tabular-nums">
+            <div className="mt-3 font-display text-headline font-bold leading-none tabular-nums">
               <span className="text-lol-gold">{stats.avg_kills.toFixed(1)}</span>
-              <span className="text-lol-text/40"> / </span>
+              <span className="text-fg-subtle"> / </span>
               <span className="text-lol-loss">{stats.avg_deaths.toFixed(1)}</span>
-              <span className="text-lol-text/40"> / </span>
+              <span className="text-fg-subtle"> / </span>
               <span className="text-lol-assist">{stats.avg_assists.toFixed(1)}</span>
             </div>
-            <div className="mt-1 text-[11px] text-lol-text">average K / D / A per game</div>
+            <div className="mt-1 text-caption text-lol-text">average K / D / A per game</div>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -505,15 +505,15 @@ export default function ChampionDetail() {
           />
         )}
         <PatchSelect value={patch} onChange={setPatch} />
-        <div className="inline-flex h-9 items-center rounded-md border border-lol-border/60 bg-lol-card/40 p-[3px]">
+        <div className="inline-flex h-9 items-center rounded-tile border border-lol-border/60 bg-lol-card/40 p-[3px]">
           {(["24h", "7d", "30d", "full"] as const).map((period) => (
             <button
               key={period}
               type="button"
               onClick={() => setTimePeriod(period)}
-              className={`h-full rounded px-2.5 text-xs font-semibold transition-colors ${
+              className={`h-full rounded-tile px-2.5 text-caption font-semibold transition-colors ${
                 period === timePeriod
-                  ? "bg-lol-crimson text-white"
+                  ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
                   : "text-lol-text hover:text-lol-text-bright"
               }`}
             >
@@ -682,7 +682,9 @@ export default function ChampionDetail() {
               rows.map((r) => (
                 <RateRow
                   key={r.championId}
-                  icon={<ChampionIcon championId={r.championId} size={26} className="rounded-md" />}
+                  icon={
+                    <ChampionIcon championId={r.championId} size={26} className="rounded-tile" />
+                  }
                   name={getChampionName(champData, r.championId)}
                   games={r.games}
                   wins={r.wins}
@@ -704,12 +706,12 @@ export default function ChampionDetail() {
                 type="button"
                 disabled={r.gameId == null}
                 onClick={() => r.gameId != null && navigate(`/match/${r.gameId}`)}
-                className="rounded-[10px] border border-lol-border bg-black/10 px-3 py-2.5 text-left transition-colors enabled:hover:border-lol-crimson/70"
+                className="rounded-tile border border-lol-border bg-black/10 px-3 py-2.5 text-left transition-colors enabled:hover:border-lol-crimson/70"
               >
-                <div className="text-[10.5px] font-bold uppercase tracking-widest text-lol-text/80">
+                <div className="text-label font-bold uppercase tracking-widest text-fg-subtle">
                   {r.label}
                 </div>
-                <div className="mt-0.5 font-display text-[20px] font-bold text-lol-gold">
+                <div className="mt-0.5 font-display text-section font-bold text-lol-gold">
                   {DURATION_RECORDS.has(r.key) ? formatDuration(r.value) : formatPlain(r.value, 2)}
                 </div>
               </button>

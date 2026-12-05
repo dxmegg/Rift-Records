@@ -46,30 +46,30 @@ export function LiveTeamStrip({ ally, enemy }: { ally: TeamSummary; enemy: TeamS
 
   return (
     <Panel variant="tile" accent="var(--color-lol-gold)">
-      <Title aside={<span className="text-[13px] text-lol-text">Team comparison</span>}>
+      <Title aside={<span className="text-body text-lol-text">Team comparison</span>}>
         Scoreboard
       </Title>
       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-6">
         <div className="text-right">
           <div
-            className={`font-display text-[11px] font-bold uppercase tracking-widest ${SIDE.ally.text}`}
+            className={`font-display text-label font-bold uppercase tracking-widest ${SIDE.ally.text}`}
           >
             Your team
           </div>
-          <div className={`font-display text-[44px] font-bold leading-none ${SIDE.ally.text}`}>
+          <div className={`font-display text-display font-bold leading-none ${SIDE.ally.text}`}>
             {ally.kills}
           </div>
         </div>
-        <span className="font-display text-[12px] font-semibold uppercase tracking-widest text-lol-text/60">
+        <span className="font-display text-caption font-semibold uppercase tracking-widest text-fg-subtle">
           kills
         </span>
         <div>
           <div
-            className={`font-display text-[11px] font-bold uppercase tracking-widest ${SIDE.enemy.text}`}
+            className={`font-display text-label font-bold uppercase tracking-widest ${SIDE.enemy.text}`}
           >
             Enemy team
           </div>
-          <div className={`font-display text-[44px] font-bold leading-none ${SIDE.enemy.text}`}>
+          <div className={`font-display text-display font-bold leading-none ${SIDE.enemy.text}`}>
             {enemy.kills}
           </div>
         </div>
@@ -92,17 +92,17 @@ export function LiveTeamStrip({ ally, enemy }: { ally: TeamSummary; enemy: TeamS
               className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-3 border-b border-lol-border/30 py-1.5"
             >
               <b
-                className={`text-right font-display text-[14px] tabular-nums ${
+                className={`text-right font-display text-title tabular-nums ${
                   lead > 0 ? SIDE.ally.text : "text-lol-text-bright"
                 }`}
               >
                 {fmt(m.ally)}
               </b>
-              <span className="min-w-[96px] text-center text-[11.5px] uppercase tracking-wider text-lol-text">
+              <span className="min-w-[96px] text-center text-caption uppercase tracking-wider text-lol-text">
                 {m.label}
               </span>
               <b
-                className={`font-display text-[14px] tabular-nums ${
+                className={`font-display text-title tabular-nums ${
                   lead < 0 ? SIDE.enemy.text : "text-lol-text-bright"
                 }`}
               >
@@ -140,7 +140,7 @@ function PlayerRow({
     <div
       className={`grid ${COLS} items-center gap-3 border-b border-lol-border/20 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-white/[0.04] ${
         p.isMe
-          ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-lol-gold)_14%,transparent),transparent_55%)] shadow-[inset_3px_0_0_var(--color-lol-gold)]"
+          ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-lol-gold)_14%,transparent),transparent_55%)]"
           : ""
       }`}
     >
@@ -150,16 +150,16 @@ function PlayerRow({
             <ChampionIcon
               championId={id}
               size={40}
-              className={`rounded-xl ring-2 ${side.ring} ${p.isDead ? "opacity-40 grayscale" : ""}`}
+              className={`rounded-card ring-2 ${side.ring} ${p.isDead ? "opacity-40 grayscale" : ""}`}
             />
           ) : (
-            <div className="h-10 w-10 rounded-xl bg-white/5" />
+            <div className="h-10 w-10 rounded-card bg-white/5" />
           )}
-          <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border border-lol-border bg-lol-card px-1.5 font-display text-[10px] font-bold text-lol-text-bright">
+          <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border border-lol-border bg-lol-card px-1.5 font-display text-caption font-bold text-lol-text-bright">
             {p.level}
           </span>
           {p.isDead && (
-            <span className="absolute inset-0 flex items-center justify-center font-display text-[13px] font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
+            <span className="absolute inset-0 flex items-center justify-center font-display text-body font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
               {Math.ceil(p.respawnTimer)}
             </span>
           )}
@@ -167,28 +167,28 @@ function PlayerRow({
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span
-              className={`truncate font-display text-[13.5px] font-semibold ${p.isMe ? "text-lol-gold" : "text-lol-text-bright"}`}
+              className={`truncate font-display text-body font-semibold ${p.isMe ? "text-lol-gold" : "text-lol-text-bright"}`}
               title={p.riotId || p.summonerName}
             >
               {p.gameName || p.summonerName}
             </span>
             {p.tagLine && (
-              <span className="shrink-0 text-[11px] text-lol-text/60">#{p.tagLine}</span>
+              <span className="shrink-0 text-caption text-fg-subtle">#{p.tagLine}</span>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-x-2 text-[11.5px] text-lol-text">
+          <div className="flex flex-wrap items-center gap-x-2 text-caption text-lol-text">
             <span>{p.championName}</span>
             {POSITION_LABEL[p.position] && (
-              <span className="rounded bg-white/[0.07] px-1.5 text-[10px] font-bold uppercase tracking-wider">
+              <span className="rounded-tile bg-white/[0.07] px-1.5 text-label font-bold uppercase tracking-wider">
                 {POSITION_LABEL[p.position]}
               </span>
             )}
             {p.isBot && (
-              <span className="rounded bg-white/[0.07] px-1.5 text-[10px] font-bold uppercase tracking-wider">
+              <span className="rounded-tile bg-white/[0.07] px-1.5 text-label font-bold uppercase tracking-wider">
                 Bot
               </span>
             )}
-            {p.skinName && p.skinId > 0 && <span className="text-lol-text/60">{p.skinName}</span>}
+            {p.skinName && p.skinId > 0 && <span className="text-fg-subtle">{p.skinName}</span>}
           </div>
         </div>
       </div>
@@ -204,11 +204,11 @@ function PlayerRow({
       </div>
 
       <div className="text-center">
-        <div className="whitespace-nowrap font-display text-[13px] font-semibold text-lol-text-bright">
+        <div className="whitespace-nowrap font-display text-body font-semibold text-lol-text-bright">
           {p.kills} / <span className="text-lol-loss">{p.deaths}</span> / {p.assists}
         </div>
         <div
-          className={`text-[11px] ${kdaRatio(p.kills, p.deaths, p.assists) >= 4 ? "text-lol-gold" : "text-lol-text"}`}
+          className={`text-caption ${kdaRatio(p.kills, p.deaths, p.assists) >= 4 ? "text-lol-gold" : "text-lol-text"}`}
         >
           {kdaRatio(p.kills, p.deaths, p.assists).toFixed(2)} KDA
           {teamKills > 0 && (
@@ -221,13 +221,13 @@ function PlayerRow({
       </div>
 
       <div className="text-right">
-        <div className="font-display text-[13px] font-semibold text-lol-text-bright">
+        <div className="font-display text-body font-semibold text-lol-text-bright">
           {p.creepScore}
         </div>
-        <div className="text-[11px] text-lol-text">{(p.creepScore / minutes).toFixed(1)}/min</div>
+        <div className="text-caption text-lol-text">{(p.creepScore / minutes).toFixed(1)}/min</div>
       </div>
 
-      <div className="text-right font-display text-[13px] text-lol-text">
+      <div className="text-right font-display text-body text-lol-text">
         {p.wardScore > 0 ? Math.round(p.wardScore) : "—"}
       </div>
 
@@ -237,21 +237,21 @@ function PlayerRow({
             <span
               key={`${it.slot}-${it.id}`}
               title={`${it.name} · ${it.price.toLocaleString()}g${it.count > 1 ? ` · x${it.count}` : ""}`}
-              className="relative inline-flex rounded-md border border-lol-border/50 bg-black/30 p-px"
+              className="relative inline-flex rounded-tile border border-lol-border/50 bg-black/30 p-px"
             >
               <ItemIcon itemId={it.id} size={26} />
               {it.count > 1 && (
-                <span className="absolute -bottom-0.5 -right-0.5 rounded bg-black/80 px-0.5 text-[9px] font-bold text-lol-text-bright">
+                <span className="absolute -bottom-0.5 -right-0.5 rounded-tile bg-black/80 px-0.5 text-caption font-bold text-lol-text-bright">
                   {it.count}
                 </span>
               )}
             </span>
           ))}
         </div>
-        <span className="shrink-0 text-right font-display text-[12px] font-semibold text-lol-gold">
+        <span className="shrink-0 text-right font-display text-caption font-semibold text-lol-gold">
           {compact(p.itemValue)}
           <span
-            className="block text-[10.5px] font-normal text-lol-text"
+            className="block text-caption font-normal text-lol-text"
             title="Item value per minute of game time"
           >
             {compact(p.itemValue / minutes)}/min
@@ -277,7 +277,7 @@ export function LiveTeamTable({
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div className="flex items-center gap-3">
           <span
-            className={`font-display text-[15px] font-bold uppercase tracking-wider ${side.text}`}
+            className={`font-display text-title font-bold uppercase tracking-wider ${side.text}`}
           >
             {ally ? "Your team" : "Enemy team"}
           </span>
@@ -285,7 +285,7 @@ export function LiveTeamTable({
             {team.team === "ORDER" ? "Blue side" : "Red side"}
           </Pill>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-display text-[12.5px] text-lol-text">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-display text-body text-lol-text">
           <span>
             KDA{" "}
             <b className="text-lol-text-bright">
@@ -301,7 +301,7 @@ export function LiveTeamTable({
         </div>
       </div>
       <div
-        className={`grid ${COLS} items-center gap-3 border-y border-lol-border/40 bg-white/[0.02] px-4 py-1.5 font-display text-[10px] font-bold uppercase tracking-wider text-lol-text`}
+        className={`grid ${COLS} items-center gap-3 border-y border-lol-border/40 bg-white/[0.02] px-4 py-1.5 font-display text-label font-bold uppercase tracking-wider text-lol-text`}
       >
         <span>Player</span>
         <span>Spells</span>
@@ -321,7 +321,7 @@ export function LiveTeamTable({
         />
       ))}
       {team.players.length === 0 && (
-        <p className="px-4 py-6 text-center text-sm text-lol-text">
+        <p className="px-4 py-6 text-center text-body text-lol-text">
           No players reported for this side.
         </p>
       )}

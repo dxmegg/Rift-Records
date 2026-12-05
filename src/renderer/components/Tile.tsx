@@ -48,7 +48,7 @@ export function Tile({
       <button
         type="button"
         onClick={onClick}
-        className="tile cursor-pointer text-left transition-[background-color,border-color,box-shadow] duration-120 hover:border-lol-crimson/40"
+        className="tile cursor-pointer text-left transition-[background-color,border-color,box-shadow] hover:border-lol-crimson/40"
         style={{ "--tile-accent": tileAccent } as CSSProperties}
       >
         {content}
@@ -57,7 +57,7 @@ export function Tile({
   }
   return (
     <div
-      className="tile transition-[background-color,border-color,box-shadow] duration-120 hover:border-lol-crimson/40"
+      className="tile transition-[background-color,border-color,box-shadow] hover:border-lol-crimson/40"
       style={{ "--tile-accent": tileAccent } as CSSProperties}
     >
       {content}

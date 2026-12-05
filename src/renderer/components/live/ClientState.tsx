@@ -74,8 +74,8 @@ const TIMER_PHASE_LABEL: Record<string, string> = {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3 border-b border-lol-border/25 py-1 last:border-b-0">
-      <span className="text-[12px] text-lol-text">{label}</span>
-      <b className="text-right font-display text-[13px] font-semibold text-lol-text-bright">
+      <span className="text-caption text-lol-text">{label}</span>
+      <b className="text-right font-display text-body font-semibold text-lol-text-bright">
         {children}
       </b>
     </div>
@@ -84,8 +84,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="min-w-0 rounded-xl border border-lol-border/60 bg-black/25 p-3">
-      <div className="mb-2 font-display text-[10px] font-bold uppercase tracking-widest text-lol-text">
+    <div className="min-w-0 rounded-card border border-lol-border/60 bg-black/25 p-3">
+      <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
         {title}
       </div>
       {children}
@@ -94,11 +94,11 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function ChampRow({ ids, size = 30 }: { ids: number[]; size?: number }) {
-  if (ids.length === 0) return <span className="text-[12px] text-lol-text">none yet</span>;
+  if (ids.length === 0) return <span className="text-caption text-lol-text">none yet</span>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {ids.map((id, i) => (
-        <ChampionIcon key={`${id}-${i}`} championId={id} size={size} className="rounded-lg" />
+        <ChampionIcon key={`${id}-${i}`} championId={id} size={size} className="rounded-tile" />
       ))}
     </div>
   );
@@ -115,10 +115,12 @@ function LobbyCard({ s }: { s: LiveSessionData }) {
       {s.members.length > 0 && (
         <div className="mt-2 flex flex-col gap-1">
           {s.members.map((m, i) => (
-            <div key={`${m.name}-${i}`} className="flex items-center gap-2 text-[12.5px]">
+            <div key={`${m.name}-${i}`} className="flex items-center gap-2 text-body">
               <span className={m.isMe ? "text-lol-gold" : "text-lol-text-bright"}>{m.name}</span>
               {m.isLeader && (
-                <Pill className="border-lol-gold/40 bg-lol-gold/10 text-lol-gold">Leader</Pill>
+                <Pill className="border-lol-border bg-card-active text-lol-text-bright">
+                  Leader
+                </Pill>
               )}
               {m.ready && (
                 <Pill className="border-lol-win/40 bg-lol-win/10 text-lol-win">Ready</Pill>
@@ -180,22 +182,22 @@ function ChampSelectCard({ s }: { s: LiveSessionData }) {
       {cs.rerollsRemaining != null && <Row label="Rerolls left">{cs.rerollsRemaining}</Row>}
       <div className="mt-2 flex flex-col gap-2">
         <div>
-          <div className="mb-1 text-[11px] uppercase tracking-wider text-lol-text">Your pick</div>
+          <div className="mb-1 text-label uppercase tracking-wider text-lol-text">Your pick</div>
           <ChampRow ids={cs.myChampionId ? [cs.myChampionId] : []} size={40} />
         </div>
         <div>
-          <div className="mb-1 text-[11px] uppercase tracking-wider text-lol-text">Your team</div>
+          <div className="mb-1 text-label uppercase tracking-wider text-lol-text">Your team</div>
           <ChampRow ids={mates} />
         </div>
         {cs.bench.length > 0 && (
           <div>
-            <div className="mb-1 text-[11px] uppercase tracking-wider text-lol-text">Bench</div>
+            <div className="mb-1 text-label uppercase tracking-wider text-lol-text">Bench</div>
             <ChampRow ids={cs.bench.map((b) => b.championId).filter((id) => id > 0)} />
           </div>
         )}
         {(cs.bans.mine.length > 0 || cs.bans.theirs.length > 0) && (
           <div>
-            <div className="mb-1 text-[11px] uppercase tracking-wider text-lol-text">Bans</div>
+            <div className="mb-1 text-label uppercase tracking-wider text-lol-text">Bans</div>
             <ChampRow ids={[...cs.bans.mine, ...cs.bans.theirs]} size={26} />
           </div>
         )}
@@ -208,21 +210,21 @@ function ProfileCard({ p }: { p: ClientProfile }) {
   return (
     <Card title="Signed in as">
       <div className="mb-2 flex items-center gap-3">
-        <SummonerIcon iconId={p.profileIconId} size={44} className="rounded-xl" />
+        <SummonerIcon iconId={p.profileIconId} size={44} className="rounded-card" />
         <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-[15px] font-semibold text-lol-text-bright">
+          <div className="truncate font-display text-title font-semibold text-lol-text-bright">
             {p.gameName}
-            {p.tagLine && <span className="text-lol-text/60">#{p.tagLine}</span>}
+            {p.tagLine && <span className="text-fg-subtle">#{p.tagLine}</span>}
           </div>
           <div className="mt-1 flex items-center gap-2">
-            <span className="text-[11.5px] text-lol-text">Lv {p.level}</span>
+            <span className="text-caption text-lol-text">Lv {p.level}</span>
             <i className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
               <i
                 className="absolute inset-y-0 left-0 rounded-full bg-lol-assist"
                 style={{ width: `${p.xpPercent}%` }}
               />
             </i>
-            <span className="text-[11.5px] text-lol-text">{p.xpPercent}%</span>
+            <span className="text-caption text-lol-text">{p.xpPercent}%</span>
           </div>
         </div>
       </div>
@@ -259,7 +261,7 @@ export function ClientStatePanel({ session }: { session: LiveSessionData | null 
     return (
       <Panel variant="tile" accent="var(--color-lol-text)">
         <Title>League client</Title>
-        <p className="text-[13px] text-lol-text">
+        <p className="text-body text-lol-text">
           The League client is not open or not connected yet. Start it and its state shows up here.
         </p>
       </Panel>
@@ -272,7 +274,7 @@ export function ClientStatePanel({ session }: { session: LiveSessionData | null 
 
   return (
     <Panel variant="tile" accent={TONE_COLOR[info.tone]}>
-      <Title aside={<span className="text-[13px] text-lol-text">League client · live</span>}>
+      <Title aside={<span className="text-body text-lol-text">League client · live</span>}>
         Client state
       </Title>
       <div className="mb-4 flex items-center gap-3">
@@ -280,14 +282,13 @@ export function ClientStatePanel({ session }: { session: LiveSessionData | null 
           className="h-3 w-3 shrink-0 animate-pulse rounded-full"
           style={{
             background: TONE_COLOR[info.tone],
-            boxShadow: `0 0 10px ${TONE_COLOR[info.tone]}`,
           }}
         />
         <div className="min-w-0">
-          <div className="font-display text-[26px] font-bold leading-tight text-lol-text-bright">
+          <div className="font-display text-headline font-bold leading-tight text-lol-text-bright">
             {info.title}
           </div>
-          <div className="text-[13px] text-lol-text">{info.detail}</div>
+          <div className="text-body text-lol-text">{info.detail}</div>
         </div>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">

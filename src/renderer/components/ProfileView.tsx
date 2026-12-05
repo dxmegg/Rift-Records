@@ -16,14 +16,13 @@ import { DEFAULT_SPLASH, SplashPicker, splashUrl, useSplashPref } from "./Profil
 import SummonerIcon from "./SummonerIcon";
 import { YourProfileSections } from "./YourProfileSections";
 
-const LABEL = "font-display text-[10px] font-bold uppercase tracking-widest text-lol-text";
+const LABEL = "font-display text-label font-bold uppercase tracking-widest text-lol-text";
 const TIME_PERIODS: HomeTimePeriod[] = ["24h", "7d", "30d", "full"];
 
 function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-      <h2 className="flex items-center gap-2 font-display text-[12px] font-bold uppercase tracking-widest text-lol-gold">
-        <i className="block h-3.5 w-[3px] rounded-full bg-lol-crimson" aria-hidden="true" />
+      <h2 className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
         {children}
       </h2>
       {aside}
@@ -106,7 +105,7 @@ export function ProfileHeader({
   return (
     <div className="flex flex-col gap-3">
       <section
-        className="relative flex min-h-[162px] flex-wrap items-center gap-6 rounded-[18px] border border-lol-border bg-[radial-gradient(900px_500px_at_85%_-8%,var(--theme-crimson-glow),transparent_70%),linear-gradient(to_bottom,var(--theme-bg-deep),var(--theme-bg-base))] p-6 shadow-[0_24px_60px_-28px_var(--theme-crimson-glow)]"
+        className="relative flex min-h-[162px] flex-wrap items-center gap-6 rounded-card border border-lol-border bg-[radial-gradient(900px_500px_at_85%_-8%,var(--theme-crimson-glow),transparent_70%),linear-gradient(to_bottom,var(--theme-bg-deep),var(--theme-bg-base))] p-6"
         style={
           splashKey
             ? {
@@ -123,11 +122,11 @@ export function ProfileHeader({
             <SummonerIcon
               iconId={profileIconId}
               size={112}
-              className="rounded-2xl border border-lol-crimson/40 bg-lol-dark object-cover"
+              className="rounded-card border border-lol-crimson/40 bg-lol-dark object-cover"
             />
             <Badge
               variant="outline"
-              className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border-lol-border bg-lol-card px-2.5 font-display text-[11px] font-bold text-lol-text-bright"
+              className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border-lol-border bg-lol-card px-2.5 font-display text-caption font-bold text-lol-text-bright"
             >
               Lv {level ?? "—"}
             </Badge>
@@ -139,7 +138,7 @@ export function ProfileHeader({
                 key={account.puuid}
                 iconId={account.profileIconId}
                 size={56}
-                className="rounded-xl border-2 border-lol-card bg-lol-dark object-cover"
+                className="rounded-card border-2 border-lol-card bg-lol-dark object-cover"
               />
             ))}
           </div>
@@ -149,15 +148,15 @@ export function ProfileHeader({
           <div className={LABEL}>
             {mode === "single" ? "Your profile" : "Your profile · combined"}
           </div>
-          <h1 className="mt-1 font-display text-[32px] font-bold leading-tight text-lol-text-bright">
+          <h1 className="mt-1 font-display text-display font-bold leading-tight text-lol-text-bright">
             {mode === "single" ? gameName : "All accounts"}
             {mode === "single" && tagLine && (
-              <small className="ml-1.5 font-display text-[20px] font-medium text-lol-text">
+              <small className="ml-1.5 font-display text-section font-medium text-lol-text">
                 #{tagLine}
               </small>
             )}
           </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-lol-text">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-lol-text">
             {mode === "single" ? (
               <>
                 <span>Region {shortRegion(platform)}</span>
@@ -176,7 +175,7 @@ export function ProfileHeader({
             {streak !== 0 && (
               <Badge
                 variant="outline"
-                className={`rounded-full px-2 py-px font-display text-[11px] font-bold ${
+                className={`rounded-full px-2 py-px font-display text-caption font-bold ${
                   streak > 0
                     ? "border-lol-win/50 bg-lol-win/10 text-lol-win"
                     : "border-lol-loss/50 bg-lol-loss/10 text-lol-loss"
@@ -208,12 +207,12 @@ export function ProfileHeader({
             value={timePeriod}
             onValueChange={(period) => onTimePeriodChange(period as HomeTimePeriod)}
           >
-            <TabsList className="h-auto rounded-[10px] border border-lol-border bg-lol-card p-[3px]">
+            <TabsList className="h-auto rounded-tile border border-lol-border bg-lol-card p-[3px]">
               {TIME_PERIODS.map((period) => (
                 <TabsTrigger
                   key={period}
                   value={period}
-                  className="rounded-[7px] px-3 py-1 font-display text-[12px] font-semibold text-lol-text data-[state=active]:bg-lol-crimson data-[state=active]:text-white"
+                  className="rounded-tile px-3 py-1 font-display text-caption font-semibold text-lol-text data-[state=active]:bg-card-active data-[state=active]:text-lol-text-bright"
                 >
                   {period === "full" ? "Full" : period}
                 </TabsTrigger>
@@ -224,13 +223,13 @@ export function ProfileHeader({
       </section>
 
       {syncError && (
-        <div className="flex items-start gap-3 rounded-lg border border-lol-crimson/40 bg-lol-crimson/10 px-4 py-3">
-          <span className="text-sm font-bold text-lol-crimson-bright">!</span>
-          <p className="flex-1 text-xs text-lol-crimson-bright">{syncError}</p>
+        <div className="flex items-start gap-3 rounded-tile border border-lol-crimson/40 bg-lol-crimson/10 px-4 py-3">
+          <span className="text-body font-bold text-lol-crimson-bright">!</span>
+          <p className="flex-1 text-caption text-lol-crimson-bright">{syncError}</p>
           <button
             type="button"
             onClick={onDismissError}
-            className="shrink-0 text-xs font-bold uppercase tracking-wider text-lol-crimson-bright transition-colors hover:text-lol-text-bright"
+            className="shrink-0 text-caption font-bold uppercase tracking-wider text-lol-crimson-bright transition-colors hover:text-lol-text-bright"
             aria-label="Dismiss sync error"
           >
             Dismiss
@@ -266,7 +265,7 @@ export function ProfileView({
       {header}
 
       {single && !profile && error && (
-        <p className="rounded-lg border border-lol-crimson/40 bg-lol-crimson/10 p-3 text-sm text-lol-crimson-bright">
+        <p className="rounded-tile border border-lol-crimson/40 bg-lol-crimson/10 p-3 text-body text-lol-crimson-bright">
           {error}
         </p>
       )}
@@ -282,7 +281,7 @@ export function ProfileView({
               <Panel variant="tile">
                 <SectionTitle
                   aside={
-                    <span className="text-[13px] text-lol-text">
+                    <span className="text-body text-lol-text">
                       {profile?.topMasteryChampions?.length ?? 0} champions
                     </span>
                   }
@@ -292,13 +291,13 @@ export function ProfileView({
                 {profile ? (
                   <ChampionMastery rows={profile.topMasteryChampions ?? []} champData={champData} />
                 ) : (
-                  <p className="py-6 text-center text-sm text-lol-text">Loading…</p>
+                  <p className="py-6 text-center text-body text-lol-text">Loading…</p>
                 )}
               </Panel>
             ) : (
               <Panel variant="tile" className="flex flex-col">
                 <SectionTitle
-                  aside={<span className="text-[13px] text-lol-text">{accounts.length} saved</span>}
+                  aside={<span className="text-body text-lol-text">{accounts.length} saved</span>}
                 >
                   Most played accounts
                 </SectionTitle>
@@ -314,19 +313,22 @@ export function ProfileView({
                       return (
                         <div
                           key={saved.puuid}
-                          className="rounded-xl bg-white/[0.04] px-3 py-2 transition-colors hover:bg-white/[0.08]"
+                          className="rounded-card bg-white/[0.04] px-3 py-2 transition-colors hover:bg-white/[0.08]"
                         >
                           <div className="flex items-center gap-3">
-                            <span className="w-4 text-center font-display text-[12px] font-bold text-lol-text">
+                            <span className="w-4 text-center font-display text-caption font-bold text-lol-text">
                               {rank + 1}
                             </span>
                             <SummonerIcon
                               iconId={saved.profileIconId}
                               size={34}
-                              className="rounded-lg bg-lol-dark object-cover ring-1 ring-lol-border"
+                              className="rounded-tile bg-lol-dark object-cover ring-1 ring-lol-border"
                             />
                             <div className="min-w-0 flex-1">
-                              <div className="truncate font-display text-[13.5px] font-semibold text-lol-text-bright">
+                              <div
+                                title={`${saved.gameName ?? "Unknown"}${saved.tagLine ? ` #${saved.tagLine}` : ""}`}
+                                className="font-display text-body font-semibold text-lol-text-bright [overflow-wrap:anywhere]"
+                              >
                                 {saved.gameName ?? "Unknown"}
                                 {saved.tagLine && (
                                   <span className="ml-1 font-medium text-lol-text">
@@ -334,14 +336,14 @@ export function ProfileView({
                                   </span>
                                 )}
                               </div>
-                              <div className="whitespace-nowrap font-display text-[11.5px] tabular-nums">
+                              <div className="whitespace-nowrap font-display text-caption tabular-nums">
                                 <span className="text-lol-win">{saved.wins}W</span>{" "}
                                 <span className="text-lol-loss">{losses}L</span>
                                 <span className="ml-2 text-lol-text">{saved.gameCount}g</span>
                               </div>
                             </div>
                             <b
-                              className={`font-display text-[17px] tabular-nums ${wr >= 50 ? "text-lol-win" : "text-lol-loss"}`}
+                              className={`font-display text-section tabular-nums ${wr >= 50 ? "text-lol-win" : "text-lol-loss"}`}
                             >
                               {wr.toFixed(0)}%
                             </b>
@@ -360,7 +362,7 @@ export function ProfileView({
           }
         />
       ) : (
-        <p className="py-8 text-center text-sm text-lol-text">No account data yet.</p>
+        <p className="py-8 text-center text-body text-lol-text">No account data yet.</p>
       )}
     </div>
   );

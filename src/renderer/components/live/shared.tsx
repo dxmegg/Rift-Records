@@ -44,8 +44,7 @@ export function useLiveResolvers() {
 export function Title({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-4 flex h-8 flex-wrap items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2 font-display text-[12px] font-bold uppercase tracking-widest text-lol-gold">
-        <i className="block h-3.5 w-[3px] rounded-full bg-lol-crimson" aria-hidden="true" />
+      <h2 className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
         {children}
       </h2>
       {aside}
@@ -72,7 +71,7 @@ export function Meter({
         style={{ width: `${pct}%` }}
       />
       {label && (
-        <span className="absolute inset-0 flex items-center justify-center font-display text-[10.5px] font-semibold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">
+        <span className="absolute inset-0 flex items-center justify-center font-display text-caption font-semibold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">
           {label}
         </span>
       )}
@@ -91,7 +90,7 @@ function InitialsBadge({ label, size }: { label: string; size: number }) {
     <span
       aria-hidden="true"
       style={{ width: size, height: size, fontSize: Math.max(8.5, size * 0.38) }}
-      className="flex shrink-0 items-center justify-center rounded-md bg-white/10 font-display font-bold text-lol-text-bright"
+      className="flex shrink-0 items-center justify-center rounded-tile bg-white/10 font-display font-bold text-lol-text-bright"
     >
       {initials}
     </span>
@@ -116,7 +115,7 @@ function StatItemIcon({ itemId, label, size }: { itemId: number; label: string; 
     };
   }, [itemId]);
   if (!src) return <InitialsBadge label={label} size={size} />;
-  return <img src={src} alt="" width={size} height={size} className="shrink-0 rounded-[4px]" />;
+  return <img src={src} alt="" width={size} height={size} className="shrink-0 rounded-tile" />;
 }
 
 // The game's own art where it has some, then a stand-in item icon, then a badge with the stat's initials
@@ -155,7 +154,7 @@ export function StatIcon({
 export function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-display text-[10.5px] font-bold uppercase tracking-wider ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-display text-label font-bold uppercase tracking-wider ${className}`}
     >
       {children}
     </span>
@@ -172,12 +171,12 @@ export function SpellPair({ player }: { player: Pick<LivePlayer, "spellOne" | "s
           <span
             key={i}
             title={s.name || "Unknown spell"}
-            className="flex h-[22px] w-[22px] items-center justify-center overflow-hidden rounded-md border border-lol-border/60 bg-black/30"
+            className="flex h-[22px] w-[22px] items-center justify-center overflow-hidden rounded-tile border border-lol-border/60 bg-black/30"
           >
             {id ? (
-              <SummonerSpellIcon spellId={id} size={22} className="rounded-md" />
+              <SummonerSpellIcon spellId={id} size={22} className="rounded-tile" />
             ) : (
-              <span className="text-[9px] font-bold text-lol-text">
+              <span className="text-caption font-bold text-lol-text">
                 {s.name.slice(0, 2).toUpperCase() || "?"}
               </span>
             )}
@@ -220,8 +219,8 @@ export function Who({
   const tone = ally == null ? "text-lol-text-bright" : ally ? SIDE.ally.text : SIDE.enemy.text;
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-      {id != null && <ChampionIcon championId={id} size={size} className="rounded-md" />}
-      <span className={`font-display text-[13px] font-semibold ${tone}`}>
+      {id != null && <ChampionIcon championId={id} size={size} className="rounded-tile" />}
+      <span className={`font-display text-body font-semibold ${tone}`}>
         {player ? player.gameName || player.summonerName : fallback}
       </span>
     </span>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { queueLabel } from "../QueueSelect";
 import { QUEUE_LABELS } from "../../../shared/queues";
 import { setRemembering } from "../../lib/viewState";
+import { useAppearance } from "../../hooks/useAppearance";
 import { useShowAllMode } from "../../hooks/useShowAllMode";
 import { useSessionGrouping } from "../../hooks/useSessionGrouping";
 import type { useActiveMode } from "../../hooks/useActiveMode";
@@ -110,6 +111,7 @@ export function useGeneralSettings() {
 }
 
 export function GeneralSections({ settings }: { settings: ReturnType<typeof useGeneralSettings> }) {
+  const [appearance, setAppearance] = useAppearance();
   const {
     autoStart,
     autoStartSupported,
@@ -124,10 +126,10 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
     <>
       <Section title="General">
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors duration-[120ms] hover:bg-white/[0.02] last:border-b-0">
+          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
             <div>
-              <p className="text-[13.5px] text-lol-text-bright">Start with Windows</p>
-              <p className="text-[12.5px] text-lol-text">
+              <p className="text-body text-lol-text-bright">Start with Windows</p>
+              <p className="text-body text-lol-text">
                 Open the program in the system tray when you sign in to Windows, so your games are
                 recorded without having to remember to start it.
                 {!autoStartSupported && " Only available in the packaged program."}
@@ -140,10 +142,10 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors duration-[120ms] hover:bg-white/[0.02] last:border-b-0">
+          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
             <div>
-              <p className="text-[13.5px] text-lol-text-bright">Minimize to tray on close</p>
-              <p className="text-[12.5px] text-lol-text">
+              <p className="text-body text-lol-text-bright">Minimize to tray on close</p>
+              <p className="text-body text-lol-text">
                 When enabled, the program can keep storing your games even when the window is
                 closed. You can still close the program from the system tray.
               </p>
@@ -151,15 +153,58 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
             <Switch checked={minimizeToTray} onChange={handleToggle} />
           </div>
 
-          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors duration-[120ms] hover:bg-white/[0.02] last:border-b-0">
+          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
             <div>
-              <p className="text-[13.5px] text-lol-text-bright">Remember filters and sorting</p>
-              <p className="text-[12.5px] text-lol-text">
+              <p className="text-body text-lol-text-bright">Remember filters and sorting</p>
+              <p className="text-body text-lol-text">
                 Reopen every page with the filters, search, and sort order you last used. When off,
                 each page starts on its defaults again every time the program opens.
               </p>
             </div>
             <Switch checked={rememberFilters} onChange={handleRememberFiltersToggle} />
+          </div>
+        </div>
+      </Section>
+      <Section title="Appearance">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
+            <div>
+              <p className="text-body text-lol-text-bright">AMOLED background</p>
+              <p className="text-body text-lol-text">
+                Pure black behind the panels, made for OLED screens. When off, the background is a
+                softer graphite black.
+              </p>
+            </div>
+            <Switch
+              checked={appearance.amoled}
+              onChange={() => setAppearance({ amoled: !appearance.amoled })}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
+            <div>
+              <p className="text-body text-lol-text-bright">Glossy surfaces</p>
+              <p className="text-body text-lol-text">
+                Glass panels with a lit top edge, soft shadows and a glow on hover. When off, panels
+                are matte.
+              </p>
+            </div>
+            <Switch
+              checked={appearance.glossy}
+              onChange={() => setAppearance({ glossy: !appearance.glossy })}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
+            <div>
+              <p className="text-body text-lol-text-bright">Animations</p>
+              <p className="text-body text-lol-text">
+                Panels, menus and the sidebar slide when they open or close. When off, they change
+                at once. The program also follows the reduced-motion setting of Windows.
+              </p>
+            </div>
+            <Switch
+              checked={appearance.motion}
+              onChange={() => setAppearance({ motion: !appearance.motion })}
+            />
           </div>
         </div>
       </Section>
@@ -191,10 +236,10 @@ export function MatchSections({
     <>
       <Section title="Match">
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors duration-[120ms] hover:bg-white/[0.02] last:border-b-0">
+          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
             <div>
-              <p className="text-[13.5px] text-lol-text-bright">Hide remakes</p>
-              <p className="text-[12.5px] text-lol-text">
+              <p className="text-body text-lol-text-bright">Hide remakes</p>
+              <p className="text-body text-lol-text">
                 Leave remade games out of the match history. They are still recorded, and were never
                 counted toward your stats either way.
               </p>
@@ -202,10 +247,10 @@ export function MatchSections({
             <Switch checked={hideRemakes} onChange={handleHideRemakesToggle} />
           </div>
 
-          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors duration-[120ms] hover:bg-white/[0.02] last:border-b-0">
+          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
             <div>
-              <p className="text-[13.5px] text-lol-text-bright">Group match history</p>
-              <p className="text-[12.5px] text-lol-text">
+              <p className="text-body text-lol-text-bright">Group match history</p>
+              <p className="text-body text-lol-text">
                 How games are collected into groups in match lists sorted by date.
               </p>
             </div>
@@ -223,10 +268,10 @@ export function MatchSections({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors duration-[120ms] hover:bg-white/[0.02] last:border-b-0">
+          <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
             <div>
-              <p className="text-[13.5px] text-lol-text-bright">All matches mode</p>
-              <p className="text-[12.5px] text-lol-text">
+              <p className="text-body text-lol-text-bright">All matches mode</p>
+              <p className="text-body text-lol-text">
                 Offer All next to Mayhem in the left bar. Off: the app shows ARAM Mayhem only.
               </p>
             </div>
@@ -246,7 +291,7 @@ export function MatchSections({
       {/* A single queue has nothing to choose between */}
       {queues.length > 1 && (
         <Section title="Queues to include">
-          <p className="text-[12.5px] text-lol-text">
+          <p className="text-body text-lol-text">
             Stats and match history only count the queues switched on here. Games from the others
             are still recorded, and can be counted again by switching their queue back on.
           </p>
@@ -257,9 +302,9 @@ export function MatchSections({
               return (
                 <div
                   key={q}
-                  className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-1.5 transition-colors duration-[120ms] hover:bg-white/[0.02] last:border-b-0 xl:py-2"
+                  className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-1.5 transition-colors hover:bg-white/[0.02] last:border-b-0 xl:py-2"
                 >
-                  <p className="text-sm text-lol-text">{QUEUE_LABELS[q] ?? queueLabel(q)}</p>
+                  <p className="text-body text-lol-text">{QUEUE_LABELS[q] ?? queueLabel(q)}</p>
                   {/* Switching off the last one would empty every page */}
                   <Switch
                     checked={shown}

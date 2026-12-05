@@ -54,7 +54,7 @@ function ToolButton({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-lg border px-3 py-1.5 font-display text-[12px] font-semibold transition-colors ${
+      className={`rounded-tile border px-3 py-1.5 font-display text-caption font-semibold transition-colors ${
         active
           ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
           : "border-lol-border/60 bg-lol-card/50 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
@@ -111,12 +111,12 @@ function RawPanel({ snapshot }: { snapshot: LiveFull }) {
       >
         Raw API payload
       </Title>
-      <p className="text-[12.5px] text-lol-text">
+      <p className="text-body text-lol-text">
         The unmodified <code className="text-lol-text-bright">/liveclientdata/allgamedata</code>{" "}
         response every panel above is built from.
       </p>
       {open && (
-        <pre className="scroll-themed mt-3 max-h-[460px] overflow-auto rounded-xl border border-lol-border/60 bg-black/40 p-4 font-mono text-[11.5px] leading-relaxed text-lol-text-bright">
+        <pre className="scroll-themed mt-3 max-h-[460px] overflow-auto rounded-card border border-lol-border/60 bg-black/40 p-4 font-mono text-caption leading-relaxed text-lol-text-bright">
           {json}
         </pre>
       )}
@@ -151,30 +151,30 @@ function WaitingState({
           <i className="absolute inset-0 animate-ping rounded-full border border-lol-crimson/40" />
           <i className="h-3 w-3 rounded-full bg-lol-crimson" />
         </span>
-        <h2 className="font-display text-[22px] font-bold text-lol-text-bright">
+        <h2 className="font-display text-section font-bold text-lol-text-bright">
           Waiting for a game
         </h2>
-        <p className="mt-2 text-[14px] leading-relaxed text-lol-text">
+        <p className="mt-2 text-title leading-relaxed text-lol-text">
           Start a match and this tab fills in by itself. It reads the League client&apos;s Live
           Client Data API on this computer, every couple of seconds, and nothing leaves your
           machine.
         </p>
         {phase && phase !== "None" && (
-          <Pill className="mt-4 border-lol-gold/40 bg-lol-gold/10 text-lol-gold">
+          <Pill className="mt-4 border-lol-border bg-card-active text-lol-text-bright">
             Client: {PHASE_LABEL[phase] ?? phase}
           </Pill>
         )}
-        {error && <p className="mt-3 text-[12.5px] text-lol-loss">Last poll failed: {error}</p>}
+        {error && <p className="mt-3 text-body text-lol-loss">Last poll failed: {error}</p>}
         <div className="mt-6 grid w-full grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
           {features.map(([title, text]) => (
             <div
               key={title}
-              className="rounded-xl border border-lol-border/60 bg-black/25 px-3.5 py-3"
+              className="rounded-card border border-lol-border/60 bg-black/25 px-3.5 py-3"
             >
-              <div className="font-display text-[13px] font-semibold text-lol-text-bright">
+              <div className="font-display text-body font-semibold text-lol-text-bright">
                 {title}
               </div>
-              <div className="mt-0.5 text-[12px] text-lol-text">{text}</div>
+              <div className="mt-0.5 text-caption text-lol-text">{text}</div>
             </div>
           ))}
         </div>
@@ -182,7 +182,7 @@ function WaitingState({
           <button
             type="button"
             onClick={onDemo}
-            className="mt-6 rounded-lg bg-lol-crimson px-5 py-2 font-display text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+            className="mt-6 rounded-tile bg-button px-5 py-2 font-display text-body font-semibold text-on-button transition-colors hover:bg-lol-text-bright"
           >
             Preview with sample data
           </button>
@@ -213,7 +213,7 @@ export default function Live() {
   const enemy = teams?.find((t) => t.team !== allyTeam);
 
   const statusPill = demo ? (
-    <Pill className="border-lol-gold/50 bg-lol-gold/10 text-lol-gold">Demo data</Pill>
+    <Pill className="border-lol-border bg-card-active text-lol-text-bright">Demo data</Pill>
   ) : paused ? (
     <Pill className="border-lol-border bg-white/5 text-lol-text">Paused</Pill>
   ) : inGame ? (
@@ -239,14 +239,14 @@ export default function Live() {
           <div className="min-w-0">
             <div className="flex items-center gap-3">
               {statusPill}
-              <span className="font-display text-[11px] font-bold uppercase tracking-widest text-lol-text">
+              <span className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
                 Live game
               </span>
             </div>
-            <h1 className="mt-2 font-display text-[28px] font-bold leading-tight text-lol-text-bright">
+            <h1 className="mt-2 font-display text-headline font-bold leading-tight text-lol-text-bright">
               {inGame && snapshot?.game ? modeLabel(snapshot.game.mode) : "No game in progress"}
             </h1>
-            <p className="mt-1 text-[13px] text-lol-text">
+            <p className="mt-1 text-body text-lol-text">
               {inGame && snapshot?.game ? (
                 <>
                   {mapLabel(snapshot.game.mapNumber, snapshot.game.mapName)}
@@ -264,10 +264,10 @@ export default function Live() {
 
           {inGame && (
             <div className="text-center">
-              <div className="font-display text-[11px] font-bold uppercase tracking-widest text-lol-text">
+              <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
                 Game time
               </div>
-              <div className="font-display text-[54px] font-bold leading-none tabular-nums text-lol-text-bright">
+              <div className="font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
                 {fmtClock(clockSec)}
               </div>
             </div>
@@ -319,13 +319,13 @@ export default function Live() {
           <LiveTeamTable team={enemy} ally={false} clockSec={clockSec} />
           <LiveEvents events={snapshot.events} players={snapshot.players} allyTeam={allyTeam} />
           <RawPanel snapshot={snapshot} />
-          <p className="pb-2 text-center text-[11.5px] text-lol-text/60">
+          <p className="pb-2 text-center text-caption text-fg-subtle">
             Source: Live Client Data API (127.0.0.1:2999) and the client&apos;s gameflow session ·
             refreshed every few seconds, CS in steps of 2 · last update{" "}
             {new Date(snapshot.fetchedAt).toLocaleTimeString()}
           </p>
           {error && !demo && (
-            <p className="-mt-3 pb-2 text-center text-[12px] text-lol-loss">
+            <p className="-mt-3 pb-2 text-center text-caption text-lol-loss">
               Last poll failed, showing the previous data: {error}
             </p>
           )}

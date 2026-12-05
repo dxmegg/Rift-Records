@@ -67,14 +67,16 @@ export function AccountPicker({
           {accounts.map((account) => (
             <label
               key={account.puuid}
-              className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] text-lol-text-bright hover:bg-white/[0.05]"
+              className="flex cursor-pointer items-center gap-2.5 rounded-tile px-2 py-1.5 text-body text-lol-text-bright hover:bg-white/[0.05]"
             >
               <Checkbox
                 checked={picked.has(account.puuid)}
                 onCheckedChange={(state) => toggle(account.puuid, state === true)}
               />
               <span className="min-w-0 flex-1 truncate">{accountLabel(account)}</span>
-              <span className="shrink-0 tabular-nums text-lol-text">{account.games} games</span>
+              <span className="shrink-0 font-mono tabular-nums text-lol-text">
+                {account.games} games
+              </span>
             </label>
           ))}
         </div>

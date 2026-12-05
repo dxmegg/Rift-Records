@@ -50,7 +50,7 @@ function Change({ now, before }: { now: number; before: number | null }) {
   const change = now - before;
   const quiet = Math.abs(change) < NEUTRAL_PP;
   return (
-    <div className="whitespace-nowrap text-[13px] text-lol-text">
+    <div className="whitespace-nowrap text-body text-lol-text">
       <b className={quiet ? "font-normal" : change > 0 ? "text-lol-win" : "text-lol-loss"}>
         {quiet ? "≈" : change > 0 ? "▲" : "▼"} {Math.abs(change).toFixed(1)} pp
       </b>{" "}
@@ -120,9 +120,9 @@ function AugmentRow({
               style={{ backgroundColor: GROUP_COLOR[group] }}
               title={group}
             />
-            <span className="truncate text-[15px] font-bold text-lol-text-bright">{name}</span>
+            <span className="truncate text-title font-bold text-lol-text-bright">{name}</span>
           </div>
-          <div className="truncate text-[13px] text-lol-text">
+          <div className="truncate text-body text-lol-text">
             {picksText(figure.picks)}
             {/* The win rate column is gone in a narrow list */}
             {figure.picks > 0 && (
@@ -136,10 +136,10 @@ function AugmentRow({
         </div>
         {/* In a narrow list the share drops under the name */}
         <div className="col-start-2 flex flex-wrap items-baseline gap-x-2 @lg:col-start-auto @lg:block @lg:text-right">
-          <b className="font-display text-[15px] tabular-nums text-lol-text-bright">
+          <b className="font-display text-title tabular-nums text-lol-text-bright">
             {pct(figure.rate)}
           </b>
-          <span className="text-[13px] text-lol-text @lg:hidden"> of games</span>
+          <span className="text-body text-lol-text @lg:hidden"> of games</span>
           {focus === "pick" && <Change now={figure.rate} before={figure.previousRate} />}
         </div>
         <div className="hidden @lg:block">
@@ -169,7 +169,7 @@ function AugmentList({
   return (
     <div className="@container flex flex-col gap-1.5">
       <div
-        className={`hidden gap-x-3 px-2.5 text-right text-[12px] uppercase tracking-widest text-lol-text @lg:grid ${GRID}`}
+        className={`hidden gap-x-3 px-2.5 text-right text-caption uppercase tracking-widest text-lol-text @lg:grid ${GRID}`}
       >
         <span className="col-start-3">of games</span>
         <span>win rate</span>
@@ -236,7 +236,7 @@ function RisingFading({
             const list = title === "Rising" ? moves.rising : moves.fading;
             return (
               <div key={title} className="flex flex-col gap-1.5">
-                <div className="text-[13px] font-bold uppercase tracking-widest text-lol-text">
+                <div className="text-body font-bold uppercase tracking-widest text-lol-text">
                   {title}
                 </div>
                 {list.length === 0 ? (
@@ -311,7 +311,7 @@ function RarityMix({
                   />
                 }
               >
-                <div className="flex min-w-0 flex-1 flex-col-reverse overflow-hidden rounded transition-[filter] hover:brightness-125">
+                <div className="flex min-w-0 flex-1 flex-col-reverse overflow-hidden rounded-tile transition-[filter] hover:brightness-125">
                   {RARITY_GROUPS.map((g) => (
                     <div
                       key={g}
@@ -326,7 +326,7 @@ function RarityMix({
             );
           })}
         </div>
-        <div className="text-[13px] text-lol-text">
+        <div className="text-body text-lol-text">
           {periodLabel(mix[0].start, unit)} – {periodLabel(mix[mix.length - 1].start, unit)}
         </div>
         <div className="@container">
@@ -336,7 +336,7 @@ function RarityMix({
               const winRate = rate(r.wins, r.picks);
               return (
                 <div key={g} className={`px-3 py-2 ${ROW}`}>
-                  <div className="flex items-center gap-1.5 text-[13px] font-bold text-lol-text-bright">
+                  <div className="flex items-center gap-1.5 text-body font-bold text-lol-text-bright">
                     <i
                       className="h-2.5 w-2.5 rounded-full"
                       style={{ backgroundColor: GROUP_COLOR[g] }}
@@ -344,12 +344,12 @@ function RarityMix({
                     {g}
                   </div>
                   <div
-                    className="font-display text-[20px] font-bold tabular-nums"
+                    className="font-display text-section font-bold tabular-nums"
                     style={{ color: r.picks ? rateColor(winRate, r.picks) : undefined }}
                   >
                     {r.picks ? pct(winRate) : "—"}
                   </div>
-                  <div className="text-[13px] text-lol-text">
+                  <div className="text-body text-lol-text">
                     {picksText(r.picks)} ·{" "}
                     {totalPicks ? ((r.picks / totalPicks) * 100).toFixed(0) : 0}%
                   </div>
@@ -392,13 +392,13 @@ export function Augments({
   if (error)
     return (
       <div className="app-tile text-center">
-        <p className="text-sm font-semibold text-lol-text-bright">Failed to load augments.</p>
-        <button type="button" onClick={refetch} className="mt-2 text-[13px] text-lol-gold">
+        <p className="text-body font-semibold text-lol-text-bright">Failed to load augments.</p>
+        <button type="button" onClick={refetch} className="mt-2 text-body text-lol-gold">
           Try again
         </button>
       </div>
     );
-  if (!data) return <div className="app-tile text-center text-sm text-lol-text">Loading…</div>;
+  if (!data) return <div className="app-tile text-center text-body text-lol-text">Loading…</div>;
   if (data.games === 0 || figures.every((f) => f.picks === 0))
     return <Empty text="No augment games in this range" />;
 
@@ -493,10 +493,10 @@ export function Augments({
                           <AugmentIcon augmentId={c.augmentB} size={36} />
                         </div>
                         <div className="min-w-0">
-                          <div className="truncate text-[15px] font-bold text-lol-text-bright">
+                          <div className="truncate text-title font-bold text-lol-text-bright">
                             {nameOf(c.augmentA)} + {nameOf(c.augmentB)}
                           </div>
-                          <div className="text-[13px] text-lol-text">
+                          <div className="text-body text-lol-text">
                             {formatNumber(c.games)} games
                           </div>
                         </div>

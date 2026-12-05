@@ -23,7 +23,7 @@ import { RuneCompact } from "./RuneSetup";
 // below 1520px the first nine columns form row one and build | augments | multikills
 // drop into a second row; from 1520px up everything sits in a single row.
 const GRID =
-  "grid-cols-[100px_minmax(150px,1.2fr)_64px_minmax(104px,0.8fr)_minmax(96px,1fr)_minmax(84px,0.9fr)_minmax(84px,0.9fr)_minmax(80px,0.7fr)_minmax(56px,0.5fr)] @min-[1520px]:grid-cols-[100px_minmax(170px,1.3fr)_72px_minmax(116px,0.8fr)_minmax(110px,1fr)_minmax(96px,0.9fr)_minmax(96px,0.9fr)_minmax(92px,0.7fr)_minmax(64px,0.5fr)_156px_120px_164px]";
+  "grid-cols-[100px_minmax(190px,1.3fr)_64px_minmax(104px,0.8fr)_minmax(96px,1fr)_minmax(84px,0.9fr)_minmax(84px,0.9fr)_minmax(80px,0.7fr)_minmax(56px,0.5fr)] @min-[1520px]:grid-cols-[100px_minmax(170px,1.3fr)_72px_minmax(116px,0.8fr)_minmax(110px,1fr)_minmax(96px,0.9fr)_minmax(96px,0.9fr)_minmax(92px,0.7fr)_minmax(64px,0.5fr)_156px_120px_164px]";
 
 // Container for the list; narrower than this the tab scrolls sideways as a last resort
 export const MATCH_LIST_CLASS = "@container min-w-[1000px]";
@@ -64,7 +64,7 @@ function scoreClass(score: number) {
 export function MatchCardHeader() {
   return (
     <div
-      className={`mb-2 grid items-center gap-x-3 pr-4 text-[10.5px] font-bold uppercase tracking-widest text-lol-text ${GRID}`}
+      className={`mb-2 grid items-center gap-x-3 pr-4 text-label font-bold uppercase tracking-widest text-lol-text ${GRID}`}
     >
       {HEADERS.map((h, i) => (
         <span
@@ -94,15 +94,15 @@ function BarStat({
 }) {
   return (
     <div className="pr-2">
-      <div className="font-display text-[16px] font-bold tabular-nums text-lol-text-bright">
+      <div className="font-display text-title font-bold tabular-nums text-lol-text-bright">
         {formatNumber(total)}
       </div>
       <div className="my-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
         <div className={`h-full rounded-full ${barClass}`} style={{ width: `${pct}%` }} />
       </div>
-      <div className="text-[12px] tabular-nums text-lol-text">
+      <div className="text-caption font-mono tabular-nums text-lol-text">
         {perMin}
-        <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide">{unit}</span>
+        <span className="ml-1 text-label font-semibold uppercase tracking-wide">{unit}</span>
       </div>
     </div>
   );
@@ -158,7 +158,7 @@ function ScoreCell({ match, champData }: { match: MatchListItem; champData: Cham
     >
       {match.score != null ? (
         <span
-          className={`w-14 rounded-lg py-1.5 text-center font-display text-[18px] font-bold tabular-nums ${scoreClass(match.score)}`}
+          className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ${scoreClass(match.score)}`}
         >
           {match.score.toFixed(1)}
         </span>
@@ -167,7 +167,7 @@ function ScoreCell({ match, champData }: { match: MatchListItem; champData: Cham
       )}
       {match.score_badge && (
         <span
-          className={`rounded px-1.5 py-px font-display text-[10px] font-bold tracking-wide ${
+          className={`rounded-tile px-1.5 py-px font-display text-caption font-bold tracking-wide ${
             match.score_badge === "MVP"
               ? "bg-lol-gold text-[#241705]"
               : "bg-violet-400 text-[#150c33]"
@@ -217,8 +217,8 @@ export function MatchCard({
   };
 
   const box = {
-    win: "hover:border-lol-win/60 hover:shadow-[0_12px_30px_-18px_var(--theme-win)]",
-    loss: "hover:border-lol-loss/60 hover:shadow-[0_12px_30px_-18px_var(--theme-loss)]",
+    win: "hover:border-lol-win/60",
+    loss: "hover:border-lol-loss/60",
     remake: "hover:border-lol-border-hover",
   }[tone];
   const band = {
@@ -234,43 +234,48 @@ export function MatchCard({
       onClick={open}
       onKeyDown={onKeyDown}
       onContextMenu={onContextMenu}
-      className={`grid cursor-pointer items-center gap-x-3 gap-y-3 overflow-hidden rounded-xl py-3 @min-[1520px]:min-h-[116px] @min-[1520px]:gap-y-0 @min-[1520px]:py-0 border border-lol-border bg-[linear-gradient(180deg,rgba(255,255,255,0.02),transparent_60%),color-mix(in_oklab,var(--theme-card)_40%,black)] pr-4 transition-all duration-150 hover:-translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-gold ${GRID} ${box}`}
+      className={`grid cursor-pointer items-center gap-x-3 gap-y-3 overflow-hidden rounded-card py-3 @min-[1520px]:min-h-[116px] @min-[1520px]:gap-y-0 @min-[1520px]:py-0 border border-lol-border bg-lol-card pr-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID} ${box}`}
     >
       {/* Result band: the one strong colour block, full card height */}
       <div
         className={`-my-3 row-span-2 flex flex-col items-center justify-center gap-0.5 self-stretch border-r px-2 text-center @min-[1520px]:m-0 @min-[1520px]:row-span-1 ${band}`}
       >
-        <span className="font-display text-[20px] font-bold uppercase tracking-wider">
+        <span className="font-display text-section font-bold uppercase tracking-wider">
           {isRemake ? "Remake" : isWin ? "Win" : "Loss"}
         </span>
-        <span className="font-display text-[14px] font-semibold tabular-nums text-lol-text-bright">
+        <span className="font-display text-title font-semibold tabular-nums text-lol-text-bright">
           {formatDuration(match.game_duration)}
         </span>
-        <span className="text-[11.5px] text-lol-text">{formatTimeAgo(gameEndedAt(match))}</span>
+        <span className="text-caption text-lol-text">{formatTimeAgo(gameEndedAt(match))}</span>
       </div>
 
       <div className="flex min-w-0 items-center gap-3 py-3">
         <ChampionIcon
           championId={match.champion_id}
           size={68}
-          className="h-[68px] w-[68px] shrink-0 rounded-lg border border-lol-border-hover object-cover"
+          className="h-[68px] w-[68px] shrink-0 rounded-tile border border-lol-border-hover object-cover"
         />
         <div className="min-w-0">
-          <div className="truncate font-display text-[16px] font-semibold text-lol-text-bright">
+          <div
+            title={championName}
+            className="font-display text-title font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
+          >
             {championName}
           </div>
-          <div className="truncate text-[12px] text-lol-text">{queueLabel(match.queue_id)}</div>
+          <div className="mt-0.5 text-caption leading-tight text-lol-text">
+            {queueLabel(match.queue_id)}
+          </div>
         </div>
       </div>
 
       <ScoreCell match={match} champData={champData} />
 
       <div>
-        <div className="font-display text-[18px] font-bold tabular-nums text-lol-text-bright">
+        <div className="whitespace-nowrap font-display text-title font-bold tabular-nums text-lol-text-bright">
           {match.kills} / <span className="text-lol-loss">{match.deaths}</span> / {match.assists}
         </div>
         <div
-          className={`text-[12.5px] font-semibold ${
+          className={`text-body font-semibold ${
             ratio === "Perfect" || parseFloat(ratio) >= 4 ? "text-lol-gold" : "text-lol-text"
           }`}
         >
@@ -301,12 +306,12 @@ export function MatchCard({
       />
 
       <div>
-        <div className="font-display text-[16px] font-bold tabular-nums text-lol-gold">
+        <div className="font-display text-title font-bold tabular-nums text-lol-gold">
           {formatNumber(match.gold_earned)}
         </div>
-        <div className="mt-1 text-[12px] tabular-nums text-lol-text">
+        <div className="mt-1 text-caption font-mono tabular-nums text-lol-text">
           {perMin(match.gold_earned)}
-          <span className="ml-1 text-[10px] font-semibold uppercase tracking-wide">gpm</span>
+          <span className="ml-1 text-label font-semibold uppercase tracking-wide">gpm</span>
         </div>
       </div>
 
@@ -315,10 +320,10 @@ export function MatchCard({
           <span className="text-lol-text">—</span>
         ) : (
           <>
-            <div className="font-display text-[16px] font-bold tabular-nums text-lol-text-bright">
+            <div className="font-display text-title font-bold tabular-nums text-lol-text-bright">
               {match.cs ?? 0}
             </div>
-            <div className="mt-1 text-[12px] tabular-nums text-lol-text">
+            <div className="mt-1 text-caption font-mono tabular-nums text-lol-text">
               {minutes > 0 ? `${((match.cs ?? 0) / minutes).toFixed(1)}/min` : ""}
             </div>
           </>
@@ -348,7 +353,10 @@ export function MatchCard({
             }
           >
             {augmentIds.map((id, i) => (
-              <div key={i} className="h-9 w-9 overflow-hidden rounded-lg border border-lol-gold/40">
+              <div
+                key={i}
+                className="h-9 w-9 overflow-hidden rounded-tile border border-lol-gold/40"
+              >
                 <AugmentIcon augmentId={id} size={36} patch={match.game_version} />
               </div>
             ))}
@@ -362,7 +370,7 @@ export function MatchCard({
             runeData={runeData}
             version={match.game_version}
           >
-            <span className="flex items-center gap-1 rounded-lg border border-lol-gold/40 bg-white/[0.02] p-1">
+            <span className="flex items-center gap-1 rounded-tile border border-lol-gold/40 bg-white/[0.02] p-1">
               <RuneIcon
                 runeId={runeSetup.keystone}
                 path={runeData[runeSetup.keystone ?? 0]?.icon}
@@ -385,7 +393,7 @@ export function MatchCard({
           match[key] > 0 ? (
             <span
               key={key}
-              className={`w-[78px] rounded-full border py-0.5 text-center font-display text-[11.5px] font-bold ${cls}`}
+              className={`w-[78px] rounded-full border py-0.5 text-center font-display text-caption font-bold ${cls}`}
             >
               {label} ×{match[key]}
             </span>

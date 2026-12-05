@@ -25,38 +25,29 @@ const STYLE = `
   gap: 8px 14px;
   padding: 12px 16px 12px 18px;
   border: 1px solid var(--theme-border);
-  border-radius: 14px;
-  box-shadow: inset 3px 0 0 var(--edge), 0 10px 24px -18px rgba(0,0,0,0.85);
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-  transition: background-color 120ms ease, box-shadow 120ms ease;
+  border-radius: var(--theme-radius-card);
+    transition: background-color 80ms, border-color 80ms;
   --edge: var(--theme-win);
   container-type: inline-size;
   grid-template-columns: 76px minmax(170px, 1.1fr) 106px 58px 62px 172px 172px minmax(0, 1fr) 68px;
   grid-template-areas: "res champ kda cs score bars items multi time";
-  background: linear-gradient(160deg, var(--theme-card-hover), var(--theme-card));
+  background: var(--theme-card);
 }
 .match-row[data-win="false"] { --edge: var(--theme-loss); }
 .match-row[data-win="true"],
 .match-row[data-win="false"] {
   border-color: color-mix(in srgb, var(--edge) 20%, var(--theme-border));
-  background:
-    linear-gradient(90deg, color-mix(in srgb, var(--edge) 13%, transparent) 0%, transparent 34%),
-    linear-gradient(180deg, rgba(255,255,255,0.045), transparent 45%),
-    linear-gradient(160deg, var(--theme-card-hover), var(--theme-card));
+  background: color-mix(in srgb, var(--edge) 7%, var(--theme-card));
 }
 .match-row:hover {
   border-color: color-mix(in srgb, var(--edge) 45%, var(--theme-border));
-  box-shadow: inset 4px 0 0 var(--edge), 0 14px 30px -16px color-mix(in srgb, var(--edge) 45%, transparent);
-  filter: brightness(1.08);
+  background: color-mix(in srgb, var(--edge) 7%, var(--theme-card-hover));
 }
 .match-row[data-polish="matches"] {
   padding-top: 2px;
   padding-bottom: 2px;
-  border-bottom: 1px solid rgba(255,255,255,0.04);
-  transition: background-color 120ms ease, box-shadow 120ms ease;
 }
 .match-row[data-polish="matches"] .m-res {
-  border-left: 3px solid var(--edge);
   padding-left: 8px;
 }
 .match-row[data-polish="matches"]:hover {
@@ -67,8 +58,8 @@ const STYLE = `
   background: var(--theme-card);
 }
 .match-row .m-res { grid-area: res; }
-.match-row .m-res b { display: block; font-family: var(--theme-font-display); font-size: 19px; line-height: 1.1; font-weight: 700; }
-.match-row .m-res span { color: var(--theme-foreground-muted); font-size: 12.5px; }
+.match-row .m-res b { display: block; font-family: var(--theme-font-display); font-size: 20px; line-height: 1.1; font-weight: 700; }
+.match-row .m-res span { color: var(--theme-foreground-muted); font-size: 13px; }
 .match-row .m-champ { grid-area: champ; display: flex; align-items: center; gap: 12px; min-width: 0; }
 .match-row .m-champ.dual { gap: 6px; }
 .match-row .m-champ-player { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }
@@ -77,23 +68,23 @@ const STYLE = `
   box-shadow: 0 0 0 2px var(--edge), 0 0 0 4px var(--theme-card);
 }
 .match-row .m-champ.dual .champ-icon-wrap { width: 36px; height: 36px; }
-.match-row .m-champ strong { display: block; font-family: var(--theme-font-display); font-size: 16px; line-height: 1.2; font-weight: 600; }
+.match-row .m-champ strong { display: block; font-family: var(--theme-font-display); font-size: 15px; line-height: 1.2; font-weight: 600; }
 .match-row .m-champ.dual strong { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.match-row .m-vs { flex: none; color: var(--theme-foreground-muted); font-size: 10px; font-weight: 700; }
+.match-row .m-vs { flex: none; color: var(--theme-foreground-muted); font-size: 11px; font-weight: 700; }
 .match-row .m-kda { grid-area: kda; }
 .match-row .m-kda b { display: block; white-space: nowrap; font-family: var(--theme-font-display); font-size: 15px; font-weight: 600; }
-.match-row .m-kda span { font-size: 12.5px; color: var(--theme-foreground-muted); }
+.match-row .m-kda span { font-size: 13px; color: var(--theme-foreground-muted); }
 .match-row .m-kda span.hi { color: var(--theme-gold); }
 .match-row .m-cs { grid-area: cs; font-family: var(--theme-font-display); font-size: 15px; font-weight: 600; }
-.match-row .m-cs span { display: block; font-family: var(--theme-font-body); font-size: 12.5px; color: var(--theme-foreground-muted); }
+.match-row .m-cs span { display: block; font-family: var(--theme-font-body); font-size: 13px; color: var(--theme-foreground-muted); }
 .match-row .m-score { grid-area: score; text-align: center; }
-.match-row .m-score b { display: block; font-family: var(--theme-font-display); font-size: 19px; line-height: 1.1; font-weight: 700; color: var(--theme-gold); }
-.match-row .badge { display: inline-block; margin-top: 3px; font-family: var(--theme-font-display); font-size: 10.5px; line-height: 1; font-weight: 700; padding: 3px 7px; border-radius: 5px; letter-spacing: 0.4px; }
+.match-row .m-score b { display: block; font-family: var(--theme-font-display); font-size: 20px; line-height: 1.1; font-weight: 700; color: var(--theme-gold); }
+.match-row .badge { display: inline-block; margin-top: 3px; font-family: var(--theme-font-display); font-size: 11px; line-height: 1; font-weight: 700; padding: 3px 7px; border-radius: var(--theme-radius-item); letter-spacing: 0.4px; }
 .match-row .badge.mvp { background: var(--theme-gold); color: #241705; }
 .match-row .badge.ace { background: var(--theme-violet); color: #150c33; }
 .match-row .m-bars { grid-area: bars; display: grid; gap: 5px; }
 .match-row .bar { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; font-size: 12px; color: var(--theme-foreground-muted); }
-.match-row .bar .track { height: 4px; border-radius: 3px; background: rgba(255,255,255,0.05); overflow: hidden; }
+.match-row .bar .track { height: 4px; border-radius: 3px; background: var(--theme-card-hover); overflow: hidden; }
 .match-row .bar .track i { display: block; height: 100%; border-radius: 3px; }
 .match-row .bar.d .track i { background: var(--theme-crimson); }
 .match-row .bar.t .track i { background: var(--theme-assist); }
@@ -112,14 +103,14 @@ const STYLE = `
   overflow: hidden;
   padding-left: 12px;
 }
-.match-row .pill { font-family: var(--theme-font-display); font-size: 11.5px; line-height: 1; font-weight: 600; padding: 5px 10px; border-radius: 9999px; border: 1px solid; }
-.match-row .pill.d { color: var(--theme-assist); border-color: rgba(77,184,255,0.5); background: rgba(77,184,255,0.10); box-shadow: 0 0 10px rgba(77,184,255,0.12); }
-.match-row .pill.t { color: var(--theme-gold); border-color: rgba(230,188,99,0.55); background: rgba(230,188,99,0.10); box-shadow: 0 0 10px rgba(230,188,99,0.12); }
-.match-row .pill.q { color: var(--theme-violet); border-color: rgba(169,139,255,0.55); background: rgba(169,139,255,0.10); box-shadow: 0 0 10px rgba(169,139,255,0.12); }
-.match-row .pill.p { color: var(--theme-loss); border-color: rgba(240,86,110,0.6); background: rgba(240,86,110,0.12); box-shadow: 0 0 10px rgba(240,86,110,0.14); }
+.match-row .pill { font-family: var(--theme-font-display); font-size: 12px; line-height: 1; font-weight: 600; padding: 5px 10px; border-radius: var(--theme-radius-item); border: 1px solid; }
+.match-row .pill.d { color: var(--theme-assist); border-color: color-mix(in srgb, var(--theme-assist) 50%, transparent); background: color-mix(in srgb, var(--theme-assist) 10%, transparent); }
+.match-row .pill.t { color: var(--theme-gold); border-color: color-mix(in srgb, var(--theme-gold) 50%, transparent); background: color-mix(in srgb, var(--theme-gold) 10%, transparent); }
+.match-row .pill.q { color: var(--theme-violet); border-color: color-mix(in srgb, var(--theme-violet) 50%, transparent); background: color-mix(in srgb, var(--theme-violet) 10%, transparent); }
+.match-row .pill.p { color: var(--theme-loss); border-color: color-mix(in srgb, var(--theme-loss) 50%, transparent); background: color-mix(in srgb, var(--theme-loss) 10%, transparent); }
 .match-row .m-time { grid-area: time; text-align: right; }
-.match-row .m-time b { display: block; font-family: var(--theme-font-display); font-size: 14px; font-weight: 600; }
-.match-row .m-time span { color: var(--theme-foreground-muted); font-size: 12.5px; }
+.match-row .m-time b { display: block; font-family: var(--theme-font-display); font-size: 15px; font-weight: 600; }
+.match-row .m-time span { color: var(--theme-foreground-muted); font-size: 13px; }
 
 @container (max-width: 1100px) {
   /* Two compact rows with the same column widths as the full layout, so nothing
@@ -269,12 +260,12 @@ export function MatchRow({
               <b
                 className={
                   match.score >= 8
-                    ? "rounded bg-lol-win/15 px-1.5 py-0.5 text-lol-win"
+                    ? "rounded-tile bg-lol-win/15 px-1.5 py-0.5 text-lol-win"
                     : match.score >= 7
-                      ? "rounded bg-lol-gold/15 px-1.5 py-0.5 text-lol-gold"
+                      ? "rounded-tile bg-lol-gold/15 px-1.5 py-0.5 text-lol-gold"
                       : match.score >= 5
-                        ? "rounded bg-white/[0.06] px-1.5 py-0.5 text-lol-text-bright"
-                        : "rounded bg-lol-loss/15 px-1.5 py-0.5 text-lol-loss"
+                        ? "rounded-tile bg-white/[0.06] px-1.5 py-0.5 text-lol-text-bright"
+                        : "rounded-tile bg-lol-loss/15 px-1.5 py-0.5 text-lol-loss"
                 }
               >
                 {match.score.toFixed(1)}
@@ -321,7 +312,7 @@ export function MatchRow({
                 runeData={runeData}
                 version={match.game_version}
               >
-                <span className="flex items-center gap-1 p-1 rounded-lg border border-lol-gold/40 bg-white/[0.02]">
+                <span className="flex items-center gap-1 p-1 rounded-tile border border-lol-gold/40 bg-white/[0.02]">
                   <RuneIcon
                     runeId={runeSetup.keystone}
                     path={runeData[runeSetup.keystone ?? 0]?.icon}
@@ -338,12 +329,10 @@ export function MatchRow({
               </RuneCompact>
             )}
           </div>
-          <span className="text-lol-text/40 text-xs select-none">+</span>
+          <span className="text-fg-subtle text-caption select-none">+</span>
           <div
-            className={`itg rounded-md border p-1 shadow-[0_0_10px_rgba(63,214,122,0.10)] ${
-              isWin
-                ? "border-lol-win/35"
-                : "border-lol-loss/35 shadow-[0_0_10px_rgba(239,106,106,0.10)]"
+            className={`itg rounded-tile border p-1 ${
+              isWin ? "border-lol-win/35" : "border-lol-loss/35"
             }`}
           >
             {[match.item0, match.item1, match.item2, match.item3, match.item4, match.item5].map(
@@ -368,9 +357,9 @@ export function MatchRow({
       </article>
 
       {expanded && (
-        <div className="mb-2 rounded-b-xl border border-t-0 border-lol-border/60 bg-lol-card p-3">
+        <div className="mb-2 rounded-b-card border border-t-0 border-lol-border/60 bg-lol-card p-3">
           {detailLoading ? (
-            <div className="py-4 text-center text-sm text-lol-text">Loading...</div>
+            <div className="py-4 text-center text-body text-lol-text">Loading...</div>
           ) : detail ? (
             <MatchScoreboard
               detail={detail}

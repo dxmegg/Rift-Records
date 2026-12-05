@@ -240,20 +240,20 @@ export function AboutSection() {
         <img
           src={icon}
           alt=""
-          className="h-16 w-16 rounded-2xl"
+          className="h-16 w-16 rounded-card"
           onContextMenu={(e) => {
             e.preventDefault();
             setMenu({ x: e.clientX, y: e.clientY });
           }}
         />
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-[22px] font-bold leading-tight text-lol-text-bright">
+          <h2 className="font-display text-section font-bold leading-tight text-lol-text-bright">
             Rift Records
             {version && (
-              <span className="ml-2 text-[12px] font-semibold text-lol-text">v{version}</span>
+              <span className="ml-2 text-caption font-semibold text-lol-text">v{version}</span>
             )}
           </h2>
-          <p className="text-[13px] text-lol-text">
+          <p className="text-body text-lol-text">
             Local match history and stats tracker for League of Legends, made by dxmegg.
           </p>
         </div>
@@ -263,7 +263,7 @@ export function AboutSection() {
               key={label}
               type="button"
               onClick={() => window.api.openUrl(url)}
-              className="h-9 rounded-lg border border-lol-border/60 bg-lol-card/60 px-3.5 text-xs font-bold uppercase tracking-wider text-lol-text-bright transition-colors hover:border-lol-crimson/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60"
+              className="h-9 rounded-tile border border-lol-border/60 bg-lol-card/60 px-3.5 text-caption font-bold uppercase tracking-wider text-lol-text-bright transition-colors hover:border-lol-crimson/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
             >
               {label}
             </button>
@@ -278,11 +278,11 @@ export function AboutSection() {
             role="menuitemcheckbox"
             aria-checked={altPortraits}
             onClick={() => setAltPortraits(!altPortraits)}
-            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-sm text-lol-text-bright hover:bg-white/5"
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-body text-lol-text-bright hover:bg-white/5"
           >
             <span
               aria-hidden="true"
-              className={`flex h-4 w-4 items-center justify-center rounded border text-[11px] ${
+              className={`flex h-4 w-4 items-center justify-center rounded-tile border text-caption ${
                 altPortraits ? "border-lol-crimson bg-lol-crimson" : "border-lol-border"
               }`}
             >
@@ -294,13 +294,13 @@ export function AboutSection() {
       )}
 
       <Panel title="Your data">
-        <p className="mb-3 text-[12.5px] leading-relaxed text-lol-text">
+        <p className="mb-3 text-body leading-relaxed text-lol-text">
           Match history is stored in a database on this computer. There is no Rift Records account.
           The app goes online for these services:
         </p>
         <dl className="divide-y divide-lol-border/30">
           {SOURCES.map(({ name, use }) => (
-            <div key={name} className="flex justify-between gap-4 py-2 text-[12px]">
+            <div key={name} className="flex justify-between gap-4 py-2 text-caption">
               <dt className="font-semibold text-lol-text-bright">{name}</dt>
               <dd className="text-right text-lol-text">{use}</dd>
             </div>
@@ -309,7 +309,7 @@ export function AboutSection() {
       </Panel>
 
       <Panel title="Legal">
-        <div className="space-y-3 text-[12.5px] leading-relaxed text-lol-text">
+        <div className="space-y-3 text-body leading-relaxed text-lol-text">
           <p>
             Rift Records was created under Riot Games&apos; &quot;Legal Jibber Jabber&quot; policy
             using assets owned by Riot Games. Riot Games does not endorse or sponsor this project.
@@ -336,23 +336,23 @@ export function AboutSection() {
 
       <section className="app-tile min-w-0 lg:col-span-2">
         <Title>Stored data / payload information</Title>
-        <p className="mb-3 text-[12.5px] text-lol-text">
+        <p className="mb-3 text-body text-lol-text">
           Fields saved per game from the League client and Riot Match-V5. Open a group to see them.
         </p>
         <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2">
           {PAYLOAD_INFO.map((group) => (
             <details
               key={group.category}
-              className="group rounded-xl border border-lol-border/50 bg-black/25 transition-colors open:border-lol-crimson/40 hover:border-lol-crimson/40 md:[&:last-child:nth-child(odd)]:col-span-2"
+              className="group rounded-card border border-lol-border/50 bg-black/25 transition-colors open:border-lol-crimson/40 hover:border-lol-crimson/40 md:[&:last-child:nth-child(odd)]:col-span-2"
             >
-              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl px-3 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60">
+              <summary className="flex cursor-pointer list-none items-center gap-3 rounded-card px-3 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson">
                 <span className="min-w-0 flex-1">
-                  <span className="block font-display text-[14px] font-bold text-lol-text-bright">
+                  <span className="block font-display text-title font-bold text-lol-text-bright">
                     {group.category}
                   </span>
-                  <span className="block text-[11px] text-lol-text">{group.description}</span>
+                  <span className="block text-caption text-lol-text">{group.description}</span>
                 </span>
-                <span className="shrink-0 text-[11px] tabular-nums text-lol-gold">
+                <span className="shrink-0 text-caption font-mono tabular-nums text-lol-gold">
                   {group.fields.length} fields
                 </span>
                 <span
@@ -366,7 +366,7 @@ export function AboutSection() {
                 {group.fields.map((field) => (
                   <li
                     key={field}
-                    className="rounded border border-lol-border/50 bg-black/30 px-1.5 py-0.5 font-mono text-[10.5px] text-lol-text-bright"
+                    className="rounded-tile border border-lol-border/50 bg-black/30 px-1.5 py-0.5 font-mono text-caption text-lol-text-bright"
                   >
                     {field}
                   </li>
@@ -379,11 +379,11 @@ export function AboutSection() {
 
       <section className="app-tile flex min-w-0 items-center justify-between gap-4 lg:col-span-2">
         <div>
-          <h3 className="font-display text-[15px] font-bold text-lol-text-bright">Dev tab</h3>
-          <p className="text-[12.5px] text-lol-text">
+          <h3 className="font-display text-title font-bold text-lol-text-bright">Dev tab</h3>
+          <p className="text-body text-lol-text">
             Adds a Dev tab with things that are unfinished or broken, and sample data on Live Game.
           </p>
-          <p className="mt-1 text-[12.5px] text-lol-gold">
+          <p className="mt-1 text-body text-lol-gold">
             Warning: some of these tools change your database. Backing it up first is recommended;
             switching this on does not make a backup.
           </p>

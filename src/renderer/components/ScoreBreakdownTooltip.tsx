@@ -64,10 +64,10 @@ function Chip({ label, hint, value }: { label: string; hint?: string; value: str
   return (
     <span
       title={hint}
-      className="inline-flex items-baseline gap-1.5 rounded-lg border border-lol-border/60 bg-white/[0.04] px-2 py-1 text-[11px] text-lol-text"
+      className="inline-flex items-baseline gap-1.5 rounded-tile border border-lol-border/60 bg-white/[0.04] px-2 py-1 text-caption text-lol-text"
     >
       {label}
-      <b className="font-display text-[11.5px] font-semibold tabular-nums text-lol-text-bright">
+      <b className="font-display text-caption font-semibold tabular-nums text-lol-text-bright">
         {value}
       </b>
     </span>
@@ -115,7 +115,7 @@ export function ScoreBreakdownTooltip({
   return createPortal(
     <div
       ref={ref}
-      className="pointer-events-none fixed z-[1000] rounded-2xl border border-t-[3px] border-lol-border bg-[#0d0a10]/95 p-4 text-left shadow-[0_28px_70px_-18px_rgba(0,0,0,0.95)] backdrop-blur-xl"
+      className="pointer-events-none fixed z-[1000] rounded-card border border-lol-border bg-lol-card p-4 text-left"
       style={{
         left,
         top,
@@ -126,25 +126,25 @@ export function ScoreBreakdownTooltip({
     >
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <div className="font-display text-[10px] font-bold uppercase tracking-widest text-lol-text">
+          <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
             Score breakdown
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <span className="rounded-full border border-lol-crimson/40 bg-lol-crimson/10 px-2 py-0.5 font-display text-[10px] font-bold uppercase tracking-wider text-lol-text-bright">
+            <span className="rounded-full border border-lol-crimson/40 bg-lol-crimson/10 px-2 py-0.5 font-display text-label font-bold uppercase tracking-wider text-lol-text-bright">
               {SYSTEM_LABELS[breakdown.system]}
             </span>
-            <span className="text-[11px] text-lol-text">{weights}</span>
+            <span className="text-caption text-lol-text">{weights}</span>
           </div>
         </div>
         <div className="text-right">
           <div
-            className={`font-display text-[34px] font-bold leading-none tabular-nums ${scoreColor(breakdown.score)}`}
+            className={`font-display text-display font-bold leading-none tabular-nums ${scoreColor(breakdown.score)}`}
           >
             {breakdown.score.toFixed(1)}
           </div>
           {breakdown.badge && (
             <span
-              className={`mt-1 inline-block rounded px-1.5 py-0.5 font-display text-[9px] font-bold ${
+              className={`mt-1 inline-block rounded-tile px-1.5 py-0.5 font-display text-caption font-bold ${
                 breakdown.badge === "MVP"
                   ? "bg-amber-400/20 text-amber-300"
                   : "bg-purple-500/20 text-purple-400"
@@ -160,15 +160,15 @@ export function ScoreBreakdownTooltip({
         {breakdown.components.map((c) => (
           <div key={c.key}>
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-[12px] font-semibold text-lol-text-bright">
+              <span className="text-caption font-semibold text-lol-text-bright">
                 {COMPONENT_LABELS[c.key]}
               </span>
-              <span className="font-display text-[12px] tabular-nums text-lol-text-bright">
+              <span className="font-display text-caption tabular-nums text-lol-text-bright">
                 {c.points.toFixed(1)}
-                <span className="text-lol-text/60"> / {c.weight.toFixed(1)}</span>
+                <span className="text-fg-subtle"> / {c.weight.toFixed(1)}</span>
               </span>
             </div>
-            <div className="mt-0.5 text-[10.5px] text-lol-text">{componentValue(c)}</div>
+            <div className="mt-0.5 text-caption text-lol-text">{componentValue(c)}</div>
             <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.07]">
               <i
                 className={`block h-full rounded-full ${barTone(c.ratio)}`}
@@ -209,13 +209,13 @@ export function ScoreBreakdownTooltip({
       )}
 
       {breakdown.flags.map((f) => (
-        <div key={f} className="mt-2 text-[11px] font-semibold text-lol-gold">
+        <div key={f} className="mt-2 text-caption font-semibold text-lol-gold">
           {FLAG_LABELS[f] ?? f}
         </div>
       ))}
 
       {clamped && (
-        <div className="mt-2 text-[10.5px] text-lol-text">
+        <div className="mt-2 text-caption text-lol-text">
           Raw total {breakdown.raw.toFixed(2)}, {breakdown.raw > 10 ? "capped" : "floored"} at{" "}
           {breakdown.score.toFixed(1)}
         </div>

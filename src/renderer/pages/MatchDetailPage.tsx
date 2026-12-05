@@ -30,12 +30,12 @@ const TABS = [
 
 function Tile({ label, children, sub }: { label: string; children: ReactNode; sub?: string }) {
   return (
-    <div className="min-w-[118px] rounded-xl border border-lol-border/60 bg-black/25 px-4 py-2.5">
-      <div className="text-[10px] font-bold uppercase tracking-widest text-lol-text">{label}</div>
-      <div className="mt-0.5 font-display text-[20px] font-bold tabular-nums text-lol-text-bright">
+    <div className="min-w-[118px] rounded-card border border-lol-border/60 bg-black/25 px-4 py-2.5">
+      <div className="text-label font-bold uppercase tracking-widest text-lol-text">{label}</div>
+      <div className="mt-0.5 font-display text-section font-bold tabular-nums text-lol-text-bright">
         {children}
       </div>
-      {sub && <div className="text-[11.5px] tabular-nums text-lol-text">{sub}</div>}
+      {sub && <div className="text-caption font-mono tabular-nums text-lol-text">{sub}</div>}
     </div>
   );
 }
@@ -92,7 +92,7 @@ export default function MatchDetailPage() {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="w-fit rounded-lg border border-lol-border/60 bg-lol-card/40 px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-lol-text transition-colors hover:border-lol-crimson/60 hover:text-lol-text-bright"
+          className="w-fit rounded-tile border border-lol-border/60 bg-lol-card/40 px-3.5 py-2 text-caption font-bold uppercase tracking-wider text-lol-text transition-colors hover:border-lol-crimson/60 hover:text-lol-text-bright"
         >
           ← Back
         </button>
@@ -121,10 +121,10 @@ export default function MatchDetailPage() {
                     : "border-lol-loss/40 bg-lol-loss/25 text-lol-loss"
               }`}
             >
-              <span className="font-display text-[24px] font-bold uppercase tracking-wider">
+              <span className="font-display text-headline font-bold uppercase tracking-wider">
                 {detail.game.is_remake ? "Remake" : win ? "Win" : "Loss"}
               </span>
-              <span className="font-display text-[15px] font-semibold tabular-nums text-lol-text-bright">
+              <span className="font-display text-title font-semibold tabular-nums text-lol-text-bright">
                 {formatDuration(detail.game.game_duration)}
               </span>
             </div>
@@ -140,17 +140,17 @@ export default function MatchDetailPage() {
                 <ChampionIcon
                   championId={detail.stats.champion_id}
                   size={88}
-                  className="h-[88px] w-[88px] rounded-xl border border-lol-border-hover"
+                  className="h-[88px] w-[88px] rounded-card border border-lol-border-hover"
                 />
                 <div>
-                  <div className="font-display text-[24px] font-bold text-lol-text-bright">
+                  <div className="font-display text-headline font-bold text-lol-text-bright">
                     {getChampionName(champData, detail.stats.champion_id)}
                   </div>
-                  <div className="text-[13px] text-lol-text">
+                  <div className="text-body text-lol-text">
                     {queueLabel(detail.game.queue_id)}
                     {detail.game.game_version ? ` · Patch ${detail.game.game_version}` : ""}
                   </div>
-                  <div className="text-[12.5px] text-lol-text">
+                  <div className="text-body text-lol-text">
                     {new Date(detail.game.game_creation).toLocaleString("pl-PL")} ·{" "}
                     {formatTimeAgo(gameEndedAt(detail.game))}
                   </div>
@@ -159,11 +159,11 @@ export default function MatchDetailPage() {
 
               {self && (
                 <div className="text-center">
-                  <div className="font-display text-[32px] font-bold leading-none tabular-nums text-lol-text-bright">
+                  <div className="font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
                     {self.kills} / <span className="text-lol-loss">{self.deaths}</span> /{" "}
                     {self.assists}
                   </div>
-                  <div className="mt-1.5 text-[13px] font-semibold text-lol-gold">
+                  <div className="mt-1.5 text-body font-semibold text-lol-gold">
                     {kdaRatio(self.kills, self.deaths, self.assists)} KDA
                   </div>
                 </div>
@@ -171,12 +171,12 @@ export default function MatchDetailPage() {
 
               {players.length > 0 && (
                 <div className="text-center">
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-lol-text">
+                  <div className="text-label font-bold uppercase tracking-widest text-lol-text">
                     Team kills
                   </div>
-                  <div className="font-display text-[26px] font-bold tabular-nums">
+                  <div className="font-display text-headline font-bold tabular-nums">
                     <span className={win ? "text-lol-win" : "text-lol-loss"}>{teamKills.mine}</span>
-                    <span className="mx-2 text-lol-text/50">:</span>
+                    <span className="mx-2 text-fg-subtle">:</span>
                     <span className={win ? "text-lol-loss" : "text-lol-win"}>
                       {teamKills.other}
                     </span>
@@ -232,7 +232,7 @@ export default function MatchDetailPage() {
             <Panel variant="tile">
               <Title
                 aside={
-                  <span className="text-[13px] text-lol-text">Recorded live while you played</span>
+                  <span className="text-body text-lol-text">Recorded live while you played</span>
                 }
               >
                 Your highest values this game
@@ -242,7 +242,7 @@ export default function MatchDetailPage() {
           )}
         </>
       ) : (
-        <p className="text-sm text-lol-text">
+        <p className="text-body text-lol-text">
           {!validGameId
             ? "This match link is invalid."
             : loading

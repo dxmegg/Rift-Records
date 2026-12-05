@@ -34,7 +34,7 @@ export default function RuneIcon({
   if (!src) {
     return (
       <span
-        className={`flex shrink-0 items-center justify-center rounded-full bg-lol-border text-[9px] text-lol-text ${className}`}
+        className={`flex shrink-0 items-center justify-center rounded-full bg-lol-border text-caption text-lol-text ${className}`}
         style={{ width: size, height: size }}
         title={runeId ? `Rune ${runeId}: icon path unavailable` : "Rune icon unavailable"}
       >

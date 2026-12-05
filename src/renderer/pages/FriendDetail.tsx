@@ -98,13 +98,13 @@ export default function FriendDetail() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/friends"
-            className="rounded-lg border border-lol-border bg-lol-card px-3 py-1.5 text-sm font-medium text-lol-text-bright transition-colors hover:border-lol-crimson"
+            className="rounded-tile border border-lol-border bg-lol-card px-3 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson"
           >
             ← {enemies ? "Enemies" : "Friends"}
           </Link>
           <RelationChips enemies={enemies} onSelect={switchRelation} />
           {switchMessage && (
-            <span className="rounded-lg border border-lol-gold/30 bg-lol-gold/10 px-3 py-1.5 text-xs text-lol-gold">
+            <span className="rounded-tile border border-lol-border bg-card-active text-lol-text-bright px-3 py-1.5 text-caption">
               {switchMessage}
             </span>
           )}
@@ -232,28 +232,24 @@ export default function FriendDetail() {
       <div className="flex flex-wrap items-center gap-2">
         <Link
           to="/friends"
-          className="rounded-lg border border-lol-border bg-lol-card px-3 py-1.5 text-sm font-medium text-lol-text-bright transition-colors hover:border-lol-crimson"
+          className="rounded-tile border border-lol-border bg-lol-card px-3 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson"
         >
           ← {enemies ? "Enemies" : "Friends"}
         </Link>
         <RelationChips enemies={enemies} onSelect={switchRelation} />
         {switchMessage && (
-          <span className="rounded-lg border border-lol-gold/30 bg-lol-gold/10 px-3 py-1.5 text-xs text-lol-gold">
+          <span className="rounded-tile border border-lol-border bg-card-active text-lol-text-bright px-3 py-1.5 text-caption">
             {switchMessage}
           </span>
         )}
       </div>
 
-      <Panel
-        className={`border-l-2 ${
-          enemies ? "border-l-[var(--theme-gold)]" : "border-l-[var(--theme-crimson)]"
-        } bg-[radial-gradient(circle_at_top_right,rgba(229,72,63,0.18),transparent_60%),linear-gradient(to_bottom,rgba(229,72,63,0.10),transparent_40%),linear-gradient(180deg,var(--theme-card-hover),var(--theme-card))]`}
-      >
+      <Panel>
         <div className="flex flex-wrap items-center justify-between gap-5">
           <div className="flex min-w-0 items-center gap-4">
             <SummonerIcon iconId={player.profileIcon} size={80} />
             <div className="min-w-0">
-              <h1 className="font-display truncate text-[28px] font-bold leading-tight text-lol-text-bright">
+              <h1 className="font-display truncate text-headline font-bold leading-tight text-lol-text-bright">
                 {player.name}
               </h1>
               <p className="mt-1 text-lol-text">
@@ -312,9 +308,9 @@ export default function FriendDetail() {
       </div>
 
       <SectionHeading title="Their champions" aside={`${player.champions.length} champions`} />
-      <Panel className="border-t-[3px] border-t-[var(--theme-assist)]">
+      <Panel>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs text-lol-text">
+          <div className="text-caption text-lol-text">
             Showing {visibleChampions.length} of {player.champions.length}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -323,9 +319,9 @@ export default function FriendDetail() {
                 key={sort}
                 type="button"
                 onClick={() => setChampionSort(sort)}
-                className={`rounded-md border px-2.5 py-1 text-[11px] transition-colors ${
+                className={`rounded-tile border px-2.5 py-1 text-caption transition-colors ${
                   championSort === sort
-                    ? "border-lol-gold/60 bg-lol-gold/10 text-lol-gold"
+                    ? "border-line-hover bg-card-active text-lol-text-bright"
                     : "border-lol-border bg-lol-card text-lol-text hover:text-lol-text-bright"
                 }`}
               >
@@ -352,7 +348,7 @@ export default function FriendDetail() {
           <button
             type="button"
             onClick={() => setShowAllChampions((value) => !value)}
-            className="mt-4 rounded-md border border-lol-border bg-lol-card px-3 py-1.5 text-xs text-lol-text transition-colors hover:border-lol-gold/60 hover:text-lol-gold"
+            className="mt-4 rounded-tile border border-lol-border bg-lol-card px-3 py-1.5 text-caption text-lol-text transition-colors hover:border-line-hover hover:text-lol-gold"
           >
             {showAllChampions ? "Show top 20" : `Show all ${player.champions.length}`}
           </button>
@@ -371,16 +367,16 @@ export default function FriendDetail() {
                     key={queue.queueId}
                     className="grid grid-cols-[minmax(0,1fr)_48px_72px_72px] items-center gap-2 border-b border-white/[0.04] py-2 last:border-b-0"
                   >
-                    <span className="truncate text-xs font-semibold text-lol-text-bright">
+                    <span className="truncate text-caption font-semibold text-lol-text-bright">
                       {queueLabel(queue.queueId)}
                     </span>
-                    <span className="text-right text-xs tabular-nums text-lol-text">
+                    <span className="text-right text-caption font-mono tabular-nums text-lol-text">
                       {queue.games}
                     </span>
-                    <span className="text-right text-xs tabular-nums text-lol-text">
+                    <span className="text-right text-caption font-mono tabular-nums text-lol-text">
                       {((relationWins / queue.games) * 100).toFixed(1)}%
                     </span>
-                    <span className="text-right text-xs tabular-nums text-lol-text">
+                    <span className="text-right text-caption font-mono tabular-nums text-lol-text">
                       {kdaRatio(queue.kills, queue.deaths, queue.assists)}
                     </span>
                   </div>
@@ -400,11 +396,14 @@ export default function FriendDetail() {
                 ["Quadra", multikills.quadra],
                 ["Penta", multikills.penta],
               ].map(([label, value]) => (
-                <div key={label} className="rounded-lg border border-lol-border/60 bg-black/10 p-3">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-lol-text">
+                <div
+                  key={label}
+                  className="rounded-tile border border-lol-border/60 bg-black/10 p-3"
+                >
+                  <div className="text-label font-bold uppercase tracking-wider text-lol-text">
                     {label}
                   </div>
-                  <div className="mt-1 text-xl font-bold tabular-nums text-lol-text-bright">
+                  <div className="mt-1 text-section font-bold font-mono tabular-nums text-lol-text-bright">
                     {value}
                   </div>
                 </div>
@@ -483,10 +482,12 @@ export default function FriendDetail() {
                     className="flex items-center gap-3 border-b border-white/[0.04] py-2 last:border-b-0"
                   >
                     <ItemIcon itemId={itemId} size={28} />
-                    <span className="min-w-0 flex-1 truncate text-xs font-semibold text-lol-text-bright">
+                    <span className="min-w-0 flex-1 truncate text-caption font-semibold text-lol-text-bright">
                       {itemData[itemId]?.name ?? `Item ${itemId}`}
                     </span>
-                    <span className="text-xs tabular-nums text-lol-text">{picks}x</span>
+                    <span className="text-caption font-mono tabular-nums text-lol-text">
+                      {picks}x
+                    </span>
                   </div>
                 ))}
               </div>
@@ -495,7 +496,7 @@ export default function FriendDetail() {
         )}
       </div>
       <SectionHeading title={enemies ? "Match history against them" : "Match history together"} />
-      <Panel className="border-t-[3px] border-t-[var(--theme-win)]">
+      <Panel>
         {matches.length > 0 ? (
           <div className="space-y-1">
             {matches.slice(0, visibleMatches).map((m) => (
@@ -542,16 +543,16 @@ function SectionHeading({
   source?: string;
 }) {
   return (
-    <div className="relative flex items-center gap-3 pb-2 pt-1 text-sm font-semibold uppercase tracking-wider text-lol-text-bright after:absolute after:bottom-0 after:left-0 after:h-px after:w-2/5 after:bg-gradient-to-r after:from-[var(--theme-crimson)]/50 after:to-transparent">
+    <div className="relative flex items-center gap-3 pb-2 pt-1 text-body font-semibold uppercase tracking-wider text-lol-text-bright after:absolute after:bottom-0 after:left-0 after:h-px after:w-2/5 after:bg-gradient-to-r after:from-[var(--theme-crimson)]/50 after:to-transparent">
       <span className="h-2 w-2 rotate-45 bg-[var(--theme-crimson)]" />
       <span>{title}</span>
       {source && (
-        <span className="rounded border border-lol-border/60 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-lol-text">
+        <span className="rounded-tile border border-lol-border/60 px-2 py-0.5 text-caption font-semibold tracking-wider text-lol-text">
           {source}
         </span>
       )}
       {aside && (
-        <span className="ml-auto text-[10px] font-normal tracking-normal text-lol-text">
+        <span className="ml-auto text-caption font-normal tracking-normal text-lol-text">
           {aside}
         </span>
       )}
@@ -567,7 +568,7 @@ function RelationChips({
   onSelect: (relation: "friends" | "enemies") => void;
 }) {
   return (
-    <div className="flex items-center gap-1 rounded-lg border border-lol-border bg-lol-card p-1">
+    <div className="flex items-center gap-1 rounded-tile border border-lol-border bg-lol-card p-1">
       {(["friends", "enemies"] as const).map((relation) => {
         const active = relation === (enemies ? "enemies" : "friends");
         return (
@@ -575,11 +576,9 @@ function RelationChips({
             key={relation}
             type="button"
             onClick={() => onSelect(relation)}
-            className={`rounded-md px-2.5 py-1 text-[11px] font-bold tracking-wider transition-colors ${
+            className={`rounded-tile px-2.5 py-1 text-caption font-bold tracking-wider transition-colors ${
               active
-                ? relation === "enemies"
-                  ? "bg-lol-gold/15 text-lol-gold"
-                  : "bg-lol-crimson/15 text-lol-crimson"
+                ? "bg-card-active text-lol-text-bright"
                 : "text-lol-text hover:text-lol-text-bright"
             }`}
           >
@@ -605,17 +604,13 @@ function ChampionRow({
   const wins = invertWinRate ? champ.games - champ.wins : champ.wins;
 
   return (
-    <div className="flex items-center gap-2 border-b border-white/[0.04] px-3 py-2 transition-colors duration-[120ms] hover:bg-white/[0.03]">
-      <ChampionIcon
-        championId={champ.champion_id}
-        size={26}
-        className="rounded-md border-l-2 border-l-[var(--theme-crimson)] shadow-[0_0_10px_color-mix(in_oklab,var(--theme-crimson)_12%,transparent)]"
-      />
+    <div className="flex items-center gap-2 border-b border-white/[0.04] px-3 py-2 transition-colors hover:bg-white/[0.03]">
+      <ChampionIcon championId={champ.champion_id} size={26} className="rounded-tile" />
       <div className="min-w-0 flex-1">
-        <div className="text-xs text-lol-text-bright truncate">
+        <div className="text-caption text-lol-text-bright truncate">
           {getChampionName(champData, champ.champion_id)}
         </div>
-        <div className="text-[10px] text-lol-text">
+        <div className="text-caption text-lol-text">
           {champ.games} {champ.games === 1 ? "game" : "games"} ·{" "}
           <span className={kdaColor(ratio)}>
             {kdaRatio(champ.kills, champ.deaths, champ.assists)} KDA

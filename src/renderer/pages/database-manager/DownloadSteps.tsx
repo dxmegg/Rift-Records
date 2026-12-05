@@ -33,13 +33,11 @@ export function DownloadSteps({
   const problem = addStepError(steps, next);
   return (
     <div className="space-y-2">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-lol-text">Steps</div>
+      <div className="text-label font-semibold uppercase tracking-wider text-lol-text">Steps</div>
       {shown.length === 0 ? (
-        <p className="text-[12.5px] text-lol-text">
-          No steps: Start runs the source and mode above.
-        </p>
+        <p className="text-body text-lol-text">No steps: Start runs the source and mode above.</p>
       ) : (
-        <ol className="space-y-1 text-[12.5px] text-lol-text-bright">
+        <ol className="space-y-1 text-body text-lol-text-bright">
           {shown.map((step, index) => (
             <li key={index} className="flex min-w-0 items-center gap-3">
               <span className="min-w-0 truncate">
@@ -50,7 +48,7 @@ export function DownloadSteps({
                   <button
                     type="button"
                     disabled={disabled}
-                    className="shrink-0 text-[11.5px] text-lol-text hover:text-lol-loss disabled:opacity-40"
+                    className="shrink-0 text-caption text-lol-text hover:text-lol-loss disabled:opacity-40"
                     onClick={() => onChange(steps.filter((_, i) => i !== index))}
                   >
                     Remove
@@ -62,7 +60,7 @@ export function DownloadSteps({
         </ol>
       )}
       {smartSteps ? (
-        <p className="text-[11.5px] text-lol-text">
+        <p className="text-caption text-lol-text">
           Smart fill runs these steps; pick a source to make your own list.
         </p>
       ) : (
@@ -89,7 +87,7 @@ export function DownloadSteps({
               Clear
             </Button>
           </Hint>
-          {problem && <span className="text-[11.5px] text-lol-text">{problem}</span>}
+          {problem && <span className="text-caption text-lol-text">{problem}</span>}
         </div>
       )}
     </div>

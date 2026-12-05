@@ -42,11 +42,11 @@ const TABLE_LABELS: Record<string, string> = {
 function Stat({ label, value, sub }: { label: string; value: ReactNode; sub: string }) {
   return (
     <div className="app-tile min-w-0 !p-4">
-      <div className="text-[10px] font-bold uppercase tracking-widest text-lol-gold">{label}</div>
-      <div className="mt-1 font-display text-[26px] font-bold tabular-nums text-lol-text-bright">
+      <div className="text-label font-bold uppercase tracking-widest text-fg-subtle">{label}</div>
+      <div className="mt-1 font-display text-headline font-bold tabular-nums text-lol-text-bright">
         {value}
       </div>
-      <div className="text-[12px] text-lol-text">{sub}</div>
+      <div className="text-caption text-lol-text">{sub}</div>
     </div>
   );
 }
@@ -156,10 +156,10 @@ export default function Storage() {
     <div className="flex min-h-full w-full flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
+          <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
             Storage
           </h1>
-          <p className="mt-2 text-[13px] text-lol-text">
+          <p className="mt-2 text-body text-lol-text">
             Everything Rift Records keeps on this computer
           </p>
         </div>
@@ -198,10 +198,10 @@ export default function Storage() {
             onClick={() => run(action.name, action.run)}
             className="app-tile !p-4 text-left transition-colors hover:border-lol-crimson/60 disabled:opacity-50"
           >
-            <div className="font-display text-[15px] font-bold text-lol-text-bright">
+            <div className="font-display text-title font-bold text-lol-text-bright">
               {busy === action.name ? "Working…" : action.label}
             </div>
-            <div className="mt-1 text-[12px] text-lol-text">{action.hint}</div>
+            <div className="mt-1 text-caption text-lol-text">{action.hint}</div>
           </button>
         ))}
       </div>
@@ -217,7 +217,7 @@ export default function Storage() {
         />
       ) : (
         message && (
-          <p role="status" className="text-[13px] text-lol-text-bright">
+          <p role="status" className="text-body text-lol-text-bright">
             {message}
           </p>
         )
@@ -229,7 +229,7 @@ export default function Storage() {
           {s?.tables.map((table) => (
             <div
               key={table.name}
-              className="grid grid-cols-[minmax(0,1fr)_8rem_6rem] items-center gap-3 py-1.5 text-[13px]"
+              className="grid grid-cols-[minmax(0,1fr)_8rem_6rem] items-center gap-3 py-1.5 text-body"
             >
               <span className="truncate text-lol-text-bright">
                 {TABLE_LABELS[table.name] ?? table.name}
@@ -241,7 +241,7 @@ export default function Storage() {
                   style={{ width: `${Math.sqrt(table.rows / maxRows) * 100}%` }}
                 />
               </span>
-              <span className="text-right tabular-nums text-lol-text">
+              <span className="text-right font-mono tabular-nums text-lol-text">
                 {formatNumber(table.rows)}
               </span>
             </div>
@@ -250,25 +250,27 @@ export default function Storage() {
 
         <div className="flex min-w-0 flex-col gap-3">
           <div className="app-tile">
-            <Title aside={<span className="text-[12px] text-lol-text">Restore from Settings</span>}>
+            <Title
+              aside={<span className="text-caption text-lol-text">Restore from Settings</span>}
+            >
               Snapshots
             </Title>
             {backups.data?.length === 0 && (
-              <p className="text-[13px] text-lol-text">No snapshots yet.</p>
+              <p className="text-body text-lol-text">No snapshots yet.</p>
             )}
             {backups.data?.map((backup) => (
               <div
                 key={backup.file}
-                className="grid grid-cols-[minmax(0,1fr)_6rem_6rem_6rem] gap-3 border-b border-lol-border/30 py-1.5 text-[13px] last:border-0"
+                className="grid grid-cols-[minmax(0,1fr)_6rem_6rem_6rem] gap-3 border-b border-lol-border/30 py-1.5 text-body last:border-0"
               >
                 <span className="text-lol-text-bright" title={backup.file}>
                   {new Date(backup.created).toLocaleString()}
                 </span>
                 <span className="text-lol-text">{backup.reason}</span>
-                <span className="text-right tabular-nums text-lol-text">
+                <span className="text-right font-mono tabular-nums text-lol-text">
                   {backup.games == null ? "unreadable" : `${formatNumber(backup.games)} games`}
                 </span>
-                <span className="text-right tabular-nums text-lol-text">
+                <span className="text-right font-mono tabular-nums text-lol-text">
                   {formatBytes(backup.size)}
                 </span>
               </div>
@@ -280,14 +282,14 @@ export default function Storage() {
             {accounts.data?.map((account) => (
               <div
                 key={account.puuid}
-                className="grid grid-cols-[2rem_minmax(0,1fr)_6rem_6rem] items-center gap-3 py-1 text-[13px]"
+                className="grid grid-cols-[2rem_minmax(0,1fr)_6rem_6rem] items-center gap-3 py-1 text-body"
               >
-                <SummonerIcon iconId={account.profileIconId} size={28} className="rounded-lg" />
+                <SummonerIcon iconId={account.profileIconId} size={28} className="rounded-tile" />
                 <span className="truncate text-lol-text-bright">
                   {account.gameName ?? "Unknown"}
                   {account.tagLine ? `#${account.tagLine}` : ""}
                 </span>
-                <span className="text-right tabular-nums text-lol-text">
+                <span className="text-right font-mono tabular-nums text-lol-text">
                   {formatNumber(account.gameCount)} games
                 </span>
                 <span className="text-right text-lol-text">

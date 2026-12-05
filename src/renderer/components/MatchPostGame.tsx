@@ -9,11 +9,11 @@ type Data = Record<string, any>;
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="min-w-[200px] rounded-xl border border-lol-border/60 bg-black/25 px-4 py-2.5">
-      <div className="mb-1 text-[10px] font-bold uppercase tracking-widest text-lol-text">
+    <div className="min-w-[200px] rounded-card border border-lol-border/60 bg-black/25 px-4 py-2.5">
+      <div className="mb-1 text-label font-bold uppercase tracking-widest text-lol-text">
         {title}
       </div>
-      <div className="text-[13px] tabular-nums text-lol-text-bright">{children}</div>
+      <div className="text-body font-mono tabular-nums text-lol-text-bright">{children}</div>
     </div>
   );
 }
@@ -121,7 +121,7 @@ export function MatchTeams({ teams }: { teams: MatchTeamRecord[] | undefined }) 
   if (!teams?.length) return null;
   return (
     <div className="app-tile shrink-0 overflow-x-auto p-3">
-      <table className="w-full text-[13px] tabular-nums">
+      <table className="w-full text-body font-mono tabular-nums">
         <thead>
           <tr className="text-lol-gold">
             <th className="px-3 text-left">Team</th>

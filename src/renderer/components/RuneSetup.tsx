@@ -57,7 +57,7 @@ function SetupContents({
     <div className={compact ? "flex items-center gap-1" : "flex items-center gap-2"}>
       <div className="flex flex-col items-center gap-0.5">
         <Icon id={setup.keystone} data={data} version={version} size={compact ? 22 : 26} />
-        {!compact && <span className="text-[9px] text-lol-gold">Keystone</span>}
+        {!compact && <span className="text-caption text-lol-gold">Keystone</span>}
       </div>
       {compact ? (
         <Icon id={setup.secondaryTree} data={data} version={version} size={18} />
@@ -80,7 +80,7 @@ function SetupContents({
               <Icon key={`shard-${i}`} id={id} data={data} version={version} size={16} />
             ))}
           </div>
-          <div className="text-[9px] text-lol-text">
+          <div className="text-caption text-lol-text">
             {primaryTree?.name ?? "Primary"} / {secondaryTree?.name ?? "Secondary"}
           </div>
         </div>
@@ -135,7 +135,7 @@ function FullTreeContents({
       {/* Primary tree: keystone row + 3 perk rows, using Data Dragon's own
           slot grouping (slots[0]=keystones, slots[1..3]=perk rows). */}
       <div>
-        <div className="mb-1 flex items-center gap-1 text-[9px] uppercase tracking-wider text-lol-gold">
+        <div className="mb-1 flex items-center gap-1 text-label uppercase tracking-wider text-fg-subtle">
           <Icon id={setup.primaryTree} data={data} version={version} size={14} />
           {primaryTree?.name ?? "Primary"}
         </div>
@@ -156,7 +156,7 @@ function FullTreeContents({
       {/* Secondary tree: 2 of the 3 non-keystone rows, whichever the player
           picked from. */}
       <div>
-        <div className="mb-1 flex items-center gap-1 text-[9px] uppercase tracking-wider text-lol-gold">
+        <div className="mb-1 flex items-center gap-1 text-label uppercase tracking-wider text-fg-subtle">
           <Icon id={setup.secondaryTree} data={data} version={version} size={14} />
           {secondaryTree?.name ?? "Secondary"}
         </div>
@@ -202,13 +202,13 @@ export function RuneCompact({ children, ...props }: RuneSetupProps & { children?
   );
   const tooltip = anchor ? (
     <div
-      className="pointer-events-none fixed z-[100] rounded-lg border border-lol-gold/60 bg-lol-dark px-3 py-2.5 shadow-2xl"
+      className="pointer-events-none fixed z-[100] rounded-tile border border-lol-border bg-lol-dark px-3 py-2.5"
       style={{
         left: Math.min(anchor.left, window.innerWidth - 260),
         top: Math.max(8, anchor.bottom + 8),
       }}
     >
-      <div className="mb-2 flex items-center justify-between gap-4 text-[10px] uppercase tracking-wider text-lol-gold">
+      <div className="mb-2 flex items-center justify-between gap-4 text-label uppercase tracking-wider text-fg-subtle">
         <span>Runes</span>
         <span className="text-lol-text">Full setup</span>
       </div>

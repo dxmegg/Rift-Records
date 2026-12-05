@@ -21,7 +21,7 @@ export function TrendRate({ wins, games }: { wins: number; games: number }) {
   return (
     <div className="flex items-center gap-2.5">
       <RateTrack value={value} color={color} />
-      <b className="w-14 text-right font-display text-[15px] tabular-nums" style={{ color }}>
+      <b className="w-14 text-right font-display text-title tabular-nums" style={{ color }}>
         {games > 0 ? `${value.toFixed(1)}%` : "—"}
       </b>
     </div>

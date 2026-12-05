@@ -17,9 +17,11 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 
 function Fact({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
-    <div className="flex justify-between gap-3 text-[12.5px]" title={hint}>
+    <div className="flex justify-between gap-3 text-body" title={hint}>
       <span className="shrink-0 text-lol-text">{label}</span>
-      <span className="min-w-0 text-right tabular-nums text-lol-text-bright">{value}</span>
+      <span className="min-w-0 text-right font-mono tabular-nums text-lol-text-bright">
+        {value}
+      </span>
     </div>
   );
 }
@@ -82,21 +84,18 @@ export default function Maintenance() {
         <Button disabled={running} onClick={() => void measure()}>
           Measure
         </Button>
-        <span className="text-[12.5px] text-lol-text">
+        <span className="text-body text-lol-text">
           {size
             ? `Measured ${formatTimeAgo(size.at)}.`
             : "Reads the whole database file in the background; nothing changes."}
         </span>
-        <Link to="/data" className="text-[12.5px] text-accent hover:underline">
+        <Link to="/data" className="text-body text-accent hover:underline">
           Storage ›
         </Link>
-        <Link
-          to="/wip/database-manager/scanner"
-          className="text-[12.5px] text-accent hover:underline"
-        >
+        <Link to="/wip/database-manager/scanner" className="text-body text-accent hover:underline">
           Full file check in the Scanner ›
         </Link>
-        {message && <span className="text-[12.5px] text-lol-loss">{message}</span>}
+        {message && <span className="text-body text-lol-loss">{message}</span>}
       </div>
       {job && <JobPanel job={job} now={now} />}
 
@@ -108,11 +107,11 @@ export default function Maintenance() {
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
           <Panel className="space-y-2">
-            <div className="font-display text-[16px] font-bold text-lol-text-bright">Size</div>
+            <div className="font-display text-title font-bold text-lol-text-bright">Size</div>
             {size === undefined ? (
-              <p className="text-[12.5px] text-lol-text">Loading…</p>
+              <p className="text-body text-lol-text">Loading…</p>
             ) : size === null ? (
-              <p className="text-[12.5px] text-lol-text">Not measured yet.</p>
+              <p className="text-body text-lol-text">Not measured yet.</p>
             ) : (
               <>
                 <Fact label="Database file" value={formatBytes(size.fileBytes)} />
@@ -135,11 +134,11 @@ export default function Maintenance() {
           </Panel>
 
           <Panel className="space-y-2">
-            <div className="font-display text-[16px] font-bold text-lol-text-bright">
+            <div className="font-display text-title font-bold text-lol-text-bright">
               Compact at next start
             </div>
             {compact === null ? (
-              <p className="text-[12.5px] text-lol-text">Loading…</p>
+              <p className="text-body text-lol-text">Loading…</p>
             ) : (
               <>
                 <Fact label="Space it gives back" value={formatBytes(compact.reclaimBytes)} />
@@ -166,13 +165,13 @@ export default function Maintenance() {
                       Compact at next start
                     </Button>
                   )}
-                  <span className="text-[12px] text-lol-text">
+                  <span className="text-caption text-lol-text">
                     {compact.pending
                       ? "Set: the next start compacts the file before the app opens."
                       : "Runs while the app starts, with its progress on the start screen."}
                   </span>
                 </div>
-                <p className="text-[12px] text-lol-text">
+                <p className="text-caption text-lol-text">
                   The database is optimized each time the app closes.
                 </p>
               </>
@@ -184,12 +183,12 @@ export default function Maintenance() {
       {size && (
         <Panel className="overflow-x-auto p-0">
           {noBytes && (
-            <p className="px-3 pt-3 text-[12.5px] text-lol-gold">
+            <p className="px-3 pt-3 text-body text-lol-gold">
               This build cannot read sizes per table (dbstat), so only rows are shown.
             </p>
           )}
-          <table className="w-full min-w-[640px] text-left text-[12.5px]">
-            <thead className="text-[10.5px] uppercase tracking-wider text-lol-text">
+          <table className="w-full min-w-[640px] text-left text-body">
+            <thead className="text-label uppercase tracking-wider text-lol-text">
               <tr>
                 {["Table or index", "Of table", "Rows", "Size", "% of file"].map((head) => (
                   <th key={head} className="whitespace-nowrap px-3 py-2 font-semibold">
@@ -198,7 +197,7 @@ export default function Maintenance() {
                 ))}
               </tr>
             </thead>
-            <tbody className="tabular-nums text-lol-text-bright">
+            <tbody className="font-mono tabular-nums text-lol-text-bright">
               {objects.map((o) => {
                 const isIndex = o.name !== o.table;
                 return (

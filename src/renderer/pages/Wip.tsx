@@ -16,7 +16,7 @@ export default function Wip() {
   const [mode] = useActiveMode();
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
-      <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
+      <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
         Dev tab
       </h1>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
@@ -26,13 +26,11 @@ export default function Wip() {
             <Link
               key={to}
               to={to}
-              className="rounded-[18px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60"
+              className="rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
             >
-              <Panel variant="tile" className="h-full transition-transform hover:-translate-y-0.5">
-                <div className="font-display text-[16px] font-bold text-lol-text-bright">
-                  {name}
-                </div>
-                <div className="mt-1 text-[12px] text-lol-text">{text}</div>
+              <Panel variant="tile" className="h-full transition-transform">
+                <div className="font-display text-title font-bold text-lol-text-bright">{name}</div>
+                <div className="mt-1 text-caption text-lol-text">{text}</div>
               </Panel>
             </Link>
           ),

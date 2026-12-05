@@ -102,12 +102,12 @@ export function ChampionCombobox({
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
         placeholder={placeholder}
-        className="w-56 rounded-lg border border-lol-border bg-lol-card px-3 py-2 text-[13px] text-lol-text-bright outline-none transition-colors placeholder:text-lol-text/60 focus:border-lol-crimson/60"
+        className="w-56 rounded-tile border border-lol-border bg-lol-card px-3 py-2 text-body text-lol-text-bright outline-none transition-colors placeholder:text-fg-subtle focus:border-lol-crimson/60"
       />
       {open && filtered.length > 0 && (
         <ul
           role="listbox"
-          className="absolute left-0 top-full z-40 mt-1 max-h-72 w-72 overflow-y-auto rounded-lg border border-lol-border bg-lol-card shadow-xl"
+          className="absolute left-0 top-full z-40 mt-1 max-h-72 w-72 overflow-y-auto rounded-tile border border-lol-border bg-lol-card"
         >
           {filtered.map((c, i) => (
             <li
@@ -119,13 +119,13 @@ export function ChampionCombobox({
                 e.preventDefault();
                 commit(c.id);
               }}
-              className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-[13px] transition-colors ${
+              className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-body transition-colors ${
                 i === highlight
                   ? "bg-lol-crimson/20 text-lol-text-bright"
                   : "text-lol-text hover:bg-white/[0.04] hover:text-lol-text-bright"
               }`}
             >
-              <ChampionIcon championId={c.id} size={22} className="rounded" />
+              <ChampionIcon championId={c.id} size={22} className="rounded-tile" />
               <span className="truncate">{c.name}</span>
             </li>
           ))}

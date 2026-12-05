@@ -8,8 +8,7 @@ export function Toaster(props: ToasterProps) {
       position="bottom-right"
       toastOptions={{
         classNames: {
-          toast:
-            "!bg-lol-card !border-lol-border !text-lol-text-bright font-sans shadow-lg shadow-black/40",
+          toast: "!bg-lol-card !border-lol-border !text-lol-text-bright font-sans",
           description: "!text-lol-text",
           actionButton: "!bg-lol-card-hover !text-lol-text-bright",
         },

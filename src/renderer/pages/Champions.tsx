@@ -56,7 +56,7 @@ const COLUMNS: Array<{
 
 // Wide columns for the larger type; win rate holds pill + bar on one line
 const CHAMP_GRID =
-  "grid min-w-[1150px] grid-cols-[36px_minmax(160px,1fr)_56px_44px_44px_150px_132px_58px_62px_58px_84px_80px_80px_104px] items-center";
+  "grid min-w-[1166px] grid-cols-[36px_minmax(160px,1fr)_56px_44px_44px_150px_132px_58px_62px_58px_84px_80px_80px_120px] items-center";
 
 // Top three ranks get a medal colour, the rest stay muted
 const RANK_COLORS = ["text-lol-gold", "text-slate-300", "text-amber-600"];
@@ -239,10 +239,10 @@ export default function Champions() {
     <div className="flex min-h-full w-full flex-col gap-5">
       <SplashHero championId={mostPlayed?.champion_id}>
         <div>
-          <h1 className="font-display text-[34px] font-bold leading-none text-lol-text-bright">
+          <h1 className="font-display text-display font-bold leading-none text-lol-text-bright">
             Champions
           </h1>
-          <p className="mt-2 text-[13px] text-lol-text">
+          <p className="mt-2 text-body text-lol-text">
             Your performance on every champion, all accounts
           </p>
         </div>
@@ -257,7 +257,7 @@ export default function Champions() {
           <button
             type="button"
             onClick={() => navigate("/champions/all")}
-            className="h-9 rounded-md border border-lol-border bg-[var(--theme-card)] px-3 text-sm font-medium text-lol-text-bright transition-colors hover:border-lol-crimson/70"
+            className="h-9 rounded-tile border border-lol-border bg-[var(--theme-card)] px-3 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson/70"
           >
             All champions summary
           </button>
@@ -278,15 +278,15 @@ export default function Champions() {
             />
           )}
           <PatchSelect value={patch} onChange={setPatch} />
-          <div className="inline-flex h-9 items-center rounded-md border border-lol-border/60 bg-lol-card/40 p-[3px]">
+          <div className="inline-flex h-9 items-center rounded-tile border border-lol-border/60 bg-lol-card/40 p-[3px]">
             {(["24h", "7d", "30d", "full"] as const).map((period) => (
               <button
                 key={period}
                 type="button"
                 onClick={() => setTimePeriod(period)}
-                className={`h-full rounded px-2.5 text-xs font-semibold transition-colors ${
+                className={`h-full rounded-tile px-2.5 text-caption font-semibold transition-colors ${
                   period === timePeriod
-                    ? "bg-lol-crimson text-white"
+                    ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
                     : "text-lol-text hover:text-lol-text-bright"
                 }`}
               >
@@ -355,9 +355,7 @@ export default function Champions() {
 
       <div className="app-tile min-w-0">
         <Title
-          aside={
-            <span className="text-[13px] text-lol-text">Click a champion for the details</span>
-          }
+          aside={<span className="text-body text-lol-text">Click a champion for the details</span>}
         >
           All champions
         </Title>
@@ -365,7 +363,7 @@ export default function Champions() {
           <div
             role="table"
             // Scales the table down in narrow windows instead of cutting columns off
-            className="tbl ct !text-[14px] @max-[1150px]:[zoom:0.88] @max-[1010px]:[zoom:0.78]"
+            className="tbl ct !text-title @max-[1150px]:[zoom:0.88] @max-[1010px]:[zoom:0.78]"
           >
             <div role="rowgroup">
               <div role="row" className={grid}>
@@ -382,7 +380,7 @@ export default function Champions() {
                         : undefined
                     }
                     onClick={column.key ? () => handleSort(column.key as ColumnKey) : undefined}
-                    className={`px-2.5 pb-3 text-[11px] font-semibold uppercase tracking-wider text-lol-text/80 ${column.align} ${column.key ? "cursor-pointer select-none" : ""}`}
+                    className={`px-2.5 pb-3 text-label font-semibold uppercase tracking-wider text-fg-subtle ${column.align} ${column.key ? "cursor-pointer select-none" : ""}`}
                   >
                     <span
                       className={`flex items-center gap-1 ${
@@ -415,7 +413,7 @@ export default function Champions() {
                     <div
                       key={r.champion_id}
                       role="row"
-                      className={`${grid} cursor-pointer transition-colors duration-[120ms] rounded-xl border border-lol-border/50 bg-black/25 hover:border-lol-border-hover hover:bg-white/[0.04] ${wr >= 50 ? "shadow-[inset_4px_0_0_var(--theme-win)]" : "shadow-[inset_4px_0_0_var(--theme-loss)]"}`}
+                      className={`${grid} cursor-pointer transition-colors rounded-card border border-lol-border/50 bg-black/25 hover:border-lol-border-hover hover:bg-white/[0.04]`}
                       tabIndex={0}
                       data-champion-id={r.champion_id}
                       onClick={() => navigate(`/champions/${r.champion_id}`)}
@@ -426,7 +424,7 @@ export default function Champions() {
                       <div
                         role="cell"
                         className={`px-2.5 ${cellY} ${COLUMNS[0].align} ${
-                          i < 3 ? `${RANK_COLORS[i]} font-bold` : "text-lol-text/60"
+                          i < 3 ? `${RANK_COLORS[i]} font-bold` : "text-fg-subtle"
                         }`}
                       >
                         {i + 1}
@@ -436,7 +434,7 @@ export default function Champions() {
                           <ChampionIcon
                             championId={r.champion_id}
                             size={38}
-                            className="rounded-lg border border-lol-border"
+                            className="rounded-tile border border-lol-border"
                           />
                           <span>{getChampionName(champData, r.champion_id)}</span>
                         </div>
@@ -455,7 +453,7 @@ export default function Champions() {
                         className={`flex items-center justify-end gap-2 px-2.5 ${cellY} ${COLUMNS[5].align}`}
                       >
                         <span
-                          className={`rounded-md px-1.5 py-0.5 ${
+                          className={`rounded-tile px-1.5 py-0.5 ${
                             wr >= 55
                               ? "bg-lol-win/15 text-lol-win"
                               : wr <= 45
@@ -474,13 +472,13 @@ export default function Champions() {
                       </div>
                       <div
                         role="cell"
-                        className={`px-2.5 ${cellY} ${COLUMNS[6].align} text-lol-text/60 whitespace-nowrap`}
+                        className={`px-2.5 ${cellY} ${COLUMNS[6].align} text-fg-subtle whitespace-nowrap`}
                       >
                         <>
                           <span className="text-lol-text-bright">{r.avg_kills.toFixed(1)}</span>
-                          <span className="text-lol-text/40"> / </span>
+                          <span className="text-fg-subtle"> / </span>
                           <span className="text-lol-loss">{r.avg_deaths.toFixed(1)}</span>
-                          <span className="text-lol-text/40"> / </span>
+                          <span className="text-fg-subtle"> / </span>
                           <span className="text-lol-assist">{r.avg_assists.toFixed(1)}</span>
                         </>
                       </div>
@@ -511,11 +509,11 @@ export default function Champions() {
                       </div>
                       <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[10].align}`}>
                         <>
-                          <span className={r.mvps > 0 ? "text-amber-300" : "text-lol-text/40"}>
+                          <span className={r.mvps > 0 ? "text-amber-300" : "text-fg-subtle"}>
                             {formatNumber(r.mvps)}
                           </span>
-                          <span className="text-lol-text/40"> / </span>
-                          <span className={r.aces > 0 ? "text-purple-400" : "text-lol-text/40"}>
+                          <span className="text-fg-subtle"> / </span>
+                          <span className={r.aces > 0 ? "text-purple-400" : "text-fg-subtle"}>
                             {formatNumber(r.aces)}
                           </span>
                         </>
@@ -527,7 +525,7 @@ export default function Champions() {
                         <span className="text-lol-gold">{formatNumber(r.avg_gold)}</span>
                       </div>
                       <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[13].align}`}>
-                        <div className="ml-auto grid w-max grid-cols-2 gap-x-2 gap-y-0.5 text-[10.5px] tabular-nums">
+                        <div className="ml-auto grid w-max grid-cols-2 gap-x-2 gap-y-0.5 text-caption font-mono tabular-nums">
                           <span className="mk0 whitespace-nowrap" title="Double kills">
                             D {formatNumber(r.double_kills)}
                           </span>

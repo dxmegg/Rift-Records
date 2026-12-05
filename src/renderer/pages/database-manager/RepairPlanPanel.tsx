@@ -103,7 +103,7 @@ export function RepairPlanPanel({ checks, onClose }: { checks: string[]; onClose
   return (
     <Panel className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-display text-[15px] font-bold text-lol-text-bright">Repair plan</h3>
+        <h3 className="font-display text-title font-bold text-lol-text-bright">Repair plan</h3>
         <Button variant="subtle" disabled={running} onClick={onClose}>
           Close
         </Button>
@@ -117,8 +117,8 @@ export function RepairPlanPanel({ checks, onClose }: { checks: string[]; onClose
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-[12.5px]">
-              <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+            <table className="w-full min-w-[640px] text-left text-body">
+              <thead className="text-label uppercase tracking-wider text-lol-text">
                 <tr>
                   <th className="px-2 py-1.5 font-semibold">Action</th>
                   <th className="px-2 py-1.5 text-right font-semibold">Games</th>
@@ -133,10 +133,10 @@ export function RepairPlanPanel({ checks, onClose }: { checks: string[]; onClose
                     <td className="px-2 py-2">
                       <div className="font-semibold text-lol-text-bright">{action.label}</div>
                       {action.note && (
-                        <div className="text-[11.5px] text-lol-text">{action.note}</div>
+                        <div className="text-caption text-lol-text">{action.note}</div>
                       )}
                     </td>
-                    <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-lol-text-bright">
+                    <td className="whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums text-lol-text-bright">
                       {action.games.length > 0 ? formatNumber(action.games.length) : "–"}
                     </td>
                     <td className="whitespace-nowrap px-2 py-2 text-lol-text">{action.source}</td>
@@ -164,7 +164,7 @@ export function RepairPlanPanel({ checks, onClose }: { checks: string[]; onClose
               </tbody>
             </table>
           </div>
-          <p className="text-[12px] text-lol-text">{outline(plan)}</p>
+          <p className="text-caption text-lol-text">{outline(plan)}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
               disabled={!canRepair || running}
@@ -178,18 +178,18 @@ export function RepairPlanPanel({ checks, onClose }: { checks: string[]; onClose
               {running ? "Repairing…" : "Repair"}
             </Button>
             {result && !result.ok && result.reason !== "cancelled" && (
-              <span className="text-[12px] text-lol-loss">
+              <span className="text-caption text-lol-loss">
                 {result.reason === "stopped" ? "Stopped: " : "Failed: "}
                 {result.message}
               </span>
             )}
-            {result?.ok && <span className="text-[12px] text-lol-text">{result.summary}</span>}
+            {result?.ok && <span className="text-caption text-lol-text">{result.summary}</span>}
           </div>
         </>
       )}
       {repairJob && isActive(repairJob) && <JobPanel job={repairJob} now={now} />}
       {result?.ok && result.skipped.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-[12px] text-lol-text">
+        <div className="flex flex-wrap items-center gap-2 text-caption text-lol-text">
           <span>
             {games(result.skipped.length)} skipped: {result.skipped[0].reason}
           </span>

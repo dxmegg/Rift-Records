@@ -86,7 +86,7 @@ export default function Augments() {
               key={champion.champion_id}
               championId={champion.champion_id}
               size={24}
-              className="rounded-md"
+              className="rounded-tile"
             />
           )),
       };

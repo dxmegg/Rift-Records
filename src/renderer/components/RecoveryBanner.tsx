@@ -27,8 +27,8 @@ export default function RecoveryBanner() {
     : "";
 
   return (
-    <div className="mx-6 mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex items-start gap-3">
-      <div className="text-xs text-amber-100/90 flex-1">
+    <div className="mx-6 mt-4 rounded-tile border border-amber-500/40 bg-amber-500/10 px-4 py-3 flex items-start gap-3">
+      <div className="text-caption text-amber-100/90 flex-1">
         <p className="font-semibold text-amber-200">Database recovered</p>
         <p className="mt-0.5">
           {cause} {outcome}
@@ -37,7 +37,7 @@ export default function RecoveryBanner() {
       </div>
       <button
         onClick={() => setDismissed(true)}
-        className="text-xs px-2 py-1 rounded text-amber-200/80 hover:bg-amber-500/20 transition-colors shrink-0"
+        className="text-caption px-2 py-1 rounded-tile text-amber-200/80 hover:bg-amber-500/20 transition-colors shrink-0"
       >
         Dismiss
       </button>

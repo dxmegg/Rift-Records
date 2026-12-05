@@ -14,10 +14,10 @@ const CHAMPIONS_PAGE_SIZE = 15;
 function ChampionColumn({ label, value }: { label: string; value: string }) {
   return (
     <span className="hidden w-24 shrink-0 text-right md:block">
-      <span className="block text-[9.5px] font-bold uppercase tracking-widest text-lol-text/70">
+      <span className="block text-label font-bold uppercase tracking-widest text-fg-subtle">
         {label}
       </span>
-      <span className="font-display text-[13px] font-semibold tabular-nums text-lol-text-bright">
+      <span className="font-display text-body font-semibold tabular-nums text-lol-text-bright">
         {value}
       </span>
     </span>
@@ -81,7 +81,7 @@ export function ChampionBreakdown({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <Title>Champions</Title>
-          <p className="-mt-3 text-xs text-lol-text">
+          <p className="-mt-3 text-caption text-lol-text">
             Champion performance in games with this {noun}.
           </p>
         </div>
@@ -95,7 +95,7 @@ export function ChampionBreakdown({
           <select
             value={championSort}
             onChange={(event) => setChampionSort(event.target.value as ChampionSort)}
-            className="h-9 rounded-md border border-lol-border/60 bg-lol-card/40 px-2 text-xs text-lol-text-bright"
+            className="h-9 rounded-tile border border-lol-border/60 bg-lol-card/40 px-2 text-caption text-lol-text-bright"
             aria-label="Sort champions by"
           >
             <option value="games">Games</option>
@@ -105,7 +105,7 @@ export function ChampionBreakdown({
           <button
             type="button"
             onClick={() => setChampionSortDesc((value) => !value)}
-            className="h-9 rounded-md border border-lol-border/60 px-2 text-xs font-semibold text-lol-text-bright transition-colors duration-120 hover:border-lol-crimson/40 hover:bg-white/[0.025]"
+            className="h-9 rounded-tile border border-lol-border/60 px-2 text-caption font-semibold text-lol-text-bright transition-colors hover:border-lol-crimson/40 hover:bg-white/[0.025]"
             aria-label={`Sort ${championSortDesc ? "ascending" : "descending"}`}
           >
             {championSortDesc ? "↓" : "↑"}
@@ -114,7 +114,7 @@ export function ChampionBreakdown({
       </div>
       <div className="flex flex-col gap-1.5">
         {visibleChampions.length === 0 ? (
-          <div className="p-8 text-center text-sm text-lol-text">
+          <div className="p-8 text-center text-body text-lol-text">
             No champions match your search.
           </div>
         ) : (
@@ -128,18 +128,14 @@ export function ChampionBreakdown({
                   )
                 }
                 aria-expanded={expandedChampion === row.champion_id}
-                className={`flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left rounded-xl border border-lol-border/50 bg-black/25 transition-colors hover:border-lol-border-hover hover:bg-white/[0.04] ${
-                  row.wins * 2 >= row.games
-                    ? "shadow-[inset_4px_0_0_var(--theme-win)]"
-                    : "shadow-[inset_4px_0_0_var(--theme-loss)]"
-                }`}
+                className={`flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left rounded-card border border-lol-border/50 bg-black/25 transition-colors hover:border-lol-border-hover hover:bg-white/[0.04]`}
               >
                 <ChampionIcon
                   championId={row.champion_id}
                   size={34}
-                  className="rounded-md border border-lol-border shadow-[0_0_10px_rgba(168,85,247,0.12)]"
+                  className="rounded-tile border border-lol-border"
                 />
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-lol-text-bright">
+                <span className="min-w-0 flex-1 truncate text-body font-semibold text-lol-text-bright">
                   {getChampionName(champions, row.champion_id)}
                 </span>
                 <ChampionColumn label="Taken" value={`${row.games} / ${row.championGames}`} />
@@ -170,13 +166,13 @@ export function ChampionBreakdown({
                 </div>
               </button>
               {expandedChampion === row.champion_id && (
-                <div className="mt-1 rounded-xl bg-black/25 px-6 py-2">
+                <div className="mt-1 rounded-card bg-black/25 px-6 py-2">
                   {(row.matches ?? []).length > 0 ? (
                     row.matches.map((match) => (
                       <Link
                         to={`/match/${match.game_id}`}
                         key={match.game_id}
-                        className="flex items-center gap-3 border-b border-white/[0.04] py-2 text-xs text-lol-text last:border-0 hover:bg-white/[0.04]"
+                        className="flex items-center gap-3 border-b border-white/[0.04] py-2 text-caption text-lol-text last:border-0 hover:bg-white/[0.04]"
                       >
                         <span className={match.win ? "text-lol-win" : "text-lol-loss"}>
                           {match.win ? "WIN" : "LOSS"}
@@ -191,7 +187,7 @@ export function ChampionBreakdown({
                       </Link>
                     ))
                   ) : (
-                    <div className="py-2 text-xs text-lol-text">No matching games found.</div>
+                    <div className="py-2 text-caption text-lol-text">No matching games found.</div>
                   )}
                 </div>
               )}
@@ -200,7 +196,7 @@ export function ChampionBreakdown({
         )}
       </div>
       {filteredChampions.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-lol-text">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-caption text-lol-text">
           <span>
             Showing {championPageStart + 1}–
             {Math.min(championPageStart + CHAMPIONS_PAGE_SIZE, filteredChampions.length)} of{" "}
@@ -211,18 +207,18 @@ export function ChampionBreakdown({
               type="button"
               onClick={() => setChampionPage((page) => Math.max(1, page - 1))}
               disabled={currentChampionPage === 1}
-              className="rounded-md border border-lol-border px-3 py-1.5 font-semibold text-lol-text-bright transition-colors duration-120 hover:border-lol-crimson/40 hover:bg-white/[0.025] disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-tile border border-lol-border px-3 py-1.5 font-semibold text-lol-text-bright transition-colors hover:border-lol-crimson/40 hover:bg-white/[0.025] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Prev
             </button>
-            <span className="tabular-nums">
+            <span className="font-mono tabular-nums">
               Page {currentChampionPage} of {championPageCount}
             </span>
             <button
               type="button"
               onClick={() => setChampionPage((page) => Math.min(championPageCount, page + 1))}
               disabled={currentChampionPage === championPageCount}
-              className="rounded-md border border-lol-border px-3 py-1.5 font-semibold text-lol-text-bright transition-colors duration-120 hover:border-lol-crimson/40 hover:bg-white/[0.025] disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-tile border border-lol-border px-3 py-1.5 font-semibold text-lol-text-bright transition-colors hover:border-lol-crimson/40 hover:bg-white/[0.025] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
             </button>

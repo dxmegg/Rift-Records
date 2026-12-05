@@ -111,7 +111,7 @@ export default function AugmentIcon({
             <div className="mb-1 flex items-baseline justify-between gap-2">
               <span className={`font-semibold ${nameColor}`}>{name}</span>
               {rarityLabel && (
-                <span className={`shrink-0 text-[10px] uppercase tracking-wide ${nameColor}`}>
+                <span className={`shrink-0 text-label uppercase tracking-wide ${nameColor}`}>
                   {rarityLabel}
                 </span>
               )}
@@ -121,7 +121,7 @@ export default function AugmentIcon({
             ) : (
               // Two Mayhem augments have no entry in the game data the
               // generator reads, and retired ones can outlive it.
-              <span className="italic text-lol-text/50">No description available.</span>
+              <span className="italic text-fg-subtle">No description available.</span>
             )}
           </>
         ) : null
@@ -135,17 +135,17 @@ export default function AugmentIcon({
             alt={name}
             width={size}
             height={size}
-            className={`rounded shrink-0 ${borderClass}`}
+            className={`rounded-tile shrink-0 ${borderClass}`}
           />
         ) : (
           // Keeps the rarity ring and the hover tooltip so an augment with no art
           // anywhere still reads as an augment rather than a gap in the row.
           <div
-            className={`rounded shrink-0 bg-white/5 border border-white/10 ${borderClass}`}
+            className={`rounded-tile shrink-0 bg-white/5 border border-white/10 ${borderClass}`}
             style={{ width: size, height: size }}
           />
         )}
-        {showName && <span className={`text-xs truncate ${nameColor}`}>{name}</span>}
+        {showName && <span className={`text-caption truncate ${nameColor}`}>{name}</span>}
       </div>
     </HoverCard>
   );

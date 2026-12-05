@@ -4,8 +4,8 @@ type PanelVariant = "default" | "accent" | "muted" | "tile" | "featured";
 
 const PANEL_VARIANTS: Record<PanelVariant, string> = {
   default: "glass-card",
-  accent:
-    "glass-card border-t-[3px] border-t-[var(--theme-crimson)] bg-[radial-gradient(circle_at_top_right,color-mix(in_oklab,var(--theme-crimson)_8%,transparent),transparent_48%),linear-gradient(180deg,var(--theme-card-hover),var(--theme-card))]",
+  // DESIGN.md: no coloured top edges; kept as a name so call sites compile
+  accent: "glass-card",
   muted: "border-lol-border/50 bg-black/25",
   // The shared tile style, defined once in global.css (.app-tile)
   tile: "app-tile",
@@ -25,7 +25,7 @@ export function Panel({
 }) {
   return (
     <div
-      className={`min-w-0 border ${variant === "tile" || variant === "featured" ? "" : "rounded-[14px] p-5"} ${PANEL_VARIANTS[variant]} ${className}`}
+      className={`min-w-0 border ${variant === "tile" || variant === "featured" ? "" : "rounded-card p-4"} ${PANEL_VARIANTS[variant]} ${className}`}
     >
       {children}
     </div>

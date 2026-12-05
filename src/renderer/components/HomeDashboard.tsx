@@ -88,9 +88,9 @@ const LIVE_MODE_LABEL: Record<string, string> = {
   CLASSIC: "Classic",
 };
 
-const LABEL = "font-display text-[10px] font-bold uppercase tracking-widest text-lol-text";
+const LABEL = "font-display text-label font-bold uppercase tracking-widest text-lol-text";
 const LINK_BUTTON =
-  "h-auto border-lol-border py-1 text-[12px] font-semibold text-lol-text-bright hover:border-lol-crimson/50 hover:bg-transparent";
+  "h-auto border-lol-border py-1 text-caption font-semibold text-lol-text-bright hover:border-lol-crimson/50 hover:bg-transparent";
 
 function compact(value: number): string {
   return value >= 1000 ? `${(value / 1000).toFixed(1)}K` : `${Math.round(value)}`;
@@ -149,7 +149,7 @@ function TileChartView({ chart, color }: { chart: TileChart; color: string }) {
         {chart.results.map((win, i) => (
           <i
             key={i}
-            className={`block flex-1 rounded-[2px] ${win ? "h-full bg-lol-win" : "h-[55%] bg-lol-loss"}`}
+            className={`block flex-1 rounded-item ${win ? "h-full bg-lol-win" : "h-[55%] bg-lol-loss"}`}
           />
         ))}
       </div>
@@ -169,7 +169,7 @@ function TileChartView({ chart, color }: { chart: TileChart; color: string }) {
             style={{ width: `${(chart.b / total) * 100}%` }}
           />
         </div>
-        <div className="flex justify-between text-[10px] font-bold">
+        <div className="flex justify-between text-caption font-bold">
           <span className={chart.aText}>{chart.aLabel}</span>
           <span className={chart.bText}>{chart.bLabel}</span>
         </div>
@@ -278,17 +278,17 @@ function HeroStat({
   const valueColor =
     tone === "win" ? "text-lol-win" : tone === "loss" ? "text-lol-loss" : "text-lol-text-bright";
   return (
-    <Card className="glass-card relative overflow-hidden rounded-[14px] px-4 pb-3 pt-3.5">
-      <CardTitle className="font-display text-[11px] font-bold uppercase tracking-widest text-lol-gold">
+    <Card className="glass-card relative overflow-hidden rounded-card px-4 pb-3 pt-3.5">
+      <CardTitle className="font-display text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
         {label}
       </CardTitle>
       <CardContent>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-          <span className={`font-display text-[30px] font-bold leading-none ${valueColor}`}>
+          <span className={`font-display text-headline font-bold leading-none ${valueColor}`}>
             {value}
           </span>
           {note && (
-            <span className="text-[11px] text-lol-text/80" title={note}>
+            <span className="text-caption text-fg-subtle" title={note}>
               {note}
             </span>
           )}
@@ -296,7 +296,7 @@ function HeroStat({
         <div className="mt-2.5">
           <TileChartView chart={chart} color={color} />
         </div>
-        <div className="mt-1.5 text-[10.5px] leading-tight text-lol-text/80">{chart.caption}</div>
+        <div className="mt-1.5 text-caption leading-tight text-fg-subtle">{chart.caption}</div>
       </CardContent>
     </Card>
   );
@@ -349,16 +349,16 @@ function AugmentRarityRows({ stats }: { stats: AugmentStats[] }) {
         return (
           <div
             key={rarity.key}
-            className={`grid grid-cols-1 items-stretch gap-3 rounded-2xl border bg-black/20 p-3 xl:grid-cols-[120px_minmax(0,1fr)_220px] ${rarity.border}`}
+            className={`grid grid-cols-1 items-stretch gap-3 rounded-card border bg-black/20 p-3 xl:grid-cols-[120px_minmax(0,1fr)_220px] ${rarity.border}`}
           >
             <div className="flex flex-row items-center gap-2 xl:flex-col xl:items-start xl:justify-center">
               <span
-                className={`flex items-center gap-2 font-display text-[15px] font-bold ${rarity.text}`}
+                className={`flex items-center gap-2 font-display text-title font-bold ${rarity.text}`}
               >
                 <i className={`block h-2.5 w-2.5 rounded-full ${rarity.dot}`} />
                 {rarity.label}
               </span>
-              <span className="text-[11px] text-lol-text">
+              <span className="text-caption text-lol-text">
                 {rows.reduce((sum, r) => sum + r.picks, 0)} picks
               </span>
             </div>
@@ -370,14 +370,17 @@ function AugmentRarityRows({ stats }: { stats: AugmentStats[] }) {
                   return (
                     <div
                       key={aug.augment_id}
-                      className="flex min-w-0 items-center gap-2.5 rounded-xl bg-white/[0.04] px-2.5 py-2"
+                      className="flex min-w-0 items-center gap-2.5 rounded-card bg-white/[0.04] px-2.5 py-2"
                     >
                       <AugmentIcon augmentId={aug.augment_id} size={36} />
                       <div className="min-w-0">
-                        <div className="line-clamp-2 text-[13px] font-semibold leading-tight text-lol-text-bright">
+                        <div
+                          title={augmentData[aug.augment_id]?.name}
+                          className="text-body font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
+                        >
                           {augmentData[aug.augment_id]?.name ?? `Augment ${aug.augment_id}`}
                         </div>
-                        <div className="text-[11.5px] text-lol-text">
+                        <div className="whitespace-nowrap text-caption text-lol-text">
                           {aug.picks}× ·{" "}
                           <b className={`font-display ${winRateColor(rate)}`}>{rate.toFixed(0)}%</b>
                         </div>
@@ -387,24 +390,24 @@ function AugmentRarityRows({ stats }: { stats: AugmentStats[] }) {
                 })}
               </div>
             ) : (
-              <div className="flex items-center text-[13px] text-lol-text">
+              <div className="flex items-center text-body text-lol-text">
                 No augments of this rarity yet.
               </div>
             )}
 
-            <div className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2">
+            <div className="flex items-center gap-3 rounded-card bg-white/[0.04] px-3 py-2">
               {best ? (
                 <>
                   <AugmentIcon augmentId={best.augment_id} size={36} />
                   <div className="min-w-0">
-                    <div className="text-[10px] font-bold uppercase tracking-widest text-lol-gold">
+                    <div className="text-label font-bold uppercase tracking-widest text-fg-subtle">
                       Best win rate
                     </div>
-                    <div className="truncate text-[13px] font-semibold text-lol-text-bright">
+                    <div className="text-body font-semibold text-lol-text-bright [overflow-wrap:anywhere]">
                       {augmentData[best.augment_id]?.name ?? `Augment ${best.augment_id}`}
                     </div>
-                    <div className="text-[11.5px] text-lol-text">
-                      <b className={`font-display text-[14px] ${winRateColor(winRateOf(best))}`}>
+                    <div className="text-caption text-lol-text">
+                      <b className={`font-display text-title ${winRateColor(winRateOf(best))}`}>
                         {winRateOf(best).toFixed(1)}%
                       </b>{" "}
                       · {best.picks} picks
@@ -412,7 +415,7 @@ function AugmentRarityRows({ stats }: { stats: AugmentStats[] }) {
                   </div>
                 </>
               ) : (
-                <div className="text-[12px] text-lol-text">Needs 5+ picks for a win rate.</div>
+                <div className="text-caption text-lol-text">Needs 5+ picks for a win rate.</div>
               )}
             </div>
           </div>
@@ -427,7 +430,7 @@ function TopItemsList({ rows }: { rows: OwnedItemStats[] }) {
   const items = useItemData(undefined);
   // Merged before the cut, or two mode variants of one item take two of the five places
   const top = mergeItemsByName(rows, (id) => getItemName(items, id)).slice(0, 5);
-  if (rows.length === 0) return <div className="text-[13px] text-lol-text">No build data yet.</div>;
+  if (rows.length === 0) return <div className="text-body text-lol-text">No build data yet.</div>;
   return (
     <div className="flex flex-col gap-2">
       {top.map((row) => {
@@ -436,12 +439,12 @@ function TopItemsList({ rows }: { rows: OwnedItemStats[] }) {
           <div key={row.item_id} className="flex items-center gap-2.5">
             <ItemIcon itemId={row.item_id} size={32} />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[14px] font-semibold text-lol-text-bright">
+              <div className="truncate text-title font-semibold text-lol-text-bright">
                 {items[row.item_id]?.name ?? `Item ${row.item_id}`}
               </div>
-              <div className="text-[11.5px] text-lol-text">{row.picks} games</div>
+              <div className="text-caption text-lol-text">{row.picks} games</div>
             </div>
-            <b className={`font-display text-[15px] ${winRateColor(rate)}`}>{rate.toFixed(0)}%</b>
+            <b className={`font-display text-title ${winRateColor(rate)}`}>{rate.toFixed(0)}%</b>
           </div>
         );
       })}
@@ -530,14 +533,13 @@ function HubCard({
       className={`app-tile min-w-0 rounded-[var(--tile-radius)] p-[var(--tile-padding)] ${className}`}
     >
       <CardHeader className="mb-3">
-        <CardTitle className="flex items-center gap-2 font-display text-[12px] font-bold uppercase tracking-widest text-lol-gold">
-          <i className="block h-3.5 w-[3px] rounded-full bg-lol-crimson" aria-hidden="true" />
+        <CardTitle className="flex items-center gap-2 whitespace-nowrap font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
           {title}
         </CardTitle>
         <Button
           asChild
           variant="ghost"
-          className="h-auto p-0 text-[13px] font-semibold text-lol-text-bright/70 hover:bg-transparent hover:text-lol-crimson"
+          className="h-auto whitespace-normal p-0 text-right text-body font-semibold text-lol-text hover:bg-transparent hover:text-lol-crimson"
         >
           <Link to={to}>{linkLabel} →</Link>
         </Button>
@@ -558,11 +560,13 @@ function StatRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-lol-border/40 py-1.5 last:border-b-0">
-      <span className="flex items-center gap-2 text-[13.5px] text-lol-text">
-        {championId ? <ChampionIcon championId={championId} size={22} className="rounded" /> : null}
+      <span className="flex items-center gap-2 text-body text-lol-text">
+        {championId ? (
+          <ChampionIcon championId={championId} size={22} className="rounded-tile" />
+        ) : null}
         {label}
       </span>
-      <b className="font-display text-[17px] font-bold text-lol-gold-light">{value}</b>
+      <b className="font-display text-section font-bold text-lol-gold-light">{value}</b>
     </div>
   );
 }
@@ -571,8 +575,8 @@ function StatRow({
 function MiniRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-2 border-b border-lol-border/30 py-1">
-      <span className="text-[12px] text-lol-text">{label}</span>
-      <b className="truncate text-[12.5px] font-semibold text-lol-text-bright">{value}</b>
+      <span className="text-caption text-lol-text">{label}</span>
+      <b className="truncate text-body font-semibold text-lol-text-bright">{value}</b>
     </div>
   );
 }
@@ -590,16 +594,16 @@ export function YourRecord({
   periodText: string;
 }) {
   return (
-    <Card className="glass-card flex-row flex-wrap items-center justify-between gap-3 rounded-[14px] px-5 py-3">
+    <Card className="glass-card flex-row flex-wrap items-center justify-between gap-3 rounded-card px-5 py-3">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="font-display text-[10px] font-bold uppercase tracking-widest text-lol-gold">
+        <span className="font-display text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
           Your record
         </span>
-        <span className="font-display text-[15px] font-semibold text-lol-text-bright">
+        <span className="font-display text-title font-semibold text-lol-text-bright">
           {formatNumber(wins)}W – {formatNumber(losses)}L
           {games > 0 ? `, ${Math.round((wins / games) * 100)}% winrate` : ""}
         </span>
-        <span className="text-[12px] text-lol-text">
+        <span className="text-caption text-lol-text">
           {formatNumber(games)} games, {periodText}
         </span>
       </div>
@@ -878,7 +882,7 @@ export function HomeDashboard({
       className={`flex min-h-full w-full flex-col gap-5 transition-opacity [&>*]:shrink-0 ${loading ? "opacity-70" : ""}`}
     >
       {/* 1. Hero: splash-art banner with identity, quick launch and stat tiles */}
-      <section className="relative overflow-hidden rounded-[22px] border border-lol-border/70 shadow-[0_24px_60px_-28px_var(--theme-crimson-glow)]">
+      <section className="relative overflow-hidden rounded-card border border-lol-border/70">
         {heroSplashKey && (
           <img
             src={CHAMPION_SPLASH_URL(heroSplashKey)}
@@ -899,25 +903,25 @@ export function HomeDashboard({
                 <SummonerIcon
                   iconId={selectedAccount.profileIconId ?? null}
                   size={92}
-                  className="rounded-2xl border border-lol-crimson/50 bg-lol-dark object-cover shadow-[0_0_28px_var(--theme-crimson-glow)]"
+                  className="rounded-card border border-lol-crimson/50 bg-lol-dark object-cover"
                 />
               ) : (
-                <div className="grid shrink-0 grid-cols-3 gap-1 rounded-2xl border border-lol-border/70 bg-black/40 p-1.5 backdrop-blur">
+                <div className="grid shrink-0 grid-cols-3 gap-1 rounded-card border border-lol-border/70 bg-black/40 p-1.5">
                   {savedAccounts.slice(0, 9).map((saved) => (
                     <SummonerIcon
                       key={saved.puuid}
                       iconId={saved.profileIconId ?? null}
                       size={28}
-                      className="rounded-md bg-lol-dark object-cover"
+                      className="rounded-tile bg-lol-dark object-cover"
                     />
                   ))}
                 </div>
               )}
               <div className="min-w-0">
-                <div className="font-display text-[34px] font-bold leading-none text-lol-text-bright">
+                <div className="font-display text-display font-bold leading-none text-lol-text-bright">
                   {selectedAccount ? (selectedAccount.gameName ?? "Unknown") : "All Accounts"}
                 </div>
-                <div className="mt-1.5 text-[13px] text-lol-text">
+                <div className="mt-1.5 text-body text-lol-text">
                   {selectedAccount
                     ? selectedAccount.tagLine
                       ? `#${selectedAccount.tagLine}`
@@ -927,19 +931,19 @@ export function HomeDashboard({
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <Badge
                     variant="outline"
-                    className="rounded-full border-lol-crimson/50 bg-lol-crimson/15 px-2.5 text-[10px] font-bold uppercase tracking-wider text-lol-text-bright"
+                    className="rounded-full border-lol-crimson/50 bg-lol-crimson/15 px-2.5 text-label font-bold uppercase tracking-wider text-lol-text-bright"
                   >
                     {isMayhem ? "ARAM Mayhem" : mode.label}
                   </Badge>
                   <Badge
                     variant="outline"
-                    className="rounded-full border-lol-border/70 bg-black/30 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-lol-text"
+                    className="rounded-full border-lol-border/70 bg-black/30 px-2.5 text-label font-semibold uppercase tracking-wider text-lol-text"
                   >
                     {periodText}
                   </Badge>
                   <Badge
                     variant="outline"
-                    className="gap-1.5 rounded-full border-lol-border/70 bg-black/30 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-lol-text"
+                    className="gap-1.5 rounded-full border-lol-border/70 bg-black/30 px-2.5 text-label font-semibold uppercase tracking-wider text-lol-text"
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-lol-win" : "bg-lol-text/40"}`}
@@ -956,7 +960,7 @@ export function HomeDashboard({
                   key={label}
                   asChild
                   variant="outline"
-                  className="h-auto rounded-xl border-lol-border/70 bg-black/35 px-3.5 py-2 font-display text-[12px] font-semibold text-lol-text-bright backdrop-blur transition-all hover:-translate-y-0.5 hover:border-lol-crimson/60 hover:bg-lol-crimson/15"
+                  className="h-auto rounded-card border-lol-border/70 bg-black/35 px-3.5 py-2 font-display text-caption font-semibold text-lol-text-bright transition-colors hover:border-lol-crimson/60 hover:bg-lol-crimson/15"
                 >
                   <Link to={to}>
                     <Icon className="h-4 w-4 text-lol-crimson" />
@@ -974,7 +978,7 @@ export function HomeDashboard({
           </div>
         </div>
         {heroChampionId != null && (
-          <div className="absolute bottom-3 right-5 text-[10px] font-semibold uppercase tracking-[0.2em] text-lol-text/60">
+          <div className="absolute bottom-3 right-5 text-label font-semibold uppercase tracking-[0.2em] text-fg-subtle">
             Spotlight · {getChampionName(champData, heroChampionId)}
           </div>
         )}
@@ -992,7 +996,7 @@ export function HomeDashboard({
                 <TabsTrigger
                   key={m.label}
                   value={m.label}
-                  className="rounded-lg border border-lol-border bg-lol-card px-4 py-2 font-display text-[12px] font-semibold text-lol-text data-[state=active]:border-lol-crimson/60 data-[state=active]:bg-lol-crimson/20 data-[state=active]:text-lol-text-bright"
+                  className="rounded-tile border border-lol-border bg-lol-card px-4 py-2 font-display text-caption font-semibold text-lol-text data-[state=active]:border-lol-crimson/60 data-[state=active]:bg-lol-crimson/20 data-[state=active]:text-lol-text-bright"
                 >
                   {m.label}
                 </TabsTrigger>
@@ -1005,12 +1009,12 @@ export function HomeDashboard({
           onValueChange={(period) => onTimePeriodChange(period as HomeTimePeriod)}
           className="ml-auto"
         >
-          <TabsList className="h-auto rounded-[10px] border border-lol-border bg-lol-card p-[3px]">
+          <TabsList className="h-auto rounded-tile border border-lol-border bg-lol-card p-[3px]">
             {TIME_PERIODS.map((period) => (
               <TabsTrigger
                 key={period}
                 value={period}
-                className="rounded-[7px] px-3 py-1 font-display text-[12px] font-semibold text-lol-text data-[state=active]:bg-lol-crimson data-[state=active]:text-white"
+                className="rounded-tile px-3 py-1 font-display text-caption font-semibold text-lol-text data-[state=active]:bg-card-active data-[state=active]:text-lol-text-bright"
               >
                 {period === "full" ? "Full" : period}
               </TabsTrigger>
@@ -1029,11 +1033,11 @@ export function HomeDashboard({
                   <ChampionIcon
                     championId={lastMatch.champion_id}
                     size={64}
-                    className={`rounded-2xl border-2 ${lastMatch.win ? "border-lol-win/70 shadow-[0_0_18px_rgba(56,214,162,0.25)]" : "border-lol-loss/70 shadow-[0_0_18px_rgba(240,86,110,0.25)]"}`}
+                    className={`rounded-card border-2 ${lastMatch.win ? "border-lol-win/70" : "border-lol-loss/70"}`}
                   />
                   {lastMatch.score_badge && (
                     <Badge
-                      className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border-0 px-2 py-px text-[9px] font-extrabold tracking-wider ${
+                      className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border-0 px-2 py-px text-caption font-extrabold tracking-wider ${
                         lastMatch.score_badge === "MVP"
                           ? "bg-lol-gold text-[#241705]"
                           : "bg-[var(--theme-violet)] text-[#150c33]"
@@ -1044,15 +1048,15 @@ export function HomeDashboard({
                   )}
                 </div>
                 <div className="min-w-0">
-                  <div className="truncate font-display text-[19px] font-bold leading-tight text-lol-text-bright">
+                  <div className="truncate font-display text-section font-bold leading-tight text-lol-text-bright">
                     {getChampionName(champData, lastMatch.champion_id)}
                   </div>
                   <div
-                    className={`font-display text-[12px] font-bold uppercase tracking-wider ${lastMatch.is_remake ? "text-lol-text" : lastMatch.win ? "text-lol-win" : "text-lol-loss"}`}
+                    className={`font-display text-caption font-bold uppercase tracking-wider ${lastMatch.is_remake ? "text-lol-text" : lastMatch.win ? "text-lol-win" : "text-lol-loss"}`}
                   >
                     {lastMatch.is_remake ? "Remake" : lastMatch.win ? "Victory" : "Defeat"}
                   </div>
-                  <div className="text-[11.5px] text-lol-text">
+                  <div className="text-caption text-lol-text">
                     {formatDuration(lastMatch.game_duration)} ·{" "}
                     {formatTimeAgo(gameEndedAt(lastMatch))}
                   </div>
@@ -1061,14 +1065,14 @@ export function HomeDashboard({
               <Separator className="bg-lol-border/40" />
               <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <div className="whitespace-nowrap font-display text-[22px] font-bold leading-none text-lol-text-bright">
+                  <div className="whitespace-nowrap font-display text-section font-bold leading-none text-lol-text-bright">
                     {lastMatch.kills}
-                    <span className="text-lol-text/50"> / </span>
+                    <span className="text-fg-subtle"> / </span>
                     <span className="text-lol-loss">{lastMatch.deaths}</span>
-                    <span className="text-lol-text/50"> / </span>
+                    <span className="text-fg-subtle"> / </span>
                     {lastMatch.assists}
                   </div>
-                  <div className="mt-1 text-[11px] text-lol-text">
+                  <div className="mt-1 text-caption text-lol-text">
                     {(
                       (lastMatch.kills + lastMatch.assists) /
                       Math.max(1, lastMatch.deaths)
@@ -1094,19 +1098,19 @@ export function HomeDashboard({
                 <div className="grid grid-cols-3 gap-2">
                   <div>
                     <div className={LABEL}>Damage</div>
-                    <div className="font-display text-[16px] font-bold text-lol-text-bright">
+                    <div className="font-display text-title font-bold text-lol-text-bright">
                       {compact(lastMatch.total_damage_dealt)}
                     </div>
                   </div>
                   <div>
                     <div className={LABEL}>Gold</div>
-                    <div className="font-display text-[16px] font-bold text-lol-gold-light">
+                    <div className="font-display text-title font-bold text-lol-gold-light">
                       {compact(lastMatch.gold_earned)}
                     </div>
                   </div>
                   <div>
                     <div className={LABEL}>OP score</div>
-                    <div className="font-display text-[16px] font-bold text-lol-text-bright">
+                    <div className="font-display text-title font-bold text-lol-text-bright">
                       {lastMatch.score != null ? lastMatch.score.toFixed(1) : "—"}
                     </div>
                   </div>
@@ -1114,7 +1118,7 @@ export function HomeDashboard({
               </div>
             </div>
           ) : (
-            <div className="text-[13px] text-lol-text">No matches recorded yet.</div>
+            <div className="text-body text-lol-text">No matches recorded yet.</div>
           )}
         </HubCard>
         <HubCard title="Champions" to="/champions" linkLabel="Open champions">
@@ -1122,13 +1126,17 @@ export function HomeDashboard({
             <div className="flex flex-col gap-2.5">
               {topChampions.map((champion) => (
                 <div key={champion.championId} className="flex items-center gap-2.5">
-                  <ChampionIcon championId={champion.championId} size={34} className="rounded-lg" />
-                  <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-lol-text-bright">
+                  <ChampionIcon
+                    championId={champion.championId}
+                    size={34}
+                    className="rounded-tile"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-title font-semibold text-lol-text-bright">
                     {getChampionName(champData, champion.championId)}
                   </span>
-                  <span className="text-[12px] text-lol-text">{champion.games}g</span>
+                  <span className="text-caption text-lol-text">{champion.games}g</span>
                   <b
-                    className={`w-10 text-right font-display text-[15px] ${winRateColor(champion.winRate * 100)}`}
+                    className={`w-10 text-right font-display text-title ${winRateColor(champion.winRate * 100)}`}
                   >
                     {Math.round(champion.winRate * 100)}%
                   </b>
@@ -1136,7 +1144,7 @@ export function HomeDashboard({
               ))}
             </div>
           ) : (
-            <div className="text-[13px] text-lol-text">No champions in this period.</div>
+            <div className="text-body text-lol-text">No champions in this period.</div>
           )}
         </HubCard>
 
@@ -1149,7 +1157,7 @@ export function HomeDashboard({
           linkLabel="Open trends"
           className="md:col-span-2 lg:col-span-1 lg:row-span-2"
         >
-          <div className="text-[12.5px] leading-snug text-lol-text">
+          <div className="text-body leading-snug text-lol-text">
             Each bar is one game: height = OP score (0–10), green = win, red = loss. Newest on the
             right.
           </div>
@@ -1160,7 +1168,7 @@ export function HomeDashboard({
                 className="absolute inset-x-0 flex items-center gap-2"
                 style={{ bottom: `${tick * 10}%` }}
               >
-                <span className="w-4 text-right text-[9px] font-bold text-lol-text/50">{tick}</span>
+                <span className="w-4 text-right text-caption font-bold text-fg-subtle">{tick}</span>
                 <i className="block h-px flex-1 bg-white/[0.07]" />
               </div>
             ))}
@@ -1172,10 +1180,10 @@ export function HomeDashboard({
                   <Tooltip key={game.game_id}>
                     <TooltipTrigger asChild>
                       <i
-                        className={`block flex-1 rounded-t-[5px] ${
+                        className={`block flex-1 rounded-t-tile ${
                           game.win
-                            ? "bg-[linear-gradient(to_top,color-mix(in_oklab,var(--theme-win)_62%,black),var(--theme-win))] shadow-[0_0_14px_color-mix(in_oklab,var(--theme-win)_60%,transparent)]"
-                            : "bg-[linear-gradient(to_top,color-mix(in_oklab,var(--theme-loss)_62%,black),var(--theme-loss))] shadow-[0_0_14px_color-mix(in_oklab,var(--theme-loss)_60%,transparent)]"
+                            ? "bg-[linear-gradient(to_top,color-mix(in_oklab,var(--theme-win)_62%,black),var(--theme-win))]"
+                            : "bg-[linear-gradient(to_top,color-mix(in_oklab,var(--theme-loss)_62%,black),var(--theme-loss))]"
                         }`}
                         style={{ height: `${height}%` }}
                       />
@@ -1188,12 +1196,12 @@ export function HomeDashboard({
               })}
             </div>
           </div>
-          <div className="mt-3 flex items-center justify-between text-[12.5px] text-lol-text">
+          <div className="mt-3 flex items-center justify-between text-body text-lol-text">
             <span>Last {recentForm.length} games</span>
             {summary && summary.recentStreak !== 0 && (
               <Badge
                 variant="outline"
-                className={`rounded-full px-2.5 py-0.5 font-display text-[12px] font-bold ${
+                className={`rounded-full px-2.5 py-0.5 font-display text-caption font-bold ${
                   summary.recentStreak > 0
                     ? "border-lol-win/50 bg-lol-win/15 text-lol-win"
                     : "border-lol-loss/50 bg-lol-loss/15 text-lol-loss"
@@ -1224,19 +1232,23 @@ export function HomeDashboard({
                   <Link
                     key={game.game_id}
                     to={`/match/${game.game_id}`}
-                    className={`flex items-center gap-2.5 rounded-lg border-l-[3px] bg-white/[0.03] px-2 py-1.5 transition-colors hover:bg-white/[0.07] ${game.win ? "border-lol-win" : "border-lol-loss"}`}
+                    className={`flex items-center gap-2.5 rounded-tile border-l-[3px] bg-white/[0.03] px-2 py-1.5 transition-colors hover:bg-white/[0.07] ${game.win ? "border-lol-win" : "border-lol-loss"}`}
                   >
-                    <ChampionIcon championId={game.champion_id} size={30} className="rounded-md" />
-                    <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-lol-text-bright">
+                    <ChampionIcon
+                      championId={game.champion_id}
+                      size={30}
+                      className="rounded-tile"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-body font-semibold text-lol-text-bright">
                       {getChampionName(champData, game.champion_id)}
                     </span>
-                    <span className="font-display text-[13px] text-lol-text-bright">
+                    <span className="font-display text-body text-lol-text-bright">
                       {game.kills}/<span className="text-lol-loss">{game.deaths}</span>/
                       {game.assists}
                     </span>
                     <b
                       title="Game score"
-                      className={`w-9 text-right font-display text-[13px] ${game.score != null ? scoreColor(game.score) : "text-lol-text"}`}
+                      className={`w-9 text-right font-display text-body ${game.score != null ? scoreColor(game.score) : "text-lol-text"}`}
                     >
                       {game.score != null ? game.score.toFixed(1) : "—"}
                     </b>
@@ -1245,7 +1257,7 @@ export function HomeDashboard({
               })}
             </div>
           ) : (
-            <div className="text-[13px] text-lol-text">No games in this period.</div>
+            <div className="text-body text-lol-text">No games in this period.</div>
           )}
         </HubCard>
         <HubCard title="Peaks" to="/records" linkLabel="Open records">
@@ -1283,10 +1295,10 @@ export function HomeDashboard({
         <HubCard title="Best milestone" to="/records" linkLabel="Open records">
           {nextMilestone ? (
             <>
-              <div className="font-display text-[19px] font-bold text-lol-gold-light">
+              <div className="font-display text-section font-bold text-lol-gold-light">
                 {formatNumber(nextMilestone)} tracked games
               </div>
-              <div className="text-[13px] text-lol-text">
+              <div className="text-body text-lol-text">
                 {formatNumber(nextMilestone - allTimeGames)} to go in {modeName}
               </div>
               <Progress
@@ -1294,12 +1306,12 @@ export function HomeDashboard({
                 className="mt-3 h-1.5 bg-white/[0.06]"
                 indicatorClassName="rounded-full bg-lol-gold"
               />
-              <div className="mt-2 text-[12px] text-lol-text">
+              <div className="mt-2 text-caption text-lol-text">
                 {formatNumber(allTimeGames)} / {formatNumber(nextMilestone)}
               </div>
             </>
           ) : (
-            <div className="text-[13px] text-lol-text">Every milestone reached.</div>
+            <div className="text-body text-lol-text">Every milestone reached.</div>
           )}
         </HubCard>
       </div>
@@ -1311,10 +1323,10 @@ export function HomeDashboard({
 
       {!isMayhem && (
         <section>
-          <div className="font-display text-[11px] font-bold uppercase tracking-widest text-lol-gold">
+          <div className="font-display text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
             Keep exploring
           </div>
-          <h2 className="mb-3 mt-1 font-display text-[22px] font-bold text-lol-text-bright">
+          <h2 className="mb-3 mt-1 font-display text-section font-bold text-lol-text-bright">
             Navigation & Insights Hub
           </h2>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
@@ -1322,16 +1334,16 @@ export function HomeDashboard({
               <Link
                 key={to}
                 to={to}
-                className="group relative rounded-[14px] glass-card p-4 transition-colors hover:border-lol-crimson/50"
+                className="group relative rounded-card glass-card p-4 transition-colors hover:border-lol-crimson/50"
               >
                 <ChevronRightIcon className="absolute right-3 top-3 h-4 w-4 -rotate-45 text-lol-text group-hover:text-lol-text-bright" />
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-lol-crimson/15 text-lol-crimson">
+                <span className="flex h-9 w-9 items-center justify-center rounded-tile bg-lol-crimson/15 text-lol-crimson">
                   <Icon className="h-5 w-5" />
                 </span>
-                <div className="mt-3 font-display text-[15px] font-semibold text-lol-text-bright">
+                <div className="mt-3 font-display text-title font-semibold text-lol-text-bright">
                   {title}
                 </div>
-                <div className="text-[12.5px] text-lol-text">{text}</div>
+                <div className="text-body text-lol-text">{text}</div>
               </Link>
             ))}
           </div>
@@ -1348,14 +1360,14 @@ export function HomeDashboard({
                   <Link
                     key={friend.key}
                     to={`/friends/${encodeURIComponent(friend.key)}`}
-                    className="flex items-center gap-3 rounded-lg px-1.5 py-1 transition-colors hover:bg-white/[0.05]"
+                    className="flex items-center gap-3 rounded-tile px-1.5 py-1 transition-colors hover:bg-white/[0.05]"
                   >
-                    <SummonerIcon iconId={friend.profileIcon} size={34} className="rounded-lg" />
-                    <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-lol-text-bright">
+                    <SummonerIcon iconId={friend.profileIcon} size={34} className="rounded-tile" />
+                    <span className="min-w-0 flex-1 truncate text-title font-semibold text-lol-text-bright">
                       {friend.name}
                     </span>
-                    <span className="text-[12px] text-lol-text">{friend.games}g</span>
-                    <b className={`w-10 text-right font-display text-[15px] ${winRateColor(rate)}`}>
+                    <span className="text-caption text-lol-text">{friend.games}g</span>
+                    <b className={`w-10 text-right font-display text-title ${winRateColor(rate)}`}>
                       {Math.round(rate)}%
                     </b>
                   </Link>
@@ -1363,37 +1375,37 @@ export function HomeDashboard({
               })}
             </div>
           ) : (
-            <div className="text-[13px] text-lol-text">No frequent teammates yet.</div>
+            <div className="text-body text-lol-text">No frequent teammates yet.</div>
           )}
         </HubCard>
 
         <HubCard title="Live status" to="/test" linkLabel="Open live tab">
           <div className="flex items-center gap-3">
-            <span
-              className={`h-3 w-3 shrink-0 rounded-full shadow-[0_0_10px_currentColor] ${liveStyle.dot}`}
-            />
+            <span className={`h-3 w-3 shrink-0 rounded-full ${liveStyle.dot}`} />
             <div className="min-w-0">
-              <div className={`font-display text-[22px] font-bold leading-tight ${liveStyle.text}`}>
+              <div
+                className={`font-display text-section font-bold leading-tight ${liveStyle.text}`}
+              >
                 {liveStatus.title}
               </div>
-              <div className="truncate text-[13.5px] text-lol-text">{liveStatus.detail}</div>
+              <div className="truncate text-body text-lol-text">{liveStatus.detail}</div>
             </div>
           </div>
 
           {live.session?.profile ? (
             <div className="mt-4 flex flex-col gap-3">
-              <div className="flex items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2.5">
+              <div className="flex items-center gap-3 rounded-card bg-white/[0.04] px-3 py-2.5">
                 <SummonerIcon
                   iconId={live.session.profile.profileIconId}
                   size={38}
-                  className="rounded-lg"
+                  className="rounded-tile"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14px] font-semibold text-lol-text-bright">
+                  <div className="truncate text-title font-semibold text-lol-text-bright">
                     {live.session.profile.gameName}
-                    <span className="text-lol-text/60">#{live.session.profile.tagLine}</span>
+                    <span className="text-fg-subtle">#{live.session.profile.tagLine}</span>
                   </div>
-                  <div className="mt-1 flex items-center gap-2 text-[11.5px] text-lol-text">
+                  <div className="mt-1 flex items-center gap-2 text-caption text-lol-text">
                     <span>Lv {live.session.profile.level}</span>
                     <Progress
                       value={live.session.profile.xpPercent}
@@ -1404,7 +1416,7 @@ export function HomeDashboard({
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-x-4 text-[12.5px] text-lol-text">
+              <div className="grid grid-cols-2 gap-x-4 text-body text-lol-text">
                 <MiniRow
                   label="Presence"
                   value={PRESENCE_LABEL[live.session.profile.presence] ?? "—"}
@@ -1421,13 +1433,13 @@ export function HomeDashboard({
               </div>
             </div>
           ) : (
-            <div className="mt-4 rounded-xl bg-white/[0.04] px-3 py-2.5 text-[12.5px] leading-snug text-lol-text">
+            <div className="mt-4 rounded-card bg-white/[0.04] px-3 py-2.5 text-body leading-snug text-lol-text">
               Start the League client and its state shows up here: lobby, queue, champion select and
               your profile.
             </div>
           )}
 
-          <div className="mt-auto flex items-center justify-between pt-4 text-[12.5px] text-lol-text">
+          <div className="mt-auto flex items-center justify-between pt-4 text-body text-lol-text">
             <span>
               {live.session?.members.length
                 ? `${live.session.members.length} in your lobby`
@@ -1437,7 +1449,7 @@ export function HomeDashboard({
               <Button
                 asChild
                 variant="ghost"
-                className="h-auto p-0 text-[12.5px] font-semibold text-lol-text-bright/70 hover:bg-transparent hover:text-lol-crimson"
+                className="h-auto p-0 text-body font-semibold text-lol-text hover:bg-transparent hover:text-lol-crimson"
               >
                 <Link to="/runes">Rune statistics →</Link>
               </Button>
@@ -1462,7 +1474,7 @@ function BigStatMini({
   return (
     <div>
       <div className={LABEL}>{label}</div>
-      <div className={`font-display text-[24px] font-bold leading-tight ${color}`}>{value}</div>
+      <div className={`font-display text-headline font-bold leading-tight ${color}`}>{value}</div>
     </div>
   );
 }

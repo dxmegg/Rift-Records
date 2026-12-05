@@ -61,10 +61,8 @@ const RIOT_PACE = scaleLimits(RIOT_LIMITS, RIOT_SHARE);
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-1.5">
-      <h3 className="text-[12px] font-bold uppercase tracking-wider text-lol-gold">{title}</h3>
-      <div className="space-y-1.5 text-[12.5px] leading-relaxed text-lol-text-bright">
-        {children}
-      </div>
+      <h3 className="text-caption font-bold uppercase tracking-wider text-fg-subtle">{title}</h3>
+      <div className="space-y-1.5 text-body leading-relaxed text-lol-text-bright">{children}</div>
     </section>
   );
 }
@@ -97,8 +95,8 @@ function TimeTable() {
     },
   ];
   return (
-    <table className="w-full text-left text-[12px]">
-      <thead className="text-[10.5px] uppercase tracking-wider text-lol-text">
+    <table className="w-full text-left text-caption">
+      <thead className="text-label uppercase tracking-wider text-lol-text">
         <tr>
           <th className="py-1 pr-2 font-semibold">Source</th>
           {COUNTS.map((count) => (
@@ -109,7 +107,7 @@ function TimeTable() {
           <th className="py-1 font-semibold">Based on</th>
         </tr>
       </thead>
-      <tbody className="tabular-nums">
+      <tbody className="font-mono tabular-nums">
         {rows.map((row) => (
           <tr key={row.label} className="border-t border-white/[0.05]">
             <td className="whitespace-nowrap py-1 pr-2">{row.label}</td>

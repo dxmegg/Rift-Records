@@ -253,12 +253,12 @@ export function MatchCompareTable({ players }: { players: ParsedParticipant[] })
   const cell = (p: ParsedParticipant, content: string, best: boolean) => (
     <td
       key={p.participantId}
-      className={`px-2 py-1.5 text-center tabular-nums ${
+      className={`px-2 py-1.5 text-center font-mono tabular-nums ${
         p.isSelf
           ? "font-bold text-lol-gold"
           : best
             ? "font-bold text-lol-text-bright"
-            : "text-lol-text/60"
+            : "text-fg-subtle"
       }`}
     >
       {content}
@@ -267,26 +267,23 @@ export function MatchCompareTable({ players }: { players: ParsedParticipant[] })
 
   return (
     <div className="app-tile shrink-0 overflow-x-auto p-3">
-      <table className="w-full min-w-[900px] border-separate border-spacing-y-2 text-[13px]">
+      <table className="w-full min-w-[900px] border-separate border-spacing-y-2 text-body">
         <thead>
           <tr>
-            <th className="w-[210px] px-3 text-left font-display text-[12px] font-bold uppercase tracking-widest text-lol-gold">
-              <span className="flex items-center gap-2">
-                <i className="block h-3.5 w-[3px] rounded-full bg-lol-crimson" aria-hidden="true" />
-                Comparison
-              </span>
+            <th className="w-[210px] px-3 text-left font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
+              <span className="flex items-center gap-2">Comparison</span>
             </th>
             {ordered.map((p) => (
               <th key={p.participantId} className="px-2 pb-1">
                 <div
-                  className={`mx-auto w-fit rounded-lg border-b-2 pb-1 ${
+                  className={`mx-auto w-fit rounded-tile border-b-2 pb-1 ${
                     p.win ? "border-lol-win" : "border-lol-loss"
                   }`}
                 >
                   <ChampionIcon
                     championId={p.championId}
                     size={36}
-                    className="h-9 w-9 rounded-md"
+                    className="h-9 w-9 rounded-tile"
                   />
                 </div>
               </th>
@@ -295,12 +292,12 @@ export function MatchCompareTable({ players }: { players: ParsedParticipant[] })
         </thead>
         <tbody>
           <tr className="bg-black/20">
-            <td className="rounded-l-xl px-3 py-2 font-semibold text-lol-text-bright">KDA</td>
+            <td className="rounded-l-card px-3 py-2 font-semibold text-lol-text-bright">KDA</td>
             {ordered.map((p, i) => (
               <td
                 key={p.participantId}
-                className={`px-2 py-2 text-center tabular-nums ${
-                  i === ordered.length - 1 ? "rounded-r-xl" : ""
+                className={`px-2 py-2 text-center font-mono tabular-nums ${
+                  i === ordered.length - 1 ? "rounded-r-card" : ""
                 } ${p.isSelf ? "font-bold text-lol-gold" : "text-lol-text-bright"}`}
               >
                 {p.kills}/{p.deaths}/{p.assists}
@@ -318,7 +315,7 @@ export function MatchCompareTable({ players }: { players: ParsedParticipant[] })
               <tr>
                 <td
                   colSpan={cols}
-                  className="rounded-t-xl border border-b-0 border-lol-border/50 bg-black/25 px-3 py-2 font-display text-[12px] font-bold uppercase tracking-widest text-lol-text-bright"
+                  className="rounded-t-card border border-b-0 border-lol-border/50 bg-black/25 px-3 py-2 font-display text-caption font-bold uppercase tracking-widest text-lol-text-bright"
                 >
                   {group.title}
                 </td>
@@ -330,9 +327,9 @@ export function MatchCompareTable({ players }: { players: ParsedParticipant[] })
                 return (
                   <tr key={row.label} className="bg-black/20 hover:bg-white/[0.04]">
                     <td
-                      className={`px-3 py-1.5 text-lol-text ${last ? "rounded-bl-xl" : ""}`}
+                      className={`px-3 py-1.5 text-lol-text ${last ? "rounded-bl-card" : ""}`}
                       style={{
-                        borderBottom: last ? undefined : "1px solid rgba(255,255,255,0.04)",
+                        borderBottom: last ? undefined : "1px solid var(--theme-border)",
                       }}
                     >
                       {row.label}

@@ -88,11 +88,11 @@ function StorageFolders() {
           Change
         </Button>
       </ActionRow>
-      <p className="text-[12.5px] text-lol-text">
+      <p className="text-body text-lol-text">
         Backups inside the database folder are lost together with it. A folder on another drive is
         safer.
       </p>
-      {message && <p className="text-[12.5px] text-lol-text-bright">{message}</p>}
+      {message && <p className="text-body text-lol-text-bright">{message}</p>}
     </Section>
   );
 }
@@ -250,12 +250,12 @@ export function DataSections({
     <>
       <Section title="Data Management">
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-lol-border/50 bg-black/25 px-4 py-3 text-xs transition-colors hover:border-lol-crimson/40">
+          <div className="flex items-center justify-between gap-4 rounded-card border border-lol-border/50 bg-black/25 px-4 py-3 text-caption transition-colors hover:border-lol-crimson/40">
             <div>
-              <p className="text-[13.5px] text-lol-text-bright">
+              <p className="text-body text-lol-text-bright">
                 {mode === "mayhem" ? "Export Mayhem games only" : "Export all games"}
               </p>
-              <p className="text-[12.5px] text-lol-text">
+              <p className="text-body text-lol-text">
                 {mode === "mayhem"
                   ? "Save Mayhem match data to a file for backup."
                   : "Save all match data to a file for backup."}
@@ -272,7 +272,7 @@ export function DataSections({
             </Button>
           </div>
           {exportStatus && (
-            <p className={`text-xs ${exportStatus.error ? "text-red-300" : "text-green-300"}`}>
+            <p className={`text-caption ${exportStatus.error ? "text-red-300" : "text-green-300"}`}>
               {exportStatus.message}
             </p>
           )}
@@ -294,10 +294,10 @@ export function DataSections({
             />
           )}
 
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-lol-border/50 bg-black/25 px-4 py-3 text-xs transition-colors hover:border-lol-crimson/40">
+          <div className="flex items-center justify-between gap-4 rounded-card border border-lol-border/50 bg-black/25 px-4 py-3 text-caption transition-colors hover:border-lol-crimson/40">
             <div>
-              <p className="text-[13.5px] text-lol-text-bright">Import data</p>
-              <p className="text-[12.5px] text-lol-text">
+              <p className="text-body text-lol-text-bright">Import data</p>
+              <p className="text-body text-lol-text">
                 Load match data from a previously exported file.
               </p>
             </div>
@@ -312,7 +312,7 @@ export function DataSections({
             </Button>
           </div>
           {importStatus && (
-            <p className={`text-xs ${importStatus.error ? "text-red-300" : "text-green-300"}`}>
+            <p className={`text-caption ${importStatus.error ? "text-red-300" : "text-green-300"}`}>
               {importStatus.message}
             </p>
           )}
@@ -335,17 +335,17 @@ export function DataSections({
         action={
           <Link
             to="/wip/database-manager/backups"
-            className="text-[12.5px] text-accent hover:underline"
+            className="text-body text-accent hover:underline"
           >
             Back up, restore, check or compare ›
           </Link>
         }
       >
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-lol-border/50 bg-black/25 px-4 py-3 text-xs transition-colors hover:border-lol-crimson/40">
+          <div className="flex items-center justify-between gap-4 rounded-card border border-lol-border/50 bg-black/25 px-4 py-3 text-caption transition-colors hover:border-lol-crimson/40">
             <div>
-              <p className="text-[13.5px] text-lol-text-bright">Automatic backups</p>
-              <p className="text-[12.5px] text-lol-text">
+              <p className="text-body text-lol-text-bright">Automatic backups</p>
+              <p className="text-body text-lol-text">
                 Keep compressed copies of your database on this computer: one renewed every week and
                 one every month. A backup you take yourself, or one taken before an import, repair,
                 restore or account deletion, is kept as a third copy. If the database ever goes

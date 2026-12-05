@@ -56,12 +56,12 @@ function Stat({
   color?: string;
 }) {
   return (
-    <div className="rounded-xl border border-lol-border/40 bg-black/25 px-3 py-2 text-center">
-      <div className="text-[12px] font-bold uppercase tracking-widest text-lol-gold">{label}</div>
-      <div className="font-display text-[20px] font-bold leading-tight" style={{ color }}>
+    <div className="rounded-card border border-lol-border/40 bg-black/25 px-3 py-2 text-center">
+      <div className="text-caption font-bold uppercase tracking-widest text-fg-subtle">{label}</div>
+      <div className="font-display text-section font-bold leading-tight" style={{ color }}>
         {value}
       </div>
-      {note && <div className="text-[13px] text-lol-text">{note}</div>}
+      {note && <div className="text-body text-lol-text">{note}</div>}
     </div>
   );
 }
@@ -199,9 +199,9 @@ function OverTime({
               key={m.value}
               aria-pressed={metric === m.value}
               onClick={() => setMetric(m.value)}
-              className={`rounded-md px-2.5 py-1 text-[14px] font-semibold transition-colors ${
+              className={`rounded-tile px-2.5 py-1 text-title font-semibold transition-colors ${
                 metric === m.value
-                  ? "bg-lol-crimson text-white"
+                  ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
                   : "text-lol-text hover:text-lol-text-bright"
               }`}
             >
@@ -267,7 +267,7 @@ function OverTime({
         />
       )}
       <div className="mt-3 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-[14px] text-lol-text">
+        <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-1 text-title text-lol-text">
           {metric === "kills" ? (
             lines.map((line) => (
               <span key={line.label} className="inline-flex items-center gap-1.5">
@@ -350,29 +350,28 @@ function Takeaways({ items, average }: { items: Takeaway[]; average: number }) {
               <div
                 key={item.kind}
                 className={`flex min-w-0 flex-col justify-center px-3 py-2 ${ROW}`}
-                style={{ boxShadow: `inset 5px 0 0 var(${good ? "--theme-win" : "--theme-loss"})` }}
               >
-                <span className="text-[12px] uppercase tracking-wider text-lol-gold">
+                <span className="text-caption uppercase tracking-wider text-fg-subtle">
                   {item.kind}
                 </span>
-                <b className="truncate font-display text-[16px] text-lol-text-bright">
+                <b className="truncate font-display text-title text-lol-text-bright">
                   {item.title}
                 </b>
                 <div className="flex items-baseline justify-between gap-2">
                   <b
-                    className="font-display text-[24px] tabular-nums"
+                    className="font-display text-headline tabular-nums"
                     style={graded(winRateGrade(item.value))}
                   >
                     {item.value.toFixed(0)}%
                   </b>
                   <b
-                    className={`text-[14px] tabular-nums ${good ? "text-lol-win" : "text-lol-loss"}`}
+                    className={`text-title font-mono tabular-nums ${good ? "text-lol-win" : "text-lol-loss"}`}
                   >
                     {item.delta > 0 ? "+" : ""}
                     {item.delta.toFixed(0)}
                   </b>
                 </div>
-                <span className="text-[12px] text-lol-text">{formatNumber(item.games)} games</span>
+                <span className="text-caption text-lol-text">{formatNumber(item.games)} games</span>
               </div>
             );
           })}
@@ -413,10 +412,10 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
 
   const figure = (label: string, value: string, style?: CSSProperties, hint?: string) => (
     <div className="flex items-baseline gap-2" title={hint}>
-      <b className="font-display text-[24px] tabular-nums text-lol-text-bright" style={style}>
+      <b className="font-display text-headline tabular-nums text-lol-text-bright" style={style}>
         {value}
       </b>
-      <span className="text-[14px] text-lol-text">{label}</span>
+      <span className="text-title text-lol-text">{label}</span>
     </div>
   );
   const vsPeriod = winRate - average;
@@ -429,7 +428,7 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
       className="xl:col-span-12"
     >
       <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
-        <b className="font-display text-[24px]">
+        <b className="font-display text-headline">
           <span className="text-lol-win">{wins}W</span>{" "}
           <span className="text-lol-loss">{games.length - wins}L</span>
         </b>
@@ -457,7 +456,7 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
           <div className="bg-lol-win" style={{ width: `${winRate}%` }} />
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2 text-[15px] text-lol-text">
+      <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2 text-title text-lol-text">
         <span>
           <b className={vsPeriod >= 0 ? "text-lol-win" : "text-lol-loss"}>
             {vsPeriod >= 0 ? "▲" : "▼"} {Math.abs(vsPeriod).toFixed(1)} pp
@@ -530,12 +529,12 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
                 type="button"
                 aria-label={`${name}, ${result}, ${line}, ${date}`}
                 onClick={() => navigate(`/match/${game.gameId}`)}
-                className={`flex min-w-0 flex-col items-center overflow-hidden rounded-xl border-2 pb-2.5 transition-[filter] hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60 ${
+                className={`flex min-w-0 flex-col items-center overflow-hidden rounded-card border-2 pb-2.5 transition-[filter] hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
                   game.win ? "bg-lol-win/10" : "bg-lol-loss/10"
                 } ${index === 0 ? "border-[var(--theme-gold)]" : "border-transparent"}`}
               >
                 <span
-                  className={`w-full py-0.5 text-center font-display text-[12px] font-bold tracking-[0.2em] text-white ${
+                  className={`w-full py-0.5 text-center font-display text-caption font-bold tracking-[0.2em] text-white ${
                     game.win ? "bg-lol-win" : "bg-lol-loss"
                   }`}
                 >
@@ -544,15 +543,15 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
                 <span className="mt-2.5">
                   <ChampionIcon championId={game.championId} size={44} />
                 </span>
-                <span className="mt-1.5 w-full truncate px-1 text-center text-[12px] text-lol-text-bright">
+                <span className="mt-1.5 w-full truncate px-1 text-center text-caption text-lol-text-bright">
                   {name}
                 </span>
-                <b className="mt-1 text-[13px] tabular-nums text-lol-text-bright">{line}</b>
-                <b className="text-[12px] tabular-nums" style={graded(kdaGrade(kda))}>
+                <b className="mt-1 text-body font-mono tabular-nums text-lol-text-bright">{line}</b>
+                <b className="text-caption font-mono tabular-nums" style={graded(kdaGrade(kda))}>
                   {kda.toFixed(2)} KDA
                 </b>
                 <b
-                  className="mt-1 text-[15px] tabular-nums"
+                  className="mt-1 text-title font-mono tabular-nums"
                   style={game.score == null ? undefined : graded(scoreGrade(game.score))}
                 >
                   {game.score == null ? "—" : `★ ${game.score.toFixed(1)}`}

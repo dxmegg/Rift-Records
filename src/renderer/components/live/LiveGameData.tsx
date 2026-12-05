@@ -15,7 +15,7 @@ const playerKey = (p: LivePlayer) => p.riotId || `${p.summonerName}|${p.champion
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-2 font-display text-[10px] font-bold uppercase tracking-widest text-lol-text">
+    <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
       {children}
     </div>
   );
@@ -27,7 +27,7 @@ function SkillOrder({ log: rawLog }: { log: NonNullable<StoredLiveGame["skillLog
   return (
     <div>
       <Label>Skill order</Label>
-      <p className="mb-2 text-[12px] text-lol-text">
+      <p className="mb-2 text-caption text-lol-text">
         One box per skill point, in the order you took them, with the game time you took it.
       </p>
       <div className="flex flex-wrap gap-1.5">
@@ -35,10 +35,12 @@ function SkillOrder({ log: rawLog }: { log: NonNullable<StoredLiveGame["skillLog
           <span
             key={i}
             title={`${s.key} rank ${s.level} at ${fmtClock(s.t)}`}
-            className="flex flex-col items-center rounded-md border border-lol-border/50 bg-black/30 px-2 py-1"
+            className="flex flex-col items-center rounded-tile border border-lol-border/50 bg-black/30 px-2 py-1"
           >
-            <b className="font-display text-[13px] text-lol-text-bright">{s.key}</b>
-            <span className="text-[10px] tabular-nums text-lol-text">{fmtClock(s.t)}</span>
+            <b className="font-display text-body text-lol-text-bright">{s.key}</b>
+            <span className="text-caption font-mono tabular-nums text-lol-text">
+              {fmtClock(s.t)}
+            </span>
           </span>
         ))}
       </div>
@@ -68,7 +70,7 @@ function BuildOrder({ data, players }: { data: StoredLiveGame; players: LivePlay
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <Label>Build order</Label>
         <Select value={who} onValueChange={setWho}>
-          <SelectTrigger title="Whose build to show" className="h-8 px-3 text-[12.5px]">
+          <SelectTrigger title="Whose build to show" className="h-8 px-3 text-body">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -81,7 +83,7 @@ function BuildOrder({ data, players }: { data: StoredLiveGame; players: LivePlay
         </Select>
       </div>
       {groups.length === 0 ? (
-        <p className="text-[12.5px] text-lol-text">No item changes recorded for this player.</p>
+        <p className="text-body text-lol-text">No item changes recorded for this player.</p>
       ) : (
         <div className="flex flex-wrap gap-2">
           {groups.map((g, i) => (
@@ -90,13 +92,15 @@ function BuildOrder({ data, players }: { data: StoredLiveGame; players: LivePlay
                 {g.ids.map((id, j) => (
                   <span
                     key={j}
-                    className="inline-flex rounded-md border border-lol-border/50 bg-black/30 p-px"
+                    className="inline-flex rounded-tile border border-lol-border/50 bg-black/30 p-px"
                   >
                     <ItemIcon itemId={id} size={30} />
                   </span>
                 ))}
               </div>
-              <span className="text-[10.5px] tabular-nums text-lol-text">{fmtClock(g.t)}</span>
+              <span className="text-caption font-mono tabular-nums text-lol-text">
+                {fmtClock(g.t)}
+              </span>
             </div>
           ))}
         </div>
@@ -109,10 +113,10 @@ function DraftInfo({ cs }: { cs: NonNullable<StoredLiveGame["champSelect"]> }) {
   const row = (label: string, ids: number[]) =>
     ids.length > 0 && (
       <div className="flex items-center gap-2">
-        <span className="w-[72px] text-[12px] text-lol-text">{label}</span>
+        <span className="w-[72px] text-caption text-lol-text">{label}</span>
         <div className="flex flex-wrap gap-1">
           {ids.map((id, i) => (
-            <ChampionIcon key={`${id}-${i}`} championId={id} size={28} className="rounded-md" />
+            <ChampionIcon key={`${id}-${i}`} championId={id} size={28} className="rounded-tile" />
           ))}
         </div>
       </div>
@@ -132,7 +136,7 @@ function DraftInfo({ cs }: { cs: NonNullable<StoredLiveGame["champSelect"]> }) {
         {row("Your bans", cs.bans.mine)}
         {row("Their bans", cs.bans.theirs)}
         {cs.rerollsRemaining != null && (
-          <span className="text-[12px] text-lol-text">Rerolls left: {cs.rerollsRemaining}</span>
+          <span className="text-caption text-lol-text">Rerolls left: {cs.rerollsRemaining}</span>
         )}
       </div>
     </div>
@@ -176,7 +180,7 @@ export function LiveGameData({ gameId }: { gameId: number }) {
       <Panel variant="tile" accent={SIDE.ally.var}>
         <Title
           aside={
-            <span className="text-[13px] text-lol-text">
+            <span className="text-body text-lol-text">
               {late
                 ? `Recorded from ${fmtClock(data.firstSampleSec ?? 0)}, earlier items are missing`
                 : "Recorded live"}

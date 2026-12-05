@@ -31,10 +31,10 @@ export function Rail() {
   const [showAll] = useShowAllMode();
 
   return (
-    <aside className="relative z-20 flex w-[76px] shrink-0 flex-col items-center gap-3 border-r border-lol-border/50 bg-black/35 py-4 backdrop-blur">
+    <aside className="relative z-20 flex w-[76px] shrink-0 flex-col items-center gap-3 border-r border-lol-border/50 bg-black/35 py-4">
       <img src={icon} alt="" className="h-14 w-14 shrink-0" />
 
-      <div className="mt-2 text-[9px] font-bold uppercase tracking-[0.24em] text-lol-text/50">
+      <div className="mt-2 text-label font-bold uppercase tracking-[0.24em] text-fg-subtle">
         Mode
       </div>
 
@@ -48,22 +48,24 @@ export function Rail() {
               title={title}
               aria-pressed={active}
               onClick={() => setMode(id)}
-              className={`group relative flex w-[58px] flex-col items-center justify-center gap-1.5 rounded-2xl border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60 ${
+              className={`group relative flex w-[58px] flex-col items-center justify-center gap-1.5 rounded-card border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
                 primary ? "h-[74px]" : "h-[58px]"
               } ${
                 active
-                  ? "border-white/15 bg-gradient-to-br from-lol-crimson to-lol-crimson-bright text-white shadow-[0_0_28px_var(--theme-crimson-glow)]"
+                  ? "border-white/15 bg-gradient-to-br from-lol-crimson to-lol-crimson-bright text-on-accent"
                   : "border-lol-border/60 bg-lol-card/50 text-lol-text hover:border-lol-crimson/50 hover:text-lol-text-bright"
               }`}
             >
               <Icon className={primary ? "h-[22px] w-[22px]" : "h-[17px] w-[17px]"} />
-              <span className="text-[9px] font-extrabold leading-none tracking-tight">{label}</span>
+              <span className="text-caption font-extrabold leading-none tracking-tight">
+                {label}
+              </span>
               {primary && (
                 <span
-                  className={`absolute -right-1 -top-1 rounded-full border px-1.5 py-px text-[7px] font-extrabold tracking-wider ${
+                  className={`absolute -right-1 -top-1 rounded-item border px-1.5 py-px text-caption font-extrabold tracking-wider ${
                     active
-                      ? "border-white/30 bg-white text-lol-crimson"
-                      : "border-lol-crimson/50 bg-lol-card text-lol-crimson"
+                      ? "border-transparent bg-lol-text-bright text-on-button"
+                      : "border-lol-crimson/50 bg-lol-card text-lol-crimson-bright"
                   }`}
                 >
                   MAIN

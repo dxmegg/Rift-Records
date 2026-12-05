@@ -50,9 +50,9 @@ export function LiveRecords() {
         Stat records
       </Title>
       {rows === null ? (
-        <p className="text-[12.5px] text-lol-text">Loading...</p>
+        <p className="text-body text-lol-text">Loading...</p>
       ) : shown.length === 0 ? (
-        <p className="text-[12.5px] text-lol-text">
+        <p className="text-body text-lol-text">
           {championId != null
             ? "No recorded games on this champion yet."
             : "No records yet. Stats are saved while you play with the app open, and the best value of each one shows up here."}
@@ -67,24 +67,28 @@ export function LiveRecords() {
                 key={r.key}
                 className="flex items-center justify-between gap-3 border-b border-lol-border/25 py-1.5"
               >
-                <span className="flex items-center gap-2 text-[12.5px] text-lol-text">
+                <span className="flex items-center gap-2 text-body text-lol-text">
                   <StatIcon iconKey={r.key} label={r.label} />
                   {r.label}
                 </span>
                 <span className="flex items-center gap-3">
                   {championId == null && rec.championId != null && (
                     <span
-                      className="flex items-center gap-1.5 text-[11.5px] text-lol-text"
+                      className="flex items-center gap-1.5 text-caption text-lol-text"
                       title={name}
                     >
-                      <ChampionIcon championId={rec.championId} size={20} className="rounded" />
+                      <ChampionIcon
+                        championId={rec.championId}
+                        size={20}
+                        className="rounded-tile"
+                      />
                       {name}
                     </span>
                   )}
                   <Link
                     to={`/match/${rec.gameId}`}
                     title={`Game ${rec.gameId}, ${new Date(rec.recordedAt).toLocaleDateString()}`}
-                    className="font-display text-[14px] font-bold tabular-nums text-lol-gold hover:underline"
+                    className="font-display text-title font-bold tabular-nums text-lol-gold hover:underline"
                   >
                     {formatPeak(rec.peak, r.fmt)}
                   </Link>

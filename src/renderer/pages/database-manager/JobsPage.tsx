@@ -29,13 +29,13 @@ export default function JobsPage() {
             <JobPanel key={job.id} job={job} now={now} />
           ))}
           <Panel className="space-y-3">
-            <h2 className="font-display text-[16px] font-bold text-lol-text-bright">Finished</h2>
+            <h2 className="font-display text-title font-bold text-lol-text-bright">Finished</h2>
             {ended.length === 0 ? (
               <EmptyState text="No job has finished yet in this session." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] text-left text-[12.5px]">
-                  <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+                <table className="w-full min-w-[640px] text-left text-body">
+                  <thead className="text-label uppercase tracking-wider text-lol-text">
                     <tr>
                       {["Started", "Job", "Result", "Done", "Took", "Error"].map((head) => (
                         <th key={head} className="px-2 py-1.5 font-semibold">
@@ -44,7 +44,7 @@ export default function JobsPage() {
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="tabular-nums text-lol-text-bright">
+                  <tbody className="font-mono tabular-nums text-lol-text-bright">
                     {ended.map((job) => (
                       <tr key={job.id} className="border-t border-white/[0.05]">
                         <td className="whitespace-nowrap px-2 py-1">{clock(job.startedAt)}</td>
@@ -70,7 +70,7 @@ export default function JobsPage() {
                 </table>
               </div>
             )}
-            <p className="text-[11.5px] text-lol-text">
+            <p className="text-caption text-lol-text">
               The last 50 jobs, kept only while the app runs.
             </p>
           </Panel>

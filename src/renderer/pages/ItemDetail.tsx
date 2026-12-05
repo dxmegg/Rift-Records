@@ -68,7 +68,7 @@ export default function ItemDetail() {
 
   if (loading || !data) {
     return (
-      <div className="flex min-h-full w-full items-center justify-center rounded-[14px] border border-lol-border p-12 text-sm text-lol-text">
+      <div className="flex min-h-full w-full items-center justify-center rounded-card border border-lol-border p-12 text-body text-lol-text">
         Loading item details…
       </div>
     );
@@ -85,7 +85,7 @@ export default function ItemDetail() {
     <div className="flex min-h-full w-full flex-col gap-5">
       <Link
         to={back}
-        className="w-fit rounded-lg border border-lol-border bg-[var(--theme-card)] px-3 py-1.5 text-sm font-medium text-lol-text-bright transition-colors hover:border-lol-crimson/70"
+        className="w-fit rounded-tile border border-lol-border bg-[var(--theme-card)] px-3 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson/70"
       >
         ← All items
       </Link>
@@ -94,17 +94,17 @@ export default function ItemDetail() {
         <div className="flex items-center gap-5">
           <button
             type="button"
-            className="shrink-0 cursor-zoom-in overflow-hidden rounded-2xl border border-lol-crimson/50 bg-black/40 p-1.5 shadow-[0_0_28px_var(--theme-crimson-glow)]"
+            className="shrink-0 cursor-zoom-in overflow-hidden rounded-card border border-lol-crimson/50 bg-black/40 p-1.5"
             onClick={() => setZoomOpen(true)}
             aria-label={`Enlarge ${getItemName(items, id)} icon`}
           >
             <ItemIcon itemId={id} size={84} patch={patch} />
           </button>
           <div className="min-w-0">
-            <h1 className="font-display text-[34px] font-bold leading-tight text-lol-text-bright">
+            <h1 className="font-display text-display font-bold leading-tight text-lol-text-bright">
               {getItemName(items, id)}
             </h1>
-            <p className="mt-2 text-[13px] text-lol-text">
+            <p className="mt-2 text-body text-lol-text">
               Built in {data.picks.toLocaleString()} games ·{" "}
               <span className="text-lol-win">{data.wins}W</span>{" "}
               <span className="text-lol-loss">{data.picks - data.wins}L</span>
@@ -148,20 +148,20 @@ export default function ItemDetail() {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
         <Panel variant="tile">
           <Title>Description</Title>
-          <div className="text-sm leading-relaxed text-lol-text">
+          <div className="text-body leading-relaxed text-lol-text">
             <RiotText markup={item?.description ?? "No item description available."} />
           </div>
           {item?.from && item.from.length > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[10px] font-bold uppercase tracking-widest text-lol-text">
+              <span className="mr-1 text-label font-bold uppercase tracking-widest text-lol-text">
                 Components
               </span>
               {item.from.map((component, index) => (
                 <span
                   key={component}
-                  className="flex items-center gap-1 rounded-lg border border-lol-border/60 bg-black/25 p-1"
+                  className="flex items-center gap-1 rounded-tile border border-lol-border/60 bg-black/25 p-1"
                 >
-                  {index > 0 && <span className="text-xs font-bold text-lol-gold">+</span>}
+                  {index > 0 && <span className="text-caption font-bold text-lol-gold">+</span>}
                   <ItemIcon itemId={component} size={40} />
                 </span>
               ))}
@@ -179,13 +179,13 @@ export default function ItemDetail() {
                 <Link
                   key={pairing.item_id}
                   to={`/items/${pairing.item_id}`}
-                  className="min-w-0 rounded-xl border border-lol-border/50 bg-black/25 transition-colors hover:border-lol-border-hover hover:bg-white/[0.04] p-3"
+                  className="min-w-0 rounded-card border border-lol-border/50 bg-black/25 transition-colors hover:border-lol-border-hover hover:bg-white/[0.04] p-3"
                 >
                   <ItemIcon itemId={pairing.item_id} size={36} />
-                  <div className="mt-2 truncate text-xs font-semibold text-lol-text-bright">
+                  <div className="mt-2 truncate text-caption font-semibold text-lol-text-bright">
                     {getItemName(items, pairing.item_id)}
                   </div>
-                  <div className="mt-1 text-[10px] text-lol-text">
+                  <div className="mt-1 text-caption text-lol-text">
                     {pairing.games} games,{" "}
                     {pairing.games ? ((pairing.wins / pairing.games) * 100).toFixed(1) : "—"}% win
                   </div>
@@ -207,12 +207,12 @@ export default function ItemDetail() {
           onClick={() => setZoomOpen(false)}
         >
           <div
-            className="relative rounded-xl border border-lol-border bg-lol-card p-5 shadow-2xl"
+            className="relative rounded-card border border-lol-border bg-lol-card p-5"
             onClick={(event) => event.stopPropagation()}
           >
             <button
               type="button"
-              className="absolute right-2 top-2 rounded px-2 py-1 text-xs text-lol-text hover:bg-white/10 hover:text-lol-text-bright"
+              className="absolute right-2 top-2 rounded-tile px-2 py-1 text-caption text-lol-text hover:bg-white/10 hover:text-lol-text-bright"
               onClick={() => setZoomOpen(false)}
               aria-label="Close enlarged icon"
             >

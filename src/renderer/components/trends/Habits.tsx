@@ -32,7 +32,7 @@ function Spells({ data, average }: { data: TrendsData; average: number }) {
         <Empty text="No summoner spells saved for this range" />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="grid grid-cols-[minmax(0,1fr)_150px_90px_70px_70px] gap-3 px-3 pb-1 text-[12px] font-bold uppercase tracking-widest text-lol-text">
+          <div className="grid grid-cols-[minmax(0,1fr)_150px_90px_70px_70px] gap-3 px-3 pb-1 text-caption font-bold uppercase tracking-widest text-lol-text">
             <span>Pair</span>
             <span>Share</span>
             <span className="text-right">Games</span>
@@ -82,16 +82,16 @@ function Spells({ data, average }: { data: TrendsData; average: number }) {
                     <div className="flex min-w-0 items-center gap-2">
                       <SummonerSpellIcon spellId={row.spellA} size={30} />
                       <SummonerSpellIcon spellId={row.spellB} size={30} />
-                      <span className="truncate text-[15px] font-semibold text-lol-text-bright">
+                      <span className="truncate text-title font-semibold text-lol-text-bright">
                         {title}
                       </span>
                     </div>
                     <div className="leading-tight">
-                      <b className="font-display text-[16px] tabular-nums text-lol-text-bright">
+                      <b className="font-display text-title tabular-nums text-lol-text-bright">
                         {row.share.toFixed(0)}%
                       </b>
                       {before != null && row.change != null && (
-                        <div className="text-[13px] text-lol-text">
+                        <div className="text-body text-lol-text">
                           {Math.abs(row.change) >= NEUTRAL_PP ? (
                             <b className={row.change > 0 ? "text-lol-win" : "text-lol-loss"}>
                               {row.change > 0 ? "▲" : "▼"} {Math.abs(row.change).toFixed(0)} pp
@@ -103,17 +103,17 @@ function Spells({ data, average }: { data: TrendsData; average: number }) {
                         </div>
                       )}
                     </div>
-                    <span className="text-right text-[14px] tabular-nums text-lol-text-bright">
+                    <span className="text-right text-title font-mono tabular-nums text-lol-text-bright">
                       {formatNumber(row.games)}
                     </span>
                     <b
-                      className="text-right font-display text-[17px] tabular-nums"
+                      className="text-right font-display text-section tabular-nums"
                       style={{ color: thin ? "var(--theme-text)" : winRateScale(value) }}
                     >
                       {value.toFixed(0)}%
                     </b>
                     <span
-                      className="text-right text-[14px] font-semibold tabular-nums"
+                      className="text-right text-title font-semibold font-mono tabular-nums"
                       style={{
                         color: thin
                           ? "var(--theme-text)"
@@ -264,7 +264,7 @@ export function Habits({ data, average }: { data: TrendsData; average: number })
             <RateRing label="Red side" games={team2.games} wins={team2.wins} average={average} />
           </div>
           <span
-            className={`rounded-lg border px-3 py-1.5 font-display text-[15px] font-bold ${
+            className={`rounded-tile border px-3 py-1.5 font-display text-title font-bold ${
               verdict && verdict !== "No clear difference"
                 ? "border-lol-win/50 bg-lol-win/10 text-lol-win"
                 : "border-lol-border/60 bg-white/[0.04] text-lol-text-bright"

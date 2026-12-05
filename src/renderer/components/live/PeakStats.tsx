@@ -46,7 +46,7 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
   const finalBy = new Map(peaks.map((r) => [r.stat, r.final]));
   if (peakBy.size === 0) {
     return (
-      <p className="text-[12.5px] text-lol-text">
+      <p className="text-body text-lol-text">
         Not recorded for this game. Stats are saved while a game is played with the app open.
       </p>
     );
@@ -59,7 +59,7 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
         if (rows.length === 0) return null;
         return (
           <section key={group.id}>
-            <h3 className="mb-2.5 flex items-center gap-3 font-display text-[11px] font-bold uppercase tracking-widest text-lol-text-bright">
+            <h3 className="mb-2.5 flex items-center gap-3 font-display text-label font-bold uppercase tracking-widest text-lol-text-bright">
               {group.label}
               <span className="h-px flex-1 bg-lol-border/60" aria-hidden="true" />
             </h3>
@@ -69,14 +69,14 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
                 return (
                   <div
                     key={r.key}
-                    className="relative flex items-center gap-3 rounded-xl border border-lol-border/60 bg-black/25 px-3.5 py-3 transition-colors hover:border-lol-border-hover"
+                    className="relative flex items-center gap-3 rounded-card border border-lol-border/60 bg-black/25 px-3.5 py-3 transition-colors hover:border-lol-border-hover"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-lol-border/50 bg-white/[0.04]">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-tile border border-lol-border/50 bg-white/[0.04]">
                       <StatIcon iconKey={r.key} label={r.label} size={28} />
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate text-[12px] text-lol-text">{r.label}</div>
-                      <div className="font-display text-[22px] font-bold leading-tight tabular-nums text-lol-text-bright">
+                      <div className="truncate text-caption text-lol-text">{r.label}</div>
+                      <div className="font-display text-section font-bold leading-tight tabular-nums text-lol-text-bright">
                         {r.penetration
                           ? formatPeak(penetrationPercent(finalBy.get(r.key) ?? 1), r.fmt)
                           : formatPeak(peakBy.get(r.key) ?? 0, r.fmt)}
@@ -86,12 +86,12 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
                       !r.penetration &&
                       // The record row is this very game, so it either is the record or ties it
                       (rec.gameId === gameId ? (
-                        <span className="absolute right-2.5 top-2 rounded bg-lol-gold px-1.5 text-[9.5px] font-bold uppercase tracking-wider text-[#241705]">
+                        <span className="absolute right-2.5 top-2 rounded-tile bg-lol-gold px-1.5 text-label font-bold uppercase tracking-wider text-[#241705]">
                           Record
                         </span>
                       ) : (
                         <span
-                          className="absolute right-2.5 top-2 text-[10.5px] text-lol-text/60"
+                          className="absolute right-2.5 top-2 text-caption text-fg-subtle"
                           title={`Your best on this champion, game ${rec.gameId}`}
                         >
                           best {formatPeak(rec.peak, r.fmt)}

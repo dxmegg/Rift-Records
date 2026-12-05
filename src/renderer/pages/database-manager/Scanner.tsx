@@ -129,7 +129,7 @@ function CheckRow({
   return (
     <Fragment>
       <tr
-        className={`border-t border-white/[0.05] ${empty ? "text-lol-text/50" : "cursor-pointer text-lol-text-bright hover:bg-white/[0.03]"}`}
+        className={`border-t border-white/[0.05] ${empty ? "text-fg-subtle" : "cursor-pointer text-lol-text-bright hover:bg-white/[0.03]"}`}
         onClick={empty ? undefined : () => setOpen((value) => !value)}
       >
         <td className="w-6 px-2 py-2" onClick={(event) => event.stopPropagation()}>
@@ -146,7 +146,7 @@ function CheckRow({
           {check.label}
         </td>
         <td
-          className={`whitespace-nowrap px-2 py-2 text-[11.5px] font-semibold ${empty ? "" : SEVERITY[check.severity].className}`}
+          className={`whitespace-nowrap px-2 py-2 text-caption font-semibold ${empty ? "" : SEVERITY[check.severity].className}`}
         >
           {SEVERITY[check.severity].label}
         </td>
@@ -154,12 +154,12 @@ function CheckRow({
           {check.text}
         </td>
         <td
-          className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${empty ? "" : "font-bold text-lol-loss"}`}
+          className={`whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums ${empty ? "" : "font-bold text-lol-loss"}`}
           title={`${check.missing} of ${check.expected} ${unit} the check applies to`}
         >
           {formatNumber(check.missing)} / {formatNumber(check.expected)}
         </td>
-        <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+        <td className="whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums">
           {percent(check.missing, check.expected)}
         </td>
         <td className="whitespace-nowrap px-2 py-2 text-right">
@@ -179,13 +179,13 @@ function CheckRow({
       {open && (
         <tr>
           <td colSpan={7} className="px-2 pb-3">
-            <div className="space-y-2 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-              <p className="text-[12px] text-lol-text">
+            <div className="space-y-2 rounded-tile border border-white/[0.06] bg-white/[0.02] p-3">
+              <p className="text-caption text-lol-text">
                 <span className="font-semibold text-lol-text-bright">How to fix: </span>
                 {check.fix ? `${check.fix}.` : "Nothing can bring it back."}
               </p>
               {downloadable && (
-                <div className="flex flex-wrap items-center gap-2 text-[12px] text-lol-text">
+                <div className="flex flex-wrap items-center gap-2 text-caption text-lol-text">
                   <Button
                     variant="subtle"
                     title="Opens the downloader with these games (SGP single, refresh); you start it there"
@@ -198,7 +198,7 @@ function CheckRow({
               )}
               {check.games.length > 0 && (
                 <>
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-lol-text">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-lol-text">
                     <span>
                       {check.games.length < check.missing
                         ? `Newest ${check.games.length} of ${check.missing} games`
@@ -212,7 +212,7 @@ function CheckRow({
                     </span>
                   </div>
                   <div className="max-h-[320px] overflow-auto">
-                    <table className="w-full text-left text-[12.5px]">
+                    <table className="w-full text-left text-body">
                       <tbody>
                         {check.games.map((game) => (
                           <tr key={game.gameId} className="border-t border-white/[0.04]">
@@ -221,7 +221,7 @@ function CheckRow({
                                 <ChampionIcon championId={game.championId} size={22} />
                               )}
                             </td>
-                            <td className="whitespace-nowrap py-1 pr-3 tabular-nums text-lol-text-bright">
+                            <td className="whitespace-nowrap py-1 pr-3 font-mono tabular-nums text-lol-text-bright">
                               {game.gameId}
                             </td>
                             <td className="max-w-[180px] truncate py-1 pr-3 text-lol-text">
@@ -234,7 +234,7 @@ function CheckRow({
                               {game.account ?? "–"}
                             </td>
                             <td
-                              className="whitespace-nowrap py-1 pr-3 tabular-nums text-lol-text"
+                              className="whitespace-nowrap py-1 pr-3 font-mono tabular-nums text-lol-text"
                               title={new Date(game.createdAt).toLocaleString()}
                             >
                               {new Date(game.createdAt).toLocaleDateString()}
@@ -523,14 +523,14 @@ export default function Scanner() {
               disabled={scanning}
               onConfirm={setPicked}
             />
-            <span className="text-[12px] text-lol-text">
+            <span className="text-caption text-lol-text">
               {picked?.length
                 ? `${picked.length} ${picked.length === 1 ? "account" : "accounts"} picked`
                 : "No accounts picked yet"}
             </span>
           </div>
         )}
-        <p className="text-[11.5px] text-lol-text">
+        <p className="text-caption text-lol-text">
           Counts stored games that lack data the app shows or hold data that disagrees with itself.
           Each check only counts the games that should have it (no timeline is expected from custom
           Mayhem, no bans from ARAM). The mode in the top bar and the hidden queues apply as in
@@ -566,10 +566,10 @@ export default function Scanner() {
       ) : (
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-display text-[16px] font-bold text-lol-text-bright">
+            <h2 className="font-display text-title font-bold text-lol-text-bright">
               Last scan: {last?.scope}
             </h2>
-            <span className="text-[12px] text-lol-text">{formatTimeAgo(scan.at)}</span>
+            <span className="text-caption text-lol-text">{formatTimeAgo(scan.at)}</span>
           </div>
           {scan.games === 0 ? (
             <EmptyState variant="roomy" text="No stored games in this scope." />
@@ -614,14 +614,14 @@ export default function Scanner() {
                 return (
                   <Panel key={group.id} className="space-y-2">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h3 className="font-display text-[15px] font-bold text-lol-text-bright">
+                      <h3 className="font-display text-title font-bold text-lol-text-bright">
                         {group.title}
                       </h3>
-                      <span className="text-[12px] text-lol-text">{group.hint}</span>
+                      <span className="text-caption text-lol-text">{group.hint}</span>
                     </div>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[720px] text-left text-[12.5px]">
-                        <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+                      <table className="w-full min-w-[720px] text-left text-body">
+                        <thead className="text-label uppercase tracking-wider text-lol-text">
                           <tr>
                             <th className="w-6 px-2 py-1.5" />
                             <th className="px-2 py-1.5 font-semibold">Check</th>

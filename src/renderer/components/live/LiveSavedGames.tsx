@@ -34,11 +34,11 @@ export function LiveSavedGames() {
 
   return (
     <Panel variant="tile" accent="var(--color-lol-text)">
-      <Title aside={<span className="text-[13px] text-lol-text">{matches.length} shown</span>}>
+      <Title aside={<span className="text-body text-lol-text">{matches.length} shown</span>}>
         Saved games
       </Title>
       {matches.length === 0 ? (
-        <p className="text-[12.5px] text-lol-text">No finished games saved yet.</p>
+        <p className="text-body text-lol-text">No finished games saved yet.</p>
       ) : (
         <div className="flex flex-col">
           {matches.map((m) => {
@@ -50,24 +50,24 @@ export function LiveSavedGames() {
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-lol-border/25 py-2 transition-colors hover:bg-white/5"
               >
                 <span
-                  className={`w-[64px] font-display text-[13px] font-bold ${m.is_remake ? "text-lol-text" : win ? "text-lol-win" : "text-lol-loss"}`}
+                  className={`w-[64px] font-display text-body font-bold ${m.is_remake ? "text-lol-text" : win ? "text-lol-win" : "text-lol-loss"}`}
                 >
                   {m.is_remake ? "Remake" : win ? "Victory" : "Defeat"}
                 </span>
-                <ChampionIcon championId={m.champion_id} size={34} className="rounded-lg" />
-                <span className="w-[110px] font-display text-[14px] font-bold tabular-nums text-lol-text-bright">
+                <ChampionIcon championId={m.champion_id} size={34} className="rounded-tile" />
+                <span className="w-[110px] font-display text-title font-bold tabular-nums text-lol-text-bright">
                   {m.kills} / <span className="text-lol-loss">{m.deaths}</span> / {m.assists}
                 </span>
-                <span className="w-[70px] text-[12px] tabular-nums text-lol-win">
+                <span className="w-[70px] text-caption font-mono tabular-nums text-lol-win">
                   {kdaRatio(m.kills, m.deaths, m.assists).toFixed(2)} KDA
                 </span>
-                <span className="w-[56px] text-[12px] tabular-nums text-lol-text">
+                <span className="w-[56px] text-caption font-mono tabular-nums text-lol-text">
                   {fmtClock(m.game_duration)}
                 </span>
-                <span className="w-[80px] text-[12px] tabular-nums text-lol-crimson">
+                <span className="w-[80px] text-caption font-mono tabular-nums text-lol-crimson">
                   {formatNumber(m.total_damage_dealt)} dmg
                 </span>
-                <span className="ml-auto text-[12px] text-lol-text">
+                <span className="ml-auto text-caption text-lol-text">
                   {QUEUE_LABELS[m.queue_id] ?? `Queue ${m.queue_id}`} ·{" "}
                   {formatTimeAgo(gameEndedAt(m))}
                 </span>
@@ -80,7 +80,7 @@ export function LiveSavedGames() {
         <button
           type="button"
           onClick={() => setLimit((n) => n + PAGE)}
-          className="mt-3 rounded-lg border border-lol-border/60 bg-lol-card/50 px-3 py-1.5 font-display text-[12px] font-semibold text-lol-text transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright"
+          className="mt-3 rounded-tile border border-lol-border/60 bg-lol-card/50 px-3 py-1.5 font-display text-caption font-semibold text-lol-text transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright"
         >
           Show more
         </button>

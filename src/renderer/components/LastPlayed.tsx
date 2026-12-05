@@ -22,7 +22,7 @@ export function LastPlayed({
   champData: ChampionData;
 }) {
   if (loading) {
-    return <p className="text-sm text-lol-text">Loading…</p>;
+    return <p className="text-body text-lol-text">Loading…</p>;
   }
 
   const byChampion = new Map<number, MatchListItem[]>();
@@ -46,7 +46,7 @@ export function LastPlayed({
     .slice(0, 10);
 
   if (rows.length === 0) {
-    return <p className="text-sm text-lol-text">No games recorded</p>;
+    return <p className="text-body text-lol-text">No games recorded</p>;
   }
 
   return (
@@ -55,7 +55,7 @@ export function LastPlayed({
         {matches.slice(0, 5).map((match) => (
           <span
             key={match.game_id}
-            className={`grid h-6 w-6 place-items-center rounded-md font-display text-[12px] font-bold ${
+            className={`grid h-6 w-6 place-items-center rounded-tile font-display text-caption font-bold ${
               match.win ? "bg-lol-win text-[#0b1a14]" : "bg-lol-loss text-[#2a0710]"
             }`}
           >
@@ -69,12 +69,12 @@ export function LastPlayed({
           return (
             <div
               key={row.championId}
-              className="grid grid-cols-[30px_62px_1fr_auto] items-center gap-2.5 border-t border-lol-border/40 py-1.5 text-[13.5px]"
+              className="grid grid-cols-[30px_62px_1fr_auto] items-center gap-2.5 border-t border-lol-border/40 py-1.5 text-body"
             >
               <span title={getChampionName(champData, row.championId)}>
-                <ChampionIcon championId={row.championId} size={28} className="rounded-lg" />
+                <ChampionIcon championId={row.championId} size={28} className="rounded-tile" />
               </span>
-              <span className="whitespace-nowrap font-display text-[13.5px] font-semibold">
+              <span className="whitespace-nowrap font-display text-body font-semibold">
                 <span className="text-lol-win">{formatNumber(row.wins)}W</span> –{" "}
                 <span className="text-lol-loss">{formatNumber(row.losses)}L</span>
               </span>
@@ -83,7 +83,7 @@ export function LastPlayed({
                 {(row.deaths / (row.wins + row.losses)).toFixed(1)} /{" "}
                 {(row.assists / (row.wins + row.losses)).toFixed(1)}
               </span>
-              <b className="whitespace-nowrap font-display text-[13.5px] font-semibold text-lol-text-bright">
+              <b className="whitespace-nowrap font-display text-body font-semibold text-lol-text-bright">
                 {ratio} KDA
               </b>
             </div>

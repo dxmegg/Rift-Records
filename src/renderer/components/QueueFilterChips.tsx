@@ -35,7 +35,7 @@ export function QueueFilterChips({
             key={filter.label}
             type="button"
             onClick={() => onChange(filter.value)}
-            className={`rounded-md border px-3 py-1 text-xs font-bold uppercase tracking-wider transition-colors ${
+            className={`rounded-tile border px-3 py-1 text-caption font-bold uppercase tracking-wider transition-colors ${
               isActive
                 ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
                 : "border-lol-border/50 bg-lol-card/40 text-lol-text hover:border-lol-crimson/60 hover:bg-lol-crimson/10 hover:text-lol-text-bright"

@@ -53,22 +53,22 @@ export default function StatCard({
         <div className="relative flex items-center gap-1.5 mb-1">
           {icon && a && (
             <span
-              className={`flex h-5 w-5 2xl:h-6 2xl:w-6 items-center justify-center rounded-md ${a.chip}`}
+              className={`flex h-5 w-5 2xl:h-6 2xl:w-6 items-center justify-center rounded-tile ${a.chip}`}
             >
               {icon}
             </span>
           )}
-          <span className="text-[10px] xl:text-[11px] 2xl:text-xs font-bold tracking-wider text-lol-text uppercase">
+          <span className="text-label xl:text-label 2xl:text-caption font-bold tracking-wider text-lol-text uppercase">
             {label}
           </span>
         </div>
         {value !== undefined && (
-          <div className="relative flex items-center min-w-0 mt-1 text-2xl xl:text-[26px] 2xl:text-3xl font-bold text-lol-text-bright leading-none">
+          <div className="relative flex items-center min-w-0 mt-1 text-headline xl:text-headline 2xl:text-headline font-bold text-lol-text-bright leading-none">
             {value}
           </div>
         )}
         {subtext && (
-          <div className="relative text-xs xl:text-[13px] 2xl:text-sm text-lol-text mt-0.5">
+          <div className="relative text-caption xl:text-body 2xl:text-body text-lol-text mt-0.5">
             {subtext}
           </div>
         )}

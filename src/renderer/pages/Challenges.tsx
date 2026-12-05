@@ -61,10 +61,10 @@ export default function Challenges() {
     <div className="flex min-h-full w-full flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
+          <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
             Challenges
           </h1>
-          <p className="mt-2 text-[13px] text-lol-text">
+          <p className="mt-2 text-body text-lol-text">
             {data?.totalLevel
               ? `${title(data.totalLevel)} crystal · ${formatNumber(data.totalPoints)} points · `
               : ""}
@@ -79,9 +79,9 @@ export default function Challenges() {
       </div>
 
       {loading && !data ? (
-        <div className="py-10 text-center text-sm text-lol-text">Loading…</div>
+        <div className="py-10 text-center text-body text-lol-text">Loading…</div>
       ) : challenges.length === 0 ? (
-        <div className="app-tile py-10 text-center text-sm text-lol-text">
+        <div className="app-tile py-10 text-center text-body text-lol-text">
           {data?.error ?? "Start the League of Legends client and sign in to load your challenges."}
         </div>
       ) : (
@@ -109,7 +109,7 @@ export default function Challenges() {
                 {value}
               </FilterChip>
             ))}
-            <span className="ml-auto text-xs text-lol-text">
+            <span className="ml-auto text-caption text-lol-text">
               {formatNumber(shown.length)} challenges
             </span>
             <SearchInput
@@ -137,10 +137,10 @@ export default function Challenges() {
                   }}
                 >
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate font-display text-[15px] font-bold text-lol-text-bright">
+                    <span className="truncate font-display text-title font-bold text-lol-text-bright">
                       {c.name}
                     </span>
-                    <span className="shrink-0 text-[11px] font-bold uppercase" style={{ color }}>
+                    <span className="shrink-0 text-label font-bold uppercase" style={{ color }}>
                       {single && shownTier >= 0
                         ? `${TIERS[shownTier].name} only`
                         : tier < 0
@@ -148,7 +148,7 @@ export default function Challenges() {
                           : TIERS[tier].name}
                     </span>
                   </div>
-                  <div className="flex-1 text-[12px] text-lol-text">{c.description}</div>
+                  <div className="flex-1 text-caption text-lol-text">{c.description}</div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                     <div
                       className="h-full rounded-full"
@@ -158,7 +158,7 @@ export default function Challenges() {
                       }}
                     />
                   </div>
-                  <div className="flex justify-between text-[11px] tabular-nums text-lol-text">
+                  <div className="flex justify-between text-caption font-mono tabular-nums text-lol-text">
                     <span>
                       {complete
                         ? single
@@ -178,7 +178,7 @@ export default function Challenges() {
                           <span
                             key={step.level}
                             title={`${title(step.level)}: ${formatNumber(step.value)}`}
-                            className="h-1.5 flex-1 rounded-sm"
+                            className="h-1.5 flex-1 rounded-item"
                             style={{
                               backgroundColor: TIERS[index]?.color ?? "#64748b",
                               opacity: index <= tier ? 1 : 0.2,

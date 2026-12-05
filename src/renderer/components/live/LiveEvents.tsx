@@ -62,7 +62,7 @@ export function LiveEvents({
     if (!name) return null;
     const p = findPlayer(players, name);
     if (p) return <Who player={p} fallback={name} ally={p.team === allyTeam} />;
-    return <span className="text-[13px] italic text-lol-text">{prettyNeutral(name)}</span>;
+    return <span className="text-body italic text-lol-text">{prettyNeutral(name)}</span>;
   };
   const sideOfBuilding = (raw: string | null): string => {
     const owner = raw?.match(/_T([12])_/)?.[1];
@@ -81,10 +81,10 @@ export function LiveEvents({
         return (
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {actor(e.killer)}
-            <span className="text-lol-text/60">slew</span>
+            <span className="text-fg-subtle">slew</span>
             {actor(e.victim)}
             {e.assisters.length > 0 && (
-              <span className="flex flex-wrap items-center gap-x-2 text-[12px] text-lol-text">
+              <span className="flex flex-wrap items-center gap-x-2 text-caption text-lol-text">
                 with{" "}
                 {e.assisters.map((a) => (
                   <span key={a}>{actor(a)}</span>
@@ -121,8 +121,8 @@ export function LiveEvents({
         return (
           <span className="flex flex-wrap items-center gap-x-2">
             {actor(e.killer)}
-            <span className="text-lol-text/60">destroyed</span>
-            <span className="text-[13px] text-lol-text-bright">
+            <span className="text-fg-subtle">destroyed</span>
+            <span className="text-body text-lol-text-bright">
               {sideOfBuilding(e.turret)} {turretLabel(e.turret)}
             </span>
           </span>
@@ -131,8 +131,8 @@ export function LiveEvents({
         return (
           <span className="flex flex-wrap items-center gap-x-2">
             {actor(e.killer)}
-            <span className="text-lol-text/60">destroyed</span>
-            <span className="text-[13px] text-lol-text-bright">
+            <span className="text-fg-subtle">destroyed</span>
+            <span className="text-body text-lol-text-bright">
               {sideOfBuilding(e.inhib)} {inhibLabel(e.inhib)}
             </span>
           </span>
@@ -140,7 +140,7 @@ export function LiveEvents({
       case "InhibRespawningSoon":
       case "InhibRespawned":
         return (
-          <span className="text-[13px] text-lol-text-bright">
+          <span className="text-body text-lol-text-bright">
             {sideOfBuilding(e.inhib)} {inhibLabel(e.inhib)}{" "}
             {e.name === "InhibRespawned" ? "has respawned" : "respawns soon"}
           </span>
@@ -155,12 +155,12 @@ export function LiveEvents({
         return (
           <span className="flex flex-wrap items-center gap-x-2">
             {actor(e.killer)}
-            <span className="text-lol-text/60">slew</span>
-            <b className="font-display text-[13px] text-lol-gold">
+            <span className="text-fg-subtle">slew</span>
+            <b className="font-display text-body text-lol-gold">
               {DRAGON_LABELS[e.dragonType ?? ""] ?? `${e.dragonType ?? ""} Dragon`}
             </b>
             {e.stolen && (
-              <span className="rounded bg-lol-loss/20 px-1.5 text-[10px] font-bold uppercase text-lol-loss">
+              <span className="rounded-tile bg-lol-loss/20 px-1.5 text-label font-bold uppercase text-lol-loss">
                 Stolen
               </span>
             )}
@@ -173,10 +173,10 @@ export function LiveEvents({
         return (
           <span className="flex flex-wrap items-center gap-x-2">
             {actor(e.killer)}
-            <span className="text-lol-text/60">took</span>
-            <b className="font-display text-[13px] text-lol-gold">{OBJECTIVE_NAMES[e.name]}</b>
+            <span className="text-fg-subtle">took</span>
+            <b className="font-display text-body text-lol-gold">{OBJECTIVE_NAMES[e.name]}</b>
             {e.stolen && (
-              <span className="rounded bg-lol-loss/20 px-1.5 text-[10px] font-bold uppercase text-lol-loss">
+              <span className="rounded-tile bg-lol-loss/20 px-1.5 text-label font-bold uppercase text-lol-loss">
                 Stolen
               </span>
             )}
@@ -184,10 +184,10 @@ export function LiveEvents({
         );
       default:
         return (
-          <span className="text-[13px] text-lol-text">
+          <span className="text-body text-lol-text">
             <b className="font-display text-lol-text-bright">{e.name}</b>
             {Object.keys(e.extra).length > 0 && (
-              <span className="ml-2 text-[11.5px] text-lol-text/70">{JSON.stringify(e.extra)}</span>
+              <span className="ml-2 text-caption text-fg-subtle">{JSON.stringify(e.extra)}</span>
             )}
           </span>
         );
@@ -204,7 +204,7 @@ export function LiveEvents({
   return (
     <Panel variant="tile" accent="var(--color-lol-loss)">
       <Title
-        aside={<span className="text-[13px] text-lol-text">{events.length} events this game</span>}
+        aside={<span className="text-body text-lol-text">{events.length} events this game</span>}
       >
         Event feed
       </Title>
@@ -214,14 +214,14 @@ export function LiveEvents({
             key={f.id}
             type="button"
             onClick={() => setFilter(f.id)}
-            className={`rounded-md border px-2.5 py-1 font-display text-[11.5px] font-semibold transition-colors ${
+            className={`rounded-tile border px-2.5 py-1 font-display text-caption font-semibold transition-colors ${
               filter === f.id
                 ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
                 : "border-lol-border/60 bg-lol-card/40 text-lol-text hover:text-lol-text-bright"
             }`}
           >
             {f.label}
-            <span className="ml-1.5 text-lol-text/60">{counts[f.id] ?? 0}</span>
+            <span className="ml-1.5 text-fg-subtle">{counts[f.id] ?? 0}</span>
           </button>
         ))}
       </div>
@@ -231,20 +231,20 @@ export function LiveEvents({
           <div
             key={`${e.id}-${e.name}-${i}`}
             title={JSON.stringify(e, null, 2)}
-            className={`flex items-center gap-3 rounded-lg border-l-[3px] bg-white/[0.03] px-3 py-2 transition-colors hover:bg-white/[0.07] ${edgeOf(e)}`}
+            className={`flex items-center gap-3 rounded-tile border-l-[3px] bg-white/[0.03] px-3 py-2 transition-colors hover:bg-white/[0.07] ${edgeOf(e)}`}
           >
-            <span className="w-12 shrink-0 font-display text-[12px] font-semibold tabular-nums text-lol-text">
+            <span className="w-12 shrink-0 font-display text-caption font-semibold tabular-nums text-lol-text">
               {fmtClock(e.time)}
             </span>
             <i className={`h-2 w-2 shrink-0 rounded-full ${DOT[categoryOf(e)]}`} />
-            <div className="min-w-0 flex-1 text-[13px] text-lol-text-bright">{describe(e)}</div>
+            <div className="min-w-0 flex-1 text-body text-lol-text-bright">{describe(e)}</div>
           </div>
         ))}
         {shown.length === 0 && (
-          <p className="py-8 text-center text-sm text-lol-text">Nothing in this category yet.</p>
+          <p className="py-8 text-center text-body text-lol-text">Nothing in this category yet.</p>
         )}
       </div>
-      <p className="mt-3 text-[11px] text-lol-text/60">
+      <p className="mt-3 text-caption text-fg-subtle">
         Blue edge = your side, red = the enemy. Hover a row for the raw event.
       </p>
     </Panel>

@@ -171,7 +171,7 @@ const RARITY: Record<string, string> = {
 
 // Shared surface: frosted glass with a thin violet rim
 const GLASS =
-  "rounded-3xl border border-white/[0.07] bg-[linear-gradient(160deg,rgb(255_255_255/0.05),rgb(255_255_255/0.01))] backdrop-blur-xl shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_20px_50px_-30px_rgb(0_0_0/0.8)]";
+  "rounded-card border border-white/[0.07] bg-[linear-gradient(160deg,rgb(255_255_255/0.05),rgb(255_255_255/0.01))] backdrop-blur-xl shadow-[inset_0_1px_0_0_rgb(255_255_255/0.06),0_20px_50px_-30px_rgb(0_0_0/0.8)]";
 
 function Card({
   title,
@@ -188,10 +188,10 @@ function Card({
     <section className={`${GLASS} p-6 ${className}`}>
       {title && (
         <header className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="text-[11px] font-semibold uppercase tracking-[0.25em] text-violet-200/70">
+          <h2 className="text-label font-semibold uppercase tracking-[0.25em] text-violet-200/70">
             {title}
           </h2>
-          {aside && <span className="text-[12px] text-white/40">{aside}</span>}
+          {aside && <span className="text-caption text-white/40">{aside}</span>}
         </header>
       )}
       {children}
@@ -211,16 +211,16 @@ function Stat({
   tone?: string;
 }) {
   return (
-    <div className="rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/[0.05]">
-      <div className="text-[10.5px] font-medium uppercase tracking-[0.18em] text-white/40">
+    <div className="rounded-card bg-white/[0.03] p-4 ring-1 ring-white/[0.05]">
+      <div className="text-label font-medium uppercase tracking-[0.18em] text-white/40">
         {label}
       </div>
       <div
-        className={`mt-1.5 font-display text-[26px] font-bold leading-none tabular-nums ${tone ?? "text-white"}`}
+        className={`mt-1.5 font-display text-headline font-bold leading-none tabular-nums ${tone ?? "text-white"}`}
       >
         {value}
       </div>
-      {sub && <div className="mt-1.5 text-[11.5px] text-white/45">{sub}</div>}
+      {sub && <div className="mt-1.5 text-caption text-white/45">{sub}</div>}
     </div>
   );
 }
@@ -257,10 +257,10 @@ function Ring({ value, size = 132, label }: { value: number; size?: number; labe
         </defs>
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-display text-[28px] font-bold tabular-nums text-white">
+        <span className="font-display text-headline font-bold tabular-nums text-white">
           {value.toFixed(1)}%
         </span>
-        <span className="text-[10px] uppercase tracking-[0.2em] text-white/40">{label}</span>
+        <span className="text-label uppercase tracking-[0.2em] text-white/40">{label}</span>
       </div>
     </div>
   );
@@ -269,12 +269,12 @@ function Ring({ value, size = 132, label }: { value: number; size?: number; labe
 function RankChip({ title, rank }: { title: string; rank: typeof PROFILE.solo }) {
   const wr = (rank.wins / (rank.wins + rank.losses)) * 100;
   return (
-    <div className="min-w-[180px] rounded-2xl bg-black/30 p-4 ring-1 ring-white/[0.08] backdrop-blur">
-      <div className="text-[10px] uppercase tracking-[0.2em] text-white/45">{title}</div>
-      <div className="mt-1 font-display text-[20px] font-bold" style={{ color: rank.color }}>
+    <div className="min-w-[180px] rounded-card bg-black/30 p-4 ring-1 ring-white/[0.08] backdrop-blur">
+      <div className="text-label uppercase tracking-[0.2em] text-white/45">{title}</div>
+      <div className="mt-1 font-display text-section font-bold" style={{ color: rank.color }}>
         {rank.tier} {rank.division}
       </div>
-      <div className="mt-0.5 text-[12px] tabular-nums text-white/60">
+      <div className="mt-0.5 text-caption font-mono tabular-nums text-white/60">
         {rank.lp} LP · {rank.wins}W {rank.losses}L · {wr.toFixed(0)}%
       </div>
       <div className="mt-2.5 h-1 overflow-hidden rounded-full bg-white/10">
@@ -343,7 +343,7 @@ function Heatmap() {
       {cells.map((v, i) => (
         <span
           key={i}
-          className="aspect-square rounded-[4px]"
+          className="aspect-square rounded-tile"
           style={{
             background: v === 0 ? "rgb(255 255 255 / 0.05)" : `rgb(139 92 246 / ${0.2 + v * 0.2})`,
           }}
@@ -362,7 +362,7 @@ function LastPlayedPanel() {
   const { matches, loading } = useMatches({ account, queue }, 20);
   return (
     <Panel>
-      <h2 className="mb-4 font-display text-[16px] font-semibold text-lol-text-bright">
+      <h2 className="mb-4 font-display text-title font-semibold text-lol-text-bright">
         Last played champions
       </h2>
       <LastPlayed matches={matches} loading={loading} champData={champData} />
@@ -383,7 +383,7 @@ export default function DebugTesting() {
       <div className="pointer-events-none absolute -top-24 left-1/4 h-80 w-[60%] rounded-full bg-violet-600/20 blur-[120px]" />
       <div className="pointer-events-none absolute top-[40%] -right-20 h-72 w-80 rounded-full bg-cyan-500/10 blur-[120px]" />
 
-      <div className="relative rounded-2xl border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-[12px] text-amber-100">
+      <div className="relative rounded-card border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-caption text-amber-100">
         Debug preview: Your profile redesign with template data.
       </div>
 
@@ -399,25 +399,25 @@ export default function DebugTesting() {
       >
         <div className="flex flex-wrap items-center gap-8">
           <div className="relative">
-            <div className="rounded-[28px] bg-gradient-to-br from-violet-400 to-cyan-300 p-[2px]">
-              <SummonerIcon iconId={PROFILE.icon} size={116} className="rounded-[26px]" />
+            <div className="rounded-card bg-gradient-to-br from-violet-400 to-cyan-300 p-[2px]">
+              <SummonerIcon iconId={PROFILE.icon} size={116} className="rounded-card" />
             </div>
-            <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-[#0d0a1f] px-3 py-0.5 text-[11px] font-bold ring-1 ring-violet-400/50">
+            <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-[#0d0a1f] px-3 py-0.5 text-caption font-bold ring-1 ring-violet-400/50">
               {PROFILE.level}
             </span>
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.25em] text-violet-200/70">
+            <div className="flex items-center gap-2 text-label uppercase tracking-[0.25em] text-violet-200/70">
               Your profile
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
               <span className="text-emerald-300">Live</span>
             </div>
-            <h1 className="mt-2 font-display text-[44px] font-bold leading-none">
+            <h1 className="mt-2 font-display text-display font-bold leading-none">
               {PROFILE.name}
-              <span className="ml-2 text-[22px] font-medium text-white/40">#{PROFILE.tag}</span>
+              <span className="ml-2 text-section font-medium text-white/40">#{PROFILE.tag}</span>
             </h1>
-            <div className="mt-4 flex flex-wrap gap-2 text-[12px]">
+            <div className="mt-4 flex flex-wrap gap-2 text-caption">
               <span className="rounded-full bg-white/[0.07] px-3 py-1 text-white/70">
                 Region {PROFILE.region}
               </span>
@@ -443,7 +443,7 @@ export default function DebugTesting() {
                 key={p}
                 type="button"
                 onClick={() => setPeriod(p)}
-                className={`rounded-full px-4 py-1.5 text-[12px] font-semibold transition-colors ${
+                className={`rounded-full px-4 py-1.5 text-caption font-semibold transition-colors ${
                   period === p
                     ? "bg-gradient-to-r from-violet-500 to-cyan-500 text-white shadow-[0_0_20px_-4px_rgb(139_92_246/0.8)]"
                     : "text-white/50 hover:text-white"
@@ -455,7 +455,7 @@ export default function DebugTesting() {
           </div>
           <button
             type="button"
-            className="rounded-full bg-white px-5 py-2 text-[12.5px] font-bold text-[#0d0a1f] transition-transform hover:scale-[1.03]"
+            className="rounded-full bg-white px-5 py-2 text-body font-bold text-[#0d0a1f] transition-transform hover:scale-[1.03]"
           >
             Refresh
           </button>
@@ -468,12 +468,12 @@ export default function DebugTesting() {
           <div className="flex flex-col gap-3">
             {MASTERY.map((m, i) => (
               <div key={m.id} className="flex items-center gap-3">
-                <span className="w-4 text-center text-[12px] text-white/30">{i + 1}</span>
-                <ChampionIcon championId={m.id} size={38} className="rounded-xl" />
+                <span className="w-4 text-center text-caption text-white/30">{i + 1}</span>
+                <ChampionIcon championId={m.id} size={38} className="rounded-card" />
                 <div className="min-w-0 flex-1">
-                  <div className="flex justify-between text-[13px]">
+                  <div className="flex justify-between text-body">
                     <span className="font-semibold">{CHAMPS[m.id]}</span>
-                    <span className="tabular-nums text-white/50">
+                    <span className="font-mono tabular-nums text-white/50">
                       {(m.points / 1000).toFixed(0)}k
                     </span>
                   </div>
@@ -484,7 +484,7 @@ export default function DebugTesting() {
                     />
                   </div>
                 </div>
-                <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] font-bold text-violet-200">
+                <span className="rounded-tile bg-white/[0.06] px-1.5 py-0.5 text-caption font-bold text-violet-200">
                   M{m.level}
                 </span>
               </div>
@@ -514,16 +514,16 @@ export default function DebugTesting() {
             {MULTIKILLS.map((m, i) => (
               <div
                 key={m.label}
-                className="flex items-center gap-4 rounded-2xl bg-white/[0.03] px-4 py-3 ring-1 ring-white/[0.05]"
+                className="flex items-center gap-4 rounded-card bg-white/[0.03] px-4 py-3 ring-1 ring-white/[0.05]"
               >
                 <span
-                  className="font-display text-[22px] font-bold tabular-nums"
+                  className="font-display text-section font-bold tabular-nums"
                   style={{ color: ["#c4b5fd", "#a5b4fc", "#67e8f9", "#fcd34d"][i] }}
                 >
                   {m.count}
                 </span>
-                <span className="flex-1 text-[13px] text-white/70">{m.label} kills</span>
-                <span className="text-[11px] tabular-nums text-white/35">
+                <span className="flex-1 text-body text-white/70">{m.label} kills</span>
+                <span className="text-caption font-mono tabular-nums text-white/35">
                   {((m.count / s.games) * 100).toFixed(1)}% of games
                 </span>
               </div>
@@ -579,11 +579,13 @@ export default function DebugTesting() {
             {AUGMENTS.map((a) => (
               <div
                 key={a.name}
-                className="rounded-2xl bg-white/[0.03] p-4 ring-1 ring-white/[0.05]"
+                className="rounded-card bg-white/[0.03] p-4 ring-1 ring-white/[0.05]"
               >
-                <div className={`mb-3 h-9 w-9 rounded-xl bg-gradient-to-br ${RARITY[a.rarity]}`} />
-                <div className="truncate text-[13px] font-semibold">{a.name}</div>
-                <div className="mt-1 text-[11.5px] tabular-nums text-white/45">
+                <div
+                  className={`mb-3 h-9 w-9 rounded-card bg-gradient-to-br ${RARITY[a.rarity]}`}
+                />
+                <div className="truncate text-body font-semibold">{a.name}</div>
+                <div className="mt-1 text-caption font-mono tabular-nums text-white/45">
                   <span className={a.wr >= 50 ? "text-emerald-300" : "text-rose-300"}>{a.wr}%</span>{" "}
                   · {a.games} games
                 </div>
@@ -596,13 +598,13 @@ export default function DebugTesting() {
             {INSIGHTS.map((x) => (
               <div
                 key={x.title}
-                className="rounded-2xl bg-gradient-to-br from-violet-500/[0.12] to-transparent p-5 ring-1 ring-violet-300/10"
+                className="rounded-card bg-gradient-to-br from-violet-500/[0.12] to-transparent p-5 ring-1 ring-violet-300/10"
               >
-                <div className="text-[10.5px] uppercase tracking-[0.18em] text-white/40">
+                <div className="text-label uppercase tracking-[0.18em] text-white/40">
                   {x.title}
                 </div>
-                <div className="mt-2 font-display text-[22px] font-bold">{x.value}</div>
-                <div className="mt-1 text-[12px] text-white/50">{x.note}</div>
+                <div className="mt-2 font-display text-section font-bold">{x.value}</div>
+                <div className="mt-1 text-caption text-white/50">{x.note}</div>
               </div>
             ))}
           </div>
@@ -615,7 +617,7 @@ export default function DebugTesting() {
           {["All", "Wins", "Losses", "All champions", "All patches", "Sort: Date"].map((f, i) => (
             <span
               key={f}
-              className={`rounded-full px-3.5 py-1.5 text-[12px] ${
+              className={`rounded-full px-3.5 py-1.5 text-caption ${
                 i === 0 ? "bg-white text-[#0d0a1f] font-semibold" : "bg-white/[0.06] text-white/60"
               }`}
             >
@@ -627,28 +629,30 @@ export default function DebugTesting() {
           {MATCHES.map((m, i) => (
             <div
               key={i}
-              className="group flex items-center gap-4 rounded-2xl bg-white/[0.025] px-4 py-3 ring-1 ring-white/[0.05] transition-colors hover:bg-white/[0.05]"
+              className="group flex items-center gap-4 rounded-card bg-white/[0.025] px-4 py-3 ring-1 ring-white/[0.05] transition-colors hover:bg-white/[0.05]"
             >
               <span
                 className={`h-10 w-1 rounded-full ${m.win ? "bg-emerald-400" : "bg-rose-400"}`}
               />
-              <ChampionIcon championId={m.id} size={44} className="rounded-xl" />
+              <ChampionIcon championId={m.id} size={44} className="rounded-card" />
               <div className="w-36">
-                <div className="text-[14px] font-semibold">{CHAMPS[m.id]}</div>
-                <div className="text-[11.5px] text-white/40">{m.queue}</div>
+                <div className="text-title font-semibold">{CHAMPS[m.id]}</div>
+                <div className="text-caption text-white/40">{m.queue}</div>
               </div>
-              <div className="w-28 font-display text-[16px] font-bold tabular-nums">
+              <div className="w-28 font-display text-title font-bold tabular-nums">
                 {m.k}
                 <span className="text-white/30"> / </span>
                 <span className="text-rose-300">{m.d}</span>
                 <span className="text-white/30"> / </span>
                 {m.a}
               </div>
-              <div className="w-24 text-[12px] tabular-nums text-white/50">{m.cs} CS</div>
-              <div className="w-24 text-[12px] tabular-nums text-white/50">{m.len}</div>
-              <div className="flex-1 text-right text-[12px] text-white/40">{m.ago}</div>
+              <div className="w-24 text-caption font-mono tabular-nums text-white/50">
+                {m.cs} CS
+              </div>
+              <div className="w-24 text-caption font-mono tabular-nums text-white/50">{m.len}</div>
+              <div className="flex-1 text-right text-caption text-white/40">{m.ago}</div>
               <span
-                className={`w-14 rounded-lg py-1 text-center font-display text-[14px] font-bold tabular-nums ${
+                className={`w-14 rounded-tile py-1 text-center font-display text-title font-bold tabular-nums ${
                   m.score >= 7 ? "bg-cyan-400/15 text-cyan-200" : "bg-white/[0.06] text-white/70"
                 }`}
               >

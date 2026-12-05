@@ -7,7 +7,7 @@ import { Title } from "../live/shared";
 import { TIP_CLASS, TipBody } from "../TimeSeriesChart";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
-export const ROW = "rounded-xl border border-lol-border/40 bg-black/25";
+export const ROW = "rounded-card border border-lol-border/40 bg-black/25";
 
 export { rate };
 export const kdaOf = (kills: number, deaths: number, assists: number) =>
@@ -27,7 +27,7 @@ export function InfoTip({ children }: { children: ReactNode }) {
         </button>
       </TooltipTrigger>
       <TooltipContent
-        className={`${TIP_CLASS} max-w-xs whitespace-normal text-[13px] text-lol-text-bright`}
+        className={`${TIP_CLASS} max-w-xs whitespace-normal text-body text-lol-text-bright`}
       >
         {children}
       </TooltipContent>
@@ -54,7 +54,7 @@ export function Tile({
       <Title
         aside={
           (note || info) && (
-            <span className="flex items-center gap-2 text-[13px] text-lol-text">
+            <span className="flex items-center gap-2 text-body text-lol-text">
               {note}
               {info && <InfoTip>{info}</InfoTip>}
             </span>
@@ -119,7 +119,7 @@ export function WinLoss({ games, wins }: { games: number; wins: number }) {
 }
 
 export function Empty({ text = "Not enough data" }: { text?: string }) {
-  return <p className="py-10 text-center text-sm text-lol-text/70">{text}</p>;
+  return <p className="py-10 text-center text-body text-fg-subtle">{text}</p>;
 }
 
 // The one hover box of the tabs; the child must take a ref (a plain element or a button)
@@ -127,7 +127,7 @@ export function Hover({ tip, children }: { tip: ReactNode; children: ReactElemen
   return (
     <Tooltip>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent className={`${TIP_CLASS} text-[13px] text-lol-text-bright`}>
+      <TooltipContent className={`${TIP_CLASS} text-body text-lol-text-bright`}>
         {tip}
       </TooltipContent>
     </Tooltip>
@@ -181,9 +181,9 @@ export function Ring({
           win rate
         </text>
       </svg>
-      <div className="text-[15px] font-bold text-lol-text-bright">{label}</div>
+      <div className="text-title font-bold text-lol-text-bright">{label}</div>
       {games != null && (
-        <div className="text-[13px] text-lol-text">
+        <div className="text-body text-lol-text">
           {formatNumber(games)} {games === 1 ? "game" : "games"}
         </div>
       )}
@@ -248,13 +248,13 @@ export function RateColumns({
             >
               <div className="relative min-w-0 flex-1">
                 <div
-                  className="absolute inset-x-0 bottom-0 rounded-md transition-[filter] hover:brightness-125"
+                  className="absolute inset-x-0 bottom-0 rounded-tile transition-[filter] hover:brightness-125"
                   style={{
                     height: `${row.games ? at(value) : 2}%`,
                     backgroundColor: thin ? "var(--theme-border)" : winRateScale(value),
                   }}
                 >
-                  <b className="absolute inset-x-0 -top-6 text-center font-display text-[16px] tabular-nums text-lol-text-bright">
+                  <b className="absolute inset-x-0 -top-6 text-center font-display text-title tabular-nums text-lol-text-bright">
                     {row.games ? `${value.toFixed(0)}%` : "—"}
                   </b>
                 </div>
@@ -266,14 +266,12 @@ export function RateColumns({
       <div className="mt-2 flex gap-2 text-center">
         {rows.map((row) => (
           <div key={row.label} className="min-w-0 flex-1">
-            <div className="truncate text-[13px] font-semibold text-lol-text-bright">
-              {row.label}
-            </div>
-            <div className="text-[13px] text-lol-text">{formatNumber(row.games)} games</div>
+            <div className="truncate text-body font-semibold text-lol-text-bright">{row.label}</div>
+            <div className="text-body text-lol-text">{formatNumber(row.games)} games</div>
           </div>
         ))}
       </div>
-      <div className="mt-2 flex items-center justify-end gap-2 text-[13px] text-lol-text">
+      <div className="mt-2 flex items-center justify-end gap-2 text-body text-lol-text">
         <i
           className="block w-5 border-t border-dashed border-[var(--theme-text)]/60"
           aria-hidden="true"
@@ -300,10 +298,10 @@ export function Versus({
   const max = Math.max(win, loss, 1e-9);
   return (
     <div>
-      <div className="flex items-baseline justify-between gap-2 text-[13px]">
-        <b className="tabular-nums text-lol-win">{format(win)}</b>
+      <div className="flex items-baseline justify-between gap-2 text-body">
+        <b className="font-mono tabular-nums text-lol-win">{format(win)}</b>
         <span className="text-lol-text">{label}</span>
-        <b className="tabular-nums text-lol-loss">{format(loss)}</b>
+        <b className="font-mono tabular-nums text-lol-loss">{format(loss)}</b>
       </div>
       <div className="mt-1 flex gap-1">
         <div className="flex h-2 flex-1 justify-end overflow-hidden rounded-full bg-white/[0.08]">

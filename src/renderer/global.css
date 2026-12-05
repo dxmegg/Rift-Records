@@ -16,7 +16,7 @@
   --color-popover: var(--theme-card);
   --color-popover-foreground: var(--theme-text-bright);
   --color-primary: var(--theme-crimson);
-  --color-primary-foreground: #ffffff;
+  --color-primary-foreground: var(--theme-on-accent);
   --color-secondary: var(--theme-card-hover);
   --color-secondary-foreground: var(--theme-text-bright);
   --color-muted: var(--theme-card-hover);
@@ -39,19 +39,45 @@
   --color-brand-win: var(--theme-win);
   --color-brand-loss: var(--theme-loss);
   --radius-app: 0.5rem;
+  --radius-item: var(--theme-radius-item);
+  --radius-tile: var(--theme-radius-tile);
+  --radius-card: var(--theme-radius-card);
+  --color-sidebar: var(--theme-sidebar);
+  --color-card-active: var(--theme-card-active);
+  --color-on-accent: var(--theme-on-accent);
+  --color-button: var(--theme-button);
+  --color-on-button: var(--theme-on-button);
+  --color-ink-disabled: var(--theme-text-disabled);
 }
 
 @theme {
-  --color-lol-dark: #0b0e14;
-  --color-lol-card: #141924;
-  --color-lol-card-hover: #1b2130;
-  --color-lol-border: #242c3d;
-  --color-lol-gold: #c89b3c;
-  --color-lol-gold-light: #f0e6d2;
-  --color-lol-win: #2f9e6a;
-  --color-lol-loss: #cc4a55;
-  --color-lol-text: #94a0b8;
-  --color-lol-text-bright: #e8ecf4;
+  /* DESIGN.md type scale: seven sizes only */
+  --text-label: 11px;
+  --text-caption: 12px;
+  --text-caption--line-height: 1.4;
+  --text-body: 13px;
+  --text-body--line-height: 1.45;
+  --text-title: 15px;
+  --text-title--line-height: 1.2;
+  --text-section: 20px;
+  --text-section--line-height: 1.2;
+  --text-headline: 28px;
+  --text-headline--line-height: 1;
+  --text-display: 34px;
+  --text-display--line-height: 1;
+  --font-mono: "IBM Plex Mono", Consolas, monospace;
+  /* DESIGN.md: the one hover colour change, about 80ms */
+  --default-transition-duration: 80ms;
+  --color-lol-dark: var(--theme-bg);
+  --color-lol-card: var(--theme-card);
+  --color-lol-card-hover: var(--theme-card-hover);
+  --color-lol-border: var(--theme-border);
+  --color-lol-gold: var(--theme-gold);
+  --color-lol-gold-light: var(--theme-gold-light);
+  --color-lol-win: var(--theme-win);
+  --color-lol-loss: var(--theme-loss);
+  --color-lol-text: var(--theme-text);
+  --color-lol-text-bright: var(--theme-text-bright);
   --color-lol-crimson: var(--theme-crimson, #a50f15);
   --color-lol-crimson-bright: var(--theme-crimson-bright, #c41e28);
   --color-lol-assist: var(--theme-assist, #4db8ff);
@@ -75,37 +101,50 @@
   --color-defeat: var(--theme-defeat);
 }
 
-/* The app's colours and fonts. Everything reads these variables, so a later colour theme only has
-   to override them. */
+/* The app's colours and fonts (DESIGN.md). Everything reads these variables, so a mode or a later
+   colour theme only has to override them. :root is the ALL look; html[data-mode] overrides the mode tones. */
 :root {
-  --tile-radius: 16px;
-  --tile-padding: 1.25rem;
-  --theme-bg: #0d080c;
-  --theme-card: #171017;
-  --theme-card-hover: #20151d;
-  --theme-border: #35222c;
+  --theme-radius-item: 3px;
+  --theme-radius-tile: 4px;
+  --theme-radius-card: 6px;
+  --theme-space-panel: 16px;
+  --theme-space-gap: 14px;
+  --theme-space-tile: 12px;
+  --tile-radius: var(--theme-radius-card);
+  --tile-padding: var(--theme-space-panel);
+  --theme-bg: #030303;
+  --theme-bg-deep: #030303;
+  --theme-bg-base: #030303;
+  --theme-sidebar: #070607;
+  --theme-card: #111111;
+  --theme-card-hover: #161616;
+  --theme-card-active: #1c1c1c;
+  --theme-bg-elevated: #111111;
+  --theme-border: #262626;
+  --theme-border-hover: #454545;
+  --theme-surface: #111111;
+  --theme-surface-hover: #161616;
+  --theme-text-bright: #f4f4f5;
+  --theme-text: #a1a1aa;
+  --theme-foreground: #f4f4f5;
+  --theme-foreground-muted: #a1a1aa;
+  --theme-foreground-subtle: #85858b;
+  --theme-flint: #85858b;
+  --theme-text-disabled: #71717a;
+  /* Mode accent and its light step; the "crimson" names stay until the components are renamed */
+  --theme-crimson: #d4d4d8;
+  --theme-crimson-bright: #f4f4f5;
+  --theme-crimson-glow: transparent;
+  --theme-on-accent: #0a0a0a;
+  --theme-button: rgba(255, 255, 255, 0.92);
+  --theme-on-button: #0f1219;
   --theme-gold: #e6bc63;
   --theme-gold-light: #f5e0a8;
-  --theme-win: #2f9e6a;
-  --theme-loss: #cc4a55;
-  --theme-text: #a5939b;
-  --theme-text-bright: #f4ebee;
-  --theme-bg-deep: #08050a;
-  --theme-bg-base: #0d080c;
-  --theme-bg-elevated: #171017;
-  --theme-surface: rgba(210, 43, 71, 0.06);
-  --theme-surface-hover: rgba(210, 43, 71, 0.11);
-  --theme-foreground: #f4ebee;
-  --theme-foreground-muted: #a5939b;
-  --theme-foreground-subtle: #75646c;
   --theme-accent: #e6bc63;
   --theme-accent-bright: #f5e0a8;
   --theme-accent-glow: rgba(230, 188, 99, 0.45);
-  --theme-crimson: #d22b47;
-  --theme-crimson-bright: #e85068;
-  --theme-crimson-glow: rgba(210, 43, 71, 0.48);
-  --theme-border-hover: #4a2e3d;
-  --theme-flint: #75646c;
+  --theme-win: #2f9e6a;
+  --theme-loss: #cc4a55;
   --theme-victory: #2f9e6a;
   --theme-defeat: #cc4a55;
   --theme-assist: #4db8ff;
@@ -121,35 +160,56 @@
   --theme-font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
 }
 
-/* Mayhem mode swaps the crimson accent for violet and uses flat violet-black surfaces like the
-   sidebar, with no accent glow */
+/* Mayhem: violet accent, card tones faintly tinted by it (DESIGN.md, Neutral) */
 html[data-mode="mayhem"] {
   --theme-crimson: #8b5cf6;
-  --theme-crimson-bright: #a78bfa;
-  --theme-card: #100f15;
-  --theme-card-hover: #14121e;
-  --theme-bg-elevated: #0c0b11;
-  --theme-crimson-glow: transparent;
-  --theme-border: #2a2640;
+  --theme-crimson-bright: #c084fc;
+  --theme-on-accent: #ffffff;
+  --theme-card: #100e14;
+  --theme-card-hover: #15121a;
+  --theme-card-active: #1b1721;
+  --theme-bg-elevated: #100e14;
+  --theme-surface: #100e14;
+  --theme-surface-hover: #15121a;
+  --theme-border: #262428;
+  --theme-border-hover: #444248;
 }
 
-html[data-mode="mayhem"] .app-tile {
-  border-width: 2px;
+/* Settings switch "AMOLED background" off: graphite black instead of AMOLED black */
+html[data-amoled="off"] {
+  --theme-bg: #0a0a0a;
+  --theme-bg-deep: #0a0a0a;
+  --theme-bg-base: #0a0a0a;
+  --theme-sidebar: #0a0a0a;
 }
 
-html[data-mode="mayhem"] .app-tile-featured {
-  border-top-width: 3px;
-  background: var(--theme-card);
+/* Settings switch "Animations" off, or the system's reduced-motion setting: nothing moves.
+   Loading spinners keep turning, because a frozen one reads as a hung program. */
+html[data-motion="off"] *:not(.animate-spin),
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  transition: none !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Glossy finish (Settings switch): the old glass look, layered on top of the matte one */
+html[data-finish="glossy"] {
+  --theme-crimson-glow: color-mix(in oklab, var(--theme-crimson) 45%, transparent);
 }
 
 body {
   position: relative;
   background-color: var(--theme-bg-base);
-  background-image:
-    radial-gradient(900px 500px at 85% -8%, var(--theme-crimson-glow), transparent 70%),
-    linear-gradient(to bottom, var(--theme-bg-deep), var(--theme-bg-base));
   color: var(--theme-foreground);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--theme-font-body);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -169,21 +229,35 @@ h3 {
   );
 }
 
+html[data-finish="glossy"] body {
+  background-image:
+    radial-gradient(900px 500px at 85% -8%, var(--theme-crimson-glow), transparent 70%),
+    linear-gradient(to bottom, var(--theme-bg-deep), var(--theme-bg-base));
+}
+
 #root {
   height: 100vh;
   display: flex;
 }
 
 @layer components {
-  /* Shared glass surface for cards: lit top edge, soft depth, accent-tinted border that wakes on hover.
-     Lives in the components layer so any utility class on the element still wins. */
+  /* Shared card surface: matte by default (card tone, 1px seam); the glossy finish below adds the
+     glass. Lives in the components layer so any utility class on the element still wins. */
   /* .app-tile is THE tile style: edit it (and --tile-radius / --tile-padding in :root) and every tile follows.
      .app-tile-featured adds the coloured top edge and corner glow for the one tile that should stand out. */
   .glass-card,
   .glass-surface,
   .app-tile {
     position: relative;
-    border: 1px solid color-mix(in oklab, var(--theme-crimson) 16%, var(--theme-border));
+    border: 1px solid var(--theme-border);
+    background: var(--theme-card);
+    transition:
+      border-color 80ms ease,
+      background-color 80ms ease;
+  }
+
+  html[data-finish="glossy"] :is(.glass-card, .glass-surface, .app-tile) {
+    border-color: color-mix(in oklab, var(--theme-crimson) 16%, var(--theme-border));
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent 42%),
       linear-gradient(
@@ -195,9 +269,6 @@ h3 {
       inset 0 1px 0 rgba(255, 255, 255, 0.06),
       0 14px 34px -18px rgba(0, 0, 0, 0.8);
     backdrop-filter: blur(10px);
-    transition:
-      border-color 0.2s ease,
-      box-shadow 0.2s ease;
   }
 
   /* backdrop-filter traps children in their own stacking context, so an open dropdown would sit under the next card */
@@ -211,21 +282,30 @@ h3 {
     padding: var(--tile-padding);
   }
 
-  /* Match lists: dark on the page background, a coloured top edge and a faint corner glow.
-     The colour is --tile-accent (gold unless an element sets it, e.g. win/loss green/red). */
+  /* Match lists: matte card on the page background (DESIGN.md: no coloured top edges) */
   .app-tile-featured {
     border-color: var(--theme-border);
-    border-top: 3px solid var(--tile-accent, var(--theme-gold));
+    background: var(--theme-card);
+    backdrop-filter: none;
+  }
+
+  html[data-finish="glossy"] .app-tile-featured {
+    border-color: var(--theme-border);
     background: radial-gradient(
       circle at top right,
       color-mix(in oklab, var(--tile-accent, var(--theme-gold)) 12%, transparent),
       transparent 55%
     );
+    box-shadow: none;
     backdrop-filter: none;
   }
 
   .glass-card:hover,
   .app-tile:hover {
+    border-color: var(--theme-border-hover);
+  }
+
+  html[data-finish="glossy"] :is(.glass-card, .app-tile):hover {
     border-color: color-mix(in oklab, var(--theme-crimson) 48%, var(--theme-border));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.09),
@@ -236,27 +316,27 @@ h3 {
     appearance: none;
     background-color: var(--color-lol-card);
     border: 1px solid var(--color-lol-border);
-    border-radius: 0.5rem;
+    border-radius: var(--theme-radius-tile);
     color: var(--color-lol-text-bright);
-    font-size: 0.875rem;
+    font-size: 13px;
     line-height: 1.25rem;
     padding: 0.375rem 1.75rem 0.375rem 0.625rem;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a0b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.5rem center;
     background-size: 0.875rem;
-    transition: border-color 150ms;
+    transition: border-color 80ms;
   }
 
   .input {
     background-color: var(--color-lol-card);
     border: 1px solid var(--color-lol-border);
-    border-radius: 0.5rem;
+    border-radius: var(--theme-radius-tile);
     color: var(--color-lol-text-bright);
-    font-size: 0.875rem;
+    font-size: 13px;
     line-height: 1.25rem;
     padding: 0.375rem 0.75rem;
-    transition: border-color 150ms;
+    transition: border-color 80ms;
   }
 
   .input::placeholder {
@@ -266,8 +346,7 @@ h3 {
   .select:focus,
   .input:focus {
     outline: none;
-    border-color: color-mix(in srgb, var(--color-lol-gold) 50%, transparent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-lol-gold) 10%, transparent);
+    border-color: var(--theme-crimson);
   }
 
   select,
@@ -276,18 +355,18 @@ h3 {
   }
 
   select {
-    accent-color: #c9a24d;
+    accent-color: var(--theme-crimson);
   }
 
   select option {
-    background-color: #0c0e11 !important;
-    color: #f5efe0 !important;
+    background-color: var(--theme-card) !important;
+    color: var(--theme-text-bright) !important;
   }
 
   select option:checked,
   select option:hover {
-    background-color: #c9a24d !important;
-    color: #08070a !important;
+    background-color: var(--theme-crimson) !important;
+    color: var(--theme-on-accent) !important;
   }
 
   .scroll {
@@ -297,12 +376,12 @@ h3 {
   .tbl {
     width: 100%;
     border-collapse: collapse;
-    font-size: 13.5px;
+    font-size: 13px;
   }
 
   .tbl th {
     font-family: var(--theme-font-body, inherit);
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--theme-foreground-subtle);
     text-align: right;
@@ -318,7 +397,7 @@ h3 {
   }
 
   .tbl th[aria-sort] {
-    color: var(--theme-accent);
+    color: var(--theme-crimson);
   }
 
   .tbl td {
@@ -334,7 +413,7 @@ h3 {
   }
 
   .tbl.ct tbody tr {
-    transition: background-color 120ms ease;
+    transition: background-color 80ms;
   }
 
   .tbl.ct tbody td {
@@ -349,7 +428,7 @@ h3 {
   }
 
   .data-table .tbl tbody tr {
-    transition: background-color 120ms ease;
+    transition: background-color 80ms;
   }
 
   .data-table .tbl tbody td {
@@ -371,7 +450,7 @@ h3 {
   .search {
     border: 1px solid var(--theme-border);
     background: var(--theme-card);
-    border-radius: 10px;
+    border-radius: var(--theme-radius-tile);
     padding: 8px 14px;
     min-width: 220px;
     color: var(--theme-foreground);
@@ -388,56 +467,34 @@ h3 {
     --tile-accent: #e5483f;
     position: relative;
     overflow: hidden;
-    border: 1px solid color-mix(in oklab, var(--tile-accent) 14%, var(--theme-border));
-    border-top: 3px solid var(--tile-accent);
-    border-radius: 14px;
-    padding: 14px;
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 40%),
-      radial-gradient(
-        circle at 100% 0,
-        color-mix(in srgb, var(--tile-accent) 10%, transparent),
-        transparent 58%
-      ),
-      color-mix(in oklab, var(--theme-card) 80%, transparent);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.05),
-      0 12px 28px -18px rgba(0, 0, 0, 0.8);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--theme-radius-tile);
+    padding: 12px;
+    background: var(--theme-card);
     transition:
-      transform 0.18s ease,
-      box-shadow 0.18s ease,
-      border-color 0.18s ease;
+      background-color 80ms,
+      border-color 80ms;
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
 
   .tile:hover {
-    background:
-      radial-gradient(
-        circle at 100% 0,
-        color-mix(in srgb, var(--tile-accent) 10%, transparent),
-        transparent 58%
-      ),
-      rgba(255, 255, 255, 0.02);
-    transform: translateY(-2px);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.08),
-      0 16px 32px -16px color-mix(in srgb, var(--tile-accent) 38%, transparent);
+    background: var(--theme-card-hover);
+    border-color: var(--theme-border-hover);
   }
 
   .tile-icon {
     display: inline-flex;
     align-self: flex-start;
     border: 1px solid color-mix(in srgb, var(--tile-accent) 42%, transparent);
-    border-radius: 8px;
+    border-radius: var(--theme-radius-tile);
     padding: 3px;
-    box-shadow: 0 0 10px color-mix(in srgb, var(--tile-accent) 16%, transparent);
   }
 
   .tile b {
     font-family: var(--theme-font-display, inherit);
-    font-size: 14.5px;
+    font-size: 15px;
     font-weight: 600;
   }
 
@@ -452,16 +509,16 @@ h3 {
 
   .tile small {
     color: var(--theme-foreground-muted);
-    font-size: 12.5px;
+    font-size: 12px;
   }
 
   .tier {
     font-family: var(--theme-font-display, inherit);
-    font-size: 10.5px;
+    font-size: 12px;
     line-height: 1;
     font-weight: 700;
     padding: 3px 7px;
-    border-radius: 5px;
+    border-radius: var(--theme-radius-item);
     align-self: flex-start;
     letter-spacing: 0.4px;
   }
@@ -510,7 +567,7 @@ h3 {
     display: block;
     width: 100%;
     max-width: 38px;
-    border-radius: 5px 5px 0 0;
+    border-radius: var(--theme-radius-item) var(--theme-radius-item) 0 0;
     background: var(--theme-crimson);
   }
 
@@ -543,6 +600,9 @@ h3 {
 .progress-sweep {
   animation: progress-sweep 1.1s ease-in-out infinite;
 }
+html[data-motion="off"] .progress-sweep {
+  width: 100%;
+}
 @media (prefers-reduced-motion: reduce) {
   .progress-sweep {
     animation: none;
@@ -573,7 +633,7 @@ h3 {
 
 ::selection {
   background: color-mix(in oklab, var(--theme-crimson) 45%, transparent);
-  color: #fff;
+  color: var(--theme-text-bright);
 }
 
 /* Scrollbar styling */
@@ -627,7 +687,7 @@ h3 {
 .scrollbar-edge::-webkit-scrollbar-thumb {
   border: 4px solid transparent;
   background-clip: content-box;
-  border-radius: 8px;
+  border-radius: var(--theme-radius-tile);
 }
 
 /* Drag region for custom title bar */

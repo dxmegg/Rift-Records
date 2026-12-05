@@ -150,8 +150,8 @@ export default function Friends() {
     <button
       type="button"
       onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : true }))}
-      className={`${align} text-[10px] font-bold uppercase tracking-wider hover:text-lol-text-bright ${
-        sort.key === key ? "text-lol-gold" : "text-lol-text"
+      className={`${align} text-label font-bold uppercase tracking-wider hover:text-lol-text-bright ${
+        sort.key === key ? "text-fg-subtle" : "text-lol-text"
       }`}
     >
       {label}
@@ -163,10 +163,10 @@ export default function Friends() {
     <div className="flex min-h-full w-full flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
+          <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
             Friends & Foes
           </h1>
-          <p className="mt-2 text-[13px] text-lol-text">
+          <p className="mt-2 text-body text-lol-text">
             {relation === "friends"
               ? "People on your team and how you do together"
               : "People on the other team and how often you beat them"}
@@ -187,7 +187,7 @@ export default function Friends() {
         </div>
       </div>
 
-      <div className="grid shrink-0 grid-cols-1 gap-3 md:grid-cols-3">
+      <div className="grid shrink-0 grid-cols-1 gap-3 xl:grid-cols-3">
         {highlights.map(({ label, row, value }) => (
           <Link
             key={label}
@@ -198,17 +198,17 @@ export default function Friends() {
               {row?.icon(48)}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[10px] font-bold uppercase tracking-widest text-lol-gold">
+              <span className="block text-label font-bold uppercase tracking-widest text-fg-subtle">
                 {label}
               </span>
-              <span className="block truncate font-display text-[15px] font-bold text-lol-text-bright">
+              <span className="block font-display text-title font-bold text-lol-text-bright [overflow-wrap:anywhere]">
                 {row?.name ?? "Not enough games"}
               </span>
-              <span className="block text-[12px] text-lol-text">
+              <span className="block text-caption text-lol-text">
                 {row ? `${row.wins}W ${row.games - row.wins}L` : "10 games needed"}
               </span>
             </span>
-            <span className="shrink-0 font-display text-[18px] font-bold tabular-nums text-lol-text-bright">
+            <span className="shrink-0 font-display text-section font-bold tabular-nums text-lol-text-bright">
               {row ? value(row) : "—"}
             </span>
           </Link>
@@ -228,7 +228,7 @@ export default function Friends() {
                 {value}
               </FilterChip>
             ))}
-          <span className="ml-3 text-[10px] font-bold uppercase tracking-wider text-lol-text">
+          <span className="ml-3 text-label font-bold uppercase tracking-wider text-lol-text">
             Min games
           </span>
           {[0, 3, 10, 25].map((n) => (
@@ -236,7 +236,7 @@ export default function Friends() {
               {n ? `${n}+` : "Any"}
             </FilterChip>
           ))}
-          <span className="ml-auto text-xs text-lol-text">
+          <span className="ml-auto text-caption text-lol-text">
             {formatNumber(shown.length)} {shownSubject}
           </span>
           <SearchInput
@@ -248,14 +248,14 @@ export default function Friends() {
           />
         </div>
         <div className={`${columns} border-b border-lol-border/40 py-2`}>
-          <span className="text-right text-[10px] font-bold text-lol-text">#</span>
+          <span className="text-right text-caption font-bold text-lol-text">#</span>
           {header(
             "name",
             { players: "Player", champions: "Champion", groups: "Group" }[shownSubject],
             "text-left",
           )}
           {header("games", "Games")}
-          <span className="text-right text-[10px] font-bold uppercase tracking-wider text-lol-text">
+          <span className="text-right text-label font-bold uppercase tracking-wider text-lol-text">
             Record
           </span>
           {header("winRate", "Win rate", "text-left")}
@@ -264,7 +264,7 @@ export default function Friends() {
         </div>
 
         {loading || shown.length === 0 ? (
-          <div className="py-10 text-center text-sm text-lol-text">
+          <div className="py-10 text-center text-body text-lol-text">
             {loading ? "Loading…" : "Nobody matches these filters."}
           </div>
         ) : (
@@ -276,25 +276,25 @@ export default function Friends() {
                 to={row.to}
                 className={`${columns} border-b border-lol-border/30 py-2 transition-colors last:border-0 hover:bg-white/[0.05]`}
               >
-                <span className="text-right text-xs tabular-nums text-lol-text/60">
+                <span className="text-right text-caption font-mono tabular-nums text-fg-subtle">
                   {index + 1}
                 </span>
                 <span className="flex min-w-0 items-center gap-3">
                   <span className="shrink-0">{row.icon(34)}</span>
-                  <span className="truncate text-[14px] font-semibold text-lol-text-bright">
+                  <span className="text-title font-semibold text-lol-text-bright [overflow-wrap:anywhere]">
                     {row.name}
                   </span>
                 </span>
-                <span className="text-right text-[13px] tabular-nums text-lol-text-bright">
+                <span className="text-right text-body font-mono tabular-nums text-lol-text-bright">
                   {formatNumber(row.games)}
                 </span>
-                <span className="text-right text-xs tabular-nums">
+                <span className="text-right text-caption font-mono tabular-nums">
                   <span className="text-lol-win">{row.wins}W</span>{" "}
                   <span className="text-lol-loss">{row.games - row.wins}L</span>
                 </span>
                 <span className="flex items-center gap-2">
                   <span
-                    className={`w-14 font-display text-[15px] font-bold tabular-nums ${rate >= 50 ? "text-lol-win" : "text-lol-loss"}`}
+                    className={`w-14 font-display text-title font-bold tabular-nums ${rate >= 50 ? "text-lol-win" : "text-lol-loss"}`}
                   >
                     {rate.toFixed(1)}%
                   </span>
@@ -302,10 +302,10 @@ export default function Friends() {
                     <span className="block h-full bg-lol-win" style={{ width: `${rate}%` }} />
                   </span>
                 </span>
-                <span className="text-right text-[13px] tabular-nums text-lol-text">
+                <span className="text-right text-body font-mono tabular-nums text-lol-text">
                   {row.kda.toFixed(2)}
                 </span>
-                <span className="text-right text-xs text-lol-text">
+                <span className="text-right text-caption text-lol-text">
                   {row.lastPlayed ? formatTimeAgo(row.lastPlayed) : ""}
                 </span>
               </Link>

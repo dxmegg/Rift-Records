@@ -12,7 +12,7 @@ const PHASES: Record<UpdateProgress["phase"], string> = {
 };
 
 const BUTTON =
-  "h-9 rounded-lg border px-3.5 text-xs font-bold uppercase tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60";
+  "h-9 rounded-tile border px-3.5 text-caption font-bold uppercase tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson";
 
 const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
@@ -25,11 +25,11 @@ function ProgressBar({ progress }: { progress: UpdateProgress | null }) {
       : null;
   return (
     <div className="mt-3" aria-live="polite">
-      <div className="mb-1.5 flex justify-between gap-3 text-[12px]">
+      <div className="mb-1.5 flex justify-between gap-3 text-caption">
         <span className="font-semibold text-lol-text-bright">
           {progress ? PHASES[progress.phase] : "Starting"}
         </span>
-        <span className="tabular-nums text-lol-text-bright">{percent}%</span>
+        <span className="font-mono tabular-nums text-lol-text-bright">{percent}%</span>
       </div>
       <div
         role="progressbar"
@@ -45,7 +45,7 @@ function ProgressBar({ progress }: { progress: UpdateProgress | null }) {
         />
       </div>
       {progress && (
-        <p className="mt-1.5 text-[11.5px] tabular-nums text-lol-text">
+        <p className="mt-1.5 text-caption font-mono tabular-nums text-lol-text">
           {megabytes(progress.received)}
           {progress.total > 0 && ` of ${megabytes(progress.total)}`}
           {progress.phase === "downloading" && ` · ${megabytes(speed)}/s`}
@@ -83,8 +83,8 @@ export function UpdatePanel() {
       <Title>Updates</Title>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-display text-[16px] font-bold text-lol-text-bright">{headline}</p>
-          <p className="text-[12px] text-lol-text">
+          <p className="font-display text-title font-bold text-lol-text-bright">{headline}</p>
+          <p className="text-caption text-lol-text">
             Installed: {version ?? "…"}
             {info?.latest && ` · Latest: ${info.latest}`}
             {checkedAt && ` · Checked at ${new Date(checkedAt).toLocaleTimeString()}`}
@@ -114,22 +114,22 @@ export function UpdatePanel() {
       </div>
 
       {status === "updating" && <ProgressBar progress={progress} />}
-      {error && <p className="mt-3 text-[12px] text-lol-loss">{error}</p>}
+      {error && <p className="mt-3 text-caption text-lol-loss">{error}</p>}
       {info?.hasUpdate && !info.canInstall && (
-        <p className="mt-3 text-[12px] text-lol-text">
+        <p className="mt-3 text-caption text-lol-text">
           In-app updating works only in the installed program. Download the new version from the
           release page.
         </p>
       )}
 
       {release && (
-        <details className="mt-3 rounded-xl border border-lol-border/50 bg-black/25 px-3 py-2">
-          <summary className="cursor-pointer text-[12px] font-semibold text-lol-text-bright">
+        <details className="mt-3 rounded-card border border-lol-border/50 bg-black/25 px-3 py-2">
+          <summary className="cursor-pointer text-caption font-semibold text-lol-text-bright">
             {releases.length > 1
               ? `What's new in the last ${releases.length} releases`
               : `What's new in ${release.version}`}
           </summary>
-          <div className="mt-2 max-h-48 overflow-y-auto text-[12px] text-lol-text">
+          <div className="mt-2 max-h-48 overflow-y-auto text-caption text-lol-text">
             {releases.map((note) => (
               <div key={note.version} className="mb-3 last:mb-0">
                 {releases.length > 1 && (
@@ -142,7 +142,7 @@ export function UpdatePanel() {
         </details>
       )}
 
-      <div className="mt-3 border-t border-lol-border/30 pt-3 text-[12px] text-lol-text">
+      <div className="mt-3 border-t border-lol-border/30 pt-3 text-caption text-lol-text">
         <p>
           Updates come from GitHub Releases of{" "}
           <button

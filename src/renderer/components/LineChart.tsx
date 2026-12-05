@@ -71,7 +71,7 @@ export function LineChart({
     chartValues.length === 0 ||
     (series != null && series.some((item) => item.values.length === 0))
   ) {
-    return <div className="text-sm text-lol-text">No data</div>;
+    return <div className="text-body text-lol-text">No data</div>;
   }
 
   const W = 600;
@@ -171,7 +171,7 @@ export function LineChart({
                 x2={plotRight}
                 y1={y(tick)}
                 y2={y(tick)}
-                stroke="rgba(255,255,255,0.05)"
+                stroke="var(--theme-border)"
                 strokeWidth="1"
               />
               <text
@@ -179,8 +179,8 @@ export function LineChart({
                 y={y(tick)}
                 textAnchor="end"
                 dominantBaseline="middle"
-                fontSize={10}
-                fill="#8a8f95"
+                fontSize={11}
+                fill="var(--theme-foreground-subtle)"
               >
                 {yFormat ? yFormat(tick) : tick}
               </text>
@@ -192,7 +192,7 @@ export function LineChart({
               x2={x(hoverIndex)}
               y1={plotTop}
               y2={H - P}
-              stroke="rgba(255,255,255,0.25)"
+              stroke="var(--theme-border-hover)"
               strokeDasharray="3 3"
             />
           )}
@@ -261,11 +261,7 @@ export function LineChart({
                           strokeLinejoin="round"
                           opacity={seriesOpacity}
                           onMouseEnter={() => setActiveSeriesIndex(index)}
-                          style={
-                            activeSeriesIndex === index
-                              ? { filter: "drop-shadow(0 0 3px currentColor)", color: item.color }
-                              : undefined
-                          }
+                          style={activeSeriesIndex === index ? { color: item.color } : undefined}
                         />
                       </g>
                     );
@@ -306,11 +302,7 @@ export function LineChart({
                   strokeWidth="2.5"
                   strokeLinejoin="round"
                   opacity={1}
-                  style={
-                    hoverIndex !== null
-                      ? { filter: "drop-shadow(0 0 3px currentColor)", color }
-                      : undefined
-                  }
+                  style={hoverIndex !== null ? { color } : undefined}
                 />
               ))}
               {values.map((value, index) =>
@@ -325,7 +317,7 @@ export function LineChart({
                         stroke={color}
                         strokeWidth="1.5"
                         opacity="0.45"
-                        style={{ filter: "drop-shadow(0 0 4px currentColor)", color }}
+                        style={{ color }}
                       />
                     )}
                     <circle
@@ -361,7 +353,7 @@ export function LineChart({
                 x={x(index)}
                 y={H - 2}
                 textAnchor={anchor}
-                className="fill-lol-text text-[10px]"
+                className="fill-lol-text text-caption"
               >
                 {label}
               </text>
@@ -370,7 +362,7 @@ export function LineChart({
         </svg>
         {hoverIndex != null && hoveredValue != null && (
           <div
-            className="absolute top-1 z-50 pointer-events-none max-w-[240px] -translate-x-1/2 whitespace-pre-wrap rounded border border-lol-border bg-[var(--theme-card)] p-2 text-xs leading-4 text-lol-text shadow-xl"
+            className="absolute top-1 z-50 pointer-events-none max-w-[240px] -translate-x-1/2 whitespace-pre-wrap rounded-tile border border-lol-border bg-[var(--theme-card)] p-2 text-caption leading-4 text-lol-text"
             style={{ left: `${(x(hoverIndex) / W) * 100}%` }}
           >
             <div className="font-medium text-lol-text-bright">
@@ -382,7 +374,7 @@ export function LineChart({
         )}
       </div>
       {showStats && statValues.length > 0 && (
-        <div className="grid grid-cols-5 gap-2 border-t border-lol-border/40 px-2 pt-2 text-[10px] uppercase tracking-wider text-lol-text">
+        <div className="grid grid-cols-5 gap-2 border-t border-lol-border/40 px-2 pt-2 text-label uppercase tracking-wider text-lol-text">
           {[
             ["Min", Math.min(...statValues), ""],
             ["Average", statValues.reduce((sum, item) => sum + item, 0) / statValues.length, ""],
@@ -399,7 +391,7 @@ export function LineChart({
             <div key={label} className="min-w-0">
               <div className="truncate">{label}</div>
               <div
-                className={`mt-0.5 truncate text-xs font-semibold tabular-nums text-lol-text-bright ${className}`}
+                className={`mt-0.5 truncate text-caption font-semibold font-mono tabular-nums text-lol-text-bright ${className}`}
               >
                 {label === "Change" && (stat as number) > 0 ? "+" : ""}
                 {format(stat as number)}
@@ -409,7 +401,7 @@ export function LineChart({
         </div>
       )}
       {series && showLegend && (
-        <div className="flex flex-wrap gap-4 px-2 pt-1 text-xs text-lol-text">
+        <div className="flex flex-wrap gap-4 px-2 pt-1 text-caption text-lol-text">
           {series.map((item) => (
             <span key={item.label} className="inline-flex items-center gap-1.5">
               <span

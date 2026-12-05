@@ -82,7 +82,7 @@ export default function ItemIcon({ itemId, size = 24, patch }: ItemIconProps) {
   if (loading || !src) {
     return (
       <div
-        className="rounded bg-white/5 border border-white/10"
+        className="rounded-tile bg-white/5 border border-white/10"
         style={{ width: size, height: size }}
       />
     );
@@ -105,7 +105,7 @@ export default function ItemIcon({ itemId, size = 24, patch }: ItemIconProps) {
         // and sit on top of the card showing the same name.
         width={size}
         height={size}
-        className="rounded"
+        className="rounded-tile"
       />
     </HoverCard>
   );

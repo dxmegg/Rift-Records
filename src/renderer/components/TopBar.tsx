@@ -81,19 +81,19 @@ export function TopBar() {
   }, []);
 
   return (
-    <header className="titlebar-drag relative z-30 flex h-12 w-full shrink-0 items-center gap-3 border-b border-lol-border/40 bg-black/25 pl-4 backdrop-blur">
+    <header className="titlebar-drag relative z-30 flex h-12 w-full shrink-0 items-center gap-3 border-b border-lol-border/40 bg-black/25 pl-4">
       <button
         type="button"
         onClick={() => navigate(-1)}
         disabled={!canGoBack}
         title="Back"
         aria-label="Back"
-        className="titlebar-no-drag flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-lol-border/60 bg-lol-card/60 text-lol-text transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60 disabled:pointer-events-none disabled:opacity-40"
+        className="titlebar-no-drag flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-lol-border/60 bg-lol-card/60 text-lol-text transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson disabled:pointer-events-none disabled:opacity-40"
       >
         <ChevronLeftIcon className="h-4 w-4" />
       </button>
       <div className="titlebar-no-drag flex items-center gap-1.5 rounded-full border border-lol-border/60 bg-lol-card/60 p-1 pr-1.5">
-        <div className="flex items-center gap-2 px-2.5 text-[12px] text-lol-text">
+        <div className="flex items-center gap-2 px-2.5 text-caption text-lol-text">
           <span className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
           {STATUS_LABEL[status]}
         </div>
@@ -101,21 +101,21 @@ export function TopBar() {
           <button
             type="button"
             onClick={() => window.api.cancelBackfill()}
-            className="rounded-full bg-lol-crimson px-3 py-1 text-[11.5px] font-semibold text-white hover:bg-lol-crimson-bright"
+            className="rounded-tile bg-button px-3 py-1 text-caption font-semibold text-on-button hover:bg-lol-text-bright"
           >
             Cancel
           </button>
         )}
       </div>
 
-      <div className="flex items-center gap-2 rounded-full border border-lol-crimson/40 bg-lol-crimson/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-lol-text-bright">
+      <div className="flex items-center gap-2 rounded-full border border-lol-crimson/40 bg-lol-crimson/10 px-3 py-1 text-label font-bold uppercase tracking-wider text-lol-text-bright">
         <span className="h-1.5 w-1.5 rounded-full bg-lol-crimson" />
         {mode === "mayhem" ? "ARAM Mayhem" : "All matches"}
       </div>
 
       {title && (
-        <div className="hidden items-center gap-2 text-[13px] font-semibold text-lol-text-bright md:flex">
-          <span className="text-lol-text/40">/</span>
+        <div className="hidden items-center gap-2 text-body font-semibold text-lol-text-bright md:flex">
+          <span className="text-fg-subtle">/</span>
           <span className="font-display tracking-wide">{title}</span>
         </div>
       )}
@@ -136,7 +136,7 @@ export function TopBar() {
             }`
           }
         >
-          <SparklesIcon className="h-4 w-4 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-125" />
+          <SparklesIcon className="h-4 w-4" />
         </NavLink>
         <NavLink
           to="/settings"
@@ -150,7 +150,7 @@ export function TopBar() {
             }`
           }
         >
-          <SettingsIcon className="h-4 w-4 transition-transform duration-300 group-hover:rotate-90" />
+          <SettingsIcon className="h-4 w-4" />
         </NavLink>
         <button
           type="button"
@@ -166,13 +166,11 @@ export function TopBar() {
                   : "Check: download the newest games missing from the League client"
           }
           aria-label="Check for new games"
-          className={`titlebar-no-drag group mr-1 flex h-8 w-8 items-center justify-center rounded-full border bg-lol-card/60 transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60 disabled:opacity-50 ${
+          className={`titlebar-no-drag group mr-1 flex h-8 w-8 items-center justify-center rounded-full border bg-lol-card/60 transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson disabled:opacity-50 ${
             checkError ? "border-lol-loss/60 text-lol-loss" : "border-lol-border/60 text-lol-text"
           }`}
         >
-          <RefreshIcon
-            className={`h-4 w-4 transition-transform duration-300 group-hover:rotate-180 ${working ? "animate-spin" : ""}`}
-          />
+          <RefreshIcon className={`h-4 w-4 ${working ? "animate-spin" : ""}`} />
         </button>
         <WindowControls />
       </div>

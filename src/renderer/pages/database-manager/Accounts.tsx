@@ -57,7 +57,7 @@ function Details({ account }: { account: SavedAccountData }) {
   return (
     <div className="grid gap-5 p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
       <div className="space-y-2">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+        <div className="text-label font-semibold uppercase tracking-wider text-fg-muted">
           Mastery {account.masteryFull ? `· ${account.masteryFull.length} champions` : ""}
         </div>
         {account.masteryFull?.length ? (
@@ -65,26 +65,26 @@ function Details({ account }: { account: SavedAccountData }) {
             {account.masteryFull.map((m) => (
               <div
                 key={m.championId}
-                className="grid grid-cols-[28px_1fr_auto_auto] items-center gap-3 border-t border-line/40 py-1.5 text-[12.5px]"
+                className="grid grid-cols-[28px_1fr_auto_auto] items-center gap-3 border-t border-line/40 py-1.5 text-body"
               >
                 <ChampionIcon championId={m.championId} size={28} />
                 <span className="truncate text-fg">{getChampionName(champions, m.championId)}</span>
-                <span className="tabular-nums text-fg-muted">Level {m.level}</span>
-                <span className="w-24 text-right tabular-nums text-fg">
+                <span className="font-mono tabular-nums text-fg-muted">Level {m.level}</span>
+                <span className="w-24 text-right font-mono tabular-nums text-fg">
                   {formatNumber(m.points)} pts
                 </span>
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-[12.5px] text-fg-muted">
+          <p className="text-body text-fg-muted">
             {account.masteryFull ? "No champion with mastery." : "Unknown: refresh the data."}
           </p>
         )}
       </div>
-      <div className="space-y-3 text-[12.5px]">
+      <div className="space-y-3 text-body">
         <div className="space-y-1">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+          <div className="text-label font-semibold uppercase tracking-wider text-fg-muted">
             Challenges
           </div>
           <p className="text-fg">
@@ -98,7 +98,7 @@ function Details({ account }: { account: SavedAccountData }) {
           </p>
         </div>
         <div className="space-y-1">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+          <div className="text-label font-semibold uppercase tracking-wider text-fg-muted">
             Honor
           </div>
           <p className="text-fg">
@@ -193,17 +193,17 @@ export default function Accounts() {
         <Link
           to="/settings"
           state={{ tab: "accounts" }}
-          className="text-[12.5px] text-accent hover:underline"
+          className="text-body text-accent hover:underline"
         >
           Hide or delete accounts in Settings ›
         </Link>
         {result && !result.ok && result.reason !== "cancelled" && (
-          <span className="text-[12.5px] text-brand-loss">
+          <span className="text-body text-brand-loss">
             {result.reason === "busy" ? `Busy: ${result.message}` : result.message}
           </span>
         )}
         {result?.ok && (
-          <span className="text-[12.5px] text-fg-muted">
+          <span className="text-body text-fg-muted">
             Refreshed {result.refreshed} of {result.total} accounts; the log says why any was left
             out.
           </span>
@@ -219,8 +219,8 @@ export default function Accounts() {
         <EmptyState variant="roomy" text="No saved accounts yet." />
       ) : (
         <Panel className="overflow-x-auto p-0">
-          <table className="w-full min-w-[1100px] text-left text-[12.5px]">
-            <thead className="text-[10.5px] uppercase tracking-wider text-fg-muted">
+          <table className="w-full min-w-[1100px] text-left text-body">
+            <thead className="text-label uppercase tracking-wider text-fg-muted">
               <tr>
                 <th className="w-8 px-2 py-2" />
                 {HEADS.map((head) => (
@@ -230,7 +230,7 @@ export default function Accounts() {
                 ))}
               </tr>
             </thead>
-            <tbody className="tabular-nums text-fg">
+            <tbody className="font-mono tabular-nums text-fg">
               {accounts.map((account) => {
                 const expanded = open === account.puuid;
                 const score = masteryScore(account);

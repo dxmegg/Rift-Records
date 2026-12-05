@@ -18,7 +18,7 @@ import { HeroTile, SplashHero } from "../components/SplashHero";
 import WinRateBar from "../components/WinRateBar";
 import { Title } from "../components/live/shared";
 
-const CARD = "min-w-0 rounded-xl border border-lol-border/50 bg-black/25 p-3";
+const CARD = "min-w-0 rounded-card border border-lol-border/50 bg-black/25 p-3";
 
 function PairCard({
   icon,
@@ -36,8 +36,8 @@ function PairCard({
       <div className="flex items-center gap-2.5">
         {icon}
         <div className="min-w-0">
-          <div className="truncate text-xs font-semibold text-lol-text-bright">{name}</div>
-          <div className="text-[10px] text-lol-text">{games} games</div>
+          <div className="truncate text-caption font-semibold text-lol-text-bright">{name}</div>
+          <div className="text-caption text-lol-text">{games} games</div>
         </div>
       </div>
       <div className="mt-2">
@@ -66,7 +66,7 @@ export default function AugmentDetail() {
   const back = (
     <Link
       to="/augments"
-      className="w-fit rounded-lg border border-lol-border bg-[var(--theme-card)] px-3 py-1.5 text-sm font-medium text-lol-text-bright transition-colors hover:border-lol-crimson/70"
+      className="w-fit rounded-tile border border-lol-border bg-[var(--theme-card)] px-3 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson/70"
     >
       ← All augments
     </Link>
@@ -76,7 +76,7 @@ export default function AugmentDetail() {
     return (
       <div className="flex w-full flex-col gap-5">
         {back}
-        <p className="py-10 text-center text-sm text-lol-text">
+        <p className="py-10 text-center text-body text-lol-text">
           {error
             ? "Could not load this augment."
             : loading || !data
@@ -101,14 +101,14 @@ export default function AugmentDetail() {
 
       <SplashHero championId={data.champions[0]?.champion_id}>
         <div className="flex items-center gap-5">
-          <div className="shrink-0 overflow-hidden rounded-2xl border border-lol-crimson/50 bg-black/40 p-1.5 shadow-[0_0_28px_var(--theme-crimson-glow)]">
+          <div className="shrink-0 overflow-hidden rounded-card border border-lol-crimson/50 bg-black/40 p-1.5">
             <AugmentIcon augmentId={id} size={84} patch={patch} />
           </div>
           <div className="min-w-0">
-            <h1 className="font-display text-[34px] font-bold leading-tight text-lol-text-bright">
+            <h1 className="font-display text-display font-bold leading-tight text-lol-text-bright">
               {name}
             </h1>
-            <p className="mt-2 text-[13px] text-lol-text">
+            <p className="mt-2 text-body text-lol-text">
               {rarity && (
                 <span className="mr-2 font-semibold" style={{ color: rarity.color }}>
                   {rarity.label}
@@ -153,7 +153,7 @@ export default function AugmentDetail() {
 
       <Panel variant="tile">
         <Title>Description</Title>
-        <div className="text-sm leading-relaxed text-lol-text">
+        <div className="text-body leading-relaxed text-lol-text">
           <RiotText markup={info?.desc || "No description available."} />
         </div>
       </Panel>

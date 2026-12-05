@@ -81,6 +81,9 @@ const RENDERER_SETTINGS = new Set([
   "active_mode",
   "show_all_mode",
   "profile_splash",
+  "appearance_amoled",
+  "appearance_finish",
+  "appearance_motion",
 ]);
 
 // Registered once for the lifetime of the app — ipcMain.handle throws on a

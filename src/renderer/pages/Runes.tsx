@@ -64,16 +64,16 @@ function KpiTile({
 }) {
   return (
     <div
-      className="relative overflow-hidden rounded-[12px] border border-lol-border p-4"
+      className="relative overflow-hidden rounded-card border border-lol-border p-4"
       style={{ background: `radial-gradient(circle at 100% 0, ${accent.tint}, transparent 65%)` }}
     >
       <span
         className="absolute inset-x-0 top-0 h-[3px]"
         style={{ backgroundColor: accent.color }}
       />
-      <div className="text-[10px] font-bold uppercase tracking-wider text-lol-text">{label}</div>
-      <div className="mt-2 text-[26px] font-bold leading-none text-lol-text-bright">{value}</div>
-      <div className="mt-1 text-xs text-lol-text">{caption}</div>
+      <div className="text-label font-bold uppercase tracking-wider text-lol-text">{label}</div>
+      <div className="mt-2 text-headline font-bold leading-none text-lol-text-bright">{value}</div>
+      <div className="mt-1 text-caption text-lol-text">{caption}</div>
     </div>
   );
 }
@@ -100,7 +100,7 @@ function HighlightCard({
   const iconId = rune?.rune_id ?? 0;
   return (
     <div
-      className="relative min-h-[132px] overflow-hidden rounded-[12px] border border-lol-border p-4"
+      className="relative min-h-[132px] overflow-hidden rounded-card border border-lol-border p-4"
       style={{ background: `radial-gradient(circle at 100% 0, ${accent.tint}, transparent 65%)` }}
       title={emptyTitle}
     >
@@ -110,24 +110,21 @@ function HighlightCard({
       />
       <div className="flex items-start gap-3">
         {rune ? (
-          <div
-            className="shrink-0 rounded-lg border p-1 shadow-[0_0_14px_rgba(229,72,63,0.18)]"
-            style={{ borderColor: accent.color }}
-          >
+          <div className="shrink-0 rounded-tile border p-1" style={{ borderColor: accent.color }}>
             <RuneIcon runeId={iconId} path={runeData[iconId]?.icon} size={40} />
           </div>
         ) : (
-          <div className="h-[50px] w-[50px] shrink-0 rounded-lg border border-lol-border bg-black/10" />
+          <div className="h-[50px] w-[50px] shrink-0 rounded-tile border border-lol-border bg-black/10" />
         )}
         <div className="min-w-0">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-lol-text">
-            {title}
-          </div>
-          <div className="mt-1 truncate text-sm font-bold text-lol-text-bright">
+          <div className="text-label font-bold uppercase tracking-wider text-lol-text">{title}</div>
+          <div className="mt-1 truncate text-body font-bold text-lol-text-bright">
             {rune ? (treeName ?? runeName(runeData, rune.rune_id)) : "—"}
           </div>
-          <div className="mt-1 text-xl font-bold leading-none text-lol-text-bright">{value}</div>
-          <div className="mt-1 text-[11px] text-lol-text">{caption}</div>
+          <div className="mt-1 text-section font-bold leading-none text-lol-text-bright">
+            {value}
+          </div>
+          <div className="mt-1 text-caption text-lol-text">{caption}</div>
         </div>
       </div>
     </div>
@@ -198,7 +195,7 @@ export default function Runes() {
     <div className="flex min-h-full w-full flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="relative pl-4 font-display text-[30px] font-bold leading-tight tracking-[0.2px] text-lol-text-bright before:absolute before:left-1 before:top-1/2 before:h-2 before:w-2 before:-translate-y-1/2 before:rotate-45 before:bg-lol-crimson after:absolute after:bottom-[-8px] after:left-4 after:h-px after:w-28 after:bg-gradient-to-r after:from-lol-crimson/70 after:to-transparent">
+          <h1 className="relative pl-4 font-display text-headline font-bold leading-tight tracking-[0.2px] text-lol-text-bright before:absolute before:left-1 before:top-1/2 before:h-2 before:w-2 before:-translate-y-1/2 before:rotate-45 before:bg-lol-crimson after:absolute after:bottom-[-8px] after:left-4 after:h-px after:w-28 after:bg-gradient-to-r after:from-lol-crimson/70 after:to-transparent">
             Runes
           </h1>
           <p className="mt-1.5 text-lol-text">Keystones and rune pages you actually play</p>
@@ -210,7 +207,7 @@ export default function Runes() {
       </div>
 
       {loading || !data ? (
-        <div className="rounded-[14px] border border-lol-border p-8 text-center text-sm text-lol-text">
+        <div className="rounded-card border border-lol-border p-8 text-center text-body text-lol-text">
           Loading…
         </div>
       ) : (
@@ -294,7 +291,7 @@ export default function Runes() {
             <div className="mb-4 flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-lol-text">
+                  <span className="text-label font-bold uppercase tracking-wider text-lol-text">
                     Min games
                   </span>
                   {(
@@ -309,7 +306,7 @@ export default function Runes() {
                       key={label}
                       active={minGames === value}
                       onClick={() => setMinGames(value)}
-                      className="h-8 px-3 text-xs font-semibold"
+                      className="h-8 px-3 text-caption font-semibold"
                     >
                       {label}
                     </FilterChip>
@@ -323,7 +320,7 @@ export default function Runes() {
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-lol-text">
+                <span className="text-label font-bold uppercase tracking-wider text-lol-text">
                   Sort
                 </span>
                 {(
@@ -336,7 +333,7 @@ export default function Runes() {
                     key={value}
                     active={sortMode === value}
                     onClick={() => setSortMode(value)}
-                    className="h-8 px-3 text-xs font-semibold"
+                    className="h-8 px-3 text-caption font-semibold"
                   >
                     {label}
                   </FilterChip>
@@ -346,15 +343,15 @@ export default function Runes() {
 
             <div className="mb-5">
               <div className="mb-3 flex items-baseline justify-between">
-                <h2 className="relative pl-3 font-display text-xl font-semibold text-lol-text-bright before:absolute before:left-0 before:top-1/2 before:h-1.5 before:w-1.5 before:-translate-y-1/2 before:rotate-45 before:bg-lol-crimson after:absolute after:bottom-[-6px] after:left-3 after:h-px after:w-20 after:bg-gradient-to-r after:from-lol-crimson/60 after:to-transparent">
+                <h2 className="relative pl-3 font-display text-section font-semibold text-lol-text-bright before:absolute before:left-0 before:top-1/2 before:h-1.5 before:w-1.5 before:-translate-y-1/2 before:rotate-45 before:bg-lol-crimson after:absolute after:bottom-[-6px] after:left-3 after:h-px after:w-20 after:bg-gradient-to-r after:from-lol-crimson/60 after:to-transparent">
                   Keystones
                 </h2>
-                <span className="text-xs uppercase tracking-wider text-lol-text">
+                <span className="text-caption uppercase tracking-wider text-lol-text">
                   {formatNumber(sorted.length)} shown
                 </span>
               </div>
               {sorted.length === 0 ? (
-                <div className="py-8 text-center text-sm text-lol-text">No runes played yet.</div>
+                <div className="py-8 text-center text-body text-lol-text">No runes played yet.</div>
               ) : (
                 <TileGrid>
                   {sorted.map((rune) => {

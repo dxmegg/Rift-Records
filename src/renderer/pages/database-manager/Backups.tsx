@@ -44,7 +44,7 @@ function GameList({ label, ids }: { label: string; ids: number[] }) {
     }
   };
   return (
-    <div className="space-y-1 text-[12.5px] text-lol-text">
+    <div className="space-y-1 text-body text-lol-text">
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -63,7 +63,7 @@ function GameList({ label, ids }: { label: string; ids: number[] }) {
         {copied && <span>{copied}</span>}
       </div>
       {open && (
-        <p className="max-h-[160px] overflow-auto font-mono text-[11.5px]">
+        <p className="max-h-[160px] overflow-auto font-mono text-caption">
           {ids.slice(0, SHOWN_IDS).join(", ")}
           {ids.length > SHOWN_IDS && ` … and ${formatNumber(ids.length - SHOWN_IDS)} more`}
         </p>
@@ -79,12 +79,12 @@ function ComparePanel({ compare, created }: { compare: BackupCompare; created: n
   const rows = showSame ? compare.rows : changed;
   return (
     <Panel className="space-y-3">
-      <h2 className="font-display text-[16px] font-bold text-lol-text-bright">
+      <h2 className="font-display text-title font-bold text-lol-text-bright">
         Backup of {created === null ? compare.file : when(created)} vs current database
       </h2>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] max-w-[760px] text-left text-[12.5px]">
-          <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+        <table className="w-full min-w-[520px] max-w-[760px] text-left text-body">
+          <thead className="text-label uppercase tracking-wider text-lol-text">
             <tr>
               <th className="px-2 py-1.5 font-semibold">Table</th>
               <th className="px-2 py-1.5 text-right font-semibold">Backup</th>
@@ -92,10 +92,10 @@ function ComparePanel({ compare, created }: { compare: BackupCompare; created: n
               <th className="px-2 py-1.5 text-right font-semibold">Difference</th>
             </tr>
           </thead>
-          <tbody className="tabular-nums">
+          <tbody className="font-mono tabular-nums">
             {rows.map((row) => (
               <tr key={row.table} className="border-t border-white/[0.05] text-lol-text-bright">
-                <td className="px-2 py-1 font-mono text-[11.5px]">{row.table}</td>
+                <td className="px-2 py-1 font-mono text-caption">{row.table}</td>
                 <td className="px-2 py-1 text-right">
                   {row.backup === null ? "–" : formatNumber(row.backup)}
                 </td>
@@ -119,7 +119,7 @@ function ComparePanel({ compare, created }: { compare: BackupCompare; created: n
       {same.length > 0 && (
         <button
           type="button"
-          className="text-[12px] text-lol-text hover:text-lol-text-bright"
+          className="text-caption text-lol-text hover:text-lol-text-bright"
           onClick={() => setShowSame((value) => !value)}
         >
           {showSame
@@ -218,12 +218,12 @@ export default function Backups() {
         <Button variant="subtle" onClick={() => void window.api.openBackupFolder()}>
           Open folder
         </Button>
-        <span className="text-[11.5px] text-lol-text">
+        <span className="text-caption text-lol-text">
           Verify and Compare only read: a packed backup is unpacked into a temporary folder and
           removed after. Restore asks first, as in Settings.
         </span>
         {note && (
-          <span className={`text-[12px] ${note.bad ? "text-lol-loss" : "text-lol-text-bright"}`}>
+          <span className={`text-caption ${note.bad ? "text-lol-loss" : "text-lol-text-bright"}`}>
             {note.text}
           </span>
         )}
@@ -243,8 +243,8 @@ export default function Backups() {
         <EmptyState variant="roomy" text="No backups yet." />
       ) : (
         <Panel className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-[12.5px]">
-            <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+          <table className="w-full min-w-[720px] text-left text-body">
+            <thead className="text-label uppercase tracking-wider text-lol-text">
               <tr>
                 <th className="px-2 py-1.5 font-semibold">Date</th>
                 <th className="px-2 py-1.5 font-semibold">Reason</th>
@@ -263,10 +263,10 @@ export default function Backups() {
                         {when(backup.created)}
                       </td>
                       <td className="px-2 py-2 text-lol-text">{backup.reason}</td>
-                      <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                      <td className="whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums">
                         {formatBytes(backup.size)}
                       </td>
-                      <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                      <td className="whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums">
                         {backup.games === null ? "–" : formatNumber(backup.games)}
                       </td>
                       <td className="whitespace-nowrap px-2 py-2 text-right">
@@ -299,7 +299,7 @@ export default function Backups() {
                       <tr>
                         <td
                           colSpan={5}
-                          className={`px-2 pb-2 text-[12px] ${check.ok && check.result.problems.length === 0 ? "text-lol-win" : "text-lol-loss"}`}
+                          className={`px-2 pb-2 text-caption ${check.ok && check.result.problems.length === 0 ? "text-lol-win" : "text-lol-loss"}`}
                         >
                           {check.ok
                             ? check.result.problems.length === 0

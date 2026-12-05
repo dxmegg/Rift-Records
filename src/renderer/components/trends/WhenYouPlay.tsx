@@ -91,17 +91,17 @@ function Cell({
       }
     >
       <div
-        className={`flex h-12 min-w-0 flex-col items-center justify-center rounded-lg leading-tight hover:ring-2 hover:ring-[var(--theme-text-bright)]/60 ${total ? "ring-1 ring-[var(--theme-gold)]/50" : ""}`}
+        className={`flex h-12 min-w-0 flex-col items-center justify-center rounded-tile leading-tight hover:ring-2 hover:ring-[var(--theme-text-bright)]/60 ${total ? "ring-1 ring-[var(--theme-gold)]/50" : ""}`}
         style={{ background: background(count, average) }}
       >
         {games > 0 && (
           <>
             <b
-              className={`text-[15px] tabular-nums ${thin ? "text-lol-text" : "text-lol-text-bright"}`}
+              className={`text-title font-mono tabular-nums ${thin ? "text-lol-text" : "text-lol-text-bright"}`}
             >
               {value.toFixed(0)}%
             </b>
-            <span className="text-[12px] tabular-nums text-lol-text-bright/75">
+            <span className="text-caption font-mono tabular-nums text-lol-text">
               {formatNumber(games)}
             </span>
           </>
@@ -128,7 +128,7 @@ function DayHour({ data }: { data: TrendsData["dayHourMatrix"] }) {
     <div className="flex flex-col gap-3">
       <div className="overflow-x-auto scroll-themed">
         <div className="flex min-w-[760px] flex-col gap-1">
-          <div className={`${GRID} text-center text-[13px] text-lol-text`}>
+          <div className={`${GRID} text-center text-body text-lol-text`}>
             <span />
             {BLOCKS.map((start) => (
               <span key={start}>{span(start)}</span>
@@ -138,7 +138,7 @@ function DayHour({ data }: { data: TrendsData["dayHourMatrix"] }) {
           </div>
           {WEEKDAY_ORDER.map((weekday) => (
             <div key={weekday} className={GRID}>
-              <b className="self-center text-[13px] text-lol-text-bright">
+              <b className="self-center text-body text-lol-text-bright">
                 {WEEKDAY_FULL[weekday].slice(0, 3)}
               </b>
               {BLOCKS.map((start) => (
@@ -159,7 +159,7 @@ function DayHour({ data }: { data: TrendsData["dayHourMatrix"] }) {
             </div>
           ))}
           <div className={`${GRID} mt-2`}>
-            <b className="self-center text-[13px] text-lol-gold">All</b>
+            <b className="self-center text-body text-lol-gold">All</b>
             {BLOCKS.map((start) => (
               <Cell
                 key={start}
@@ -174,16 +174,16 @@ function DayHour({ data }: { data: TrendsData["dayHourMatrix"] }) {
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-[13px] text-lol-text">
+      <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-body text-lol-text">
         <span>win rate (your average {average.toFixed(0)}%)</span>
-        <span className="tabular-nums">{Math.round(average - SPREAD)}% or less</span>
+        <span className="font-mono tabular-nums">{Math.round(average - SPREAD)}% or less</span>
         <i
           className="block h-3 w-40 rounded-full"
           style={{ background: `linear-gradient(to right, ${green(10)}, ${green(85)})` }}
           aria-hidden="true"
         />
-        <span className="tabular-nums">{Math.round(average + SPREAD)}% or more</span>
-        <i className="ml-2 block h-3 w-5 rounded" style={{ background: FAINT }} />
+        <span className="font-mono tabular-nums">{Math.round(average + SPREAD)}% or more</span>
+        <i className="ml-2 block h-3 w-5 rounded-tile" style={{ background: FAINT }} />
         <span>under {MIN_GAMES} games</span>
       </div>
     </div>
@@ -238,7 +238,7 @@ function Mini({
             >
               <div className="flex h-full min-w-0 flex-1 items-end">
                 <i
-                  className={`block w-full rounded-sm hover:brightness-125 ${i === winner ? "bg-[var(--theme-gold)]" : thin ? "bg-lol-border" : "bg-lol-crimson/50"}`}
+                  className={`block w-full rounded-item hover:brightness-125 ${i === winner ? "bg-[var(--theme-gold)]" : thin ? "bg-lol-border" : "bg-lol-crimson/50"}`}
                   style={{ height: `${Math.max(4, (value / top) * 100)}%` }}
                 />
               </div>
@@ -246,7 +246,7 @@ function Mini({
           );
         })}
       </div>
-      <div className="mt-1 flex gap-1 text-center text-[12px] text-lol-text">
+      <div className="mt-1 flex gap-1 text-center text-caption text-lol-text">
         {rows.map((row, i) => (
           <span key={row.label} className="min-w-0 flex-1 whitespace-nowrap">
             {/* More than 12 columns: every other label, or they no longer fit a narrow tile */}
@@ -271,11 +271,11 @@ function Highlight({
 }) {
   return (
     <section className="app-tile flex min-w-0 flex-col !p-4">
-      <div className="text-[12px] font-bold uppercase tracking-widest text-lol-gold">{label}</div>
-      <b className="truncate font-display text-[28px] leading-tight text-lol-text-bright">
+      <div className="text-caption font-bold uppercase tracking-widest text-fg-subtle">{label}</div>
+      <b className="truncate font-display text-headline leading-tight text-lol-text-bright">
         {value}
       </b>
-      <div className="text-[15px] text-lol-text">{detail}</div>
+      <div className="text-title text-lol-text">{detail}</div>
       {children}
     </section>
   );
@@ -302,7 +302,7 @@ function ActivityMap({ data, days }: { data: TrendsData; days: number | null }) 
     <div className="flex flex-col gap-1">
       {grid.columns && (
         <div
-          className="grid gap-1 text-center text-[13px] text-lol-text"
+          className="grid gap-1 text-center text-body text-lol-text"
           style={{ gridTemplateColumns: columns }}
         >
           {labelled && <span />}
@@ -313,7 +313,7 @@ function ActivityMap({ data, days }: { data: TrendsData; days: number | null }) 
       )}
       {grid.rows.map((row, r) => (
         <div key={r} className="grid gap-1" style={{ gridTemplateColumns: columns }}>
-          {labelled && <b className="self-center text-[13px] text-lol-text-bright">{row.label}</b>}
+          {labelled && <b className="self-center text-body text-lol-text-bright">{row.label}</b>}
           {row.cells.map((cell, i) =>
             cell == null ? (
               <span key={i} />
@@ -353,13 +353,13 @@ function ActivityMap({ data, days }: { data: TrendsData; days: number | null }) 
                 }
               >
                 <div
-                  className={`flex ${height} min-w-0 flex-col justify-between rounded-lg px-2 py-1.5 hover:ring-2 hover:ring-[var(--theme-text-bright)]/60`}
+                  className={`flex ${height} min-w-0 flex-col justify-between rounded-tile px-2 py-1.5 hover:ring-2 hover:ring-[var(--theme-text-bright)]/60`}
                   style={{ background: fill(cell.games) }}
                 >
-                  <span className="truncate text-[12px] text-lol-text-bright/75">
+                  <span className="truncate text-caption text-lol-text">
                     {grid.unit === "month" ? "" : cell.short}
                   </span>
-                  <b className="self-end font-display text-[18px] leading-none tabular-nums text-lol-text-bright">
+                  <b className="self-end font-display text-section leading-none tabular-nums text-lol-text-bright">
                     {cell.games || ""}
                   </b>
                 </div>

@@ -35,17 +35,17 @@ export function LivePostGame() {
 
   return (
     <Panel variant="tile" accent="var(--color-lol-gold)">
-      <Title aside={<span className="text-[13px] text-lol-text">test view</span>}>
+      <Title aside={<span className="text-body text-lol-text">test view</span>}>
         Post-game data
       </Title>
       {games.length === 0 ? (
-        <p className="text-[12.5px] text-lol-text">
+        <p className="text-body text-lol-text">
           Nothing captured yet. Keep the app running until the end-of-game screen closes.
         </p>
       ) : (
         games.map((game) => (
           <div key={game.gameId} className="border-b border-lol-border/25 py-2">
-            <p className="text-[13px] text-lol-text-bright">
+            <p className="text-body text-lol-text-bright">
               <Link to={`/match/${game.gameId}`} className="font-semibold hover:underline">
                 Game {game.gameId}
               </Link>{" "}
@@ -53,11 +53,11 @@ export function LivePostGame() {
             </p>
             {Object.entries(game.data).map(([kind, data]) => (
               <details key={kind} className="mt-1">
-                <summary className="cursor-pointer text-[12px] text-lol-text">
+                <summary className="cursor-pointer text-caption text-lol-text">
                   {KINDS[kind] ?? kind}
                   {Array.isArray(data) ? ` (${data.length})` : ""}
                 </summary>
-                <pre className="scroll-themed mt-1 max-h-[320px] overflow-auto rounded-lg border border-lol-border/60 bg-black/40 p-3 font-mono text-[11px] text-lol-text-bright">
+                <pre className="scroll-themed mt-1 max-h-[320px] overflow-auto rounded-tile border border-lol-border/60 bg-black/40 p-3 font-mono text-caption text-lol-text-bright">
                   {JSON.stringify(data, null, 2)}
                 </pre>
               </details>

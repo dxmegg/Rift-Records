@@ -11,7 +11,7 @@ interface SummonerSpellIconProps {
 export default function SummonerSpellIcon({
   spellId,
   size = 16,
-  className = "rounded",
+  className = "rounded-tile",
 }: SummonerSpellIconProps) {
   const spells = useSummonerSpellData();
   const [broken, setBroken] = useState(false);

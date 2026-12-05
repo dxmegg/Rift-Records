@@ -146,7 +146,7 @@ export default function Items() {
         ),
         icon: (size) => <ItemIcon itemId={row.item_id} size={size} patch={patch} />,
         extra: (
-          <span className="tabular-nums">
+          <span className="font-mono tabular-nums">
             {row.avgBuyTimeMs != null && `${formatBuyTime(row.avgBuyTimeMs)} · `}
             {price ? `${formatNumber(price)} g` : "—"}
           </span>

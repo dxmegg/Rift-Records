@@ -40,9 +40,9 @@ export function DownloadCheck({
   const { checks, plan, filtered } = result;
   return (
     <Panel className="space-y-4">
-      <h2 className="font-display text-[16px] font-bold text-lol-text-bright">Check</h2>
+      <h2 className="font-display text-title font-bold text-lol-text-bright">Check</h2>
       {checks && (
-        <ul className="space-y-1.5 text-[12.5px]">
+        <ul className="space-y-1.5 text-body">
           {checks.map((check) => (
             <li key={check.id} className="flex min-w-0 gap-3">
               <span className={`w-16 shrink-0 font-semibold ${STATUS[check.status].className}`}>
@@ -68,13 +68,13 @@ export function DownloadCheck({
           <>
             {plan.map((step, index) => (
               <div key={index} className="space-y-2">
-                <h3 className="text-[13px] font-semibold text-lol-text-bright">
+                <h3 className="text-body font-semibold text-lol-text-bright">
                   {index + 1}. {SOURCE_LABELS[step.step.source]} · {MODE_LABELS[step.step.mode]}
                 </h3>
                 <PlanTable plan={step} filtered={filtered} />
               </div>
             ))}
-            <p className="text-[11.5px] text-lol-text">
+            <p className="text-caption text-lol-text">
               Each step counts what is missing now: games an earlier step fills are not asked for
               again, so later steps usually do fewer.
             </p>
@@ -95,8 +95,8 @@ function PlanTable({ plan, filtered }: { plan: DownloadPlan; filtered: boolean }
   return (
     <div className="space-y-2">
       <div className="max-h-[320px] overflow-auto">
-        <table className="w-full min-w-[560px] text-left text-[12.5px]">
-          <thead className="sticky top-0 bg-lol-card text-[11px] uppercase tracking-wider text-lol-text">
+        <table className="w-full min-w-[560px] text-left text-body">
+          <thead className="sticky top-0 bg-lol-card text-label uppercase tracking-wider text-lol-text">
             <tr>
               {["Account", "Games to do", "Set aside", "Not on the source"].map((head) => (
                 <th key={head} className="px-2 py-1.5 font-semibold">
@@ -105,7 +105,7 @@ function PlanTable({ plan, filtered }: { plan: DownloadPlan; filtered: boolean }
               ))}
             </tr>
           </thead>
-          <tbody className="tabular-nums text-lol-text-bright">
+          <tbody className="font-mono tabular-nums text-lol-text-bright">
             {plan.accounts.map((account, index) => (
               <tr key={`${account.account}-${index}`} className="border-t border-white/[0.05]">
                 <td className="max-w-[200px] truncate px-2 py-1" title={account.account}>
@@ -126,14 +126,14 @@ function PlanTable({ plan, filtered }: { plan: DownloadPlan; filtered: boolean }
           </tbody>
         </table>
       </div>
-      <p className="text-[12.5px] text-lol-text-bright">
+      <p className="text-body text-lol-text-bright">
         {plan.total === null
           ? "The total is known once the source lists the games."
           : `${plan.total} ${plan.total === 1 ? "game" : "games"} in all.`}
         {plan.riotMinutes !== null &&
           ` At the paced Riot limit about ${formatDuration(plan.riotMinutes * 60_000)}.`}
       </p>
-      <p className="text-[11.5px] text-lol-text">
+      <p className="text-caption text-lol-text">
         Set aside: games a source already answered it does not have; gap fills leave them out. Not
         on the source: Mayhem games, which Match-V5 does not serve.
       </p>
@@ -146,14 +146,14 @@ function SmartFillTable({ plan }: { plan: SmartFillPlan }) {
   const rows = plan.bySource.filter((line) => line.games > 0 || line.fallback > 0);
   return (
     <div className="space-y-3">
-      <table className="w-full max-w-[640px] text-left text-[12.5px]">
-        <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+      <table className="w-full max-w-[640px] text-left text-body">
+        <thead className="text-label uppercase tracking-wider text-lol-text">
           <tr>
             <th className="px-2 py-1.5 font-semibold">Source</th>
             <th className="px-2 py-1.5 font-semibold">Games</th>
           </tr>
         </thead>
-        <tbody className="tabular-nums text-lol-text-bright">
+        <tbody className="font-mono tabular-nums text-lol-text-bright">
           {rows.map((line) => (
             <tr key={line.source} className="border-t border-white/[0.05]">
               <td className="px-2 py-1">{SOURCE_LABELS[line.source]}</td>
@@ -168,14 +168,14 @@ function SmartFillTable({ plan }: { plan: SmartFillPlan }) {
         </tbody>
       </table>
       {plan.unrecoverable.length > 0 && (
-        <table className="w-full max-w-[640px] text-left text-[12.5px]">
-          <thead className="text-[11px] uppercase tracking-wider text-lol-text">
+        <table className="w-full max-w-[640px] text-left text-body">
+          <thead className="text-label uppercase tracking-wider text-lol-text">
             <tr>
               <th className="px-2 py-1.5 font-semibold">Can&apos;t be recovered</th>
               <th className="px-2 py-1.5 font-semibold">Games</th>
             </tr>
           </thead>
-          <tbody className="tabular-nums text-lol-text-bright">
+          <tbody className="font-mono tabular-nums text-lol-text-bright">
             {plan.unrecoverable.map((line) => (
               <tr key={line.reason} className="border-t border-white/[0.05]">
                 <td className="px-2 py-1">{line.reason}</td>
@@ -185,10 +185,10 @@ function SmartFillTable({ plan }: { plan: SmartFillPlan }) {
           </tbody>
         </table>
       )}
-      <p className="text-[12.5px] text-lol-text-bright">
+      <p className="text-body text-lol-text-bright">
         {plan.total} {plan.total === 1 ? "game" : "games"} missing data in all.
       </p>
-      <p className="text-[11.5px] text-lol-text">
+      <p className="text-caption text-lol-text">
         Each step asks only for what is still missing after the steps before it. Match-V5 steps in
         for games the service fails on, in modes it serves.
       </p>

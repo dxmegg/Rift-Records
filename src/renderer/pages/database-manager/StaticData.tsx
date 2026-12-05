@@ -74,10 +74,10 @@ export default function StaticData() {
         <Button disabled={running} onClick={() => void refresh()}>
           Refresh static data
         </Button>
-        <span className="text-[12.5px] text-fg-muted">
+        <span className="text-body text-fg-muted">
           Downloads every set again; offline, the old copies stay. Nothing in the database changes.
         </span>
-        {message && <span className="text-[12.5px] text-brand-loss">{message}</span>}
+        {message && <span className="text-body text-brand-loss">{message}</span>}
       </div>
       {job && <JobPanel job={job} now={now} />}
 
@@ -88,8 +88,8 @@ export default function StaticData() {
       ) : (
         <>
           <Panel className="overflow-x-auto p-0">
-            <table className="w-full min-w-[640px] text-left text-[12.5px]">
-              <thead className="text-[10.5px] uppercase tracking-wider text-fg-muted">
+            <table className="w-full min-w-[640px] text-left text-body">
+              <thead className="text-label uppercase tracking-wider text-fg-muted">
                 <tr>
                   {["Set", "Source", "Version", "Downloaded", "Entries", "Unknown ids"].map(
                     (head) => (
@@ -100,7 +100,7 @@ export default function StaticData() {
                   )}
                 </tr>
               </thead>
-              <tbody className="tabular-nums text-fg">
+              <tbody className="font-mono tabular-nums text-fg">
                 {state.sets.map((set) => (
                   <tr key={set.id} className="border-t border-line/40">
                     <td className="px-3 py-1.5 font-semibold">{SETS[set.id].label}</td>
@@ -120,29 +120,29 @@ export default function StaticData() {
           </Panel>
 
           <Panel className="space-y-3">
-            <div className="font-display text-[16px] font-bold text-fg">Unknown ids</div>
-            <p className="text-[12.5px] text-fg-muted">
+            <div className="font-display text-title font-bold text-fg">Unknown ids</div>
+            <p className="text-body text-fg-muted">
               Ids stored games use that the current data does not know: those games show a number
               instead of a name or icon. Items and augments removed from the game since are listed
               too.
             </p>
             {unknownTotal === 0 ? (
-              <p className="text-[12.5px] text-fg">Every id is known.</p>
+              <p className="text-body text-fg">Every id is known.</p>
             ) : (
               state.sets
                 .filter((set) => set.unknown.length > 0)
                 .map((set) => (
                   <div key={set.id} className="space-y-1">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+                    <div className="text-label font-semibold uppercase tracking-wider text-fg-muted">
                       {SETS[set.id].label} · {set.unknown.length}
                     </div>
-                    <div className="flex max-h-[160px] flex-wrap gap-1.5 overflow-y-auto text-[12px]">
+                    <div className="flex max-h-[160px] flex-wrap gap-1.5 overflow-y-auto text-caption">
                       {[...set.unknown]
                         .sort((a, b) => b.games - a.games)
                         .map((u) => (
                           <span
                             key={u.id}
-                            className="rounded-md border border-line/60 px-2 py-0.5 tabular-nums text-fg"
+                            className="rounded-tile border border-line/60 px-2 py-0.5 font-mono tabular-nums text-fg"
                           >
                             {u.id} · {formatNumber(u.games)} {u.games === 1 ? "game" : "games"}
                           </span>

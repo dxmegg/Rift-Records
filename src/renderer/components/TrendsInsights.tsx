@@ -93,12 +93,10 @@ function GoldLead({ leads, average }: { leads: MatchInsights["leads"]; average: 
             <span />
             {LEAD_STATES.map((state, i) => (
               <div key={i} className="leading-tight">
-                <div
-                  className={`text-[15px] font-bold ${i < 2 ? "text-lol-loss" : "text-lol-win"}`}
-                >
+                <div className={`text-title font-bold ${i < 2 ? "text-lol-loss" : "text-lol-win"}`}>
                   {state.label}
                 </div>
-                <div className="text-[13px] text-lol-text">{state.sub}</div>
+                <div className="text-body text-lol-text">{state.sub}</div>
               </div>
             ))}
           </div>
@@ -108,9 +106,9 @@ function GoldLead({ leads, average }: { leads: MatchInsights["leads"]; average: 
               className="grid grid-cols-[96px_repeat(4,minmax(0,1fr))] items-stretch gap-2"
             >
               <div className="flex flex-col justify-center">
-                <b className="font-display text-[20px] text-lol-text-bright">{lead.minute} min</b>
+                <b className="font-display text-section text-lol-text-bright">{lead.minute} min</b>
                 {lead.avgCs != null && (
-                  <span className="text-[13px] text-lol-text">your CS {lead.avgCs.toFixed(1)}</span>
+                  <span className="text-body text-lol-text">your CS {lead.avgCs.toFixed(1)}</span>
                 )}
               </div>
               {lead.buckets.map((bucket, i) => {
@@ -149,12 +147,12 @@ function GoldLead({ leads, average }: { leads: MatchInsights["leads"]; average: 
                       className={`flex flex-col items-center justify-center py-3 transition-[filter] hover:brightness-125 ${ROW} ${thin ? "opacity-50" : ""}`}
                     >
                       <b
-                        className="font-display text-[28px] leading-tight tabular-nums"
+                        className="font-display text-headline leading-tight tabular-nums"
                         style={{ color: bucket.games ? rateColor(value, bucket.games) : undefined }}
                       >
                         {bucket.games ? `${value.toFixed(0)}%` : "—"}
                       </b>
-                      <span className="text-[13px] text-lol-text">{plural(bucket.games)}</span>
+                      <span className="text-body text-lol-text">{plural(bucket.games)}</span>
                     </div>
                   </Hover>
                 );
@@ -213,12 +211,12 @@ function Opponents({
               to={`/champions/${row.championId}`}
               className={`flex items-center gap-3 px-2.5 py-1.5 transition-colors hover:bg-white/[0.05] ${ROW}`}
             >
-              <ChampionIcon championId={row.championId} size={38} className="rounded-lg" />
+              <ChampionIcon championId={row.championId} size={38} className="rounded-tile" />
               <div className="w-28 min-w-0 shrink-0">
-                <div className="truncate text-[15px] font-bold text-lol-text-bright">
+                <div className="truncate text-title font-bold text-lol-text-bright">
                   {getChampionName(champions, row.championId)}
                 </div>
-                <div className="text-[13px] text-lol-text">{plural(row.games)}</div>
+                <div className="text-body text-lol-text">{plural(row.games)}</div>
               </div>
               <div className="min-w-0 flex-1">
                 <TrendRate wins={row.wins} games={row.games} />
@@ -298,12 +296,12 @@ function EconomyPanel({
               return (
                 <div key={metric.label}>
                   <div className="mb-2 flex items-baseline justify-between gap-2">
-                    <span className="text-[13px] font-bold uppercase tracking-widest text-lol-text">
+                    <span className="text-body font-bold uppercase tracking-widest text-lol-text">
                       {metric.label}
                     </span>
                     {now != null && then != null && then > 0 && (
                       <b
-                        className="text-[13px]"
+                        className="text-body"
                         style={{ color: now >= then ? "var(--theme-win)" : "var(--theme-loss)" }}
                       >
                         {now >= then ? "▲" : "▼"} {(Math.abs(now / then - 1) * 100).toFixed(0)}%
@@ -319,10 +317,10 @@ function EconomyPanel({
                         return (
                           <div key={bar.label} className="flex items-center gap-3">
                             <div className="w-36 min-w-0 shrink-0">
-                              <div className="text-[14px] font-semibold leading-tight text-lol-text-bright">
+                              <div className="text-title font-semibold leading-tight text-lol-text-bright">
                                 {bar.label}
                               </div>
-                              <div className="text-[13px] text-lol-text">{plural(bar.games)}</div>
+                              <div className="text-body text-lol-text">{plural(bar.games)}</div>
                             </div>
                             <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
                               <div
@@ -335,7 +333,7 @@ function EconomyPanel({
                                 }}
                               />
                             </div>
-                            <b className="w-16 text-right font-display text-[18px] tabular-nums text-lol-text-bright">
+                            <b className="w-16 text-right font-display text-section tabular-nums text-lol-text-bright">
                               {value != null ? metric.format(value) : "—"}
                             </b>
                           </div>

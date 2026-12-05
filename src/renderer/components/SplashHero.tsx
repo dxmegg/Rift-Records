@@ -18,7 +18,7 @@ export function SplashHero({
   const champData = useChampionData();
   const key = championId != null ? champData[championId]?.key : undefined;
   return (
-    <section className="relative shrink-0 overflow-hidden rounded-[22px] border border-lol-border/70 shadow-[0_24px_60px_-28px_var(--theme-crimson-glow)]">
+    <section className="relative shrink-0 overflow-hidden rounded-card border border-lol-border/70">
       {key && (
         <img
           key={key}
@@ -62,10 +62,10 @@ export function PageHero({
   return (
     <SplashHero championId={top?.champion_id}>
       <div>
-        <h1 className="font-display text-[34px] font-bold leading-none text-lol-text-bright">
+        <h1 className="font-display text-display font-bold leading-none text-lol-text-bright">
           {title}
         </h1>
-        <p className="mt-2 text-[13px] text-lol-text">{subtitle}</p>
+        <p className="mt-2 text-body text-lol-text">{subtitle}</p>
       </div>
       {children && (
         <div
@@ -90,17 +90,17 @@ export function HeroTile({
   valueClass?: string;
 }) {
   return (
-    <div className="min-w-0 rounded-2xl border border-lol-border/60 bg-black/45 px-4 py-3 backdrop-blur">
-      <div className="font-display text-[11px] font-bold uppercase tracking-widest text-lol-gold">
+    <div className="min-w-0 rounded-card border border-lol-border/60 bg-black/45 px-4 py-3">
+      <div className="font-display text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
         {label}
       </div>
       <div
-        className={`mt-1 truncate font-display text-[28px] font-bold leading-none tabular-nums ${valueClass}`}
+        className={`mt-1 truncate font-display text-headline font-bold leading-none tabular-nums ${valueClass}`}
         title={value}
       >
         {value}
       </div>
-      <div className="mt-1.5 min-h-4 text-[11px] text-lol-text">{sub}</div>
+      <div className="mt-1.5 min-h-4 text-caption text-lol-text">{sub}</div>
     </div>
   );
 }
@@ -125,16 +125,16 @@ export function HighlightTile({
     <div className="app-tile min-w-0" title={hint}>
       <Title>{title}</Title>
       <div className="flex items-center gap-4">
-        <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-lol-border-hover bg-black/30">
+        <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-card border border-lol-border-hover bg-black/30">
           {icon}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-[17px] font-bold text-lol-text-bright">
+          <div className="truncate font-display text-section font-bold text-lol-text-bright">
             {name}
           </div>
-          <div className="text-[11.5px] text-lol-text">{caption}</div>
+          <div className="text-caption text-lol-text">{caption}</div>
         </div>
-        <div className="shrink-0 font-display text-[22px] font-bold tabular-nums text-lol-text-bright">
+        <div className="shrink-0 font-display text-section font-bold tabular-nums text-lol-text-bright">
           {value}
         </div>
       </div>

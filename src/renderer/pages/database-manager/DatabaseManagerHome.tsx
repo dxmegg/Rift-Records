@@ -27,10 +27,12 @@ const PAGE_OF: Record<string, string> = {
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-3 text-[12.5px]">
+    <div className="flex justify-between gap-3 text-body">
       <span className="shrink-0 text-lol-text">{label}</span>
       {/* Wraps rather than cuts off in a narrow window */}
-      <span className="min-w-0 text-right tabular-nums text-lol-text-bright">{value}</span>
+      <span className="min-w-0 text-right font-mono tabular-nums text-lol-text-bright">
+        {value}
+      </span>
     </div>
   );
 }
@@ -39,8 +41,8 @@ function Card({ title, to, children }: { title: string; to?: string; children: R
   const body = (
     <Panel variant="tile" className="h-full space-y-3">
       <div className="flex items-baseline justify-between gap-2">
-        <div className="font-display text-[16px] font-bold text-lol-text-bright">{title}</div>
-        {to && <span className="text-[11px] uppercase tracking-wider text-lol-text">Open</span>}
+        <div className="font-display text-title font-bold text-lol-text-bright">{title}</div>
+        {to && <span className="text-label uppercase tracking-wider text-lol-text">Open</span>}
       </div>
       {children}
     </Panel>
@@ -49,7 +51,7 @@ function Card({ title, to, children }: { title: string; to?: string; children: R
   return (
     <Link
       to={to}
-      className="rounded-[18px] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60"
+      className="rounded-card transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
     >
       {body}
     </Link>
@@ -79,10 +81,10 @@ function BackupsCard({ lastEnded }: { lastEnded: string | null }) {
       mounted = false;
     };
   }, [lastEnded]);
-  if (error) return <p className="text-[12.5px] text-lol-loss">Could not list them: {error}</p>;
-  if (!backups) return <p className="text-[12.5px] text-lol-text">Loading…</p>;
+  if (error) return <p className="text-body text-lol-loss">Could not list them: {error}</p>;
+  if (!backups) return <p className="text-body text-lol-text">Loading…</p>;
   return (
-    <p className="text-[12.5px] text-lol-text-bright">
+    <p className="text-body text-lol-text-bright">
       {backups.length === 0
         ? "No backups yet."
         : `${backups.length} ${backups.length === 1 ? "backup" : "backups"} · newest ${formatTimeAgo(backups[0].created)}`}
@@ -170,7 +172,7 @@ function AccountsLine({ lastEnded }: { lastEnded: string | null }) {
       mounted = false;
     };
   }, [lastEnded]);
-  return <p className="text-[12.5px] text-fg">{line ?? "Loading…"}</p>;
+  return <p className="text-body text-fg">{line ?? "Loading…"}</p>;
 }
 
 function MaintenanceLine({ lastEnded }: { lastEnded: string | null }) {
@@ -197,7 +199,7 @@ function MaintenanceLine({ lastEnded }: { lastEnded: string | null }) {
       mounted = false;
     };
   }, [lastEnded]);
-  return <p className="text-[12.5px] text-fg">{line ?? "Loading…"}</p>;
+  return <p className="text-body text-fg">{line ?? "Loading…"}</p>;
 }
 
 // embedded: inside the Settings tab, which already names it
@@ -215,7 +217,7 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
       {!embedded && (
-        <h1 className="font-display text-[28px] font-bold leading-none text-lol-text-bright">
+        <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
           Database Manager
         </h1>
       )}
@@ -226,7 +228,7 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
           <Link
             key={job.id}
             to={PAGE_OF[job.kind] ?? "/wip/database-manager/jobs"}
-            className="rounded-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60"
+            className="rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
           >
             <Panel>
               <TransferProgress
@@ -244,81 +246,81 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
           <Overview lastEnded={lastEnded} />
         </Card>
         <Card title="Data Downloader" to="/wip/database-manager/downloader">
-          <p className="text-[12.5px] text-lol-text">
+          <p className="text-body text-lol-text">
             Every download source, with limits, results and logs.
           </p>
-          <p className="text-[12.5px] text-lol-text-bright">
+          <p className="text-body text-lol-text-bright">
             {lastDownload ? jobLine(lastDownload) : "Nothing has run yet in this session."}
           </p>
         </Card>
         <Card title="Database Scanner" to="/wip/database-manager/scanner">
-          <p className="text-[12.5px] text-lol-text">
+          <p className="text-body text-lol-text">
             Which stored games lack data the app shows or disagree with themselves.
           </p>
-          <p className="text-[12.5px] text-lol-text-bright">
+          <p className="text-body text-lol-text-bright">
             {scan
               ? `${gaps === 0 ? "Nothing missing" : `${gaps} of ${scan.checks.length} checks found gaps`} · ${formatNumber(scan.games)} games of ${last.scope} · ${formatTimeAgo(scan.at)}`
               : "No scan yet in this session."}
           </p>
         </Card>
         <Card title="Game Inspector" to="/wip/database-manager/game">
-          <p className="text-[12.5px] text-lol-text">
+          <p className="text-body text-lol-text">
             Everything stored about one game, table by table, and each check for it.
           </p>
         </Card>
         <Card title="Repair Center" to="/wip/database-manager/repair">
-          <p className="text-[12.5px] text-lol-text">
+          <p className="text-body text-lol-text">
             {REPAIR_TOOLS.length} repair tools, each as a job with its backup question.
           </p>
-          <p className="text-[12.5px] text-lol-text-bright">
+          <p className="text-body text-lol-text-bright">
             {lastRepair
               ? `Last run: ${lastRepair.title} · ${STATE_LABELS[lastRepair.state]} · ${formatTimeAgo(lastRepair.endedAt ?? lastRepair.startedAt)}`
               : "No repair yet in this session."}
           </p>
         </Card>
         <Card title="Backups" to="/wip/database-manager/backups">
-          <p className="text-[12.5px] text-lol-text">
+          <p className="text-body text-lol-text">
             Every backup, checked or compared with the current database.
           </p>
           <BackupsCard lastEnded={lastEnded} />
         </Card>
         <Card title="Accounts" to="/wip/database-manager/accounts">
-          <p className="text-[12.5px] text-fg-muted">
+          <p className="text-body text-fg-muted">
             Every saved account's rank, mastery and challenges, refreshed as a job.
           </p>
           <AccountsLine lastEnded={lastEnded} />
         </Card>
         <Card title="Static data" to="/wip/database-manager/static">
-          <p className="text-[12.5px] text-fg-muted">
+          <p className="text-body text-fg-muted">
             Champion, item and augment data the views draw from, and the ids it does not know.
           </p>
         </Card>
         <Card title="Maintenance" to="/wip/database-manager/maintenance">
-          <p className="text-[12.5px] text-fg-muted">
+          <p className="text-body text-fg-muted">
             Size of every table and index, and compacting the file at the next start.
           </p>
           <MaintenanceLine lastEnded={lastEnded} />
         </Card>
         <Card title="Table Browser" to="/wip/database-manager/tables">
-          <p className="text-[12.5px] text-fg-muted">
+          <p className="text-body text-fg-muted">
             Read-only pages of any table, with player ids masked.
           </p>
         </Card>
         <Card title="Jobs & Logs" to="/wip/database-manager/jobs">
-          <p className="text-[12.5px] text-lol-text">Every job of this session and its log.</p>
+          <p className="text-body text-lol-text">Every job of this session and its log.</p>
           {error ? (
-            <p className="text-[12.5px] text-lol-loss">Could not load the jobs: {error}</p>
+            <p className="text-body text-lol-loss">Could not load the jobs: {error}</p>
           ) : !ready ? (
-            <p className="text-[12.5px] text-lol-text">Loading…</p>
+            <p className="text-body text-lol-text">Loading…</p>
           ) : (
             <>
-              <p className="text-[12.5px] text-lol-text-bright">
+              <p className="text-body text-lol-text-bright">
                 {jobs.length === 0
                   ? "No job yet in this session."
                   : `${jobs.length} ${jobs.length === 1 ? "job" : "jobs"} · ${running.length} running`}
               </p>
               {lastFailure && (
-                <p className="truncate text-[12.5px] text-lol-loss" title={lastFailure.error ?? ""}>
+                <p className="truncate text-body text-lol-loss" title={lastFailure.error ?? ""}>
                   Last failure: {lastFailure.title}: {lastFailure.error}
                 </p>
               )}

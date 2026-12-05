@@ -300,23 +300,22 @@ export function YourProfileSections({
 
       <Panel variant="featured">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="flex items-center gap-2 font-display text-[12px] font-bold uppercase tracking-widest text-lol-gold">
-            <i className="block h-3.5 w-[3px] rounded-full bg-lol-crimson" aria-hidden="true" />
+          <h2 className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
             Full match history
-            <span className="ml-3 text-[13px] font-normal text-lol-text">{total} games</span>
+            <span className="ml-3 text-body font-normal text-lol-text">{total} games</span>
           </h2>
           {filtersActive && (
             <button
               type="button"
               onClick={clearFilters}
-              className="rounded-md border border-lol-crimson/50 bg-lol-crimson/15 px-2.5 py-1 font-display text-[11.5px] font-semibold text-lol-text-bright transition-colors hover:bg-lol-crimson/30"
+              className="rounded-tile border border-lol-crimson/50 bg-lol-crimson/15 px-2.5 py-1 font-display text-caption font-semibold text-lol-text-bright transition-colors hover:bg-lol-crimson/30"
             >
               Clear filters ✕
             </button>
           )}
         </div>
 
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-lol-border/60 bg-black/20 p-2">
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-lol-border/60 bg-black/20 p-2">
           <ResultTabs value={resultFilter} onChange={setResultFilter} className="h-auto" />{" "}
           <ChampionCombobox
             value={championFilter ?? null}
@@ -328,7 +327,7 @@ export function YourProfileSections({
             onChange={(value) => setPatchFilter(value)}
             placeholder="All Patches"
             title="Patch"
-            className="h-8 px-3 text-[12.5px]"
+            className="h-8 px-3 text-body"
             options={filterOptions.patches.map((patch) => ({
               value: patch,
               label: `Patch ${formatPatch(patch)}`,
@@ -340,7 +339,7 @@ export function YourProfileSections({
               value={queueFilter}
               onChange={(value) => setQueueFilter(value === undefined ? undefined : Number(value))}
               placeholder="Queue Type"
-              className="h-8 px-3 text-[12.5px]"
+              className="h-8 px-3 text-body"
               options={filterOptions.queues.map((q) => ({
                 value: q,
                 label: q === QUEUE_GROUP_ARENA ? "All Arena" : queueLabel(q),
@@ -348,7 +347,7 @@ export function YourProfileSections({
             />
           )}
           <div className="ml-auto flex items-center gap-2">
-            <span className="font-display text-[10.5px] font-bold uppercase tracking-widest text-lol-text">
+            <span className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
               Sort by
             </span>
             <FilterSelect
@@ -359,7 +358,7 @@ export function YourProfileSections({
               }}
               placeholder="Date"
               title="Sort by"
-              className="h-8 px-3 text-[12.5px]"
+              className="h-8 px-3 text-body"
               options={SORT_OPTIONS}
             />
             <FilterChip
@@ -370,22 +369,22 @@ export function YourProfileSections({
                   className={`h-3.5 w-3.5 transition-transform ${sortDir === "asc" ? "rotate-180" : ""}`}
                 />
               }
-              className="h-8 gap-1.5 px-2.5 text-[11.5px]"
+              className="h-8 gap-1.5 px-2.5 text-caption"
             >
               {sortDir === "desc" ? "High → Low" : "Low → High"}
             </FilterChip>
           </div>
         </div>
         {loading && matches.length === 0 && (
-          <p className="py-8 text-center text-sm text-lol-text">Loading matches...</p>
+          <p className="py-8 text-center text-body text-lol-text">Loading matches...</p>
         )}
         {!loading && error && matches.length === 0 && (
-          <p className="py-8 text-center text-sm text-lol-loss">
+          <p className="py-8 text-center text-body text-lol-loss">
             Unable to load matches: {error.message}
           </p>
         )}
         {!loading && !error && matches.length === 0 && (
-          <p className="py-8 text-center text-sm text-lol-text">
+          <p className="py-8 text-center text-body text-lol-text">
             No games match the current filters.
           </p>
         )}
@@ -421,7 +420,7 @@ export function YourProfileSections({
 
         {hasMore && <div ref={sentinelRef} className="h-1" />}
         {loading && matches.length > 0 && (
-          <div className="py-3 text-center text-sm text-lol-text">Loading...</div>
+          <div className="py-3 text-center text-body text-lol-text">Loading...</div>
         )}
       </Panel>
     </div>

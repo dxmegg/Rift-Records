@@ -44,7 +44,7 @@ export function ContextMenu({
     <div
       ref={ref}
       style={{ left: x, top: y }}
-      className="fixed z-50 min-w-44 py-1 bg-lol-card border border-lol-border rounded-md shadow-lg shadow-black/40"
+      className="fixed z-50 min-w-44 py-1 bg-lol-card border border-lol-border rounded-tile"
     >
       {children}
     </div>,

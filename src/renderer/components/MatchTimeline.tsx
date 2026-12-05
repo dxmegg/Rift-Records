@@ -35,7 +35,7 @@ function LeadChart({ title, lead }: { title: string; lead: ReturnType<typeof tea
   const peak = Math.max(1, ...lead.values.map(Math.abs));
   return (
     <Panel variant="tile">
-      <Title aside={<span className="text-[13px] text-lol-text">Above zero: your team ahead</span>}>
+      <Title aside={<span className="text-body text-lol-text">Above zero: your team ahead</span>}>
         {title}
       </Title>
       <LineChart
@@ -75,7 +75,7 @@ export function MatchTimeline({
 
   if (!data || data.frames.length === 0) {
     return (
-      <p className="text-sm text-lol-text">
+      <p className="text-body text-lol-text">
         {loading
           ? "Loading timeline…"
           : "No timeline saved for this game yet. The app downloads it while the League client is open."}
@@ -102,7 +102,7 @@ export function MatchTimeline({
         <Panel variant="tile">
           <Title
             aside={
-              <span className="text-[13px] text-lol-text">
+              <span className="text-body text-lol-text">
                 <span className="text-lol-win">● your team's kills</span>{" "}
                 <span className="text-lol-loss">● enemy kills</span>
               </span>
@@ -111,11 +111,11 @@ export function MatchTimeline({
             Kill map
           </Title>
           {!minimap ? (
-            <p className="text-sm text-lol-text">No map image for this game mode yet.</p>
+            <p className="text-body text-lol-text">No map image for this game mode yet.</p>
           ) : (
             <svg
               viewBox={`0 0 ${MAP_SIZE} ${MAP_SIZE}`}
-              className="mx-auto block w-full max-w-[640px] rounded-lg"
+              className="mx-auto block w-full max-w-[640px] rounded-tile"
               role="img"
               aria-label={`Map of ${kills.length} champion kills`}
             >

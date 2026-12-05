@@ -43,8 +43,8 @@ export function RankCard({
     <div
       className={
         compact
-          ? "flex items-center gap-3 rounded-xl border border-lol-border bg-black/30 px-4 py-2.5"
-          : "flex items-center gap-4 rounded-2xl border border-lol-border bg-[linear-gradient(180deg,var(--theme-card-hover),var(--theme-card))] p-5"
+          ? "flex items-center gap-3 rounded-card border border-lol-border bg-black/30 px-4 py-2.5"
+          : "flex items-center gap-4 rounded-card border border-lol-border bg-[linear-gradient(180deg,var(--theme-card-hover),var(--theme-card))] p-5"
       }
     >
       <img
@@ -58,13 +58,13 @@ export function RankCard({
         }}
       />
       <div className="min-w-0 flex-1">
-        <span className="block text-[12.5px] font-medium uppercase tracking-wider text-lol-text/60">
+        <span className="block text-body font-medium uppercase tracking-wider text-fg-subtle">
           {title}
         </span>
-        <b className="block font-display text-[20px] font-semibold text-lol-text-bright">
+        <b className="block font-display text-section font-semibold text-lol-text-bright">
           {unranked ? "Unranked" : `${entry.tier} ${entry.rank ?? ""}`}
         </b>
-        <span className="text-[13px] text-lol-text">
+        <span className="text-body text-lol-text">
           {unranked
             ? compact
               ? "No ranked games"

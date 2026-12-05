@@ -4,10 +4,14 @@ import "@fontsource/chakra-petch/700.css";
 import "@fontsource/ibm-plex-sans/400.css";
 import "@fontsource/ibm-plex-sans/500.css";
 import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-mono/500.css";
+import "@fontsource/ibm-plex-mono/600.css";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { initAppearance } from "./hooks/useAppearance";
 import { initShowAllMode } from "./hooks/useShowAllMode";
+import { APPEARANCE_KEYS } from "./lib/appearance";
 import { initViewState } from "./lib/viewState";
 import { dbg } from "../shared/debug";
 import { addQueueLabels } from "../shared/queues";
@@ -30,13 +34,15 @@ Promise.resolve(window.api?.getDebugEnabled?.())
     return Promise.all([
       window.api?.getSetting?.("remember_filters"),
       window.api?.getSetting?.("show_all_mode"),
+      ...APPEARANCE_KEYS.map((key) => window.api?.getSetting?.(key)),
     ]);
   })
   .catch(() => null)
   .then((settings) => {
-    const [remember, showAll] = settings ?? [];
+    const [remember, showAll, ...appearance] = settings ?? [];
     initViewState(remember !== "false");
     initShowAllMode(showAll);
+    initAppearance(appearance);
     root.render(
       <ErrorBoundary>
         <App />

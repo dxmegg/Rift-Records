@@ -142,7 +142,7 @@ function RiotLimits({ pacing, now }: { pacing: RiotPacing; now: number }) {
     pacing.pausedUntil === null ? 0 : Math.max(0, Math.ceil((pacing.pausedUntil - now) / 1000));
   return (
     <div className="space-y-3">
-      <h2 className="font-display text-[16px] font-bold text-lol-text-bright">Riot API limits</h2>
+      <h2 className="font-display text-title font-bold text-lol-text-bright">Riot API limits</h2>
       <div className="grid gap-3 sm:grid-cols-2">
         {pacing.windows.map((window) => (
           <TransferProgress
@@ -154,9 +154,9 @@ function RiotLimits({ pacing, now }: { pacing: RiotPacing; now: number }) {
         ))}
       </div>
       {pause > 0 && (
-        <p className="text-[12.5px] text-lol-gold">Riot answered 429: paused for {pause}s more.</p>
+        <p className="text-body text-lol-gold">Riot answered 429: paused for {pause}s more.</p>
       )}
-      <p className="text-[11.5px] text-lol-text">{pacing.limitSource}</p>
+      <p className="text-caption text-lol-text">{pacing.limitSource}</p>
     </div>
   );
 }
@@ -175,7 +175,7 @@ function RowsPanel({ rows, retry }: { rows: DataDownloadRow[]; retry?: ReactNode
   return (
     <Panel className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-display text-[16px] font-bold text-lol-text-bright">What came in</h2>
+        <h2 className="font-display text-title font-bold text-lol-text-bright">What came in</h2>
         <div className="flex flex-wrap gap-1.5">
           <FilterChip active={filter === null} onClick={() => setFilter(null)}>
             All {rows.length}
@@ -194,8 +194,8 @@ function RowsPanel({ rows, retry }: { rows: DataDownloadRow[]; retry?: ReactNode
         />
       ) : (
         <div className="max-h-[420px] overflow-auto">
-          <table className="w-full min-w-[760px] text-left text-[12.5px]">
-            <thead className="sticky top-0 bg-lol-card text-[11px] uppercase tracking-wider text-lol-text">
+          <table className="w-full min-w-[760px] text-left text-body">
+            <thead className="sticky top-0 bg-lol-card text-label uppercase tracking-wider text-lol-text">
               <tr>
                 {["Time", "Game", "Queue", "Account", "Source", "Result", "Added", "Reason"].map(
                   (head) => (
@@ -206,7 +206,7 @@ function RowsPanel({ rows, retry }: { rows: DataDownloadRow[]; retry?: ReactNode
                 )}
               </tr>
             </thead>
-            <tbody className="tabular-nums text-lol-text-bright">
+            <tbody className="font-mono tabular-nums text-lol-text-bright">
               {shown.map((row, index) => (
                 <tr
                   key={`${row.at}-${row.gameId}-${index}`}
@@ -239,7 +239,7 @@ function RowsPanel({ rows, retry }: { rows: DataDownloadRow[]; retry?: ReactNode
           </table>
         </div>
       )}
-      <p className="text-[11.5px] text-lol-text">
+      <p className="text-caption text-lol-text">
         Last {MAX_ROWS} games, kept only while the app runs.
       </p>
     </Panel>
@@ -490,7 +490,7 @@ export default function Downloader() {
         </Button>
       )}
       {canRetry && progress && progress.failed > retryIds.length && (
-        <span className="text-[11.5px] text-lol-text">
+        <span className="text-caption text-lol-text">
           The last {retryIds.length} of {progress.failed} failed games (the table keeps the last{" "}
           {MAX_ROWS} rows)
         </span>
@@ -504,7 +504,7 @@ export default function Downloader() {
       <Panel className="space-y-4">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-lol-text">
+            <div className="text-label font-semibold uppercase tracking-wider text-lol-text">
               Source
             </div>
             <DownloadHelp />
@@ -530,7 +530,7 @@ export default function Downloader() {
         </div>
         <div className="flex flex-wrap gap-6">
           <div className="space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-lol-text">
+            <div className="text-label font-semibold uppercase tracking-wider text-lol-text">
               Mode
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -551,7 +551,7 @@ export default function Downloader() {
             </div>
           </div>
           <div className="space-y-2">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-lol-text">
+            <div className="text-label font-semibold uppercase tracking-wider text-lol-text">
               Accounts
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -571,7 +571,7 @@ export default function Downloader() {
                   disabled={active || starting}
                   onConfirm={setPicked}
                 />
-                <span className="text-[12px] text-lol-text">
+                <span className="text-caption text-lol-text">
                   {picked?.length
                     ? `${picked.length} ${picked.length === 1 ? "account" : "accounts"} picked`
                     : "No accounts picked yet"}
@@ -587,7 +587,7 @@ export default function Downloader() {
           disabled={active}
           onChange={setSteps}
         />
-        {linkNote && <p className="text-[12px] text-lol-gold">{linkNote}</p>}
+        {linkNote && <p className="text-caption text-lol-gold">{linkNote}</p>}
         <DownloadTargets
           value={targets}
           onChange={setTargets}
@@ -627,11 +627,11 @@ export default function Downloader() {
             </Button>
           </Hint>
           {(source === "smart" || steps.length > 0) && (
-            <span className="text-[12px] text-lol-text">
+            <span className="text-caption text-lol-text">
               Runs the {runSteps.length === 1 ? "step" : `${runSteps.length} steps`} listed above
             </span>
           )}
-          {message && <span className="text-[12.5px] text-lol-loss">{message}</span>}
+          {message && <span className="text-body text-lol-loss">{message}</span>}
         </div>
       </Panel>
 

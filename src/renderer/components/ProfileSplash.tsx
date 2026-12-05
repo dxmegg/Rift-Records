@@ -93,9 +93,9 @@ function Slider({
 }) {
   return (
     <label className="block">
-      <span className="mb-1 flex justify-between font-display text-[11px] font-semibold text-lol-text">
+      <span className="mb-1 flex justify-between font-display text-caption font-semibold text-lol-text">
         {label}
-        <span className="tabular-nums text-lol-text-bright">{Math.round(value)}%</span>
+        <span className="font-mono tabular-nums text-lol-text-bright">{Math.round(value)}%</span>
       </span>
       <input
         type="range"
@@ -162,7 +162,7 @@ export function SplashPicker({
         onClick={() => setOpen((v) => !v)}
         title="Change header art"
         aria-expanded={open}
-        className={`flex h-8 items-center gap-1.5 rounded-full border px-3 font-display text-[11.5px] font-semibold backdrop-blur transition-colors ${
+        className={`flex h-8 items-center gap-1.5 rounded-full border px-3 font-display text-caption font-semibold transition-colors ${
           open
             ? "border-lol-crimson/60 bg-lol-crimson/25 text-lol-text-bright"
             : "border-white/15 bg-black/40 text-lol-text hover:text-lol-text-bright"
@@ -183,13 +183,13 @@ export function SplashPicker({
       </button>
 
       <div
-        className={`absolute right-0 top-full mt-2 w-[310px] origin-top-right rounded-2xl border border-lol-crimson/30 bg-lol-card p-4 shadow-[0_24px_50px_-12px_rgba(0,0,0,0.9)] transition-all duration-200 ${
+        className={`absolute right-0 top-full mt-2 w-[310px] origin-top-right rounded-card border border-lol-crimson/30 bg-lol-card p-4 transition-colors ${
           open
             ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
             : "pointer-events-none -translate-y-1 scale-95 opacity-0"
         }`}
       >
-        <div className="mb-3 font-display text-[11px] font-bold uppercase tracking-widest text-lol-text">
+        <div className="mb-3 font-display text-label font-bold uppercase tracking-widest text-lol-text">
           Header art
         </div>
 
@@ -206,28 +206,28 @@ export function SplashPicker({
           />
         </div>
 
-        <div className="mb-4 flex items-center justify-between rounded-lg bg-white/[0.04] px-3 py-1.5">
+        <div className="mb-4 flex items-center justify-between rounded-tile bg-white/[0.04] px-3 py-1.5">
           <button
             type="button"
             onClick={() => stepSkin(-1)}
-            className="px-2 text-lg leading-none text-lol-text transition-colors hover:text-lol-text-bright"
+            className="px-2 text-section leading-none text-lol-text transition-colors hover:text-lol-text-bright"
             aria-label="Previous skin"
           >
             ‹
           </button>
-          <span className="font-display text-[12px] font-semibold text-lol-text-bright">
+          <span className="font-display text-caption font-semibold text-lol-text-bright">
             {current.skin === 0 ? "Default skin" : `Skin ${current.skin}`}
           </span>
           <button
             type="button"
             onClick={() => stepSkin(1)}
-            className="px-2 text-lg leading-none text-lol-text transition-colors hover:text-lol-text-bright"
+            className="px-2 text-section leading-none text-lol-text transition-colors hover:text-lol-text-bright"
             aria-label="Next skin"
           >
             ›
           </button>
         </div>
-        {skinNote && <p className="-mt-2.5 mb-3 text-[11px] text-lol-text">{skinNote}</p>}
+        {skinNote && <p className="-mt-2.5 mb-3 text-caption text-lol-text">{skinNote}</p>}
 
         <div className="space-y-3">
           <Slider
@@ -259,7 +259,7 @@ export function SplashPicker({
             setSkinNote(null);
             onReset();
           }}
-          className="mt-4 w-full rounded-lg border border-lol-border bg-white/[0.04] py-1.5 font-display text-[12px] font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
+          className="mt-4 w-full rounded-tile border border-lol-border bg-white/[0.04] py-1.5 font-display text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
         >
           Reset to automatic
         </button>

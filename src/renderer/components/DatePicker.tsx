@@ -63,7 +63,7 @@ export function DatePicker({
         <div className="mt-1 flex justify-between border-t border-white/[0.06] pt-1.5">
           <button
             type="button"
-            className="rounded px-2 py-1 text-[11.5px] font-semibold text-lol-text hover:text-lol-text-bright"
+            className="rounded-tile px-2 py-1 text-caption font-semibold text-lol-text hover:text-lol-text-bright"
             onClick={() => {
               onChange("");
               setOpen(false);
@@ -73,7 +73,7 @@ export function DatePicker({
           </button>
           <button
             type="button"
-            className="rounded px-2 py-1 text-[11.5px] font-semibold text-lol-text hover:text-lol-text-bright"
+            className="rounded-tile px-2 py-1 text-caption font-semibold text-lol-text hover:text-lol-text-bright"
             onClick={() => {
               onChange(toValue(new Date()));
               setOpen(false);

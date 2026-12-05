@@ -91,7 +91,7 @@ export function NotificationCenter() {
       <PopoverTrigger
         title={label}
         aria-label={label}
-        className={`titlebar-no-drag relative flex h-8 w-8 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson/60 ${
+        className={`titlebar-no-drag relative flex h-8 w-8 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
           open
             ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
             : "border-lol-border/60 bg-lol-card/60 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
@@ -99,28 +99,28 @@ export function NotificationCenter() {
       >
         <BellIcon className="h-4 w-4" />
         {unread > 0 && (
-          <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-lol-crimson px-1 text-center text-[10px] font-bold leading-4 text-white">
+          <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-lol-crimson px-1 text-center text-caption font-bold leading-4 text-on-accent">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
       </PopoverTrigger>
       <PopoverContent className="w-80 border-lol-border bg-lol-card p-0 text-lol-text">
         <div className="flex items-center justify-between border-b border-lol-border/60 px-3 py-2">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-lol-gold">
+          <span className="text-label font-bold uppercase tracking-widest text-fg-subtle">
             Notifications
           </span>
           {list.length > 0 && (
             <button
               type="button"
               onClick={clearNotifications}
-              className="text-[11.5px] text-lol-text hover:text-lol-text-bright"
+              className="text-caption text-lol-text hover:text-lol-text-bright"
             >
               Clear all
             </button>
           )}
         </div>
         {list.length === 0 ? (
-          <p className="px-3 py-6 text-center text-[12.5px]">Nothing yet.</p>
+          <p className="px-3 py-6 text-center text-body">Nothing yet.</p>
         ) : (
           <ul className="max-h-96 overflow-y-auto">
             {list.map((item) => (
@@ -138,11 +138,11 @@ export function NotificationCenter() {
                   }}
                   className="min-w-0 flex-1 text-left disabled:cursor-default"
                 >
-                  <p className="text-[13px] text-lol-text-bright">{item.title}</p>
+                  <p className="text-body text-lol-text-bright">{item.title}</p>
                   {item.description && (
-                    <p className="text-[12px] [overflow-wrap:anywhere]">{item.description}</p>
+                    <p className="text-caption [overflow-wrap:anywhere]">{item.description}</p>
                   )}
-                  <p className="mt-0.5 text-[11px] text-lol-text/70">
+                  <p className="mt-0.5 text-caption text-fg-subtle">
                     {Date.now() - item.at < 60_000 ? "Just now" : formatTimeAgo(item.at)}
                   </p>
                 </button>
@@ -151,7 +151,7 @@ export function NotificationCenter() {
                   title="Remove"
                   aria-label="Remove"
                   onClick={() => removeNotification(item.id)}
-                  className="mt-0.5 shrink-0 text-lol-text/70 hover:text-lol-text-bright"
+                  className="mt-0.5 shrink-0 text-fg-subtle hover:text-lol-text-bright"
                 >
                   <XIcon className="h-3.5 w-3.5" />
                 </button>

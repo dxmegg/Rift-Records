@@ -12,17 +12,17 @@ import { queueLabel } from "./QueueSelect";
 import WinRateBar from "./WinRateBar";
 import { Title } from "./live/shared";
 
-const ROW = "rounded-xl border border-lol-border/40 bg-black/25";
+const ROW = "rounded-card border border-lol-border/40 bg-black/25";
 
 type Insights = Pick<ItemDetail, "picks" | "wins" | "baseline" | "champions" | "patchBreakdown">;
 type Games = ItemDetail["champions"][number]["matches"];
 
 function hint(text: string) {
-  return <span className="text-[12px] text-lol-text">{text}</span>;
+  return <span className="text-caption text-lol-text">{text}</span>;
 }
 
 function Empty({ text = "Not enough data" }: { text?: string }) {
-  return <p className="py-6 text-center text-xs text-lol-text/70">{text}</p>;
+  return <p className="py-6 text-center text-caption text-fg-subtle">{text}</p>;
 }
 
 // Averages of the games with the item next to the games without it
@@ -92,7 +92,7 @@ function Comparison({ data, games, noun }: { data: Insights; games: Games; noun:
           return (
             <div
               key={label}
-              className={`grid grid-cols-[110px_minmax(0,1fr)_76px_76px_64px] items-center gap-3 px-3 py-2 text-[13px] ${ROW}`}
+              className={`grid grid-cols-[110px_minmax(0,1fr)_76px_76px_64px] items-center gap-3 px-3 py-2 text-body ${ROW}`}
             >
               <span className="text-lol-text">{label}</span>
               <div className="flex flex-col gap-1">
@@ -108,11 +108,11 @@ function Comparison({ data, games, noun }: { data: Insights; games: Games; noun:
               <b className="text-right font-display tabular-nums text-lol-text-bright">
                 {mine != null ? show(mine) : "—"}
               </b>
-              <span className="text-right font-display tabular-nums text-lol-text/70">
+              <span className="text-right font-display tabular-nums text-fg-subtle">
                 {other != null ? show(other) : "—"}
               </span>
               {/* Neutral colour: "more damage taken" or "longer games" is not better or worse */}
-              <span className="text-right text-[11.5px] tabular-nums text-lol-gold">
+              <span className="text-right text-caption font-mono tabular-nums text-lol-gold">
                 {change != null
                   ? `${Math.round(change) > 0 ? "+" : ""}${Math.round(change) || 0}${points ? " pts" : "%"}`
                   : "—"}
@@ -136,12 +136,14 @@ function BucketList({ title, rows }: { title: string; rows: Bucket[] }) {
           {rows.map((row) => (
             <div
               key={row.label}
-              className={`flex h-10 shrink-0 items-center gap-3 px-3 text-[13px] ${ROW}`}
+              className={`flex h-10 shrink-0 items-center gap-3 px-3 text-body ${ROW}`}
             >
               <span className="min-w-0 flex-1 truncate font-semibold text-lol-text-bright">
                 {row.label}
               </span>
-              <span className="text-[11px] tabular-nums text-lol-text">{row.games}x</span>
+              <span className="text-caption font-mono tabular-nums text-lol-text">
+                {row.games}x
+              </span>
               <div className="w-32 shrink-0">
                 <WinRateBar wins={row.wins} total={row.games} />
               </div>
@@ -176,14 +178,14 @@ function ChampionRanking({
               to={`/champions/${row.id}`}
               className={`flex items-center gap-3 px-3 py-2 transition-colors hover:bg-white/[0.04] ${ROW}`}
             >
-              <ChampionIcon championId={row.id} size={36} className="rounded-lg" />
+              <ChampionIcon championId={row.id} size={36} className="rounded-tile" />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-display text-[14px] font-bold text-lol-text-bright">
+                <div className="truncate font-display text-title font-bold text-lol-text-bright">
                   {getChampionName(champions, row.id)}
                 </div>
-                <div className="text-[11px] text-lol-text">{row.detail}</div>
+                <div className="text-caption text-lol-text">{row.detail}</div>
               </div>
-              <div className="font-display text-[18px] font-bold tabular-nums">{row.value}</div>
+              <div className="font-display text-section font-bold tabular-nums">{row.value}</div>
             </Link>
           ))}
         </div>
@@ -215,13 +217,13 @@ function Records({ games, noun }: { games: Games; noun: string }) {
               to={`/match/${best.game_id}`}
               className={`min-w-0 p-3 transition-colors hover:border-lol-crimson/60 ${ROW}`}
             >
-              <div className="text-[10px] font-bold uppercase tracking-widest text-lol-text">
+              <div className="text-label font-bold uppercase tracking-widest text-lol-text">
                 {label}
               </div>
-              <div className="mt-1 font-display text-[24px] font-bold tabular-nums text-lol-gold">
+              <div className="mt-1 font-display text-headline font-bold tabular-nums text-lol-gold">
                 {show(pick(best))}
               </div>
-              <div className="mt-1.5 flex items-center gap-2 text-[11px] text-lol-text">
+              <div className="mt-1.5 flex items-center gap-2 text-caption text-lol-text">
                 <ChampionIcon championId={best.champion_id} size={22} />
                 <span className="truncate">{getChampionName(champions, best.champion_id)}</span>
               </div>
@@ -246,18 +248,14 @@ function RecentGames({ games, noun }: { games: Games; noun: string }) {
             // Two tracked accounts can share a game
             key={`${g.game_id}-${g.champion_id}`}
             to={`/match/${g.game_id}`}
-            className={`flex items-center gap-3 px-3 py-2 text-[12.5px] transition-colors hover:bg-white/[0.04] ${ROW} ${
-              g.win
-                ? "shadow-[inset_4px_0_0_var(--theme-win)]"
-                : "shadow-[inset_4px_0_0_var(--theme-loss)]"
-            }`}
+            className={`flex items-center gap-3 px-3 py-2 text-body transition-colors hover:bg-white/[0.04] ${ROW}`}
           >
-            <ChampionIcon championId={g.champion_id} size={38} className="rounded-lg" />
+            <ChampionIcon championId={g.champion_id} size={38} className="rounded-tile" />
             <div className="min-w-0 flex-1">
-              <div className="truncate font-display text-[14px] font-bold text-lol-text-bright">
+              <div className="truncate font-display text-title font-bold text-lol-text-bright">
                 {getChampionName(champions, g.champion_id)}
               </div>
-              <div className="truncate text-[11px] text-lol-text">
+              <div className="truncate text-caption text-lol-text">
                 {queueLabel(g.queue_id)} · {formatTimeAgo(gameEndedAt(g))}
               </div>
             </div>
@@ -265,7 +263,7 @@ function RecentGames({ games, noun }: { games: Games; noun: string }) {
               <div className="font-display font-bold tabular-nums text-lol-text-bright">
                 {g.kills} / <span className="text-lol-loss">{g.deaths}</span> / {g.assists}
               </div>
-              <div className="text-[11px] text-lol-text">
+              <div className="text-caption text-lol-text">
                 {kdaRatio(g.kills, g.deaths, g.assists)} KDA
               </div>
             </div>
@@ -273,11 +271,11 @@ function RecentGames({ games, noun }: { games: Games; noun: string }) {
               <div className="font-display font-bold tabular-nums text-lol-text-bright">
                 {formatNumber(g.damage)}
               </div>
-              <div className="text-[11px] text-lol-text">damage</div>
+              <div className="text-caption text-lol-text">damage</div>
             </div>
             <div
-              className={`w-10 text-right font-display text-[17px] font-bold tabular-nums ${
-                g.score != null ? scoreColor(g.score) : "text-lol-text/50"
+              className={`w-10 text-right font-display text-section font-bold tabular-nums ${
+                g.score != null ? scoreColor(g.score) : "text-fg-subtle"
               }`}
             >
               {g.score != null ? g.score.toFixed(1) : "—"}

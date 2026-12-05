@@ -14,10 +14,12 @@ export function TransferProgress({
   still?: boolean;
 }) {
   return (
-    <div className="space-y-1.5 text-[12.5px] text-lol-text">
+    <div className="space-y-1.5 text-body text-lol-text">
       <div className="flex justify-between gap-3">
         <span className="font-semibold text-lol-text-bright">{label}</span>
-        {percent !== null && <span className="tabular-nums text-lol-text-bright">{percent}%</span>}
+        {percent !== null && (
+          <span className="font-mono tabular-nums text-lol-text-bright">{percent}%</span>
+        )}
       </div>
       <div
         role="progressbar"
@@ -41,7 +43,7 @@ export function TransferProgress({
         )}
       </div>
       {(detail || aside) && (
-        <div className="flex justify-between gap-3 tabular-nums">
+        <div className="flex justify-between gap-3 font-mono tabular-nums">
           <p>{detail}</p>
           {aside && <p className="shrink-0">{aside}</p>}
         </div>

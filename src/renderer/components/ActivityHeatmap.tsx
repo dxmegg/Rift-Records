@@ -115,23 +115,23 @@ function HighlightColumn({
     ...(highlight.worst ? [{ label: "Worst", period: highlight.worst, accent: false }] : []),
   ];
   return (
-    <div className="rounded-xl bg-white/[0.04] px-3.5 py-3">
-      <div className="mb-2 font-display text-[11px] font-bold uppercase tracking-widest text-lol-text">
+    <div className="rounded-card bg-white/[0.04] px-3.5 py-3">
+      <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
         {label}
       </div>
       <div className="space-y-2.5">
         {rows.map((row) => (
           <div key={row.label}>
-            <div className="text-[10px] uppercase tracking-wider text-lol-text/60">
+            <div className="text-label uppercase tracking-wider text-fg-subtle">
               {row.label}{" "}
               <span
-                className="font-display text-[18px] font-bold"
+                className="font-display text-section font-bold"
                 style={{ color: row.accent ? colorPrimary : undefined }}
               >
                 {row.period.games}
               </span>
             </div>
-            <div className="text-[11.5px] text-lol-text">
+            <div className="text-caption text-lol-text">
               {formatDate(row.period.start)}
               {row.period.start !== row.period.end && ` – ${formatDate(row.period.end)}`}
             </div>
@@ -256,12 +256,12 @@ function HistoryActivityHeatmap({
 
   if (total === 0) {
     return (
-      <section className="rounded-lg border border-lol-border/60 bg-lol-card/40 p-4">
-        <h2 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-lol-text-bright">
+      <section className="rounded-tile border border-lol-border/60 bg-lol-card/40 p-4">
+        <h2 className="mb-3 flex items-center gap-2 text-caption font-bold uppercase tracking-wider text-lol-text-bright">
           <span className="h-1.5 w-1.5 rotate-45 bg-lol-crimson" aria-hidden="true" />
           {title}
         </h2>
-        <p className="py-5 text-center text-[11px] text-lol-text/70">
+        <p className="py-5 text-center text-caption text-fg-subtle">
           No activity in the last {range}
         </p>
       </section>
@@ -279,22 +279,21 @@ function HistoryActivityHeatmap({
       className={
         fluid
           ? "app-tile flex flex-col"
-          : "rounded-lg border border-lol-border/60 bg-lol-card/40 p-4"
+          : "rounded-tile border border-lol-border/60 bg-lol-card/40 p-4"
       }
     >
       {fluid ? (
         <div className="mb-4 flex h-8 items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 font-display text-[12px] font-bold uppercase tracking-widest text-lol-gold">
-            <i className="block h-3.5 w-[3px] rounded-full bg-lol-crimson" aria-hidden="true" />
+          <h2 className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
             {title}
           </h2>
-          <span className="text-[13px] text-lol-text">
+          <span className="text-body text-lol-text">
             <b className="font-display text-lol-text-bright">{total}</b> games in the last {range}
           </span>
         </div>
       ) : (
         <>
-          <h2 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-lol-text-bright">
+          <h2 className="mb-3 flex items-center gap-2 text-caption font-bold uppercase tracking-wider text-lol-text-bright">
             <span
               className="h-1.5 w-1.5 rotate-45"
               style={{ backgroundColor: colorPrimary }}
@@ -302,7 +301,7 @@ function HistoryActivityHeatmap({
             />
             {title}
           </h2>
-          <p className="mb-3 text-[11px] text-lol-text/70">
+          <p className="mb-3 text-caption text-fg-subtle">
             {total} games in the last {range}
           </p>
         </>
@@ -314,19 +313,19 @@ function HistoryActivityHeatmap({
             title={
               cell.games > 0 ? `${cell.games} games · ${cell.label}` : `No games · ${cell.label}`
             }
-            className={`rounded-[3px] transition-[filter] duration-100 hover:brightness-[1.15] ${
+            className={`rounded-item transition-[filter] hover:brightness-[1.15] ${
               fluid ? "h-full w-full" : "h-3 w-3 shrink-0"
             }`}
             style={{ backgroundColor: cellColors[levelOf(cell.games)] }}
           />
         ))}
       </div>
-      <div className="mt-3 flex items-center gap-1.5 text-[11px] text-lol-text/70">
+      <div className="mt-3 flex items-center gap-1.5 text-caption text-fg-subtle">
         <span>Less</span>
         {cellColors.map((color, index) => (
           <span
             key={index}
-            className="h-3 w-3 rounded-[3px]"
+            className="h-3 w-3 rounded-item"
             style={{ backgroundColor: color }}
             aria-hidden="true"
           />
