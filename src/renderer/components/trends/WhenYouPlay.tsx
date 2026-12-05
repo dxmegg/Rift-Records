@@ -30,7 +30,7 @@ const sum = (cells: Count[]) =>
   });
 
 const dateOf = (day: string) =>
-  new Date(`${day}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 
 // Win rate against the average, or why there is none
 function RateCompare({ count, average }: { count: Count; average: number }) {
@@ -447,7 +447,7 @@ export function WhenYouPlay({ data, range }: { data: TrendsData; range: TrendsRa
       String(date.getDate()).padStart(2, "0"),
     ].join("-");
     return {
-      label: date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }),
+      label: date.toLocaleDateString("en-GB", { weekday: "long", month: "short", day: "numeric" }),
       short: String(date.getDate()),
       games: byDay.get(key)?.games ?? 0,
       wins: byDay.get(key)?.wins ?? 0,

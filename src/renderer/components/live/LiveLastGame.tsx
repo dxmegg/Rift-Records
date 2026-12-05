@@ -128,7 +128,7 @@ export function LiveLastGame() {
           tone="text-lol-crimson"
         />
         <Metric label="Healed" value={formatNumber(match.total_heal)} tone="text-lol-win" />
-        <Metric label="Gold earned" value={formatNumber(match.gold_earned)} tone="text-lol-gold" />
+        <Metric label="Gold earned" value={formatNumber(match.gold_earned)} />
         <Metric
           label="CS"
           value={`${match.cs ?? 0} · ${((match.cs ?? 0) / minutes).toFixed(1)}/min`}

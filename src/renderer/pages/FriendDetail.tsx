@@ -19,9 +19,11 @@ import { queueLabel } from "../components/QueueSelect";
 import StatCard from "../components/StatCard";
 import SummonerIcon from "../components/SummonerIcon";
 import WinRateBar from "../components/WinRateBar";
-import { formatNumber, formatTimeAgo, kdaRatio, kdaColor } from "../lib/format";
+import { formatNumber, formatTimeAgo, kdaRatio } from "../lib/format";
+import { qualityTier, type QualityMode } from "../lib/quality";
+import { QualityValue } from "../components/QualityValue";
 import { useHistoryScopeQueue } from "../lib/historyScope";
-import { isArenaQueue } from "../../shared/queues";
+import { isArenaQueue, qualityMode } from "../../shared/queues";
 
 export default function FriendDetail() {
   const { key = "" } = useParams();
@@ -272,9 +274,9 @@ export default function FriendDetail() {
         <StatCard
           label="Their KDA"
           value={
-            <span className={kdaColor(ratio)}>
+            <QualityValue tier={qualityTier("kda", ratio, qualityMode(scopedQueue))}>
               {kdaRatio(player.kills, player.deaths, player.assists)}
-            </span>
+            </QualityValue>
           }
           subtext={`${avg(player.kills)} / ${avg(player.deaths)} / ${avg(player.assists)} per game`}
           accent="gold"
@@ -338,6 +340,7 @@ export default function FriendDetail() {
                 champ={c}
                 champData={champData}
                 invertWinRate={enemies}
+                mode={qualityMode(scopedQueue)}
               />
             ))}
           </div>
@@ -348,7 +351,7 @@ export default function FriendDetail() {
           <button
             type="button"
             onClick={() => setShowAllChampions((value) => !value)}
-            className="mt-4 rounded-tile border border-lol-border bg-lol-card px-3 py-1.5 text-caption text-lol-text transition-colors hover:border-line-hover hover:text-lol-gold"
+            className="mt-4 rounded-tile border border-lol-border bg-lol-card px-3 py-1.5 text-caption text-lol-text transition-colors hover:border-line-hover hover:text-lol-text-bright"
           >
             {showAllChampions ? "Show top 20" : `Show all ${player.champions.length}`}
           </button>
@@ -594,10 +597,12 @@ function ChampionRow({
   champ,
   champData,
   invertWinRate = false,
+  mode,
 }: {
   champ: TeammateChampionStats;
   champData: any;
   invertWinRate?: boolean;
+  mode: QualityMode | null;
 }) {
   const ratio =
     champ.deaths > 0 ? (champ.kills + champ.assists) / champ.deaths : champ.kills + champ.assists;
@@ -612,9 +617,10 @@ function ChampionRow({
         </div>
         <div className="text-caption text-lol-text">
           {champ.games} {champ.games === 1 ? "game" : "games"} ·{" "}
-          <span className={kdaColor(ratio)}>
-            {kdaRatio(champ.kills, champ.deaths, champ.assists)} KDA
-          </span>
+          <QualityValue tier={qualityTier("kda", ratio, mode)}>
+            {kdaRatio(champ.kills, champ.deaths, champ.assists)}
+          </QualityValue>{" "}
+          KDA
         </div>
       </div>
       <div className="w-28 shrink-0">

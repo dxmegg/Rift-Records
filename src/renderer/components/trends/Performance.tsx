@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import type { TrendsData } from "../../../shared/api";
 import { useActiveMode } from "../../hooks/useActiveMode";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
-import { formatNumber } from "../../lib/format";
+import { formatCompact, formatNumber } from "../../lib/format";
 import { MIN_GAMES, per100, winRateScale } from "../../lib/trendStats";
 import ChampionIcon from "../ChampionIcon";
 import SummonerIcon from "../SummonerIcon";
@@ -11,17 +11,17 @@ import { TipBody } from "../TimeSeriesChart";
 import { Delta, Empty, Hover, InfoTip, kdaOf, rate, ROW, Tile, Versus } from "./shared";
 
 const ROLE_ORDER = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"];
-const thousands = (v: number) => `${(v / 1000).toFixed(1)}k`;
+const thousands = formatCompact;
 
 type Month = TrendsData["combatSeries"][number];
 const DAY = 86400000;
 const dayText = (ms: number) =>
-  new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  new Date(ms).toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 // A short part reads as a date, a long one as a month
 const partLabel = (m: Month) =>
   m.to - m.from < 20 * DAY
     ? dayText(m.from + (m.to - m.from) / 2)
-    : new Date(m.from + (m.to - m.from) / 2).toLocaleDateString("en-US", {
+    : new Date(m.from + (m.to - m.from) / 2).toLocaleDateString("en-GB", {
         month: "short",
         year: m.to - m.from > 200 * DAY ? "2-digit" : undefined,
       });
@@ -155,7 +155,7 @@ function Champions({
       note={
         <span>
           {note} ·{" "}
-          <Link to="/champions" className="text-lol-gold hover:underline">
+          <Link to="/champions" className="text-lol-crimson-bright hover:underline">
             all champions
           </Link>
         </span>
@@ -245,7 +245,7 @@ function Duos({ duos, average }: { duos: TrendsData["topDuos"]; average: number 
       note={
         <span>
           bar and ± are against your {average.toFixed(0)}% ·{" "}
-          <Link to="/friends" className="text-lol-gold hover:underline">
+          <Link to="/friends" className="text-lol-crimson-bright hover:underline">
             all friends
           </Link>
         </span>

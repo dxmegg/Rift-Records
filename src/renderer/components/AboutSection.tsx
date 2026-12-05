@@ -323,7 +323,7 @@ export function AboutSection() {
           <button
             type="button"
             onClick={() => window.api.openUrl("https://www.riotgames.com/en/legal")}
-            className="text-lol-gold hover:underline"
+            className="text-lol-crimson-bright hover:underline"
           >
             Riot Games legal policies
           </button>

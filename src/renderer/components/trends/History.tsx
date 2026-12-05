@@ -14,13 +14,13 @@ import { Delta, Empty, Hover, kdaOf, rate, Ring, ROW, Tile, WinLoss } from "./sh
 
 // "Oct 3", with the year only when it is not this one
 const shortDay = (time: number) =>
-  new Date(time).toLocaleDateString("en-US", {
+  new Date(time).toLocaleDateString("en-GB", {
     month: "short",
     day: "numeric",
     year: new Date(time).getFullYear() === new Date().getFullYear() ? undefined : "numeric",
   });
 const dayOf = (time: number) =>
-  new Date(time).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  new Date(time).toLocaleDateString("en-GB", { weekday: "short", month: "short", day: "numeric" });
 const clockOf = (time: number) =>
   new Date(time).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
 

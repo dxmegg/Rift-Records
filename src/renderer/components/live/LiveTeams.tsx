@@ -1,4 +1,5 @@
 import type { LivePlayer } from "../../../shared/api";
+import { formatNumber } from "../../lib/format";
 import { compact, kdaRatio, type TeamSummary } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import ItemIcon from "../ItemIcon";
@@ -140,7 +141,7 @@ function PlayerRow({
     <div
       className={`grid ${COLS} items-center gap-3 border-b border-lol-border/20 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-white/[0.04] ${
         p.isMe
-          ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-lol-gold)_14%,transparent),transparent_55%)]"
+          ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-lol-crimson)_14%,transparent),transparent_55%)]"
           : ""
       }`}
     >
@@ -167,7 +168,7 @@ function PlayerRow({
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span
-              className={`truncate font-display text-body font-semibold ${p.isMe ? "text-lol-gold" : "text-lol-text-bright"}`}
+              className={`truncate font-display text-body font-semibold ${p.isMe ? "text-lol-crimson-bright" : "text-lol-text-bright"}`}
               title={p.riotId || p.summonerName}
             >
               {p.gameName || p.summonerName}
@@ -207,9 +208,7 @@ function PlayerRow({
         <div className="whitespace-nowrap font-display text-body font-semibold text-lol-text-bright">
           {p.kills} / <span className="text-lol-loss-text">{p.deaths}</span> / {p.assists}
         </div>
-        <div
-          className={`text-caption ${kdaRatio(p.kills, p.deaths, p.assists) >= 4 ? "text-lol-gold" : "text-lol-text"}`}
-        >
+        <div className="text-caption text-lol-text">
           {kdaRatio(p.kills, p.deaths, p.assists).toFixed(2)} KDA
           {teamKills > 0 && (
             <span title="Kill participation">
@@ -236,7 +235,7 @@ function PlayerRow({
           {p.items.map((it) => (
             <span
               key={`${it.slot}-${it.id}`}
-              title={`${it.name} · ${it.price.toLocaleString()}g${it.count > 1 ? ` · x${it.count}` : ""}`}
+              title={`${it.name} · ${formatNumber(it.price)}g${it.count > 1 ? ` · x${it.count}` : ""}`}
               className="relative inline-flex rounded-tile border border-lol-border/50 bg-black/30 p-px"
             >
               <ItemIcon itemId={it.id} size={26} />

@@ -44,7 +44,7 @@ export function VerifyPanel({ verify }: { verify: DownloadVerify }) {
                   {line.after > 0 && (
                     <Link
                       to={`/wip/database-manager/scanner?check=${encodeURIComponent(line.id)}`}
-                      className="text-lol-gold hover:underline"
+                      className="text-lol-crimson-bright hover:underline"
                     >
                       Open in Scanner
                     </Link>

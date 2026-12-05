@@ -21,11 +21,11 @@ import { SmoothChart } from "../ui/chart";
 import { Delta, Empty, Hover, kdaOf, rate, ROW, Tile, WinLoss } from "./shared";
 
 const shortDate = (date: Date) =>
-  date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  date.toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 const periodLabel = (period: Period, unit: PeriodUnit) =>
   unit !== "month"
     ? shortDate(period.start)
-    : period.start.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+    : period.start.toLocaleDateString("en-GB", { month: "short", year: "2-digit" });
 
 type Metric = "winRate" | "rolling" | "score" | "kda" | "kills";
 const ROLLING_GAMES = 20;

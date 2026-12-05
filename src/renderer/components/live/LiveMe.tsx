@@ -1,4 +1,5 @@
 import type { LiveActivePlayer, LivePlayer } from "../../../shared/api";
+import { formatNumber } from "../../lib/format";
 import { compact, kdaRatio, statGroups } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import ItemIcon from "../ItemIcon";
@@ -145,7 +146,7 @@ export function LiveMe({
               <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-body text-lol-text">
                 <span>
                   <b className="font-display text-title text-lol-gold">
-                    {Math.round(me.currentGold).toLocaleString()}
+                    {formatNumber(me.currentGold)}
                   </b>{" "}
                   gold
                 </span>
@@ -164,7 +165,7 @@ export function LiveMe({
                 {player && player.itemValue > 0 && (
                   <span title="Items owned plus unspent gold, per minute of game time">
                     <b className="font-display text-title text-lol-gold">
-                      {Math.round((player.itemValue + me.currentGold) / minutes).toLocaleString()}
+                      {formatNumber((player.itemValue + me.currentGold) / minutes)}
                     </b>{" "}
                     gold/min
                   </span>
@@ -265,7 +266,7 @@ export function LiveMe({
                 {player.items.map((it) => (
                   <span
                     key={`${it.slot}-${it.id}`}
-                    title={`${it.name} · ${it.price.toLocaleString()}g${it.count > 1 ? ` · x${it.count}` : ""}`}
+                    title={`${it.name} · ${formatNumber(it.price)}g${it.count > 1 ? ` · x${it.count}` : ""}`}
                     className="relative inline-flex rounded-tile border border-lol-border/60 bg-black/30 p-0.5"
                   >
                     <ItemIcon itemId={it.id} size={36} />

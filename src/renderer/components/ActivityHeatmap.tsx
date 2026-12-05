@@ -13,7 +13,7 @@ const mix = (pct: number) => `color-mix(in srgb, var(--theme-crimson) ${pct}%, t
 const CELL_COLORS = ["rgba(255,255,255,0.05)", mix(35), mix(55), mix(76), mix(100)];
 
 function formatDate(day: string): string {
-  return new Date(`${day}T00:00:00`).toLocaleDateString(undefined, {
+  return new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", {
     month: "short",
     day: "numeric",
   });
@@ -206,7 +206,7 @@ function buildTiles(days: ActivityHeatmapProps["days"], unit: Exclude<HeatmapUni
     const key = dayKey(date).slice(0, 7);
     return {
       key,
-      label: date.toLocaleDateString(undefined, {
+      label: date.toLocaleDateString("en-GB", {
         month: "long",
         year: "numeric",
       }),

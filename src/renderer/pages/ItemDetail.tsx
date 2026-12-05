@@ -15,7 +15,7 @@ import RiotText from "../components/RiotText";
 import { Panel } from "../components/Panel";
 import { HeroTile, SplashHero } from "../components/SplashHero";
 import { Title } from "../components/live/shared";
-import { formatDuration } from "../lib/format";
+import { formatDuration, formatNumber } from "../lib/format";
 import { QUEUE_LABELS } from "../../shared/queues";
 
 export default function ItemDetail() {
@@ -105,7 +105,7 @@ export default function ItemDetail() {
               {getItemName(items, id)}
             </h1>
             <p className="mt-2 text-body text-lol-text">
-              Built in {data.picks.toLocaleString()} games ·{" "}
+              Built in {formatNumber(data.picks)} games ·{" "}
               <span className="text-lol-win">{data.wins}W</span>{" "}
               <span className="text-lol-loss-text">{data.picks - data.wins}L</span>
               {filters.length > 0 && ` · ${filters.join(" · ")} only`}
@@ -121,14 +121,13 @@ export default function ItemDetail() {
           <HeroTile
             label="Build rate"
             value={`${buildRate.toFixed(1)}%`}
-            sub={`${data.picks.toLocaleString()} of ${data.totalGames.toLocaleString()} games`}
+            sub={`${formatNumber(data.picks)} of ${formatNumber(data.totalGames)} games`}
           />
           <HeroTile label="Avg KDA" value={averageKda} />
           <HeroTile
             label="Price"
-            value={item?.price != null ? item.price.toLocaleString() : "—"}
+            value={item?.price != null ? formatNumber(item.price) : "—"}
             sub="gold"
-            valueClass="text-lol-gold"
           />
           <HeroTile
             label="Avg purchase"

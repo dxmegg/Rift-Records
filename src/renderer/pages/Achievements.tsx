@@ -4,11 +4,10 @@ import { useIpc } from "../hooks/useIpc";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useScopedQueue } from "../lib/historyScope";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
-import { formatNumber } from "../lib/format";
+import { formatCompact, formatNumber } from "../lib/format";
 import { FilterChip } from "../components/FilterChip";
 import { ACHIEVEMENTS, TIERS, progressOf } from "../lib/achievements";
 
-const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
 const CATEGORIES = ["All", ...new Set(ACHIEVEMENTS.map((a) => a.category))];
 
 function Emblem({ tier, size = 52 }: { tier: number; size?: number }) {
@@ -132,11 +131,11 @@ export default function Achievements() {
                     />
                   </div>
                   <div className="mt-1 flex justify-between text-caption font-mono tabular-nums text-lol-text">
-                    <span title={formatNumber(a.value)}>{compact.format(a.value)}</span>
+                    <span title={formatNumber(a.value)}>{formatCompact(a.value)}</span>
                     <span>
                       {a.next === undefined
                         ? "Maxed"
-                        : `${TIERS[a.tier + 1].name} at ${compact.format(a.next)}`}
+                        : `${TIERS[a.tier + 1].name} at ${formatCompact(a.next)}`}
                     </span>
                   </div>
                   <div className="mt-2 flex gap-1">

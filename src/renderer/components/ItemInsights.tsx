@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
+import { scoreClass } from "../lib/quality";
 import { Link } from "react-router-dom";
 import type { ItemDetail } from "../lib/types";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { formatDuration, formatNumber, formatTimeAgo, gameEndedAt, kdaRatio } from "../lib/format";
 import { byGameLength, byMonth, byQueue, winRateBoost, type Bucket } from "../lib/itemStats";
-import { scoreColor } from "../../shared/opScore";
 import ChampionIcon from "./ChampionIcon";
 import { LineChart } from "./LineChart";
 import { Panel } from "./Panel";
@@ -112,7 +112,7 @@ function Comparison({ data, games, noun }: { data: Insights; games: Games; noun:
                 {other != null ? show(other) : "—"}
               </span>
               {/* Neutral colour: "more damage taken" or "longer games" is not better or worse */}
-              <span className="text-right text-caption font-mono tabular-nums text-lol-gold">
+              <span className="text-right text-caption font-mono tabular-nums text-lol-text">
                 {change != null
                   ? `${Math.round(change) > 0 ? "+" : ""}${Math.round(change) || 0}${points ? " pts" : "%"}`
                   : "—"}
@@ -220,7 +220,7 @@ function Records({ games, noun }: { games: Games; noun: string }) {
               <div className="text-label font-bold uppercase tracking-widest text-lol-text">
                 {label}
               </div>
-              <div className="mt-1 font-display text-headline font-bold tabular-nums text-lol-gold">
+              <div className="mt-1 font-display text-headline font-bold tabular-nums text-lol-text-bright">
                 {show(pick(best))}
               </div>
               <div className="mt-1.5 flex items-center gap-2 text-caption text-lol-text">
@@ -275,7 +275,7 @@ function RecentGames({ games, noun }: { games: Games; noun: string }) {
             </div>
             <div
               className={`w-10 text-right font-display text-section font-bold tabular-nums ${
-                g.score != null ? scoreColor(g.score) : "text-fg-subtle"
+                g.score != null ? scoreClass(g.score) : "text-fg-subtle"
               }`}
             >
               {g.score != null ? g.score.toFixed(1) : "—"}
@@ -294,7 +294,7 @@ export function ItemInsights({ data, noun = "item" }: { data: Insights; noun?: s
   const months = byMonth(games).slice(-12);
   const rates = months.map((m) => (m.wins / m.games) * 100);
   const monthName = (label: string) =>
-    new Date(`${label}-01T12:00:00`).toLocaleDateString("en-US", {
+    new Date(`${label}-01T12:00:00`).toLocaleDateString("en-GB", {
       month: "short",
       year: "2-digit",
     });

@@ -33,7 +33,7 @@ import { getAccountsWithData } from "../../hooks/useChampions";
 import { useActiveAccount } from "../../hooks/useActiveAccount";
 import { useJobs } from "../../hooks/useJobs";
 import { ALL_ACCOUNTS_SENTINEL } from "../../lib/accountsEvent";
-import { formatNumber, formatTimeAgo } from "../../lib/format";
+import { formatDate, formatFullDate, formatNumber, formatTimeAgo } from "../../lib/format";
 import { useScopedQueue } from "../../lib/historyScope";
 import { DOWNLOADER_PATH, downloaderLink } from "../../lib/downloaderLink";
 import { getLastScan, type ScanAccounts, setLastScan } from "../../lib/lastScan";
@@ -235,9 +235,9 @@ function CheckRow({
                             </td>
                             <td
                               className="whitespace-nowrap py-1 pr-3 font-mono tabular-nums text-lol-text"
-                              title={new Date(game.createdAt).toLocaleString()}
+                              title={formatFullDate(game.createdAt)}
                             >
-                              {new Date(game.createdAt).toLocaleDateString()}
+                              {formatDate(game.createdAt)}
                             </td>
                             {game.detail !== undefined && (
                               <td

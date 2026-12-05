@@ -1,8 +1,9 @@
 import { useViewState } from "../hooks/useViewState";
+import { scoreClass } from "../lib/quality";
+import { formatNumber } from "../lib/format";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { AugmentStats, HomeTimePeriod, MatchListItem } from "../../shared/api";
-import { scoreColor } from "../../shared/opScore";
 import { getAugmentName, useAugmentData } from "../hooks/useChampions";
 import { useScopedQueue } from "../lib/historyScope";
 import AugmentIcon from "./AugmentIcon";
@@ -323,7 +324,7 @@ export function ProfileAugments({
                       )}
                     </div>
                     <b
-                      className={`text-right font-display text-body ${s.avgScore != null ? scoreColor(s.avgScore) : "text-lol-text"}`}
+                      className={`text-right font-display text-body ${s.avgScore != null ? scoreClass(s.avgScore) : "text-lol-text"}`}
                     >
                       {s.avgScore != null ? s.avgScore.toFixed(1) : "—"}
                     </b>
@@ -445,7 +446,7 @@ const fmtDuration = (min: number) =>
   min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min} min`;
 
 const shortDay = (ms: number) =>
-  new Date(ms).toLocaleDateString(undefined, {
+  new Date(ms).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -458,7 +459,7 @@ function SessionRow({ session }: { session: Session }) {
   const wins = winsOf(session.games);
   const losses = session.games.length - wins;
   const score = avgScore(session.games);
-  const day = new Date(session.start).toLocaleDateString(undefined, {
+  const day = new Date(session.start).toLocaleDateString("en-GB", {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -493,7 +494,7 @@ function SessionRow({ session }: { session: Session }) {
           </div>
           <div className="text-caption text-lol-text">
             {score != null ? (
-              <span className={scoreColor(score)}>score {score.toFixed(1)}</span>
+              <span className={scoreClass(score)}>score {score.toFixed(1)}</span>
             ) : (
               "—"
             )}
@@ -810,7 +811,7 @@ export function ProfilePlayInsights({
                 "Damage per game",
                 avgOf(compare.cur, "total_damage_dealt"),
                 avgOf(compare.prev, "total_damage_dealt"),
-                (n) => Math.round(n).toLocaleString("fr-FR"),
+                (n) => formatNumber(n),
                 { digits: 0 },
               )}
               {metric(

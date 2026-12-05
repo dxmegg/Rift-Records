@@ -7,13 +7,6 @@ export function kdaRatio(kills: number, deaths: number, assists: number): string
   return ((kills + assists) / deaths).toFixed(2);
 }
 
-export function kdaColor(ratio: number): string {
-  if (ratio >= 5) return "text-amber-400";
-  if (ratio >= 4) return "text-sky-400";
-  if (ratio >= 3) return "text-emerald-400";
-  return "text-slate-300";
-}
-
 export function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
@@ -44,8 +37,36 @@ export function formatTimeAgo(timestamp: number): string {
 
   if (minutes < 60) return `${minutes}m ago`;
   if (hours < 24) return `${hours}h ago`;
-  if (days < 30) return `${days}d ago`;
-  return new Date(timestamp).toLocaleDateString();
+  if (days < 7) return `${days}d ago`;
+  return formatDate(timestamp);
+}
+
+const DAY_MS = 86_400_000;
+
+// The app's one date format: relative for the last week ("today", "3 days ago"),
+// then "4 Dec", and "12 Mar 2025" once it is more than a year old
+export function formatDate(timestamp: number, now = Date.now()): string {
+  const startOf = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((startOf(now) - startOf(timestamp)) / DAY_MS);
+  if (days === 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days > 1 && days < 7) return `${days} days ago`;
+  return new Date(timestamp).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    ...(now - timestamp > 365 * DAY_MS && { year: "numeric" }),
+  });
+}
+
+// The full date and time, for hover titles next to a formatDate value
+export function formatFullDate(timestamp: number): string {
+  return new Date(timestamp).toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 // Riot switched displayed patch numbers to year-based in 2025 (internal 15.x
@@ -63,11 +84,12 @@ export function winRatePercent(wins: number, total: number): string {
   return `${((wins / total) * 100).toFixed(1)}%`;
 }
 
-export function winRateColor(winRate: number): string {
-  if (winRate >= 54.5) return "text-lol-win";
-  if (winRate >= 47.5) return "text-amber-400";
-  if (winRate >= 37.5) return "text-orange-400";
-  return "text-lol-loss-text";
+// Short form for tiles and chart axes: below 100 000 the full number fits, so it stays full
+export function formatCompact(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${formatPlain(value / 1_000_000, 1)}M`;
+  if (abs >= 100_000) return `${formatPlain(value / 1000, 0)}K`;
+  return formatNumber(value);
 }
 
 export function formatNumber(n: number): string {

@@ -40,6 +40,7 @@ export default function Trends() {
           hasAugments ? <Augments queue={scopedQueue} account={account} range={timeRange} /> : null
         }
         matchups={<TrendsInsights queue={scopedQueue} account={account} range={timeRange} />}
+        queue={scopedQueue}
       />
     </div>
   );

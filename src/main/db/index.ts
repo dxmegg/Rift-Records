@@ -374,7 +374,7 @@ export function getDbStats(): DbStats {
 
   return {
     games: count("games"),
-    sizeBytes: fileBytes(getDbPath()) + fileBytes(`${getDbPath()}-wal`),
+    sizeBytes: databaseBytes(),
     freeBytes: pragma("freelist_count") * pragma("page_size"),
     backupBytes: folderBytes(getBackupDir()),
     imageBytes: folderBytes(path.join(getDataDir(), "dragon-images")),
@@ -382,6 +382,11 @@ export function getDbStats(): DbStats {
     newestGame: range.newest,
     tables: tables.map(({ name }) => ({ name, rows: count(name) })).sort((a, b) => b.rows - a.rows),
   };
+}
+
+// The database as it sits on disk now: the file plus its write-ahead log
+export function databaseBytes(): number {
+  return fileBytes(getDbPath()) + fileBytes(`${getDbPath()}-wal`);
 }
 
 function fileBytes(file: string): number {

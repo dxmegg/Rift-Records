@@ -1,8 +1,8 @@
 import type { ChampionData, HomeDashboardPayload, HomeTimePeriod } from "../../shared/api";
+import { scoreClass } from "../lib/quality";
 import ChampionIcon from "./ChampionIcon";
 import { getChampionName } from "../hooks/useChampions";
-import { formatNumber } from "../lib/format";
-import { scoreColor } from "../../shared/opScore";
+import { formatCompact, formatNumber } from "../lib/format";
 
 function periodLabel(period: HomeTimePeriod): string {
   if (period === "24h") return "Last 24 hours";
@@ -26,7 +26,7 @@ function formatPlayTime(seconds: number): string {
 }
 
 function formatAverageGold(gold: number): string {
-  return gold >= 1000 ? `${(gold / 1000).toFixed(1)}K G` : `${Math.round(gold)} G`;
+  return `${formatCompact(gold)} G`;
 }
 
 export function HomeHero({
@@ -93,7 +93,7 @@ export function HomeHero({
         </div>
         <div className="flex items-center gap-3">
           <div className="text-right">
-            <b className="block font-display text-headline font-bold leading-none text-lol-gold">
+            <b className="block font-display text-headline font-bold leading-none text-lol-text-bright">
               {winRate}% <span className="text-caption tracking-[0.08em]">WIN RATE</span>
             </b>
           </div>
@@ -144,7 +144,7 @@ export function HomeHero({
                 </span>
                 {game.score != null && (
                   <b
-                    className={`rounded-tile bg-black/30 px-1.5 py-0.5 font-display text-title ${scoreColor(game.score)}`}
+                    className={`rounded-tile bg-black/30 px-1.5 py-0.5 font-display text-title ${scoreClass(game.score)}`}
                   >
                     {game.score.toFixed(1)}
                   </b>
@@ -152,7 +152,7 @@ export function HomeHero({
               </span>
               <span className="mt-2 flex items-center justify-between border-t border-lol-border/50 bg-black/20 px-3 py-1.5 font-display text-caption">
                 <span>
-                  <span className="text-lol-gold">{game.kills}</span>
+                  <span className="text-lol-text-bright">{game.kills}</span>
                   <span className="mx-1 text-fg-subtle">/</span>
                   <span className="text-lol-loss-text">{game.deaths}</span>
                   <span className="mx-1 text-fg-subtle">/</span>

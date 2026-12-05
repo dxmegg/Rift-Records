@@ -1,0 +1,78 @@
+// DESIGN.md quality ladder: a value + its stat + the game mode -> a step from poor to prestige.
+// No imports, so the Node tests can load this file directly.
+
+export type QualityTier = "poor" | "fair" | "good" | "great" | "elite" | "prestige";
+export type QualityStat = "kda" | "dpm" | "score" | "winRate";
+// Modes with their own thresholds; qualityMode() in shared/queues.ts maps a queue to one
+export type QualityMode = "mayhem" | "aram" | "arena" | "sr";
+
+const TIERS: QualityTier[] = ["poor", "fair", "good", "great", "elite", "prestige"];
+
+// Lower bound of fair, good, great, elite and prestige. KDA and damage per minute: the owner's
+// p20 / p50 / p75 / p90 / p97 per mode, measured 2026-12-05 without remakes.
+const BY_MODE: Record<"kda" | "dpm", Record<QualityMode, number[]>> = {
+  kda: {
+    mayhem: [2.4, 3.3, 4.2, 5.6, 7.9],
+    aram: [2.8, 4.0, 5.2, 8.3, 13.3],
+    arena: [1.2, 2.4, 3.6, 5.3, 8.0],
+    sr: [1.7, 2.9, 4.9, 8.5, 14.0],
+  },
+  dpm: {
+    mayhem: [2070, 3040, 4040, 5270, 6520],
+    aram: [2080, 2750, 3300, 3830, 4920],
+    arena: [810, 1500, 2370, 3380, 4810],
+    sr: [870, 1350, 1720, 2370, 2860],
+  },
+};
+
+// OP score is already 0-10 against the lobby and win rate is a plain percent: same steps in every mode
+const FIXED: Record<"score" | "winRate", number[]> = {
+  score: [5, 7, 8.5, 9.5, 10],
+  winRate: [45, 50, 55, 60, 70],
+};
+
+// A win rate over fewer games says little
+const MIN_WIN_RATE_GAMES = 10;
+
+// null = no colour: missing value, a mode without thresholds, or too few games
+export function qualityTier(
+  stat: QualityStat,
+  value: number | null | undefined,
+  mode: QualityMode | null,
+  games = Infinity,
+): QualityTier | null {
+  if (value == null || !Number.isFinite(value)) return null;
+  if (stat === "winRate" && games < MIN_WIN_RATE_GAMES) return null;
+  const bounds = stat === "score" || stat === "winRate" ? FIXED[stat] : mode && BY_MODE[stat][mode];
+  if (!bounds) return null;
+  return TIERS[bounds.filter((bound) => value >= bound).length];
+}
+
+// Text colour per step; fair stays plain ink, prestige is the animated gold in global.css
+export const QUALITY_TEXT: Record<QualityTier, string> = {
+  poor: "text-quality-poor",
+  fair: "",
+  good: "text-quality-good",
+  great: "text-quality-great",
+  elite: "text-quality-elite",
+  prestige: "prestige-value",
+};
+
+export function qualityClass(tier: QualityTier | null): string {
+  return tier ? QUALITY_TEXT[tier] : "";
+}
+
+// KDA as the thresholds were measured: a deathless game counts as one death
+export function kdaValue(kills: number, deaths: number, assists: number): number {
+  return (kills + assists) / Math.max(deaths, 1);
+}
+
+// OP score text: the fixed score steps, plain bright ink when fair
+export function scoreClass(score: number): string {
+  return qualityClass(qualityTier("score", score, null)) || "text-lol-text-bright";
+}
+
+// The OP score pill in Match History and on the match page
+export function scorePillClass(score: number): string {
+  return `bg-white/[0.06] ${scoreClass(score)}`;
+}

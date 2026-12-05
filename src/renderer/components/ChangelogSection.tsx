@@ -9,9 +9,15 @@ import { Title } from "./live/shared";
 type Kind = "new" | "fixed" | "improved";
 
 const KINDS: Record<Kind, { label: string; className: string }> = {
-  new: { label: "New", className: "border-lol-crimson/50 bg-lol-crimson/15 text-lol-text-bright" },
+  new: {
+    label: "New",
+    className: "border-lol-crimson/50 bg-lol-crimson/15 text-lol-crimson-bright",
+  },
   fixed: { label: "Fixed", className: "border-lol-win/40 bg-lol-win/10 text-lol-win" },
-  improved: { label: "Improved", className: "border-lol-gold/40 bg-lol-gold/10 text-lol-gold" },
+  improved: {
+    label: "Improved",
+    className: "border-lol-border bg-white/[0.04] text-lol-text-bright",
+  },
 };
 
 // The kind is read from the wording, so CHANGELOG.md stays plain "- " bullets
@@ -50,7 +56,7 @@ const SHOWN_AT_FIRST = 3;
 const TOTAL_CHANGES = [...RELEASES, ...EARLY].reduce((sum, r) => sum + r.changes.length, 0);
 
 function formatDate(date: string) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+  return new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -99,7 +105,7 @@ function Release({
             </span>
           )}
           {installed && (
-            <span className="rounded-full border border-lol-gold/50 px-2 py-0.5 text-label font-bold uppercase tracking-wider text-fg-subtle">
+            <span className="rounded-full border border-lol-border px-2 py-0.5 text-label font-bold uppercase tracking-wider text-fg-subtle">
               Installed
             </span>
           )}

@@ -1,4 +1,5 @@
 import ChampionIcon from "./ChampionIcon";
+import { formatCompact } from "../lib/format";
 import { getChampionName } from "../hooks/useChampions";
 import type { ChampionData, ProfileMasteryChampion } from "../../shared/api";
 
@@ -22,7 +23,7 @@ export function ChampionMastery({
               {getChampionName(champData, row.championId)}
             </b>
             <small className="text-body text-lol-text">
-              {(row.championPoints / 1000).toFixed(1)}K points
+              {formatCompact(row.championPoints)} points
             </small>
           </div>
           <span className="rounded-tile border border-lol-gold/45 px-2 py-0.5 font-display text-caption font-semibold text-lol-gold">

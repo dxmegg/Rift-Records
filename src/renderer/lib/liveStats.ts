@@ -1,3 +1,5 @@
+import { formatNumber } from "./format";
+
 export type PeakFormat = "int" | "pct" | "dec";
 
 export type PeakGroup = "offense" | "defense" | "sustain" | "utility";
@@ -82,7 +84,7 @@ export const PEAK_ROWS: PeakRow[] = [
 export function formatPeak(value: number, fmt: PeakFormat): string {
   if (fmt === "pct") return `${Math.round(value <= 1 ? value * 100 : value)}%`;
   if (fmt === "dec") return (Math.round(value * 100) / 100).toString();
-  return Math.round(value).toLocaleString();
+  return formatNumber(value);
 }
 
 // Penetration as the percentage of resistance ignored, from the client's "what is left" multiplier

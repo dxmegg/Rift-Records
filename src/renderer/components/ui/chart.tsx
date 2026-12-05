@@ -59,7 +59,7 @@ export function SmoothChart({
   const series = lines ?? [
     {
       label: "value",
-      color: area ? "var(--theme-crimson-bright)" : "var(--theme-accent)",
+      color: "var(--theme-crimson-bright)",
       values: points.map((p) => p.value),
     },
   ];

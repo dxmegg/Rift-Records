@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { type QualityTier, qualityTier, scoreClass } from "../lib/quality";
+import { formatNumber } from "../lib/format";
 import { createPortal } from "react-dom";
 import {
-  scoreColor,
   type ScoreBreakdown,
   type ScoreComponent,
   type ScoreComponentKey,
@@ -29,7 +30,7 @@ const FLAG_LABELS: Record<string, string> = {
   "low-sample": "Short game: score is less reliable",
 };
 
-const compact = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toString());
+const compact = formatNumber;
 // Per-minute rates are small numbers that compact() would round away
 const small = (v: number) => (v >= 100 ? compact(v) : v.toFixed(1));
 
@@ -46,17 +47,19 @@ function componentValue(c: ScoreComponent): string {
   return `${compact(c.value)} · lobby best ${compact(c.reference)}`;
 }
 
-// Top edge colour follows the score, the same way the stat tiles colour theirs
-function accentFor(score: number): string {
-  if (score >= 9) return "var(--color-lol-gold)";
-  if (score >= 7) return "var(--color-lol-assist)";
-  if (score >= 5) return "var(--color-lol-win)";
-  return "var(--color-lol-text)";
-}
+// Top edge colour follows the score's step on the quality ladder
+const EDGE: Record<QualityTier, string> = {
+  poor: "var(--color-quality-poor)",
+  fair: "var(--color-lol-border)",
+  good: "var(--color-quality-good)",
+  great: "var(--color-quality-great)",
+  elite: "var(--color-quality-elite)",
+  prestige: "var(--color-lol-gold)",
+};
 
 function barTone(ratio: number): string {
   if (ratio >= 0.75) return "bg-lol-win";
-  if (ratio >= 0.4) return "bg-lol-gold";
+  if (ratio >= 0.4) return "bg-fg-subtle";
   return "bg-lol-loss";
 }
 
@@ -107,7 +110,7 @@ export function ScoreBreakdownTooltip({
     Math.max(8, window.innerHeight - height - 8),
   );
   const clamped = breakdown.raw !== breakdown.score && (breakdown.raw > 10 || breakdown.raw < 1);
-  const accent = accentFor(breakdown.score);
+  const accent = EDGE[qualityTier("score", breakdown.score, null) ?? "fair"];
   const weights = breakdown.cls ? `${breakdown.cls} weights` : "Standard weights";
 
   // A portal, not an inline fixed box: a transformed ancestor (the page-enter animation) turns
@@ -121,7 +124,6 @@ export function ScoreBreakdownTooltip({
         top,
         width: WIDTH,
         borderTopColor: accent,
-        backgroundImage: `radial-gradient(circle at top right, color-mix(in srgb, ${accent} 12%, transparent), transparent 60%)`,
       }}
     >
       <div className="mb-3 flex items-start justify-between gap-3">
@@ -138,7 +140,7 @@ export function ScoreBreakdownTooltip({
         </div>
         <div className="text-right">
           <div
-            className={`font-display text-display font-bold leading-none tabular-nums ${scoreColor(breakdown.score)}`}
+            className={`font-display text-display font-bold leading-none tabular-nums ${scoreClass(breakdown.score)}`}
           >
             {breakdown.score.toFixed(1)}
           </div>

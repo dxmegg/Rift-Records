@@ -466,7 +466,7 @@ const localDay = (date: Date) =>
 // Whole calendar days between two local dates; rounding absorbs daylight-saving hours
 const daysBetween = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / DAY_MS);
 const shortDate = (date: Date) =>
-  date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  date.toLocaleDateString("en-GB", { month: "short", day: "numeric" });
 
 export type ActivityCell = {
   key: string;
@@ -520,11 +520,11 @@ export function activityGrid(daily: TrendsDay[], days: number | null, today: Dat
   }
   const cells = steps.map((date) => {
     if (unit === "day") {
-      const weekday = date.toLocaleDateString("en-US", { weekday: "short" });
+      const weekday = date.toLocaleDateString("en-GB", { weekday: "short" });
       // The calendar names the weekday in its header; a single row has to print it
       return cellAt(
         date,
-        date.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }),
+        date.toLocaleDateString("en-GB", { weekday: "long", month: "short", day: "numeric" }),
         days != null && days <= 7 ? `${weekday} ${date.getDate()}` : String(date.getDate()),
       );
     }
@@ -535,8 +535,8 @@ export function activityGrid(daily: TrendsDay[], days: number | null, today: Dat
     }
     return cellAt(
       date,
-      date.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
-      date.toLocaleDateString("en-US", { month: "short" }),
+      date.toLocaleDateString("en-GB", { month: "long", year: "numeric" }),
+      date.toLocaleDateString("en-GB", { month: "short" }),
     );
   });
   for (const row of daily) {
@@ -577,7 +577,7 @@ export function activityGrid(daily: TrendsDay[], days: number | null, today: Dat
   return {
     unit,
     columns: Array.from({ length: 12 }, (_, month) =>
-      new Date(2000, month, 1).toLocaleDateString("en-US", { month: "short" }),
+      new Date(2000, month, 1).toLocaleDateString("en-GB", { month: "short" }),
     ),
     rows,
   };

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ParsedParticipant } from "../../shared/api";
-import { formatNumber } from "../lib/format";
+import { formatCompact, formatNumber } from "../lib/format";
 import ChampionIcon from "./ChampionIcon";
 
 export type Row = {
@@ -238,7 +238,7 @@ export const GROUPS: Array<{ title: string; rows: Row[] }> = [
 
 function show(v: number | null, fmt?: "k") {
   if (v == null) return "—";
-  return fmt === "k" && v >= 1000 ? `${(v / 1000).toFixed(1)}k` : formatNumber(v);
+  return fmt === "k" ? formatCompact(v) : formatNumber(v);
 }
 
 // One column per player; the best value in each row is bright, the viewer's own column is gold,
@@ -298,7 +298,7 @@ export function MatchCompareTable({ players }: { players: ParsedParticipant[] })
                 key={p.participantId}
                 className={`px-2 py-2 text-center font-mono tabular-nums ${
                   i === ordered.length - 1 ? "rounded-r-card" : ""
-                } ${p.isSelf ? "font-bold text-lol-gold" : "text-lol-text-bright"}`}
+                } ${p.isSelf ? "font-bold text-lol-crimson-bright" : "text-lol-text-bright"}`}
               >
                 {p.kills}/{p.deaths}/{p.assists}
               </td>

@@ -193,7 +193,7 @@ export default function Accounts() {
         <Link
           to="/settings"
           state={{ tab: "accounts" }}
-          className="text-body text-accent hover:underline"
+          className="text-body text-lol-crimson-bright hover:underline"
         >
           Hide or delete accounts in Settings ›
         </Link>

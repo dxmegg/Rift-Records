@@ -77,6 +77,10 @@
   --color-lol-win: var(--theme-win);
   --color-lol-loss: var(--theme-loss);
   --color-lol-loss-text: var(--theme-loss-text);
+  --color-quality-poor: var(--theme-quality-poor);
+  --color-quality-good: var(--theme-quality-good);
+  --color-quality-great: var(--theme-quality-great);
+  --color-quality-elite: var(--theme-quality-elite);
   --color-lol-text: var(--theme-text);
   --color-lol-text-bright: var(--theme-text-bright);
   --color-lol-crimson: var(--theme-crimson, #a50f15);
@@ -148,6 +152,11 @@
   --theme-loss: #cc4a55;
   /* Loss red for small text: #cc4a55 is 4.2:1 on a card; fills and edges keep it */
   --theme-loss-text: #e05a66;
+  /* DESIGN.md quality ladder (q2 "fair" is plain ink); prestige is --theme-gold */
+  --theme-quality-poor: #f05252;
+  --theme-quality-good: #4ade80;
+  --theme-quality-great: #60a5fa;
+  --theme-quality-elite: #ff8a3d;
   --theme-victory: #2f9e6a;
   --theme-defeat: #cc4a55;
   --theme-assist: #4db8ff;
@@ -778,5 +787,39 @@ html[data-motion="off"] .progress-sweep {
       Roboto,
       sans-serif
     );
+  }
+}
+
+/* DESIGN.md prestige value: gold with a light sweep (1.2s, every 4s); the Animations switch and the
+   system's reduced-motion setting stop it on plain gold with a faint glow */
+.prestige-value {
+  color: var(--theme-gold);
+  background: linear-gradient(
+      100deg,
+      var(--theme-gold) 40%,
+      var(--theme-gold-light) 50%,
+      var(--theme-gold) 60%
+    )
+    100% 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: prestige-shine 4s ease-in-out infinite;
+}
+@keyframes prestige-shine {
+  0% {
+    background-position: 100% 0;
+  }
+  30%,
+  100% {
+    background-position: 0 0;
+  }
+}
+html[data-motion="off"] .prestige-value {
+  text-shadow: 0 0 8px color-mix(in oklab, var(--theme-gold) 35%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .prestige-value {
+    text-shadow: 0 0 8px color-mix(in oklab, var(--theme-gold) 35%, transparent);
   }
 }

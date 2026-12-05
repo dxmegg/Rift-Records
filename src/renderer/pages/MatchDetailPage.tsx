@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { scoreClass } from "../lib/quality";
 import { useNavigate, useParams } from "react-router-dom";
 import { useIpc } from "../hooks/useIpc";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
@@ -14,8 +15,15 @@ import { MatchPostGame, MatchTeams } from "../components/MatchPostGame";
 import MatchScoreboard from "../components/MatchScoreboard";
 import { MatchTimeline } from "../components/MatchTimeline";
 import { queueLabel } from "../components/QueueSelect";
-import { computeMatchScoreBreakdowns, scoreColor } from "../../shared/opScore";
-import { formatDuration, formatNumber, formatTimeAgo, gameEndedAt, kdaRatio } from "../lib/format";
+import { computeMatchScoreBreakdowns } from "../../shared/opScore";
+import {
+  formatDuration,
+  formatFullDate,
+  formatNumber,
+  formatTimeAgo,
+  gameEndedAt,
+  kdaRatio,
+} from "../lib/format";
 import { parseParticipants, scoreInputsFor } from "../lib/participants";
 import type { MatchDetail } from "../lib/types";
 
@@ -151,7 +159,7 @@ export default function MatchDetailPage() {
                     {detail.game.game_version ? ` · Patch ${detail.game.game_version}` : ""}
                   </div>
                   <div className="text-body text-lol-text">
-                    {new Date(detail.game.game_creation).toLocaleString("pl-PL")} ·{" "}
+                    {formatFullDate(detail.game.game_creation)} ·{" "}
                     {formatTimeAgo(gameEndedAt(detail.game))}
                   </div>
                 </div>
@@ -190,7 +198,7 @@ export default function MatchDetailPage() {
                 <div className="ml-auto flex flex-wrap gap-2">
                   {score && (
                     <Tile label="Score" sub={score.badge ?? undefined}>
-                      <span className={scoreColor(score.score)}>{score.score.toFixed(1)}</span>
+                      <span className={scoreClass(score.score)}>{score.score.toFixed(1)}</span>
                     </Tile>
                   )}
                   <Tile label="Damage" sub={`${perMin(self.totalDamageDealtToChampions)} dpm`}>
@@ -205,7 +213,7 @@ export default function MatchDetailPage() {
                     <span className="text-sky-400">{formatNumber(self.totalDamageTaken)}</span>
                   </Tile>
                   <Tile label="Gold" sub={`${perMin(self.goldEarned)} gpm`}>
-                    <span className="text-lol-gold">{formatNumber(self.goldEarned)}</span>
+                    <span className="text-lol-text-bright">{formatNumber(self.goldEarned)}</span>
                   </Tile>
                   <Tile label="CS" sub={minutes > 0 ? `${(self.cs / minutes).toFixed(1)}/min` : ""}>
                     {self.cs}

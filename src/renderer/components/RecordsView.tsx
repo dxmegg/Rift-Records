@@ -9,7 +9,7 @@ import type {
 } from "../lib/types";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
-import { formatDuration, formatKDA, formatNumber } from "../lib/format";
+import { formatDate, formatDuration, formatKDA, formatNumber } from "../lib/format";
 import ChampionIcon from "./ChampionIcon";
 import HoverCard from "./HoverCard";
 import { FilterSelect } from "./FilterSelect";
@@ -59,14 +59,6 @@ const RAW_STATS = [
   "itemValue",
   "gold",
 ];
-
-function recordDate(ts: number): string {
-  return new Date(ts).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 function formatValue(key: string, value: number): string {
   if (DURATION_KEYS.has(key)) return formatDuration(value);
@@ -120,7 +112,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
           hint,
           value: formatValue(key, record.length),
           match: record.match,
-          when: `${recordDate(record.start)} – ${recordDate(record.end)}`,
+          when: `${formatDate(record.start)} – ${formatDate(record.end)}`,
         }
       : null;
   const kda = stat("kda", "Best KDA", "kills and assists per death", bests.kda);
@@ -278,7 +270,7 @@ function RecordCard({ entry }: { entry: Entry }) {
             </span>
           </div>
           <div className="text-caption text-lol-text [overflow-wrap:anywhere]">
-            {entry.when ?? `${recordDate(match.game_creation)} · ${queueLabel(match.queue_id)}`}
+            {entry.when ?? `${formatDate(match.game_creation)} · ${queueLabel(match.queue_id)}`}
           </div>
         </div>
         {!entry.when && (
@@ -485,7 +477,7 @@ export function RecordsView({
         <HeroTile
           label="Latest record"
           value={latest ? latest.label : "—"}
-          sub={latest ? recordDate(latest.gameCreation) : undefined}
+          sub={latest ? formatDate(latest.gameCreation) : undefined}
           valueClass="!text-section !leading-tight !whitespace-normal text-lol-text-bright"
         />
       </PageHero>
@@ -604,7 +596,7 @@ export function RecordsView({
                       gameId={record.gameId}
                       championId={entry?.match.champion_id}
                       title={entry?.label ?? record.label}
-                      sub={recordDate(record.gameCreation)}
+                      sub={formatDate(record.gameCreation)}
                       value={
                         <span className="font-display text-section font-bold tabular-nums text-lol-gold">
                           {entry?.value ?? formatValue(record.key, record.value)}
@@ -624,7 +616,7 @@ export function RecordsView({
                     gameId={milestone.gameId}
                     championId={milestone.championId}
                     title={milestone.label}
-                    sub={recordDate(milestone.gameCreation)}
+                    sub={formatDate(milestone.gameCreation)}
                   />
                 ))}
               </div>

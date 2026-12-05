@@ -89,10 +89,13 @@ export default function Maintenance() {
             ? `Measured ${formatTimeAgo(size.at)}.`
             : "Reads the whole database file in the background; nothing changes."}
         </span>
-        <Link to="/data" className="text-body text-accent hover:underline">
+        <Link to="/data" className="text-body text-lol-crimson-bright hover:underline">
           Storage ›
         </Link>
-        <Link to="/wip/database-manager/scanner" className="text-body text-accent hover:underline">
+        <Link
+          to="/wip/database-manager/scanner"
+          className="text-body text-lol-crimson-bright hover:underline"
+        >
           Full file check in the Scanner ›
         </Link>
         {message && <span className="text-body text-lol-loss-text">{message}</span>}

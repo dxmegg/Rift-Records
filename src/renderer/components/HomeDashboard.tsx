@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { type QualityTier, qualityTier, scoreClass } from "../lib/quality";
+import { QualityValue } from "./QualityValue";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useActiveMode } from "../hooks/useActiveMode";
@@ -15,7 +17,6 @@ import type {
   MatchListItem,
   TeammateStats,
 } from "../../shared/api";
-import { scoreColor } from "../../shared/opScore";
 import {
   QUEUE_SCOPE_ARAM,
   QUEUE_SCOPE_ARENA,
@@ -34,7 +35,7 @@ import { useLcuStatus } from "../hooks/useLcuStatus";
 import { useLiveGame } from "../hooks/useLiveGame";
 import { PRESENCE_LABEL } from "./live/ClientState";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
-import { formatNumber, formatTimeAgo, gameEndedAt } from "../lib/format";
+import { formatCompact, formatNumber, formatTimeAgo, gameEndedAt } from "../lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -72,9 +73,7 @@ const LABEL = "font-display text-label font-bold uppercase tracking-widest text-
 const LINK_BUTTON =
   "h-auto border-lol-border py-1 text-caption font-semibold text-lol-text-bright hover:border-lol-crimson/50 hover:bg-transparent";
 
-function compact(value: number): string {
-  return value >= 1000 ? `${(value / 1000).toFixed(1)}K` : `${Math.round(value)}`;
-}
+const compact = formatCompact;
 
 function formatDuration(seconds: number): string {
   return `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
@@ -245,12 +244,14 @@ function HeroStat({
   value,
   chart,
   tone,
+  quality,
   note,
 }: {
   label: string;
   value: string;
   chart: TileChart;
   tone?: "win" | "loss";
+  quality?: QualityTier | null;
   note?: string;
 }) {
   // Lines and bars are neutral; only the results chart and the W/L split carry colour
@@ -268,9 +269,12 @@ function HeroStat({
       </CardTitle>
       <CardContent>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-          <span className={`font-display text-headline font-bold leading-none ${valueColor}`}>
+          <QualityValue
+            tier={quality ?? null}
+            className={`font-display text-headline font-bold leading-none ${quality && quality !== "fair" ? "" : valueColor}`}
+          >
             {value}
-          </span>
+          </QualityValue>
           {note && (
             <span className="text-caption text-fg-subtle" title={note}>
               {note}
@@ -312,10 +316,6 @@ const RARITIES: Array<{ key: string; label: string; text: string; dot: string; b
 
 function winRateOf(row: { wins: number; picks: number }): number {
   return row.picks > 0 ? (row.wins / row.picks) * 100 : 0;
-}
-
-function winRateColor(rate: number): string {
-  return rate >= 50 ? "text-lol-win" : "text-lol-loss-text";
 }
 
 // One row per rarity: the five most picked augments, plus the best win rate among those with enough picks.
@@ -366,7 +366,12 @@ function AugmentRarityRows({ stats }: { stats: AugmentStats[] }) {
                         </div>
                         <div className="whitespace-nowrap text-caption text-lol-text">
                           {aug.picks}× ·{" "}
-                          <b className={`font-display ${winRateColor(rate)}`}>{rate.toFixed(0)}%</b>
+                          <QualityValue
+                            tier={qualityTier("winRate", rate, null, aug.picks)}
+                            className="font-display font-bold"
+                          >
+                            {rate.toFixed(0)}%
+                          </QualityValue>
                         </div>
                       </div>
                     </div>
@@ -391,9 +396,12 @@ function AugmentRarityRows({ stats }: { stats: AugmentStats[] }) {
                       {augmentData[best.augment_id]?.name ?? `Augment ${best.augment_id}`}
                     </div>
                     <div className="text-caption text-lol-text">
-                      <b className={`font-display text-title ${winRateColor(winRateOf(best))}`}>
+                      <QualityValue
+                        tier={qualityTier("winRate", winRateOf(best), null, best.picks)}
+                        className="font-display text-title font-bold"
+                      >
                         {winRateOf(best).toFixed(1)}%
-                      </b>{" "}
+                      </QualityValue>{" "}
                       · {best.picks} picks
                     </div>
                   </div>
@@ -428,7 +436,12 @@ function TopItemsList({ rows }: { rows: OwnedItemStats[] }) {
               </div>
               <div className="text-caption text-lol-text">{row.picks} games</div>
             </div>
-            <b className={`font-display text-title ${winRateColor(rate)}`}>{rate.toFixed(0)}%</b>
+            <QualityValue
+              tier={qualityTier("winRate", rate, null, row.picks)}
+              className="font-display text-title font-bold"
+            >
+              {rate.toFixed(0)}%
+            </QualityValue>
           </div>
         );
       })}
@@ -550,7 +563,7 @@ function StatRow({
         ) : null}
         {label}
       </span>
-      <b className="font-display text-section font-bold text-lol-gold-light">{value}</b>
+      <b className="font-display text-section font-bold text-lol-text-bright">{value}</b>
     </div>
   );
 }
@@ -768,6 +781,7 @@ export function HomeDashboard({
     value: string;
     chart: TileChart;
     tone?: "win" | "loss";
+    quality?: QualityTier | null;
     note?: string;
   }> = [
     {
@@ -799,6 +813,8 @@ export function HomeDashboard({
     {
       label: "Avg KDA",
       value: games > 0 ? avgKda.toFixed(2) : "—",
+      // Thresholds are per mode; ALL mixes modes, so its average stays plain
+      quality: games > 0 ? qualityTier("kda", avgKda, isMayhem ? "mayhem" : null) : null,
       chart: {
         kind: "bars",
         values: kdaSeries,
@@ -810,6 +826,7 @@ export function HomeDashboard({
     {
       label: "OP score",
       value: avgOp != null ? avgOp.toFixed(1) : "—",
+      quality: qualityTier("score", avgOp, null),
       chart: {
         kind: "bars",
         values: scoreSeries,
@@ -872,7 +889,7 @@ export function HomeDashboard({
         <div className="absolute inset-0 bg-[radial-gradient(720px_380px_at_92%_-12%,var(--theme-crimson-glow),transparent_70%)]" />
 
         <div className="relative grid grid-cols-1 gap-6 p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
-          <div className="flex flex-col justify-between gap-6">
+          <div className="flex flex-col justify-center gap-6">
             <div className="flex items-center gap-4">
               {selectedAccount ? (
                 <SummonerIcon
@@ -998,8 +1015,8 @@ export function HomeDashboard({
                     <Badge
                       className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border-0 px-2 py-px text-caption font-extrabold tracking-wider ${
                         lastMatch.score_badge === "MVP"
-                          ? "bg-lol-gold text-[#241705]"
-                          : "bg-[var(--theme-violet)] text-[#150c33]"
+                          ? "bg-lol-crimson text-on-accent"
+                          : "border border-lol-crimson bg-lol-dark text-lol-crimson-bright"
                       }`}
                     >
                       {lastMatch.score_badge}
@@ -1063,7 +1080,7 @@ export function HomeDashboard({
                   </div>
                   <div>
                     <div className={LABEL}>Gold</div>
-                    <div className="font-display text-title font-bold text-lol-gold-light">
+                    <div className="font-display text-title font-bold text-lol-text-bright">
                       {compact(lastMatch.gold_earned)}
                     </div>
                   </div>
@@ -1094,11 +1111,12 @@ export function HomeDashboard({
                     {getChampionName(champData, champion.championId)}
                   </span>
                   <span className="text-caption text-lol-text">{champion.games}g</span>
-                  <b
-                    className={`w-10 text-right font-display text-title ${winRateColor(champion.winRate * 100)}`}
+                  <QualityValue
+                    tier={qualityTier("winRate", champion.winRate * 100, null, champion.games)}
+                    className="w-10 text-right font-display text-title font-bold"
                   >
                     {Math.round(champion.winRate * 100)}%
-                  </b>
+                  </QualityValue>
                 </div>
               ))}
             </div>
@@ -1207,7 +1225,7 @@ export function HomeDashboard({
                     </span>
                     <b
                       title="Game score"
-                      className={`w-9 text-right font-display text-body ${game.score != null ? scoreColor(game.score) : "text-lol-text"}`}
+                      className={`w-9 text-right font-display text-body ${game.score != null ? scoreClass(game.score) : "text-lol-text"}`}
                     >
                       {game.score != null ? game.score.toFixed(1) : "—"}
                     </b>
@@ -1254,7 +1272,7 @@ export function HomeDashboard({
         <HubCard title="Best milestone" to="/records" linkLabel="Open records">
           {nextMilestone ? (
             <>
-              <div className="font-display text-section font-bold text-lol-gold-light">
+              <div className="font-display text-section font-bold text-lol-text-bright">
                 {formatNumber(nextMilestone)} tracked games
               </div>
               <div className="text-body text-lol-text">
@@ -1263,7 +1281,7 @@ export function HomeDashboard({
               <Progress
                 value={milestonePct}
                 className="mt-3 h-1.5 bg-white/[0.06]"
-                indicatorClassName="rounded-full bg-lol-gold"
+                indicatorClassName="rounded-full bg-lol-crimson"
               />
               <div className="mt-2 text-caption text-lol-text">
                 {formatNumber(allTimeGames)} / {formatNumber(nextMilestone)}
@@ -1298,9 +1316,12 @@ export function HomeDashboard({
                       {friend.name}
                     </span>
                     <span className="text-caption text-lol-text">{friend.games}g</span>
-                    <b className={`w-10 text-right font-display text-title ${winRateColor(rate)}`}>
+                    <QualityValue
+                      tier={qualityTier("winRate", rate, null, friend.games)}
+                      className="w-10 text-right font-display text-title font-bold"
+                    >
                       {Math.round(rate)}%
-                    </b>
+                    </QualityValue>
                   </Link>
                 );
               })}
@@ -1355,7 +1376,11 @@ export function HomeDashboard({
                 <MiniRow label="Region" value={live.session.profile.region || "—"} />
                 <MiniRow
                   label="Blue Essence"
-                  value={live.session.profile.blueEssence?.toLocaleString() ?? "—"}
+                  value={
+                    live.session.profile.blueEssence != null
+                      ? formatNumber(live.session.profile.blueEssence)
+                      : "—"
+                  }
                 />
                 <MiniRow
                   label="Client patch"

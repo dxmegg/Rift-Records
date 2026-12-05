@@ -18,7 +18,7 @@ export function AugmentGrid({
   return (
     <div className="grid gap-1 shrink-0" style={{ gridTemplateColumns: `repeat(${cols}, 24px)` }}>
       {augmentIds.map((id, i) => (
-        <div key={i} className="w-6 h-6 rounded-tile border border-lol-gold/30 overflow-hidden">
+        <div key={i} className="w-6 h-6 rounded-tile border border-lol-border overflow-hidden">
           <AugmentIcon augmentId={id} size={24} patch={patch} />
         </div>
       ))}

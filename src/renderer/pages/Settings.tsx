@@ -5,11 +5,17 @@ import { AboutSection } from "../components/AboutSection";
 import { AccountsSections, useAccountSettings } from "../components/settings/accounts";
 import { DataSections, useDataSettings } from "../components/settings/data";
 import { DiagnosticsSections } from "../components/settings/diagnostics";
-import { GeneralSections, MatchSections, useGeneralSettings } from "../components/settings/general";
+import {
+  AppearanceSections,
+  GeneralSections,
+  MatchSections,
+  useGeneralSettings,
+} from "../components/settings/general";
 import DatabaseManagerHome from "./database-manager/DatabaseManagerHome";
 
 const SETTINGS_TABS = [
   { id: "general", label: "General", hint: "Startup behaviour and remembered filters" },
+  { id: "appearance", label: "Appearance", hint: "Background, surfaces and animations" },
   { id: "match", label: "Match", hint: "Which games count and how match lists look" },
   { id: "accounts", label: "Accounts", hint: "Accounts already saved" },
   { id: "data", label: "Backups", hint: "Export, import and database snapshots" },
@@ -79,6 +85,7 @@ export default function Settings() {
         {tab === "accounts" && <AccountsSections settings={accounts} />}
         {tab === "data" && <DataSections settings={data} mode={mode} />}
         {tab === "general" && <GeneralSections settings={general} />}
+        {tab === "appearance" && <AppearanceSections />}
         {tab === "match" && <MatchSections settings={general} setMode={setMode} />}
         {tab === "diagnostics" && <DiagnosticsSections />}
         {tab === "about" && <AboutSection />}

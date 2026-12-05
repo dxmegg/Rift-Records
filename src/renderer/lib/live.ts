@@ -1,4 +1,5 @@
 import type { LiveEvent, LiveFull, LivePlayer, SummonerSpellData } from "../../shared/api";
+import { formatCompact, formatNumber } from "./format";
 
 export const MODE_LABELS: Record<string, string> = {
   CLASSIC: "Summoner's Rift",
@@ -36,10 +37,7 @@ export function fmtClock(totalSec: number): string {
   return `${h > 0 ? `${h}:` : ""}${mm}:${String(sec).padStart(2, "0")}`;
 }
 
-export const compact = (v: number): string =>
-  v >= 1000
-    ? `${(v / 1000).toFixed(v >= 10000 ? 1 : 2).replace(/\.?0+$/, "")}k`
-    : String(Math.round(v));
+export const compact = formatCompact;
 
 export const kdaRatio = (k: number, d: number, a: number): number => (k + a) / Math.max(1, d);
 
@@ -163,7 +161,7 @@ const n = (stats: Record<string, number | string>, key: string): number => {
   return typeof v === "number" ? v : 0;
 };
 
-const f0 = (v: number) => Math.round(v).toLocaleString();
+const f0 = (v: number) => formatNumber(v);
 const f1 = (v: number) =>
   (Math.round(v * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
 const f2 = (v: number) =>

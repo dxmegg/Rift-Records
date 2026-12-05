@@ -1,4 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
+import { qualityMode } from "../../shared/queues";
+import { qualityTier } from "../lib/quality";
+import { QualityValue } from "./QualityValue";
 import type { TrendsRange } from "../../shared/api";
 import type { TrendsData, TrendsDay } from "../lib/types";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
@@ -90,7 +93,7 @@ export function Figure({
 }: {
   label: string;
   value: ReactNode;
-  note?: string;
+  note?: ReactNode;
   className?: string;
   // The value's colour when it comes from a scale rather than a class
   style?: CSSProperties;
@@ -119,6 +122,7 @@ export function TrendsView({
   setTimeRange,
   matchups,
   augments,
+  queue,
 }: {
   data: TrendsData | null;
   error: string | null;
@@ -129,6 +133,8 @@ export function TrendsView({
   matchups: ReactNode;
   // Only in the modes that have augments; null hides the tab
   augments: ReactNode | null;
+  // Picks the quality thresholds; all queues get none, as they mix modes
+  queue: number | undefined;
 }) {
   const champions = useChampionData();
   const [storedTab, setTab] = useViewState<Tab>("trends.tab", "overview");
@@ -154,7 +160,12 @@ export function TrendsView({
   const versus = (now: number, then: number | null | undefined, digits: number) => {
     if (then == null) return undefined;
     const delta = now - then;
-    return `${delta >= 0 ? "▲" : "▼"} ${Math.abs(delta).toFixed(digits)}`;
+    // Change pill: the arrow says better or worse against the stretch before
+    return (
+      <span className={delta >= 0 ? "text-quality-good" : "text-quality-poor"}>
+        {delta >= 0 ? "▲" : "▼"} {Math.abs(delta).toFixed(digits)}
+      </span>
+    );
   };
 
   const bar = (
@@ -170,7 +181,15 @@ export function TrendsView({
         />
         <Figure
           label="kda"
-          value={ready ? kdaNow.toFixed(2) : "—"}
+          value={
+            ready ? (
+              <QualityValue tier={qualityTier("kda", kdaNow, qualityMode(queue))}>
+                {kdaNow.toFixed(2)}
+              </QualityValue>
+            ) : (
+              "—"
+            )
+          }
           note={versus(
             kdaNow,
             before ? kdaOf(before.kills, before.deaths, before.assists) : null,
@@ -179,7 +198,15 @@ export function TrendsView({
         />
         <Figure
           label="score"
-          value={scoreNow != null ? scoreNow.toFixed(1) : "—"}
+          value={
+            scoreNow != null ? (
+              <QualityValue tier={qualityTier("score", scoreNow, null)}>
+                {scoreNow.toFixed(1)}
+              </QualityValue>
+            ) : (
+              "—"
+            )
+          }
           note={scoreNow != null ? versus(scoreNow, before?.score, 1) : undefined}
         />
         <Figure

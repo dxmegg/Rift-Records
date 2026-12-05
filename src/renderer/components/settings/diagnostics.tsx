@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { formatFullDate, formatNumber } from "../../lib/format";
 import type { Diagnostics, ServiceName } from "../../../shared/api";
 import { lastCheck } from "../../../shared/diagnostics-rules";
 import { checkForUpdates } from "../../hooks/useUpdater";
@@ -76,8 +77,7 @@ function services(d: Diagnostics): Service[] {
 }
 
 const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(0)} MB`;
-const date = (time: number | null | undefined) =>
-  time ? new Date(time).toLocaleString() : "Never";
+const date = (time: number | null | undefined) => (time ? formatFullDate(time) : "Never");
 
 const programRows = (d: Diagnostics): [string, string][] => [
   ["Version", `${d.appVersion} (${d.installed ? "installed" : "from source"})`],
@@ -86,7 +86,7 @@ const programRows = (d: Diagnostics): [string, string][] => [
 ];
 
 const databaseStats = (d: Diagnostics): [string, string][] => [
-  ["Games", d.games.toLocaleString()],
+  ["Games", formatNumber(d.games)],
   ["Size", megabytes(d.dbBytes)],
   ["Unused space inside", megabytes(d.freeBytes)],
   ["Schema version", `v${d.schemaVersion}`],

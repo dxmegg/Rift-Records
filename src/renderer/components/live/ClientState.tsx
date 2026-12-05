@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { formatNumber } from "../../lib/format";
 import type { ClientProfile, LiveSessionData } from "../../../shared/api";
 import { fmtClock, mapLabel, modeLabel } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
@@ -116,7 +117,9 @@ function LobbyCard({ s }: { s: LiveSessionData }) {
         <div className="mt-2 flex flex-col gap-1">
           {s.members.map((m, i) => (
             <div key={`${m.name}-${i}`} className="flex items-center gap-2 text-body">
-              <span className={m.isMe ? "text-lol-gold" : "text-lol-text-bright"}>{m.name}</span>
+              <span className={m.isMe ? "text-lol-crimson-bright" : "text-lol-text-bright"}>
+                {m.name}
+              </span>
               {m.isLeader && (
                 <Pill className="border-lol-border bg-card-active text-lol-text-bright">
                   Leader
@@ -233,11 +236,11 @@ function ProfileCard({ p }: { p: ClientProfile }) {
       <Row label="Region">{p.region || "—"}</Row>
       <Row label="Client patch">{p.patch || "—"}</Row>
       {p.honorLevel != null && <Row label="Honor level">{p.honorLevel}</Row>}
-      {p.blueEssence != null && <Row label="Blue Essence">{p.blueEssence.toLocaleString()}</Row>}
-      {p.rp != null && <Row label="Riot Points">{p.rp.toLocaleString()}</Row>}
+      {p.blueEssence != null && <Row label="Blue Essence">{formatNumber(p.blueEssence)}</Row>}
+      {p.rp != null && <Row label="Riot Points">{formatNumber(p.rp)}</Row>}
       {p.challengePoints != null && (
         <Row label="Challenge points">
-          {p.challengePoints.toLocaleString()}
+          {formatNumber(p.challengePoints)}
           {p.challengeLevel ? ` · ${p.challengeLevel.toLowerCase()}` : ""}
         </Row>
       )}

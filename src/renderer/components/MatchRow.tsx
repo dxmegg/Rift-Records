@@ -1,5 +1,7 @@
 import type { ChampionData, MatchDetail, MatchListItem } from "../../shared/api";
-import { isArenaQueue, isAugmentQueue } from "../../shared/queues";
+import { kdaValue, qualityTier, scorePillClass } from "../lib/quality";
+import { QualityValue } from "./QualityValue";
+import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
 import { queueLabel } from "./QueueSelect";
 import { AugmentGrid, parseAugmentIds } from "./AugmentGrid";
 import ChampionIcon from "./ChampionIcon";
@@ -73,15 +75,14 @@ const STYLE = `
 .match-row .m-vs { flex: none; color: var(--theme-foreground-muted); font-size: 11px; font-weight: 700; }
 .match-row .m-kda { grid-area: kda; }
 .match-row .m-kda b { display: block; white-space: nowrap; font-family: var(--theme-font-display); font-size: 15px; font-weight: 600; }
-.match-row .m-kda span { font-size: 13px; color: var(--theme-foreground-muted); }
-.match-row .m-kda span.hi { color: var(--theme-gold); }
+.match-row .m-kda > span { font-size: 13px; color: var(--theme-foreground-muted); }
 .match-row .m-cs { grid-area: cs; font-family: var(--theme-font-display); font-size: 15px; font-weight: 600; }
 .match-row .m-cs span { display: block; font-family: var(--theme-font-body); font-size: 13px; color: var(--theme-foreground-muted); }
 .match-row .m-score { grid-area: score; text-align: center; }
-.match-row .m-score b { display: block; font-family: var(--theme-font-display); font-size: 20px; line-height: 1.1; font-weight: 700; color: var(--theme-gold); }
+.match-row .m-score b { display: block; font-family: var(--theme-font-display); font-size: 20px; line-height: 1.1; font-weight: 700; }
 .match-row .badge { display: inline-block; margin-top: 3px; font-family: var(--theme-font-display); font-size: 11px; line-height: 1; font-weight: 700; padding: 3px 7px; border-radius: var(--theme-radius-item); letter-spacing: 0.4px; }
-.match-row .badge.mvp { background: var(--theme-gold); color: #241705; }
-.match-row .badge.ace { background: var(--theme-violet); color: #150c33; }
+.match-row .badge.mvp { background: var(--theme-crimson); color: var(--theme-on-accent); }
+.match-row .badge.ace { border: 1px solid var(--theme-crimson); color: var(--theme-crimson-bright); }
 .match-row .m-bars { grid-area: bars; display: grid; gap: 5px; }
 .match-row .bar { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; font-size: 12px; color: var(--theme-foreground-muted); }
 .match-row .bar .track { height: 4px; border-radius: 3px; background: var(--theme-card-hover); overflow: hidden; }
@@ -230,12 +231,17 @@ export function MatchRow({
 
         <div className="m-kda">
           <b>{formatKDA(match.kills, match.deaths, match.assists)}</b>
-          <span
-            className={
-              parseFloat(kdaRatio(match.kills, match.deaths, match.assists)) >= 4 ? "hi" : ""
-            }
-          >
-            {kdaRatio(match.kills, match.deaths, match.assists)} KDA
+          <span>
+            <QualityValue
+              tier={qualityTier(
+                "kda",
+                kdaValue(match.kills, match.deaths, match.assists),
+                qualityMode(match.queue_id),
+              )}
+            >
+              {kdaRatio(match.kills, match.deaths, match.assists)}
+            </QualityValue>{" "}
+            KDA
           </span>
         </div>
 
@@ -258,15 +264,8 @@ export function MatchRow({
           {match.score != null ? (
             <>
               <b
-                className={
-                  match.score >= 8
-                    ? "rounded-tile bg-lol-win/15 px-1.5 py-0.5 text-lol-win"
-                    : match.score >= 7
-                      ? "rounded-tile bg-lol-gold/15 px-1.5 py-0.5 text-lol-gold"
-                      : match.score >= 5
-                        ? "rounded-tile bg-white/[0.06] px-1.5 py-0.5 text-lol-text-bright"
-                        : "rounded-tile bg-lol-loss/15 px-1.5 py-0.5 text-lol-loss-text"
-                }
+                className={`rounded-tile px-1.5 py-0.5 ${scorePillClass(match.score)}`}
+                title={qualityTier("score", match.score, null) ?? undefined}
               >
                 {match.score.toFixed(1)}
               </b>
@@ -312,7 +311,7 @@ export function MatchRow({
                 runeData={runeData}
                 version={match.game_version}
               >
-                <span className="flex items-center gap-1 p-1 rounded-tile border border-lol-gold/40 bg-white/[0.02]">
+                <span className="flex items-center gap-1 p-1 rounded-tile border border-lol-border bg-white/[0.02]">
                   <RuneIcon
                     runeId={runeSetup.keystone}
                     path={runeData[runeSetup.keystone ?? 0]?.icon}

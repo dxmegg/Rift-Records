@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { GroupStats, MatchDay, MatchSession } from "../lib/matchSessions";
-import { formatNumber, formatPlaytime } from "../lib/format";
+import { formatDate, formatNumber, formatPlaytime } from "../lib/format";
 
 function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
@@ -22,8 +22,10 @@ function StatPills({ s }: { s: GroupStats }) {
       {decided > 0 && (
         <Pill className="text-lol-text-bright">{Math.round((s.wins / decided) * 100)}% WR</Pill>
       )}
-      <Pill className="text-lol-gold">{kda.toFixed(2)} KDA</Pill>
-      {s.avgScore != null && <Pill className="text-lol-gold">{s.avgScore.toFixed(1)} score</Pill>}
+      <Pill className="text-lol-text-bright">{kda.toFixed(2)} KDA</Pill>
+      {s.avgScore != null && (
+        <Pill className="text-lol-text-bright">{s.avgScore.toFixed(1)} score</Pill>
+      )}
     </>
   );
 }
@@ -60,7 +62,7 @@ export function SessionHeader({ session, total }: { session: MatchSession; total
         {total > 1 ? ` of ${total}` : ""}
       </span>
       <span className="text-body font-mono tabular-nums text-lol-text">
-        {session.dated && `${new Date(session.startMs).toLocaleDateString()} · `}
+        {session.dated && `${formatDate(session.startMs)} · `}
         {clock(session.startMs)} – {clock(session.endMs)}
       </span>
       <span className="text-body text-lol-text">

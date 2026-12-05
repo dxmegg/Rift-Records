@@ -1,4 +1,3 @@
-import fs from "fs";
 import os from "os";
 import { app } from "electron";
 import * as db from "./db";
@@ -43,14 +42,6 @@ async function clientVersion(): Promise<string | null> {
   }
 }
 
-function fileBytes(file: string): number {
-  try {
-    return fs.statSync(file).size;
-  } catch {
-    return 0;
-  }
-}
-
 // Not getDbStats(): that counts every table on the main thread and froze the window
 export function databaseFacts(): DatabaseFacts {
   const database = db.getDatabase();
@@ -64,12 +55,11 @@ export function databaseFacts(): DatabaseFacts {
       "SELECT game_creation + game_duration * 1000 AS at FROM games ORDER BY game_creation DESC LIMIT 1",
     )
     .get() as { at: number } | undefined;
-  const file = db.getDbPath();
   return {
     ...row,
     lastGameAdded: Number(db.getSetting("last_game_added_at")) || (ended?.at ?? null),
     schemaVersion: pragma("user_version"),
-    dbBytes: fileBytes(file) + fileBytes(`${file}-wal`),
+    dbBytes: db.databaseBytes(),
     freeBytes: pragma("freelist_count") * pragma("page_size"),
   };
 }

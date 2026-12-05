@@ -1,10 +1,18 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  type QualityMode,
+  kdaValue,
+  qualityTier,
+  scoreClass,
+  scorePillClass,
+} from "../lib/quality";
+import { QualityValue } from "./QualityValue";
 import type { MatchDetail, ParsedParticipant } from "../lib/types";
 import { parseParticipants, groupByTeam, scoreInputsFor } from "../lib/participants";
 import { getChampionName, useRuneData } from "../hooks/useChampions";
 import { formatKDA, formatNumber, kdaRatio } from "../lib/format";
-import { isArenaQueue, isAugmentQueue } from "../../shared/queues";
-import { computeMatchScoreBreakdowns, scoreColor, type ScoreBreakdown } from "../../shared/opScore";
+import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
+import { computeMatchScoreBreakdowns, type ScoreBreakdown } from "../../shared/opScore";
 import { ScoreBreakdownTooltip } from "./ScoreBreakdownTooltip";
 import ChampionIcon from "./ChampionIcon";
 import AugmentIcon from "./AugmentIcon";
@@ -263,7 +271,7 @@ function ArenaTeamBlock({
           </div>
           <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Gold">
-              <span className="text-lol-gold">{compact(totals.gold)}</span>
+              <span className="text-lol-text-bright">{compact(totals.gold)}</span>
             </TeamStat>
           </div>
           <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
@@ -375,16 +383,16 @@ function ArenaPlayerRow({
           }}
           disabled={!onPlayerClick || !p.puuid}
           className={`text-caption font-display truncate text-left max-w-full transition-colors ${
-            p.isSelf ? "text-lol-gold font-semibold" : "text-lol-text-bright"
-          } ${onPlayerClick && p.puuid ? "cursor-pointer hover:text-lol-gold" : "cursor-default"}`}
+            p.isSelf ? "text-lol-crimson-bright font-semibold" : "text-lol-text-bright"
+          } ${onPlayerClick && p.puuid ? "cursor-pointer hover:text-lol-crimson-bright" : "cursor-default"}`}
           title={p.gameName && p.tagLine ? `${p.gameName}#${p.tagLine}` : undefined}
         >
           {p.summonerName}
         </button>
-        <div className="text-caption font-display text-lol-text truncate transition-colors hover:text-lol-gold">
+        <div className="text-caption font-display text-lol-text truncate transition-colors hover:text-lol-crimson-bright">
           {getChampionName(champData, p.championId)}
           {p.premadeGroup ? (
-            <span className="ml-1 text-lol-gold">· premade {p.premadeGroup}</span>
+            <span className="ml-1 text-lol-text">· premade {p.premadeGroup}</span>
           ) : null}
         </div>
       </div>
@@ -393,23 +401,22 @@ function ArenaPlayerRow({
         <div className="whitespace-nowrap font-display text-body font-semibold text-lol-text-bright">
           {formatKDA(p.kills, p.deaths, p.assists)}
         </div>
-        <div
-          className={`text-caption ${
-            parseFloat(kda) >= 3 || kda === "Perfect" ? "text-lol-gold" : "text-lol-text"
-          }`}
+        <QualityValue
+          tier={qualityTier("kda", kdaValue(p.kills, p.deaths, p.assists), "arena")}
+          className="block text-caption text-lol-text"
         >
           {kda}
-        </div>
+        </QualityValue>
       </div>
 
       <ScoreboardBar value={p.totalDamageDealtToChampions} max={maxStats.dmg} color="bg-lol-loss" />
       <ScoreboardBar value={p.totalDamageTaken} max={maxStats.taken} color="bg-lol-assist" />
 
-      <div className="text-right font-display text-body font-semibold text-lol-gold">
-        {p.goldEarned >= 1000 ? `${(p.goldEarned / 1000).toFixed(1)}k` : p.goldEarned}
+      <div className="text-right font-display text-body font-semibold text-lol-text-bright">
+        {formatNumber(p.goldEarned)}
       </div>
       <div className="text-right font-display text-body font-semibold text-lol-win">
-        {p.totalHeal >= 1000 ? `${(p.totalHeal / 1000).toFixed(1)}k` : p.totalHeal}
+        {formatNumber(p.totalHeal)}
       </div>
 
       <div className="flex gap-0.5 justify-center">
@@ -484,7 +491,7 @@ function TeamScoreboard({
           <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Avg score">
               <span
-                className={totals.avgScore != null ? scoreColor(totals.avgScore) : "text-lol-text"}
+                className={totals.avgScore != null ? scoreClass(totals.avgScore) : "text-lol-text"}
               >
                 {totals.avgScore != null ? totals.avgScore.toFixed(1) : "-"}
               </span>
@@ -514,7 +521,7 @@ function TeamScoreboard({
           </div>
           <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
             <TeamStat label="Gold">
-              <span className="text-lol-gold">{compact(totals.gold)}</span>
+              <span className="text-lol-text-bright">{compact(totals.gold)}</span>
             </TeamStat>
           </div>
           <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
@@ -560,6 +567,7 @@ function TeamScoreboard({
               patch={patch}
               gameDuration={gameDuration}
               showAugments={showAugments}
+              mode={qualityMode(queueId)}
               onPlayerClick={onPlayerClick}
             />
           ))}
@@ -618,7 +626,7 @@ function ScoreboardBar({ value, max, color }: { value: number; max: number; colo
   return (
     <div className="flex flex-col gap-1">
       <span className="text-right font-display text-caption font-semibold tabular-nums text-lol-text-bright">
-        {value >= 1000 ? `${(value / 1000).toFixed(1)}k` : value}
+        {formatNumber(value)}
       </span>
       <div className="h-1 overflow-hidden rounded-full bg-white/[0.07]">
         <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
@@ -631,13 +639,6 @@ function ScoreboardBar({ value, max, color }: { value: number; max: number; colo
 // best player in the game, per-minute rate underneath.
 const CARD_CLASS =
   "grid items-center gap-x-3 rounded-card border border-lol-border bg-lol-card px-3 py-2.5 transition-colors hover:border-lol-border-hover";
-
-function scoreClass(score: number) {
-  if (score >= 8) return "bg-lol-win/15 text-lol-win";
-  if (score >= 7) return "bg-lol-gold/15 text-lol-gold";
-  if (score >= 5) return "bg-white/[0.06] text-lol-text-bright";
-  return "bg-lol-loss/15 text-lol-loss-text";
-}
 
 function BarStat({
   total,
@@ -677,6 +678,7 @@ function PlayerRow({
   patch,
   gameDuration,
   showAugments,
+  mode,
   onPlayerClick,
 }: {
   player: ParsedParticipant;
@@ -686,6 +688,7 @@ function PlayerRow({
   patch?: string | null;
   gameDuration: number;
   showAugments: boolean;
+  mode: QualityMode | null;
   onPlayerClick?: (player: {
     puuid: string | null;
     gameName: string | null;
@@ -726,7 +729,9 @@ function PlayerRow({
             }}
             disabled={!onPlayerClick || !p.puuid}
             className={`block max-w-full truncate text-left font-display text-title font-semibold transition-colors ${
-              p.isSelf ? "text-lol-gold" : "text-lol-text-bright hover:text-lol-gold"
+              p.isSelf
+                ? "text-lol-crimson-bright"
+                : "text-lol-text-bright hover:text-lol-crimson-bright"
             } ${onPlayerClick && p.puuid ? "cursor-pointer" : "cursor-default"}`}
             title={p.gameName && p.tagLine ? `${p.gameName}#${p.tagLine}` : undefined}
           >
@@ -735,7 +740,7 @@ function PlayerRow({
           <div className="truncate text-caption text-lol-text">
             {getChampionName(champData, p.championId)}
             {p.premadeGroup ? (
-              <span className="ml-1 text-lol-gold">· premade {p.premadeGroup}</span>
+              <span className="ml-1 text-lol-text">· premade {p.premadeGroup}</span>
             ) : null}
           </div>
         </div>
@@ -747,12 +752,11 @@ function PlayerRow({
         <div className="whitespace-nowrap font-display text-section font-bold tabular-nums text-lol-text-bright">
           {p.kills} / <span className="text-lol-loss-text">{p.deaths}</span> / {p.assists}
         </div>
-        <div
-          className={`text-body font-semibold ${
-            parseFloat(kda) >= 4 || kda === "Perfect" ? "text-lol-gold" : "text-lol-text"
-          }`}
-        >
-          {kda} KDA
+        <div className="text-body font-semibold text-lol-text">
+          <QualityValue tier={qualityTier("kda", kdaValue(p.kills, p.deaths, p.assists), mode)}>
+            {kda}
+          </QualityValue>{" "}
+          KDA
         </div>
       </div>
 
@@ -779,7 +783,7 @@ function PlayerRow({
       />
 
       <div>
-        <div className="font-display text-title font-bold tabular-nums text-lol-gold">
+        <div className="font-display text-title font-bold tabular-nums text-lol-text-bright">
           {formatNumber(p.goldEarned)}
         </div>
         <div className="mt-1 text-caption font-mono tabular-nums text-lol-text">
@@ -816,7 +820,7 @@ function PlayerRow({
             {p.augments.map((augId, i) => (
               <div
                 key={i}
-                className="h-9 w-9 overflow-hidden rounded-tile border border-lol-gold/40"
+                className="h-9 w-9 overflow-hidden rounded-tile border border-lol-border"
               >
                 <AugmentIcon augmentId={augId} size={36} patch={patch} />
               </div>
@@ -848,15 +852,18 @@ function ScoreCell({ score }: { score?: ScoreBreakdown }) {
     >
       <span
         className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ${
-          score ? scoreClass(score.score) : "text-lol-text"
+          score ? scorePillClass(score.score) : "text-lol-text"
         }`}
+        title={score ? (qualityTier("score", score.score, null) ?? undefined) : undefined}
       >
         {score ? score.score.toFixed(1) : "—"}
       </span>
       {score?.badge && (
         <span
           className={`rounded-tile px-1.5 py-px font-display text-caption font-bold tracking-wide ${
-            score.badge === "MVP" ? "bg-lol-gold text-[#241705]" : "bg-violet-400 text-[#150c33]"
+            score.badge === "MVP"
+              ? "bg-lol-crimson text-on-accent"
+              : "border border-lol-crimson text-lol-crimson-bright"
           }`}
         >
           {score.badge}
@@ -867,4 +874,4 @@ function ScoreCell({ score }: { score?: ScoreBreakdown }) {
   );
 }
 
-const compact = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : Math.round(v).toString());
+const compact = formatNumber;

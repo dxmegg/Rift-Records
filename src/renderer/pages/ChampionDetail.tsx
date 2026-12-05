@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from "react";
+import { scoreClass } from "../lib/quality";
 import { useNavigate, useParams } from "react-router-dom";
 import type {
   AugmentStats,
@@ -16,7 +17,6 @@ import type {
   MatchListItem,
 } from "../../shared/api";
 import { QUEUE_LABELS } from "../../shared/queues";
-import { scoreColor } from "../../shared/opScore";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import {
   getAugmentName,
@@ -321,7 +321,7 @@ export default function ChampionDetail() {
     const entries = (weekly ?? []).slice().sort((a, b) => a.weekStart - b.weekStart);
     const values = entries.map((e) => (e.games > 0 ? (e.wins / e.games) * 100 : 0));
     const labels = entries.map((e) =>
-      new Date(e.weekStart).toLocaleDateString("en-US", {
+      new Date(e.weekStart).toLocaleDateString("en-GB", {
         month: "short",
         day: "numeric",
         timeZone: "UTC",
@@ -438,7 +438,7 @@ export default function ChampionDetail() {
               )}
             </p>
             <div className="mt-3 font-display text-headline font-bold leading-none tabular-nums">
-              <span className="text-lol-gold">{stats.avg_kills.toFixed(1)}</span>
+              <span className="text-lol-text-bright">{stats.avg_kills.toFixed(1)}</span>
               <span className="text-fg-subtle"> / </span>
               <span className="text-lol-loss-text">{stats.avg_deaths.toFixed(1)}</span>
               <span className="text-fg-subtle"> / </span>
@@ -457,7 +457,7 @@ export default function ChampionDetail() {
           <HeroTile
             label="Score"
             value={stats.avg_score != null ? stats.avg_score.toFixed(1) : "—"}
-            valueClass={stats.avg_score != null ? scoreColor(stats.avg_score) : "text-lol-text"}
+            valueClass={stats.avg_score != null ? scoreClass(stats.avg_score) : "text-lol-text"}
           />
           {/* Career totals are too wide for one tile, so the summary puts ACE on the second line */}
           <HeroTile
@@ -474,11 +474,7 @@ export default function ChampionDetail() {
             value={formatNumber(stats.avg_damage)}
             sub={`${pct(detail?.damageShare)} share`}
           />
-          <HeroTile
-            label="Avg gold"
-            value={formatNumber(stats.avg_gold)}
-            valueClass="text-lol-gold"
-          />
+          <HeroTile label="Avg gold" value={formatNumber(stats.avg_gold)} />
           <HeroTile
             label="Kill participation"
             value={pct(detail?.killParticipation)}
@@ -711,7 +707,7 @@ export default function ChampionDetail() {
                 <div className="text-label font-bold uppercase tracking-widest text-fg-subtle">
                   {r.label}
                 </div>
-                <div className="mt-0.5 font-display text-section font-bold text-lol-gold">
+                <div className="mt-0.5 font-display text-section font-bold text-lol-text-bright">
                   {DURATION_RECORDS.has(r.key) ? formatDuration(r.value) : formatPlain(r.value, 2)}
                 </div>
               </button>

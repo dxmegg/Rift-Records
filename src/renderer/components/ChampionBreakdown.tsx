@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { ItemDetail } from "../lib/types";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { formatNumber, kdaRatio } from "../lib/format";
+import { formatDate, formatNumber, kdaRatio } from "../lib/format";
 import ChampionIcon from "./ChampionIcon";
 import { SearchInput } from "./SearchInput";
 import WinRateBar from "./WinRateBar";
@@ -181,9 +181,7 @@ export function ChampionBreakdown({
                           {match.kills} / {match.deaths} / {match.assists}
                         </span>
                         <span>{Math.floor(match.game_duration / 60)}m</span>
-                        <span className="ml-auto">
-                          {new Date(match.game_creation).toLocaleDateString()}
-                        </span>
+                        <span className="ml-auto">{formatDate(match.game_creation)}</span>
                       </Link>
                     ))
                   ) : (
@@ -200,7 +198,7 @@ export function ChampionBreakdown({
           <span>
             Showing {championPageStart + 1}–
             {Math.min(championPageStart + CHAMPIONS_PAGE_SIZE, filteredChampions.length)} of{" "}
-            {filteredChampions.length.toLocaleString()} champions
+            {formatNumber(filteredChampions.length)} champions
           </span>
           <div className="flex items-center gap-2">
             <button

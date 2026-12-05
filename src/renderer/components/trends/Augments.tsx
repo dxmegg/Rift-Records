@@ -188,7 +188,7 @@ function AugmentList({
 }
 
 const periodLabel = (start: Date, unit: ReturnType<typeof unitOf>) =>
-  start.toLocaleDateString("en-US", {
+  start.toLocaleDateString("en-GB", {
     month: "short",
     ...(unit === "month" ? { year: "2-digit" } : { day: "numeric" }),
   });
@@ -393,7 +393,7 @@ export function Augments({
     return (
       <div className="app-tile text-center">
         <p className="text-body font-semibold text-lol-text-bright">Failed to load augments.</p>
-        <button type="button" onClick={refetch} className="mt-2 text-body text-lol-gold">
+        <button type="button" onClick={refetch} className="mt-2 text-body text-lol-crimson-bright">
           Try again
         </button>
       </div>

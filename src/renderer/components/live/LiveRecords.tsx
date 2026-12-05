@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { formatFullDate } from "../../lib/format";
 import { Link } from "react-router-dom";
 import type { LiveStatRecord } from "../../../shared/api";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
@@ -87,7 +88,7 @@ export function LiveRecords() {
                   )}
                   <Link
                     to={`/match/${rec.gameId}`}
-                    title={`Game ${rec.gameId}, ${new Date(rec.recordedAt).toLocaleDateString()}`}
+                    title={`Game ${rec.gameId}, ${formatFullDate(rec.recordedAt)}`}
                     className="font-display text-title font-bold tabular-nums text-lol-gold hover:underline"
                   >
                     {formatPeak(rec.peak, r.fmt)}

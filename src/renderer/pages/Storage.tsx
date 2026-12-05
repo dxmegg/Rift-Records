@@ -10,7 +10,13 @@ import type {
 import { useIpc } from "../hooks/useIpc";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { notify } from "../lib/notifications";
-import { formatBytes, formatNumber, formatTimeAgo } from "../lib/format";
+import {
+  formatBytes,
+  formatDate,
+  formatFullDate,
+  formatNumber,
+  formatTimeAgo,
+} from "../lib/format";
 import SummonerIcon from "../components/SummonerIcon";
 import { FilterChip } from "../components/FilterChip";
 import { Title } from "../components/live/shared";
@@ -149,7 +155,7 @@ export default function Storage() {
   ];
 
   const s = stats.data;
-  const day = (time: number | null) => (time ? new Date(time).toLocaleDateString() : "—");
+  const day = (time: number | null) => (time ? formatDate(time) : "—");
   const maxRows = s?.tables[0]?.rows || 1;
 
   return (
@@ -175,7 +181,11 @@ export default function Storage() {
         <Stat
           label="Database"
           value={s ? formatBytes(s.sizeBytes) : "—"}
-          sub={s ? `${formatBytes(s.freeBytes)} free inside the file` : ""}
+          sub={
+            s
+              ? `File and write-ahead log, read on opening · ${formatBytes(s.freeBytes)} free inside`
+              : ""
+          }
         />
         <Stat
           label="Snapshots"
@@ -264,7 +274,7 @@ export default function Storage() {
                 className="grid grid-cols-[minmax(0,1fr)_6rem_6rem_6rem] gap-3 border-b border-lol-border/30 py-1.5 text-body last:border-0"
               >
                 <span className="text-lol-text-bright" title={backup.file}>
-                  {new Date(backup.created).toLocaleString()}
+                  {formatFullDate(backup.created)}
                 </span>
                 <span className="text-lol-text">{backup.reason}</span>
                 <span className="text-right font-mono tabular-nums text-lol-text">

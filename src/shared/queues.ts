@@ -201,3 +201,17 @@ export function addQueueLabels(names: Record<number, string>): void {
 
 // Four picked at level breakpoints, plus up to two bonus slots for special augments
 export const AUGMENT_SLOTS = 6;
+
+// Modes with their own quality thresholds (renderer/lib/quality.ts). queue: a queue id or a
+// QUEUE_SCOPE_*; all queues (undefined) and other queues get no colour, as they mix modes.
+export function qualityMode(
+  queue: number | null | undefined,
+): "mayhem" | "aram" | "arena" | "sr" | null {
+  if (queue == null) return null;
+  if (queue === QUEUE_SCOPE_MAYHEM || MAYHEM_QUEUE_IDS.includes(queue)) return "mayhem";
+  if (queue === QUEUE_SCOPE_ARENA || queue === QUEUE_GROUP_ARENA || ARENA_QUEUE_IDS.includes(queue))
+    return "arena";
+  if (queue === QUEUE_SCOPE_ARAM || queue === QUEUE_ID_ARAM) return "aram";
+  if (queue === QUEUE_SCOPE_RANKED || [400, 420, 440, 480].includes(queue)) return "sr";
+  return null;
+}

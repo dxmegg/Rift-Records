@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { formatNumber } from "../../lib/format";
 import { Link } from "react-router-dom";
 import {
   type ExportProgress,
@@ -280,8 +281,8 @@ export function DataSections({
             <TransferProgress
               label="Exporting"
               percent={exportProgress.percent}
-              detail={`${exportProgress.current.toLocaleString()}${
-                exportProgress.total > 0 ? `/${exportProgress.total.toLocaleString()}` : ""
+              detail={`${formatNumber(exportProgress.current)}${
+                exportProgress.total > 0 ? `/${formatNumber(exportProgress.total)}` : ""
               } ${EXPORT_PROGRESS_LABELS[exportProgress.phase]}`}
               aside={
                 exportStartedAt && exportProgress.percent > 5 && exportProgress.percent < 100
@@ -320,7 +321,7 @@ export function DataSections({
             <TransferProgress
               label="Importing"
               percent={importProgress.percent}
-              detail={`${importProgress.current.toLocaleString()} ${
+              detail={`${formatNumber(importProgress.current)} ${
                 IMPORT_PROGRESS_LABELS[importProgress.phase]
               }`}
             />
@@ -335,7 +336,7 @@ export function DataSections({
         action={
           <Link
             to="/wip/database-manager/backups"
-            className="text-body text-accent hover:underline"
+            className="text-body text-lol-crimson-bright hover:underline"
           >
             Back up, restore, check or compare ›
           </Link>

@@ -9,7 +9,7 @@ import { queueLabel } from "../../components/QueueSelect";
 import { TransferProgress } from "../../components/TransferProgress";
 import { Button, INPUT_CLASS } from "../../components/settings/parts";
 import { useJobs } from "../../hooks/useJobs";
-import { formatDuration, formatNumber } from "../../lib/format";
+import { formatDuration, formatFullDate, formatNumber } from "../../lib/format";
 import { DOWNLOADER_PATH, downloaderLink } from "../../lib/downloaderLink";
 import { ManagerHeader } from "./Header";
 import { VerifyPanel } from "./DownloadVerify";
@@ -288,7 +288,7 @@ export default function GameInspector() {
               </div>
               <Fact label="ID" value={String(game.gameId)} />
               <Fact label="Queue" value={`${queueLabel(game.queueId)} (${game.queueId})`} />
-              <Fact label="Played" value={new Date(game.createdAt).toLocaleString()} />
+              <Fact label="Played" value={formatFullDate(game.createdAt)} />
               <Fact
                 label="Length"
                 value={
@@ -321,7 +321,7 @@ export default function GameInspector() {
                   {table.rows > 0 && gameId !== null ? (
                     <Link
                       to={tableBrowserPath(table.name, gameId)}
-                      className="min-w-0 truncate font-mono text-caption hover:text-accent hover:underline"
+                      className="min-w-0 truncate font-mono text-caption hover:text-lol-crimson-bright hover:underline"
                       title={`Open ${table.name} in the table browser, this game only`}
                     >
                       {table.name}

@@ -911,10 +911,3 @@ export function scoreConfigHash(): string {
   }
   return (h >>> 0).toString(16).padStart(8, "0");
 }
-
-export function scoreColor(score: number): string {
-  if (score >= 9) return "text-amber-400";
-  if (score >= 7) return "text-sky-400";
-  if (score >= 5) return "text-emerald-400";
-  return "text-slate-400";
-}

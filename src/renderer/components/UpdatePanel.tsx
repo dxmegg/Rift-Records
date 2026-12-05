@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { formatDate } from "../lib/format";
 import { checkForUpdates, installUpdate, useUpdater } from "../hooks/useUpdater";
 import { useIpc } from "../hooks/useIpc";
 import { REPOSITORY, REPOSITORY_URL } from "../../shared/version";
@@ -148,13 +149,11 @@ export function UpdatePanel() {
           <button
             type="button"
             onClick={() => window.api.openUrl(info?.url ?? `${REPOSITORY_URL}/releases`)}
-            className="text-lol-gold hover:underline"
+            className="text-lol-crimson-bright hover:underline"
           >
             github.com/{REPOSITORY}
           </button>
-          {release?.publishedAt &&
-            ` · published ${new Date(release.publishedAt).toLocaleDateString()}`}
-          .
+          {release?.publishedAt && ` · published ${formatDate(Date.parse(release.publishedAt))}`}.
         </p>
         <label className="mt-2 flex cursor-pointer items-center gap-2 text-lol-text-bright">
           <input

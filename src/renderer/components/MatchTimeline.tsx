@@ -1,7 +1,7 @@
 import type { TimelineData, TimelineFrame } from "../../shared/api";
 import { minimapForGameMode } from "../../shared/queues";
 import { useIpc } from "../hooks/useIpc";
-import { formatDuration, formatNumber } from "../lib/format";
+import { formatCompact, formatDuration, formatNumber } from "../lib/format";
 import type { parseParticipants } from "../lib/participants";
 import { LineChart } from "./LineChart";
 import { MatchPlayerTimeline } from "./MatchPlayerTimeline";
@@ -42,9 +42,7 @@ function LeadChart({ title, lead }: { title: string; lead: ReturnType<typeof tea
         values={lead.values}
         xLabels={lead.labels}
         format={signed}
-        yFormat={(v) =>
-          Math.abs(v) < 1000 ? signed(v) : `${v > 0 ? "+" : "-"}${(Math.abs(v) / 1000).toFixed(1)}k`
-        }
+        yFormat={(v) => `${v > 0 ? "+" : ""}${formatCompact(v)}`}
         yTicks={[-peak, 0, peak]}
         min={-peak}
         max={peak}

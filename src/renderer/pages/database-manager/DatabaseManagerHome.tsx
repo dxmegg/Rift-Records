@@ -129,7 +129,7 @@ function Overview({ lastEnded }: { lastEnded: string | null }) {
     <div className="space-y-1.5">
       <Fact label="Games stored" value={formatNumber(facts.games)} />
       <Fact
-        label="Size"
+        label="Size now (file + log)"
         value={`${formatBytes(facts.dbBytes)} (${formatBytes(facts.freeBytes)} unused)`}
       />
       <Fact label="Schema" value={`v${facts.schemaVersion}`} />

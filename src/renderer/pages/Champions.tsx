@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { qualityMode } from "../../shared/queues";
+import { kdaValue, qualityTier, scoreClass } from "../lib/quality";
+import { QualityValue } from "../components/QualityValue";
 import { useNavigate } from "react-router-dom";
 import type { ChampionStats, HomeTimePeriod } from "../../shared/api";
 import ChampionIcon from "../components/ChampionIcon";
@@ -15,7 +18,6 @@ import { useIpc } from "../hooks/useIpc";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useViewState } from "../hooks/useViewState";
 import { formatNumber } from "../lib/format";
-import { scoreColor } from "../../shared/opScore";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 
 type ColumnKey =
@@ -452,20 +454,15 @@ export default function Champions() {
                         role="cell"
                         className={`flex items-center justify-end gap-2 px-2.5 ${cellY} ${COLUMNS[5].align}`}
                       >
-                        <span
-                          className={`rounded-tile px-1.5 py-0.5 ${
-                            wr >= 55
-                              ? "bg-lol-win/15 text-lol-win"
-                              : wr <= 45
-                                ? "bg-lol-crimson/15 text-lol-crimson"
-                                : "bg-white/[0.04] text-lol-text"
-                          }`}
+                        <QualityValue
+                          tier={qualityTier("winRate", wr, null, r.games)}
+                          className="rounded-tile bg-white/[0.04] px-1.5 py-0.5"
                         >
                           {wr.toFixed(1)}%
-                        </span>
+                        </QualityValue>
                         <span className="h-1.5 w-12 overflow-hidden rounded-full bg-white/10">
                           <i
-                            className={`block h-full rounded-full ${wr < 50 ? "bg-lol-crimson" : "bg-lol-win"}`}
+                            className={`block h-full rounded-full ${wr < 50 ? "bg-lol-loss" : "bg-lol-win"}`}
                             style={{ width: `${wr}%` }}
                           />
                         </span>
@@ -482,17 +479,16 @@ export default function Champions() {
                           <span className="text-lol-assist">{r.avg_assists.toFixed(1)}</span>
                         </>
                       </div>
-                      <div
-                        role="cell"
-                        className={`px-2.5 ${cellY} ${COLUMNS[7].align} ${
-                          kda != null && kda >= 4
-                            ? "text-lol-gold"
-                            : kda != null && kda >= 3
-                              ? "text-lol-win"
-                              : ""
-                        }`}
-                      >
-                        {kda != null ? kda.toFixed(2) : "Perfect"}
+                      <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[7].align}`}>
+                        <QualityValue
+                          tier={qualityTier(
+                            "kda",
+                            kdaValue(r.kills, r.deaths, r.assists),
+                            qualityMode(scopedQueue),
+                          )}
+                        >
+                          {kda != null ? kda.toFixed(2) : "Perfect"}
+                        </QualityValue>
                       </div>
                       <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[8].align}`}>
                         {r.avg_cs_per_min?.toFixed(1) ?? "—"}
@@ -501,19 +497,21 @@ export default function Champions() {
                         role="cell"
                         className={`px-2.5 ${cellY} ${COLUMNS[9].align} ${
                           r.avg_score != null
-                            ? `${scoreColor(r.avg_score)} font-semibold`
-                            : "text-lol-gold"
+                            ? `${scoreClass(r.avg_score)} font-semibold`
+                            : "text-lol-text"
                         }`}
                       >
                         {r.avg_score?.toFixed(1) ?? "—"}
                       </div>
                       <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[10].align}`}>
                         <>
-                          <span className={r.mvps > 0 ? "text-amber-300" : "text-fg-subtle"}>
+                          <span
+                            className={r.mvps > 0 ? "text-lol-crimson-bright" : "text-fg-subtle"}
+                          >
                             {formatNumber(r.mvps)}
                           </span>
                           <span className="text-fg-subtle"> / </span>
-                          <span className={r.aces > 0 ? "text-purple-400" : "text-fg-subtle"}>
+                          <span className={r.aces > 0 ? "text-lol-text-bright" : "text-fg-subtle"}>
                             {formatNumber(r.aces)}
                           </span>
                         </>
@@ -522,7 +520,7 @@ export default function Champions() {
                         {formatNumber(r.avg_damage)}
                       </div>
                       <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[12].align}`}>
-                        <span className="text-lol-gold">{formatNumber(r.avg_gold)}</span>
+                        <span className="text-lol-text-bright">{formatNumber(r.avg_gold)}</span>
                       </div>
                       <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[13].align}`}>
                         <div className="ml-auto grid w-max grid-cols-2 gap-x-2 gap-y-0.5 text-caption font-mono tabular-nums">

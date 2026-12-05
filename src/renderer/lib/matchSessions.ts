@@ -76,7 +76,7 @@ function dayLabels(day: number): { label: string; dateLabel: string } {
   const today = new Date(dayStart(Date.now()));
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
-  const dateLabel = d.toLocaleDateString(undefined, {
+  const dateLabel = d.toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -99,7 +99,7 @@ function weekStart(ms: number): number {
 function groupLabels(grouping: SessionGrouping, id: number | string) {
   if (grouping === "patch") return { label: `Patch ${id}`, dateLabel: "" };
   if (grouping === "week") {
-    const date = new Date(id as number).toLocaleDateString(undefined, {
+    const date = new Date(id as number).toLocaleDateString("en-GB", {
       day: "numeric",
       month: "long",
       year: "numeric",

@@ -1,8 +1,10 @@
 import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { kdaValue, qualityTier, scorePillClass } from "../lib/quality";
+import { QualityValue } from "./QualityValue";
 import { useNavigate } from "react-router-dom";
 import type { ChampionData, MatchListItem } from "../../shared/api";
 import { computeMatchScoreBreakdowns, type ScoreBreakdown } from "../../shared/opScore";
-import { isArenaQueue, isAugmentQueue } from "../../shared/queues";
+import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
 import { useChampionData, useRuneData } from "../hooks/useChampions";
 import { parseParticipants, scoreInputsFor } from "../lib/participants";
 import { ScoreBreakdownTooltip } from "./ScoreBreakdownTooltip";
@@ -49,13 +51,6 @@ const MULTIKILLS = [
   { key: "quadra_kills", label: "Quadra" },
   { key: "penta_kills", label: "Penta" },
 ] as const;
-
-function scoreClass(score: number) {
-  if (score >= 8) return "bg-lol-win/15 text-lol-win";
-  if (score >= 7) return "bg-lol-gold/15 text-lol-gold";
-  if (score >= 5) return "bg-white/[0.06] text-lol-text-bright";
-  return "bg-lol-loss/15 text-lol-loss-text";
-}
 
 export function MatchCardHeader() {
   return (
@@ -154,7 +149,8 @@ function ScoreCell({ match, champData }: { match: MatchListItem; champData: Cham
     >
       {match.score != null ? (
         <span
-          className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ${scoreClass(match.score)}`}
+          className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ${scorePillClass(match.score)}`}
+          title={qualityTier("score", match.score, null) ?? undefined}
         >
           {match.score.toFixed(1)}
         </span>
@@ -165,8 +161,8 @@ function ScoreCell({ match, champData }: { match: MatchListItem; champData: Cham
         <span
           className={`rounded-tile px-1.5 py-px font-display text-caption font-bold tracking-wide ${
             match.score_badge === "MVP"
-              ? "bg-lol-gold text-[#241705]"
-              : "bg-violet-400 text-[#150c33]"
+              ? "bg-lol-crimson text-on-accent"
+              : "border border-lol-crimson text-lol-crimson-bright"
           }`}
         >
           {match.score_badge}
@@ -212,11 +208,16 @@ export function MatchCard({
     }
   };
 
-  // The result word is the card's one colour; the band itself stays neutral
+  // The result word and a 2px seam on the left edge carry the result; the band stays neutral
   const band = {
-    win: "text-lol-win",
-    loss: "text-lol-loss-text",
-    remake: "text-lol-text",
+    win: "text-lol-win border-l-lol-win",
+    loss: "text-lol-loss-text border-l-lol-loss",
+    remake: "text-lol-text border-l-lol-border",
+  }[tone];
+  const iconFrame = {
+    win: "border-lol-win/70",
+    loss: "border-lol-loss/70",
+    remake: "border-lol-border-hover",
   }[tone];
 
   return (
@@ -230,7 +231,7 @@ export function MatchCard({
     >
       {/* Result band: the one strong colour block, full card height */}
       <div
-        className={`-my-3 row-span-2 flex flex-col items-center justify-center gap-0.5 self-stretch border-r border-lol-border px-2 text-center @min-[1520px]:m-0 @min-[1520px]:row-span-1 ${band}`}
+        className={`-my-3 row-span-2 flex flex-col items-center justify-center gap-0.5 self-stretch border-l-2 border-r border-r-lol-border px-2 text-center @min-[1520px]:m-0 @min-[1520px]:row-span-1 ${band}`}
       >
         <span className="font-display text-section font-bold uppercase tracking-wider">
           {isRemake ? "Remake" : isWin ? "Win" : "Loss"}
@@ -245,7 +246,7 @@ export function MatchCard({
         <ChampionIcon
           championId={match.champion_id}
           size={68}
-          className="h-[68px] w-[68px] shrink-0 rounded-tile border border-lol-border-hover object-cover"
+          className={`h-[68px] w-[68px] shrink-0 rounded-tile border object-cover ${iconFrame}`}
         />
         <div className="min-w-0">
           <div
@@ -267,7 +268,18 @@ export function MatchCard({
           {match.kills} / <span className="text-lol-loss-text">{match.deaths}</span> /{" "}
           {match.assists}
         </div>
-        <div className="text-body font-semibold text-lol-text">{ratio} KDA</div>
+        <div className="text-body font-semibold text-lol-text">
+          <QualityValue
+            tier={qualityTier(
+              "kda",
+              kdaValue(match.kills, match.deaths, match.assists),
+              qualityMode(match.queue_id),
+            )}
+          >
+            {ratio}
+          </QualityValue>{" "}
+          KDA
+        </div>
       </div>
 
       <BarStat
@@ -275,25 +287,25 @@ export function MatchCard({
         perMin={perMin(match.total_damage_dealt)}
         pct={pctOf(match.total_damage_dealt, match.game_max_dmg)}
         unit="dpm"
-        barClass="bg-red-500"
+        barClass="bg-fg-subtle"
       />
       <BarStat
         total={match.total_heal}
         perMin={perMin(match.total_heal)}
         pct={pctOf(match.total_heal, match.game_max_heal)}
         unit="hpm"
-        barClass="bg-emerald-400"
+        barClass="bg-fg-subtle"
       />
       <BarStat
         total={match.total_damage_taken}
         perMin={perMin(match.total_damage_taken)}
         pct={pctOf(match.total_damage_taken, match.game_max_taken)}
         unit="tpm"
-        barClass="bg-sky-400"
+        barClass="bg-fg-subtle"
       />
 
       <div>
-        <div className="font-display text-title font-bold tabular-nums text-lol-gold">
+        <div className="font-display text-title font-bold tabular-nums text-lol-text-bright">
           {formatNumber(match.gold_earned)}
         </div>
         <div className="mt-1 text-caption font-mono tabular-nums text-lol-text">
@@ -342,7 +354,7 @@ export function MatchCard({
             {augmentIds.map((id, i) => (
               <div
                 key={i}
-                className="h-9 w-9 overflow-hidden rounded-tile border border-lol-gold/40"
+                className="h-9 w-9 overflow-hidden rounded-tile border border-lol-border"
               >
                 <AugmentIcon augmentId={id} size={36} patch={match.game_version} />
               </div>
@@ -357,7 +369,7 @@ export function MatchCard({
             runeData={runeData}
             version={match.game_version}
           >
-            <span className="flex items-center gap-1 rounded-tile border border-lol-gold/40 bg-white/[0.02] p-1">
+            <span className="flex items-center gap-1 rounded-tile border border-lol-border bg-white/[0.02] p-1">
               <RuneIcon
                 runeId={runeSetup.keystone}
                 path={runeData[runeSetup.keystone ?? 0]?.icon}
