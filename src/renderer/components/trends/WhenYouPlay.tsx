@@ -1,14 +1,10 @@
 import type { TrendsData, TrendsRange } from "../../../shared/api";
 import { TRENDS_RANGE_DAYS } from "../../../shared/trendsRange";
 import { formatNumber, formatPlaytime, formatTimeAgo } from "../../lib/format";
-import {
-  activityGrid,
-  activityStats,
-  type ActivityCell,
-  MIN_GAMES,
-  winRateScale,
-} from "../../lib/trendStats";
+import { activityGrid, activityStats, type ActivityCell, MIN_GAMES } from "../../lib/trendStats";
 import { TipBody } from "../TimeSeriesChart";
+import { useQualityMode } from "../QualityValue";
+import { rateColor } from "../TrendRate";
 import { Figure } from "../TrendsView";
 import { Delta, Hover, rate, Tile, WinLoss } from "./shared";
 
@@ -68,6 +64,7 @@ function Cell({
   average: number;
   allGames: number;
 }) {
+  const quality = useQualityMode();
   const { games, wins } = count;
   const value = rate(wins, games);
   const thin = games < MIN_GAMES;
@@ -77,7 +74,7 @@ function Cell({
         <TipBody
           title={label}
           value={games ? `${value.toFixed(0)}%` : "No games"}
-          valueColor={games && !thin ? winRateScale(value) : undefined}
+          valueColor={games && !thin ? rateColor(value, games, quality) : undefined}
           compare={<RateCompare count={count} average={average} />}
           detail={
             games > 0 && (
@@ -204,6 +201,7 @@ function Mini({
   mode: "rate" | "games";
   average: number;
 }) {
+  const quality = useQualityMode();
   const valueOf = (row: Column) =>
     mode === "games" ? row.games : row.games >= MIN_GAMES ? rate(row.wins, row.games) : 0;
   const top = Math.max(...rows.map(valueOf), 1);
@@ -227,7 +225,9 @@ function Mini({
                         : "No games"
                   }
                   valueColor={
-                    mode === "rate" && !thin ? winRateScale(rate(row.wins, row.games)) : undefined
+                    mode === "rate" && !thin
+                      ? rateColor(rate(row.wins, row.games), row.games, quality)
+                      : undefined
                   }
                   compare={
                     mode === "rate" ? <RateCompare count={row} average={average} /> : undefined
@@ -283,6 +283,7 @@ function Highlight({
 
 // One square per day, week or month of the range, brighter for more games
 function ActivityMap({ data, days }: { data: TrendsData; days: number | null }) {
+  const quality = useQualityMode();
   const grid = activityGrid(data.daily, days, new Date());
   const cells = grid.rows.flatMap((r) => r.cells).filter((c): c is ActivityCell => c != null);
   const max = Math.max(...cells.map((c) => c.games), 1);
@@ -331,7 +332,7 @@ function ActivityMap({ data, days }: { data: TrendsData; days: number | null }) 
                             style={{
                               color:
                                 cell.games >= MIN_GAMES
-                                  ? winRateScale(rate(cell.wins, cell.games))
+                                  ? rateColor(rate(cell.wins, cell.games), cell.games, quality)
                                   : undefined,
                             }}
                           >

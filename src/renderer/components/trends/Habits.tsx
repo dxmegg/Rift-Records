@@ -6,12 +6,13 @@ import {
   sideVerdict,
   spellShares,
   streakEffects,
-  winRateScale,
   MIN_GAMES,
 } from "../../lib/trendStats";
 import { useSummonerSpellData } from "../../hooks/useChampions";
 import SummonerSpellIcon from "../SummonerSpellIcon";
 import { TipBody } from "../TimeSeriesChart";
+import { useQualityMode } from "../QualityValue";
+import { rateColor } from "../TrendRate";
 import { Delta, Empty, Hover, rate, RateColumns, Ring, ROW, Tile, WinLoss } from "./shared";
 
 // A move under two points is noise, as everywhere on Trends
@@ -19,6 +20,7 @@ const NEUTRAL_PP = 2;
 
 // Every pair of the range in a scrolling list, with its share against the period before
 function Spells({ data, average }: { data: TrendsData; average: number }) {
+  const quality = useQualityMode();
   const names = useSummonerSpellData();
   const pairs = spellShares(data.summonerSpells);
   const name = (id: number) => names[id]?.name ?? "Unknown";
@@ -54,7 +56,7 @@ function Spells({ data, average }: { data: TrendsData; average: number }) {
                     <TipBody
                       title={title}
                       value={`${value.toFixed(0)}%`}
-                      valueColor={thin ? undefined : winRateScale(value)}
+                      valueColor={thin ? undefined : rateColor(value, row.games, quality)}
                       compare={
                         thin ? undefined : (
                           <Delta
@@ -108,7 +110,9 @@ function Spells({ data, average }: { data: TrendsData; average: number }) {
                     </span>
                     <b
                       className="text-right font-display text-section tabular-nums"
-                      style={{ color: thin ? "var(--theme-text)" : winRateScale(value) }}
+                      style={{
+                        color: thin ? "var(--theme-text)" : rateColor(value, row.games, quality),
+                      }}
                     >
                       {value.toFixed(0)}%
                     </b>
@@ -148,6 +152,7 @@ function RateRing({
   wins: number;
   average: number;
 }) {
+  const quality = useQualityMode();
   const value = rate(wins, games);
   const thin = games < MIN_GAMES;
   return (
@@ -156,7 +161,7 @@ function RateRing({
         <TipBody
           title={label}
           value={games ? `${value.toFixed(0)}%` : "—"}
-          valueColor={games && !thin ? winRateScale(value) : undefined}
+          valueColor={games && !thin ? rateColor(value, games, quality) : undefined}
           compare={
             games && !thin ? (
               <Delta

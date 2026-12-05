@@ -2,9 +2,12 @@
 import { CircleHelp } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 import { formatNumber } from "../../lib/format";
-import { rate, winRateScale, MIN_GAMES } from "../../lib/trendStats";
+import { rate, MIN_GAMES } from "../../lib/trendStats";
 import { Title } from "../live/shared";
 import { TIP_CLASS, TipBody } from "../TimeSeriesChart";
+import type { QualityMode } from "../../lib/quality";
+import { useQualityMode } from "../QualityValue";
+import { rateColor } from "../TrendRate";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 export const ROW = "rounded-card border border-lol-border/40 bg-black/25";
@@ -139,14 +142,18 @@ export function Ring({
   games,
   label,
   size = "w-32",
+  mode,
 }: {
   value: number;
   games?: number;
   label: string;
   // Width class of the ring
   size?: string;
+  // A ring of one queue grades by that queue's mode, not the page filter's
+  mode?: QualityMode | null;
 }) {
-  const color = games != null && games < MIN_GAMES ? "var(--theme-text)" : winRateScale(value);
+  const quality = useQualityMode();
+  const color = rateColor(value, games ?? Infinity, mode === undefined ? quality : mode);
   return (
     <div className="flex min-w-0 flex-col items-center gap-2 text-center">
       <svg viewBox="0 0 42 42" className={`${size} max-w-full`} aria-hidden="true">
@@ -202,6 +209,7 @@ export function RateColumns({
   average: number;
   height?: number;
 }) {
+  const quality = useQualityMode();
   const values = rows.filter((r) => r.games >= MIN_GAMES).map((r) => rate(r.wins, r.games));
   // The scale starts below the lowest column, so the differences show
   const low = Math.max(0, Math.min(40, ...values.map((v) => Math.floor(v / 10) * 10 - 10)));
@@ -224,7 +232,7 @@ export function RateColumns({
                 <TipBody
                   title={row.label}
                   value={row.games ? `${value.toFixed(0)}%` : "—"}
-                  valueColor={row.games && !thin ? winRateScale(value) : undefined}
+                  valueColor={row.games && !thin ? rateColor(value, row.games, quality) : undefined}
                   compare={
                     row.games && !thin ? (
                       <Delta
@@ -251,7 +259,9 @@ export function RateColumns({
                   className="absolute inset-x-0 bottom-0 rounded-tile transition-[filter] hover:brightness-125"
                   style={{
                     height: `${row.games ? at(value) : 2}%`,
-                    backgroundColor: thin ? "var(--theme-border)" : winRateScale(value),
+                    backgroundColor: thin
+                      ? "var(--theme-border)"
+                      : rateColor(value, row.games, quality),
                   }}
                 >
                   <b className="absolute inset-x-0 -top-6 text-center font-display text-title tabular-nums text-lol-text-bright">

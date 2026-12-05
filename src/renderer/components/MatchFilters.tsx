@@ -102,7 +102,7 @@ export function ResultTabs({
           <TabsTrigger
             key={option.value}
             value={option.value}
-            className={`font-display text-caption font-semibold ${option.active}`}
+            className={`font-display text-caption font-semibold uppercase tracking-wider ${option.active}`}
           >
             {option.label}
           </TabsTrigger>

@@ -3,9 +3,10 @@ import type { TrendsData } from "../../../shared/api";
 import { useActiveMode } from "../../hooks/useActiveMode";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import { formatCompact, formatNumber } from "../../lib/format";
-import { MIN_GAMES, per100, winRateScale } from "../../lib/trendStats";
+import { MIN_GAMES, per100 } from "../../lib/trendStats";
 import ChampionIcon from "../ChampionIcon";
 import SummonerIcon from "../SummonerIcon";
+import { useQualityMode } from "../QualityValue";
 import { rateColor } from "../TrendRate";
 import { TipBody } from "../TimeSeriesChart";
 import { Delta, Empty, Hover, InfoTip, kdaOf, rate, ROW, Tile, Versus } from "./shared";
@@ -148,6 +149,7 @@ function Champions({
   note: string;
   rows: TrendsData["championTop"];
 }) {
+  const quality = useQualityMode();
   const champions = useChampionData();
   return (
     <Tile
@@ -181,7 +183,7 @@ function Champions({
                 </span>
                 <b
                   className="font-display text-headline leading-tight tabular-nums"
-                  style={{ color: rateColor(rate(c.wins, c.games), c.games) }}
+                  style={{ color: rateColor(rate(c.wins, c.games), c.games, quality) }}
                 >
                   {rate(c.wins, c.games).toFixed(0)}%
                 </b>
@@ -217,13 +219,13 @@ function Champions({
                       className="h-full rounded-full"
                       style={{
                         width: `${value}%`,
-                        backgroundColor: rateColor(value, c.games),
+                        backgroundColor: rateColor(value, c.games, quality),
                       }}
                     />
                   </div>
                   <b
                     className="w-12 text-right font-display text-section tabular-nums"
-                    style={{ color: rateColor(value, c.games) }}
+                    style={{ color: rateColor(value, c.games, quality) }}
                   >
                     {value.toFixed(0)}%
                   </b>
@@ -239,6 +241,7 @@ function Champions({
 
 // How far playing with each partner sits from your own average
 function Duos({ duos, average }: { duos: TrendsData["topDuos"]; average: number }) {
+  const quality = useQualityMode();
   return (
     <Tile
       title="Duo partners"
@@ -282,7 +285,7 @@ function Duos({ duos, average }: { duos: TrendsData["topDuos"]; average: number 
                 <div className="w-14 text-right leading-tight">
                   <b
                     className="font-display text-section tabular-nums"
-                    style={{ color: rateColor(duo.winRate, duo.games) }}
+                    style={{ color: rateColor(duo.winRate, duo.games, quality) }}
                   >
                     {duo.winRate.toFixed(0)}%
                   </b>
@@ -503,6 +506,7 @@ export function Performance({
   games: number;
   average: number;
 }) {
+  const quality = useQualityMode();
   const [mode] = useActiveMode();
   const { combatEconomy: combat, combatSeries: months } = data;
   const decimal = (v: number) => v.toFixed(1);
@@ -603,7 +607,7 @@ export function Performance({
                       color:
                         r.games < MIN_GAMES
                           ? "var(--theme-text)"
-                          : winRateScale(rate(r.wins, r.games)),
+                          : rateColor(rate(r.wins, r.games), r.games, quality),
                     }}
                   >
                     {rate(r.wins, r.games).toFixed(0)}%

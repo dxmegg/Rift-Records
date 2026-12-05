@@ -1,8 +1,11 @@
-import { MIN_GAMES, winRateScale } from "../lib/trendStats";
+import { qualityColor, qualityTier, type QualityMode } from "../lib/quality";
+import { QualityValue, useQualityMode } from "./QualityValue";
 
-// The one way Trends colours a win rate; too few games stay grey
-export const rateColor = (value: number, games: number) =>
-  games < MIN_GAMES ? "var(--theme-text)" : winRateScale(value);
+// The one way Trends grades a win rate: the quality ladder of the filter's mode
+export const rateTier = (value: number, games: number, mode: QualityMode | null) =>
+  qualityTier("winRate", value, mode, games);
+export const rateColor = (value: number, games: number, mode: QualityMode | null) =>
+  qualityColor(rateTier(value, games, mode));
 
 export function RateTrack({ value, color }: { value: number; color: string }) {
   return (
@@ -16,13 +19,16 @@ export function RateTrack({ value, color }: { value: number; color: string }) {
 }
 
 export function TrendRate({ wins, games }: { wins: number; games: number }) {
+  const mode = useQualityMode();
   const value = games > 0 ? (wins / games) * 100 : 0;
-  const color = rateColor(value, games);
+  const tier = rateTier(value, games, mode);
   return (
     <div className="flex items-center gap-2.5">
-      <RateTrack value={value} color={color} />
-      <b className="w-14 text-right font-display text-title tabular-nums" style={{ color }}>
-        {games > 0 ? `${value.toFixed(1)}%` : "—"}
+      <RateTrack value={value} color={qualityColor(tier)} />
+      <b className="w-14 text-right font-display text-title tabular-nums text-lol-text">
+        <QualityValue tier={tier} games={games}>
+          {games > 0 ? `${value.toFixed(1)}%` : "—"}
+        </QualityValue>
       </b>
     </div>
   );

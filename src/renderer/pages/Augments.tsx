@@ -13,7 +13,7 @@ import QueueSelect from "../components/QueueSelect";
 import PatchSelect from "../components/PatchSelect";
 import { CatalogPage, patchTrend, type CatalogRow } from "../components/CatalogPage";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
-import { isAugmentQueue } from "../../shared/queues";
+import { isAugmentQueue, qualityMode } from "../../shared/queues";
 
 const RARITIES = [
   { key: "kSilver", label: "Silver", color: "#B8B8C4" },
@@ -98,6 +98,7 @@ export default function Augments() {
       title="Augments"
       subtitle={dataMode === "mayhem" ? "ARAM Mayhem" : "ARAM Mayhem and Arena"}
       noun="augments"
+      mode={qualityMode(scopedQueue)}
       extraLabel="Mostly on"
       groups={[{ value: "All" }, ...RARITIES.map((r) => ({ value: r.label, color: r.color }))]}
       rows={rows}

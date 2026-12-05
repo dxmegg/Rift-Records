@@ -3,6 +3,8 @@ import { useViewState } from "../hooks/useViewState";
 // sortable list that fits on the first screen
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { formatNumber } from "../lib/format";
+import { qualityColor, qualityTier, type QualityMode } from "../lib/quality";
+import { QualityValue } from "./QualityValue";
 import { FilterChip } from "./FilterChip";
 import { SearchInput } from "./SearchInput";
 import ScrollMore, { SCROLL_PAGE } from "./ScrollMore";
@@ -11,7 +13,8 @@ export type CatalogRow = {
   id: number;
   name: string;
   group: string;
-  color: string;
+  // Only for groups the game itself colours (augment rarity)
+  color?: string;
   games: number;
   wins: number;
   // Win-rate change from the previous patch to the selected (or newest) one, in points
@@ -46,6 +49,7 @@ export function CatalogPage({
   title,
   subtitle,
   noun,
+  mode,
   extraLabel,
   groups,
   rows,
@@ -56,6 +60,8 @@ export function CatalogPage({
   title: string;
   subtitle: string;
   noun: string;
+  // Win-rate thresholds of the queue filter
+  mode: QualityMode | null;
   extraLabel: string;
   groups: { value: string; color?: string }[];
   rows: CatalogRow[];
@@ -226,6 +232,7 @@ export function CatalogPage({
         ) : (
           visible.slice(0, shownCount).map((row, index) => {
             const wr = winRate(row);
+            const tier = qualityTier("winRate", wr, mode, row.games);
             return (
               <button
                 type="button"
@@ -243,7 +250,7 @@ export function CatalogPage({
                 </span>
                 <span className="flex min-w-0 items-center gap-3">
                   <span
-                    className="shrink-0 overflow-hidden rounded-tile border"
+                    className="shrink-0 overflow-hidden rounded-tile border border-lol-border"
                     style={{ borderColor: row.color }}
                   >
                     {row.icon(34)}
@@ -252,7 +259,10 @@ export function CatalogPage({
                     <span className="block text-title font-semibold text-lol-text-bright [overflow-wrap:anywhere]">
                       {row.name}
                     </span>
-                    <span className="block text-caption font-semibold" style={{ color: row.color }}>
+                    <span
+                      className="block text-caption font-semibold text-lol-text"
+                      style={{ color: row.color }}
+                    >
                       {row.group}
                     </span>
                   </span>
@@ -271,15 +281,15 @@ export function CatalogPage({
                   </span>
                 </span>
                 <span className="flex items-center gap-2">
-                  <span
-                    className={`w-14 font-display text-title font-bold tabular-nums ${tone(wr - 50)}`}
-                  >
-                    {wr.toFixed(1)}%
+                  <span className="w-14 font-display text-title font-bold tabular-nums text-lol-text-bright">
+                    <QualityValue tier={tier} games={row.games}>
+                      {wr.toFixed(1)}%
+                    </QualityValue>
                   </span>
                   <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
                     <span
-                      className={`block h-full ${wr >= 50 ? "bg-lol-win" : "bg-lol-loss"}`}
-                      style={{ width: `${wr}%` }}
+                      className="block h-full"
+                      style={{ width: `${wr}%`, backgroundColor: qualityColor(tier) }}
                     />
                     <span className="absolute inset-y-0 left-1/2 w-px bg-white/40" />
                   </span>

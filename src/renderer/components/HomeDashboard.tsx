@@ -314,7 +314,7 @@ const RARITIES: Array<{ key: string; label: string; text: string; dot: string; b
   },
 ];
 
-// Win rate steps follow the Mayhem view; ALL mixes modes and keeps the plain steps
+// Win rate steps follow the Mayhem view; ALL mixes modes and gets no colour
 function useWinRateMode(): "mayhem" | null {
   return useActiveMode()[0] === "mayhem" ? "mayhem" : null;
 }
@@ -983,7 +983,7 @@ export function HomeDashboard({
                 <TabsTrigger
                   key={m.label}
                   value={m.label}
-                  className="rounded-tile border border-lol-border bg-lol-card px-4 py-2 font-display text-caption font-semibold text-lol-text data-[state=active]:border-lol-crimson/60 data-[state=active]:bg-lol-crimson/20 data-[state=active]:text-lol-text-bright"
+                  className="rounded-tile border border-lol-border bg-lol-card px-4 py-2 font-display text-caption font-semibold uppercase tracking-wider text-lol-text data-[state=active]:border-lol-crimson/60 data-[state=active]:bg-lol-crimson/20 data-[state=active]:text-lol-text-bright"
                 >
                   {m.label}
                 </TabsTrigger>

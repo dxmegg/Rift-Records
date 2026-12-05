@@ -31,6 +31,7 @@ colors:
   defeat-red-text: "#e05a66"
   prestige-gold: "#e6bc63"
   assist-blue: "#4db8ff"
+  warning-yellow: "#facc15"
   quality-poor: "#f05252"
   quality-good: "#4ade80"
   quality-great: "#60a5fa"
@@ -192,6 +193,7 @@ Thresholds per stat and per mode live in code (`lib/quality.ts`): KDA, damage pe
 
 - **Victory Green** ({colors.victory-green}) and **Defeat Red** ({colors.defeat-red}): game results. Also the faint row tint and the champion icon frame by result. A remake is neither and stays in neutral ink. Small text in the loss colour uses **Defeat Red Text** ({colors.defeat-red-text}): Defeat Red is 4.2:1 on a card, below 4.5:1, so it stays for fills, bars and frames only.
 - **Assist Blue** ({colors.assist-blue}): assists and team figures.
+- **Warning Yellow** ({colors.warning-yellow}): warnings that need the owner's attention (a paused download, a link that failed). Lemon yellow, kept apart from the sand Prestige Gold and the orange q5; never for values.
 - Chart series colours (`--theme-violet`, `--theme-orange`, `--theme-yellow`, `--theme-sky`, `--theme-blue`, `--theme-teal`, `--theme-orange-dark`, `--theme-brown` in `global.css`) are for chart series only.
 
 ### Named Rules

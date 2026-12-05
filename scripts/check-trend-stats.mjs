@@ -6,9 +6,6 @@ import {
   rollingWinRate,
   sessionEffects,
   standouts,
-  winRateScale,
-  kdaGrade,
-  scoreGrade,
   augmentFigures,
   bestWinRate,
   mostPicked,
@@ -116,14 +113,6 @@ assert.deepEqual(
   buildPeriods(days, "day").map((p) => p.games),
   [1, 2, 3],
 );
-
-assert.equal(winRateScale(0), "var(--theme-text)");
-assert.equal(winRateScale(100), "var(--theme-gold)");
-assert.equal(winRateScale(53.5), "var(--theme-win)");
-assert.equal(winRateScale(53.4), "var(--theme-blue)");
-assert.deepEqual(scoreGrade(10), { color: "var(--theme-gold)", glow: true, label: "outstanding" });
-assert.equal(scoreGrade(2.49).color, "var(--theme-text)");
-assert.equal(kdaGrade(3.2).label, "good");
 
 // ---- Augments tab ----
 const pick = (

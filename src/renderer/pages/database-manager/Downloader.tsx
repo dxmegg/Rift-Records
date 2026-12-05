@@ -164,7 +164,7 @@ function RiotLimits({ pacing, now }: { pacing: RiotPacing; now: number }) {
         ))}
       </div>
       {pause > 0 && (
-        <p className="text-body text-lol-gold">Riot answered 429: paused for {pause}s more.</p>
+        <p className="text-body text-warning">Riot answered 429: paused for {pause}s more.</p>
       )}
       <p className="text-caption text-lol-text">{pacing.limitSource}</p>
     </div>
@@ -612,7 +612,7 @@ export default function Downloader() {
           disabled={active}
           onChange={setSteps}
         />
-        {linkNote && <p className="text-caption text-lol-gold">{linkNote}</p>}
+        {linkNote && <p className="text-caption text-warning">{linkNote}</p>}
         <div className="flex flex-wrap items-center gap-2">
           <Hint
             text={

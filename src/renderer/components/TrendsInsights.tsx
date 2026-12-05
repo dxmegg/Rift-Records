@@ -3,13 +3,14 @@ import type { ChampionMatchupRow, MatchInsights } from "../../shared/api";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
 import { formatNumber } from "../lib/format";
-import { matchupMinGames, MIN_GAMES, opponentLists, winRateScale } from "../lib/trendStats";
+import { matchupMinGames, MIN_GAMES, opponentLists } from "../lib/trendStats";
 import type { Opponent } from "../lib/trendStats";
 import { TRENDS_RANGE_DAYS } from "../../shared/trendsRange";
 import type { TrendsRange } from "../../shared/api";
 import ChampionIcon from "./ChampionIcon";
 import { QUEUE_LABELS } from "../../shared/queues";
 import { TipBody } from "./TimeSeriesChart";
+import { useQualityMode } from "./QualityValue";
 import { rateColor, TrendRate } from "./TrendRate";
 import { Figure } from "./TrendsView";
 import { Delta, Empty, Hover, rate, RateColumns, ROW, Tile, WinLoss } from "./trends/shared";
@@ -40,6 +41,7 @@ function Summary({
   games: number;
   wins: number;
 }) {
+  const quality = useQualityMode();
   const champions = useChampionData();
   const top = opponentLists(rows, MIN_GAMES, 1).mostFaced[0];
   const behind = data?.leads.find((l) => l.minute === COMEBACK_MINUTE)?.buckets[0];
@@ -59,7 +61,7 @@ function Summary({
           label="win rate"
           value={games ? `${average.toFixed(0)}%` : "—"}
           note={games ? `${wins}W–${games - wins}L` : undefined}
-          style={games ? { color: rateColor(average, games) } : undefined}
+          style={games ? { color: rateColor(average, games, quality) } : undefined}
         />
         <Figure
           label="comeback rate"
@@ -69,7 +71,7 @@ function Summary({
               ? `${behind.wins} of ${plural(behind.games)} · 2k+ behind at ${COMEBACK_MINUTE} min`
               : "needs saved timelines"
           }
-          style={behind?.games ? { color: rateColor(comeback, behind.games) } : undefined}
+          style={behind?.games ? { color: rateColor(comeback, behind.games, quality) } : undefined}
         />
       </div>
     </div>
@@ -78,6 +80,7 @@ function Summary({
 
 // Win rate by the gold lead after 5, 10 and 15 minutes
 function GoldLead({ leads, average }: { leads: MatchInsights["leads"]; average: number }) {
+  const quality = useQualityMode();
   const timed = leads.filter((l) => l.games > 0);
   return (
     <Tile
@@ -123,7 +126,11 @@ function GoldLead({ leads, average }: { leads: MatchInsights["leads"]; average: 
                       <TipBody
                         title={`${LEAD_STATES[i].label} ${LEAD_STATES[i].sub} at ${lead.minute} min`}
                         value={bucket.games ? `${value.toFixed(0)}%` : "—"}
-                        valueColor={bucket.games && !thin ? winRateScale(value) : undefined}
+                        valueColor={
+                          bucket.games && !thin
+                            ? rateColor(value, bucket.games, quality)
+                            : undefined
+                        }
                         compare={
                           bucket.games && !thin ? (
                             <Delta
@@ -150,7 +157,9 @@ function GoldLead({ leads, average }: { leads: MatchInsights["leads"]; average: 
                     >
                       <b
                         className="font-display text-headline leading-tight tabular-nums"
-                        style={{ color: bucket.games ? rateColor(value, bucket.games) : undefined }}
+                        style={{
+                          color: bucket.games ? rateColor(value, bucket.games, quality) : undefined,
+                        }}
                       >
                         {bucket.games ? `${value.toFixed(0)}%` : "—"}
                       </b>

@@ -23,6 +23,7 @@ import {
 } from "../../lib/trendStats";
 import AugmentIcon from "../AugmentIcon";
 import { TipBody } from "../TimeSeriesChart";
+import { useQualityMode } from "../QualityValue";
 import { rateColor, TrendRate } from "../TrendRate";
 import { Figure, unitOf } from "../TrendsView";
 import { Empty, Hover, ROW, Tile, WinLoss, rate } from "./shared";
@@ -75,6 +76,7 @@ function AugmentRow({
   // Which figure the list ranks by; its column carries the change
   focus: "pick" | "win";
 }) {
+  const quality = useQualityMode();
   const winRate = rate(figure.wins, figure.picks);
   const before = previousWinRate(figure);
   return (
@@ -83,7 +85,7 @@ function AugmentRow({
         <TipBody
           title={name}
           value={pct(winRate)}
-          valueColor={rateColor(winRate, figure.picks)}
+          valueColor={rateColor(winRate, figure.picks, quality)}
           compare={
             <>
               <div>
@@ -128,7 +130,10 @@ function AugmentRow({
             {figure.picks > 0 && (
               <span className="@lg:hidden">
                 {" · "}
-                <b style={{ color: rateColor(winRate, figure.picks) }}>{pct(winRate)}</b> win rate
+                <b style={{ color: rateColor(winRate, figure.picks, quality) }}>
+                  {pct(winRate)}
+                </b>{" "}
+                win rate
                 {focus === "win" && before != null && ` · was ${pct(before)}`}
               </span>
             )}
@@ -264,6 +269,7 @@ function RarityMix({
   range: TrendsRange;
   groupOf: (id: number) => RarityGroup;
 }) {
+  const quality = useQualityMode();
   const unit = unitOf(range);
   const mix = rarityMix(data.daily, groupOf, unit);
   const rates = rarityRates(figures, groupOf);
@@ -345,7 +351,7 @@ function RarityMix({
                   </div>
                   <div
                     className="font-display text-section font-bold tabular-nums"
-                    style={{ color: r.picks ? rateColor(winRate, r.picks) : undefined }}
+                    style={{ color: r.picks ? rateColor(winRate, r.picks, quality) : undefined }}
                   >
                     {r.picks ? pct(winRate) : "—"}
                   </div>
@@ -380,6 +386,7 @@ export function Augments({
   account: string;
   range: TrendsRange;
 }) {
+  const quality = useQualityMode();
   const augmentData = useAugmentData();
   const { data, error, refetch } = useIpc(
     () => window.api.getTrendsAugments(queue, account, range),
@@ -471,7 +478,7 @@ export function Augments({
                         <TipBody
                           title={`${nameOf(c.augmentA)} + ${nameOf(c.augmentB)}`}
                           value={pct(winRate)}
-                          valueColor={rateColor(winRate, c.games)}
+                          valueColor={rateColor(winRate, c.games, quality)}
                           compare={<WinLoss games={c.games} wins={c.wins} />}
                           detail={alone.map(
                             (f) =>

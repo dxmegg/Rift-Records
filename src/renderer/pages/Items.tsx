@@ -12,7 +12,7 @@ import { useScopedQueue } from "../lib/historyScope";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useViewState } from "../hooks/useViewState";
 import { useIpc } from "../hooks/useIpc";
-import { isAugmentQueue } from "../../shared/queues";
+import { isAugmentQueue, qualityMode } from "../../shared/queues";
 import { formatNumber } from "../lib/format";
 
 type ItemClass = "All" | "AD" | "AP" | "Tank" | "Boots" | "Other";
@@ -48,25 +48,21 @@ const COMMON_ITEM_CLASSES: Record<string, Exclude<ItemClass, "All">> = {
   "Void Staff": "AP",
 };
 
-function itemBranch(data: ItemData, id: number): { label: ItemClass; color: string } {
+function itemBranch(data: ItemData, id: number): ItemClass {
   const item = data[id];
   const isBoots = (other: number) => data[other]?.categories?.includes("Boots");
+  // Neutral label: red, green and gold mean results and prestige, not item classes
   // Upgraded boots (Gunmetal Greaves) carry no Boots tag, only the boots they come from
-  if (isBoots(id) || item?.from?.some(isBoots)) return { label: "Boots", color: "#C9A45C" };
+  if (isBoots(id) || item?.from?.some(isBoots)) return "Boots";
   const name = item?.name ?? "";
   const knownClass = COMMON_ITEM_CLASSES[name];
-  if (knownClass) {
-    return {
-      label: knownClass,
-      color: knownClass === "AP" ? "#3B82F6" : knownClass === "AD" ? "#E5483F" : "#22C55E",
-    };
-  }
+  if (knownClass) return knownClass;
   const text = `${item?.name ?? ""} ${item?.description ?? ""}`.toLowerCase();
   if (text.includes("ability power") || text.includes("spell damage")) {
-    return { label: "AP", color: "#3B82F6" };
+    return "AP";
   }
   if (text.includes("attack damage") || text.includes("critical strike")) {
-    return { label: "AD", color: "#E5483F" };
+    return "AD";
   }
   if (
     text.includes("health") ||
@@ -74,9 +70,9 @@ function itemBranch(data: ItemData, id: number): { label: ItemClass; color: stri
     text.includes("magic resist") ||
     text.includes("tenacity")
   ) {
-    return { label: "Tank", color: "#22C55E" };
+    return "Tank";
   }
-  return { label: "Other", color: "#64748B" };
+  return "Other";
 }
 
 function formatBuyTime(milliseconds: number): string {
@@ -130,13 +126,11 @@ export default function Items() {
     const previous = byName(previousResult);
     const newest = byName(patch ? statsResult : newestResult);
     return merged(statsResult).map((row) => {
-      const branch = itemBranch(itemData, row.item_id);
       const price = itemData[row.item_id]?.price;
       return {
         id: row.item_id,
         name: getItemName(itemData, row.item_id),
-        group: branch.label,
-        color: branch.color,
+        group: itemBranch(itemData, row.item_id),
         games: row.picks,
         wins: row.wins,
         minor: row.isTrinket,
@@ -160,6 +154,7 @@ export default function Items() {
       title="Items"
       subtitle="What you build and how it performs"
       noun="items"
+      mode={qualityMode(scopedQueue)}
       extraLabel="Bought at · price"
       groups={["All", "AD", "AP", "Tank", "Boots", "Other"].map((value) => ({ value }))}
       rows={rows}

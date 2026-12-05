@@ -5,17 +5,16 @@ import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import { useViewState } from "../../hooks/useViewState";
 import { formatNumber } from "../../lib/format";
 import {
-  kdaGrade,
   MIN_GAMES,
   rollingWinRate,
-  scoreGrade,
   standouts,
-  winRateGrade,
-  type Grade,
   type Period,
   type PeriodUnit,
 } from "../../lib/trendStats";
+import { qualityColor, qualityTier } from "../../lib/quality";
 import ChampionIcon from "../ChampionIcon";
+import { useQualityMode } from "../QualityValue";
+import { rateColor } from "../TrendRate";
 import { type SeriesPoint } from "../TimeSeriesChart";
 import { SmoothChart } from "../ui/chart";
 import { Delta, Empty, Hover, kdaOf, rate, ROW, Tile, WinLoss } from "./shared";
@@ -37,12 +36,6 @@ const METRICS: { value: Metric; label: string }[] = [
   { value: "kills", label: "K / D / A" },
 ];
 const CHART_HEIGHT = 290;
-
-// Text in the colour of its grade; the very top of a scale glows
-const graded = ({ color, glow }: Grade): CSSProperties => ({
-  color,
-  textShadow: glow ? `0 0 10px ${color}` : undefined,
-});
 
 function Stat({
   label,
@@ -77,6 +70,7 @@ function OverTime({
   data: TrendsData;
   average: number;
 }) {
+  const quality = useQualityMode();
   const [metric, setMetric] = useViewState<Metric>("trends.metric", "winRate");
   const valueOf = (p: Period): number | null => {
     if (metric === "winRate") return rate(p.wins, p.games);
@@ -85,7 +79,10 @@ function OverTime({
   };
   const format = (v: number) =>
     metric === "winRate" ? `${v.toFixed(0)}%` : v.toFixed(metric === "score" ? 1 : 2);
-  const gradeFor = metric === "winRate" ? winRateGrade : metric === "score" ? scoreGrade : kdaGrade;
+  const colorOf = (value: number, games: number) =>
+    metric === "winRate"
+      ? rateColor(value, games, quality)
+      : qualityColor(qualityTier(metric === "score" ? "score" : "kda", value, quality));
 
   const extreme = (direction: 1 | -1) =>
     periods.reduce<{ period: Period; value: number } | null>((found, period) => {
@@ -137,7 +134,7 @@ function OverTime({
       games: p.games,
       value,
       faded: p.games < MIN_GAMES,
-      color: value == null ? undefined : gradeFor(value).color,
+      color: value == null ? undefined : colorOf(value, p.games),
       detail: <WinLoss games={p.games} wins={p.wins} />,
     };
   });
@@ -222,7 +219,7 @@ function OverTime({
               label: shortDate(new Date(p.time)),
               games: 0,
               value: p.rate,
-              color: winRateGrade(p.rate).color,
+              color: rateColor(p.rate, ROLLING_GAMES, quality),
               detail: `win rate of the ${ROLLING_GAMES} games up to here`,
               compare: (
                 <Delta
@@ -334,6 +331,7 @@ export type Takeaway = {
 
 // The page's findings in words, so nobody has to read every chart to get them
 function Takeaways({ items, average }: { items: Takeaway[]; average: number }) {
+  const quality = useQualityMode();
   return (
     <Tile
       title="What stands out"
@@ -360,7 +358,7 @@ function Takeaways({ items, average }: { items: Takeaway[]; average: number }) {
                 <div className="flex items-baseline justify-between gap-2">
                   <b
                     className="font-display text-headline tabular-nums"
-                    style={graded(winRateGrade(item.value))}
+                    style={{ color: rateColor(item.value, item.games, quality) }}
                   >
                     {item.value.toFixed(0)}%
                   </b>
@@ -382,6 +380,7 @@ function Takeaways({ items, average }: { items: Takeaway[]; average: number }) {
 }
 
 function RecentForm({ data, average }: { data: TrendsData; average: number }) {
+  const quality = useQualityMode();
   const { streaks } = data;
   const champData = useChampionData();
   const navigate = useNavigate();
@@ -437,9 +436,12 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
           "avg score",
           avgScore == null ? "—" : avgScore.toFixed(1),
           undefined,
-          avgScore == null ? undefined : scoreGrade(avgScore).label,
+          avgScore == null ? undefined : (qualityTier("score", avgScore, null) ?? undefined),
         )}
-        {figure(`KDA · ${kdaGrade(streaks.recentAvgKda).label}`, streaks.recentAvgKda.toFixed(2))}
+        {figure(
+          ["KDA", qualityTier("kda", streaks.recentAvgKda, quality)].filter(Boolean).join(" · "),
+          streaks.recentAvgKda.toFixed(2),
+        )}
         {figure(
           "current streak",
           current.type ? `${current.count}${current.type}` : "—",
@@ -515,7 +517,9 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
                 <>
                   <b>{name}</b> · {result}
                   <div>
-                    {kda.toFixed(2)} KDA · {kdaGrade(kda).label}
+                    {[`${kda.toFixed(2)} KDA`, qualityTier("kda", kda, quality)]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </div>
                   <div className="text-lol-text">{date} · click to open</div>
                 </>

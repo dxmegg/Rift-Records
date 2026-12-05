@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TrendsData } from "../../../shared/api";
-import { isArenaQueue } from "../../../shared/queues";
+import { isArenaQueue, qualityMode } from "../../../shared/queues";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import { formatDuration, formatNumber, formatPatch, formatPlaytime } from "../../lib/format";
-import { kdaGrade, MIN_GAMES, sittingSummary, winRateScale } from "../../lib/trendStats";
+import { qualityColor, qualityTier, type QualityMode } from "../../lib/quality";
+import { MIN_GAMES, sittingSummary } from "../../lib/trendStats";
 import ChampionIcon from "../ChampionIcon";
 import { FilterChip } from "../FilterChip";
 import { queueLabel } from "../QueueSelect";
 import { TipBody } from "../TimeSeriesChart";
+import { useQualityMode } from "../QualityValue";
 import { rateColor, RateTrack } from "../TrendRate";
 import { Figure } from "../TrendsView";
 import { Delta, Empty, Hover, kdaOf, rate, Ring, ROW, Tile, WinLoss } from "./shared";
@@ -25,6 +27,7 @@ const clockOf = (time: number) =>
   new Date(time).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
 
 function Summary({ data }: { data: TrendsData }) {
+  const quality = useQualityMode();
   const { count, gamesPerSitting, best, longest } = useMemo(
     () => sittingSummary(data.timeline),
     [data.timeline],
@@ -45,7 +48,7 @@ function Summary({ data }: { data: TrendsData }) {
               ? `${best.wins}W–${best.games - best.wins}L · ${shortDay(best.start)}`
               : `needs ${MIN_GAMES}+ games`
           }
-          style={best ? { color: winRateScale(bestRate) } : undefined}
+          style={best ? { color: rateColor(bestRate, best.games, quality) } : undefined}
         />
         <Figure
           label="longest session"
@@ -94,6 +97,7 @@ const SESSION_VIEWS = {
 type SessionView = keyof typeof SESSION_VIEWS;
 
 function Sessions({ data }: { data: TrendsData }) {
+  const quality = useQualityMode();
   const champions = useChampionData();
   const [view, setView] = useState<SessionView>("recent");
   const sessions = view === "recent" ? data.recentSessions : data.sessionRanks[view];
@@ -117,7 +121,7 @@ function Sessions({ data }: { data: TrendsData }) {
         <div className="@container flex flex-col gap-1.5">
           {sessions.map((s) => {
             const value = rate(s.wins, s.games);
-            const color = rateColor(value, s.games);
+            const color = rateColor(value, s.games, quality);
             return (
               <div
                 key={s.date}
@@ -164,8 +168,13 @@ function Sessions({ data }: { data: TrendsData }) {
                             compare={
                               <b
                                 style={{
-                                  color: kdaGrade(kdaOf(game.kills, game.deaths, game.assists))
-                                    .color,
+                                  color: qualityColor(
+                                    qualityTier(
+                                      "kda",
+                                      kdaOf(game.kills, game.deaths, game.assists),
+                                      quality,
+                                    ),
+                                  ),
                                 }}
                               >
                                 {kdaOf(game.kills, game.deaths, game.assists).toFixed(2)} KDA
@@ -210,7 +219,9 @@ function Sessions({ data }: { data: TrendsData }) {
                   {formatPlaytime(s.duration)}
                 </span>
                 <span className="w-24 shrink-0 text-right text-title font-mono tabular-nums">
-                  <b style={{ color: kdaGrade(s.avgKda).color }}>{s.avgKda.toFixed(2)}</b>{" "}
+                  <b style={{ color: qualityColor(qualityTier("kda", s.avgKda, quality)) }}>
+                    {s.avgKda.toFixed(2)}
+                  </b>{" "}
                   <span className="text-lol-text">KDA</span>
                 </span>
               </div>
@@ -226,12 +237,31 @@ function Queues({ breakdown }: { breakdown: TrendsData["queueBreakdown"] }) {
   // Arena has several queue ids; they read as one
   const queues = new Map<
     string,
-    { games: number; wins: number; k: number; d: number; a: number; duration: number; gold: number }
+    {
+      games: number;
+      wins: number;
+      k: number;
+      d: number;
+      a: number;
+      duration: number;
+      gold: number;
+      mode: QualityMode | null;
+    }
   >();
   let total = 0;
   for (const q of breakdown) {
     const label = isArenaQueue(q.queueId) ? "Arena" : queueLabel(q.queueId);
-    const row = queues.get(label) ?? { games: 0, wins: 0, k: 0, d: 0, a: 0, duration: 0, gold: 0 };
+    const row = queues.get(label) ?? {
+      games: 0,
+      wins: 0,
+      k: 0,
+      d: 0,
+      a: 0,
+      duration: 0,
+      gold: 0,
+      // Each queue is graded by its own mode, even under the all-queues filter
+      mode: qualityMode(q.queueId),
+    };
     row.games += q.games;
     row.wins += q.wins;
     row.k += q.kills;
@@ -272,12 +302,13 @@ function Queues({ breakdown }: { breakdown: TrendsData["queueBreakdown"] }) {
                     label={label}
                     games={q.games}
                     value={rate(q.wins, q.games)}
+                    mode={q.mode}
                     size={rows.length === 1 ? "w-44" : "w-32"}
                   />
                 </div>
                 <div className="grid min-w-0 grid-cols-2 gap-x-8 gap-y-3">
                   {stat("of games", share > 0 && share < 1 ? "<1%" : `${share.toFixed(0)}%`)}
-                  {stat("KDA", kda.toFixed(2), kdaGrade(kda).color)}
+                  {stat("KDA", kda.toFixed(2), qualityColor(qualityTier("kda", kda, q.mode)))}
                   {stat("avg game", formatDuration(Math.round(q.duration / q.games)))}
                   {stat("gold/min", formatNumber(Math.round(q.gold / Math.max(q.duration, 1))))}
                 </div>
@@ -291,6 +322,7 @@ function Queues({ breakdown }: { breakdown: TrendsData["queueBreakdown"] }) {
 }
 
 function Patches({ patches, rangeLabel }: { patches: TrendsData["patches"]; rangeLabel: string }) {
+  const quality = useQualityMode();
   const scroller = useRef<HTMLDivElement>(null);
   // The newest patch is the one worth seeing first
   useEffect(() => {
@@ -316,7 +348,7 @@ function Patches({ patches, rangeLabel }: { patches: TrendsData["patches"]; rang
       <Figure
         label={label}
         value={`${formatPatch(p.patch)} · ${value.toFixed(0)}%`}
-        style={{ color: winRateScale(value) }}
+        style={{ color: rateColor(value, p.games, quality) }}
         note={`${formatNumber(p.games)} games`}
       />
     );
@@ -357,7 +389,7 @@ function Patches({ patches, rangeLabel }: { patches: TrendsData["patches"]; rang
                         <TipBody
                           title={`Patch ${formatPatch(p.patch)}`}
                           value={`${value.toFixed(0)}%`}
-                          valueColor={thin ? undefined : winRateScale(value)}
+                          valueColor={thin ? undefined : rateColor(value, p.games, quality)}
                           compare={
                             <>
                               {!thin && (
@@ -397,7 +429,9 @@ function Patches({ patches, rangeLabel }: { patches: TrendsData["patches"]; rang
                           className="absolute inset-x-1 bottom-0 rounded-tile transition-[filter] hover:brightness-125"
                           style={{
                             height: `${at(value)}%`,
-                            backgroundColor: thin ? "var(--theme-border)" : winRateScale(value),
+                            backgroundColor: thin
+                              ? "var(--theme-border)"
+                              : rateColor(value, p.games, quality),
                           }}
                         >
                           <b

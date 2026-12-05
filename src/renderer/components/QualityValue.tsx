@@ -1,6 +1,10 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { cn } from "../lib/utils";
-import { qualityClass, type QualityTier } from "../lib/quality";
+import { qualityClass, type QualityMode, type QualityTier } from "../lib/quality";
+
+// The thresholds of a page's mode filter, for pages that colour values deep in many panels (Trends)
+export const QualityModeContext = createContext<QualityMode | null>(null);
+export const useQualityMode = () => useContext(QualityModeContext);
 
 // A value coloured by the quality ladder; the hover names the step ("good", "elite", "prestige")
 // and, for a win rate, the games it rests on (few games are graded closer to the middle)

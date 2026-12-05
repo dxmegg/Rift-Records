@@ -223,7 +223,7 @@ export function TrendsView({
               key={t.id}
               aria-pressed={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`rounded-tile px-2.5 py-1 font-display text-title @min-[1250px]:px-3 font-bold transition-colors ${
+              className={`rounded-tile px-2.5 py-1 font-display text-title @min-[1250px]:px-3 font-bold uppercase tracking-wider transition-colors ${
                 tab === t.id
                   ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
                   : "text-lol-text-bright hover:bg-white/[0.08]"

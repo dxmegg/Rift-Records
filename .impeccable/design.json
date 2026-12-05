@@ -488,6 +488,12 @@
           "#f6caac",
           "#f7ebe3"
         ]
+      },
+      "warning-yellow": {
+        "role": "semantic",
+        "displayName": "Warning Yellow",
+        "canonical": "#facc15",
+        "usage": "Warnings that need attention (paused download, failed link); never values or prestige."
       }
     },
     "typographyMeta": {

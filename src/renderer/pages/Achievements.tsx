@@ -84,7 +84,7 @@ export default function Achievements() {
 
       {closest.length > 0 && (
         <p className="text-body text-lol-text">
-          <span className="font-bold text-lol-gold">Almost there: </span>
+          <span className="font-bold text-lol-text-bright">Almost there: </span>
           {closest
             .map(
               (a) =>

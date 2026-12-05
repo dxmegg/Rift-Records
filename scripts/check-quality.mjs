@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { qualityTier } from "../src/renderer/lib/quality.ts";
+import { qualityColor, qualityTier } from "../src/renderer/lib/quality.ts";
 import { qualityMode } from "../src/shared/queues.ts";
 
 test("thresholds are per mode", () => {
@@ -26,8 +26,9 @@ test("win rate: Mayhem steps and small samples pulled to the middle", () => {
   assert.equal(qualityTier("winRate", 60, "mayhem", 30), "good");
   assert.equal(qualityTier("winRate", 40, "mayhem", 10), "fair");
   assert.equal(qualityTier("winRate", 40, "mayhem", 100), "poor");
-  // Modes without measured steps (and the ALL view) keep the plain 45 / 50 / 55 / 60 / 70
-  assert.equal(qualityTier("winRate", 71, null, 1000), "prestige");
+  // ARAM, Arena and SR keep the plain 45 / 50 / 55 / 60 / 70; the ALL view (no mode) gets no colour
+  assert.equal(qualityTier("winRate", 71, "sr", 1000), "prestige");
+  assert.equal(qualityTier("winRate", 71, null, 1000), null);
   assert.equal(qualityTier("winRate", 70, "arena", 20), "elite");
 });
 
@@ -47,4 +48,11 @@ test("queues map to modes", () => {
   assert.equal(qualityMode(undefined), null);
   assert.equal(qualityMode(-1), "mayhem");
   assert.equal(qualityMode(-2), null);
+});
+
+test("colours for bars and chart points: fair and no step are plain ink, prestige is gold", () => {
+  assert.equal(qualityColor(null), "var(--theme-text)");
+  assert.equal(qualityColor("fair"), "var(--theme-text)");
+  assert.equal(qualityColor("good"), "var(--theme-quality-good)");
+  assert.equal(qualityColor("prestige"), "var(--theme-gold)");
 });

@@ -7,7 +7,13 @@ import { useViewState } from "../hooks/useViewState";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 import type { TrendsData } from "../lib/types";
-import { isAugmentQueue, QUEUE_SCOPE_ARENA, QUEUE_SCOPE_MAYHEM } from "../../shared/queues";
+import { QualityModeContext } from "../components/QualityValue";
+import {
+  isAugmentQueue,
+  qualityMode,
+  QUEUE_SCOPE_ARENA,
+  QUEUE_SCOPE_MAYHEM,
+} from "../../shared/queues";
 
 export default function Trends() {
   const [activeAccountRaw] = useActiveAccount();
@@ -30,18 +36,22 @@ export default function Trends() {
 
   return (
     <div className="flex flex-col gap-3">
-      <TrendsView
-        data={data}
-        error={error}
-        onRetry={refetch}
-        timeRange={timeRange}
-        setTimeRange={setTimeRange}
-        augments={
-          hasAugments ? <Augments queue={scopedQueue} account={account} range={timeRange} /> : null
-        }
-        matchups={<TrendsInsights queue={scopedQueue} account={account} range={timeRange} />}
-        queue={scopedQueue}
-      />
+      <QualityModeContext.Provider value={qualityMode(scopedQueue)}>
+        <TrendsView
+          data={data}
+          error={error}
+          onRetry={refetch}
+          timeRange={timeRange}
+          setTimeRange={setTimeRange}
+          augments={
+            hasAugments ? (
+              <Augments queue={scopedQueue} account={account} range={timeRange} />
+            ) : null
+          }
+          matchups={<TrendsInsights queue={scopedQueue} account={account} range={timeRange} />}
+          queue={scopedQueue}
+        />
+      </QualityModeContext.Provider>
     </div>
   );
 }

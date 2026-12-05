@@ -81,6 +81,7 @@
   --color-quality-good: var(--theme-quality-good);
   --color-quality-great: var(--theme-quality-great);
   --color-quality-elite: var(--theme-quality-elite);
+  --color-warning: var(--theme-warning);
   --color-lol-text: var(--theme-text);
   --color-lol-text-bright: var(--theme-text-bright);
   --color-lol-crimson: var(--theme-crimson, #a50f15);
@@ -157,6 +158,8 @@
   --theme-quality-good: #4ade80;
   --theme-quality-great: #60a5fa;
   --theme-quality-elite: #ff8a3d;
+  /* DESIGN.md warning: lemon yellow, apart from the sand prestige gold and the orange q5 */
+  --theme-warning: #facc15;
   --theme-victory: #2f9e6a;
   --theme-defeat: #cc4a55;
   --theme-assist: #4db8ff;

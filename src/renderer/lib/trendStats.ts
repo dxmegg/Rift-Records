@@ -162,55 +162,6 @@ export function rollingWinRate(games: TimelineGame[], size: number) {
 // Fewer games than this are shown faded and never picked as best or worst
 export const MIN_GAMES = 3;
 
-export type Grade = { color: string; glow: boolean; label: string };
-
-// Each step: the lowest value it covers, its colour and its name; highest first
-type Steps = [number, string, string][];
-const gradeOf = (value: number, steps: Steps, glowFrom: number): Grade => {
-  const [, color, label] = steps.find(([from]) => value >= from) ?? steps[steps.length - 1];
-  return { color: `var(${color})`, glow: value >= glowFrom, label };
-};
-
-const WIN_RATE: Steps = [
-  [75, "--theme-gold", "golden"],
-  [65, "--theme-sky", "very high"],
-  [53.5, "--theme-win", "high"],
-  [46.6, "--theme-blue", "even"],
-  [37, "--theme-orange", "low"],
-  [30, "--theme-orange-dark", "very low"],
-  [13, "--theme-loss", "poor"],
-  [0, "--theme-text", "awful"],
-];
-const SCORE: Steps = [
-  [9, "--theme-gold", "outstanding"],
-  [7.6, "--theme-sky", "great"],
-  [6.5, "--theme-win", "good"],
-  [5, "--theme-blue", "average"],
-  [3.7, "--theme-orange", "weak"],
-  [3, "--theme-orange-dark", "poor"],
-  [2.5, "--theme-brown", "bad"],
-  [0, "--theme-text", "awful"],
-];
-// Cut points follow the spread of KDA over the saved Mayhem games (median about 3.15)
-const KDA: Steps = [
-  [13, "--theme-gold", "perfect"],
-  [8, "--theme-gold", "outstanding"],
-  [6, "--theme-sky", "excellent"],
-  [4.7, "--theme-teal", "amazing"],
-  [3.75, "--theme-win", "great"],
-  [3.15, "--theme-blue", "good"],
-  [2.65, "--theme-orange", "mid"],
-  [2.2, "--theme-orange-dark", "mediocre"],
-  [1.55, "--theme-brown", "bad"],
-  [0, "--theme-text", "tragic"],
-];
-
-export const winRateGrade = (rate: number) => gradeOf(rate, WIN_RATE, 90);
-export const scoreGrade = (score: number) => gradeOf(score, SCORE, 10);
-export const kdaGrade = (kda: number) => gradeOf(kda, KDA, 13);
-// One colour scale for every win rate
-export const winRateScale = (rate: number) => winRateGrade(rate).color;
-
 export type Period = {
   start: Date;
   games: number;

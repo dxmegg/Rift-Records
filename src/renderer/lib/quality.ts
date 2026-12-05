@@ -29,7 +29,7 @@ const BY_MODE: Record<"kda" | "dpm", Record<QualityMode, number[]>> = {
 const FIXED_SCORE = [5, 7, 8.5, 9.5, 10];
 
 // Win rate: Mayhem from the owner's champion win rates (10+ games) p20 / p50 / p75 / p90 / p97,
-// measured 2026-12-05 (average 60 %); other modes had too few such champions and keep plain steps
+// measured 2026-12-05 (average 60 %); ARAM, Arena and SR had too few such champions and keep plain steps
 const WIN_RATE: Partial<Record<QualityMode, number[]>> = { mayhem: [48, 60, 64, 69, 73] };
 const PLAIN_WIN_RATE = [45, 50, 55, 60, 70];
 
@@ -47,8 +47,9 @@ export function qualityTier(
 ): QualityTier | null {
   if (value == null || !Number.isFinite(value)) return null;
   if (stat === "winRate") {
-    if (games < MIN_WIN_RATE_GAMES) return null;
-    const bounds = (mode && WIN_RATE[mode]) ?? PLAIN_WIN_RATE;
+    // No mode = an average over several modes (the ALL view): no colour
+    if (!mode || games < MIN_WIN_RATE_GAMES) return null;
+    const bounds = WIN_RATE[mode] ?? PLAIN_WIN_RATE;
     const graded = Number.isFinite(games)
       ? (value * games + bounds[1] * WIN_RATE_PRIOR_GAMES) / (games + WIN_RATE_PRIOR_GAMES)
       : value;
@@ -74,6 +75,20 @@ export const QUALITY_TEXT: Record<QualityTier, string> = {
 
 export function qualityClass(tier: QualityTier | null): string {
   return tier ? QUALITY_TEXT[tier] : "";
+}
+
+// The same steps as a CSS colour, for bars, rings and chart points; fair and no step are plain ink
+const QUALITY_COLOR: Record<QualityTier, string> = {
+  poor: "var(--theme-quality-poor)",
+  fair: "var(--theme-text)",
+  good: "var(--theme-quality-good)",
+  great: "var(--theme-quality-great)",
+  elite: "var(--theme-quality-elite)",
+  prestige: "var(--theme-gold)",
+};
+
+export function qualityColor(tier: QualityTier | null): string {
+  return QUALITY_COLOR[tier ?? "fair"];
 }
 
 // KDA as the thresholds were measured: a deathless game counts as one death
