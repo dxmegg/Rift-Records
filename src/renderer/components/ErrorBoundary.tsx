@@ -14,7 +14,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 p-8 text-center text-lol-text-bright">
         <h1 className="font-display text-headline font-bold">Something went wrong</h1>
-        <pre className="max-w-[720px] whitespace-pre-wrap text-body text-lol-loss">
+        <pre className="max-w-[720px] whitespace-pre-wrap text-body text-lol-loss-text">
           {error.message}
         </pre>
         <button

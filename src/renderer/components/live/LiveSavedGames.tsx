@@ -50,13 +50,13 @@ export function LiveSavedGames() {
                 className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-lol-border/25 py-2 transition-colors hover:bg-white/5"
               >
                 <span
-                  className={`w-[64px] font-display text-body font-bold ${m.is_remake ? "text-lol-text" : win ? "text-lol-win" : "text-lol-loss"}`}
+                  className={`w-[64px] font-display text-body font-bold ${m.is_remake ? "text-lol-text" : win ? "text-lol-win" : "text-lol-loss-text"}`}
                 >
                   {m.is_remake ? "Remake" : win ? "Victory" : "Defeat"}
                 </span>
                 <ChampionIcon championId={m.champion_id} size={34} className="rounded-tile" />
                 <span className="w-[110px] font-display text-title font-bold tabular-nums text-lol-text-bright">
-                  {m.kills} / <span className="text-lol-loss">{m.deaths}</span> / {m.assists}
+                  {m.kills} / <span className="text-lol-loss-text">{m.deaths}</span> / {m.assists}
                 </span>
                 <span className="w-[70px] text-caption font-mono tabular-nums text-lol-win">
                   {kdaRatio(m.kills, m.deaths, m.assists).toFixed(2)} KDA

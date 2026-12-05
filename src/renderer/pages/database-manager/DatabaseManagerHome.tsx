@@ -81,7 +81,7 @@ function BackupsCard({ lastEnded }: { lastEnded: string | null }) {
       mounted = false;
     };
   }, [lastEnded]);
-  if (error) return <p className="text-body text-lol-loss">Could not list them: {error}</p>;
+  if (error) return <p className="text-body text-lol-loss-text">Could not list them: {error}</p>;
   if (!backups) return <p className="text-body text-lol-text">Loading…</p>;
   return (
     <p className="text-body text-lol-text-bright">
@@ -121,7 +121,9 @@ function Overview({ lastEnded }: { lastEnded: string | null }) {
   }, [lastEnded]);
 
   if (error)
-    return <EmptyState text={`Could not read the database: ${error}`} className="text-lol-loss" />;
+    return (
+      <EmptyState text={`Could not read the database: ${error}`} className="text-lol-loss-text" />
+    );
   if (!facts || backup === undefined) return <TransferProgress label="Reading" percent={null} />;
   return (
     <div className="space-y-1.5">
@@ -309,7 +311,7 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
         <Card title="Jobs & Logs" to="/wip/database-manager/jobs">
           <p className="text-body text-lol-text">Every job of this session and its log.</p>
           {error ? (
-            <p className="text-body text-lol-loss">Could not load the jobs: {error}</p>
+            <p className="text-body text-lol-loss-text">Could not load the jobs: {error}</p>
           ) : !ready ? (
             <p className="text-body text-lol-text">Loading…</p>
           ) : (
@@ -320,7 +322,10 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
                   : `${jobs.length} ${jobs.length === 1 ? "job" : "jobs"} · ${running.length} running`}
               </p>
               {lastFailure && (
-                <p className="truncate text-body text-lol-loss" title={lastFailure.error ?? ""}>
+                <p
+                  className="truncate text-body text-lol-loss-text"
+                  title={lastFailure.error ?? ""}
+                >
                   Last failure: {lastFailure.title}: {lastFailure.error}
                 </p>
               )}

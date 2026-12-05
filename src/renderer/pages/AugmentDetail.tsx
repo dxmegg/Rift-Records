@@ -116,7 +116,7 @@ export default function AugmentDetail() {
               )}
               Taken in {formatNumber(data.picks)} games ·{" "}
               <span className="text-lol-win">{data.wins}W</span>{" "}
-              <span className="text-lol-loss">{data.picks - data.wins}L</span>
+              <span className="text-lol-loss-text">{data.picks - data.wins}L</span>
             </p>
           </div>
         </div>
@@ -124,7 +124,7 @@ export default function AugmentDetail() {
           <HeroTile
             label="Win rate"
             value={`${winRate.toFixed(1)}%`}
-            valueClass={winRate >= 50 ? "text-lol-win" : "text-lol-loss"}
+            valueClass={winRate >= 50 ? "text-lol-win" : "text-lol-loss-text"}
           />
           <HeroTile
             label="Pick rate"

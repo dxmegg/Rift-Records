@@ -22,7 +22,11 @@ const LABELS: Record<(typeof COVERAGE_CHECKS)[number], string> = {
 };
 
 const tone = (cell: NonNullable<CoverageCell>) =>
-  cell.have === cell.of ? "text-lol-win" : cell.percent >= 50 ? "text-lol-gold" : "text-lol-loss";
+  cell.have === cell.of
+    ? "text-lol-win"
+    : cell.percent >= 50
+      ? "text-lol-gold"
+      : "text-lol-loss-text";
 
 export function ByQueue({
   busy,
@@ -76,7 +80,7 @@ export function ByQueue({
             Counted {formatTimeAgo(coverage.at)} over every stored game
           </span>
         )}
-        {error && <span className="text-caption text-lol-loss">{error}</span>}
+        {error && <span className="text-caption text-lol-loss-text">{error}</span>}
       </div>
       {coverage === undefined && !error ? null : !coverage ? (
         <EmptyState

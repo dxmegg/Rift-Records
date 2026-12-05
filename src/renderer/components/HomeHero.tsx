@@ -73,7 +73,7 @@ export function HomeHero({
             <div className="flex items-baseline gap-2.5 font-display text-display font-bold leading-none tracking-[-1px]">
               <span className="text-lol-win">{formatNumber(wins)}</span>
               <span className="font-medium text-fg-subtle">–</span>
-              <span className="text-lol-loss">{formatNumber(losses)}</span>
+              <span className="text-lol-loss-text">{formatNumber(losses)}</span>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-lol-text">
@@ -100,7 +100,9 @@ export function HomeHero({
           {recentStreak !== 0 && (
             <span
               className={`rounded-tile border border-white/10 bg-black/20 px-2.5 py-1 font-display text-label font-bold uppercase tracking-wider ${
-                recentStreak > 0 ? "bg-lol-win/15 text-lol-win" : "bg-lol-loss/15 text-lol-loss"
+                recentStreak > 0
+                  ? "bg-lol-win/15 text-lol-win"
+                  : "bg-lol-loss/15 text-lol-loss-text"
               }`}
             >
               {recentStreak > 0 ? `W${recentStreak}` : `L${Math.abs(recentStreak)}`} STREAK
@@ -135,7 +137,7 @@ export function HomeHero({
                     {getChampionName(champData, game.champion_id)}
                   </span>
                   <span
-                    className={`font-display text-label font-bold uppercase tracking-widest ${game.win ? "text-lol-win" : "text-lol-loss"}`}
+                    className={`font-display text-label font-bold uppercase tracking-widest ${game.win ? "text-lol-win" : "text-lol-loss-text"}`}
                   >
                     {game.win ? "Victory" : "Defeat"}
                   </span>
@@ -152,7 +154,7 @@ export function HomeHero({
                 <span>
                   <span className="text-lol-gold">{game.kills}</span>
                   <span className="mx-1 text-fg-subtle">/</span>
-                  <span className="text-lol-loss">{game.deaths}</span>
+                  <span className="text-lol-loss-text">{game.deaths}</span>
                   <span className="mx-1 text-fg-subtle">/</span>
                   <span className="text-lol-assist">{game.assists}</span>
                 </span>
@@ -202,7 +204,7 @@ export function HomeHero({
                 {formatNumber(dashboard?.summary.totalKills ?? 0)}
               </span>
               <span className="text-fg-subtle"> / </span>
-              <span className="text-lol-loss">
+              <span className="text-lol-loss-text">
                 {formatNumber(dashboard?.summary.totalDeaths ?? 0)}
               </span>
               <span className="text-fg-subtle"> / </span>

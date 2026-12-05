@@ -67,7 +67,7 @@ export function winRateColor(winRate: number): string {
   if (winRate >= 54.5) return "text-lol-win";
   if (winRate >= 47.5) return "text-amber-400";
   if (winRate >= 37.5) return "text-orange-400";
-  return "text-lol-loss";
+  return "text-lol-loss-text";
 }
 
 export function formatNumber(n: number): string {

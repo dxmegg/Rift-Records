@@ -76,6 +76,7 @@
   --color-lol-gold-light: var(--theme-gold-light);
   --color-lol-win: var(--theme-win);
   --color-lol-loss: var(--theme-loss);
+  --color-lol-loss-text: var(--theme-loss-text);
   --color-lol-text: var(--theme-text);
   --color-lol-text-bright: var(--theme-text-bright);
   --color-lol-crimson: var(--theme-crimson, #a50f15);
@@ -145,6 +146,8 @@
   --theme-accent-glow: rgba(230, 188, 99, 0.45);
   --theme-win: #2f9e6a;
   --theme-loss: #cc4a55;
+  /* Loss red for small text: #cc4a55 is 4.2:1 on a card; fills and edges keep it */
+  --theme-loss-text: #e05a66;
   --theme-victory: #2f9e6a;
   --theme-defeat: #cc4a55;
   --theme-assist: #4db8ff;
@@ -584,7 +587,7 @@ html[data-finish="glossy"] body {
   }
 
   .mk3 {
-    color: var(--theme-loss, #f0566e);
+    color: var(--theme-loss-text);
   }
 }
 

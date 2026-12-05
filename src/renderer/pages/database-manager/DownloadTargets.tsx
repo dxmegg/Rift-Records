@@ -65,7 +65,7 @@ export function DownloadTargets({
             </span>
             {invalid.length > 0 && (
               <Hint text={invalid.join(" ")}>
-                <span className="min-w-0 truncate text-lol-loss">
+                <span className="min-w-0 truncate text-lol-loss-text">
                   Not an id: {invalid.join(", ")}
                 </span>
               </Hint>
@@ -117,7 +117,7 @@ export function DownloadTargets({
           )}
         </div>
       </div>
-      {error && <p className="text-body text-lol-loss">{error}</p>}
+      {error && <p className="text-body text-lol-loss-text">{error}</p>}
     </div>
   );
 }

@@ -15,7 +15,7 @@ import { formatDuration } from "../../components/settings/parts";
 const STATUS: Record<PreflightStatus, { label: string; className: string }> = {
   ok: { label: "OK", className: "text-lol-win" },
   warn: { label: "Warning", className: "text-[var(--theme-yellow)]" },
-  fail: { label: "Blocked", className: "text-lol-loss" },
+  fail: { label: "Blocked", className: "text-lol-loss-text" },
 };
 
 export type CheckResult = {

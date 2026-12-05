@@ -166,7 +166,7 @@ export function TrendsView({
           label="win rate"
           value={ready ? `${average.toFixed(1)}%` : "—"}
           note={versus(average, before ? rate(before.wins, before.games) : null, 1)}
-          className={average >= 50 ? "text-lol-win" : "text-lol-loss"}
+          className={average >= 50 ? "text-lol-win" : "text-lol-loss-text"}
         />
         <Figure
           label="kda"
@@ -176,13 +176,11 @@ export function TrendsView({
             before ? kdaOf(before.kills, before.deaths, before.assists) : null,
             2,
           )}
-          className="text-lol-assist"
         />
         <Figure
           label="score"
           value={scoreNow != null ? scoreNow.toFixed(1) : "—"}
           note={scoreNow != null ? versus(scoreNow, before?.score, 1) : undefined}
-          className="text-lol-gold"
         />
         <Figure
           label="played"

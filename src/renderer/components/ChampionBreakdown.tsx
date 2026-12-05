@@ -174,7 +174,7 @@ export function ChampionBreakdown({
                         key={match.game_id}
                         className="flex items-center gap-3 border-b border-white/[0.04] py-2 text-caption text-lol-text last:border-0 hover:bg-white/[0.04]"
                       >
-                        <span className={match.win ? "text-lol-win" : "text-lol-loss"}>
+                        <span className={match.win ? "text-lol-win" : "text-lol-loss-text"}>
                           {match.win ? "WIN" : "LOSS"}
                         </span>
                         <span className="text-lol-text-bright">

@@ -138,7 +138,10 @@ export default function TableBrowser() {
     <div className="flex min-h-full w-full flex-col gap-5">
       <ManagerHeader title="Table Browser" />
       {loadError ? (
-        <EmptyState text={`Could not read the tables: ${loadError}`} className="text-lol-loss" />
+        <EmptyState
+          text={`Could not read the tables: ${loadError}`}
+          className="text-lol-loss-text"
+        />
       ) : !schema ? (
         <TransferProgress label="Loading" percent={null} />
       ) : (
@@ -342,7 +345,7 @@ export default function TableBrowser() {
               </div>
 
               {browseError ? (
-                <EmptyState text={browseError} className="text-lol-loss" />
+                <EmptyState text={browseError} className="text-lol-loss-text" />
               ) : !result ? (
                 <TransferProgress label="Loading" percent={null} />
               ) : result.rows.length === 0 ? (

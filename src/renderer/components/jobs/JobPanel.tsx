@@ -70,7 +70,7 @@ export function JobPanel({
             : phase.label)
         }
       />
-      {job.error && <EmptyState text={job.error} className="text-lol-loss" />}
+      {job.error && <EmptyState text={job.error} className="text-lol-loss-text" />}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
         <Counter
           label="Done"
@@ -98,7 +98,7 @@ export function JobPanel({
           <Button variant="destructive" onClick={() => act(window.api.stopJob)}>
             Stop
           </Button>
-          {message && <span className="text-body text-lol-loss">{message}</span>}
+          {message && <span className="text-body text-lol-loss-text">{message}</span>}
         </div>
       )}
       {extra}

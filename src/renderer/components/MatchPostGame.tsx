@@ -135,7 +135,7 @@ export function MatchTeams({ teams }: { teams: MatchTeamRecord[] | undefined }) 
         <tbody>
           {teams.map((team) => (
             <tr key={team.team_id} className="text-lol-text-bright">
-              <td className={`px-3 py-1 ${team.win ? "text-lol-win" : "text-lol-loss"}`}>
+              <td className={`px-3 py-1 ${team.win ? "text-lol-win" : "text-lol-loss-text"}`}>
                 {team.team_id === 100 ? "Blue" : team.team_id === 200 ? "Red" : team.team_id}
               </td>
               {TEAM_ROWS.map(([label, key, flag]) => (

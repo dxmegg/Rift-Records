@@ -167,7 +167,9 @@ export function TopBar() {
           }
           aria-label="Check for new games"
           className={`titlebar-no-drag group mr-1 flex h-8 w-8 items-center justify-center rounded-full border bg-lol-card/60 transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson disabled:opacity-50 ${
-            checkError ? "border-lol-loss/60 text-lol-loss" : "border-lol-border/60 text-lol-text"
+            checkError
+              ? "border-lol-loss/60 text-lol-loss-text"
+              : "border-lol-border/60 text-lol-text"
           }`}
         >
           <RefreshIcon className={`h-4 w-4 ${working ? "animate-spin" : ""}`} />

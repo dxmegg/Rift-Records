@@ -59,7 +59,7 @@ export default function JobsPage() {
                           {formatDuration((job.endedAt ?? now) - job.startedAt)}
                         </td>
                         <td
-                          className="max-w-[260px] truncate px-2 py-1 text-lol-loss"
+                          className="max-w-[260px] truncate px-2 py-1 text-lol-loss-text"
                           title={job.error ?? ""}
                         >
                           {job.error ?? ""}

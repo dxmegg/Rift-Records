@@ -66,7 +66,7 @@ function ToolCard({
           : "Not run since the app started."}
       </p>
       {result && !result.ok && result.reason !== "cancelled" && (
-        <p className="text-body text-lol-loss">
+        <p className="text-body text-lol-loss-text">
           {result.reason === "busy" ? `Busy: ${result.message}` : result.message}
         </p>
       )}

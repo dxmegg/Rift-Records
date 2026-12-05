@@ -95,14 +95,14 @@ export default function Maintenance() {
         <Link to="/wip/database-manager/scanner" className="text-body text-accent hover:underline">
           Full file check in the Scanner ›
         </Link>
-        {message && <span className="text-body text-lol-loss">{message}</span>}
+        {message && <span className="text-body text-lol-loss-text">{message}</span>}
       </div>
       {job && <JobPanel job={job} now={now} />}
 
       {error ? (
         <EmptyState
           text={`Could not read the database state: ${error}`}
-          className="text-lol-loss"
+          className="text-lol-loss-text"
         />
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">

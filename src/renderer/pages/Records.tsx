@@ -92,6 +92,7 @@ export default function Records() {
       onRetry={refetch}
       accountName={accountName}
       queue={queue}
+      scopedQueue={scopedQueue}
       onQueueChange={setQueue}
       account={accountValue}
       accounts={accounts}

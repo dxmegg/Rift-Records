@@ -6,7 +6,7 @@ import { Button } from "./settings/parts";
 
 const TONE_ICON: Record<ConfirmTone, { Icon: typeof Info; className: string }> = {
   question: { Icon: CircleHelp, className: "text-lol-gold" },
-  warning: { Icon: TriangleAlert, className: "text-lol-loss" },
+  warning: { Icon: TriangleAlert, className: "text-lol-loss-text" },
   info: { Icon: Info, className: "text-lol-assist" },
 };
 

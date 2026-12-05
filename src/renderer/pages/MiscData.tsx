@@ -78,7 +78,9 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
               <span className="text-lol-text-bright [overflow-wrap:anywhere]">{r.name}</span>
             </span>
             <span className="text-right text-lol-text">{formatNumber(r.count)}</span>
-            <span className={`text-right ${rate(r) >= 0.5 ? "text-lol-win" : "text-lol-loss"}`}>
+            <span
+              className={`text-right ${rate(r) >= 0.5 ? "text-lol-win" : "text-lol-loss-text"}`}
+            >
               {(rate(r) * 100).toFixed(1)}%
             </span>
           </div>

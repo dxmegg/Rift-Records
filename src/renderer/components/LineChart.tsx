@@ -385,7 +385,7 @@ export function LineChart({
               statValues[statValues.length - 1] - statValues[0],
               statValues[statValues.length - 1] - statValues[0] >= 0
                 ? "text-lol-win"
-                : "text-lol-loss",
+                : "text-lol-loss-text",
             ],
           ].map(([label, stat, className]) => (
             <div key={label} className="min-w-0">

@@ -242,7 +242,7 @@ export function DiagnosticsSections() {
         )}
       </div>
 
-      {error && <p className="text-body text-lol-loss">{error}</p>}
+      {error && <p className="text-body text-lol-loss-text">{error}</p>}
 
       {data && (
         <>

@@ -28,6 +28,7 @@ colors:
   accent-arena-light: "#fb923c"
   victory-green: "#2f9e6a"
   defeat-red: "#cc4a55"
+  defeat-red-text: "#e05a66"
   prestige-gold: "#e6bc63"
   assist-blue: "#4db8ff"
   quality-poor: "#f05252"
@@ -189,7 +190,7 @@ Thresholds per stat and per mode live in code. The ladder is colour only, by the
 
 ### Semantic
 
-- **Victory Green** ({colors.victory-green}) and **Defeat Red** ({colors.defeat-red}): game results. Also the faint row tint and the champion icon frame by result. A remake is neither and stays in neutral ink.
+- **Victory Green** ({colors.victory-green}) and **Defeat Red** ({colors.defeat-red}): game results. Also the faint row tint and the champion icon frame by result. A remake is neither and stays in neutral ink. Small text in the loss colour uses **Defeat Red Text** ({colors.defeat-red-text}): Defeat Red is 4.2:1 on a card, below 4.5:1, so it stays for fills, bars and frames only.
 - **Assist Blue** ({colors.assist-blue}): assists and team figures.
 - Chart series colours (`--theme-violet`, `--theme-orange`, `--theme-yellow`, `--theme-sky`, `--theme-blue`, `--theme-teal`, `--theme-orange-dark`, `--theme-brown` in `global.css`) are for chart series only.
 

@@ -107,7 +107,7 @@ export default function ItemDetail() {
             <p className="mt-2 text-body text-lol-text">
               Built in {data.picks.toLocaleString()} games ·{" "}
               <span className="text-lol-win">{data.wins}W</span>{" "}
-              <span className="text-lol-loss">{data.picks - data.wins}L</span>
+              <span className="text-lol-loss-text">{data.picks - data.wins}L</span>
               {filters.length > 0 && ` · ${filters.join(" · ")} only`}
             </p>
           </div>
@@ -116,7 +116,7 @@ export default function ItemDetail() {
           <HeroTile
             label="Win rate"
             value={`${winRate.toFixed(1)}%`}
-            valueClass={winRate >= 50 ? "text-lol-win" : "text-lol-loss"}
+            valueClass={winRate >= 50 ? "text-lol-win" : "text-lol-loss-text"}
           />
           <HeroTile
             label="Build rate"

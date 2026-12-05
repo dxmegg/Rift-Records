@@ -76,7 +76,7 @@ export function LastPlayed({
               </span>
               <span className="whitespace-nowrap font-display text-body font-semibold">
                 <span className="text-lol-win">{formatNumber(row.wins)}W</span> –{" "}
-                <span className="text-lol-loss">{formatNumber(row.losses)}L</span>
+                <span className="text-lol-loss-text">{formatNumber(row.losses)}L</span>
               </span>
               <span className="whitespace-nowrap text-right text-lol-text">
                 {(row.kills / (row.wins + row.losses)).toFixed(1)} /{" "}

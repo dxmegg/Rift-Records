@@ -109,7 +109,7 @@ export function RepairPlanPanel({ checks, onClose }: { checks: string[]; onClose
         </Button>
       </div>
       {error ? (
-        <EmptyState text={`Could not plan the repair: ${error}`} className="text-lol-loss" />
+        <EmptyState text={`Could not plan the repair: ${error}`} className="text-lol-loss-text" />
       ) : !plan ? (
         <EmptyState text="Loading the plan…" />
       ) : plan.length === 0 ? (
@@ -178,7 +178,7 @@ export function RepairPlanPanel({ checks, onClose }: { checks: string[]; onClose
               {running ? "Repairing…" : "Repair"}
             </Button>
             {result && !result.ok && result.reason !== "cancelled" && (
-              <span className="text-caption text-lol-loss">
+              <span className="text-caption text-lol-loss-text">
                 {result.reason === "stopped" ? "Stopped: " : "Failed: "}
                 {result.message}
               </span>

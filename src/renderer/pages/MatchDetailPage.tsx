@@ -118,7 +118,7 @@ export default function MatchDetailPage() {
                   ? "border-lol-border/60 bg-white/[0.04] text-lol-text"
                   : win
                     ? "border-lol-win/40 bg-lol-win/25 text-lol-win"
-                    : "border-lol-loss/40 bg-lol-loss/25 text-lol-loss"
+                    : "border-lol-loss/40 bg-lol-loss/25 text-lol-loss-text"
               }`}
             >
               <span className="font-display text-headline font-bold uppercase tracking-wider">
@@ -160,7 +160,7 @@ export default function MatchDetailPage() {
               {self && (
                 <div className="text-center">
                   <div className="font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
-                    {self.kills} / <span className="text-lol-loss">{self.deaths}</span> /{" "}
+                    {self.kills} / <span className="text-lol-loss-text">{self.deaths}</span> /{" "}
                     {self.assists}
                   </div>
                   <div className="mt-1.5 text-body font-semibold text-lol-gold">
@@ -175,9 +175,11 @@ export default function MatchDetailPage() {
                     Team kills
                   </div>
                   <div className="font-display text-headline font-bold tabular-nums">
-                    <span className={win ? "text-lol-win" : "text-lol-loss"}>{teamKills.mine}</span>
+                    <span className={win ? "text-lol-win" : "text-lol-loss-text"}>
+                      {teamKills.mine}
+                    </span>
                     <span className="mx-2 text-fg-subtle">:</span>
-                    <span className={win ? "text-lol-loss" : "text-lol-win"}>
+                    <span className={win ? "text-lol-loss-text" : "text-lol-win"}>
                       {teamKills.other}
                     </span>
                   </div>

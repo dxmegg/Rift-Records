@@ -17,7 +17,7 @@ const LEVELS: Array<{ id: LogLevel | "all"; label: string }> = [
 const LEVEL_CLASS: Record<LogLevel, string> = {
   info: "text-lol-text",
   warn: "text-lol-gold",
-  error: "text-lol-loss",
+  error: "text-lol-loss-text",
 };
 
 const clock = (at: number) => new Date(at).toLocaleTimeString();

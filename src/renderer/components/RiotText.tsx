@@ -55,7 +55,7 @@ const INLINE_COLOR: Record<string, string> = {
   keyword: "text-lol-text-bright",
   keywordmajor: "text-lol-text-bright",
   prismatic: "text-[#e879f9]",
-  danger: "text-lol-loss",
+  danger: "text-lol-loss-text",
   raritylegendary: "text-[#ff9b52]",
   raritymythic: "text-[#ff6b9d]",
   raritygeneric: "text-lol-text",

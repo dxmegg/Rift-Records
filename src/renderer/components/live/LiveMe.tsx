@@ -134,7 +134,7 @@ export function LiveMe({
                 <span className="font-display text-headline font-bold leading-none">
                   <span className="text-lol-gold">{k}</span>
                   <span className="mx-1 text-fg-subtle">/</span>
-                  <span className="text-lol-loss">{d}</span>
+                  <span className="text-lol-loss-text">{d}</span>
                   <span className="mx-1 text-fg-subtle">/</span>
                   <span className="text-lol-assist">{a}</span>
                 </span>

@@ -261,7 +261,7 @@ function RecentGames({ games, noun }: { games: Games; noun: string }) {
             </div>
             <div className="w-24 text-center">
               <div className="font-display font-bold tabular-nums text-lol-text-bright">
-                {g.kills} / <span className="text-lol-loss">{g.deaths}</span> / {g.assists}
+                {g.kills} / <span className="text-lol-loss-text">{g.deaths}</span> / {g.assists}
               </div>
               <div className="text-caption text-lol-text">
                 {kdaRatio(g.kills, g.deaths, g.assists)} KDA
@@ -312,7 +312,7 @@ export function ItemInsights({ data, noun = "item" }: { data: Insights; noun?: s
       id: row.champion_id,
       detail: `${row.games} games with it · ${row.championGames - row.games} without`,
       value: (
-        <span className={boost >= 0 ? "text-lol-win" : "text-lol-loss"}>
+        <span className={boost >= 0 ? "text-lol-win" : "text-lol-loss-text"}>
           {boost >= 0 ? "+" : ""}
           {boost.toFixed(0)} pts
         </span>
@@ -367,7 +367,7 @@ export function ItemInsights({ data, noun = "item" }: { data: Insights; noun?: s
             id: row.champion_id,
             detail: `${row.games} games`,
             value: (
-              <span className={row.wins * 2 >= row.games ? "text-lol-win" : "text-lol-loss"}>
+              <span className={row.wins * 2 >= row.games ? "text-lol-win" : "text-lol-loss-text"}>
                 {((row.wins / row.games) * 100).toFixed(0)}%
               </span>
             ),

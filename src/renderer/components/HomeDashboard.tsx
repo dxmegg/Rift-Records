@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { ReactNode, SVGProps } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useDevMode } from "../hooks/useDevMode";
@@ -47,19 +47,7 @@ import { parseAugmentIds } from "./AugmentGrid";
 import ChampionIcon from "./ChampionIcon";
 import ItemIcon from "./ItemIcon";
 import SummonerIcon from "./SummonerIcon";
-import {
-  ChevronRightIcon,
-  CoinsIcon,
-  MedalIcon,
-  SwordsIcon,
-  TrendingUpIcon,
-  TrophyIcon,
-  UsersIcon,
-  ZapIcon,
-} from "./icons";
 import { mergeItemsByName } from "../../shared/item-merge";
-
-type IconComponent = (props: SVGProps<SVGSVGElement>) => ReactNode;
 
 const TIME_PERIODS: HomeTimePeriod[] = ["24h", "7d", "30d", "full"];
 
@@ -73,14 +61,6 @@ const MODES: Array<{ label: string; queue: number | undefined }> = [
 ];
 
 const MILESTONES = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
-
-const HUB: Array<{ to: string; title: string; text: string; Icon: IconComponent }> = [
-  { to: "/records", title: "Records", text: "Your personal peaks", Icon: TrophyIcon },
-  { to: "/match-history", title: "Match History", text: "Revisit every game", Icon: SwordsIcon },
-  { to: "/champions", title: "Champions", text: "Per-champion results", Icon: MedalIcon },
-  { to: "/trends", title: "Trends", text: "How your play shifts", Icon: TrendingUpIcon },
-  { to: "/friends", title: "Friends", text: "Who you play with", Icon: UsersIcon },
-];
 
 const LIVE_MODE_LABEL: Record<string, string> = {
   KIWI: "ARAM Mayhem",
@@ -273,10 +253,14 @@ function HeroStat({
   tone?: "win" | "loss";
   note?: string;
 }) {
-  const color =
-    tone === "win" ? "text-lol-win" : tone === "loss" ? "text-lol-loss" : "text-lol-crimson";
+  // Lines and bars are neutral; only the results chart and the W/L split carry colour
+  const color = "text-fg-subtle";
   const valueColor =
-    tone === "win" ? "text-lol-win" : tone === "loss" ? "text-lol-loss" : "text-lol-text-bright";
+    tone === "win"
+      ? "text-lol-win"
+      : tone === "loss"
+        ? "text-lol-loss-text"
+        : "text-lol-text-bright";
   return (
     <Card className="glass-card relative overflow-hidden rounded-card px-4 pb-3 pt-3.5">
       <CardTitle className="font-display text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
@@ -331,7 +315,7 @@ function winRateOf(row: { wins: number; picks: number }): number {
 }
 
 function winRateColor(rate: number): string {
-  return rate >= 50 ? "text-lol-win" : "text-lol-loss";
+  return rate >= 50 ? "text-lol-win" : "text-lol-loss-text";
 }
 
 // One row per rarity: the five most picked augments, plus the best win rate among those with enough picks.
@@ -777,7 +761,7 @@ export function HomeDashboard({
     aBar: "bg-lol-win",
     aText: "text-lol-win",
     bBar: "bg-lol-loss",
-    bText: "text-lol-loss",
+    bText: "text-lol-loss-text",
   };
   const heroStats: Array<{
     label: string;
@@ -843,10 +827,10 @@ export function HomeDashboard({
         b: summary?.avgDamageTaken ?? 0,
         aLabel: `${compact(summary?.avgDamageDealt ?? 0)} dealt`,
         bLabel: `${compact(summary?.avgDamageTaken ?? 0)} taken`,
-        aBar: "bg-lol-crimson",
-        aText: "text-lol-crimson",
-        bBar: "bg-sky-400",
-        bText: "text-sky-400",
+        aBar: "bg-lol-text-bright",
+        aText: "text-lol-text-bright",
+        bBar: "bg-fg-subtle",
+        bText: "text-fg-subtle",
         caption: "Average per game · dealt vs taken",
       },
     },
@@ -867,15 +851,6 @@ export function HomeDashboard({
   ];
   const nextMilestone = MILESTONES.find((m) => m > allTimeGames) ?? null;
   const milestonePct = nextMilestone ? Math.min(100, (allTimeGames / nextMilestone) * 100) : 100;
-
-  const quickLaunch: Array<{ to: string; label: string; Icon: IconComponent }> = [
-    { to: lastMatchLink, label: "Last Match", Icon: SwordsIcon },
-    { to: "/champions", label: "Champions", Icon: MedalIcon },
-    { to: "/items", label: "Items", Icon: CoinsIcon },
-    { to: "/runes", label: "Runes", Icon: ZapIcon },
-    { to: "/records", label: "Records", Icon: TrophyIcon },
-    { to: "/trends", label: "Trends", Icon: TrendingUpIcon },
-  ].filter((tile) => showRunes || tile.to !== "/runes");
 
   return (
     <div
@@ -952,22 +927,6 @@ export function HomeDashboard({
                   </Badge>
                 </div>
               </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {quickLaunch.map(({ to, label, Icon }) => (
-                <Button
-                  key={label}
-                  asChild
-                  variant="outline"
-                  className="h-auto rounded-card border-lol-border/70 bg-black/35 px-3.5 py-2 font-display text-caption font-semibold text-lol-text-bright transition-colors hover:border-lol-crimson/60 hover:bg-lol-crimson/15"
-                >
-                  <Link to={to}>
-                    <Icon className="h-4 w-4 text-lol-crimson" />
-                    {label}
-                  </Link>
-                </Button>
-              ))}
             </div>
           </div>
 
@@ -1052,7 +1011,7 @@ export function HomeDashboard({
                     {getChampionName(champData, lastMatch.champion_id)}
                   </div>
                   <div
-                    className={`font-display text-caption font-bold uppercase tracking-wider ${lastMatch.is_remake ? "text-lol-text" : lastMatch.win ? "text-lol-win" : "text-lol-loss"}`}
+                    className={`font-display text-caption font-bold uppercase tracking-wider ${lastMatch.is_remake ? "text-lol-text" : lastMatch.win ? "text-lol-win" : "text-lol-loss-text"}`}
                   >
                     {lastMatch.is_remake ? "Remake" : lastMatch.win ? "Victory" : "Defeat"}
                   </div>
@@ -1068,7 +1027,7 @@ export function HomeDashboard({
                   <div className="whitespace-nowrap font-display text-section font-bold leading-none text-lol-text-bright">
                     {lastMatch.kills}
                     <span className="text-fg-subtle"> / </span>
-                    <span className="text-lol-loss">{lastMatch.deaths}</span>
+                    <span className="text-lol-loss-text">{lastMatch.deaths}</span>
                     <span className="text-fg-subtle"> / </span>
                     {lastMatch.assists}
                   </div>
@@ -1204,7 +1163,7 @@ export function HomeDashboard({
                 className={`rounded-full px-2.5 py-0.5 font-display text-caption font-bold ${
                   summary.recentStreak > 0
                     ? "border-lol-win/50 bg-lol-win/15 text-lol-win"
-                    : "border-lol-loss/50 bg-lol-loss/15 text-lol-loss"
+                    : "border-lol-loss/50 bg-lol-loss/15 text-lol-loss-text"
                 }`}
               >
                 {summary.recentStreak > 0 ? "W" : "L"}
@@ -1243,7 +1202,7 @@ export function HomeDashboard({
                       {getChampionName(champData, game.champion_id)}
                     </span>
                     <span className="font-display text-body text-lol-text-bright">
-                      {game.kills}/<span className="text-lol-loss">{game.deaths}</span>/
+                      {game.kills}/<span className="text-lol-loss-text">{game.deaths}</span>/
                       {game.assists}
                     </span>
                     <b
@@ -1321,34 +1280,6 @@ export function HomeDashboard({
         <AugmentRarityRows stats={augmentStats} />
       </HubCard>
 
-      {!isMayhem && (
-        <section>
-          <div className="font-display text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
-            Keep exploring
-          </div>
-          <h2 className="mb-3 mt-1 font-display text-section font-bold text-lol-text-bright">
-            Navigation & Insights Hub
-          </h2>
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-5">
-            {HUB.map(({ to, title, text, Icon }) => (
-              <Link
-                key={to}
-                to={to}
-                className="group relative rounded-card glass-card p-4 transition-colors hover:border-lol-crimson/50"
-              >
-                <ChevronRightIcon className="absolute right-3 top-3 h-4 w-4 -rotate-45 text-lol-text group-hover:text-lol-text-bright" />
-                <span className="flex h-9 w-9 items-center justify-center rounded-tile bg-lol-crimson/15 text-lol-crimson">
-                  <Icon className="h-5 w-5" />
-                </span>
-                <div className="mt-3 font-display text-title font-semibold text-lol-text-bright">
-                  {title}
-                </div>
-                <div className="text-body text-lol-text">{text}</div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
       {/* 6. Bottom row: friends and live data */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <HubCard title="Friends & foes" to="/friends" linkLabel="Open friends">
@@ -1470,7 +1401,11 @@ function BigStatMini({
   tone?: "win" | "loss";
 }) {
   const color =
-    tone === "win" ? "text-lol-win" : tone === "loss" ? "text-lol-loss" : "text-lol-text-bright";
+    tone === "win"
+      ? "text-lol-win"
+      : tone === "loss"
+        ? "text-lol-loss-text"
+        : "text-lol-text-bright";
   return (
     <div>
       <div className={LABEL}>{label}</div>

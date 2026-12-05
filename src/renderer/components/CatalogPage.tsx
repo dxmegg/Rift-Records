@@ -37,7 +37,7 @@ export function patchTrend(
 
 const winRate = (row: CatalogRow) => (row.games > 0 ? (row.wins / row.games) * 100 : 0);
 const signed = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(1)}`;
-const tone = (value: number) => (value >= 0 ? "text-lol-win" : "text-lol-loss");
+const tone = (value: number) => (value >= 0 ? "text-lol-win" : "text-lol-loss-text");
 
 const COLUMNS =
   "grid grid-cols-[2.5rem_minmax(11rem,2fr)_minmax(7rem,1fr)_minmax(9rem,1.3fr)_4.5rem_4.5rem_minmax(9rem,1.1fr)] items-center gap-3 px-3";

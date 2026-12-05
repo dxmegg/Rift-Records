@@ -107,7 +107,7 @@ const STYLE = `
 .match-row .pill.d { color: var(--theme-assist); border-color: color-mix(in srgb, var(--theme-assist) 50%, transparent); background: color-mix(in srgb, var(--theme-assist) 10%, transparent); }
 .match-row .pill.t { color: var(--theme-gold); border-color: color-mix(in srgb, var(--theme-gold) 50%, transparent); background: color-mix(in srgb, var(--theme-gold) 10%, transparent); }
 .match-row .pill.q { color: var(--theme-violet); border-color: color-mix(in srgb, var(--theme-violet) 50%, transparent); background: color-mix(in srgb, var(--theme-violet) 10%, transparent); }
-.match-row .pill.p { color: var(--theme-loss); border-color: color-mix(in srgb, var(--theme-loss) 50%, transparent); background: color-mix(in srgb, var(--theme-loss) 10%, transparent); }
+.match-row .pill.p { color: var(--theme-loss-text); border-color: color-mix(in srgb, var(--theme-loss) 50%, transparent); background: color-mix(in srgb, var(--theme-loss) 10%, transparent); }
 .match-row .m-time { grid-area: time; text-align: right; }
 .match-row .m-time b { display: block; font-family: var(--theme-font-display); font-size: 15px; font-weight: 600; }
 .match-row .m-time span { color: var(--theme-foreground-muted); font-size: 13px; }
@@ -190,7 +190,7 @@ export function MatchRow({
         {...(onToggle ? { onClick: onToggle } : {})}
       >
         <div className="m-res">
-          <b className={isRemake ? "text-lol-text" : isWin ? "text-lol-win" : "text-lol-loss"}>
+          <b className={isRemake ? "text-lol-text" : isWin ? "text-lol-win" : "text-lol-loss-text"}>
             {isRemake ? "Remake" : isWin ? "Win" : "Loss"}
           </b>
           <span>{queueLabel(match.queue_id)}</span>
@@ -265,7 +265,7 @@ export function MatchRow({
                       ? "rounded-tile bg-lol-gold/15 px-1.5 py-0.5 text-lol-gold"
                       : match.score >= 5
                         ? "rounded-tile bg-white/[0.06] px-1.5 py-0.5 text-lol-text-bright"
-                        : "rounded-tile bg-lol-loss/15 px-1.5 py-0.5 text-lol-loss"
+                        : "rounded-tile bg-lol-loss/15 px-1.5 py-0.5 text-lol-loss-text"
                 }
               >
                 {match.score.toFixed(1)}

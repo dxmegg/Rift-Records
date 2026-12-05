@@ -51,7 +51,7 @@ function Change({ now, before }: { now: number; before: number | null }) {
   const quiet = Math.abs(change) < NEUTRAL_PP;
   return (
     <div className="whitespace-nowrap text-body text-lol-text">
-      <b className={quiet ? "font-normal" : change > 0 ? "text-lol-win" : "text-lol-loss"}>
+      <b className={quiet ? "font-normal" : change > 0 ? "text-lol-win" : "text-lol-loss-text"}>
         {quiet ? "≈" : change > 0 ? "▲" : "▼"} {Math.abs(change).toFixed(1)} pp
       </b>{" "}
       · was {pct(before)}

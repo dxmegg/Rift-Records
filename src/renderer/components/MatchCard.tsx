@@ -44,21 +44,17 @@ const HEADERS = [
 ];
 
 const MULTIKILLS = [
-  { key: "double_kills", label: "Double", cls: "border-sky-400 bg-sky-500/25 text-sky-200" },
-  { key: "triple_kills", label: "Triple", cls: "border-amber-400 bg-amber-500/25 text-amber-200" },
-  {
-    key: "quadra_kills",
-    label: "Quadra",
-    cls: "border-violet-400 bg-violet-500/30 text-violet-200",
-  },
-  { key: "penta_kills", label: "Penta", cls: "border-red-400 bg-red-500/30 text-red-200" },
+  { key: "double_kills", label: "Double" },
+  { key: "triple_kills", label: "Triple" },
+  { key: "quadra_kills", label: "Quadra" },
+  { key: "penta_kills", label: "Penta" },
 ] as const;
 
 function scoreClass(score: number) {
   if (score >= 8) return "bg-lol-win/15 text-lol-win";
   if (score >= 7) return "bg-lol-gold/15 text-lol-gold";
   if (score >= 5) return "bg-white/[0.06] text-lol-text-bright";
-  return "bg-lol-loss/15 text-lol-loss";
+  return "bg-lol-loss/15 text-lol-loss-text";
 }
 
 export function MatchCardHeader() {
@@ -216,15 +212,11 @@ export function MatchCard({
     }
   };
 
-  const box = {
-    win: "hover:border-lol-win/60",
-    loss: "hover:border-lol-loss/60",
-    remake: "hover:border-lol-border-hover",
-  }[tone];
+  // The result word is the card's one colour; the band itself stays neutral
   const band = {
-    win: "bg-lol-win/15 text-lol-win border-lol-win/40",
-    loss: "bg-lol-loss/15 text-lol-loss border-lol-loss/40",
-    remake: "bg-white/[0.04] text-lol-text border-lol-border",
+    win: "text-lol-win",
+    loss: "text-lol-loss-text",
+    remake: "text-lol-text",
   }[tone];
 
   return (
@@ -234,11 +226,11 @@ export function MatchCard({
       onClick={open}
       onKeyDown={onKeyDown}
       onContextMenu={onContextMenu}
-      className={`grid cursor-pointer items-center gap-x-3 gap-y-3 overflow-hidden rounded-card py-3 @min-[1520px]:min-h-[116px] @min-[1520px]:gap-y-0 @min-[1520px]:py-0 border border-lol-border bg-lol-card pr-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID} ${box}`}
+      className={`grid cursor-pointer items-center gap-x-3 gap-y-3 overflow-hidden rounded-card py-3 @min-[1520px]:min-h-[116px] @min-[1520px]:gap-y-0 @min-[1520px]:py-0 border border-lol-border bg-lol-card pr-4 transition-colors hover:border-line-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
     >
       {/* Result band: the one strong colour block, full card height */}
       <div
-        className={`-my-3 row-span-2 flex flex-col items-center justify-center gap-0.5 self-stretch border-r px-2 text-center @min-[1520px]:m-0 @min-[1520px]:row-span-1 ${band}`}
+        className={`-my-3 row-span-2 flex flex-col items-center justify-center gap-0.5 self-stretch border-r border-lol-border px-2 text-center @min-[1520px]:m-0 @min-[1520px]:row-span-1 ${band}`}
       >
         <span className="font-display text-section font-bold uppercase tracking-wider">
           {isRemake ? "Remake" : isWin ? "Win" : "Loss"}
@@ -272,15 +264,10 @@ export function MatchCard({
 
       <div>
         <div className="whitespace-nowrap font-display text-title font-bold tabular-nums text-lol-text-bright">
-          {match.kills} / <span className="text-lol-loss">{match.deaths}</span> / {match.assists}
+          {match.kills} / <span className="text-lol-loss-text">{match.deaths}</span> /{" "}
+          {match.assists}
         </div>
-        <div
-          className={`text-body font-semibold ${
-            ratio === "Perfect" || parseFloat(ratio) >= 4 ? "text-lol-gold" : "text-lol-text"
-          }`}
-        >
-          {ratio} KDA
-        </div>
+        <div className="text-body font-semibold text-lol-text">{ratio} KDA</div>
       </div>
 
       <BarStat
@@ -389,11 +376,11 @@ export function MatchCard({
       </div>
 
       <div className="col-span-3 flex flex-wrap content-center gap-1 @min-[1520px]:col-span-1 @min-[1520px]:grid @min-[1520px]:grid-cols-2 @min-[1520px]:py-2">
-        {MULTIKILLS.map(({ key, label, cls }) =>
+        {MULTIKILLS.map(({ key, label }) =>
           match[key] > 0 ? (
             <span
               key={key}
-              className={`w-[78px] rounded-full border py-0.5 text-center font-display text-caption font-bold ${cls}`}
+              className="w-[78px] rounded-item border border-lol-border py-0.5 text-center font-display text-caption font-bold text-lol-text-bright"
             >
               {label} ×{match[key]}
             </span>

@@ -24,7 +24,7 @@ const STATE: Record<
   { label: string; className: string }
 > = {
   ok: { label: "OK", className: "text-lol-win" },
-  missing: { label: "Found", className: "text-lol-loss" },
+  missing: { label: "Found", className: "text-lol-loss-text" },
   "n/a": { label: "Not expected", className: "text-fg-subtle" },
 };
 
@@ -79,7 +79,10 @@ function StoredData({ gameId }: { gameId: number }) {
       </button>
       {open &&
         (error ? (
-          <EmptyState text={`Could not read the stored data: ${error}`} className="text-lol-loss" />
+          <EmptyState
+            text={`Could not read the stored data: ${error}`}
+            className="text-lol-loss-text"
+          />
         ) : raw === undefined ? (
           <EmptyState text="Reading the stored game…" />
         ) : raw === null ? (
@@ -212,7 +215,7 @@ export default function GameInspector() {
       </Panel>
 
       {repairJob && isActive(repairJob) && <JobPanel job={repairJob} now={now} />}
-      {actionError && <EmptyState text={actionError} className="text-lol-loss" />}
+      {actionError && <EmptyState text={actionError} className="text-lol-loss-text" />}
 
       {gameId === null ? (
         <EmptyState variant="roomy" text="Enter a game ID, or open one from the scanner." />
@@ -220,7 +223,7 @@ export default function GameInspector() {
         <EmptyState
           variant="roomy"
           text={`Could not read the game: ${error}`}
-          className="text-lol-loss"
+          className="text-lol-loss-text"
         />
       ) : deleted ? (
         <EmptyState

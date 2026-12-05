@@ -63,7 +63,7 @@ function Summary({ data }: { data: TrendsData }) {
             streak.type === "W"
               ? "text-lol-win"
               : streak.type === "L"
-                ? "text-lol-loss"
+                ? "text-lol-loss-text"
                 : "text-lol-text-bright"
           }
           note={`best ${data.streaks.maxWinStreak}W · worst ${data.streaks.maxLossStreak}L`}

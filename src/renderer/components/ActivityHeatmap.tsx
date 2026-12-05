@@ -9,7 +9,8 @@ interface ActivityHeatmapProps {
 }
 
 const mix = (pct: number) => `color-mix(in srgb, var(--theme-crimson) ${pct}%, transparent)`;
-const CELL_COLORS = ["rgba(255,255,255,0.04)", mix(22), mix(45), mix(70), mix(95)];
+// Steps picked with a contrast check: each next step is about 1.4-2x brighter, in both modes
+const CELL_COLORS = ["rgba(255,255,255,0.05)", mix(35), mix(55), mix(76), mix(100)];
 
 function formatDate(day: string): string {
   return new Date(`${day}T00:00:00`).toLocaleDateString(undefined, {
@@ -217,7 +218,7 @@ function buildTiles(days: ActivityHeatmapProps["days"], unit: Exclude<HeatmapUni
 function HistoryActivityHeatmap({
   days,
   colorPrimary = "var(--theme-crimson)",
-  colorMuted = "rgba(255,255,255,0.04)",
+  colorMuted = "rgba(255,255,255,0.05)",
   fluid = false,
   unit = "day",
 }: ActivityHeatmapProps) {

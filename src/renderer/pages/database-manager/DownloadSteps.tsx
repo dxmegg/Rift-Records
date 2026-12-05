@@ -48,7 +48,7 @@ export function DownloadSteps({
                   <button
                     type="button"
                     disabled={disabled}
-                    className="shrink-0 text-caption text-lol-text hover:text-lol-loss disabled:opacity-40"
+                    className="shrink-0 text-caption text-lol-text hover:text-lol-loss-text disabled:opacity-40"
                     onClick={() => onChange(steps.filter((_, i) => i !== index))}
                   >
                     Remove

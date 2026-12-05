@@ -114,7 +114,7 @@ export function UpdatePanel() {
       </div>
 
       {status === "updating" && <ProgressBar progress={progress} />}
-      {error && <p className="mt-3 text-caption text-lol-loss">{error}</p>}
+      {error && <p className="mt-3 text-caption text-lol-loss-text">{error}</p>}
       {info?.hasUpdate && !info.canInstall && (
         <p className="mt-3 text-caption text-lol-text">
           In-app updating works only in the installed program. Download the new version from the

@@ -21,7 +21,7 @@ export const SIDE = {
     var: "var(--color-lol-assist)",
   },
   enemy: {
-    text: "text-lol-loss",
+    text: "text-lol-loss-text",
     bg: "bg-lol-loss",
     ring: "ring-lol-loss/60",
     var: "var(--color-lol-loss)",

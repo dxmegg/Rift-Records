@@ -119,7 +119,7 @@ const RESULT_LABELS: Record<RowResult, string> = {
 const RESULT_CLASS: Record<RowResult, string> = {
   saved: "text-lol-win",
   skipped: "text-lol-text",
-  failed: "text-lol-loss",
+  failed: "text-lol-loss-text",
 };
 
 const clock = (at: number) => new Date(at).toLocaleTimeString();
@@ -631,7 +631,7 @@ export default function Downloader() {
               Runs the {runSteps.length === 1 ? "step" : `${runSteps.length} steps`} listed above
             </span>
           )}
-          {message && <span className="text-body text-lol-loss">{message}</span>}
+          {message && <span className="text-body text-lol-loss-text">{message}</span>}
         </div>
       </Panel>
 

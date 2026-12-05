@@ -298,7 +298,7 @@ export default function MatchHistoryTab() {
           <p className="py-8 text-center text-body text-lol-text">Loading matches...</p>
         )}
         {!loading && error && matches.length === 0 && (
-          <p className="py-8 text-center text-body text-lol-loss">
+          <p className="py-8 text-center text-body text-lol-loss-text">
             Unable to load matches: {error.message}
           </p>
         )}

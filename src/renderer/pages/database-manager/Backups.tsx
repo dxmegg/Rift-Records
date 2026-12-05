@@ -103,7 +103,7 @@ function ComparePanel({ compare, created }: { compare: BackupCompare; created: n
                   {row.current === null ? "–" : formatNumber(row.current)}
                 </td>
                 <td
-                  className={`px-2 py-1 text-right ${row.diff === null ? "text-lol-gold" : row.diff < 0 ? "text-lol-loss" : row.diff > 0 ? "text-lol-win" : "text-lol-text"}`}
+                  className={`px-2 py-1 text-right ${row.diff === null ? "text-lol-gold" : row.diff < 0 ? "text-lol-loss-text" : row.diff > 0 ? "text-lol-win" : "text-lol-text"}`}
                 >
                   {row.diff === null
                     ? row.backup === null
@@ -223,7 +223,9 @@ export default function Backups() {
           removed after. Restore asks first, as in Settings.
         </span>
         {note && (
-          <span className={`text-caption ${note.bad ? "text-lol-loss" : "text-lol-text-bright"}`}>
+          <span
+            className={`text-caption ${note.bad ? "text-lol-loss-text" : "text-lol-text-bright"}`}
+          >
             {note.text}
           </span>
         )}
@@ -235,7 +237,7 @@ export default function Backups() {
         <EmptyState
           variant="roomy"
           text={`Could not list the backups: ${error}`}
-          className="text-lol-loss"
+          className="text-lol-loss-text"
         />
       ) : backups === null ? (
         <TransferProgress label="Reading the backups" percent={null} />
@@ -299,7 +301,7 @@ export default function Backups() {
                       <tr>
                         <td
                           colSpan={5}
-                          className={`px-2 pb-2 text-caption ${check.ok && check.result.problems.length === 0 ? "text-lol-win" : "text-lol-loss"}`}
+                          className={`px-2 pb-2 text-caption ${check.ok && check.result.problems.length === 0 ? "text-lol-win" : "text-lol-loss-text"}`}
                         >
                           {check.ok
                             ? check.result.problems.length === 0
@@ -323,7 +325,7 @@ export default function Backups() {
         ) : (
           <EmptyState
             text={`The comparison failed: ${failure(compare)}`}
-            className="text-lol-loss"
+            className="text-lol-loss-text"
           />
         ))}
     </div>

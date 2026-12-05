@@ -30,7 +30,7 @@ export default function WinRateBar({
                 ? "text-lol-win"
                 : rate >= 50
                   ? "text-sky-400"
-                  : "text-lol-loss"
+                  : "text-lol-loss-text"
           }`}
         >
           {rate.toFixed(1)}%

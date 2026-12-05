@@ -365,7 +365,7 @@ function Takeaways({ items, average }: { items: Takeaway[]; average: number }) {
                     {item.value.toFixed(0)}%
                   </b>
                   <b
-                    className={`text-title font-mono tabular-nums ${good ? "text-lol-win" : "text-lol-loss"}`}
+                    className={`text-title font-mono tabular-nums ${good ? "text-lol-win" : "text-lol-loss-text"}`}
                   >
                     {item.delta > 0 ? "+" : ""}
                     {item.delta.toFixed(0)}
@@ -424,30 +424,26 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
     <Tile
       title="Recent form"
       note={`last ${games.length} games`}
-      info="Newest first; the gold frame is the latest game. Win rate is compared with the whole selected range. Best and worst champion need at least 2 games in this stretch."
+      info="Newest first; the framed tile is the latest game. Win rate is compared with the whole selected range. Best and worst champion need at least 2 games in this stretch."
       className="xl:col-span-12"
     >
       <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
         <b className="font-display text-headline">
           <span className="text-lol-win">{wins}W</span>{" "}
-          <span className="text-lol-loss">{games.length - wins}L</span>
+          <span className="text-lol-loss-text">{games.length - wins}L</span>
         </b>
-        {figure("win rate", `${winRate.toFixed(0)}%`, graded(winRateGrade(winRate)))}
+        {figure("win rate", `${winRate.toFixed(0)}%`)}
         {figure(
           "avg score",
           avgScore == null ? "—" : avgScore.toFixed(1),
-          avgScore == null ? undefined : graded(scoreGrade(avgScore)),
+          undefined,
           avgScore == null ? undefined : scoreGrade(avgScore).label,
         )}
-        {figure(
-          `KDA · ${kdaGrade(streaks.recentAvgKda).label}`,
-          streaks.recentAvgKda.toFixed(2),
-          graded(kdaGrade(streaks.recentAvgKda)),
-        )}
+        {figure(`KDA · ${kdaGrade(streaks.recentAvgKda).label}`, streaks.recentAvgKda.toFixed(2))}
         {figure(
           "current streak",
           current.type ? `${current.count}${current.type}` : "—",
-          { color: current.type === "L" ? "var(--theme-loss)" : "var(--theme-win)" },
+          { color: current.type === "L" ? "var(--theme-loss-text)" : "var(--theme-win)" },
           `Longest: ${streaks.maxWinStreak} wins, ${streaks.maxLossStreak} losses`,
         )}
         {favourite &&
@@ -458,7 +454,7 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-8 gap-y-2 text-title text-lol-text">
         <span>
-          <b className={vsPeriod >= 0 ? "text-lol-win" : "text-lol-loss"}>
+          <b className={vsPeriod >= 0 ? "text-lol-win" : "text-lol-loss-text"}>
             {vsPeriod >= 0 ? "▲" : "▼"} {Math.abs(vsPeriod).toFixed(1)} pp
           </b>{" "}
           vs the range ({average.toFixed(0)}%)
@@ -470,7 +466,7 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
         )}
         {worst && (
           <span>
-            worst: <b className="text-lol-loss">{worst.label}</b> {worst.wins}/{worst.games}
+            worst: <b className="text-lol-loss-text">{worst.label}</b> {worst.wins}/{worst.games}
           </span>
         )}
         {running.length > 1 && (
@@ -484,7 +480,7 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
             >
               <polyline
                 fill="none"
-                stroke="var(--theme-accent)"
+                stroke="var(--theme-foreground-subtle)"
                 strokeWidth="2"
                 vectorEffect="non-scaling-stroke"
                 points={running
@@ -529,42 +525,31 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
                 type="button"
                 aria-label={`${name}, ${result}, ${line}, ${date}`}
                 onClick={() => navigate(`/match/${game.gameId}`)}
-                className={`flex min-w-0 flex-col items-center overflow-hidden rounded-card border-2 pb-2.5 transition-[filter] hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
-                  game.win ? "bg-lol-win/10" : "bg-lol-loss/10"
-                } ${index === 0 ? "border-[var(--theme-gold)]" : "border-transparent"}`}
+                className={`flex min-w-0 flex-col items-center overflow-hidden rounded-card border bg-lol-card pb-2.5 pt-1.5 transition-colors hover:border-line-hover hover:bg-card-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+                  // The latest game, where the row starts
+                  index === 0 ? "border-lol-crimson" : "border-lol-border"
+                }`}
               >
                 <span
-                  className={`w-full py-0.5 text-center font-display text-caption font-bold tracking-[0.2em] text-white ${
-                    game.win ? "bg-lol-win" : "bg-lol-loss"
+                  className={`font-display text-caption font-bold tracking-[0.2em] ${
+                    game.win ? "text-lol-win" : "text-lol-loss-text"
                   }`}
                 >
                   {game.win ? "WIN" : "LOSS"}
                 </span>
-                <span className="mt-2.5">
+                <span className="mt-2">
                   <ChampionIcon championId={game.championId} size={44} />
                 </span>
                 <span className="mt-1.5 w-full truncate px-1 text-center text-caption text-lol-text-bright">
                   {name}
                 </span>
                 <b className="mt-1 text-body font-mono tabular-nums text-lol-text-bright">{line}</b>
-                <b className="text-caption font-mono tabular-nums" style={graded(kdaGrade(kda))}>
+                <span className="text-caption font-mono tabular-nums text-lol-text">
                   {kda.toFixed(2)} KDA
-                </b>
-                <b
-                  className="mt-1 text-title font-mono tabular-nums"
-                  style={game.score == null ? undefined : graded(scoreGrade(game.score))}
-                >
+                </span>
+                <b className="mt-1 text-title font-mono tabular-nums text-lol-text-bright">
                   {game.score == null ? "—" : `★ ${game.score.toFixed(1)}`}
                 </b>
-                <span className="mt-1 h-1.5 w-4/5 overflow-hidden rounded-full bg-white/[0.08]">
-                  <span
-                    className="block h-full rounded-full"
-                    style={{
-                      width: `${(game.score ?? 0) * 10}%`,
-                      backgroundColor: scoreGrade(game.score ?? 0).color,
-                    }}
-                  />
-                </span>
               </button>
             </Hover>
           );

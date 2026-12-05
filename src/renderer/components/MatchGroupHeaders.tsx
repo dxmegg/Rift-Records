@@ -18,7 +18,7 @@ function StatPills({ s }: { s: GroupStats }) {
   return (
     <>
       <Pill className="text-lol-win">{formatNumber(s.wins)}W</Pill>
-      <Pill className="text-lol-loss">{formatNumber(s.losses)}L</Pill>
+      <Pill className="text-lol-loss-text">{formatNumber(s.losses)}L</Pill>
       {decided > 0 && (
         <Pill className="text-lol-text-bright">{Math.round((s.wins / decided) * 100)}% WR</Pill>
       )}

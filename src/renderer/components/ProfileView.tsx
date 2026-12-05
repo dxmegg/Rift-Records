@@ -178,7 +178,7 @@ export function ProfileHeader({
                 className={`rounded-full px-2 py-px font-display text-caption font-bold ${
                   streak > 0
                     ? "border-lol-win/50 bg-lol-win/10 text-lol-win"
-                    : "border-lol-loss/50 bg-lol-loss/10 text-lol-loss"
+                    : "border-lol-loss/50 bg-lol-loss/10 text-lol-loss-text"
                 }`}
               >
                 {streak > 0 ? "W" : "L"}
@@ -338,12 +338,12 @@ export function ProfileView({
                               </div>
                               <div className="whitespace-nowrap font-display text-caption tabular-nums">
                                 <span className="text-lol-win">{saved.wins}W</span>{" "}
-                                <span className="text-lol-loss">{losses}L</span>
+                                <span className="text-lol-loss-text">{losses}L</span>
                                 <span className="ml-2 text-lol-text">{saved.gameCount}g</span>
                               </div>
                             </div>
                             <b
-                              className={`font-display text-section tabular-nums ${wr >= 50 ? "text-lol-win" : "text-lol-loss"}`}
+                              className={`font-display text-section tabular-nums ${wr >= 50 ? "text-lol-win" : "text-lol-loss-text"}`}
                             >
                               {wr.toFixed(0)}%
                             </b>

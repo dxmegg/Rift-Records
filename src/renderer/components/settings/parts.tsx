@@ -25,7 +25,7 @@ export function Button({ variant = "primary", children, className = "", ...props
       "border-lol-border/50 bg-lol-card/40 text-lol-text hover:border-lol-crimson/50 hover:text-lol-text-bright",
     neutral:
       "border-lol-border/50 bg-lol-card/40 text-lol-text hover:border-lol-crimson/50 hover:text-lol-text-bright",
-    destructive: "border-lol-loss/50 bg-lol-loss/10 text-lol-loss hover:bg-lol-loss/20",
+    destructive: "border-lol-loss/50 bg-lol-loss/10 text-lol-loss-text hover:bg-lol-loss/20",
   };
 
   return (
@@ -88,7 +88,7 @@ export function RemoveButton({ label, onClick }: { label: string; onClick: () =>
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-tile text-fg-subtle transition-colors hover:bg-lol-loss/15 hover:text-lol-loss focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-loss"
+      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-tile text-fg-subtle transition-colors hover:bg-lol-loss/15 hover:text-lol-loss-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-loss"
     >
       <XIcon className="h-3.5 w-3.5" />
     </button>

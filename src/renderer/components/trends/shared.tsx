@@ -113,7 +113,7 @@ export function WinLoss({ games, wins }: { games: number; wins: number }) {
   return (
     <>
       {formatNumber(games)} games · <b className="text-lol-win">{wins}W</b>–
-      <b className="text-lol-loss">{games - wins}L</b>
+      <b className="text-lol-loss-text">{games - wins}L</b>
     </>
   );
 }
@@ -301,7 +301,7 @@ export function Versus({
       <div className="flex items-baseline justify-between gap-2 text-body">
         <b className="font-mono tabular-nums text-lol-win">{format(win)}</b>
         <span className="text-lol-text">{label}</span>
-        <b className="font-mono tabular-nums text-lol-loss">{format(loss)}</b>
+        <b className="font-mono tabular-nums text-lol-loss-text">{format(loss)}</b>
       </div>
       <div className="mt-1 flex gap-1">
         <div className="flex h-2 flex-1 justify-end overflow-hidden rounded-full bg-white/[0.08]">

@@ -57,7 +57,7 @@ const GROUPS: { id: ScanGroup; title: string; hint: string }[] = [
 ];
 
 const SEVERITY: Record<ScanSeverity, { label: string; className: string; rank: number }> = {
-  high: { label: "High", className: "text-lol-loss", rank: 0 },
+  high: { label: "High", className: "text-lol-loss-text", rank: 0 },
   medium: { label: "Medium", className: "text-lol-gold", rank: 1 },
   low: { label: "Low", className: "text-lol-text", rank: 2 },
 };
@@ -154,7 +154,7 @@ function CheckRow({
           {check.text}
         </td>
         <td
-          className={`whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums ${empty ? "" : "font-bold text-lol-loss"}`}
+          className={`whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums ${empty ? "" : "font-bold text-lol-loss-text"}`}
           title={`${check.missing} of ${check.expected} ${unit} the check applies to`}
         >
           {formatNumber(check.missing)} / {formatNumber(check.expected)}
@@ -560,7 +560,11 @@ export default function Scanner() {
           onOpen={(check, queueId) => setParams({ check, queue: String(queueId) })}
         />
       ) : error ? (
-        <EmptyState variant="roomy" text={`The scan failed: ${error}`} className="text-lol-loss" />
+        <EmptyState
+          variant="roomy"
+          text={`The scan failed: ${error}`}
+          className="text-lol-loss-text"
+        />
       ) : !scan ? (
         !scanning && <EmptyState variant="roomy" text="Run a scan to see what is missing." />
       ) : (

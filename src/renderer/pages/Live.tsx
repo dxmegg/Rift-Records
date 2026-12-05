@@ -164,7 +164,7 @@ function WaitingState({
             Client: {PHASE_LABEL[phase] ?? phase}
           </Pill>
         )}
-        {error && <p className="mt-3 text-body text-lol-loss">Last poll failed: {error}</p>}
+        {error && <p className="mt-3 text-body text-lol-loss-text">Last poll failed: {error}</p>}
         <div className="mt-6 grid w-full grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
           {features.map(([title, text]) => (
             <div
@@ -217,7 +217,7 @@ export default function Live() {
   ) : paused ? (
     <Pill className="border-lol-border bg-white/5 text-lol-text">Paused</Pill>
   ) : inGame ? (
-    <Pill className="border-lol-loss/50 bg-lol-loss/10 text-lol-loss">
+    <Pill className="border-lol-loss/50 bg-lol-loss/10 text-lol-loss-text">
       <i className="h-1.5 w-1.5 animate-pulse rounded-full bg-lol-loss" />
       Live
     </Pill>
@@ -325,7 +325,7 @@ export default function Live() {
             {new Date(snapshot.fetchedAt).toLocaleTimeString()}
           </p>
           {error && !demo && (
-            <p className="-mt-3 pb-2 text-center text-caption text-lol-loss">
+            <p className="-mt-3 pb-2 text-center text-caption text-lol-loss-text">
               Last poll failed, showing the previous data: {error}
             </p>
           )}

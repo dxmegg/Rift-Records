@@ -11,7 +11,7 @@ import { Panel } from "../Panel";
 import { SIDE, Title, Who, useLiveResolvers } from "./shared";
 
 const pct = (wins: number, games: number) => (games > 0 ? Math.round((wins / games) * 100) : 0);
-const wrTone = (rate: number) => (rate >= 50 ? "text-lol-win" : "text-lol-loss");
+const wrTone = (rate: number) => (rate >= 50 ? "text-lol-win" : "text-lol-loss-text");
 
 // What the local match history knows about the people in this game: have you met them before, and how
 // did your games against (or with) their champion go. Nothing here leaves the computer.

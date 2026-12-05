@@ -11,11 +11,13 @@ import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatDuration, formatKDA, formatNumber } from "../lib/format";
 import ChampionIcon from "./ChampionIcon";
+import HoverCard from "./HoverCard";
 import { FilterSelect } from "./FilterSelect";
 import QueueSelect, { queueLabel } from "./QueueSelect";
 import { HeroTile, PageHero } from "./SplashHero";
 import { Title } from "./live/shared";
 import { PEAK_ROWS, formatPeak } from "../lib/liveStats";
+import { hasVision } from "../../shared/queues";
 
 const ROW = "rounded-card border border-lol-border/40 bg-black/25";
 const DURATION_KEYS = new Set([
@@ -75,6 +77,11 @@ function formatValue(key: string, value: number): string {
   return formatNumber(Math.round(value));
 }
 
+// Vision records mean nothing where the mode has no vision game (Mayhem, ARAM, Arena)
+const VISION_KEYS = new Set(["visionScore", "wardsPlaced", "wardsKilled"]);
+const shownIn = (key: string, scopedQueue: number | undefined) =>
+  hasVision(scopedQueue) || !VISION_KEYS.has(key);
+
 type Entry = {
   key: string;
   label: string;
@@ -85,9 +92,10 @@ type Entry = {
   when?: string;
 };
 
+// color: the category dot in the chips and beside the section title, nothing else
 type Group = { id: string; title: string; note: string; color: string; entries: Entry[] };
 
-function buildGroups(data: RecordsData): Group[] {
+function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[] {
   const { bests } = data;
   // A record of zero ("most wards placed: 0") is not a record
   const stat = (
@@ -223,11 +231,14 @@ function buildGroups(data: RecordsData): Group[] {
     },
   ];
   return groups
-    .map((group) => ({ ...group, entries: group.entries.filter((e): e is Entry => e !== null) }))
+    .map((group) => ({
+      ...group,
+      entries: group.entries.filter((e): e is Entry => e !== null && shownIn(e.key, scopedQueue)),
+    }))
     .filter((group) => group.entries.length > 0);
 }
 
-function RecordCard({ entry, color }: { entry: Entry; color: string }) {
+function RecordCard({ entry }: { entry: Entry }) {
   const champions = useChampionData();
   const { match } = entry;
   const splash = champions[match.champion_id]?.key;
@@ -236,7 +247,6 @@ function RecordCard({ entry, color }: { entry: Entry; color: string }) {
       to={`/match/${match.game_id}`}
       title="Open the match"
       className="group relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-card border border-lol-border/60 bg-black/30 p-4 transition-colors hover:border-lol-border-hover"
-      style={{ boxShadow: `inset 0 3px 0 ${color}` }}
     >
       {splash && (
         <img
@@ -255,10 +265,7 @@ function RecordCard({ entry, color }: { entry: Entry; color: string }) {
         </div>
         <div className="text-caption text-lol-text">{entry.hint}</div>
       </div>
-      <div
-        className="relative font-display text-display font-bold leading-none tabular-nums"
-        style={{ color }}
-      >
+      <div className="relative font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
         {entry.value}
       </div>
       <div className="relative flex items-center gap-2.5">
@@ -277,7 +284,7 @@ function RecordCard({ entry, color }: { entry: Entry; color: string }) {
         {!entry.when && (
           <span
             className={`rounded-tile px-1.5 py-0.5 text-caption font-bold ${
-              match.win ? "bg-lol-win/15 text-lol-win" : "bg-lol-loss/15 text-lol-loss"
+              match.win ? "bg-lol-win/15 text-lol-win" : "bg-lol-loss/15 text-lol-loss-text"
             }`}
           >
             {match.win ? "WIN" : "LOSS"}
@@ -292,6 +299,9 @@ function aside(text: string) {
   return <span className="text-caption text-lol-text">{text}</span>;
 }
 
+// Record names shown under a holder; the rest are in the hover card
+const SHOWN_HOLDER_RECORDS = 3;
+
 // Which champions own the most records
 function RecordHolders({ groups }: { groups: Group[] }) {
   const champions = useChampionData();
@@ -304,27 +314,54 @@ function RecordHolders({ groups }: { groups: Group[] }) {
     <section className="app-tile min-w-0">
       <Title aside={aside("champions with the most records")}>Record holders</Title>
       <div className="flex flex-col gap-1.5">
-        {top.map(([id, labels], index) => (
-          <Link
-            key={id}
-            to={`/champions/${id}`}
-            className={`flex items-center gap-3 px-3 py-2 transition-colors hover:bg-white/[0.04] ${ROW}`}
-          >
-            <span className="w-4 font-display text-body font-bold text-fg-subtle">{index + 1}</span>
-            <ChampionIcon championId={id} size={38} className="rounded-tile" />
-            <div className="min-w-0 flex-1">
-              <div className="truncate font-display text-title font-bold text-lol-text-bright">
-                {getChampionName(champions, id)}
+        {top.map(([id, labels], index) => {
+          // "+1 more" would hide a name in the space it takes, so cut only from two hidden names
+          const cut = labels.length > SHOWN_HOLDER_RECORDS + 1;
+          return (
+            <Link
+              key={id}
+              to={`/champions/${id}`}
+              // The hover card is mouse-only; this gives keyboard and screen reader users the full list
+              aria-label={`${getChampionName(champions, id)}: ${labels.length} records, ${labels.join(", ")}`}
+              className={`flex items-center gap-3 px-3 py-2 transition-colors hover:bg-white/[0.04] ${ROW}`}
+            >
+              <span className="w-4 font-display text-body font-bold text-fg-subtle">
+                {index + 1}
+              </span>
+              <ChampionIcon championId={id} size={38} className="rounded-tile" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-display text-title font-bold text-lol-text-bright">
+                  {getChampionName(champions, id)}
+                </div>
+                <div className="text-caption text-lol-text [overflow-wrap:anywhere]">
+                  {(cut ? labels.slice(0, SHOWN_HOLDER_RECORDS) : labels).join(" · ")}
+                  {cut && (
+                    <>
+                      {" · "}
+                      <HoverCard
+                        width={260}
+                        content={
+                          <ul className="flex flex-col gap-1 text-caption text-lol-text">
+                            {labels.map((label) => (
+                              <li key={label}>{label}</li>
+                            ))}
+                          </ul>
+                        }
+                      >
+                        <span className="text-lol-text-bright underline decoration-dotted underline-offset-2">
+                          +{labels.length - SHOWN_HOLDER_RECORDS} more
+                        </span>
+                      </HoverCard>
+                    </>
+                  )}
+                </div>
               </div>
-              <div className="text-caption text-lol-text [overflow-wrap:anywhere]">
-                {labels.join(" · ")}
-              </div>
-            </div>
-            <span className="font-display text-section font-bold tabular-nums text-lol-gold">
-              {labels.length}
-            </span>
-          </Link>
-        ))}
+              <span className="font-display text-section font-bold tabular-nums text-lol-gold">
+                {labels.length}
+              </span>
+            </Link>
+          );
+        })}
       </div>
     </section>
   );
@@ -373,10 +410,10 @@ function ListRow({
 }
 
 const MULTIKILLS = [
-  ["doubles", "Double kills", "#4db8ff"],
-  ["triples", "Triple kills", "#e0b65c"],
-  ["quadras", "Quadra kills", "#ff9f43"],
-  ["pentakills", "Pentakills", "#ff6b57"],
+  ["doubles", "Double kills"],
+  ["triples", "Triple kills"],
+  ["quadras", "Quadra kills"],
+  ["pentakills", "Pentakills"],
 ] as const;
 
 function Message({ title, children }: { title: string; children?: ReactNode }) {
@@ -394,6 +431,7 @@ export function RecordsView({
   onRetry,
   accountName,
   queue,
+  scopedQueue,
   onQueueChange,
   account,
   accounts,
@@ -404,6 +442,8 @@ export function RecordsView({
   onRetry: () => Promise<void>;
   accountName?: string;
   queue: number | undefined;
+  // The queue or mode scope the records were loaded for
+  scopedQueue: number | undefined;
   onQueueChange: (queue: number | undefined) => void;
   account: string | undefined;
   accounts: AccountListItem[];
@@ -411,9 +451,12 @@ export function RecordsView({
 }) {
   const champions = useChampionData();
   const ready = !!data && data.totalGames > 0 && !error;
-  const groups = ready ? buildGroups(data) : [];
+  const groups = ready ? buildGroups(data, scopedQueue) : [];
   const count = groups.reduce((n, g) => n + g.entries.length, 0);
-  const latest = ready ? data.recentlyBroken?.[0] : undefined;
+  const recent = ready
+    ? (data.recentlyBroken ?? []).filter((r) => shownIn(r.key, scopedQueue))
+    : [];
+  const latest = recent[0];
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
@@ -432,7 +475,6 @@ export function RecordsView({
           label="Pentakills"
           value={ready ? formatNumber(data.multikillTotals?.pentakills ?? 0) : "—"}
           sub="lifetime"
-          valueClass="text-lol-loss"
         />
         <HeroTile
           label="Best win streak"
@@ -444,7 +486,7 @@ export function RecordsView({
           label="Latest record"
           value={latest ? latest.label : "—"}
           sub={latest ? recordDate(latest.gameCreation) : undefined}
-          valueClass="!text-section !leading-tight !whitespace-normal text-lol-gold"
+          valueClass="!text-section !leading-tight !whitespace-normal text-lol-text-bright"
         />
       </PageHero>
 
@@ -507,11 +549,14 @@ export function RecordsView({
           {groups.map((group) => (
             <section key={group.id} id={`records-${group.id}`} className="app-tile min-w-0">
               <Title aside={aside(`${group.note} · ${group.entries.length} records`)}>
-                <span style={{ color: group.color }}>{group.title}</span>
+                <span className="inline-flex items-center gap-2">
+                  <i className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
+                  {group.title}
+                </span>
               </Title>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
                 {group.entries.map((entry) => (
-                  <RecordCard key={entry.key} entry={entry} color={group.color} />
+                  <RecordCard key={entry.key} entry={entry} />
                 ))}
               </div>
             </section>
@@ -529,12 +574,9 @@ export function RecordsView({
             <section className="app-tile min-w-0">
               <Title aside={aside("lifetime totals")}>Multikills</Title>
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                {MULTIKILLS.map(([key, label, color]) => (
+                {MULTIKILLS.map(([key, label]) => (
                   <div key={key} className={`p-4 text-center ${ROW}`}>
-                    <div
-                      className="font-display text-display font-bold leading-none tabular-nums"
-                      style={{ color }}
-                    >
+                    <div className="font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
                       {formatNumber(data.multikillTotals![key])}
                     </div>
                     <div className="mt-2 text-label font-bold uppercase tracking-widest text-lol-text">
@@ -554,7 +596,7 @@ export function RecordsView({
             <section className="app-tile min-w-0">
               <Title aside={aside("newest first")}>Recently broken</Title>
               <div className="flex flex-col gap-1.5">
-                {(data.recentlyBroken ?? []).map((record) => {
+                {recent.map((record) => {
                   const entry = groups.flatMap((g) => g.entries).find((e) => e.key === record.key);
                   return (
                     <ListRow

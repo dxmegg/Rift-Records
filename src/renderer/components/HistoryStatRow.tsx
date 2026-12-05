@@ -85,7 +85,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
     if (value != null) scoreExtras.push([label, value.toFixed(digits), tone]);
   };
   addExtra("Average in wins", props.avgScoreWins, "text-lol-win");
-  addExtra("Average in losses", props.avgScoreLosses, "text-lol-loss");
+  addExtra("Average in losses", props.avgScoreLosses, "text-lol-loss-text");
   addExtra("Best game", props.bestScore, "text-lol-gold", 2);
   addExtra("Worst game", props.worstScore, "text-lol-text-bright", 2);
   if (props.avgScoreWins != null && props.avgScoreLosses != null)
@@ -135,7 +135,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
           <div className="my-4 flex items-baseline justify-between">
             <b className="font-display text-headline font-bold">
               <span className="mr-2.5 text-lol-win">{props.wins}W</span>
-              <span className="text-lol-loss">{props.losses}L</span>
+              <span className="text-lol-loss-text">{props.losses}L</span>
             </b>
             <b className="font-display text-headline font-bold text-lol-gold">
               {props.winRate.toFixed(2)}%
@@ -197,7 +197,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
               <div className="mt-1.5 flex items-center justify-between text-caption text-lol-text">
                 <span>0</span>
                 {vsTeam != null && (
-                  <span className={vsTeam >= 0 ? "text-lol-win" : "text-lol-loss"}>
+                  <span className={vsTeam >= 0 ? "text-lol-win" : "text-lol-loss-text"}>
                     {vsTeam >= 0 ? "+" : ""}
                     {vsTeam.toFixed(1)} vs team average
                   </span>
@@ -254,7 +254,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
               <div className="font-display text-display font-bold leading-none">
                 <span className="text-lol-gold">{props.avgKills.toFixed(1)}</span>
                 <span className="mx-1.5 font-medium text-lol-text">/</span>
-                <span className="text-lol-loss">{props.avgDeaths.toFixed(1)}</span>
+                <span className="text-lol-loss-text">{props.avgDeaths.toFixed(1)}</span>
                 <span className="mx-1.5 font-medium text-lol-text">/</span>
                 <span className="text-lol-assist">{props.avgAssists.toFixed(1)}</span>
               </div>
@@ -268,7 +268,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             </div>
             <div className="grid grid-cols-3 gap-x-3 gap-y-3.5 border-t border-lol-border/40 pt-4">
               <div>
-                <b className="block font-display text-title font-semibold text-lol-loss">
+                <b className="block font-display text-title font-semibold text-lol-loss-text">
                   {formatNumber(props.avgDamageDealt)}
                 </b>
                 <span className="block text-caption leading-snug text-lol-text">
@@ -327,7 +327,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
               </div>
               {perMin(props.avgDamageDealt) != null && (
                 <div>
-                  <b className="block font-display text-title font-semibold text-lol-loss">
+                  <b className="block font-display text-title font-semibold text-lol-loss-text">
                     {formatNumber(Math.round(perMin(props.avgDamageDealt) ?? 0))}
                   </b>
                   <span className="block text-caption leading-snug text-lol-text">
@@ -363,7 +363,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
               )}
               {props.damageShare != null && (
                 <div>
-                  <b className="block font-display text-title font-semibold text-lol-loss">
+                  <b className="block font-display text-title font-semibold text-lol-loss-text">
                     {(props.damageShare * 100).toFixed(0)}%
                   </b>
                   <span className="block text-caption leading-snug text-lol-text">
@@ -387,7 +387,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
               )}
               {props.deathsTrend?.current != null && (
                 <div>
-                  <b className="block font-display text-title font-semibold text-lol-loss">
+                  <b className="block font-display text-title font-semibold text-lol-loss-text">
                     {props.deathsTrend.current.toFixed(1)}
                     {deathsDelta != null && (
                       <small
@@ -396,7 +396,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                             ? "text-lol-text"
                             : deathsDelta < 0
                               ? "text-lol-win"
-                              : "text-lol-loss"
+                              : "text-lol-loss-text"
                         }`}
                       >
                         {Math.abs(deathsDelta) < 0.05 ? "=" : deathsDelta < 0 ? "▼" : "▲"}{" "}
@@ -475,7 +475,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                                 ? "border-lol-gold/55 bg-lol-gold/10 text-lol-gold"
                                 : row.key === "quadra"
                                   ? "border-lol-violet/55 bg-lol-violet/10 text-lol-violet"
-                                  : "border-lol-loss/60 bg-lol-loss/12 text-lol-loss"
+                                  : "border-lol-loss/60 bg-lol-loss/12 text-lol-loss-text"
                           }`}
                         >
                           {row.label}

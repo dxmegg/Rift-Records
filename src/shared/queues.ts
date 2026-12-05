@@ -74,6 +74,20 @@ export const QUEUE_SCOPE_ARAM = -6;
 export const QUEUE_SCOPE_ARENA = -7;
 export const QUEUE_GROUP_ARENA = -3;
 
+// Queues and scopes with no real vision game: wards and vision score are (almost) always 0 there.
+// queue: a queue id or a QUEUE_SCOPE_*; undefined = all queues, which has vision.
+const NO_VISION = new Set<number>([
+  QUEUE_SCOPE_MAYHEM,
+  QUEUE_SCOPE_ARAM,
+  QUEUE_SCOPE_ARENA,
+  QUEUE_ID_ARAM,
+  ...MAYHEM_QUEUE_IDS,
+  ...ARENA_QUEUE_IDS,
+]);
+export function hasVision(queue: number | undefined): boolean {
+  return queue === undefined || !NO_VISION.has(queue);
+}
+
 export const QUEUE_LABELS: Record<number, string> = {
   [QUEUE_ID_MAYHEM]: "ARAM Mayhem",
   [QUEUE_ID_MAYHEM_CLASSIC]: "Mayhem Classic",

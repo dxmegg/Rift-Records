@@ -423,13 +423,13 @@ export default function ChampionDetail() {
             <p className="mt-2 text-body text-lol-text">
               {formatNumber(games)} games ·{" "}
               <span className="text-lol-win">{formatNumber(wins)}W</span>{" "}
-              <span className="text-lol-loss">{formatNumber(games - wins)}L</span>
+              <span className="text-lol-loss-text">{formatNumber(games - wins)}L</span>
               {streak && (
                 <span
                   className={`ml-3 rounded-tile px-2 py-0.5 text-caption font-bold ${
                     streak.type === "W"
                       ? "bg-lol-win/15 text-lol-win"
-                      : "bg-lol-loss/15 text-lol-loss"
+                      : "bg-lol-loss/15 text-lol-loss-text"
                   }`}
                 >
                   {streak.type}
@@ -440,7 +440,7 @@ export default function ChampionDetail() {
             <div className="mt-3 font-display text-headline font-bold leading-none tabular-nums">
               <span className="text-lol-gold">{stats.avg_kills.toFixed(1)}</span>
               <span className="text-fg-subtle"> / </span>
-              <span className="text-lol-loss">{stats.avg_deaths.toFixed(1)}</span>
+              <span className="text-lol-loss-text">{stats.avg_deaths.toFixed(1)}</span>
               <span className="text-fg-subtle"> / </span>
               <span className="text-lol-assist">{stats.avg_assists.toFixed(1)}</span>
             </div>
@@ -451,7 +451,7 @@ export default function ChampionDetail() {
           <HeroTile
             label="Win rate"
             value={`${wr.toFixed(1)}%`}
-            valueClass={wr >= 50 ? "text-lol-win" : "text-lol-loss"}
+            valueClass={wr >= 50 ? "text-lol-win" : "text-lol-loss-text"}
           />
           <HeroTile label="KDA" value={kda != null ? kda.toFixed(2) : "∞"} />
           <HeroTile

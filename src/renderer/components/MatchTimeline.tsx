@@ -104,7 +104,7 @@ export function MatchTimeline({
             aside={
               <span className="text-body text-lol-text">
                 <span className="text-lol-win">● your team's kills</span>{" "}
-                <span className="text-lol-loss">● enemy kills</span>
+                <span className="text-lol-loss-text">● enemy kills</span>
               </span>
             }
           >

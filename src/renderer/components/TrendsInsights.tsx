@@ -93,7 +93,9 @@ function GoldLead({ leads, average }: { leads: MatchInsights["leads"]; average: 
             <span />
             {LEAD_STATES.map((state, i) => (
               <div key={i} className="leading-tight">
-                <div className={`text-title font-bold ${i < 2 ? "text-lol-loss" : "text-lol-win"}`}>
+                <div
+                  className={`text-title font-bold ${i < 2 ? "text-lol-loss-text" : "text-lol-win"}`}
+                >
                   {state.label}
                 </div>
                 <div className="text-body text-lol-text">{state.sub}</div>
@@ -302,7 +304,9 @@ function EconomyPanel({
                     {now != null && then != null && then > 0 && (
                       <b
                         className="text-body"
-                        style={{ color: now >= then ? "var(--theme-win)" : "var(--theme-loss)" }}
+                        style={{
+                          color: now >= then ? "var(--theme-win)" : "var(--theme-loss-text)",
+                        }}
                       >
                         {now >= then ? "▲" : "▼"} {(Math.abs(now / then - 1) * 100).toFixed(0)}%
                       </b>

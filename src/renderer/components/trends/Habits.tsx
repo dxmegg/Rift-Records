@@ -93,7 +93,7 @@ function Spells({ data, average }: { data: TrendsData; average: number }) {
                       {before != null && row.change != null && (
                         <div className="text-body text-lol-text">
                           {Math.abs(row.change) >= NEUTRAL_PP ? (
-                            <b className={row.change > 0 ? "text-lol-win" : "text-lol-loss"}>
+                            <b className={row.change > 0 ? "text-lol-win" : "text-lol-loss-text"}>
                               {row.change > 0 ? "▲" : "▼"} {Math.abs(row.change).toFixed(0)} pp
                             </b>
                           ) : (

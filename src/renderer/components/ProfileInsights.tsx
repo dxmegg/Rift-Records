@@ -59,7 +59,7 @@ function Title({ children, aside }: { children: ReactNode; aside?: ReactNode }) 
 }
 
 const rate = (wins: number, games: number) => (games > 0 ? (wins / games) * 100 : 0);
-const rateColor = (r: number) => (r >= 50 ? "text-lol-win" : "text-lol-loss");
+const rateColor = (r: number) => (r >= 50 ? "text-lol-win" : "text-lol-loss-text");
 
 function Chip({
   active,
@@ -176,7 +176,7 @@ export function ProfileAugments({
         },
       weakest && {
         label: "Weakest pick",
-        tone: "text-lol-loss",
+        tone: "text-lol-loss-text",
         row: weakest,
         detail: `${rate(weakest.wins, weakest.picks).toFixed(0)}% win rate over ${weakest.picks} picks`,
       },
@@ -297,21 +297,21 @@ export function ProfileAugments({
                       </div>
                     </div>
                     <b
-                      className={`whitespace-nowrap font-display text-body tabular-nums ${wr >= overallRate ? "text-lol-win" : "text-lol-loss"}`}
+                      className={`whitespace-nowrap font-display text-body tabular-nums ${wr >= overallRate ? "text-lol-win" : "text-lol-loss-text"}`}
                     >
                       {wr >= overallRate ? "+" : ""}
                       {(wr - overallRate).toFixed(1)} pp
                     </b>
                     <div className="whitespace-nowrap font-display text-caption tabular-nums">
                       <span className="text-lol-win">{s.wins}W</span>{" "}
-                      <span className="text-lol-loss">{s.picks - s.wins}L</span>
+                      <span className="text-lol-loss-text">{s.picks - s.wins}L</span>
                     </div>
                     <div className="whitespace-nowrap">
                       {s.kills != null && s.deaths != null && s.assists != null ? (
                         <>
                           <div className="font-display text-body tabular-nums text-lol-text-bright">
                             {s.kills.toFixed(1)} /{" "}
-                            <span className="text-lol-loss">{s.deaths.toFixed(1)}</span> /{" "}
+                            <span className="text-lol-loss-text">{s.deaths.toFixed(1)}</span> /{" "}
                             {s.assists.toFixed(1)}
                           </div>
                           <div className="text-caption text-lol-text">
@@ -489,7 +489,7 @@ function SessionRow({ session }: { session: Session }) {
         <div className="shrink-0 text-right">
           <div className="font-display text-body text-lol-text-bright">
             <span className="text-lol-win">{wins}W</span>{" "}
-            <span className="text-lol-loss">{losses}L</span>
+            <span className="text-lol-loss-text">{losses}L</span>
           </div>
           <div className="text-caption text-lol-text">
             {score != null ? (
@@ -532,7 +532,7 @@ function Delta({
     ? "bg-white/[0.07] text-lol-text-bright"
     : good
       ? "bg-lol-win/15 text-lol-win"
-      : "bg-lol-loss/15 text-lol-loss";
+      : "bg-lol-loss/15 text-lol-loss-text";
   return (
     <span
       className={`whitespace-nowrap rounded-tile px-2 py-1 font-display text-body font-semibold ${tone}`}
@@ -840,7 +840,7 @@ export function ProfilePlayInsights({
             <div className="mb-2 grid grid-cols-3 gap-2">
               {[
                 ["Best hours", slotStats.best, "text-lol-win"],
-                ["Worst hours", slotStats.worst, "text-lol-loss"],
+                ["Worst hours", slotStats.worst, "text-lol-loss-text"],
                 ["Busiest hours", slotStats.busiest, "text-lol-assist"],
               ].map(([label, slot, tone]) => {
                 const s = slot as (typeof slots)[number];

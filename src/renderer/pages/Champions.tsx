@@ -446,7 +446,7 @@ export default function Champions() {
                         <span className="text-lol-win">{formatNumber(r.wins)}</span>
                       </div>
                       <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[4].align}`}>
-                        <span className="text-lol-loss">{formatNumber(r.games - r.wins)}</span>
+                        <span className="text-lol-loss-text">{formatNumber(r.games - r.wins)}</span>
                       </div>
                       <div
                         role="cell"
@@ -477,7 +477,7 @@ export default function Champions() {
                         <>
                           <span className="text-lol-text-bright">{r.avg_kills.toFixed(1)}</span>
                           <span className="text-fg-subtle"> / </span>
-                          <span className="text-lol-loss">{r.avg_deaths.toFixed(1)}</span>
+                          <span className="text-lol-loss-text">{r.avg_deaths.toFixed(1)}</span>
                           <span className="text-fg-subtle"> / </span>
                           <span className="text-lol-assist">{r.avg_assists.toFixed(1)}</span>
                         </>

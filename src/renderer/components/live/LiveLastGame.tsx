@@ -79,13 +79,14 @@ export function LiveLastGame() {
         <ChampionIcon championId={match.champion_id} size={64} className="rounded-card" />
         <div>
           <div
-            className={`font-display text-headline font-bold leading-tight ${match.is_remake ? "text-lol-text" : win ? "text-lol-win" : "text-lol-loss"}`}
+            className={`font-display text-headline font-bold leading-tight ${match.is_remake ? "text-lol-text" : win ? "text-lol-win" : "text-lol-loss-text"}`}
           >
             {match.is_remake ? "Remake" : win ? "Victory" : "Defeat"} ·{" "}
             {fmtClock(match.game_duration)}
           </div>
           <div className="font-display text-section font-bold text-lol-text-bright">
-            {match.kills} / <span className="text-lol-loss">{match.deaths}</span> / {match.assists}
+            {match.kills} / <span className="text-lol-loss-text">{match.deaths}</span> /{" "}
+            {match.assists}
             <span className="ml-3 text-body font-semibold text-lol-win">
               {kdaRatio(match.kills, match.deaths, match.assists).toFixed(2)} KDA
             </span>

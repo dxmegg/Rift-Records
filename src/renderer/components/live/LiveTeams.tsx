@@ -205,7 +205,7 @@ function PlayerRow({
 
       <div className="text-center">
         <div className="whitespace-nowrap font-display text-body font-semibold text-lol-text-bright">
-          {p.kills} / <span className="text-lol-loss">{p.deaths}</span> / {p.assists}
+          {p.kills} / <span className="text-lol-loss-text">{p.deaths}</span> / {p.assists}
         </div>
         <div
           className={`text-caption ${kdaRatio(p.kills, p.deaths, p.assists) >= 4 ? "text-lol-gold" : "text-lol-text"}`}

@@ -34,7 +34,7 @@ export function VerifyPanel({ verify }: { verify: DownloadVerify }) {
                   ) : (
                     <>
                       {line.before} →{" "}
-                      <span className={line.after > 0 ? "text-lol-loss" : "text-lol-win"}>
+                      <span className={line.after > 0 ? "text-lol-loss-text" : "text-lol-win"}>
                         {line.after}
                       </span>
                     </>

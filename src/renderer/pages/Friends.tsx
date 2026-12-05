@@ -290,11 +290,11 @@ export default function Friends() {
                 </span>
                 <span className="text-right text-caption font-mono tabular-nums">
                   <span className="text-lol-win">{row.wins}W</span>{" "}
-                  <span className="text-lol-loss">{row.games - row.wins}L</span>
+                  <span className="text-lol-loss-text">{row.games - row.wins}L</span>
                 </span>
                 <span className="flex items-center gap-2">
                   <span
-                    className={`w-14 font-display text-title font-bold tabular-nums ${rate >= 50 ? "text-lol-win" : "text-lol-loss"}`}
+                    className={`w-14 font-display text-title font-bold tabular-nums ${rate >= 50 ? "text-lol-win" : "text-lol-loss-text"}`}
                   >
                     {rate.toFixed(1)}%
                   </span>

@@ -96,7 +96,7 @@ export function LiveEvents({
       case "FirstBlood":
         return (
           <span className="flex items-center gap-2">
-            <b className="font-display text-lol-loss">First Blood</b>{" "}
+            <b className="font-display text-lol-loss-text">First Blood</b>{" "}
             {actor(e.recipient ?? e.killer)}
           </span>
         );
@@ -160,7 +160,7 @@ export function LiveEvents({
               {DRAGON_LABELS[e.dragonType ?? ""] ?? `${e.dragonType ?? ""} Dragon`}
             </b>
             {e.stolen && (
-              <span className="rounded-tile bg-lol-loss/20 px-1.5 text-label font-bold uppercase text-lol-loss">
+              <span className="rounded-tile bg-lol-loss/20 px-1.5 text-label font-bold uppercase text-lol-loss-text">
                 Stolen
               </span>
             )}
@@ -176,7 +176,7 @@ export function LiveEvents({
             <span className="text-fg-subtle">took</span>
             <b className="font-display text-body text-lol-gold">{OBJECTIVE_NAMES[e.name]}</b>
             {e.stolen && (
-              <span className="rounded-tile bg-lol-loss/20 px-1.5 text-label font-bold uppercase text-lol-loss">
+              <span className="rounded-tile bg-lol-loss/20 px-1.5 text-label font-bold uppercase text-lol-loss-text">
                 Stolen
               </span>
             )}

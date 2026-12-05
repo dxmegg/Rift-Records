@@ -52,7 +52,7 @@ function StatTile({
   const before = last > 0 ? series[last - 1] : null;
   const neutral = good === "none";
   const tone = (up: boolean) =>
-    neutral ? "var(--theme-text-bright)" : up ? "var(--theme-win)" : "var(--theme-loss)";
+    neutral ? "var(--theme-text-bright)" : up ? "var(--theme-win)" : "var(--theme-loss-text)";
   return (
     <section className="app-tile flex min-w-0 flex-col !p-4">
       <div className="flex items-center justify-between gap-2">
@@ -288,7 +288,7 @@ function Duos({ duos, average }: { duos: TrendsData["topDuos"]; average: number 
                   </b>
                   <div
                     className="text-body font-mono tabular-nums"
-                    style={{ color: delta >= 0 ? "var(--theme-win)" : "var(--theme-loss)" }}
+                    style={{ color: delta >= 0 ? "var(--theme-win)" : "var(--theme-loss-text)" }}
                   >
                     {delta >= 0 ? "+" : "−"}
                     {Math.abs(delta).toFixed(0)}
@@ -425,7 +425,9 @@ function Multikills({ data, className }: { data: TrendsData; className?: string 
                     {then != null && (
                       <div className="text-body text-lol-text">
                         <b
-                          style={{ color: now >= then ? "var(--theme-win)" : "var(--theme-loss)" }}
+                          style={{
+                            color: now >= then ? "var(--theme-win)" : "var(--theme-loss-text)",
+                          }}
                         >
                           {now >= then ? "▲" : "▼"} {Math.abs(now - then).toFixed(1)}
                         </b>

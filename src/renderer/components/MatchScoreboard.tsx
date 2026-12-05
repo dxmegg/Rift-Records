@@ -237,7 +237,7 @@ function ArenaTeamBlock({
       >
         <span
           className={`text-body font-display font-bold uppercase tracking-wider ${
-            isTopThree ? "text-lol-win" : "text-lol-loss"
+            isTopThree ? "text-lol-win" : "text-lol-loss-text"
           }`}
         >
           {placementLabel(placement, subteamId)}
@@ -476,7 +476,7 @@ function TeamScoreboard({
         className={`px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 ${isWin ? "bg-gradient-to-r from-lol-win/30 via-lol-win/10 to-transparent" : "bg-gradient-to-r from-lol-loss/30 via-lol-loss/10 to-transparent"}`}
       >
         <span
-          className={`text-title font-display font-bold uppercase tracking-wider ${isWin ? "text-lol-win" : "text-lol-loss"}`}
+          className={`text-title font-display font-bold uppercase tracking-wider ${isWin ? "text-lol-win" : "text-lol-loss-text"}`}
         >
           Team {teamId === 100 ? "1" : "2"} — {remake ? "Remake" : isWin ? "Victory" : "Defeat"}
         </span>
@@ -636,7 +636,7 @@ function scoreClass(score: number) {
   if (score >= 8) return "bg-lol-win/15 text-lol-win";
   if (score >= 7) return "bg-lol-gold/15 text-lol-gold";
   if (score >= 5) return "bg-white/[0.06] text-lol-text-bright";
-  return "bg-lol-loss/15 text-lol-loss";
+  return "bg-lol-loss/15 text-lol-loss-text";
 }
 
 function BarStat({
@@ -745,7 +745,7 @@ function PlayerRow({
 
       <div>
         <div className="whitespace-nowrap font-display text-section font-bold tabular-nums text-lol-text-bright">
-          {p.kills} / <span className="text-lol-loss">{p.deaths}</span> / {p.assists}
+          {p.kills} / <span className="text-lol-loss-text">{p.deaths}</span> / {p.assists}
         </div>
         <div
           className={`text-body font-semibold ${
