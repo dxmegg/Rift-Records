@@ -34,7 +34,7 @@ export function LivePostGame() {
   }, []);
 
   return (
-    <Panel variant="tile" accent="var(--color-lol-gold)">
+    <Panel variant="tile">
       <Title aside={<span className="text-body text-lol-text">test view</span>}>
         Post-game data
       </Title>

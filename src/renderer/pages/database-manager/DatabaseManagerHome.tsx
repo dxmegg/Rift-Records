@@ -37,9 +37,12 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
+// Cards wrap and grow, so the last row has no hole whatever the window width
+const CARD_SIZE = "min-w-0 grow basis-64";
+
 function Card({ title, to, children }: { title: string; to?: string; children: ReactNode }) {
   const body = (
-    <Panel variant="tile" className="h-full space-y-3">
+    <Panel variant="tile" className={`space-y-3 ${to ? "h-full" : CARD_SIZE}`}>
       <div className="flex items-baseline justify-between gap-2">
         <div className="font-display text-title font-bold text-lol-text-bright">{title}</div>
         {to && <span className="text-label uppercase tracking-wider text-lol-text">Open</span>}
@@ -51,7 +54,7 @@ function Card({ title, to, children }: { title: string; to?: string; children: R
   return (
     <Link
       to={to}
-      className="rounded-card transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
+      className={`${CARD_SIZE} rounded-card transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson`}
     >
       {body}
     </Link>
@@ -243,7 +246,7 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
         );
       })}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="flex flex-wrap gap-4">
         <Card title="Overview">
           <Overview lastEnded={lastEnded} />
         </Card>

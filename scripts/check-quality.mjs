@@ -16,8 +16,19 @@ test("prestige and the fixed scales", () => {
   assert.equal(qualityTier("score", 10, null), "prestige");
   assert.equal(qualityTier("score", 9.9, null), "elite");
   assert.equal(qualityTier("score", 4.9, null), "poor");
-  assert.equal(qualityTier("winRate", 70, null, 20), "prestige");
-  assert.equal(qualityTier("winRate", 49.9, null, 20), "fair");
+});
+
+test("win rate: Mayhem steps and small samples pulled to the middle", () => {
+  // 7/10 in Mayhem grades as 65 %, 28/40 as 68 %, 10/10 as 80 %
+  assert.equal(qualityTier("winRate", 70, "mayhem", 10), "great");
+  assert.equal(qualityTier("winRate", 70, "mayhem", 40), "great");
+  assert.equal(qualityTier("winRate", 100, "mayhem", 10), "prestige");
+  assert.equal(qualityTier("winRate", 60, "mayhem", 30), "good");
+  assert.equal(qualityTier("winRate", 40, "mayhem", 10), "fair");
+  assert.equal(qualityTier("winRate", 40, "mayhem", 100), "poor");
+  // Modes without measured steps (and the ALL view) keep the plain 45 / 50 / 55 / 60 / 70
+  assert.equal(qualityTier("winRate", 71, null, 1000), "prestige");
+  assert.equal(qualityTier("winRate", 70, "arena", 20), "elite");
 });
 
 test("no data means no colour", () => {

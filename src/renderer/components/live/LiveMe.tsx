@@ -40,7 +40,9 @@ function AbilityTile({ ability }: { ability: LiveActivePlayer["abilities"][numbe
       <div className="flex items-center gap-2">
         <span
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-tile font-display text-caption font-bold ${
-            ability.key === "R" ? "bg-lol-gold text-[#241705]" : "bg-white/10 text-lol-text-bright"
+            ability.key === "R"
+              ? "bg-lol-crimson text-on-accent"
+              : "bg-white/10 text-lol-text-bright"
           }`}
         >
           {ability.key === "Passive" ? "P" : ability.key}
@@ -60,7 +62,7 @@ function AbilityTile({ ability }: { ability: LiveActivePlayer["abilities"][numbe
               className={`h-1.5 flex-1 rounded-full ${
                 i < ability.level
                   ? ability.key === "R"
-                    ? "bg-lol-gold"
+                    ? "bg-lol-crimson"
                     : "bg-lol-win"
                   : "bg-white/10"
               }`}
@@ -133,7 +135,7 @@ export function LiveMe({
               </div>
               <div className="mt-1 flex flex-wrap items-baseline gap-x-5 gap-y-1">
                 <span className="font-display text-headline font-bold leading-none">
-                  <span className="text-lol-gold">{k}</span>
+                  <span className="text-lol-text-bright">{k}</span>
                   <span className="mx-1 text-fg-subtle">/</span>
                   <span className="text-lol-loss-text">{d}</span>
                   <span className="mx-1 text-fg-subtle">/</span>
@@ -145,7 +147,7 @@ export function LiveMe({
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-body text-lol-text">
                 <span>
-                  <b className="font-display text-title text-lol-gold">
+                  <b className="font-display text-title text-lol-text-bright">
                     {formatNumber(me.currentGold)}
                   </b>{" "}
                   gold
@@ -164,7 +166,7 @@ export function LiveMe({
                 )}
                 {player && player.itemValue > 0 && (
                   <span title="Items owned plus unspent gold, per minute of game time">
-                    <b className="font-display text-title text-lol-gold">
+                    <b className="font-display text-title text-lol-text-bright">
                       {formatNumber((player.itemValue + me.currentGold) / minutes)}
                     </b>{" "}
                     gold/min
@@ -259,7 +261,9 @@ export function LiveMe({
                 </span>
                 <span className="text-caption text-lol-text">
                   value{" "}
-                  <b className="font-display text-lol-gold">{compact(player.itemValue)} gold</b>
+                  <b className="font-display text-lol-text-bright">
+                    {compact(player.itemValue)} gold
+                  </b>
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">

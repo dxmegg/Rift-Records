@@ -473,6 +473,9 @@ export default function Scanner() {
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
       <ManagerHeader title="Database Scanner" />
+      <p className="text-body text-lol-text">
+        Finds stored games that lack data the app shows or disagree with themselves.
+      </p>
       <Panel className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           {ACCOUNT_CHIPS.map(({ id, label, hint }) => (

@@ -61,7 +61,6 @@ const CHAMP_GRID =
   "grid min-w-[1166px] grid-cols-[36px_minmax(160px,1fr)_56px_44px_44px_150px_132px_58px_62px_58px_84px_80px_80px_120px] items-center";
 
 // Top three ranks get a medal colour, the rest stay muted
-const RANK_COLORS = ["text-lol-gold", "text-slate-300", "text-amber-600"];
 
 function HighlightCard({
   title,
@@ -426,7 +425,7 @@ export default function Champions() {
                       <div
                         role="cell"
                         className={`px-2.5 ${cellY} ${COLUMNS[0].align} ${
-                          i < 3 ? `${RANK_COLORS[i]} font-bold` : "text-fg-subtle"
+                          i < 3 ? "font-bold text-lol-text-bright" : "text-fg-subtle"
                         }`}
                       >
                         {i + 1}
@@ -455,7 +454,8 @@ export default function Champions() {
                         className={`flex items-center justify-end gap-2 px-2.5 ${cellY} ${COLUMNS[5].align}`}
                       >
                         <QualityValue
-                          tier={qualityTier("winRate", wr, null, r.games)}
+                          tier={qualityTier("winRate", wr, qualityMode(scopedQueue), r.games)}
+                          games={r.games}
                           className="rounded-tile bg-white/[0.04] px-1.5 py-0.5"
                         >
                           {wr.toFixed(1)}%

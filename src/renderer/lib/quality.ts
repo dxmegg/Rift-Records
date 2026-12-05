@@ -25,14 +25,18 @@ const BY_MODE: Record<"kda" | "dpm", Record<QualityMode, number[]>> = {
   },
 };
 
-// OP score is already 0-10 against the lobby and win rate is a plain percent: same steps in every mode
-const FIXED: Record<"score" | "winRate", number[]> = {
-  score: [5, 7, 8.5, 9.5, 10],
-  winRate: [45, 50, 55, 60, 70],
-};
+// OP score is already 0-10 against the lobby: same steps in every mode
+const FIXED_SCORE = [5, 7, 8.5, 9.5, 10];
+
+// Win rate: Mayhem from the owner's champion win rates (10+ games) p20 / p50 / p75 / p90 / p97,
+// measured 2026-12-05 (average 60 %); other modes had too few such champions and keep plain steps
+const WIN_RATE: Partial<Record<QualityMode, number[]>> = { mayhem: [48, 60, 64, 69, 73] };
+const PLAIN_WIN_RATE = [45, 50, 55, 60, 70];
 
 // A win rate over fewer games says little
 const MIN_WIN_RATE_GAMES = 10;
+// Graded as if this many more games sat at the mode's middle step, so a short lucky run is not elite
+const WIN_RATE_PRIOR_GAMES = 10;
 
 // null = no colour: missing value, a mode without thresholds, or too few games
 export function qualityTier(
@@ -42,9 +46,19 @@ export function qualityTier(
   games = Infinity,
 ): QualityTier | null {
   if (value == null || !Number.isFinite(value)) return null;
-  if (stat === "winRate" && games < MIN_WIN_RATE_GAMES) return null;
-  const bounds = stat === "score" || stat === "winRate" ? FIXED[stat] : mode && BY_MODE[stat][mode];
-  if (!bounds) return null;
+  if (stat === "winRate") {
+    if (games < MIN_WIN_RATE_GAMES) return null;
+    const bounds = (mode && WIN_RATE[mode]) ?? PLAIN_WIN_RATE;
+    const graded = Number.isFinite(games)
+      ? (value * games + bounds[1] * WIN_RATE_PRIOR_GAMES) / (games + WIN_RATE_PRIOR_GAMES)
+      : value;
+    return stepOf(bounds, graded);
+  }
+  const bounds = stat === "score" ? FIXED_SCORE : mode && BY_MODE[stat][mode];
+  return bounds ? stepOf(bounds, value) : null;
+}
+
+function stepOf(bounds: number[], value: number): QualityTier {
   return TIERS[bounds.filter((bound) => value >= bound).length];
 }
 

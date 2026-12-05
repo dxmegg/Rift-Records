@@ -23,7 +23,7 @@ const FILTERS: Array<{ id: EventCategory | "all"; label: string }> = [
 
 const DOT: Record<EventCategory, string> = {
   kills: "bg-lol-loss",
-  objectives: "bg-lol-gold",
+  objectives: "bg-lol-text-bright",
   structures: "bg-lol-assist",
   other: "bg-lol-text/50",
 };
@@ -104,13 +104,13 @@ export function LiveEvents({
         return (
           <span className="flex items-center gap-2">
             {actor(e.killer)}
-            <b className="font-display text-lol-gold">{streakLabel(e.killStreak)}</b>
+            <b className="font-display text-lol-crimson-bright">{streakLabel(e.killStreak)}</b>
           </span>
         );
       case "Ace":
         return (
           <span className="flex items-center gap-2">
-            <b className="font-display text-lol-gold">ACE</b>
+            <b className="font-display text-lol-crimson-bright">ACE</b>
             {actor(e.acer)}
             <span className="text-lol-text">
               wiped out the {e.acingTeam === allyTeam ? "enemy" : "your"} team
@@ -156,7 +156,7 @@ export function LiveEvents({
           <span className="flex flex-wrap items-center gap-x-2">
             {actor(e.killer)}
             <span className="text-fg-subtle">slew</span>
-            <b className="font-display text-body text-lol-gold">
+            <b className="font-display text-body text-lol-crimson-bright">
               {DRAGON_LABELS[e.dragonType ?? ""] ?? `${e.dragonType ?? ""} Dragon`}
             </b>
             {e.stolen && (
@@ -174,7 +174,9 @@ export function LiveEvents({
           <span className="flex flex-wrap items-center gap-x-2">
             {actor(e.killer)}
             <span className="text-fg-subtle">took</span>
-            <b className="font-display text-body text-lol-gold">{OBJECTIVE_NAMES[e.name]}</b>
+            <b className="font-display text-body text-lol-crimson-bright">
+              {OBJECTIVE_NAMES[e.name]}
+            </b>
             {e.stolen && (
               <span className="rounded-tile bg-lol-loss/20 px-1.5 text-label font-bold uppercase text-lol-loss-text">
                 Stolen

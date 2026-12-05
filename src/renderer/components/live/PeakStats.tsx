@@ -86,7 +86,7 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
                       !r.penetration &&
                       // The record row is this very game, so it either is the record or ties it
                       (rec.gameId === gameId ? (
-                        <span className="absolute right-2.5 top-2 rounded-tile bg-lol-gold px-1.5 text-label font-bold uppercase tracking-wider text-[#241705]">
+                        <span className="absolute right-2.5 top-2 rounded-tile bg-lol-gold px-1.5 text-label font-bold uppercase tracking-wider text-lol-dark">
                           Record
                         </span>
                       ) : (

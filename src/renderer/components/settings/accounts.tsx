@@ -4,6 +4,10 @@ import { useActiveAccount } from "../../hooks/useActiveAccount";
 import { invalidateAccountsCache } from "../../hooks/useChampions";
 import { ALL_ACCOUNTS_SENTINEL } from "../../lib/accountsEvent";
 import { AccountCard, Button, RemoveButton, Section, Switch } from "./parts";
+import { SearchInput } from "../SearchInput";
+
+// From this many accounts the list gets a search field
+export const ACCOUNT_SEARCH_FROM = 12;
 
 export function useAccountSettings() {
   const [savedSummoners, setSavedSummoners] = useState<
@@ -118,6 +122,7 @@ export function AccountsSections({
     handleDeleteSummoner,
     handleAccountToggle,
   } = settings;
+  const [accountSearch, setAccountSearch] = useState("");
 
   return (
     <>
@@ -142,11 +147,20 @@ export function AccountsSections({
           <p className="text-body text-lol-text">No saved accounts yet.</p>
         ) : (
           <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+            {savedSummoners.length >= ACCOUNT_SEARCH_FROM && (
+              <SearchInput
+                className="col-span-full w-64"
+                placeholder="Search accounts"
+                value={accountSearch}
+                onChange={(event) => setAccountSearch(event.target.value)}
+              />
+            )}
             {savedSummoners.map((summoner) => {
               const name =
                 summoner.game_name && summoner.tag_line
                   ? `${summoner.game_name}#${summoner.tag_line}`
                   : (summoner.game_name ?? summoner.puuid);
+              if (!name.toLowerCase().includes(accountSearch.trim().toLowerCase())) return null;
               const confirming = confirmDeleteSummoner === summoner.puuid;
               const shown = !hiddenAccounts.has(summoner.puuid);
               const shownCount = savedSummoners.filter(
@@ -182,7 +196,8 @@ export function AccountsSections({
                       </Button>
                     </>
                   ) : (
-                    <>
+                    // Wide gap, so a slip off the switch does not land on delete
+                    <span className="flex items-center gap-6">
                       {/* Hiding the last one would empty every page */}
                       <Switch
                         label={`Show data from ${name}`}
@@ -194,7 +209,7 @@ export function AccountsSections({
                         label={`Delete ${name} and its games`}
                         onClick={() => setConfirmDeleteSummoner(summoner.puuid)}
                       />
-                    </>
+                    </span>
                   )}
                 </AccountCard>
               );

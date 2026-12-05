@@ -145,7 +145,7 @@ function WaitingState({
     ["Raw payload", "The complete API response, copyable and saveable"],
   ];
   return (
-    <Panel variant="tile" accent="var(--color-lol-gold)" className="py-10">
+    <Panel variant="tile" className="py-10">
       <div className="mx-auto flex max-w-[640px] flex-col items-center text-center">
         <span className="relative mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-lol-border bg-black/30">
           <i className="absolute inset-0 animate-ping rounded-full border border-lol-crimson/40" />

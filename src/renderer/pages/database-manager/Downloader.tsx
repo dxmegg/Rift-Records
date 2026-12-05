@@ -137,6 +137,16 @@ function DownloadExtras({ progress, now }: { progress: DataDownloadProgress; now
   );
 }
 
+// The four parts of the page, in the order a download goes; numbered so they read as one flow
+function SectionTitle({ n, children }: { n: number; children: ReactNode }) {
+  return (
+    <h2 className="font-display text-title font-bold text-lol-text-bright">
+      <span className="mr-2 font-mono text-lol-text">{n}</span>
+      {children}
+    </h2>
+  );
+}
+
 function RiotLimits({ pacing, now }: { pacing: RiotPacing; now: number }) {
   const pause =
     pacing.pausedUntil === null ? 0 : Math.max(0, Math.ceil((pacing.pausedUntil - now) / 1000));
@@ -501,12 +511,10 @@ export default function Downloader() {
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
       <ManagerHeader title="Data Downloader" />
-      <Panel className="space-y-4">
+      <Panel className="space-y-3">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-label font-semibold uppercase tracking-wider text-lol-text">
-              Source
-            </div>
+            <SectionTitle n={1}>Source</SectionTitle>
             <DownloadHelp />
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -527,7 +535,14 @@ export default function Downloader() {
               </Hint>
             ))}
           </div>
+          <p className="text-body text-lol-text">
+            {source === "smart" ? SMART_HINT : SOURCES.find(({ id }) => id === source)?.hint}
+          </p>
         </div>
+      </Panel>
+
+      <Panel className="space-y-4">
+        <SectionTitle n={2}>Accounts and range</SectionTitle>
         <div className="flex flex-wrap gap-6">
           <div className="space-y-2">
             <div className="text-label font-semibold uppercase tracking-wider text-lol-text">
@@ -580,6 +595,16 @@ export default function Downloader() {
             )}
           </div>
         </div>
+        <DownloadTargets
+          value={targets}
+          onChange={setTargets}
+          disabled={active}
+          idsOnly={runSteps.some((step) => step.mode === "new")}
+        />
+      </Panel>
+
+      <Panel className="space-y-4">
+        <SectionTitle n={3}>Plan and start</SectionTitle>
         <DownloadSteps
           steps={steps}
           smartSteps={source === "smart" ? runSteps : null}
@@ -588,12 +613,6 @@ export default function Downloader() {
           onChange={setSteps}
         />
         {linkNote && <p className="text-caption text-lol-gold">{linkNote}</p>}
-        <DownloadTargets
-          value={targets}
-          onChange={setTargets}
-          disabled={active}
-          idsOnly={runSteps.some((step) => step.mode === "new")}
-        />
         <div className="flex flex-wrap items-center gap-2">
           <Hint
             text={
@@ -636,8 +655,8 @@ export default function Downloader() {
       </Panel>
 
       <DownloadCheck result={check} loading={checking} loadingText={checkingText} />
-      <SourceCapabilities />
 
+      <SectionTitle n={4}>Results</SectionTitle>
       {failed ? (
         <EmptyState variant="roomy" text={`Could not load the download state: ${failed}`} />
       ) : state === null || !ready ? (
@@ -657,6 +676,8 @@ export default function Downloader() {
           <JobLogView logs={downloadLogs} />
         </>
       )}
+      {/* Reference, not a setting: what each source can fetch */}
+      <SourceCapabilities />
     </div>
   );
 }

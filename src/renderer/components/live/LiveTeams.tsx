@@ -46,7 +46,7 @@ export function LiveTeamStrip({ ally, enemy }: { ally: TeamSummary; enemy: TeamS
   );
 
   return (
-    <Panel variant="tile" accent="var(--color-lol-gold)">
+    <Panel variant="tile">
       <Title aside={<span className="text-body text-lol-text">Team comparison</span>}>
         Scoreboard
       </Title>
@@ -247,7 +247,7 @@ function PlayerRow({
             </span>
           ))}
         </div>
-        <span className="shrink-0 text-right font-display text-caption font-semibold text-lol-gold">
+        <span className="shrink-0 text-right font-display text-caption font-semibold text-lol-text-bright">
           {compact(p.itemValue)}
           <span
             className="block text-caption font-normal text-lol-text"
@@ -295,7 +295,7 @@ export function LiveTeamTable({
             CS <b className="text-lol-text-bright">{team.cs}</b>
           </span>
           <span>
-            Items <b className="text-lol-gold">{compact(team.itemValue)}</b>
+            Items <b className="text-lol-text-bright">{compact(team.itemValue)}</b>
           </span>
         </div>
       </div>

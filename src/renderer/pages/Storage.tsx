@@ -8,6 +8,7 @@ import type {
   ImportProgress,
 } from "../../shared/api";
 import { useIpc } from "../hooks/useIpc";
+import { useViewState } from "../hooks/useViewState";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { notify } from "../lib/notifications";
 import {
@@ -19,6 +20,8 @@ import {
 } from "../lib/format";
 import SummonerIcon from "../components/SummonerIcon";
 import { FilterChip } from "../components/FilterChip";
+import { SearchInput } from "../components/SearchInput";
+import { ACCOUNT_SEARCH_FROM } from "../components/settings/accounts";
 import { Title } from "../components/live/shared";
 import { TransferProgress } from "../components/TransferProgress";
 
@@ -44,6 +47,14 @@ const TABLE_LABELS: Record<string, string> = {
   ignored_games: "Ignored matches",
   riot_sync_state: "Sync positions",
 };
+
+// Shown without "Show all tables": what most people ask about
+const MAIN_TABLES = new Set([
+  "games",
+  "summoner",
+  "match_timeline_status",
+  "match_participant_augments",
+]);
 
 function Stat({ label, value, sub }: { label: string; value: ReactNode; sub: string }) {
   return (
@@ -157,6 +168,9 @@ export default function Storage() {
   const s = stats.data;
   const day = (time: number | null) => (time ? formatDate(time) : "—");
   const maxRows = s?.tables[0]?.rows || 1;
+  const [allTables, setAllTables] = useViewState("storage.allTables", false);
+  const [accountSearch, setAccountSearch] = useState("");
+  const tables = allTables ? s?.tables : s?.tables.filter((table) => MAIN_TABLES.has(table.name));
 
   return (
     <div className="flex min-h-full w-full flex-col gap-4">
@@ -236,7 +250,7 @@ export default function Storage() {
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
         <div className="app-tile min-w-0">
           <Title>What is stored</Title>
-          {s?.tables.map((table) => (
+          {tables?.map((table) => (
             <div
               key={table.name}
               className="grid grid-cols-[minmax(0,1fr)_8rem_6rem] items-center gap-3 py-1.5 text-body"
@@ -256,6 +270,15 @@ export default function Storage() {
               </span>
             </div>
           ))}
+          {s && s.tables.length > MAIN_TABLES.size && (
+            <button
+              type="button"
+              className="mt-2 text-body text-lol-crimson-bright hover:underline"
+              onClick={() => setAllTables(!allTables)}
+            >
+              {allTables ? "Show main tables" : `Show all tables (${s.tables.length})`}
+            </button>
+          )}
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
@@ -289,24 +312,38 @@ export default function Storage() {
 
           <div className="app-tile">
             <Title>Accounts</Title>
-            {accounts.data?.map((account) => (
-              <div
-                key={account.puuid}
-                className="grid grid-cols-[2rem_minmax(0,1fr)_6rem_6rem] items-center gap-3 py-1 text-body"
-              >
-                <SummonerIcon iconId={account.profileIconId} size={28} className="rounded-tile" />
-                <span className="truncate text-lol-text-bright">
-                  {account.gameName ?? "Unknown"}
-                  {account.tagLine ? `#${account.tagLine}` : ""}
-                </span>
-                <span className="text-right font-mono tabular-nums text-lol-text">
-                  {formatNumber(account.gameCount)} games
-                </span>
-                <span className="text-right text-lol-text">
-                  {account.lastSeen ? formatTimeAgo(account.lastSeen) : "—"}
-                </span>
-              </div>
-            ))}
+            {(accounts.data?.length ?? 0) >= ACCOUNT_SEARCH_FROM && (
+              <SearchInput
+                className="mb-2 w-64"
+                placeholder="Search accounts"
+                value={accountSearch}
+                onChange={(event) => setAccountSearch(event.target.value)}
+              />
+            )}
+            {accounts.data
+              ?.filter((account) =>
+                `${account.gameName ?? ""}#${account.tagLine ?? ""}`
+                  .toLowerCase()
+                  .includes(accountSearch.trim().toLowerCase()),
+              )
+              .map((account) => (
+                <div
+                  key={account.puuid}
+                  className="grid grid-cols-[2rem_minmax(0,1fr)_6rem_6rem] items-center gap-3 py-1 text-body"
+                >
+                  <SummonerIcon iconId={account.profileIconId} size={28} className="rounded-tile" />
+                  <span className="truncate text-lol-text-bright">
+                    {account.gameName ?? "Unknown"}
+                    {account.tagLine ? `#${account.tagLine}` : ""}
+                  </span>
+                  <span className="text-right font-mono tabular-nums text-lol-text">
+                    {formatNumber(account.gameCount)} games
+                  </span>
+                  <span className="text-right text-lol-text">
+                    {account.lastSeen ? formatTimeAgo(account.lastSeen) : "—"}
+                  </span>
+                </div>
+              ))}
           </div>
         </div>
       </div>

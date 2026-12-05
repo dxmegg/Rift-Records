@@ -384,6 +384,21 @@
           "#f3e8e9"
         ]
       },
+      "defeat-red-text": {
+        "role": "semantic",
+        "displayName": "Defeat Red Text",
+        "canonical": "#e05a66",
+        "tonalRamp": [
+          "#321a1c",
+          "#60252a",
+          "#932932",
+          "#bf3641",
+          "#d15c66",
+          "#dd888f",
+          "#e6bdc0",
+          "#f3e8e9"
+        ]
+      },
       "prestige-gold": {
         "role": "secondary",
         "displayName": "Prestige Gold",

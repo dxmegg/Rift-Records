@@ -315,7 +315,9 @@ export function LivePulse({
               {pulse.streaks.slice(0, 4).map(({ player, streak }) => (
                 <div key={player.riotId || player.summonerName} className="flex items-center gap-2">
                   <Who player={player} fallback={player.championName} ally={side(player)} />
-                  <b className="font-display text-body text-lol-gold">{streak} in a row</b>
+                  <b className="font-display text-body text-lol-crimson-bright">
+                    {streak} in a row
+                  </b>
                 </div>
               ))}
             </div>
@@ -383,7 +385,7 @@ export function LivePulse({
                   fallback={pulse.bestStreak.player.championName}
                   ally={side(pulse.bestStreak.player)}
                 />
-                <b className="font-display text-body text-lol-gold">
+                <b className="font-display text-body text-lol-crimson-bright">
                   {pulse.bestStreak.streak} kills
                 </b>
               </div>
@@ -406,7 +408,7 @@ export function LivePulse({
                   fallback={pulse.bestMulti.player.championName}
                   ally={side(pulse.bestMulti.player)}
                 />
-                <b className="font-display text-body text-lol-gold">
+                <b className="font-display text-body text-lol-crimson-bright">
                   {streakLabel(pulse.bestMulti.kills)}
                 </b>
                 <span className="text-caption text-lol-text">

@@ -314,12 +314,18 @@ const RARITIES: Array<{ key: string; label: string; text: string; dot: string; b
   },
 ];
 
+// Win rate steps follow the Mayhem view; ALL mixes modes and keeps the plain steps
+function useWinRateMode(): "mayhem" | null {
+  return useActiveMode()[0] === "mayhem" ? "mayhem" : null;
+}
+
 function winRateOf(row: { wins: number; picks: number }): number {
   return row.picks > 0 ? (row.wins / row.picks) * 100 : 0;
 }
 
 // One row per rarity: the five most picked augments, plus the best win rate among those with enough picks.
 function AugmentRarityRows({ stats }: { stats: AugmentStats[] }) {
+  const mode = useWinRateMode();
   const augmentData = useAugmentData(undefined);
   return (
     <div className="flex flex-col gap-3">
@@ -367,7 +373,8 @@ function AugmentRarityRows({ stats }: { stats: AugmentStats[] }) {
                         <div className="whitespace-nowrap text-caption text-lol-text">
                           {aug.picks}× ·{" "}
                           <QualityValue
-                            tier={qualityTier("winRate", rate, null, aug.picks)}
+                            tier={qualityTier("winRate", rate, mode, aug.picks)}
+                            games={aug.picks}
                             className="font-display font-bold"
                           >
                             {rate.toFixed(0)}%
@@ -397,7 +404,8 @@ function AugmentRarityRows({ stats }: { stats: AugmentStats[] }) {
                     </div>
                     <div className="text-caption text-lol-text">
                       <QualityValue
-                        tier={qualityTier("winRate", winRateOf(best), null, best.picks)}
+                        tier={qualityTier("winRate", winRateOf(best), mode, best.picks)}
+                        games={best.picks}
                         className="font-display text-title font-bold"
                       >
                         {winRateOf(best).toFixed(1)}%
@@ -419,6 +427,7 @@ function AugmentRarityRows({ stats }: { stats: AugmentStats[] }) {
 
 // Most built items with how often each was built and the win rate when it was.
 function TopItemsList({ rows }: { rows: OwnedItemStats[] }) {
+  const mode = useWinRateMode();
   const items = useItemData(undefined);
   // Merged before the cut, or two mode variants of one item take two of the five places
   const top = mergeItemsByName(rows, (id) => getItemName(items, id)).slice(0, 5);
@@ -437,7 +446,8 @@ function TopItemsList({ rows }: { rows: OwnedItemStats[] }) {
               <div className="text-caption text-lol-text">{row.picks} games</div>
             </div>
             <QualityValue
-              tier={qualityTier("winRate", rate, null, row.picks)}
+              tier={qualityTier("winRate", rate, mode, row.picks)}
+              games={row.picks}
               className="font-display text-title font-bold"
             >
               {rate.toFixed(0)}%
@@ -637,6 +647,7 @@ export function HomeDashboard({
   const live = useLiveGame();
   const [dataMode] = useActiveMode();
   const isMayhem = dataMode === "mayhem";
+  const winRateMode = useWinRateMode();
   const [devMode] = useDevMode();
   // The Runes page is under Work in progress, and Mayhem has no runes
   const showRunes = devMode && !isMayhem;
@@ -1112,7 +1123,13 @@ export function HomeDashboard({
                   </span>
                   <span className="text-caption text-lol-text">{champion.games}g</span>
                   <QualityValue
-                    tier={qualityTier("winRate", champion.winRate * 100, null, champion.games)}
+                    tier={qualityTier(
+                      "winRate",
+                      champion.winRate * 100,
+                      winRateMode,
+                      champion.games,
+                    )}
+                    games={champion.games}
                     className="w-10 text-right font-display text-title font-bold"
                   >
                     {Math.round(champion.winRate * 100)}%
@@ -1317,7 +1334,8 @@ export function HomeDashboard({
                     </span>
                     <span className="text-caption text-lol-text">{friend.games}g</span>
                     <QualityValue
-                      tier={qualityTier("winRate", rate, null, friend.games)}
+                      tier={qualityTier("winRate", rate, winRateMode, friend.games)}
+                      games={friend.games}
                       className="w-10 text-right font-display text-title font-bold"
                     >
                       {Math.round(rate)}%

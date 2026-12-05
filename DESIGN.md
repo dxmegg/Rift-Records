@@ -121,7 +121,7 @@ components:
 
 # Design System: Rift Records
 
-> **Source of truth.** This file describes the look approved on the design mock-up (pattern "hybrid", AMOLED background, matte). The code does not fully match it yet; the differences are listed at the end under "Current code differs". New work follows this file, and old screens move over when they are reworked.
+> **Source of truth.** This file describes the look approved on the design mock-up (pattern "hybrid", AMOLED background, matte), and the code follows it. New work follows this file; when the two disagree, this file wins.
 
 ## Overview
 
@@ -177,16 +177,16 @@ The **mode accent** marks where you are: the active navigation item, panel headi
 
 Stat values are coloured by how good they are, like item rarity in games: each step up is rarer.
 
-| Step     | Meaning                                                           | Colour                                                     |
-| -------- | ----------------------------------------------------------------- | ---------------------------------------------------------- |
-| q1       | poor                                                              | **Quality Poor** ({colors.quality-poor})                   |
-| q2       | average                                                           | Ink, no colour                                             |
-| q3       | good                                                              | **Quality Good** ({colors.quality-good})                   |
-| q4       | great                                                             | **Quality Great** ({colors.quality-great})                 |
-| q5       | elite                                                             | **Quality Elite** ({colors.quality-elite})                 |
-| prestige | perfect or near-perfect: 90–100% rates, very high KDA, score 9–10 | **Prestige Gold** ({colors.prestige-gold}), animated shine |
+| Step     | Meaning                                                        | Colour                                                     |
+| -------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
+| q1       | poor                                                           | **Quality Poor** ({colors.quality-poor})                   |
+| q2       | average                                                        | Ink, no colour                                             |
+| q3       | good                                                           | **Quality Good** ({colors.quality-good})                   |
+| q4       | great                                                          | **Quality Great** ({colors.quality-great})                 |
+| q5       | elite                                                          | **Quality Elite** ({colors.quality-elite})                 |
+| prestige | perfect or near-perfect: the owner's top 3% per mode, score 10 | **Prestige Gold** ({colors.prestige-gold}), animated shine |
 
-Thresholds per stat and per mode live in code. The ladder is colour only, by the owner's choice (no extra marks for colour-blind users). q5 sits close to the Arena accent; the overlap is accepted (owner's decision). Colour only the key values of a panel (two to four), not every number.
+Thresholds per stat and per mode live in code (`lib/quality.ts`): KDA, damage per minute and the Mayhem win rate take the owner's own spread (bottom 20% poor, top 10% elite, top 3% prestige); OP score has fixed steps. A win rate needs 10 games and is graded as if 10 more games sat at the middle step, so a short lucky run is not elite; the hover names the step and the games. Averages that mix modes get no colour. The ladder is colour only, by the owner's choice (no extra marks for colour-blind users). q5 sits close to the Arena accent; the overlap is accepted (owner's decision). Colour only the key values of a panel (two to four), not every number.
 
 ### Semantic
 
@@ -330,7 +330,3 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 - **Don't** show a remake as a win or a loss.
 - **Don't** use Riot's logos, artwork or brand marks as decoration; borrow the game-client genre, not its assets.
 - **Don't** put chart series colours on chrome.
-
-## Current code differs
-
-Until the colour and look revision lands, the code still has: a red-cast background (`#0d080c`) and warm ink; a crimson accent (`#d22b47`) in the default look; glass cards with blur, lit edges, drop shadows and accent glow; 8–16px rounded corners; bevelled `.bevel-*` utilities and 3px coloured tile tops; the system UI face for body text and tabular figures instead of Plex Mono; gold on sorted columns and input focus; inputs in old blue-grey `lol-*` colours. Do not copy these into new work. Region themes are deferred to future plans.

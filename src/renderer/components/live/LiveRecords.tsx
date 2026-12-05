@@ -36,7 +36,7 @@ export function LiveRecords() {
   const shown = PEAK_ROWS.filter((r) => byStat.has(r.key) && !r.penetration);
 
   return (
-    <Panel variant="tile" accent="var(--color-lol-gold)">
+    <Panel variant="tile">
       <Title
         aside={
           <div className="w-[240px]">

@@ -276,7 +276,7 @@ export function MatchCompareTable({ players }: { players: ParsedParticipant[] })
             {ordered.map((p) => (
               <th key={p.participantId} className="px-2 pb-1">
                 <div
-                  className={`mx-auto w-fit rounded-tile border-b-2 pb-1 ${
+                  className={`mx-auto w-fit border-b-2 pb-1 ${
                     p.win ? "border-lol-win" : "border-lol-loss"
                   }`}
                 >

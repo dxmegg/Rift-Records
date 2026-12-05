@@ -1,6 +1,7 @@
 import ChampionIcon from "./ChampionIcon";
 import SummonerIcon from "./SummonerIcon";
 import { formatNumber } from "../lib/format";
+import { scoreClass } from "../lib/quality";
 
 interface HistoryStatRowProps {
   gameName: string;
@@ -86,7 +87,12 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
   };
   addExtra("Average in wins", props.avgScoreWins, "text-lol-win");
   addExtra("Average in losses", props.avgScoreLosses, "text-lol-loss-text");
-  addExtra("Best game", props.bestScore, "text-lol-gold", 2);
+  addExtra(
+    "Best game",
+    props.bestScore,
+    props.bestScore != null ? scoreClass(props.bestScore) : "text-lol-text-bright",
+    2,
+  );
   addExtra("Worst game", props.worstScore, "text-lol-text-bright", 2);
   if (props.avgScoreWins != null && props.avgScoreLosses != null)
     scoreExtras.push([
@@ -137,7 +143,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
               <span className="mr-2.5 text-lol-win">{props.wins}W</span>
               <span className="text-lol-loss-text">{props.losses}L</span>
             </b>
-            <b className="font-display text-headline font-bold text-lol-gold">
+            <b className="font-display text-headline font-bold text-lol-text-bright">
               {props.winRate.toFixed(2)}%
             </b>
           </div>
@@ -164,7 +170,9 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
           <div className="grid flex-1 grid-cols-2 content-center items-baseline gap-x-8 gap-y-4">
             <div>
               <span className="block text-body text-lol-text">Average</span>
-              <b className="font-display text-display font-bold leading-none text-lol-gold">
+              <b
+                className={`font-display text-display font-bold leading-none ${props.avgScore != null ? scoreClass(props.avgScore) : "text-lol-text-bright"}`}
+              >
                 {props.avgScore != null ? props.avgScore.toFixed(1) : "—"}
                 <small className="text-section font-medium text-lol-text">/10</small>
               </b>
@@ -181,7 +189,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             <div className="mt-4">
               <div className="relative h-2 rounded-full bg-white/[0.06]">
                 <i
-                  className="absolute inset-y-0 left-0 rounded-full bg-lol-gold"
+                  className="absolute inset-y-0 left-0 rounded-full bg-lol-text"
                   style={{ width: `${Math.min(100, props.avgScore * 10)}%` }}
                 />
                 {props.teamAvgScore != null && (
@@ -222,12 +230,12 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             </div>
           )}
           <div className="mt-auto grid grid-cols-[44px_40px_1fr_50px] items-center gap-2.5 pt-5 text-body">
-            <span className="rounded-tile bg-lol-gold px-2 py-0.5 text-caption font-bold tracking-wider text-[#241705]">
+            <span className="rounded-tile bg-lol-crimson px-2 py-0.5 text-caption font-bold tracking-wider text-on-accent">
               MVP
             </span>
             <b className="text-right font-display font-semibold tabular-nums">{props.mvpCount}</b>
             <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.05]">
-              <i className="block h-full bg-lol-gold" style={{ width: `${props.mvpShare}%` }} />
+              <i className="block h-full bg-lol-crimson" style={{ width: `${props.mvpShare}%` }} />
             </div>
             <em className="text-right not-italic text-lol-text">{props.mvpShare.toFixed(1)}%</em>
           </div>
@@ -252,7 +260,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             </h2>
             <div className="flex flex-1 flex-col justify-center py-3">
               <div className="font-display text-display font-bold leading-none">
-                <span className="text-lol-gold">{props.avgKills.toFixed(1)}</span>
+                <span className="text-lol-text-bright">{props.avgKills.toFixed(1)}</span>
                 <span className="mx-1.5 font-medium text-lol-text">/</span>
                 <span className="text-lol-loss-text">{props.avgDeaths.toFixed(1)}</span>
                 <span className="mx-1.5 font-medium text-lol-text">/</span>
@@ -308,7 +316,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                 </span>
               </div>
               <div>
-                <b className="block font-display text-title font-semibold text-lol-gold">
+                <b className="block font-display text-title font-semibold text-lol-text-bright">
                   {formatNumber(props.avgGold)}
                 </b>
                 <span className="block text-caption leading-snug text-lol-text">
@@ -339,7 +347,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
               )}
               {perMin(props.avgGold) != null && (
                 <div>
-                  <b className="block font-display text-title font-semibold text-lol-gold">
+                  <b className="block font-display text-title font-semibold text-lol-text-bright">
                     {formatNumber(Math.round(perMin(props.avgGold) ?? 0))}
                   </b>
                   <span className="block text-caption leading-snug text-lol-text">
@@ -419,7 +427,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
               <h2 className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
                 Multikills
               </h2>
-              <b className="font-display text-headline font-bold text-lol-gold">
+              <b className="font-display text-headline font-bold text-lol-text-bright">
                 {formatNumber(props.multikillsTotal)}
               </b>
             </div>
@@ -428,36 +436,26 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                 const rows: Array<{
                   key: string;
                   label: string;
-                  pillClass: string;
-                  barClass: string;
                   data: { count: number; games: number };
                 }> = [
                   {
                     key: "double",
                     label: "Double",
-                    pillClass: "pill d",
-                    barClass: "bg-lol-assist",
                     data: props.doubles,
                   },
                   {
                     key: "triple",
                     label: "Triple",
-                    pillClass: "pill t",
-                    barClass: "bg-lol-gold",
                     data: props.triples,
                   },
                   {
                     key: "quadra",
                     label: "Quadra",
-                    pillClass: "pill q",
-                    barClass: "bg-lol-violet",
                     data: props.quadras,
                   },
                   {
                     key: "penta",
                     label: "Penta",
-                    pillClass: "pill p",
-                    barClass: "bg-lol-loss",
                     data: props.pentas,
                   },
                 ];
@@ -467,17 +465,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                   return (
                     <div key={row.key}>
                       <div className="grid grid-cols-[80px_1fr_48px] items-center gap-2.5 text-body text-lol-text">
-                        <span
-                          className={`justify-self-start rounded-full border px-2.5 py-1 font-display text-caption font-semibold ${
-                            row.key === "double"
-                              ? "border-lol-assist/50 bg-lol-assist/10 text-lol-assist"
-                              : row.key === "triple"
-                                ? "border-lol-gold/55 bg-lol-gold/10 text-lol-gold"
-                                : row.key === "quadra"
-                                  ? "border-lol-violet/55 bg-lol-violet/10 text-lol-violet"
-                                  : "border-lol-loss/60 bg-lol-loss/12 text-lol-loss-text"
-                          }`}
-                        >
+                        <span className="justify-self-start rounded-item border border-lol-border px-2.5 py-1 font-display text-caption font-semibold text-lol-text-bright">
                           {row.label}
                         </span>
                         <div>
@@ -491,10 +479,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                       <div className="mt-1 grid grid-cols-[80px_1fr_48px] gap-2.5">
                         <span />
                         <div className="h-[5px] overflow-hidden rounded-full bg-white/[0.05]">
-                          <i
-                            className={`block h-full ${row.barClass}`}
-                            style={{ width: `${share}%` }}
-                          />
+                          <i className="block h-full bg-lol-text" style={{ width: `${share}%` }} />
                         </div>
                         <span />
                       </div>
