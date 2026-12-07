@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LivePlayer, StoredLiveGame } from "../../../shared/api";
+import { isArenaQueue } from "../../../shared/queues";
 import { cleanSkillLog } from "../../../shared/skills";
 import { fmtClock } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
@@ -165,13 +166,22 @@ export function LiveGameData({ gameId }: { gameId: number }) {
 
   if (!data) return null;
   const players = data.snapshot.players;
-  const allyTeam = players.find((p) => p.isMe)?.team === "CHAOS" ? "CHAOS" : "ORDER";
+  const myTeam = players.find((p) => p.isMe)?.team;
+  const allyTeam =
+    (myTeam === "ORDER" || myTeam === "CHAOS") &&
+    data.snapshot.game?.mode !== "CHERRY" &&
+    !isArenaQueue(data.snapshot.game?.queueId) &&
+    players.every((p) => p.team === "ORDER" || p.team === "CHAOS") &&
+    players.some((p) => p.team !== myTeam)
+      ? myTeam
+      : "";
   const late = (data.firstSampleSec ?? 0) > 60;
 
   return (
     <div className="flex flex-col gap-5">
       <LivePulse
         events={data.snapshot.events}
+        eventsAvailable={data.snapshot.eventsAvailable}
         players={players}
         allyTeam={allyTeam}
         clockSec={data.durationSec}
@@ -190,13 +200,18 @@ export function LiveGameData({ gameId }: { gameId: number }) {
           Live game data
         </Title>
         <div className="flex flex-col gap-6">
-          <LiveTrends history={data.series} allyTeam={allyTeam} />
+          {allyTeam && <LiveTrends history={data.series} allyTeam={allyTeam} />}
           {data.skillLog && data.skillLog.length > 0 && <SkillOrder log={data.skillLog} />}
           {data.itemLog && <BuildOrder data={data} players={players} />}
           {data.champSelect && <DraftInfo cs={data.champSelect} />}
         </div>
       </Panel>
-      <LiveEvents events={data.snapshot.events} players={players} allyTeam={allyTeam} />
+      <LiveEvents
+        events={data.snapshot.events}
+        eventsAvailable={data.snapshot.eventsAvailable}
+        players={players}
+        allyTeam={allyTeam}
+      />
     </div>
   );
 }

@@ -27,7 +27,7 @@ type Pulse = {
 // Everything here is derived from the game's own event feed: who is on a run right now, who has been
 // trading kills lately, and which moments stood out so far.
 function computePulse(events: LiveEvent[], players: LivePlayer[], nowSec: number): Pulse {
-  const key = (p: LivePlayer) => p.riotId || p.summonerName;
+  const key = (p: LivePlayer) => p.puuid || p.riotId || p.summonerName;
   const streak = new Map<string, number>();
   const kills = new Map<string, number>();
   const deaths = new Map<string, number>();
@@ -75,7 +75,10 @@ function computePulse(events: LiveEvent[], players: LivePlayer[], nowSec: number
       if (who) {
         // The kill itself carries the victim, and is logged at the same moment
         const kill = sorted.find(
-          (k) => k.name === "ChampionKill" && Math.abs(k.time - e.time) < 1.5,
+          (k) =>
+            k.name === "ChampionKill" &&
+            findPlayer(players, k.killer) === who &&
+            Math.abs(k.time - e.time) < 1.5,
         );
         pulse.firstBlood = {
           player: who,
@@ -112,7 +115,7 @@ function computePulse(events: LiveEvent[], players: LivePlayer[], nowSec: number
 
 function Tile({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="rounded-card border border-lol-border/60 bg-black/25 px-4 py-3" title={hint}>
+    <div className="min-w-0 border-t border-lol-border pt-2 pb-1" title={hint}>
       <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
         {label}
       </div>
@@ -122,17 +125,25 @@ function Tile({ label, hint, children }: { label: string; hint?: string; childre
 }
 
 // Two numbers, yours and theirs, in the side colours used everywhere on the tab
-function Versus({ ally, enemy, suffix = "" }: { ally: number; enemy: number; suffix?: string }) {
+function Versus({
+  ally,
+  enemy,
+  suffix = "",
+}: {
+  ally: number | null;
+  enemy: number | null;
+  suffix?: string;
+}) {
   return (
-    <div className="flex items-baseline gap-2 font-display text-headline font-bold tabular-nums">
+    <div className="flex items-baseline gap-2 font-mono text-section font-semibold tabular-nums">
       <span className={SIDE.ally.text}>
-        {ally}
-        {suffix}
+        {ally ?? "—"}
+        {ally !== null && suffix}
       </span>
       <span className="text-title text-fg-subtle">:</span>
       <span className={SIDE.enemy.text}>
-        {enemy}
-        {suffix}
+        {enemy ?? "—"}
+        {enemy !== null && suffix}
       </span>
     </div>
   );
@@ -170,7 +181,7 @@ function Roster({
         return (
           <span
             key={p.riotId || p.summonerName}
-            title={`${p.championName}${p.isDead ? ` · back in ${Math.ceil(p.respawnTimer)}s` : ""}`}
+            title={`${p.championName}${p.isDead && !p.missing?.includes("respawnTimer") ? ` · back in ${Math.ceil(p.respawnTimer)}s` : ""}`}
             className={`relative inline-flex rounded-tile ring-1 ${tone.ring} ${p.isDead ? "opacity-40 grayscale" : ""}`}
           >
             {id != null && <ChampionIcon championId={id} size={30} className="rounded-tile" />}
@@ -188,12 +199,14 @@ function Roster({
 
 export function LivePulse({
   events,
+  eventsAvailable = true,
   players,
   allyTeam,
   clockSec,
   finished = false,
 }: {
   events: LiveEvent[];
+  eventsAvailable?: boolean;
   players: LivePlayer[];
   allyTeam: string;
   clockSec: number;
@@ -202,13 +215,44 @@ export function LivePulse({
 }) {
   const enemyTeam = allyTeam === "ORDER" ? "CHAOS" : "ORDER";
   const pulse = useMemo(() => computePulse(events, players, clockSec), [events, players, clockSec]);
-  const alive = (team: string) => players.filter((p) => p.team === team && !p.isDead).length;
+  const groups = [...new Set(players.map((p) => p.team))];
+  const neutral = !allyTeam;
+  const alive = (team: string) => {
+    const roster = teamPlayers(team);
+    return roster.length && roster.every((p) => !p.missing?.includes("isDead"))
+      ? roster.filter((p) => !p.isDead).length
+      : null;
+  };
   const teamPlayers = (team: string) => players.filter((p) => p.team === team);
-  const longestRespawn = (team: string) =>
-    Math.max(0, ...players.filter((p) => p.team === team && p.isDead).map((p) => p.respawnTimer));
-  const minutes = Math.max(clockSec / 60, 1 / 60);
-  const pace = (team: string) => Math.round(((pulse.total[team] ?? 0) / minutes) * 10) / 10;
-  const side = (p: LivePlayer) => p.team === allyTeam;
+  const longestRespawn = (team: string) => {
+    const dead = teamPlayers(team).filter((p) => p.isDead && !p.missing?.includes("respawnTimer"));
+    return dead.length ? `${Math.ceil(Math.max(...dead.map((p) => p.respawnTimer)))}s` : "—";
+  };
+  const minutes = clockSec / 60;
+  const pace = (team: string) =>
+    eventsAvailable && minutes > 0
+      ? Math.round(((pulse.total[team] ?? 0) / minutes) * 10) / 10
+      : null;
+  const side = (p: LivePlayer) => (neutral ? null : p.team === allyTeam);
+  const byGroup = (metric: (team: string) => number | null, suffix = "") =>
+    neutral ? (
+      <ul className="space-y-1 text-body text-lol-text">
+        {groups.filter(Boolean).map((team) => (
+          <li key={team}>
+            {team} · {metric(team) ?? "—"}
+            {suffix}
+          </li>
+        ))}
+        {groups.includes("") && (
+          <li>
+            Unassigned players · {metric("") ?? "—"}
+            {suffix}
+          </li>
+        )}
+      </ul>
+    ) : (
+      <Versus ally={metric(allyTeam)} enemy={metric(enemyTeam)} suffix={suffix} />
+    );
   const kd = (a: number, b: number) => (
     <b className="font-display tabular-nums">
       <span className={SIDE.ally.text}>{a}</span>
@@ -233,31 +277,43 @@ export function LivePulse({
       <Title
         aside={
           <span className="text-body text-lol-text">
-            {finished ? "From the recorded event feed" : "From the event feed"}
+            {!eventsAvailable
+              ? "Event feed unavailable"
+              : finished
+                ? "From the recorded event feed"
+                : "From available events"}
           </span>
         }
       >
         Pulse
       </Title>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <h3 className="mb-2 font-display text-title font-semibold text-lol-text-bright">
+        {finished ? "At match end" : "Now"}
+      </h3>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-4">
         <Tile
           label={
             finished ? `Kills, final ${WINDOW_SEC / 60} min` : `Kills, last ${WINDOW_SEC / 60} min`
           }
           hint={`Champion kills by each team in the ${finished ? "last" : "most recent"} three minutes`}
         >
-          <Versus ally={pulse.recent[allyTeam] ?? 0} enemy={pulse.recent[enemyTeam] ?? 0} />
-          <ShareBar ally={pulse.recent[allyTeam] ?? 0} enemy={pulse.recent[enemyTeam] ?? 0} />
-          <div className="mt-1.5 text-caption text-lol-text">
-            {finished ? "Who won the last fights" : "Who is winning the current fights"}
-          </div>
+          {byGroup((team) => (eventsAvailable ? (pulse.recent[team] ?? 0) : null))}
+          {!neutral && (
+            <ShareBar ally={pulse.recent[allyTeam] ?? 0} enemy={pulse.recent[enemyTeam] ?? 0} />
+          )}
+          <div className="mt-1.5 text-caption text-lol-text">Count of reported champion kills</div>
         </Tile>
 
         <Tile label="Kill pace" hint="Champion kills per minute over the whole game so far">
-          <Versus ally={pace(allyTeam)} enemy={pace(enemyTeam)} suffix="/min" />
-          <ShareBar ally={pulse.total[allyTeam] ?? 0} enemy={pulse.total[enemyTeam] ?? 0} />
+          {byGroup(pace, "/min")}
+          {!neutral && (
+            <ShareBar ally={pulse.total[allyTeam] ?? 0} enemy={pulse.total[enemyTeam] ?? 0} />
+          )}
           <div className="mt-1.5 text-caption text-lol-text">
-            {pulse.total[allyTeam] ?? 0} vs {pulse.total[enemyTeam] ?? 0} kills
+            {eventsAvailable &&
+              (neutral
+                ? "Reported kills"
+                : `${pulse.total[allyTeam] ?? 0} vs ${pulse.total[enemyTeam] ?? 0} reported kills`)}
             {pulse.busiest && (
               <>
                 {" · "}bloodiest minute {fmtClock(pulse.busiest.minute * 60)} with{" "}
@@ -271,16 +327,19 @@ export function LivePulse({
           label={finished ? "Alive at the end" : "Alive now"}
           hint="Champions that are not waiting to respawn"
         >
-          <Versus ally={alive(allyTeam)} enemy={alive(enemyTeam)} />
-          <div className="mt-2 flex flex-col gap-1.5">
-            <Roster players={teamPlayers(allyTeam)} tone={SIDE.ally} />
-            <Roster players={teamPlayers(enemyTeam)} tone={SIDE.enemy} />
-          </div>
-          <div className="mt-1.5 text-caption text-lol-text">
-            {longestRespawn(allyTeam) > 0 || longestRespawn(enemyTeam) > 0
-              ? `Longest respawn: you ${Math.ceil(longestRespawn(allyTeam))}s, enemy ${Math.ceil(longestRespawn(enemyTeam))}s`
-              : "Everyone is up"}
-          </div>
+          {byGroup(alive)}
+          {!neutral && (
+            <>
+              <div className="mt-2 flex flex-col gap-1.5">
+                <Roster players={teamPlayers(allyTeam)} tone={SIDE.ally} />
+                <Roster players={teamPlayers(enemyTeam)} tone={SIDE.enemy} />
+              </div>
+              <div className="mt-1.5 text-caption text-lol-text">
+                Longest reported respawn · your team {longestRespawn(allyTeam)}, enemy{" "}
+                {longestRespawn(enemyTeam)}
+              </div>
+            </>
+          )}
         </Tile>
 
         <Tile label="Aces and shutdowns" hint="Team wipes, and kills that ended a three-kill run">
@@ -288,14 +347,22 @@ export function LivePulse({
             <div>
               <div className="flex items-baseline justify-between text-section">
                 <span className="text-caption text-lol-text">Aces</span>
-                {kd(pulse.aces[allyTeam] ?? 0, pulse.aces[enemyTeam] ?? 0)}
+                {!eventsAvailable
+                  ? "—"
+                  : neutral
+                    ? byGroup((team) => pulse.aces[team] ?? 0)
+                    : kd(pulse.aces[allyTeam] ?? 0, pulse.aces[enemyTeam] ?? 0)}
               </div>
               <div className="text-caption text-fg-subtle">Whole team wiped out</div>
             </div>
             <div>
               <div className="flex items-baseline justify-between text-section">
                 <span className="text-caption text-lol-text">Shutdowns</span>
-                {kd(pulse.shutdowns[allyTeam] ?? 0, pulse.shutdowns[enemyTeam] ?? 0)}
+                {!eventsAvailable
+                  ? "—"
+                  : neutral
+                    ? byGroup((team) => pulse.shutdowns[team] ?? 0)
+                    : kd(pulse.shutdowns[allyTeam] ?? 0, pulse.shutdowns[enemyTeam] ?? 0)}
               </div>
               <div className="text-caption text-fg-subtle">A run of three kills cut short</div>
             </div>
@@ -308,7 +375,9 @@ export function LivePulse({
         >
           {pulse.streaks.length === 0 ? (
             <div className="text-body text-lol-text">
-              {finished ? "Nobody was on a streak." : "Nobody is on a streak right now."}
+              {finished
+                ? "No recorded active streak."
+                : "No active streak in the available events."}
             </div>
           ) : (
             <div className="flex flex-col gap-1.5">
@@ -346,7 +415,11 @@ export function LivePulse({
             </div>
           )}
         </Tile>
-
+      </div>
+      <h3 className="mt-4 mb-2 font-display text-title font-semibold text-lol-text-bright">
+        Match highlights
+      </h3>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
         <Tile label="First blood">
           {pulse.firstBlood ? (
             <>
@@ -361,7 +434,15 @@ export function LivePulse({
                 {pulse.firstBlood.victim && (
                   <>
                     {" · "}took out{" "}
-                    <b className={side(pulse.firstBlood.victim) ? SIDE.ally.text : SIDE.enemy.text}>
+                    <b
+                      className={
+                        neutral
+                          ? "text-lol-text-bright"
+                          : side(pulse.firstBlood.victim)
+                            ? SIDE.ally.text
+                            : SIDE.enemy.text
+                      }
+                    >
                       {pulse.firstBlood.victim.championName}
                     </b>
                   </>
@@ -369,7 +450,7 @@ export function LivePulse({
               </div>
             </>
           ) : (
-            <div className="text-body text-lol-text">Not drawn yet.</div>
+            <div className="text-body text-lol-text">No first blood reported.</div>
           )}
         </Tile>
 
@@ -395,7 +476,7 @@ export function LivePulse({
               </div>
             </>
           ) : (
-            <div className="text-body text-lol-text">No run of two or more yet.</div>
+            <div className="text-body text-lol-text">No run of two or more reported.</div>
           )}
         </Tile>
 
@@ -421,7 +502,7 @@ export function LivePulse({
               </div>
             </>
           ) : (
-            <div className="text-body text-lol-text">No multikills yet.</div>
+            <div className="text-body text-lol-text">No multikills reported.</div>
           )}
         </Tile>
       </div>

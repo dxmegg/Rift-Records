@@ -4,7 +4,10 @@ import { useLcuStatus } from "./useLcuStatus";
 
 const POLL_MS = 2_000;
 
-export function useLiveGame(): {
+export function useLiveGame(
+  includeScoreboard = true,
+  enabled = true,
+): {
   game: LiveGameData | null;
   session: LiveSessionData | null;
 } {
@@ -15,7 +18,7 @@ export function useLiveGame(): {
   }>({ game: null, session: null });
 
   useEffect(() => {
-    if (status === "disconnected" || status === "connecting") {
+    if (!enabled || status === "disconnected" || status === "connecting") {
       setData({ game: null, session: null });
       return;
     }
@@ -24,11 +27,12 @@ export function useLiveGame(): {
     const tick = async () => {
       try {
         const [game, session] = await Promise.all([
-          window.api.getLiveGame(),
+          includeScoreboard ? window.api.getLiveGame() : null,
           window.api.getLiveSession(),
         ]);
         if (!cancelled) setData({ game, session });
       } catch {
+        // The client can leave a phase while its endpoint is still in flight.
         if (!cancelled) setData({ game: null, session: null });
       }
     };
@@ -39,7 +43,7 @@ export function useLiveGame(): {
       cancelled = true;
       window.clearInterval(handle);
     };
-  }, [status]);
+  }, [status, includeScoreboard, enabled]);
 
   return data;
 }

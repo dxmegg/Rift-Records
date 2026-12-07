@@ -1,0 +1,277 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { registerHooks } from "node:module";
+import { test } from "node:test";
+
+// Renderer and Electron bundles resolve extensionless imports. Node's TS loader needs the suffix.
+function resolveTypeScript(specifier, context, next) {
+  const relativeTypeScript =
+    specifier.startsWith(".") && !specifier.endsWith(".ts") && context.parentURL?.endsWith(".ts");
+  return next(relativeTypeScript ? `${specifier}.ts` : specifier, context);
+}
+
+const loader = registerHooks({ resolve: resolveTypeScript });
+const { normalizeLiveSnapshot } = await import("../src/shared/live-snapshot.ts");
+const { advanceLiveSession, initialLiveSession, findScoutingHistory, leadReadings, playerTotal } =
+  await import("../src/renderer/lib/liveSession.ts");
+const { findPlayer, summarizeTeams, statGroups } = await import("../src/renderer/lib/live.ts");
+const { makeDemoHistory, makeDemoSnapshot } = await import("../src/renderer/lib/liveDemo.ts");
+loader.deregister();
+
+test("Game Flow leaves holes in the timeline and preserves which team is ahead", () => {
+  const sample = (t, allyKills, enemyKills) => ({
+    t,
+    ORDER: { kills: allyKills },
+    CHAOS: { kills: enemyKills },
+  });
+  const history = [sample(5, 0, 3), sample(10, 4, 3), sample(15, null, 3), sample(30, 8, 3)];
+  assert.deepEqual(
+    leadReadings(history, "ORDER", "kills").map(({ t, value }) => [t, value]),
+    [
+      [5, -3],
+      [10, 1],
+      [15, null],
+      [22.5, null],
+      [30, 5],
+    ],
+  );
+  assert.equal(leadReadings(history, "CHAOS", "kills")[0].value, 3);
+});
+
+test("Game Flow demo fills its time range and ends at the sample scoreboard", () => {
+  const demo = makeDemoSnapshot();
+  const history = makeDemoHistory(demo);
+  assert.equal(history.at(-1).t - history[0].t, 180);
+  const teams = summarizeTeams(demo);
+  for (const metric of ["kills", "cs", "itemValue"]) {
+    const points = leadReadings(history, "ORDER", metric);
+    assert.ok(
+      points.every(
+        (point, index) => point.value !== null && (!index || point.t - points[index - 1].t === 5),
+      ),
+    );
+    assert.equal(points.at(-1).value, teams[0][metric] - teams[1][metric]);
+  }
+});
+
+const roster = [
+  {
+    riotId: "Same Name#ONE",
+    summonerName: "Same Name",
+    team: "ORDER",
+    championName: "Ahri",
+    scores: { creepScore: 17, kills: 0 },
+    items: [],
+  },
+  { riotId: "Same Name#TWO", summonerName: "Same Name", team: "CHAOS", scores: { kills: 8 } },
+];
+const rawGame = (time) => ({
+  gameData: { gameTime: time, mapNumber: 12, gameMode: "KIWI" },
+  activePlayer: { riotId: "Same Name#ONE", currentGold: 0 },
+  allPlayers: roster,
+  events: {
+    Events: [
+      { EventID: 1, EventTime: 9, EventName: "ChampionKill", KillerName: "Same Name#TWO" },
+      { EventID: 2, EventTime: 10, EventName: "FutureEvent", FutureField: { seen: true } },
+    ],
+  },
+  futureSection: { untouched: true },
+});
+
+function snapshot(raw, gameId = 10, phase = "InProgress") {
+  return normalizeLiveSnapshot(
+    raw,
+    {
+      gameId,
+      phase,
+      queueId: 2400,
+      roster: [
+        { riotIdGameName: "Same Name", riotIdTagLine: "ONE", puuid: "id-one", championId: 103 },
+        { riotIdGameName: "Same Name", riotIdTagLine: "TWO", puuid: "id-two", championId: 22 },
+      ],
+    },
+    1_000,
+  );
+}
+
+test("live samples preserve scoreboard values, event data and player identity", () => {
+  const raw = rawGame(25);
+  const live = snapshot(raw);
+  assert.equal(live.players[0].creepScore, 17);
+  assert.equal(live.players[0].isMe, true);
+  assert.equal(live.players[0].puuid, "id-one");
+  assert.equal(live.players[1].isMe, false);
+  assert.equal(live.me.currentGold, 0);
+  assert.equal(live.me.missing.includes("currentGold"), false);
+  assert.equal(playerTotal([live.players[0]], "kills"), 0);
+  assert.equal(playerTotal([live.players[1]], "creepScore"), null);
+  assert.equal(findPlayer(live.players, "Same Name"), undefined);
+  assert.equal(findPlayer(live.players, "Same Name#TWO"), live.players[1]);
+  assert.equal(
+    snapshot({ ...raw, activePlayer: { summonerName: "Same Name" } }).players.some(
+      (row) => row.isMe,
+    ),
+    false,
+  );
+  const [blue, red] = summarizeTeams(live);
+  assert.equal(blue.kills, 0);
+  assert.equal(red.kills, 8);
+  assert.equal(live.events.filter((event) => event.name === "ChampionKill").length, 1);
+  assert.equal(live.events[1].name, "FutureEvent");
+  assert.deepEqual(live.events[1].extra, { FutureField: { seen: true } });
+  assert.deepEqual(live.raw.futureSection, { untouched: true });
+
+  const defense = statGroups({ armor: 0 }).find((group) => group.title === "Defense");
+  assert.equal(defense.rows.find((row) => row.label === "Armor").value, "0");
+  assert.equal(defense.rows.find((row) => row.label === "Effective HP (physical)").value, "—");
+
+  // Riot sends the stolen flag in two forms. A PUUID outranks a matching Riot ID.
+  const objectiveSample = snapshot({
+    ...rawGame(25),
+    activePlayer: { riotId: "Same Name#ONE", puuid: "id-one" },
+    allPlayers: [roster[0], { ...roster[0], puuid: "id-one" }],
+    events: {
+      Events: [true, false, "true", "false"].map((Stolen, EventID) => ({
+        EventID,
+        EventName: "DragonKill",
+        EventTime: 20 + EventID,
+        Stolen,
+      })),
+    },
+  });
+  assert.deepEqual(
+    objectiveSample.events.map((event) => event.stolen),
+    [true, false, true, false],
+  );
+  assert.deepEqual(
+    objectiveSample.players.map((player) => player.isMe),
+    [false, true],
+  );
+
+  // Local history can use a stable ID or an unambiguous full Riot ID.
+  const own = live.players[0];
+  assert.equal(findScoutingHistory([{ name: "Same Name#TWO", puuid: null }], own), undefined);
+  assert.equal(
+    findScoutingHistory([{ name: "Same Name#ONE", puuid: "someone-else" }], own),
+    undefined,
+  );
+  assert.equal(findScoutingHistory([{ name: "Same Name", puuid: null }], own), undefined);
+  assert.equal(
+    findScoutingHistory([{ name: "Different Name#ONE", puuid: own.puuid }], own)?.puuid,
+    own.puuid,
+  );
+  assert.equal(
+    findScoutingHistory([{ name: "Same Name#ONE" }, { name: "Same Name#ONE" }], {
+      ...own,
+      puuid: null,
+    }),
+    undefined,
+  );
+  const multi = snapshot({
+    ...rawGame(12),
+    allPlayers: roster.map((p, index) => ({ ...p, team: index + 3 })),
+  });
+  assert.deepEqual(
+    summarizeTeams(multi).map((team) => team.team),
+    ["3", "4"],
+  );
+});
+
+test("a live session handles partial samples, reconnect, pause, match end and rollover", () => {
+  const waiting = advanceLiveSession(initialLiveSession, snapshot({}), false);
+  assert.equal(waiting.status, "waiting");
+  const partial = advanceLiveSession(waiting, snapshot({ gameData: { gameTime: 0 } }), false);
+  assert.equal(partial.snapshot.game.timeSec, 0);
+  const live = advanceLiveSession(partial, snapshot(rawGame(50)), false);
+  const disconnected = advanceLiveSession(live, snapshot({}, null, null), false);
+  assert.equal(disconnected.status, "reconnecting");
+  assert.equal(disconnected.snapshot, live.snapshot);
+  const paused = advanceLiveSession(disconnected, snapshot(rawGame(60)), true);
+  assert.equal(paused.status, "paused");
+  assert.equal(paused.snapshot, live.snapshot);
+  assert.equal(advanceLiveSession(paused, snapshot({}, 99, "EndOfGame"), true), paused);
+  const ended = advanceLiveSession(paused, snapshot({}, 10, "EndOfGame"), true);
+  assert.equal(ended.status, "ended");
+  assert.equal(ended.snapshot, live.snapshot);
+  const last = { ...snapshot(rawGame(55), 10, "EndOfGame"), fetchedAt: 2000 };
+  assert.equal(advanceLiveSession(live, last, false).snapshot, last);
+  assert.equal(advanceLiveSession(live, last, true).snapshot, live.snapshot);
+  assert.equal(advanceLiveSession(initialLiveSession, last, false).snapshot, last);
+  const stale = { ...snapshot(rawGame(45), 10, "EndOfGame"), fetchedAt: 900 };
+  assert.equal(advanceLiveSession(live, stale, false), live);
+  const earlyNext = { ...snapshot(rawGame(2), 99), fetchedAt: 900 };
+  assert.equal(advanceLiveSession(live, earlyNext, false), live);
+
+  const next = advanceLiveSession(ended, snapshot(rawGame(2), 11), true);
+  assert.equal(next.status, "live");
+  assert.equal(next.gameId, 11);
+  assert.equal(next.generation, ended.generation + 1);
+
+  const noId = advanceLiveSession(initialLiveSession, snapshot(rawGame(400), null), false);
+  const rollback = advanceLiveSession(noId, snapshot(rawGame(10), null), false);
+  assert.equal(rollback.status, "waiting");
+  assert.equal(rollback.snapshot, null);
+  const recovered = advanceLiveSession(rollback, snapshot(rawGame(12), null), false);
+  assert.equal(recovered.status, "live");
+});
+
+test("the main-process recorder saves from the game endpoint without a renderer", async () => {
+  const saves = [];
+  let response = rawGame(25);
+  const fixtures = new Map([
+    ["https", `export default globalThis.__liveRecorderFixture.https`],
+    [
+      "../db",
+      `export const saveLiveStatPeaks = () => {};
+      export const saveLiveGameData = (...args) => globalThis.__liveRecorderFixture.save(...args);`,
+    ],
+    [
+      "./connection",
+      `export const status = "ingame";
+      export const isClientConnected = () => true;
+      export const lcuRequest = async () => ({ phase: "InProgress", gameData: { gameId: 10 } });
+      export const getCurrentSummoner = async () => ({ puuid: "local-fixture" });`,
+    ],
+    ["./profile", `export const fetchClientProfile = async () => null;`],
+  ]);
+  globalThis.__liveRecorderFixture = {
+    https: {
+      get(_options, receive) {
+        const request = new EventEmitter();
+        queueMicrotask(() => {
+          if (!response) {
+            request.emit("error", new Error("no game endpoint"));
+            return;
+          }
+          const stream = Object.assign(new EventEmitter(), { statusCode: 200, setEncoding() {} });
+          receive(stream);
+          stream.emit("data", JSON.stringify(response));
+          stream.emit("end");
+        });
+        return request;
+      },
+    },
+    save: (...args) => saves.push(args),
+  };
+  const recorderLoader = registerHooks({
+    resolve(specifier, context, next) {
+      const fixture = context.parentURL?.endsWith("/main/lcu/live.ts") && fixtures.get(specifier);
+      if (fixture) return next(`data:text/javascript,${encodeURIComponent(fixture)}`, context);
+      return resolveTypeScript(specifier, context, next);
+    },
+  });
+  try {
+    const { recordTick, persistRecording } = await import("../src/main/lcu/live.ts");
+    await recordTick();
+    assert.equal(saves[0][0], 10);
+    assert.equal(saves[0][2].snapshot.players[0].creepScore, 17);
+    response = null;
+    for (let attempt = 0; attempt < 4; attempt++) await recordTick();
+    assert.equal(saves.length, 1, "LCU still identifies this match during the timeout");
+    persistRecording();
+    assert.equal(saves[1][2].snapshot.players[0].creepScore, 17);
+  } finally {
+    recorderLoader.deregister();
+    delete globalThis.__liveRecorderFixture;
+  }
+});

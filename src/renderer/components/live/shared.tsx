@@ -65,16 +65,14 @@ export function Meter({
 }) {
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0;
   return (
-    <div className="relative h-4 overflow-hidden rounded-full bg-black/35 ring-1 ring-lol-border/40">
-      <div
-        className={`h-full rounded-full transition-[width] duration-500 ${className}`}
-        style={{ width: `${pct}%` }}
-      />
-      {label && (
-        <span className="absolute inset-0 flex items-center justify-center font-display text-caption font-semibold tabular-nums text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.8)]">
-          {label}
-        </span>
-      )}
+    <div>
+      {label && <div className="font-mono text-caption text-lol-text-bright">{label}</div>}
+      <div className="mt-0.5 h-1 overflow-hidden rounded-tile bg-card-active" aria-hidden="true">
+        <div
+          className={`h-full motion-safe:transition-[width] motion-safe:duration-300 ${className}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
     </div>
   );
 }
@@ -164,7 +162,7 @@ export function Pill({ children, className = "" }: { children: ReactNode; classN
 export function SpellPair({ player }: { player: Pick<LivePlayer, "spellOne" | "spellTwo"> }) {
   const { spellId } = useLiveResolvers();
   return (
-    <div className="flex gap-1">
+    <span className="inline-flex gap-1">
       {[player.spellOne, player.spellTwo].map((s, i) => {
         const id = spellId(s);
         return (
@@ -183,7 +181,7 @@ export function SpellPair({ player }: { player: Pick<LivePlayer, "spellOne" | "s
           </span>
         );
       })}
-    </div>
+    </span>
   );
 }
 
@@ -218,10 +216,10 @@ export function Who({
   const id = player ? championId(player) : null;
   const tone = ally == null ? "text-lol-text-bright" : ally ? SIDE.ally.text : SIDE.enemy.text;
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+    <span className="inline-flex min-w-0 items-center gap-1.5">
       {id != null && <ChampionIcon championId={id} size={size} className="rounded-tile" />}
-      <span className={`font-display text-body font-semibold ${tone}`}>
-        {player ? player.gameName || player.summonerName : fallback}
+      <span className={`min-w-0 wrap-anywhere font-display text-body font-semibold ${tone}`}>
+        {player ? player.gameName || player.summonerName || fallback : fallback}
       </span>
     </span>
   );

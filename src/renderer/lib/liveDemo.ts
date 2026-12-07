@@ -1,17 +1,30 @@
-import type { LiveAbility, LiveEvent, LiveFull, LiveItem, LivePlayer } from "../../shared/api";
+import { normalizeLiveSnapshot } from "../../shared/live-snapshot";
+import type { LiveAbility, LiveEvent, LiveFull } from "../../shared/api";
+import { LIVE_HISTORY_STEP_SEC, scoreboardPoint, type TeamPoint } from "./liveSession";
 
 // A believable ARAM Mayhem snapshot in the exact shape fetchLiveFull() returns, so the Live tab can be
 // previewed and checked without a running game. Nothing here is read from or written to the database.
 
-const item = (id: number, name: string, price: number, slot: number, count = 1): LiveItem => ({
-  id,
-  name,
-  price,
-  slot,
-  count,
-  consumable: false,
-  canUse: false,
-});
+export function makeDemoHistory(snapshot: LiveFull) {
+  const final = scoreboardPoint(snapshot);
+  if (!final) return [];
+  const steps = Math.floor(Math.min(180, final.t) / LIVE_HISTORY_STEP_SEC);
+  const scale = (team: TeamPoint, progress: number) => {
+    const total = (value: number | null) =>
+      value === null ? null : Math.round(value * (0.6 + 0.4 * progress));
+    return { kills: total(team.kills), cs: total(team.cs), itemValue: total(team.itemValue) };
+  };
+
+  return Array.from({ length: steps + 1 }, (_, index) => {
+    if (index === steps) return final;
+    const progress = index / steps;
+    return {
+      t: final.t - (steps - index) * LIVE_HISTORY_STEP_SEC,
+      ORDER: scale(final.ORDER, progress ** 2),
+      CHAOS: scale(final.CHAOS, 1 - (1 - progress) ** 2),
+    };
+  });
+}
 
 type Seed = {
   name: string;
@@ -22,13 +35,8 @@ type Seed = {
   d: number;
   a: number;
   cs: number;
-  ward: number;
   items: Array<[number, string, number]>;
-  keystone: [number, string];
-  tree: [number, string];
-  second: [number, string];
   spells: [string, string];
-  me?: boolean;
   dead?: number;
 };
 
@@ -42,18 +50,13 @@ const SEEDS: Seed[] = [
     d: 3,
     a: 11,
     cs: 98,
-    ward: 0,
     items: [
       [6655, "Luden's Echo", 3000],
       [3020, "Sorcerer's Shoes", 1100],
       [3089, "Rabadon's Deathcap", 3600],
       [3157, "Zhonya's Hourglass", 3250],
     ],
-    keystone: [8112, "Electrocute"],
-    tree: [8100, "Domination"],
-    second: [8200, "Sorcery"],
     spells: ["Flash", "Mark"],
-    me: true,
   },
   {
     name: "Garen Enjoyer",
@@ -64,15 +67,11 @@ const SEEDS: Seed[] = [
     d: 6,
     a: 8,
     cs: 74,
-    ward: 0,
     items: [
       [3047, "Plated Steelcaps", 1100],
       [3068, "Sunfire Aegis", 2700],
       [3075, "Thornmail", 2700],
     ],
-    keystone: [8010, "Conqueror"],
-    tree: [8000, "Precision"],
-    second: [8400, "Resolve"],
     spells: ["Flash", "Ghost"],
   },
   {
@@ -84,16 +83,12 @@ const SEEDS: Seed[] = [
     d: 7,
     a: 4,
     cs: 131,
-    ward: 0,
     items: [
       [3006, "Berserker's Greaves", 1100],
       [3031, "Infinity Edge", 3400],
       [3094, "Rapid Firecannon", 2600],
       [3036, "Lord Dominik's Regards", 3000],
     ],
-    keystone: [8008, "Lethal Tempo"],
-    tree: [8000, "Precision"],
-    second: [8300, "Inspiration"],
     spells: ["Flash", "Heal"],
   },
   {
@@ -105,15 +100,11 @@ const SEEDS: Seed[] = [
     d: 8,
     a: 17,
     cs: 22,
-    ward: 0,
     items: [
       [3047, "Plated Steelcaps", 1100],
       [3190, "Locket of the Iron Solari", 2200],
       [3143, "Randuin's Omen", 2700],
     ],
-    keystone: [8437, "Grasp of the Undying"],
-    tree: [8400, "Resolve"],
-    second: [8300, "Inspiration"],
     spells: ["Flash", "Exhaust"],
     dead: 14,
   },
@@ -126,15 +117,11 @@ const SEEDS: Seed[] = [
     d: 5,
     a: 14,
     cs: 31,
-    ward: 0,
     items: [
       [3111, "Mercury's Treads", 1100],
       [3504, "Ardent Censer", 2300],
       [3050, "Zeke's Convergence", 2400],
     ],
-    keystone: [8214, "Summon Aery"],
-    tree: [8200, "Sorcery"],
-    second: [8400, "Resolve"],
     spells: ["Flash", "Ignite"],
   },
   {
@@ -146,16 +133,12 @@ const SEEDS: Seed[] = [
     d: 5,
     a: 6,
     cs: 110,
-    ward: 0,
     items: [
       [3158, "Ionian Boots of Lucidity", 900],
       [6693, "Prowler's Claw", 3100],
       [3142, "Youmuu's Ghostblade", 2700],
       [3814, "Edge of Night", 2800],
     ],
-    keystone: [8112, "Electrocute"],
-    tree: [8100, "Domination"],
-    second: [8000, "Precision"],
     spells: ["Flash", "Ignite"],
   },
   {
@@ -167,15 +150,11 @@ const SEEDS: Seed[] = [
     d: 4,
     a: 7,
     cs: 88,
-    ward: 0,
     items: [
       [3047, "Plated Steelcaps", 1100],
       [6630, "Goredrinker", 3300],
       [3053, "Sterak's Gage", 3200],
     ],
-    keystone: [8010, "Conqueror"],
-    tree: [8000, "Precision"],
-    second: [8400, "Resolve"],
     spells: ["Flash", "Ghost"],
   },
   {
@@ -187,15 +166,11 @@ const SEEDS: Seed[] = [
     d: 9,
     a: 10,
     cs: 79,
-    ward: 0,
     items: [
       [3020, "Sorcerer's Shoes", 1100],
       [6655, "Luden's Echo", 3000],
       [3135, "Void Staff", 2800],
     ],
-    keystone: [8229, "Arcane Comet"],
-    tree: [8200, "Sorcery"],
-    second: [8300, "Inspiration"],
     spells: ["Flash", "Barrier"],
   },
   {
@@ -207,16 +182,12 @@ const SEEDS: Seed[] = [
     d: 6,
     a: 9,
     cs: 119,
-    ward: 0,
     items: [
       [3006, "Berserker's Greaves", 1100],
       [3031, "Infinity Edge", 3400],
       [3085, "Runaan's Hurricane", 2600],
       [3153, "Blade of the Ruined King", 3200],
     ],
-    keystone: [8021, "Fleet Footwork"],
-    tree: [8000, "Precision"],
-    second: [8300, "Inspiration"],
     spells: ["Flash", "Heal"],
   },
   {
@@ -228,15 +199,11 @@ const SEEDS: Seed[] = [
     d: 10,
     a: 5,
     cs: 93,
-    ward: 0,
     items: [
       [3006, "Berserker's Greaves", 1100],
       [3031, "Infinity Edge", 3400],
       [3036, "Lord Dominik's Regards", 3000],
     ],
-    keystone: [8010, "Conqueror"],
-    tree: [8000, "Precision"],
-    second: [8400, "Resolve"],
     spells: ["Flash", "Ignite"],
     dead: 22,
   },
@@ -329,56 +296,29 @@ const EVENTS: Array<Partial<LiveEvent> & { name: string; time: number }> = [
 ];
 
 export function makeDemoSnapshot(startSec = 872): LiveFull {
-  const players: LivePlayer[] = SEEDS.map((s) => {
-    const items = s.items.map(([id, name, price], i) => item(id, name, price, i));
-    items.push(item(3363, "Farsight Alteration", 0, 6));
-    return {
-      riotId: `${s.name}#EUW`,
-      gameName: s.name,
-      tagLine: "EUW",
-      summonerName: s.name,
-      championName: s.champ,
-      championId: null,
-      team: s.team,
-      position: "",
-      level: s.level,
-      isBot: false,
-      isDead: Boolean(s.dead),
-      respawnTimer: s.dead ?? 0,
-      skinId: 0,
-      skinName: "",
-      kills: s.k,
-      deaths: s.d,
-      assists: s.a,
-      creepScore: s.cs,
-      wardScore: s.ward,
-      items,
-      itemValue: items.reduce((sum, it) => sum + it.price * it.count, 0),
-      spellOne: { name: s.spells[0], id: null },
-      spellTwo: { name: s.spells[1], id: null },
-      keystone: { id: s.keystone[0], name: s.keystone[1] },
-      primaryTree: { id: s.tree[0], name: s.tree[1] },
-      secondaryTree: { id: s.second[0], name: s.second[1] },
-      isMe: Boolean(s.me),
-      puuid: null,
-    };
-  });
-
-  const events: LiveEvent[] = EVENTS.map((e, i) => ({
-    id: i,
-    killer: null,
-    victim: null,
-    assisters: [],
-    dragonType: null,
-    stolen: false,
-    turret: null,
-    inhib: null,
-    acer: null,
-    acingTeam: null,
-    killStreak: null,
-    recipient: null,
-    extra: {},
-    ...e,
+  const allPlayers = SEEDS.map((seed) => ({
+    riotId: `${seed.name}#EUW`,
+    summonerName: seed.name,
+    championName: seed.champ,
+    team: seed.team,
+    level: seed.level,
+    isDead: Boolean(seed.dead),
+    isBot: false,
+    respawnTimer: seed.dead ?? 0,
+    scores: { kills: seed.k, deaths: seed.d, assists: seed.a, creepScore: seed.cs },
+    items: seed.items.map(([itemID, displayName, price], slot) => ({
+      itemID,
+      displayName,
+      price,
+      slot,
+      count: 1,
+      consumable: false,
+      canUse: false,
+    })),
+    summonerSpells: {
+      summonerSpellOne: { displayName: seed.spells[0] },
+      summonerSpellTwo: { displayName: seed.spells[1] },
+    },
   }));
 
   const stats: Record<string, number | string> = {
@@ -400,7 +340,7 @@ export function makeDemoSnapshot(startSec = 872): LiveFull {
     lifeSteal: 0,
     magicLethality: 0,
     magicPenetrationFlat: 0,
-    magicPenetrationPercent: 0,
+    magicPenetrationPercent: 1,
     magicResist: 52,
     maxHealth: 2284,
     moveSpeed: 398,
@@ -415,48 +355,51 @@ export function makeDemoSnapshot(startSec = 872): LiveFull {
     tenacity: 0,
   };
 
-  const raw = { demo: true, note: "Sample data, not from a running game", players: players.length };
-
-  return {
-    fetchedAt: Date.now(),
-    state: "in-game",
-    gameflowPhase: "InProgress",
-    game: {
-      mode: "KIWI",
+  const raw = {
+    gameData: {
+      gameMode: "KIWI",
       mapName: "Map12",
       mapNumber: 12,
       mapTerrain: "Default",
-      timeSec: startSec,
-      queueId: 2400,
-      gameId: null,
+      gameTime: startSec,
     },
-    me: {
+    activePlayer: {
       riotId: "Ahri Main#EUW",
       summonerName: "Ahri Main",
       level: 14,
       currentGold: 1840,
-      stats,
-      abilities: ABILITIES,
-      keystone: { id: 8112, name: "Electrocute" },
-      primaryTree: { id: 8100, name: "Domination" },
-      secondaryTree: { id: 8200, name: "Sorcery" },
-      generalRunes: [
-        { id: 8112, name: "Electrocute" },
-        { id: 8126, name: "Cheap Shot" },
-        { id: 8138, name: "Eyeball Collection" },
-        { id: 8135, name: "Treasure Hunter" },
-        { id: 8226, name: "Manaflow Band" },
-        { id: 8236, name: "Gathering Storm" },
-      ],
-      statRunes: [
-        { id: 5008, name: "Adaptive Force" },
-        { id: 5008, name: "Adaptive Force" },
-        { id: 5011, name: "Health" },
-      ],
+      championStats: stats,
+      abilities: Object.fromEntries(
+        ABILITIES.map(({ key, name, level }) => [key, { displayName: name, abilityLevel: level }]),
+      ),
       teamRelativeColors: true,
     },
-    players,
-    events,
-    raw,
+    allPlayers,
+    events: {
+      Events: EVENTS.map((event, index) => ({
+        EventID: index,
+        EventName: event.name,
+        EventTime: event.time,
+        KillerName: event.killer,
+        VictimName: event.victim,
+        Assisters: event.assisters,
+        TurretKilled: event.turret,
+        InhibKilled: event.inhib,
+        Acer: event.acer,
+        AcingTeam: event.acingTeam,
+        KillStreak: event.killStreak,
+        Recipient: event.recipient,
+      })).filter((event) => event.EventTime <= startSec),
+    },
+    demoNotes: {
+      eventCoverage: "Deliberately partial event feed",
+      augments: "Unconfirmed in Mayhem live data",
+    },
   };
+
+  return normalizeLiveSnapshot(
+    raw,
+    { phase: "InProgress", queueId: 2400, gameId: null, roster: [] },
+    Date.now(),
+  );
 }

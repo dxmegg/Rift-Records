@@ -1,161 +1,245 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   ChampionAllyRow,
   ChampionMatchupRow,
   LivePlayer,
   TeammateStats,
 } from "../../../shared/api";
-import { getChampionName } from "../../hooks/useChampions";
+import {
+  ARENA_QUEUE_IDS,
+  MAYHEM_QUEUE_IDS,
+  QUEUE_ID_ARAM,
+  QUEUE_SCOPE_ARENA,
+  QUEUE_SCOPE_ARAM,
+  QUEUE_SCOPE_MAYHEM,
+} from "../../../shared/queues";
+import { riotIdKey } from "../../../shared/live-identity";
 import { formatTimeAgo } from "../../lib/format";
+import { findScoutingHistory, scoutingIdentity } from "../../lib/liveSession";
 import { Panel } from "../Panel";
-import { SIDE, Title, Who, useLiveResolvers } from "./shared";
+import { SIDE, Who, useLiveResolvers } from "./shared";
 
-const pct = (wins: number, games: number) => (games > 0 ? Math.round((wins / games) * 100) : 0);
-const wrTone = (rate: number) => (rate >= 50 ? "text-lol-win" : "text-lol-loss-text");
+type Result<T> = { data: T } | { error: true };
+const read = <T,>(promise: Promise<T>): Promise<Result<T>> =>
+  promise.then(
+    (data) => ({ data }),
+    () => ({ error: true }),
+  );
+const winRate = (wins: number, games: number) => `${Math.round((wins / games) * 100)}%`;
 
-// What the local match history knows about the people in this game: have you met them before, and how
-// did your games against (or with) their champion go. Nothing here leaves the computer.
-export function LiveScouting({ players, allyTeam }: { players: LivePlayer[]; allyTeam: string }) {
-  const { champData, championId } = useLiveResolvers();
+function priorMeetings(result: Result<TeammateStats[]> | undefined, player: LivePlayer) {
+  if (!result) return "Checking history…";
+  if ("error" in result) return "History unavailable";
+  const identity = scoutingIdentity(player);
+  if (
+    (!player.puuid && !identity) ||
+    (identity &&
+      !player.puuid &&
+      result.data.filter((row) => riotIdKey(row.name) === identity).length > 1)
+  )
+    return "Player unidentified";
+  return findScoutingHistory(result.data, player) ?? "0 games";
+}
+
+function HistoryRecord({
+  record,
+}: {
+  record: { games: number; wins: number; lastPlayed?: number } | string;
+}) {
+  if (typeof record === "string") return record;
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-2">
+      <span className="whitespace-nowrap">
+        <strong className="font-mono text-section text-lol-text-bright">{record.games}</strong>{" "}
+        {record.games === 1 ? "game" : "games"}
+      </span>
+      <span className="whitespace-nowrap">
+        <strong className="font-mono text-title text-lol-text-bright">
+          {winRate(record.wins, record.games)}
+        </strong>{" "}
+        wins
+      </span>
+      {record.lastPlayed !== undefined && (
+        <span className="w-full text-caption">{formatTimeAgo(record.lastPlayed)}</span>
+      )}
+    </div>
+  );
+}
+
+export function LiveScouting({
+  players,
+  allyTeam,
+  queue,
+  active,
+  demo,
+}: {
+  players: LivePlayer[];
+  allyTeam: string;
+  queue: number | undefined;
+  active: boolean;
+  demo: boolean;
+}) {
+  const { championId } = useLiveResolvers();
   const me = players.find((p) => p.isMe);
-  const myChampionId = me ? championId(me) : null;
-
-  const [friends, setFriends] = useState<TeammateStats[]>([]);
-  const [enemies, setEnemies] = useState<TeammateStats[]>([]);
-  const [matchups, setMatchups] = useState<ChampionMatchupRow[]>([]);
-  const [allies, setAllies] = useState<ChampionAllyRow[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      window.api.getTeammateStats(undefined, "friends").catch(() => []),
-      window.api.getTeammateStats(undefined, "enemies").catch(() => []),
-    ]).then(([f, e]) => {
-      if (cancelled) return;
-      setFriends(f as TeammateStats[]);
-      setEnemies(e as TeammateStats[]);
-    });
-    return () => {
-      cancelled = true;
-    };
-    // The roster of a running game does not change, so this is read once per game
-  }, [me?.riotId]);
+  const myChampion = me ? championId(me) : null;
+  const scope =
+    queue === undefined
+      ? undefined
+      : MAYHEM_QUEUE_IDS.includes(queue)
+        ? QUEUE_SCOPE_MAYHEM
+        : ARENA_QUEUE_IDS.includes(queue)
+          ? QUEUE_SCOPE_ARENA
+          : queue === QUEUE_ID_ARAM
+            ? QUEUE_SCOPE_ARAM
+            : queue;
+  const [results, setResults] = useState<{
+    scope?: number;
+    champion: number | null;
+    friends: Result<TeammateStats[]>;
+    enemies: Result<TeammateStats[]>;
+    allies: Result<ChampionAllyRow[]>;
+    matchups: Result<ChampionMatchupRow[]>;
+  } | null>(null);
+  const history = results?.scope === scope && results?.champion === myChampion ? results : null;
 
   useEffect(() => {
-    if (myChampionId == null) return;
-    let cancelled = false;
-    Promise.all([
-      window.api.getChampionMatchupList(myChampionId).catch(() => []),
-      window.api.getChampionAllyStats(myChampionId).catch(() => []),
-    ]).then(([m, a]) => {
-      if (cancelled) return;
-      setMatchups(m as ChampionMatchupRow[]);
-      setAllies(a as ChampionAllyRow[]);
+    if (demo || !active || history) return;
+    let activeRead = true;
+    void Promise.all([
+      read(window.api.getTeammateStats(scope, "friends")),
+      read(window.api.getTeammateStats(scope, "enemies")),
+      read(
+        myChampion === null
+          ? Promise.resolve([])
+          : window.api.getChampionAllyStats(myChampion, undefined, scope),
+      ),
+      read(
+        myChampion === null
+          ? Promise.resolve([])
+          : window.api.getChampionMatchupList(myChampion, undefined, scope),
+      ),
+    ]).then(([friends, enemies, allies, matchups]) => {
+      if (activeRead)
+        setResults({ scope, champion: myChampion, friends, enemies, allies, matchups });
     });
     return () => {
-      cancelled = true;
+      activeRead = false;
     };
-  }, [myChampionId]);
+  }, [scope, myChampion, active, history, demo]);
 
-  const lookup = (list: TeammateStats[], p: LivePlayer) =>
-    list.find(
-      (t) => (p.puuid && t.puuid === p.puuid) || t.name.toLowerCase() === p.gameName.toLowerCase(),
-    );
-
-  const matchupBy = useMemo(() => new Map(matchups.map((m) => [m.championId, m])), [matchups]);
-  const allyBy = useMemo(() => new Map(allies.map((a) => [a.championId, a])), [allies]);
-
-  const row = (p: LivePlayer) => {
-    const isAlly = p.team === allyTeam;
-    const same = lookup(isAlly ? friends : enemies, p);
-    const other = lookup(isAlly ? enemies : friends, p);
-    const champId = championId(p);
-    const versus =
-      champId != null ? (isAlly ? allyBy.get(champId) : matchupBy.get(champId)) : undefined;
-    const champName = champId != null ? getChampionName(champData, champId) : p.championName;
-
-    return (
-      <div
-        key={p.riotId || p.summonerName}
-        className="grid grid-cols-[minmax(150px,1fr)_minmax(0,1.5fr)_minmax(0,1.3fr)] items-center gap-x-4 gap-y-1 rounded-card border border-lol-border/60 bg-black/25 px-3.5 py-2.5"
-      >
-        <Who player={p} fallback={p.championName} ally={isAlly} size={30} />
-
-        <div className="text-body leading-snug text-lol-text">
-          {same ? (
-            <>
-              {isAlly ? "Teamed" : "Faced"} <b className="text-lol-text-bright">{same.games}×</b>
-              {" · "}
-              <b className={wrTone(pct(same.wins, same.games))}>
-                {pct(same.wins, same.games)}%
-              </b>{" "}
-              your win rate
-              <span className="text-fg-subtle">
-                {" · "}last {formatTimeAgo(same.lastPlayed)}
-              </span>
-            </>
-          ) : (
-            <span className="text-fg-subtle">First meeting</span>
-          )}
-          {other && (
-            <div className="text-caption text-fg-subtle">
-              Also {isAlly ? "faced" : "teamed"} {other.games}×
-            </div>
-          )}
-        </div>
-
-        <div className="text-body leading-snug text-lol-text">
-          {versus && versus.games > 0 ? (
-            <>
-              {isAlly ? "With" : "Against"} {champName}:{" "}
-              <b className="text-lol-text-bright">{versus.games}</b>{" "}
-              {versus.games === 1 ? "game" : "games"} ·{" "}
-              <b className={wrTone(pct(versus.wins, versus.games))}>
-                {pct(versus.wins, versus.games)}%
-              </b>
-            </>
-          ) : (
-            <span className="text-fg-subtle">
-              {isAlly ? "Never teamed with" : "Never faced"} {champName} on this champion
-            </span>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  const others = players.filter((p) => !p.isMe);
-  const enemyRows = others.filter((p) => p.team !== allyTeam);
-  const allyRows = others.filter((p) => p.team === allyTeam);
+  const others = players.filter((player) => !player.isMe);
+  const groups = [...new Set(others.map((player) => player.team))].sort(
+    (a, b) => Number(b === allyTeam) - Number(a === allyTeam),
+  );
 
   return (
-    <Panel variant="tile">
-      <Title aside={<span className="text-body text-lol-text">From your match history</span>}>
-        Scouting
-      </Title>
-      <p className="mb-3 text-body text-lol-text">
-        Whether you have played with or against each of them before, and how{" "}
-        {myChampionId != null ? getChampionName(champData, myChampionId) : "your champion"} has done
-        against or alongside their champion.
-      </p>
-      <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2">
-        <div>
-          <div
-            className={`mb-2 font-display text-label font-bold uppercase tracking-widest ${SIDE.enemy.text}`}
-          >
-            Enemies
-          </div>
-          <div className="flex flex-col gap-2">{enemyRows.map(row)}</div>
-        </div>
-        <div>
-          <div
-            className={`mb-2 font-display text-label font-bold uppercase tracking-widest ${SIDE.ally.text}`}
-          >
-            Your team
-          </div>
-          <div className="flex flex-col gap-2">{allyRows.map(row)}</div>
-        </div>
+    <Panel variant="tile" className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="font-display text-section font-semibold text-lol-text-bright">Scouting</h2>
+        <p className="text-body text-lol-text">
+          {demo
+            ? "Sample roster · No match history"
+            : `From your match history · ${scope === undefined ? "All modes" : "Current mode"}`}
+        </p>
       </div>
+      {others.length ? (
+        <div className="scroll-themed overflow-x-auto">
+          <table className="w-full min-w-[36rem] table-fixed border-collapse text-body">
+            <thead className="text-left text-body text-lol-text">
+              <tr>
+                <th scope="col" className="w-[28%] px-2 py-1">
+                  Player
+                </th>
+                <th scope="col" className="px-2 py-1">
+                  Played with
+                </th>
+                <th scope="col" className="px-2 py-1">
+                  Played against
+                </th>
+                <th scope="col" className="px-2 py-1">
+                  Champion pairing
+                </th>
+              </tr>
+            </thead>
+            {groups.map((group) => {
+              const isAlly = allyTeam ? group === allyTeam : null;
+              const groupLabel =
+                isAlly === null
+                  ? group || "Unassigned players"
+                  : isAlly
+                    ? "Your team"
+                    : "Enemy team";
+              const pairing = isAlly ? history?.allies : history?.matchups;
+              return (
+                <tbody key={group}>
+                  <tr className="border-y border-lol-border bg-card-active">
+                    <th
+                      colSpan={4}
+                      scope="rowgroup"
+                      className={`px-2 py-2 text-left font-display text-title font-semibold ${isAlly === null ? "text-lol-text-bright" : isAlly ? SIDE.ally.text : SIDE.enemy.text}`}
+                    >
+                      {groupLabel}
+                    </th>
+                  </tr>
+                  {others
+                    .filter((player) => player.team === group)
+                    .map((player, index) => {
+                      const record =
+                        pairing && "data" in pairing
+                          ? pairing.data.find((entry) => entry.championId === championId(player))
+                          : undefined;
+                      const withPlayer = demo ? "—" : priorMeetings(history?.friends, player);
+                      const against = demo ? "—" : priorMeetings(history?.enemies, player);
+                      return (
+                        <tr
+                          key={player.puuid || player.riotId || `${player.summonerName}-${index}`}
+                          className="border-b border-lol-border align-middle text-lol-text"
+                        >
+                          <th scope="row" className="px-2 py-2 text-left font-normal">
+                            <Who
+                              player={player}
+                              fallback={player.championName}
+                              ally={isAlly}
+                              size={32}
+                            />
+                            {withPlayer === "0 games" && against === "0 games" && (
+                              <span className="block text-caption">First meeting</span>
+                            )}
+                          </th>
+                          <td className="px-2 py-2">
+                            <HistoryRecord record={withPlayer} />
+                          </td>
+                          <td className="px-2 py-2">
+                            <HistoryRecord record={against} />
+                          </td>
+                          <td className="px-2 py-2">
+                            {demo ? (
+                              "—"
+                            ) : isAlly === null ||
+                              myChampion === null ||
+                              championId(player) === null ? (
+                              "Pairing unavailable"
+                            ) : !pairing ? (
+                              "Checking history…"
+                            ) : "error" in pairing ? (
+                              "History unavailable"
+                            ) : record && record.games ? (
+                              <HistoryRecord record={record} />
+                            ) : (
+                              "0 games"
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              );
+            })}
+          </table>
+        </div>
+      ) : (
+        <p className="text-body text-lol-text">Waiting for the other players.</p>
+      )}
     </Panel>
   );
 }

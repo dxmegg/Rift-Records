@@ -1,4 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import type { LiveEvent, LivePlayer } from "../../../shared/api";
 import {
   DRAGON_LABELS,
@@ -10,7 +11,9 @@ import {
   turretLabel,
   type EventCategory,
 } from "../../lib/live";
+import { FilterChip } from "../FilterChip";
 import { Panel } from "../Panel";
+import { Button } from "../ui/button";
 import { Title, Who } from "./shared";
 
 const FILTERS: Array<{ id: EventCategory | "all"; label: string }> = [
@@ -21,13 +24,6 @@ const FILTERS: Array<{ id: EventCategory | "all"; label: string }> = [
   { id: "other", label: "Other" },
 ];
 
-const DOT: Record<EventCategory, string> = {
-  kills: "bg-lol-loss",
-  objectives: "bg-lol-text-bright",
-  structures: "bg-lol-assist",
-  other: "bg-lol-text/50",
-};
-
 const OBJECTIVE_NAMES: Record<string, string> = {
   HeraldKill: "Rift Herald",
   BaronKill: "Baron Nashor",
@@ -37,14 +33,17 @@ const OBJECTIVE_NAMES: Record<string, string> = {
 
 export function LiveEvents({
   events,
+  eventsAvailable = true,
   players,
   allyTeam,
 }: {
   events: LiveEvent[];
+  eventsAvailable?: boolean;
   players: LivePlayer[];
   allyTeam: string;
 }) {
   const [filter, setFilter] = useState<EventCategory | "all">("all");
+  const list = useRef<HTMLDivElement>(null);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: events.length };
@@ -53,7 +52,7 @@ export function LiveEvents({
   }, [events]);
 
   const shown = useMemo(
-    () => events.filter((e) => filter === "all" || categoryOf(e) === filter).reverse(),
+    () => events.filter((e) => filter === "all" || categoryOf(e) === filter),
     [events, filter],
   );
 
@@ -61,14 +60,14 @@ export function LiveEvents({
   const actor = (name: string | null): ReactNode => {
     if (!name) return null;
     const p = findPlayer(players, name);
-    if (p) return <Who player={p} fallback={name} ally={p.team === allyTeam} />;
+    if (p) return <Who player={p} fallback={name} ally={allyTeam ? p.team === allyTeam : null} />;
     return <span className="text-body italic text-lol-text">{prettyNeutral(name)}</span>;
   };
   const sideOfBuilding = (raw: string | null): string => {
     const owner = raw?.match(/_T([12])_/)?.[1];
     if (!owner) return "";
     const team = owner === "1" ? "ORDER" : "CHAOS";
-    return team === allyTeam ? "Your" : "Enemy";
+    return allyTeam ? (team === allyTeam ? "Your" : "Enemy") : owner === "1" ? "Blue" : "Red";
   };
 
   const describe = (e: LiveEvent): ReactNode => {
@@ -188,9 +187,6 @@ export function LiveEvents({
         return (
           <span className="text-body text-lol-text">
             <b className="font-display text-lol-text-bright">{e.name}</b>
-            {Object.keys(e.extra).length > 0 && (
-              <span className="ml-2 text-caption text-fg-subtle">{JSON.stringify(e.extra)}</span>
-            )}
           </span>
         );
     }
@@ -199,56 +195,77 @@ export function LiveEvents({
   // Which side the event favours decides the edge colour: your own kills and objectives read blue
   const edgeOf = (e: LiveEvent): string => {
     const who = findPlayer(players, e.killer ?? e.acer ?? e.recipient);
-    if (!who) return "border-lol-border/50";
+    if (!who || !allyTeam) return "border-lol-border";
     return who.team === allyTeam ? "border-lol-assist/70" : "border-lol-loss/70";
   };
 
   return (
     <Panel variant="tile" accent="var(--color-lol-loss)">
       <Title
-        aside={<span className="text-body text-lol-text">{events.length} events this game</span>}
+        aside={
+          <span className="text-body text-lol-text">
+            {eventsAvailable ? `${events.length} reported events` : "Event feed unavailable"}
+          </span>
+        }
       >
         Event feed
       </Title>
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Event filters">
         {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setFilter(f.id)}
-            className={`rounded-tile border px-2.5 py-1 font-display text-caption font-semibold transition-colors ${
-              filter === f.id
-                ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
-                : "border-lol-border/60 bg-lol-card/40 text-lol-text hover:text-lol-text-bright"
-            }`}
-          >
-            {f.label}
-            <span className="ml-1.5 text-fg-subtle">{counts[f.id] ?? 0}</span>
-          </button>
+          <FilterChip key={f.id} active={filter === f.id} onClick={() => setFilter(f.id)}>
+            {f.label} <span className="font-mono">{counts[f.id] ?? 0}</span>
+          </FilterChip>
         ))}
+        <Button
+          size="sm"
+          variant="outline"
+          className="ml-auto"
+          disabled={shown.length === 0}
+          onClick={() => {
+            const node = list.current;
+            if (node) node.scrollTop = node.scrollHeight;
+          }}
+        >
+          Jump to latest
+        </Button>
       </div>
 
-      <div className="scroll-themed flex max-h-[520px] flex-col gap-1.5 overflow-y-auto pr-1">
-        {shown.map((e, i) => (
-          <div
-            key={`${e.id}-${e.name}-${i}`}
-            title={JSON.stringify(e, null, 2)}
-            className={`flex items-center gap-3 rounded-tile border-l-[3px] bg-white/[0.03] px-3 py-2 transition-colors hover:bg-white/[0.07] ${edgeOf(e)}`}
+      <div
+        ref={list}
+        data-live-event-list
+        tabIndex={0}
+        aria-label="Match events, oldest to newest"
+        className="scroll-themed max-h-[460px] overflow-y-auto [overflow-anchor:none]"
+      >
+        {shown.map((e) => (
+          <details
+            key={`${e.id}-${e.name}`}
+            className={`group border-t border-l ${edgeOf(e)} open:bg-card-active`}
           >
-            <span className="w-12 shrink-0 font-display text-caption font-semibold tabular-nums text-lol-text">
-              {fmtClock(e.time)}
-            </span>
-            <i className={`h-2 w-2 shrink-0 rounded-full ${DOT[categoryOf(e)]}`} />
-            <div className="min-w-0 flex-1 text-body text-lol-text-bright">{describe(e)}</div>
-          </div>
+            <summary className="grid cursor-pointer list-none grid-cols-[52px_80px_minmax(0,1fr)_16px] items-center gap-2 px-2 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring hover:bg-card-hover [&::-webkit-details-marker]:hidden">
+              <time className="font-mono text-caption text-lol-text">{fmtClock(e.time)}</time>
+              <span className="text-caption capitalize text-lol-text">{categoryOf(e)}</span>
+              <span className="min-w-0 wrap-anywhere text-body text-lol-text-bright">
+                {describe(e)}
+              </span>
+              <ChevronRight
+                className="size-4 text-lol-text group-open:rotate-90"
+                aria-hidden="true"
+              />
+            </summary>
+            <pre className="overflow-auto px-3 py-2 font-mono text-caption text-lol-text-bright">
+              {JSON.stringify(e, null, 2)}
+            </pre>
+          </details>
         ))}
         {shown.length === 0 && (
-          <p className="py-8 text-center text-body text-lol-text">Nothing in this category yet.</p>
+          <p className="py-5 text-body text-lol-text">
+            {eventsAvailable
+              ? "No reported events in this category."
+              : "This sample did not include events."}
+          </p>
         )}
       </div>
-      <p className="mt-3 text-caption text-fg-subtle">
-        Blue edge = your side, red = the enemy. Hover a row for the raw event.
-      </p>
     </Panel>
   );
 }

@@ -1,4 +1,6 @@
 import type { LiveEvent, LiveFull, LivePlayer, SummonerSpellData } from "../../shared/api";
+import { riotIdKey, uniqueMatch } from "../../shared/live-identity";
+import { playerTotal } from "./liveSession";
 import { formatCompact, formatNumber } from "./format";
 
 export const MODE_LABELS: Record<string, string> = {
@@ -46,7 +48,7 @@ export const kdaRatio = (k: number, d: number, a: number): number => (k + a) / M
 // penetration multipliers as "what is left", so each is turned into what the in-game panel shows.
 
 const asPercent = (v: number): number => (v <= 1 ? v * 100 : v);
-const penFromMultiplier = (v: number): number => (v > 0 && v <= 1 ? (1 - v) * 100 : 0);
+const penFromMultiplier = (v: number): number => (v >= 0 && v <= 1 ? (1 - v) * 100 : NaN);
 
 // `icon` is a key of STAT_ICON_FILES; rows without one get a lettered badge instead
 export type StatRow = {
@@ -158,15 +160,19 @@ const prettyKey = (key: string): string => {
 
 const n = (stats: Record<string, number | string>, key: string): number => {
   const v = stats[key];
-  return typeof v === "number" ? v : 0;
+  return typeof v === "number" ? v : NaN;
 };
 
-const f0 = (v: number) => formatNumber(v);
+const f0 = (v: number) => (Number.isFinite(v) ? formatNumber(v) : "—");
 const f1 = (v: number) =>
-  (Math.round(v * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 });
+  Number.isFinite(v)
+    ? (Math.round(v * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 })
+    : "—";
 const f2 = (v: number) =>
-  (Math.round(v * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
-const pct = (v: number) => `${f1(v)}%`;
+  Number.isFinite(v)
+    ? (Math.round(v * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })
+    : "—";
+const pct = (v: number) => (Number.isFinite(v) ? `${f1(v)}%` : "—");
 
 export function statGroups(
   stats: Record<string, number | string>,
@@ -175,7 +181,9 @@ export function statGroups(
   // The highest value this game, shown only once it is above what the champion has now
   const pk = (key: string, fmt: (v: number) => string): string | undefined => {
     const p = peaks[key];
-    return p !== undefined && p > n(stats, key) * 1.001 + 0.001 ? fmt(p) : undefined;
+    return p !== undefined && (!Number.isFinite(n(stats, key)) || p > n(stats, key) * 1.001 + 0.001)
+      ? fmt(p)
+      : undefined;
   };
   const crit = asPercent(n(stats, "critChance"));
   const critDmg = n(stats, "critDamage");
@@ -187,8 +195,8 @@ export function statGroups(
   // Damage reduction 100/(100+x): effective health is health divided by what gets through
   const ehpPhys = hp * (1 + armor / 100);
   const ehpMagic = hp * (1 + mr / 100);
-  const critMult = critDmg > 5 ? critDmg / 100 : critDmg || 1.75;
-  const autoDps = ad * as * (1 + (crit / 100) * (critMult - 1));
+  const critMult = critDmg > 5 ? critDmg / 100 : critDmg;
+  const autoDps = ad * as * (crit === 0 ? 1 : 1 + (crit / 100) * (critMult - 1));
 
   const offense: StatRow[] = [
     {
@@ -221,9 +229,9 @@ export function statGroups(
       peak: pk("abilityHaste", f0),
     },
   ];
-  const lethality = n(stats, "physicalLethality") || n(stats, "magicLethality");
   const penRows: Array<[string, number, (v: number) => string]> = [
-    ["Lethality", n(stats, "physicalLethality") || lethality, f0],
+    ["Lethality", n(stats, "physicalLethality"), f0],
+    ["Magic lethality", n(stats, "magicLethality"), f0],
     ["Armor pen (flat)", n(stats, "armorPenetrationFlat"), f0],
     ["Armor pen", penFromMultiplier(n(stats, "armorPenetrationPercent")), pct],
     ["Bonus armor pen", penFromMultiplier(n(stats, "bonusArmorPenetrationPercent")), pct],
@@ -232,7 +240,7 @@ export function statGroups(
     ["Bonus magic pen", penFromMultiplier(n(stats, "bonusMagicPenetrationPercent")), pct],
   ];
   for (const [label, v, fmt] of penRows)
-    if (v > 0) offense.push({ label, value: fmt(v), icon: label });
+    if (Number.isFinite(v)) offense.push({ label, value: fmt(v), icon: label });
   const sustain: Array<[string, number]> = [
     ["Life steal", asPercent(n(stats, "lifeSteal"))],
     ["Physical vamp", asPercent(n(stats, "physicalVamp"))],
@@ -240,7 +248,8 @@ export function statGroups(
     ["Omnivamp", asPercent(n(stats, "omnivamp"))],
   ];
   for (const [label, v] of sustain)
-    if (v > 0) offense.push({ label, value: pct(v), accent: "text-lol-win", icon: label });
+    if (Number.isFinite(v))
+      offense.push({ label, value: pct(v), accent: "text-lol-win", icon: label });
 
   const defense: StatRow[] = [
     {
@@ -273,9 +282,10 @@ export function statGroups(
     { label: "Effective HP (magic)", value: f0(ehpMagic), hint: "Max health against magic damage" },
   ];
   const tenacity = asPercent(n(stats, "tenacity"));
-  if (tenacity > 0) defense.push({ label: "Tenacity", value: pct(tenacity), icon: "tenacity" });
+  if (Number.isFinite(tenacity))
+    defense.push({ label: "Tenacity", value: pct(tenacity), icon: "tenacity" });
   const hsp = asPercent(n(stats, "healShieldPower"));
-  if (hsp > 0)
+  if (Number.isFinite(hsp))
     defense.push({
       label: "Heal & shield power",
       value: pct(hsp),
@@ -330,13 +340,14 @@ export function statGroups(
 export type TeamSummary = {
   team: string;
   players: LivePlayer[];
-  kills: number;
-  deaths: number;
-  assists: number;
-  cs: number;
-  wards: number;
-  itemValue: number;
-  avgLevel: number;
+  kills: number | null;
+  deaths: number | null;
+  assists: number | null;
+  cs: number | null;
+  wards: number | null;
+  itemValue: number | null;
+  avgLevel: number | null;
+  alive: number | null;
   turrets: number;
   inhibitors: number;
   dragons: number;
@@ -353,29 +364,37 @@ const teamOfBuilding = (name: string | null): string | null => {
 
 export function findPlayer(players: LivePlayer[], name: string | null): LivePlayer | undefined {
   if (!name) return undefined;
-  const key = name.split("#")[0].trim().toLowerCase();
-  return players.find(
-    (p) =>
-      p.riotId.toLowerCase() === name.toLowerCase() ||
-      p.summonerName.toLowerCase() === key ||
-      p.gameName.toLowerCase() === key,
+  const id = riotIdKey(name);
+  if (id)
+    return uniqueMatch(
+      players,
+      (p) => id === (riotIdKey(p.riotId) || riotIdKey(`${p.gameName}#${p.tagLine}`)),
+    );
+  const key = name.trim().toLowerCase();
+  return uniqueMatch(
+    players,
+    (p) => p.summonerName.toLowerCase() === key || p.gameName.toLowerCase() === key,
   );
 }
 
 export function summarizeTeams(snap: LiveFull): TeamSummary[] {
   const make = (team: string): TeamSummary => {
     const players = snap.players.filter((p) => p.team === team);
-    const sum = (f: (p: LivePlayer) => number) => players.reduce((s, p) => s + f(p), 0);
+    const levels = playerTotal(players, "level");
     return {
       team,
       players,
-      kills: sum((p) => p.kills),
-      deaths: sum((p) => p.deaths),
-      assists: sum((p) => p.assists),
-      cs: sum((p) => p.creepScore),
-      wards: sum((p) => p.wardScore),
-      itemValue: sum((p) => p.itemValue),
-      avgLevel: players.length ? sum((p) => p.level) / players.length : 0,
+      kills: playerTotal(players, "kills"),
+      deaths: playerTotal(players, "deaths"),
+      assists: playerTotal(players, "assists"),
+      cs: playerTotal(players, "creepScore"),
+      wards: playerTotal(players, "wardScore"),
+      itemValue: playerTotal(players, "itemValue"),
+      avgLevel: levels === null ? null : levels / players.length,
+      alive:
+        players.length && players.every((p) => !p.missing?.includes("isDead"))
+          ? players.filter((p) => !p.isDead).length
+          : null,
       turrets: 0,
       inhibitors: 0,
       dragons: 0,
@@ -384,7 +403,7 @@ export function summarizeTeams(snap: LiveFull): TeamSummary[] {
       grubs: 0,
     };
   };
-  const teams = [make("ORDER"), make("CHAOS")];
+  const teams = [...new Set(snap.players.map((p) => p.team))].map(make);
   const byTeam = (t: string | null) => teams.find((x) => x.team === t);
   for (const e of snap.events) {
     // Buildings count for the team that destroyed them: the owner of the building lost it

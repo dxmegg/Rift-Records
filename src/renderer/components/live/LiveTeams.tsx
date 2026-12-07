@@ -1,10 +1,11 @@
 import type { LivePlayer } from "../../../shared/api";
+import { ChevronRight } from "lucide-react";
 import { formatNumber } from "../../lib/format";
 import { compact, kdaRatio, type TeamSummary } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import ItemIcon from "../ItemIcon";
 import { Panel } from "../Panel";
-import { Pill, RuneChip, SIDE, SpellPair, Title, useLiveResolvers } from "./shared";
+import { RuneChip, SIDE, SpellPair, useLiveResolvers } from "./shared";
 
 const POSITION_LABEL: Record<string, string> = {
   TOP: "Top",
@@ -14,101 +15,84 @@ const POSITION_LABEL: Record<string, string> = {
   UTILITY: "Support",
 };
 
-// ---- Team comparison strip ----------------------------------------------------------------------
+type Metric = [
+  label: string,
+  ally: number | null,
+  enemy: number | null,
+  format?: (v: number) => string,
+];
 
-type Metric = { label: string; ally: number; enemy: number; fmt?: (v: number) => string };
-
-export function LiveTeamStrip({ ally, enemy }: { ally: TeamSummary; enemy: TeamSummary }) {
-  const totalKills = ally.kills + enemy.kills;
-  const allyShare = totalKills > 0 ? (ally.kills / totalKills) * 100 : 50;
-  const all: Metric[] = [
-    { label: "Item value", ally: ally.itemValue, enemy: enemy.itemValue, fmt: compact },
-    { label: "Creep score", ally: ally.cs, enemy: enemy.cs },
-    {
-      label: "Average level",
-      ally: ally.avgLevel,
-      enemy: enemy.avgLevel,
-      fmt: (v) => v.toFixed(1),
-    },
-    { label: "Assists", ally: ally.assists, enemy: enemy.assists },
-    { label: "Turrets", ally: ally.turrets, enemy: enemy.turrets },
-    { label: "Inhibitors", ally: ally.inhibitors, enemy: enemy.inhibitors },
-    { label: "Dragons", ally: ally.dragons, enemy: enemy.dragons },
-    { label: "Barons", ally: ally.barons, enemy: enemy.barons },
-    { label: "Rift Heralds", ally: ally.heralds, enemy: enemy.heralds },
-    { label: "Void Grubs", ally: ally.grubs, enemy: enemy.grubs },
+export function LiveTeamStrip({
+  ally,
+  enemy,
+  map,
+  eventsReported,
+}: {
+  ally: TeamSummary;
+  enemy: TeamSummary;
+  map: number;
+  eventsReported: boolean;
+}) {
+  const metrics: Metric[] = [
+    ["Kills", ally.kills, enemy.kills],
+    ["Alive", ally.alive, enemy.alive],
+    ["Item value", ally.itemValue, enemy.itemValue, compact],
+    ["CS", ally.cs, enemy.cs],
+    ["Assists", ally.assists, enemy.assists],
+    ["Average level", ally.avgLevel, enemy.avgLevel, (v) => v.toFixed(1)],
   ];
-  // Objectives a mode doesn't have stay out of the way until someone takes one
-  const metrics = all.filter(
-    (m) =>
-      !["Dragons", "Barons", "Rift Heralds", "Void Grubs"].includes(m.label) ||
-      m.ally + m.enemy > 0,
-  );
-
+  if (map === 11 || map === 12) {
+    metrics.push(
+      ["Turrets", eventsReported ? ally.turrets : null, eventsReported ? enemy.turrets : null],
+      [
+        "Inhibitors",
+        eventsReported ? ally.inhibitors : null,
+        eventsReported ? enemy.inhibitors : null,
+      ],
+    );
+  }
+  if (map === 11) {
+    metrics.push(
+      ["Dragons", eventsReported ? ally.dragons : null, eventsReported ? enemy.dragons : null],
+      ["Barons", eventsReported ? ally.barons : null, eventsReported ? enemy.barons : null],
+      ["Rift Heralds", eventsReported ? ally.heralds : null, eventsReported ? enemy.heralds : null],
+      ["Void Grubs", eventsReported ? ally.grubs : null, eventsReported ? enemy.grubs : null],
+    );
+  }
   return (
     <Panel variant="tile">
-      <Title aside={<span className="text-body text-lol-text">Team comparison</span>}>
-        Scoreboard
-      </Title>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-6">
-        <div className="text-right">
-          <div
-            className={`font-display text-label font-bold uppercase tracking-widest ${SIDE.ally.text}`}
-          >
-            Your team
-          </div>
-          <div className={`font-display text-display font-bold leading-none ${SIDE.ally.text}`}>
-            {ally.kills}
-          </div>
-        </div>
-        <span className="font-display text-caption font-semibold uppercase tracking-widest text-fg-subtle">
-          kills
-        </span>
-        <div>
-          <div
-            className={`font-display text-label font-bold uppercase tracking-widest ${SIDE.enemy.text}`}
-          >
-            Enemy team
-          </div>
-          <div className={`font-display text-display font-bold leading-none ${SIDE.enemy.text}`}>
-            {enemy.kills}
-          </div>
-        </div>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h2 className="font-display text-section font-semibold text-lol-text-bright">
+          Team comparison
+        </h2>
+        <p className="text-caption text-lol-text">
+          Scoreboard · structures and objectives from available events
+        </p>
       </div>
-      <div className="mx-auto mt-3 flex h-2 max-w-[720px] overflow-hidden rounded-full bg-black/40">
-        <i
-          className={`h-full ${SIDE.ally.bg} transition-[width] duration-500`}
-          style={{ width: `${allyShare}%` }}
-        />
-        <i className={`h-full flex-1 ${SIDE.enemy.bg}`} />
-      </div>
-
-      <div className="mx-auto mt-5 grid max-w-[720px] grid-cols-1 gap-x-10 sm:grid-cols-2">
-        {metrics.map((m) => {
-          const fmt = m.fmt ?? ((v: number) => String(Math.round(v)));
-          const lead = m.ally === m.enemy ? 0 : m.ally > m.enemy ? 1 : -1;
+      <div className="grid gap-x-5 gap-y-2 @min-[680px]:grid-cols-2 @min-[1040px]:grid-cols-3">
+        {metrics.map(([label, left, right, format = String]) => {
+          const valueSize =
+            label === "Kills" || label === "Alive" || label === "Item value"
+              ? "text-section"
+              : "text-title";
           return (
             <div
-              key={m.label}
-              className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-3 border-b border-lol-border/30 py-1.5"
+              key={label}
+              className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 border-b border-lol-border pb-1.5 text-body"
             >
-              <b
-                className={`text-right font-display text-title tabular-nums ${
-                  lead > 0 ? SIDE.ally.text : "text-lol-text-bright"
-                }`}
+              <span
+                className={`text-right font-mono font-semibold tabular-nums ${valueSize} ${SIDE.ally.text}`}
+                aria-label={`Your team: ${left ?? "unavailable"}`}
               >
-                {fmt(m.ally)}
-              </b>
-              <span className="min-w-[96px] text-center text-caption uppercase tracking-wider text-lol-text">
-                {m.label}
+                {left === null ? "—" : format(left)}
               </span>
-              <b
-                className={`font-display text-title tabular-nums ${
-                  lead < 0 ? SIDE.enemy.text : "text-lol-text-bright"
-                }`}
+              <span className="text-lol-text">{label}</span>
+              <span
+                className={`font-mono font-semibold tabular-nums ${valueSize} ${SIDE.enemy.text}`}
+                aria-label={`Enemy team: ${right ?? "unavailable"}`}
               >
-                {fmt(m.enemy)}
-              </b>
+                {right === null ? "—" : format(right)}
+              </span>
             </div>
           );
         })}
@@ -117,147 +101,167 @@ export function LiveTeamStrip({ ally, enemy }: { ally: TeamSummary; enemy: TeamS
   );
 }
 
-// ---- Team tables --------------------------------------------------------------------------------
+export function InventoryIcons({ player, size = 22 }: { player: LivePlayer; size?: number }) {
+  if (player.missing?.includes("items")) return <span aria-label="Inventory unavailable">—</span>;
+  if (!player.items.length) return <span className="text-caption text-lol-text">Empty</span>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      {player.items.map((item) => (
+        <span
+          key={`${item.slot}-${item.id}`}
+          className="relative inline-flex"
+          title={`${item.name || `Item ${item.id}`}${item.count > 1 ? ` ×${item.count}` : ""}`}
+        >
+          <ItemIcon itemId={item.id} size={size} />
+          {item.count > 1 && (
+            <span className="absolute right-0 bottom-0 bg-lol-card px-0.5 font-mono text-label text-lol-text-bright">
+              {item.count}
+            </span>
+          )}
+        </span>
+      ))}
+    </span>
+  );
+}
 
-const COLS = "grid-cols-[minmax(190px,1.5fr)_56px_64px_140px_74px_52px_minmax(250px,2fr)]";
+const COLS =
+  "grid grid-cols-[minmax(95px,1fr)_88px_34px_minmax(112px,0.95fr)] items-center gap-2 px-3";
 
 function PlayerRow({
-  p,
-  ally,
+  player: p,
   clockSec,
   teamKills,
+  vision,
 }: {
-  p: LivePlayer;
-  ally: boolean;
+  player: LivePlayer;
   clockSec: number;
-  teamKills: number;
+  teamKills: number | null;
+  vision: boolean;
 }) {
   const { championId } = useLiveResolvers();
   const id = championId(p);
-  const minutes = Math.max(clockSec / 60, 1 / 60);
-  const side = ally ? SIDE.ally : SIDE.enemy;
+  const name = p.gameName || p.summonerName || p.championName || "Unidentified player";
+  const missing = (key: string) => p.missing?.includes(key);
+  const score = (key: "kills" | "deaths" | "assists" | "creepScore" | "wardScore" | "level") =>
+    missing(key) ? "—" : p[key];
+  const minutes = clockSec / 60;
+  const canRate = minutes > 0;
+  const hasKda = !["kills", "deaths", "assists"].some(missing);
+  const canComputeParticipation =
+    !missing("kills") && !missing("assists") && teamKills !== null && teamKills > 0;
 
   return (
-    <div
-      className={`grid ${COLS} items-center gap-3 border-b border-lol-border/20 px-4 py-2.5 transition-colors last:border-b-0 hover:bg-white/[0.04] ${
-        p.isMe
-          ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-lol-crimson)_14%,transparent),transparent_55%)]"
-          : ""
-      }`}
-    >
-      <div className="flex min-w-0 items-center gap-3">
-        <div className="relative shrink-0">
-          {id != null ? (
+    <details className="group border-t border-lol-border open:bg-card-active">
+      <summary
+        className={`${COLS} cursor-pointer list-none py-2 text-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring hover:bg-card-hover [&::-webkit-details-marker]:hidden`}
+      >
+        <span className="flex min-w-0 items-center gap-2">
+          <ChevronRight
+            className="size-3 shrink-0 text-lol-text group-open:rotate-90"
+            aria-hidden="true"
+          />
+          {id !== null && (
             <ChampionIcon
               championId={id}
-              size={40}
-              className={`rounded-card ring-2 ${side.ring} ${p.isDead ? "opacity-40 grayscale" : ""}`}
+              size={30}
+              className={p.isDead ? "shrink-0 rounded-tile opacity-50" : "shrink-0 rounded-tile"}
             />
-          ) : (
-            <div className="h-10 w-10 rounded-card bg-white/5" />
           )}
-          <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border border-lol-border bg-lol-card px-1.5 font-display text-caption font-bold text-lol-text-bright">
-            {p.level}
-          </span>
-          {p.isDead && (
-            <span className="absolute inset-0 flex items-center justify-center font-display text-body font-bold text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">
-              {Math.ceil(p.respawnTimer)}
-            </span>
-          )}
-        </div>
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <span className="min-w-0">
             <span
-              className={`truncate font-display text-body font-semibold ${p.isMe ? "text-lol-crimson-bright" : "text-lol-text-bright"}`}
-              title={p.riotId || p.summonerName}
+              className="block truncate font-semibold text-lol-text-bright"
+              title={p.riotId || name}
             >
-              {p.gameName || p.summonerName}
+              {name}
             </span>
-            {p.tagLine && (
-              <span className="shrink-0 text-caption text-fg-subtle">#{p.tagLine}</span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-x-2 text-caption text-lol-text">
-            <span>{p.championName}</span>
-            {POSITION_LABEL[p.position] && (
-              <span className="rounded-tile bg-white/[0.07] px-1.5 text-label font-bold uppercase tracking-wider">
-                {POSITION_LABEL[p.position]}
+            <span className="block truncate text-caption text-lol-text" title={p.championName}>
+              {p.championName || "Unknown"} · Lv {score("level")}
+              {p.isMe && " · You"}
+            </span>
+            {p.isDead && (
+              <span className="block text-caption text-lol-loss-text">
+                {missing("respawnTimer") ? "Dead" : `Respawns in ${Math.ceil(p.respawnTimer)}s`}
               </span>
             )}
-            {p.isBot && (
-              <span className="rounded-tile bg-white/[0.07] px-1.5 text-label font-bold uppercase tracking-wider">
-                Bot
+            {(p.spellOne.name || p.spellTwo.name || p.keystone) && (
+              <span className="mt-1 flex flex-wrap items-center gap-1">
+                {(p.spellOne.name || p.spellTwo.name) && <SpellPair player={p} />}
+                <RuneChip rune={p.keystone} size={18} />
               </span>
             )}
-            {p.skinName && p.skinId > 0 && <span className="text-fg-subtle">{p.skinName}</span>}
-          </div>
-        </div>
-      </div>
-
-      <SpellPair player={p} />
-
-      <div
-        className="flex items-center gap-1.5"
-        title={[p.keystone?.name, p.secondaryTree?.name].filter(Boolean).join(" · ")}
-      >
-        <RuneChip rune={p.keystone} size={26} />
-        <RuneChip rune={p.secondaryTree} size={18} />
-      </div>
-
-      <div className="text-center">
-        <div className="whitespace-nowrap font-display text-body font-semibold text-lol-text-bright">
-          {p.kills} / <span className="text-lol-loss-text">{p.deaths}</span> / {p.assists}
-        </div>
-        <div className="text-caption text-lol-text">
-          {kdaRatio(p.kills, p.deaths, p.assists).toFixed(2)} KDA
-          {teamKills > 0 && (
-            <span title="Kill participation">
-              {" "}
-              · {Math.round(((p.kills + p.assists) / teamKills) * 100)}% KP
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="text-right">
-        <div className="font-display text-body font-semibold text-lol-text-bright">
-          {p.creepScore}
-        </div>
-        <div className="text-caption text-lol-text">{(p.creepScore / minutes).toFixed(1)}/min</div>
-      </div>
-
-      <div className="text-right font-display text-body text-lol-text">
-        {p.wardScore > 0 ? Math.round(p.wardScore) : "—"}
-      </div>
-
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1">
-          {p.items.map((it) => (
-            <span
-              key={`${it.slot}-${it.id}`}
-              title={`${it.name} · ${formatNumber(it.price)}g${it.count > 1 ? ` · x${it.count}` : ""}`}
-              className="relative inline-flex rounded-tile border border-lol-border/50 bg-black/30 p-px"
-            >
-              <ItemIcon itemId={it.id} size={26} />
-              {it.count > 1 && (
-                <span className="absolute -bottom-0.5 -right-0.5 rounded-tile bg-black/80 px-0.5 text-caption font-bold text-lol-text-bright">
-                  {it.count}
-                </span>
-              )}
-            </span>
-          ))}
-        </div>
-        <span className="shrink-0 text-right font-display text-caption font-semibold text-lol-text-bright">
-          {compact(p.itemValue)}
-          <span
-            className="block text-caption font-normal text-lol-text"
-            title="Item value per minute of game time"
-          >
-            {compact(p.itemValue / minutes)}/min
           </span>
         </span>
+        <span className="text-right font-mono text-body font-semibold text-lol-text-bright">
+          {score("kills")}/{score("deaths")}/{score("assists")}
+        </span>
+        <span className="text-right font-mono text-body font-semibold text-lol-text-bright">
+          {score("creepScore")}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <InventoryIcons player={p} />
+          <span className="font-mono text-body text-lol-text-bright">
+            {missing("itemValue") ? "—" : compact(p.itemValue)}
+          </span>
+        </span>
+      </summary>
+      <div className="space-y-2 px-3 pt-1 pb-3 text-body text-lol-text">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <strong className="break-all font-medium text-lol-text-bright">{p.riotId || name}</strong>
+          {p.position && <span>{POSITION_LABEL[p.position] ?? p.position}</span>}
+          {p.isBot && <span>Bot</span>}
+          {p.skinName && p.skinId > 0 && <span>{p.skinName}</span>}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span title="(Kills + assists) ÷ max(1, deaths)">
+            KDA {hasKda ? kdaRatio(p.kills, p.deaths, p.assists).toFixed(2) : "—"}
+          </span>
+          <span title="(Kills + assists) ÷ team kills">
+            Kill participation{" "}
+            {canComputeParticipation
+              ? `${Math.round(((p.kills + p.assists) / teamKills) * 100)}%`
+              : "—"}
+          </span>
+          <span>
+            CS/min {canRate && !missing("creepScore") ? (p.creepScore / minutes).toFixed(1) : "—"}
+          </span>
+          {vision && <span>Ward score {score("wardScore")}</span>}
+          <span title="Shop price × quantity of current items, divided by game minutes">
+            Item value/min{" "}
+            {canRate && !missing("itemValue") ? formatNumber(p.itemValue / minutes) : "—"}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <SpellPair player={p} />
+          <span>
+            {[p.spellOne.name, p.spellTwo.name].filter(Boolean).join(" · ") || "Spells unavailable"}
+          </span>
+          <RuneChip rune={p.keystone} size={20} />
+          <RuneChip rune={p.secondaryTree} size={18} />
+          <span>
+            {[p.keystone?.name, p.primaryTree?.name, p.secondaryTree?.name]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </div>
+        {!!p.items.length && (
+          <ul className="space-y-1">
+            {p.items.map((item) => (
+              <li key={`${item.slot}-${item.id}`}>
+                Slot {item.missing?.includes("slot") ? "—" : item.slot + 1} ·{" "}
+                {item.name || `Item ${item.id}`} ×
+                {item.missing?.includes("count") ? "—" : item.count}
+                {!item.missing?.includes("price") && ` · ${formatNumber(item.price)} gold each`}
+                {item.canUse
+                  ? " · Ready to use"
+                  : item.consumable && !item.missing?.includes("canUse")
+                    ? " · Unavailable to use"
+                    : ""}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-    </div>
+    </details>
   );
 }
 
@@ -265,65 +269,51 @@ export function LiveTeamTable({
   team,
   ally,
   clockSec,
+  vision,
 }: {
   team: TeamSummary;
-  ally: boolean;
+  ally: boolean | null;
   clockSec: number;
+  vision: boolean;
 }) {
-  const side = ally ? SIDE.ally : SIDE.enemy;
+  const name =
+    team.team === "ORDER"
+      ? "Blue side"
+      : team.team === "CHAOS"
+        ? "Red side"
+        : team.team || "Unassigned players";
+  const title = ally === null ? name : ally ? "Your team" : "Enemy team";
+  const tone = ally === null ? "text-lol-text-bright" : ally ? SIDE.ally.text : SIDE.enemy.text;
+
   return (
-    <Panel variant="tile" accent={side.var} className="shrink-0 overflow-hidden !p-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div className="flex items-center gap-3">
-          <span
-            className={`font-display text-title font-bold uppercase tracking-wider ${side.text}`}
-          >
-            {ally ? "Your team" : "Enemy team"}
-          </span>
-          <Pill className="border-lol-border/60 bg-black/25 text-lol-text">
-            {team.team === "ORDER" ? "Blue side" : "Red side"}
-          </Pill>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-display text-body text-lol-text">
-          <span>
-            KDA{" "}
-            <b className="text-lol-text-bright">
-              {team.kills} / {team.deaths} / {team.assists}
-            </b>
-          </span>
-          <span>
-            CS <b className="text-lol-text-bright">{team.cs}</b>
-          </span>
-          <span>
-            Items <b className="text-lol-text-bright">{compact(team.itemValue)}</b>
-          </span>
+    <Panel variant="tile" className="!p-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2">
+        <h2 className={`font-display text-section font-semibold ${tone}`}>
+          {title}
+          {ally !== null && (
+            <span className="ml-2 font-sans text-caption font-normal text-lol-text">{name}</span>
+          )}
+        </h2>
+        <div className="font-mono text-body text-lol-text">
+          K/D/A {team.kills ?? "—"}/{team.deaths ?? "—"}/{team.assists ?? "—"} · CS {team.cs ?? "—"}{" "}
+          · Items {team.itemValue === null ? "—" : compact(team.itemValue)}
         </div>
       </div>
-      <div
-        className={`grid ${COLS} items-center gap-3 border-y border-lol-border/40 bg-white/[0.02] px-4 py-1.5 font-display text-label font-bold uppercase tracking-wider text-lol-text`}
-      >
+      <div className={`${COLS} border-t border-lol-border py-1 text-label text-lol-text`}>
         <span>Player</span>
-        <span>Spells</span>
-        <span>Runes</span>
-        <span className="text-center">K / D / A</span>
+        <span className="text-right">K / D / A</span>
         <span className="text-right">CS</span>
-        <span className="text-right">Wards</span>
-        <span>Items</span>
+        <span>Inventory / Value</span>
       </div>
-      {team.players.map((p) => (
+      {team.players.map((player, index) => (
         <PlayerRow
-          key={p.riotId || p.summonerName}
-          p={p}
-          ally={ally}
+          key={player.puuid || player.riotId || `${player.summonerName}-${index}`}
+          player={player}
           clockSec={clockSec}
           teamKills={team.kills}
+          vision={vision}
         />
       ))}
-      {team.players.length === 0 && (
-        <p className="px-4 py-6 text-center text-body text-lol-text">
-          No players reported for this side.
-        </p>
-      )}
     </Panel>
   );
 }

@@ -1,19 +1,14 @@
 import https from "https";
 import * as db from "../db";
 import type {
-  LiveAbility,
-  LiveActivePlayer,
-  LiveEvent,
   LiveFull,
   LiveSeriesPoint,
   StoredLiveBody,
-  LiveItem,
   LivePlayer,
-  LiveRuneRef,
-  LiveSpell,
   LiveSessionData,
 } from "../../shared/api";
 import { QUEUE_ID_MAYHEM_CUSTOM, QUEUE_LABELS } from "../../shared/queues";
+import { normalizeLiveSnapshot, type LiveSessionMetadata } from "../../shared/live-snapshot";
 import { skillCap } from "../../shared/skills";
 import { status, isClientConnected, lcuRequest, getCurrentSummoner } from "./connection";
 import { fetchClientProfile } from "./profile";
@@ -155,68 +150,33 @@ export const rec = (v: unknown): Record<string, any> =>
 
 const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
 
-function runeRef(v: unknown): LiveRuneRef | null {
-  const r = rec(v);
-  const id = num(r.id);
-  if (!id && !r.displayName) return null;
-  return { id, name: str(r.displayName) };
-}
-
-function liveSpell(v: unknown, id: number | null): LiveSpell {
-  return { name: str(rec(v).displayName), id, key: str(rec(v).rawDescription) };
-}
-
-// Names in the Live Client API carry no tag line in older clients, so compare on the game name only.
-const nameKey = (v: unknown): string => str(v).split("#")[0].trim().toLowerCase();
-
 // The gameflow session knows ids and puuids the Live Client API leaves out (champion id, summoner spell
 // ids, puuid), so players are matched to it by name. It is only reachable while the LCU is connected.
-async function readGameSession(): Promise<{
-  phase: string | null;
-  queueId: number | null;
-  gameId: number | null;
-  byName: Map<string, { championId: number; spell1: number; spell2: number; puuid: string | null }>;
-  data?: Record<string, unknown>;
-}> {
-  const empty = { phase: null, queueId: null, gameId: null, byName: new Map() };
+async function readGameSession(): Promise<LiveSessionMetadata> {
+  const empty = { phase: null, queueId: null, gameId: null, roster: [] };
   if (!isClientConnected()) return empty;
   try {
     const session = rec(await lcuRequest("/lol-gameflow/v1/session"));
     const gameData = rec(session.gameData);
-    const byName = new Map<
-      string,
-      { championId: number; spell1: number; spell2: number; puuid: string | null }
-    >();
-    for (const p of [...list(gameData.teamOne), ...list(gameData.teamTwo)]) {
-      const entry = {
-        championId: num(p.championId),
-        spell1: num(p.spell1Id),
-        spell2: num(p.spell2Id),
-        puuid: p.puuid ? str(p.puuid) : null,
-      };
-      for (const key of [p.summonerName, p.riotIdGameName, p.summonerInternalName]) {
-        if (key) byName.set(nameKey(key), entry);
-      }
-    }
     return {
       phase: session.phase ? str(session.phase) : null,
       queueId: typeof rec(gameData.queue).id === "number" ? rec(gameData.queue).id : null,
       gameId: gameData.gameId ? num(gameData.gameId) : null,
-      byName,
+      roster: [...list(gameData.teamOne), ...list(gameData.teamTwo)].map(rec),
       // Everything the client says about the game, minus the lobby password and the spectator key
       data: Object.fromEntries(
         Object.entries(gameData).filter(([k]) => k !== "password" && k !== "spectatorKey"),
       ),
     };
   } catch {
+    // The client may disconnect between the connection check and this request.
     return empty;
   }
 }
 
 export async function fetchLiveFull(): Promise<LiveFull> {
-  const fetchedAt = Date.now();
   const noGame: LiveFull = {
-    fetchedAt,
+    fetchedAt: Date.now(),
     state: "no-game",
     gameflowPhase: null,
     game: null,
@@ -226,155 +186,17 @@ export async function fetchLiveFull(): Promise<LiveFull> {
     raw: null,
   };
 
-  let raw: Record<string, any>;
+  let raw: Record<string, unknown>;
   try {
     raw = rec(JSON.parse(await liveClientGet("/liveclientdata/allgamedata")));
   } catch {
     // Not in a match, or the game client hasn't opened the port yet.
     const session = await readGameSession();
-    return { ...noGame, gameflowPhase: session.phase };
+    return { ...noGame, gameflowPhase: session.phase, gameflowGameId: session.gameId };
   }
-  if (!raw.gameData) return noGame;
-
+  const fetchedAt = Date.now();
   const session = await readGameSession();
-  const gd = rec(raw.gameData);
-  const ap = rec(raw.activePlayer);
-  const activeKey = nameKey(ap.riotId || ap.summonerName);
-
-  const players: LivePlayer[] = list(raw.allPlayers).map((p) => {
-    const id = session.byName.get(nameKey(p.riotId || p.summonerName)) ?? null;
-    const scores = rec(p.scores);
-    const runes = rec(p.runes);
-    const items: LiveItem[] = list(p.items)
-      .filter((it) => num(it.itemID) > 0)
-      .map((it) => ({
-        id: num(it.itemID),
-        name: str(it.displayName),
-        count: Math.max(1, num(it.count)),
-        price: num(it.price),
-        slot: num(it.slot),
-        consumable: Boolean(it.consumable),
-        canUse: Boolean(it.canUse),
-      }));
-    const spells = rec(p.summonerSpells);
-    const riotId = str(p.riotId);
-    return {
-      riotId,
-      gameName: str(p.riotIdGameName) || riotId.split("#")[0],
-      tagLine: str(p.riotIdTagLine) || riotId.split("#")[1] || "",
-      summonerName: str(p.summonerName),
-      championName: str(p.championName),
-      championId: id && id.championId > 0 ? id.championId : null,
-      team: str(p.team),
-      position: str(p.position),
-      level: num(p.level),
-      isBot: Boolean(p.isBot),
-      isDead: Boolean(p.isDead),
-      respawnTimer: num(p.respawnTimer),
-      skinId: num(p.skinID),
-      skinName: str(p.skinName),
-      kills: num(scores.kills),
-      deaths: num(scores.deaths),
-      assists: num(scores.assists),
-      creepScore: num(scores.creepScore),
-      wardScore: num(scores.wardScore),
-      items,
-      itemValue: items.reduce((sum, it) => sum + it.price * it.count, 0),
-      spellOne: liveSpell(spells.summonerSpellOne, id ? id.spell1 || null : null),
-      spellTwo: liveSpell(spells.summonerSpellTwo, id ? id.spell2 || null : null),
-      keystone: runeRef(runes.keystone),
-      primaryTree: runeRef(runes.primaryRuneTree),
-      secondaryTree: runeRef(runes.secondaryRuneTree),
-      isMe: nameKey(p.riotId || p.summonerName) === activeKey,
-      puuid: id?.puuid ?? null,
-    };
-  });
-
-  const abilities: LiveAbility[] = (["Passive", "Q", "W", "E", "R"] as const).map((key) => {
-    const a = rec(rec(ap.abilities)[key]);
-    return { key, name: str(a.displayName), level: num(a.abilityLevel) };
-  });
-  const full = rec(ap.fullRunes);
-  const me: LiveActivePlayer | null = raw.activePlayer
-    ? {
-        riotId: str(ap.riotId),
-        summonerName: str(ap.summonerName),
-        level: num(ap.level),
-        currentGold: num(ap.currentGold),
-        stats: Object.fromEntries(
-          Object.entries(rec(ap.championStats)).filter(
-            ([, v]) => typeof v === "number" || typeof v === "string",
-          ),
-        ) as Record<string, number | string>,
-        abilities,
-        keystone: runeRef(full.keystone),
-        primaryTree: runeRef(full.primaryRuneTree),
-        secondaryTree: runeRef(full.secondaryRuneTree),
-        generalRunes: list(full.generalRunes)
-          .map(runeRef)
-          .filter((r): r is LiveRuneRef => r !== null),
-        statRunes: list(full.statRunes)
-          .map((r) => ({ id: num(rec(r).id), name: str(rec(r).rawDescription) }))
-          .filter((r) => r.id > 0),
-        teamRelativeColors:
-          typeof ap.teamRelativeColors === "boolean" ? ap.teamRelativeColors : null,
-      }
-    : null;
-
-  // Events keep every field they arrive with: the named ones feed the feed, the rest go to `extra`.
-  const known = new Set([
-    "EventID",
-    "EventName",
-    "EventTime",
-    "KillerName",
-    "VictimName",
-    "Assisters",
-    "DragonType",
-    "Stolen",
-    "TurretKilled",
-    "InhibKilled",
-    "Acer",
-    "AcingTeam",
-    "KillStreak",
-    "Recipient",
-  ]);
-  const events: LiveEvent[] = list(rec(raw.events).Events).map((e) => ({
-    id: num(e.EventID),
-    name: str(e.EventName),
-    time: num(e.EventTime),
-    killer: e.KillerName ? str(e.KillerName) : null,
-    victim: e.VictimName ? str(e.VictimName) : null,
-    assisters: list(e.Assisters).map(str),
-    dragonType: e.DragonType ? str(e.DragonType) : null,
-    stolen: str(e.Stolen).toLowerCase() === "true",
-    turret: e.TurretKilled ? str(e.TurretKilled) : null,
-    inhib: e.InhibKilled ? str(e.InhibKilled) : null,
-    acer: e.Acer ? str(e.Acer) : null,
-    acingTeam: e.AcingTeam ? str(e.AcingTeam) : null,
-    killStreak: e.KillStreak != null ? num(e.KillStreak) : null,
-    recipient: e.Recipient ? str(e.Recipient) : null,
-    extra: Object.fromEntries(Object.entries(rec(e)).filter(([k]) => !known.has(k))),
-  }));
-
-  return {
-    fetchedAt,
-    state: "in-game",
-    gameflowPhase: session.phase,
-    game: {
-      mode: str(gd.gameMode),
-      mapName: str(gd.mapName),
-      mapNumber: num(gd.mapNumber),
-      mapTerrain: str(gd.mapTerrain),
-      timeSec: num(gd.gameTime),
-      queueId: session.queueId,
-      gameId: session.gameId,
-    },
-    me,
-    players,
-    events,
-    raw,
-    session: session.data,
-  };
+  return normalizeLiveSnapshot(raw, session, fetchedAt);
 }
 
 const CHECKPOINT_MS = 30_000;
@@ -425,17 +247,22 @@ function collectExtras(rec: Recording, snap: LiveFull, t: number, sample: Record
 
   for (const p of snap.players) {
     const key = playerKey(p);
-    const now = new Map<number, number>();
-    for (const it of p.items) now.set(it.id, (now.get(it.id) ?? 0) + it.count);
-    const before = rec.prevItems.get(key) ?? new Map<number, number>();
-    for (const id of new Set([...now.keys(), ...before.keys()])) {
-      const d = (now.get(id) ?? 0) - (before.get(id) ?? 0);
-      if (d !== 0) {
-        rec.itemLog.push({ t, p: key, id, d });
-        rec.dirty = true;
+    if (
+      !p.missing?.includes("items") &&
+      p.items.every((item) => !item.missing?.includes("count"))
+    ) {
+      const now = new Map<number, number>();
+      for (const it of p.items) now.set(it.id, (now.get(it.id) ?? 0) + it.count);
+      const before = rec.prevItems.get(key) ?? new Map<number, number>();
+      for (const id of new Set([...now.keys(), ...before.keys()])) {
+        const d = (now.get(id) ?? 0) - (before.get(id) ?? 0);
+        if (d !== 0) {
+          rec.itemLog.push({ t, p: key, id, d });
+          rec.dirty = true;
+        }
       }
+      rec.prevItems.set(key, now);
     }
-    rec.prevItems.set(key, now);
 
     for (const [slot, spell] of [
       [1, p.spellOne],
@@ -453,7 +280,7 @@ function collectExtras(rec: Recording, snap: LiveFull, t: number, sample: Record
   // prevSkills holds the highest rank seen per key: the client's readings flicker, so only a new
   // maximum (within the rank cap) counts as a level-up
   for (const a of snap.me?.abilities ?? []) {
-    if (a.key === "Passive") continue;
+    if (a.key === "Passive" || a.rankKnown === false) continue;
     const have = rec.prevSkills[a.key] ?? 0;
     const target = Math.min(a.level, skillCap(a.key));
     for (let rank = have + 1; rank <= target; rank++) {
@@ -511,18 +338,23 @@ function statSample(snap: LiveFull): Record<string, number> | null {
   for (const [key, value] of Object.entries(me.stats)) {
     if (typeof value === "number" && !SKIP_STATS.has(key)) out[key] = value;
   }
-  const hp = out.maxHealth ?? 0;
-  out.effectiveHpPhysical = hp * (1 + (out.armor ?? 0) / 100);
-  out.effectiveHpMagic = hp * (1 + (out.magicResist ?? 0) / 100);
-  out.level = me.level;
-  out.gold = me.currentGold;
-  if (row) {
-    out.kills = row.kills;
-    out.deaths = row.deaths;
-    out.assists = row.assists;
-    out.creepScore = row.creepScore;
-    out.wardScore = row.wardScore;
-    out.itemValue = row.itemValue;
+  if ("maxHealth" in out && "armor" in out) {
+    out.effectiveHpPhysical = out.maxHealth * (1 + out.armor / 100);
+  }
+  if ("maxHealth" in out && "magicResist" in out) {
+    out.effectiveHpMagic = out.maxHealth * (1 + out.magicResist / 100);
+  }
+  if (!me.missing?.includes("level")) out.level = me.level;
+  if (!me.missing?.includes("currentGold")) out.gold = me.currentGold;
+  for (const key of [
+    "kills",
+    "deaths",
+    "assists",
+    "creepScore",
+    "wardScore",
+    "itemValue",
+  ] as const) {
+    if (row && !row.missing?.includes(key)) out[key] = row[key];
   }
   return out;
 }
@@ -537,6 +369,12 @@ export async function recordTick() {
     const sample = snap.state === "in-game" && gameId != null ? statSample(snap) : null;
 
     if (!sample || gameId == null) {
+      if (
+        recording &&
+        snap.gameflowGameId === recording.gameId &&
+        (snap.gameflowPhase === "InProgress" || snap.gameflowPhase === "Reconnect")
+      )
+        return;
       if (recording && ++recording.misses >= MISSES_BEFORE_END) {
         persistRecording();
         recording = null;
@@ -585,7 +423,14 @@ export async function recordTick() {
     const t = snap.game?.timeSec ?? 0;
     collectExtras(recording, snap, t, sample);
     const lastPoint = recording.series[recording.series.length - 1];
-    if (!lastPoint || t < lastPoint.t || t - lastPoint.t >= SERIES_STEP_SEC) {
+    const hasTotals =
+      ["ORDER", "CHAOS"].every((team) => snap.players.some((p) => p.team === team)) &&
+      snap.players.every(
+        (p) =>
+          ["ORDER", "CHAOS"].includes(p.team) &&
+          !p.missing?.some((key) => ["kills", "creepScore", "itemValue"].includes(key)),
+      );
+    if (hasTotals && (!lastPoint || t < lastPoint.t || t - lastPoint.t >= SERIES_STEP_SEC)) {
       const team = (name: string) => {
         const ps = snap.players.filter((p) => p.team === name);
         return {

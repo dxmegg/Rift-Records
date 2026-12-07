@@ -1,335 +1,371 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Tabs as TabsPrimitive } from "radix-ui";
+import { Link } from "react-router-dom";
 import type { LiveFull } from "../../shared/api";
+import {
+  isArenaQueue,
+  isAugmentQueue,
+  QUEUE_ID_MAYHEM_CUSTOM,
+  QUEUE_LABELS,
+} from "../../shared/queues";
+import { ClientStatePanel } from "../components/live/ClientState";
+import { LiveData } from "../components/live/LiveData";
 import { LiveEvents } from "../components/live/LiveEvents";
 import { LiveLastGame } from "../components/live/LiveLastGame";
-import { LiveMe } from "../components/live/LiveMe";
+import { LiveMe, LiveMeSummary } from "../components/live/LiveMe";
 import { LivePulse } from "../components/live/LivePulse";
 import { LiveScouting } from "../components/live/LiveScouting";
 import { LiveTeamStrip, LiveTeamTable } from "../components/live/LiveTeams";
 import { LiveTrends } from "../components/live/LiveTrends";
-import { Pill, Title } from "../components/live/shared";
 import { Panel } from "../components/Panel";
+import { Button } from "../components/ui/button";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useDevMode } from "../hooks/useDevMode";
 import { useLiveFull } from "../hooks/useLiveFull";
 import { useLiveGame } from "../hooks/useLiveGame";
-import { ClientStatePanel } from "../components/live/ClientState";
+import { useSavedLiveMatch } from "../hooks/useSavedLiveMatch";
 import { fmtClock, mapLabel, modeLabel, summarizeTeams } from "../lib/live";
 
-// Local interpolation between polls so the clock runs smoothly instead of ticking once a second late
-function useGameClock(snapshot: LiveFull | null, frozen: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (frozen || snapshot?.state !== "in-game") return;
-    const id = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(id);
-  }, [frozen, snapshot?.state, snapshot?.fetchedAt]);
-  if (!snapshot?.game) return 0;
-  return snapshot.game.timeSec + (frozen ? 0 : Math.max(0, now - snapshot.fetchedAt) / 1000);
-}
+const VIEWS = ["Overview", "Your Champion", "Game Flow", "Scouting", "Data"];
+const VIEW_STYLE =
+  "space-y-4 outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=inactive]:hidden";
 
 const PHASE_LABEL: Record<string, string> = {
-  None: "Idle",
+  None: "In client",
   Lobby: "In lobby",
   Matchmaking: "In queue",
   ReadyCheck: "Match found",
   ChampSelect: "Champion select",
-  GameStart: "Game starting",
-  InProgress: "In game",
-  WaitingForStats: "Waiting for stats",
-  PreEndOfGame: "Game ended",
-  EndOfGame: "Post-game",
+  GameStart: "Waiting for match data",
+  InProgress: "Waiting for match data",
   Reconnect: "Reconnecting",
 };
 
-function ToolButton({
-  active,
-  onClick,
-  children,
+function GameClock({
+  snapshot,
+  running,
+  fixed,
 }: {
-  active?: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
+  snapshot: LiveFull;
+  running: boolean;
+  fixed: boolean;
 }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-tile border px-3 py-1.5 font-display text-caption font-semibold transition-colors ${
-        active
-          ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
-          : "border-lol-border/60 bg-lol-card/50 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-function RawPanel({ snapshot }: { snapshot: LiveFull }) {
-  const [open, setOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
-  // Serialising ~100KB every second would be wasteful while the panel is shut
-  const json = useMemo(
-    () => (open ? JSON.stringify(snapshot.raw, null, 2) : ""),
-    [open, snapshot.raw],
-  );
-
-  const copy = async () => {
-    try {
-      await window.api.copyText(json);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      /* the text is still selectable */
-    }
-  };
-  const save = () => {
-    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `live-game-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
-  return (
-    <Panel variant="tile" accent="var(--color-lol-text)">
-      <Title
-        aside={
-          <div className="flex items-center gap-2">
-            {open && (
-              <>
-                <ToolButton onClick={copy}>{copied ? "Copied" : "Copy"}</ToolButton>
-                <ToolButton onClick={save}>Save .json</ToolButton>
-              </>
-            )}
-            <ToolButton active={open} onClick={() => setOpen((v) => !v)}>
-              {open ? "Hide" : "Show"}
-            </ToolButton>
-          </div>
-        }
-      >
-        Raw API payload
-      </Title>
-      <p className="text-body text-lol-text">
-        The unmodified <code className="text-lol-text-bright">/liveclientdata/allgamedata</code>{" "}
-        response every panel above is built from.
-      </p>
-      {open && (
-        <pre className="scroll-themed mt-3 max-h-[460px] overflow-auto rounded-card border border-lol-border/60 bg-black/40 p-4 font-mono text-caption leading-relaxed text-lol-text-bright">
-          {json}
-        </pre>
-      )}
-    </Panel>
-  );
-}
-
-function WaitingState({
-  phase,
-  error,
-  onDemo,
-}: {
-  phase: string | null;
-  error: string | null;
-  // Absent outside developer mode: no sample data there
-  onDemo?: () => void;
-}) {
-  const features = [
-    ["Live scoreboard", "Kills, items, CS, levels and gold value for both teams"],
-    ["Your champion", "Every stat, ability rank, rune and your inventory"],
-    [
-      "Game flow",
-      "Kill, item value and CS lead over time, plus kill participation and gold per minute",
-    ],
-    ["Event feed", "Kills, multikills, towers, inhibitors and objectives as they happen"],
-    ["Raw payload", "The complete API response, copyable and saveable"],
-  ];
-  return (
-    <Panel variant="tile" className="py-10">
-      <div className="mx-auto flex max-w-[640px] flex-col items-center text-center">
-        <span className="relative mb-5 flex h-14 w-14 items-center justify-center rounded-full border border-lol-border bg-black/30">
-          <i className="absolute inset-0 animate-ping rounded-full border border-lol-crimson/40" />
-          <i className="h-3 w-3 rounded-full bg-lol-crimson" />
-        </span>
-        <h2 className="font-display text-section font-bold text-lol-text-bright">
-          Waiting for a game
-        </h2>
-        <p className="mt-2 text-title leading-relaxed text-lol-text">
-          Start a match and this tab fills in by itself. It reads the League client&apos;s Live
-          Client Data API on this computer, every couple of seconds, and nothing leaves your
-          machine.
-        </p>
-        {phase && phase !== "None" && (
-          <Pill className="mt-4 border-lol-border bg-card-active text-lol-text-bright">
-            Client: {PHASE_LABEL[phase] ?? phase}
-          </Pill>
-        )}
-        {error && <p className="mt-3 text-body text-lol-loss-text">Last poll failed: {error}</p>}
-        <div className="mt-6 grid w-full grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
-          {features.map(([title, text]) => (
-            <div
-              key={title}
-              className="rounded-card border border-lol-border/60 bg-black/25 px-3.5 py-3"
-            >
-              <div className="font-display text-body font-semibold text-lol-text-bright">
-                {title}
-              </div>
-              <div className="mt-0.5 text-caption text-lol-text">{text}</div>
-            </div>
-          ))}
-        </div>
-        {onDemo && (
-          <button
-            type="button"
-            onClick={onDemo}
-            className="mt-6 rounded-tile bg-button px-5 py-2 font-display text-body font-semibold text-on-button transition-colors hover:bg-lol-text-bright"
-          >
-            Preview with sample data
-          </button>
-        )}
-      </div>
-    </Panel>
-  );
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [running]);
+  const elapsed = fixed ? 0 : Math.min(2.5, Math.max(0, now - snapshot.fetchedAt) / 1000);
+  return <time>{fmtClock((snapshot.game?.timeSec ?? 0) + elapsed)}</time>;
 }
 
 export default function Live() {
   const [paused, setPaused] = useState(false);
   const [demo, setDemo] = useState(false);
   const [devMode] = useDevMode();
-  const { snapshot, error, history, peaks } = useLiveFull({ paused, demo });
-  const { session } = useLiveGame();
-  // The pause button is hidden in demo mode, so a leftover pause must not freeze the demo clock
-  const clockSec = useGameClock(snapshot, paused && !demo);
-
-  const inGame = snapshot?.state === "in-game" && snapshot.game != null;
-  const teams = useMemo(
-    () => (snapshot && inGame ? summarizeTeams(snapshot) : null),
-    [snapshot, inGame],
-  );
-  const meRow = snapshot?.players.find((p) => p.isMe);
-  // Your side is whichever the active player is on; before the list matches, default to blue
-  const allyTeam = meRow?.team ?? "ORDER";
-  const ally = teams?.find((t) => t.team === allyTeam);
-  const enemy = teams?.find((t) => t.team !== allyTeam);
-
-  const statusPill = demo ? (
-    <Pill className="border-lol-border bg-card-active text-lol-text-bright">Demo data</Pill>
-  ) : paused ? (
-    <Pill className="border-lol-border bg-white/5 text-lol-text">Paused</Pill>
-  ) : inGame ? (
-    <Pill className="border-lol-loss/50 bg-lol-loss/10 text-lol-loss-text">
-      <i className="h-1.5 w-1.5 animate-pulse rounded-full bg-lol-loss" />
-      Live
-    </Pill>
-  ) : (
-    <Pill className="border-lol-border bg-white/5 text-lol-text">Waiting</Pill>
-  );
+  const live = useLiveFull({ paused, demo });
+  const { snapshot, status, history, peaks, generation } = live;
+  const game = snapshot?.game;
+  const { session } = useLiveGame(false, !demo && !snapshot && status !== "ended");
+  const phase = live.phase ?? session?.phase;
+  const ended = status === "ended";
+  const saved = useSavedLiveMatch(ended ? live.gameId : null);
+  const viewKey = demo ? "demo" : generation;
+  const [selection, setSelection] = useState<{ key: string | number; name: string }>({
+    key: 0,
+    name: "Overview",
+  });
+  const view = selection.key === viewKey ? selection.name : "Overview";
+  const tabs = useRef<HTMLDivElement>(null);
+  const eventFeed = useRef<HTMLElement>(null);
+  const setView = (name: string) => setSelection({ key: viewKey, name });
+  const goTo = (name: string) => {
+    setView(name);
+    tabs.current?.querySelector<HTMLButtonElement>(`[role="tab"][data-view="${name}"]`)?.focus();
+  };
+  const goToEvents = () => {
+    setView("Game Flow");
+    window.requestAnimationFrame(() => {
+      eventFeed.current?.focus({ preventScroll: true });
+      eventFeed.current?.scrollIntoView({ block: "start" });
+    });
+  };
+  useEffect(() => setPaused(false), [generation]);
+  const teams = useMemo(() => (snapshot ? summarizeTeams(snapshot) : []), [snapshot]);
+  const me = snapshot?.players.find((p) => p.isMe);
+  const ally = teams.find((team) => team.team && team.team === me?.team);
+  const twoSides =
+    teams.length === 2 &&
+    teams.every((team) => team.team === "ORDER" || team.team === "CHAOS") &&
+    game?.mode !== "CHERRY" &&
+    !isArenaQueue(game?.queueId);
+  const enemy = twoSides && ally ? teams.find((team) => team !== ally) : undefined;
+  const scoreTeams =
+    ally && enemy
+      ? [ally, enemy]
+      : twoSides
+        ? [teams.find((team) => team.team === "ORDER"), teams.find((team) => team.team === "CHAOS")]
+        : [];
+  const relativeTeam = ally && enemy ? ally.team : "";
+  const orderedTeams = ally && enemy ? [ally, enemy] : teams;
+  const statusText = demo
+    ? "Demo sample"
+    : ended
+      ? "Match ended"
+      : status === "reconnecting"
+        ? "Reconnecting"
+        : status === "paused" || (paused && snapshot)
+          ? "Updates paused"
+          : status === "live"
+            ? "Live"
+            : phase
+              ? (PHASE_LABEL[phase] ?? phase)
+              : "Waiting for a game";
+  const queue = game?.queueId;
+  const mode = game
+    ? ((queue != null ? QUEUE_LABELS[queue] : undefined) ?? modeLabel(game.mode))
+    : null;
+  const augmentsUnconfirmed =
+    isAugmentQueue(queue) ||
+    queue === QUEUE_ID_MAYHEM_CUSTOM ||
+    game?.mode.startsWith("KIWI") ||
+    game?.mode === "CHERRY";
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-5">
-      {(!inGame || !snapshot || !ally || !enemy) && (
-        <WaitingState
-          phase={snapshot?.gameflowPhase ?? null}
-          error={error}
-          onDemo={devMode ? () => setDemo(true) : undefined}
-        />
-      )}
-      <Panel variant="tile" accent={inGame ? "var(--color-lol-loss)" : "var(--color-lol-text)"}>
-        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-3">
-              {statusPill}
-              <span className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
-                Live game
-              </span>
-            </div>
-            <h1 className="mt-2 font-display text-headline font-bold leading-tight text-lol-text-bright">
-              {inGame && snapshot?.game ? modeLabel(snapshot.game.mode) : "No game in progress"}
-            </h1>
-            <p className="mt-1 text-body text-lol-text">
-              {inGame && snapshot?.game ? (
-                <>
-                  {mapLabel(snapshot.game.mapNumber, snapshot.game.mapName)}
-                  {snapshot.game.mapTerrain && snapshot.game.mapTerrain !== "Default"
-                    ? ` · ${snapshot.game.mapTerrain}`
-                    : ""}
-                  {snapshot.game.queueId ? ` · queue ${snapshot.game.queueId}` : ""}
-                  {snapshot.game.gameId ? ` · game ${snapshot.game.gameId}` : ""}
-                </>
-              ) : (
-                "Connect to a match and the data appears here automatically."
+    <div className="@container flex min-w-0 flex-col gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-lol-border pb-4">
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+          <div className="space-y-1">
+            <h1 className="font-display text-headline font-bold text-lol-text-bright">Live Game</h1>
+            {game && (
+              <p className="text-body text-lol-text">
+                {mode} · {mapLabel(game.mapNumber, game.mapName)}
+                {game.mapTerrain && game.mapTerrain !== "Default" ? ` · ${game.mapTerrain}` : ""}
+              </p>
+            )}
+          </div>
+          {snapshot && (
+            <dl className="flex flex-wrap gap-x-7 gap-y-2 border-l border-lol-border pl-5">
+              <div>
+                <dt className="text-caption text-lol-text">Game time</dt>
+                <dd className="font-display text-headline font-bold tabular-nums text-lol-text-bright">
+                  <GameClock
+                    snapshot={snapshot}
+                    running={status === "live" && !demo && !paused}
+                    fixed={demo || ended}
+                  />
+                </dd>
+              </div>
+              {scoreTeams.length === 2 && (
+                <div>
+                  <dt className="text-caption text-lol-text">
+                    {ally ? "Kills · Your team–Enemy" : "Kills · Blue–Red"}
+                  </dt>
+                  <dd className="font-display text-headline font-bold tabular-nums text-lol-text-bright">
+                    {scoreTeams[0]?.kills ?? "—"}–{scoreTeams[1]?.kills ?? "—"}
+                  </dd>
+                </div>
               )}
-            </p>
-          </div>
-
-          {inGame && (
-            <div className="text-center">
-              <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
-                Game time
-              </div>
-              <div className="font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
-                {fmtClock(clockSec)}
-              </div>
-            </div>
+            </dl>
           )}
-
-          <div className="flex flex-wrap items-center gap-2">
-            {!demo && (
-              <ToolButton active={paused} onClick={() => setPaused((v) => !v)}>
-                {paused ? "Resume updates" : "Pause updates"}
-              </ToolButton>
-            )}
-            {devMode && (
-              <ToolButton active={demo} onClick={() => setDemo((v) => !v)}>
-                {demo ? "Exit sample data" : "Sample data"}
-              </ToolButton>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="text-body font-medium text-lol-text-bright" role="status">
+            {statusText}
+            {snapshot && !demo && (
+              <div className="text-caption font-normal text-lol-text">
+                Sample {new Date(snapshot.fetchedAt).toLocaleTimeString()}
+              </div>
             )}
           </div>
+          {snapshot && !demo && !ended && (
+            <Button variant="outline" size="sm" onClick={() => setPaused(!paused)}>
+              {paused ? "Resume updates" : "Pause updates"}
+            </Button>
+          )}
+          {devMode && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setDemo(!demo);
+                setSelection({ key: !demo ? "demo" : generation, name: "Overview" });
+              }}
+            >
+              {demo ? "Exit sample data" : "Sample data"}
+            </Button>
+          )}
         </div>
-      </Panel>
+      </header>
 
-      {!inGame || !snapshot || !ally || !enemy ? (
+      {ended && (
+        <Panel variant="tile">
+          {saved === "saved" && live.gameId !== null ? (
+            <Button size="sm" asChild>
+              <Link to={`/match/${live.gameId}`}>Open match details</Link>
+            </Button>
+          ) : (
+            <p className="text-body text-lol-text" role="status">
+              {live.gameId === null
+                ? "Match ID unavailable."
+                : saved === "late"
+                  ? "Match details are temporarily unavailable. The link will appear when the match is saved."
+                  : "Waiting for match details"}
+            </p>
+          )}
+        </Panel>
+      )}
+
+      {!snapshot || !game ? (
         <>
-          <ClientStatePanel session={session} />
-          <LiveLastGame />
+          {session ? (
+            <ClientStatePanel session={session} />
+          ) : (
+            !ended && (
+              <Panel variant="tile">
+                <p className="text-body text-lol-text">
+                  {phase === "InProgress" || phase === "GameStart"
+                    ? "Waiting for match data."
+                    : "Match data appears when the League client starts a game."}
+                </p>
+              </Panel>
+            )
+          )}
+          {!ended && <LiveLastGame />}
+          {paused && status === "paused" && (
+            <Button variant="outline" size="sm" onClick={() => setPaused(false)}>
+              Resume updates
+            </Button>
+          )}
         </>
       ) : (
-        <>
-          {snapshot.me && (
-            <LiveMe
-              me={snapshot.me}
-              player={meRow}
-              clockSec={clockSec}
-              teamKills={ally.kills}
-              peaks={peaks}
+        <Tabs ref={tabs} key={viewKey} value={view} onValueChange={setView} activationMode="manual">
+          <TabsList
+            aria-label="Live Game views"
+            className="mb-1 h-auto max-w-full flex-wrap justify-start gap-1 bg-transparent p-0"
+          >
+            {VIEWS.map((label) => (
+              <TabsTrigger
+                key={label}
+                value={label}
+                data-view={label}
+                className="h-10 border border-transparent px-4 text-body text-lol-text data-[state=active]:border-lol-border data-[state=active]:bg-card-active data-[state=active]:text-lol-crimson-bright"
+              >
+                {label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsPrimitive.Content value="Overview" forceMount className={VIEW_STYLE}>
+            <LiveMeSummary me={snapshot.me} player={me} onDetails={() => goTo("Your Champion")} />
+            {ally && enemy && (
+              <LiveTeamStrip
+                ally={ally}
+                enemy={enemy}
+                map={game.mapNumber}
+                eventsReported={snapshot.eventsAvailable ?? snapshot.events.length > 0}
+              />
+            )}
+            <div className="grid gap-3 @min-[980px]:grid-cols-2">
+              {orderedTeams.map((team) => (
+                <LiveTeamTable
+                  key={team.team}
+                  team={team}
+                  ally={relativeTeam ? team === ally : null}
+                  clockSec={game.timeSec}
+                  vision={game.mapNumber === 11}
+                />
+              ))}
+            </div>
+            {!teams.length && <Panel variant="tile">Waiting for the player list.</Panel>}
+            <Panel variant="tile">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-section font-semibold text-lol-text-bright">
+                  Recent events
+                </h2>
+                <Button variant="outline" size="sm" onClick={goToEvents}>
+                  Open event feed
+                </Button>
+              </div>
+              {snapshot.events.length ? (
+                <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-body text-lol-text">
+                  {snapshot.events
+                    .slice(-3)
+                    .reverse()
+                    .map((event) => (
+                      <li key={event.id}>
+                        <span className="mr-2 font-mono">{fmtClock(event.time)}</span>
+                        {event.name}
+                      </li>
+                    ))}
+                </ul>
+              ) : (
+                <p className="text-body text-lol-text">
+                  {snapshot.eventsAvailable === false
+                    ? "This sample did not include events."
+                    : "No events reported yet."}
+                </p>
+              )}
+            </Panel>
+          </TabsPrimitive.Content>
+          <TabsPrimitive.Content value="Your Champion" forceMount className={VIEW_STYLE}>
+            {snapshot.me ? (
+              <LiveMe
+                me={snapshot.me}
+                player={me}
+                clockSec={game.timeSec}
+                teamKills={ally?.kills ?? null}
+                peaks={peaks}
+                vision={game.mapNumber === 11}
+              />
+            ) : (
+              <Panel variant="tile">Waiting for active player data.</Panel>
+            )}
+            {augmentsUnconfirmed && (
+              <p className="text-body text-lol-text">
+                Live augment selections are unconfirmed for this mode.
+              </p>
+            )}
+          </TabsPrimitive.Content>
+          <TabsPrimitive.Content value="Game Flow" forceMount className={VIEW_STYLE}>
+            {relativeTeam === "ORDER" || relativeTeam === "CHAOS" ? (
+              <LiveTrends history={history} allyTeam={relativeTeam} active={view === "Game Flow"} />
+            ) : (
+              <Panel variant="tile">
+                Team comparison charts become available when both sides and your team are
+                identified.
+              </Panel>
+            )}
+            <LivePulse
+              events={snapshot.events}
+              eventsAvailable={snapshot.eventsAvailable}
+              players={snapshot.players}
+              allyTeam={relativeTeam}
+              clockSec={game.timeSec}
+              finished={ended}
             />
-          )}
-          <LiveTeamStrip ally={ally} enemy={enemy} />
-          <LivePulse
-            events={snapshot.events}
-            players={snapshot.players}
-            allyTeam={allyTeam}
-            clockSec={clockSec}
-          />
-          {!demo && (
-            <LiveTrends history={history} allyTeam={allyTeam === "CHAOS" ? "CHAOS" : "ORDER"} />
-          )}
-          <LiveScouting players={snapshot.players} allyTeam={allyTeam} />
-          <LiveTeamTable team={ally} ally clockSec={clockSec} />
-          <LiveTeamTable team={enemy} ally={false} clockSec={clockSec} />
-          <LiveEvents events={snapshot.events} players={snapshot.players} allyTeam={allyTeam} />
-          <RawPanel snapshot={snapshot} />
-          <p className="pb-2 text-center text-caption text-fg-subtle">
-            Source: Live Client Data API (127.0.0.1:2999) and the client&apos;s gameflow session ·
-            refreshed every few seconds, CS in steps of 2 · last update{" "}
-            {new Date(snapshot.fetchedAt).toLocaleTimeString()}
-          </p>
-          {error && !demo && (
-            <p className="-mt-3 pb-2 text-center text-caption text-lol-loss-text">
-              Last poll failed, showing the previous data: {error}
-            </p>
-          )}
-        </>
+            <section ref={eventFeed} tabIndex={-1} aria-label="Event feed">
+              <LiveEvents
+                events={snapshot.events}
+                eventsAvailable={snapshot.eventsAvailable}
+                players={snapshot.players}
+                allyTeam={relativeTeam}
+              />
+            </section>
+          </TabsPrimitive.Content>
+          <TabsPrimitive.Content value="Scouting" forceMount className={VIEW_STYLE}>
+            <LiveScouting
+              players={snapshot.players}
+              allyTeam={relativeTeam}
+              queue={queue ?? undefined}
+              active={view === "Scouting"}
+              demo={demo}
+            />
+          </TabsPrimitive.Content>
+          <TabsPrimitive.Content value="Data" forceMount className={VIEW_STYLE}>
+            <LiveData snapshot={snapshot} active={view === "Data"} demo={demo} />
+          </TabsPrimitive.Content>
+        </Tabs>
       )}
     </div>
   );

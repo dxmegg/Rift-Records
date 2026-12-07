@@ -1834,6 +1834,7 @@ export interface LiveAbility {
   name: string;
   // Rank the player has put into it; 0 for the passive, which has no ranks
   level: number;
+  rankKnown?: boolean;
 }
 
 export interface LiveRuneRef {
@@ -1842,6 +1843,7 @@ export interface LiveRuneRef {
 }
 
 export interface LiveItem {
+  missing?: string[];
   id: number;
   name: string;
   count: number;
@@ -1861,6 +1863,8 @@ export interface LiveSpell {
 }
 
 export interface LivePlayer {
+  // Absent on older captures. Explicitly missing fields must not be read as zero.
+  missing?: string[];
   riotId: string;
   gameName: string;
   tagLine: string;
@@ -1913,6 +1917,7 @@ export interface LiveEvent {
 }
 
 export interface LiveActivePlayer {
+  missing?: string[];
   riotId: string;
   summonerName: string;
   level: number;
@@ -1981,10 +1986,13 @@ export interface LiveFull {
   // "no-game" means the Live Client port is closed or answered nothing usable
   state: "in-game" | "no-game";
   gameflowPhase: string | null;
+  // LCU identity can remain available while the local game endpoint is unreachable.
+  gameflowGameId?: number | null;
   game: LiveGameInfo | null;
   me: LiveActivePlayer | null;
   players: LivePlayer[];
   events: LiveEvent[];
+  eventsAvailable?: boolean;
   // The untouched allgamedata payload, for the raw viewer
   raw: unknown;
   // The client's gameflow gameData (without the lobby password); absent without a connected client

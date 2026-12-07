@@ -1,233 +1,240 @@
-import type { LiveHistoryPoint, TeamPoint } from "../../hooks/useLiveFull";
+import { useMemo, useState } from "react";
+import {
+  CartesianGrid,
+  Dot,
+  Line,
+  LineChart,
+  ReferenceLine,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { formatNumber } from "../../lib/format";
 import { compact, fmtClock } from "../../lib/live";
+import {
+  leadReadings,
+  type LiveHistoryPoint,
+  type LiveTeam,
+  type TeamPoint,
+} from "../../lib/liveSession";
+import { FilterChip } from "../FilterChip";
 import { Panel } from "../Panel";
-import { SIDE, Title } from "./shared";
+import { SIDE } from "./shared";
 
-const W = 300;
-const H = 96;
-
-type Metric = {
-  label: string;
-  // What the number is, in words, for the line under the title
-  about: string;
-  unit: string;
-  pick: (t: TeamPoint) => number;
-  fmt: (v: number) => string;
-};
-
-const METRICS: Metric[] = [
-  {
-    label: "Kill lead",
-    about: "Your team's kills minus the enemy team's kills.",
-    unit: "kills",
-    pick: (t) => t.kills,
-    fmt: (v) => String(Math.round(v)),
-  },
-  {
-    label: "Item value lead",
-    about: "Gold worth of items your team owns minus the enemy team's.",
-    unit: "gold",
-    pick: (t) => t.itemValue,
-    fmt: compact,
-  },
-  {
-    label: "CS lead",
-    about: "Minions your team has killed minus the enemy team's.",
-    unit: "CS",
-    pick: (t) => t.cs,
-    fmt: (v) => String(Math.round(v)),
-  },
+const METRICS: { key: keyof TeamPoint; label: string; unit: string }[] = [
+  { key: "kills", label: "Kill lead", unit: "kills" },
+  { key: "itemValue", label: "Item value lead", unit: "gold" },
+  { key: "cs", label: "CS lead", unit: "CS" },
 ];
 
-const signed = (v: number, fmt: (n: number) => string) =>
-  `${v > 0 ? "+" : v < 0 ? "-" : ""}${fmt(Math.abs(v))}`;
+const INK = "var(--theme-text)";
+const SEAM = "var(--theme-border)";
+const STROKE = "var(--theme-crimson-bright)";
+const AXIS_TICK = { fontSize: 12, fill: INK };
+const signed = (value: number, format = formatNumber) =>
+  (value > 0 ? "+" : value < 0 ? "−" : "") + format(Math.abs(value));
+const amount = (value: number, unit: string) =>
+  `${signed(value)} ${Math.abs(value) === 1 && unit === "kills" ? "kill" : unit}`;
+const tone = (value: number) =>
+  value > 0 ? SIDE.ally.text : value < 0 ? SIDE.enemy.text : "text-lol-text-bright";
 
-// Your team minus the enemy at every sampled moment: above the line you are ahead, below it behind
+type Reading = ReturnType<typeof leadReadings>[number];
+
 function LeadChart({
-  metric,
-  history,
-  allyTeam,
-  short,
+  points,
+  label,
+  unit,
+  span,
 }: {
-  metric: Metric;
-  history: LiveHistoryPoint[];
-  allyTeam: "ORDER" | "CHAOS";
-  // Too little was recorded for a line to say anything, so show the numbers only
-  short: boolean;
+  points: Reading[];
+  label: string;
+  unit: string;
+  span: number;
 }) {
-  const enemyTeam = allyTeam === "ORDER" ? "CHAOS" : "ORDER";
-  const diffs = history.map((h) => metric.pick(h[allyTeam]) - metric.pick(h[enemyTeam]));
-  const last = diffs[diffs.length - 1] ?? 0;
-  const span = Math.max(1, ...diffs.map(Math.abs));
-  const t0 = history[0].t;
-  const tEnd = history[history.length - 1].t;
-  const tSpan = Math.max(1, tEnd - t0);
-  const mid = H / 2;
-  const x = (t: number) => ((t - t0) / tSpan) * W;
-  const y = (v: number) => mid - (v / span) * (mid - 6);
-  const coords = history.map((h, i) => `${x(h.t).toFixed(1)},${y(diffs[i]).toFixed(1)}`);
-  const line = coords.join(" ");
-  const area = `M0,${mid} L${coords.join(" L")} L${W},${mid} Z`;
-  const tone = last > 0 ? SIDE.ally.text : last < 0 ? SIDE.enemy.text : "text-lol-text-bright";
-  const id = metric.label.replace(/\W+/g, "-").toLowerCase();
-
-  // Best and worst moments, so the line has something to be read against
-  let hi = 0;
-  let lo = 0;
-  diffs.forEach((d, i) => {
-    if (d > diffs[hi]) hi = i;
-    if (d < diffs[lo]) lo = i;
-  });
-  // "1 kill", "8 kills"; gold and CS keep their unit as it is
-  const unitFor = (v: number) => (metric.unit === "kills" && v === 1 ? "kill" : metric.unit);
-  const verdict =
-    last > 0
-      ? `Your team finished ahead by ${metric.fmt(last)} ${unitFor(last)}.`
-      : last < 0
-        ? `The enemy finished ahead by ${metric.fmt(-last)} ${unitFor(-last)}.`
-        : "The teams finished level.";
+  const last = points.findLastIndex((point) => point.value !== null);
 
   return (
-    <div className="rounded-card border border-lol-border/60 bg-black/25 p-3">
-      <div className="flex items-baseline justify-between">
-        <span className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
-          {metric.label}
-        </span>
-        <b className={`font-display text-section tabular-nums ${tone}`}>
-          {signed(last, metric.fmt)}
-        </b>
-      </div>
-      <p className="mb-2 mt-0.5 text-caption leading-snug text-lol-text">{metric.about}</p>
-
-      {!short && (
-        <div className="relative">
-          <svg viewBox={`0 0 ${W} ${H}`} className="h-[96px] w-full" preserveAspectRatio="none">
-            <defs>
-              <clipPath id={`${id}-up`}>
-                <rect x="0" y="0" width={W} height={mid} />
-              </clipPath>
-              <clipPath id={`${id}-down`}>
-                <rect x="0" y={mid} width={W} height={mid} />
-              </clipPath>
-            </defs>
-            <path d={area} fill={SIDE.ally.var} fillOpacity="0.18" clipPath={`url(#${id}-up)`} />
-            <path d={area} fill={SIDE.enemy.var} fillOpacity="0.18" clipPath={`url(#${id}-down)`} />
-            <line
-              x1="0"
-              x2={W}
-              y1={mid}
-              y2={mid}
-              stroke="currentColor"
-              strokeDasharray="3 4"
-              className="text-fg-subtle"
-            />
-            <polyline
-              points={line}
-              fill="none"
-              strokeWidth="2"
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-              stroke={last >= 0 ? SIDE.ally.var : SIDE.enemy.var}
-            />
-          </svg>
-        </div>
-      )}
-
-      {!short && (
-        <div className="flex justify-between text-caption text-fg-subtle">
-          <span>{fmtClock(t0)}</span>
-          <span>{fmtClock(tEnd)}</span>
-        </div>
-      )}
-      <div className="mt-3 flex flex-col gap-2 border-t border-lol-border/40 pt-3">
-        <div className="text-body leading-relaxed text-lol-text-bright">{verdict}</div>
-        {(diffs[hi] > 0 || diffs[lo] < 0) && (
-          <div className="grid grid-cols-2 gap-2">
-            {diffs[hi] > 0 && (
-              <div className="rounded-tile bg-white/[0.04] px-2.5 py-1.5">
-                <div className="text-label font-bold uppercase tracking-widest text-lol-text">
-                  Biggest lead
-                </div>
-                <div className="mt-0.5 flex items-baseline gap-2">
-                  <b className={`font-display text-title tabular-nums ${SIDE.ally.text}`}>
-                    {signed(diffs[hi], metric.fmt)}
-                  </b>
-                  <span className="text-caption font-mono tabular-nums text-lol-text">
-                    at {fmtClock(history[hi].t)}
-                  </span>
-                </div>
-              </div>
-            )}
-            {diffs[lo] < 0 && (
-              <div className="rounded-tile bg-white/[0.04] px-2.5 py-1.5">
-                <div className="text-label font-bold uppercase tracking-widest text-lol-text">
-                  Biggest deficit
-                </div>
-                <div className="mt-0.5 flex items-baseline gap-2">
-                  <b className={`font-display text-title tabular-nums ${SIDE.enemy.text}`}>
-                    {signed(diffs[lo], metric.fmt)}
-                  </b>
-                  <span className="text-caption font-mono tabular-nums text-lol-text">
-                    at {fmtClock(history[lo].t)}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
+    <LineChart
+      responsive
+      style={{ width: "100%", height: 260 }}
+      data={points}
+      title={label + " over game time"}
+      margin={{ top: 10, right: 16, bottom: 0, left: 0 }}
+      className="focus-within:ring-2 focus-within:ring-ring"
+    >
+      <CartesianGrid vertical={false} horizontalValues={[-span, span]} stroke={SEAM} />
+      <XAxis
+        type="number"
+        dataKey="t"
+        domain={["dataMin", "dataMax"]}
+        minTickGap={32}
+        tickCount={7}
+        tickFormatter={fmtClock}
+        tick={AXIS_TICK}
+        axisLine={{ stroke: SEAM }}
+        tickLine={false}
+      />
+      <YAxis
+        width={58}
+        domain={[-span * 1.15, span * 1.15]}
+        ticks={[-span, 0, span]}
+        tickFormatter={(value: number) => signed(value, compact)}
+        tick={AXIS_TICK}
+        axisLine={false}
+        tickLine={false}
+      />
+      <ReferenceLine y={0} stroke={INK} strokeDasharray="4 4" />
+      <Tooltip
+        filterNull={false}
+        cursor={{ stroke: INK, strokeDasharray: "3 3" }}
+        content={({ active, activeIndex }) => {
+          const point = activeIndex == null ? undefined : points[Number(activeIndex)];
+          if (!active || !point) return null;
+          return (
+            <div
+              role="status"
+              className="min-w-36 rounded-tile border border-lol-border bg-lol-card px-3 py-2 text-body text-lol-text"
+            >
+              <div className="mb-1 font-mono text-lol-text-bright">{fmtClock(point.t)}</div>
+              {point.value === null || point.ally === null || point.enemy === null ? (
+                <div>No complete sample</div>
+              ) : (
+                <>
+                  <div className={"mb-1 font-medium " + tone(point.value)}>
+                    {point.value === 0 ? `Even · ${amount(0, unit)}` : amount(point.value, unit)}
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    Your team <span className="font-mono">{formatNumber(point.ally)}</span>
+                  </div>
+                  <div className="flex justify-between gap-3">
+                    Enemy team <span className="font-mono">{formatNumber(point.enemy)}</span>
+                  </div>
+                </>
+              )}
+            </div>
+          );
+        }}
+      />
+      <Line
+        dataKey="value"
+        type="linear"
+        stroke={STROKE}
+        strokeWidth={2.5}
+        activeDot={{ r: 5, fill: STROKE }}
+        dot={({ cx, cy, index }) => {
+          const isolated = points[index - 1]?.value == null && points[index + 1]?.value == null;
+          return points[index]?.value != null && (index === last || isolated) ? (
+            <Dot cx={cx} cy={cy} r={3.5} fill={STROKE} />
+          ) : null;
+        }}
+        isAnimationActive={false}
+      />
+    </LineChart>
   );
 }
 
 export function LiveTrends({
   history,
   allyTeam,
+  active = true,
 }: {
   history: LiveHistoryPoint[];
-  allyTeam: "ORDER" | "CHAOS";
+  allyTeam: LiveTeam;
+  active?: boolean;
 }) {
-  const t0 = history[0]?.t ?? 0;
-  const tEnd = history[history.length - 1]?.t ?? 0;
-  // Fewer than 6 points or under two minutes: a line would be a stub
-  const short = history.length < 6 || tEnd - t0 < 120;
+  const [selected, setSelected] = useState<keyof TeamPoint>("kills");
+  const series = useMemo(
+    () =>
+      METRICS.map((metric) => {
+        const points = leadReadings(history, allyTeam, metric.key);
+        const latest = points.findLast((point) => point.value !== null);
+        return { metric, points, latest };
+      }),
+    [history, allyTeam],
+  );
+  const { metric, points, latest } =
+    series.find((entry) => entry.metric.key === selected) ?? series[0];
+  const first = history[0]?.t;
+  const last = history.at(-1)?.t;
+  let high: Reading | undefined;
+  let low: Reading | undefined;
+  for (const point of points) {
+    if (point.value === null) continue;
+    if (point.value > (high?.value ?? 0)) high = point;
+    if (point.value < (low?.value ?? 0)) low = point;
+  }
+  const span = Math.max(1, high?.value ?? 0, -(low?.value ?? 0));
+
   return (
-    <Panel variant="tile" accent="var(--color-lol-win)">
-      <Title aside={<span className="text-body text-lol-text">Your team vs the enemy</span>}>
-        Game flow
-      </Title>
-      {history.length < 2 ? (
-        <p className="text-body text-lol-text">
-          Collecting data. The charts fill in as the game goes on, a point every few seconds.
-        </p>
+    <Panel variant="tile" className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="font-display text-section font-semibold text-lol-text-bright">Team leads</h2>
+        {first !== undefined && last !== undefined && (
+          <span className="font-mono text-caption text-lol-text">
+            {first === last ? fmtClock(first) : fmtClock(first) + "–" + fmtClock(last)}
+          </span>
+        )}
+      </div>
+      {history.length === 0 ? (
+        <p className="text-body text-lol-text">Waiting for scoreboard samples.</p>
       ) : (
         <>
-          {short && (
-            <p className="mb-3 rounded-tile border border-lol-border bg-card-active px-3 py-2 text-body text-lol-text-bright">
-              Only {Math.round(tEnd - t0)} seconds of this game were recorded ({fmtClock(t0)} to{" "}
-              {fmtClock(tEnd)}), which is too little for a chart. The numbers below are the lead at
-              that moment. Keep the app open from the start of a game to get the full curve.
-            </p>
-          )}
-          {!short && (
-            <p className="mb-3 text-body text-lol-text">
-              Each chart is your team minus the enemy team over the length of the game. Above the
-              dashed line you were <b className={SIDE.ally.text}>ahead</b>, below it the enemy was{" "}
-              <b className={SIDE.enemy.text}>ahead</b>. The number at the top right is where it
-              ended.
-            </p>
-          )}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            {METRICS.map((m) => (
-              <LeadChart
-                key={m.label}
-                metric={m}
-                history={history}
-                allyTeam={allyTeam}
-                short={short}
-              />
-            ))}
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Team lead metric">
+            {series.map((entry) => {
+              const value = entry.latest?.value;
+              return (
+                <FilterChip
+                  key={entry.metric.key}
+                  active={selected === entry.metric.key}
+                  onClick={() => setSelected(entry.metric.key)}
+                  className="min-h-9 gap-3 px-3 text-body normal-case"
+                >
+                  {entry.metric.label}
+                  <span className={"font-mono " + (value == null ? "" : tone(value))}>
+                    {value == null ? "—" : signed(value, compact)}
+                  </span>
+                </FilterChip>
+              );
+            })}
           </div>
+          {latest ? (
+            <>
+              <p className="text-body text-lol-text">
+                Your team leads above zero. Gaps show missing samples.
+              </p>
+              {first === last ? (
+                <p className="text-body text-lol-text">Only one scoreboard sample is available.</p>
+              ) : (
+                active && (
+                  <LeadChart points={points} label={metric.label} unit={metric.unit} span={span} />
+                )
+              )}
+              <dl className="flex flex-wrap gap-x-8 gap-y-2 border-t border-lol-border pt-3 text-body">
+                {[
+                  { label: "Latest sample", point: latest },
+                  { label: "Biggest lead", point: high },
+                  { label: "Biggest deficit", point: low },
+                ].map(
+                  ({ label, point }) =>
+                    point?.value != null && (
+                      <div key={label} className="flex flex-wrap items-baseline gap-x-2">
+                        <dt className="text-lol-text">{label}</dt>
+                        <dd className={"font-mono font-semibold " + tone(point.value)}>
+                          {amount(point.value, metric.unit)}
+                        </dd>
+                        <dd className="font-mono text-caption text-lol-text">
+                          {fmtClock(point.t)}
+                        </dd>
+                      </div>
+                    ),
+                )}
+              </dl>
+            </>
+          ) : (
+            <p className="text-body text-lol-text">
+              Waiting for complete readings from both teams.
+            </p>
+          )}
         </>
       )}
     </Panel>

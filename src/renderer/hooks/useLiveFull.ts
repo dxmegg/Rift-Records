@@ -1,118 +1,98 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LiveFull } from "../../shared/api";
-import { makeDemoSnapshot } from "../lib/liveDemo";
+import { makeDemoHistory, makeDemoSnapshot } from "../lib/liveDemo";
+import {
+  advanceLiveSession,
+  initialLiveSession,
+  LIVE_HISTORY_STEP_SEC,
+  scoreboardPoint,
+  type LiveHistoryPoint,
+} from "../lib/liveSession";
 
-// The tab runs a couple of seconds behind the game on purpose: it keeps the load on the game client low
-const POLL_IN_GAME_MS = 2_500;
-const POLL_IDLE_MS = 2_500;
-
-// Game seconds between two history points, and the most points kept (~1h of play)
-const HISTORY_STEP_SEC = 5;
+const POLL_MS = 2_500;
 const HISTORY_MAX = 720;
 
-export type TeamPoint = { kills: number; cs: number; itemValue: number };
-export type LiveHistoryPoint = { t: number; ORDER: TeamPoint; CHAOS: TeamPoint };
-
-// CS only moves in steps of two, so the numbers don't flicker on every last hit
-const stepCs = (snap: LiveFull): LiveFull => ({
-  ...snap,
-  players: snap.players.map((p) => ({ ...p, creepScore: p.creepScore - (p.creepScore % 2) })),
-});
-
-function toPoint(snap: LiveFull): LiveHistoryPoint {
-  const team = (name: string): TeamPoint => {
-    const ps = snap.players.filter((p) => p.team === name);
-    return {
-      kills: ps.reduce((s, p) => s + p.kills, 0),
-      cs: ps.reduce((s, p) => s + p.creepScore, 0),
-      itemValue: ps.reduce((s, p) => s + p.itemValue, 0),
-    };
-  };
-  return { t: snap.game?.timeSec ?? 0, ORDER: team("ORDER"), CHAOS: team("CHAOS") };
-}
-
-// Polls the full live snapshot while mounted. `paused` freezes the last snapshot in place and `demo`
-// swaps the source for a built-in sample, so the tab can be inspected without a running game.
-export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }): {
-  snapshot: LiveFull | null;
-  error: string | null;
-  history: LiveHistoryPoint[];
-  // Highest value of each of your stats seen in this game, so a buff that wore off is still visible
-  peaks: Record<string, number>;
-} {
-  const [live, setLive] = useState<LiveFull | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }) {
+  const [session, setSession] = useState(initialLiveSession);
   const [history, setHistory] = useState<LiveHistoryPoint[]>([]);
   const [peaks, setPeaks] = useState<Record<string, number>>({});
-  const peaksRef = useRef<{ game: string | null; values: Record<string, number> }>({
-    game: null,
-    values: {},
-  });
-  const inGame = useRef(false);
-  const gameKey = useRef<string | null>(null);
+  const current = useRef(initialLiveSession);
 
   useEffect(() => {
-    if (paused || demo) return;
+    if (demo) return;
     let cancelled = false;
     let timer: number | undefined;
 
     const tick = async () => {
+      let next: LiveFull;
       try {
-        const next = stepCs(await window.api.getLiveFull());
-        if (cancelled) return;
-        inGame.current = next.state === "in-game";
-        setLive(next);
-        setError(null);
-
-        if (next.state === "in-game" && next.me) {
-          const game = String(next.game?.gameId ?? "");
-          if (peaksRef.current.game !== game) peaksRef.current = { game, values: {} };
-          let changed = false;
-          for (const [key, value] of Object.entries(next.me.stats)) {
-            const known = peaksRef.current.values[key];
-            if (typeof value === "number" && (known === undefined || value > known)) {
-              peaksRef.current.values[key] = value;
-              changed = true;
-            }
-          }
-          if (changed) setPeaks({ ...peaksRef.current.values });
-        }
-
-        if (next.state === "in-game" && next.game) {
-          const point = toPoint(next);
-          // A different game id, or a clock that went backwards, means a new match started
-          const key = String(next.game.gameId ?? "");
-          setHistory((prev) => {
-            const last = prev[prev.length - 1];
-            const fresh = key !== gameKey.current || (last && point.t < last.t);
-            gameKey.current = key;
-            const base = fresh ? [] : prev;
-            const tail = base[base.length - 1];
-            if (tail && point.t - tail.t < HISTORY_STEP_SEC) return base;
-            return [...base, point].slice(-HISTORY_MAX);
-          });
-        }
-      } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+        next = await window.api.getLiveFull();
+      } catch {
+        // IPC can fail during shutdown or reload. Preserve the last confirmed sample.
+        next = {
+          fetchedAt: Date.now(),
+          state: "no-game",
+          gameflowPhase: null,
+          game: null,
+          me: null,
+          players: [],
+          events: [],
+          raw: null,
+        };
       }
-      if (!cancelled)
-        timer = window.setTimeout(tick, inGame.current ? POLL_IN_GAME_MS : POLL_IDLE_MS);
-    };
+      if (cancelled) return;
 
+      const before = current.current;
+      const after = advanceLiveSession(before, next, paused);
+      current.current = after;
+      setSession(after);
+      const fresh = before.generation !== after.generation;
+      if (fresh) {
+        setHistory([]);
+        setPeaks({});
+      }
+      if (after.snapshot && before.snapshot !== after.snapshot) {
+        const point = scoreboardPoint(after.snapshot);
+        if (point)
+          setHistory((prev) => {
+            const last = prev.at(-1);
+            if (last && point.t - last.t < LIVE_HISTORY_STEP_SEC) return prev;
+            return [...prev, point].slice(-HISTORY_MAX);
+          });
+        const stats = after.snapshot.me?.stats;
+        if (stats)
+          setPeaks((prev) => {
+            const values = { ...prev };
+            for (const [key, value] of Object.entries(stats)) {
+              if (typeof value === "number" && (values[key] === undefined || value > values[key])) {
+                values[key] = value;
+              }
+            }
+            return values;
+          });
+      }
+      timer = window.setTimeout(tick, POLL_MS);
+    };
     void tick();
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [paused, demo]);
+  }, [demo, paused]);
 
-  // Rebuilt only when demo is switched on, so its clock keeps running from that moment
   const demoSnapshot = useMemo(() => (demo ? makeDemoSnapshot() : null), [demo]);
+  const demoHistory = useMemo(
+    () => (demoSnapshot ? makeDemoHistory(demoSnapshot) : []),
+    [demoSnapshot],
+  );
 
-  return {
-    snapshot: demo ? demoSnapshot : live,
-    error,
-    history: demo ? [] : history,
-    peaks: demo ? {} : peaks,
-  };
+  return demo
+    ? {
+        ...initialLiveSession,
+        snapshot: demoSnapshot,
+        status: "live" as const,
+        history: demoHistory,
+        peaks: {},
+      }
+    : { ...session, history, peaks };
 }
