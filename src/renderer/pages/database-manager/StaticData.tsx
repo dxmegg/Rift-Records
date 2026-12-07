@@ -46,7 +46,11 @@ export default function StaticData() {
     let mounted = true;
     window.api
       .getStaticDataState()
-      .then((next) => mounted && setState(next))
+      .then((next) => {
+        if (!mounted) return;
+        setState(next);
+        setError(null);
+      })
       .catch((err: unknown) => {
         if (mounted) setError(err instanceof Error ? err.message : String(err));
       });

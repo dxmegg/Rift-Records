@@ -112,6 +112,10 @@ function StoredData({ gameId }: { gameId: number }) {
 
 export default function GameInspector() {
   const { gameId: param } = useParams();
+  return <GameDetails key={param} param={param} />;
+}
+
+function GameDetails({ param }: { param: string | undefined }) {
   const navigate = useNavigate();
   const gameId = param && /^\d+$/.test(param) ? Number(param) : null;
   const [input, setInput] = useState(param ?? "");
@@ -131,13 +135,6 @@ export default function GameInspector() {
   );
 
   useEffect(() => {
-    setRebuilt(null);
-    setDeleted(null);
-    setActionError(null);
-  }, [gameId]);
-
-  useEffect(() => {
-    setInput(param ?? "");
     if (gameId === null) return;
     let mounted = true;
     setGame(undefined);
@@ -153,7 +150,7 @@ export default function GameInspector() {
     return () => {
       mounted = false;
     };
-  }, [gameId, param, reload]);
+  }, [gameId, reload]);
 
   const rebuild = async (id: number) => {
     setBusy(true);

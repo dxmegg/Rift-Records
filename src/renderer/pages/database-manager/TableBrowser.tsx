@@ -71,7 +71,6 @@ export default function TableBrowser() {
     setColumns(null);
     setSort(undefined);
     setPage(0);
-    setSelected(new Set());
     const gameFilter =
       gameId === undefined
         ? undefined
@@ -103,6 +102,9 @@ export default function TableBrowser() {
     if (!table) return;
     let mounted = true;
     setLoading(true);
+    setResult(null);
+    setSelected(new Set());
+    setCopied(false);
     setBrowseError(null);
     window.api
       .browseTable({ table, columns: columns ?? undefined, sort, filter, page, pageSize }, showIds)
@@ -304,10 +306,7 @@ export default function TableBrowser() {
                 <Button
                   variant="subtle"
                   disabled={page === 0 || loading}
-                  onClick={() => {
-                    setPage(page - 1);
-                    setSelected(new Set());
-                  }}
+                  onClick={() => setPage(page - 1)}
                 >
                   ‹ Prev
                 </Button>
@@ -318,10 +317,7 @@ export default function TableBrowser() {
                 <Button
                   variant="subtle"
                   disabled={loading || (result?.rows.length ?? 0) < pageSize}
-                  onClick={() => {
-                    setPage(page + 1);
-                    setSelected(new Set());
-                  }}
+                  onClick={() => setPage(page + 1)}
                 >
                   Next ›
                 </Button>
@@ -336,7 +332,7 @@ export default function TableBrowser() {
                 />
                 <Button
                   variant="subtle"
-                  disabled={selected.size === 0}
+                  disabled={loading || selected.size === 0}
                   title={selected.size === 0 ? "Pick rows with the boxes first" : undefined}
                   onClick={() => void copy()}
                 >

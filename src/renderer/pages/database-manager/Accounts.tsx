@@ -143,7 +143,11 @@ export default function Accounts() {
     let mounted = true;
     window.api
       .getAccountData()
-      .then((list) => mounted && setAccounts(list))
+      .then((list) => {
+        if (!mounted) return;
+        setAccounts(list);
+        setError(null);
+      })
       .catch((err: unknown) => {
         if (mounted) setError(err instanceof Error ? err.message : String(err));
       });

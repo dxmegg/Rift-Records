@@ -149,7 +149,10 @@ export default function Backups() {
     window.api
       .listBackups()
       .then((list) => {
-        if (mounted) setBackups(list);
+        if (mounted) {
+          setBackups(list);
+          setError(null);
+        }
       })
       .catch((err: unknown) => {
         if (mounted) setError(err instanceof Error ? err.message : String(err));
@@ -195,6 +198,7 @@ export default function Backups() {
     act(`restore:${file}`, async () => {
       const result = await window.api.restoreBackup(file);
       if (result.cancelled) return;
+      if (result.success) setCompare(null);
       setNote(
         result.success
           ? { text: `Restored: ${formatNumber(result.games ?? 0)} games.`, bad: false }

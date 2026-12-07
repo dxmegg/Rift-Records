@@ -319,6 +319,7 @@ export default function Downloader() {
   const downloads = useMemo(() => jobs.filter((job) => job.kind === "download"), [jobs]);
   const job = downloads.at(-1) ?? null;
   const active = job !== null && isActive(job);
+  const optionsLocked = active || starting || checking;
   const downloadLogs = useMemo(() => {
     const ids = new Set(downloads.map((entry) => entry.id));
     return logs.filter((line) => ids.has(line.jobId));
@@ -477,7 +478,7 @@ export default function Downloader() {
       {canRetry && (
         <Button
           variant="secondary"
-          disabled={!ready || starting}
+          disabled={!ready || optionsLocked}
           onClick={() => void launch({ ...lastOptions, filter: { gameIds: retryIds } })}
         >
           Retry failed ({retryIds.length})
@@ -487,7 +488,7 @@ export default function Downloader() {
         <Hint text="Go on from the step and account the stopped run stood at">
           <Button
             variant="secondary"
-            disabled={!ready || starting}
+            disabled={!ready || optionsLocked}
             onClick={() => void continueRun()}
           >
             Continue
@@ -521,7 +522,7 @@ export default function Downloader() {
             <Hint text={SMART_HINT}>
               <FilterChip
                 active={source === "smart"}
-                disabled={active}
+                disabled={optionsLocked}
                 onClick={() => pickSource("smart")}
               >
                 Smart fill (best source for each game)
@@ -529,7 +530,11 @@ export default function Downloader() {
             </Hint>
             {SOURCES.map(({ id, hint }) => (
               <Hint key={id} text={hint}>
-                <FilterChip active={source === id} disabled={active} onClick={() => pickSource(id)}>
+                <FilterChip
+                  active={source === id}
+                  disabled={optionsLocked}
+                  onClick={() => pickSource(id)}
+                >
                   {SOURCE_LABELS[id]}
                 </FilterChip>
               </Hint>
@@ -556,7 +561,7 @@ export default function Downloader() {
                 >
                   <FilterChip
                     active={mode === id}
-                    disabled={active || !modes.includes(id)}
+                    disabled={optionsLocked || !modes.includes(id)}
                     onClick={() => setMode(id)}
                   >
                     {label}
@@ -572,7 +577,11 @@ export default function Downloader() {
             <div className="flex flex-wrap items-center gap-1.5">
               {SCOPES.map(({ id, label, hint }) => (
                 <Hint key={id} text={hint}>
-                  <FilterChip active={scope === id} disabled={active} onClick={() => setScope(id)}>
+                  <FilterChip
+                    active={scope === id}
+                    disabled={optionsLocked}
+                    onClick={() => setScope(id)}
+                  >
                     {label}
                   </FilterChip>
                 </Hint>
@@ -583,7 +592,7 @@ export default function Downloader() {
                 <AccountPicker
                   label="Pick accounts…"
                   confirmVerb="Use"
-                  disabled={active || starting}
+                  disabled={optionsLocked}
                   onConfirm={setPicked}
                 />
                 <span className="text-caption text-lol-text">
@@ -598,7 +607,7 @@ export default function Downloader() {
         <DownloadTargets
           value={targets}
           onChange={setTargets}
-          disabled={active}
+          disabled={optionsLocked}
           idsOnly={runSteps.some((step) => step.mode === "new")}
         />
       </Panel>
@@ -609,7 +618,7 @@ export default function Downloader() {
           steps={steps}
           smartSteps={source === "smart" ? runSteps : null}
           next={{ source: source === "smart" ? "sgp-bulk" : source, mode }}
-          disabled={active}
+          disabled={optionsLocked}
           onChange={setSteps}
         />
         {linkNote && <p className="text-caption text-warning">{linkNote}</p>}
@@ -623,7 +632,7 @@ export default function Downloader() {
           >
             <Button
               variant="secondary"
-              disabled={active || checking || starting || targetsError !== null || noPick}
+              disabled={optionsLocked || targetsError !== null || noPick}
               onClick={() => void checkAndPlan()}
             >
               Check and plan
@@ -638,7 +647,7 @@ export default function Downloader() {
           >
             <Button
               disabled={
-                active || starting || state === null || !ready || targetsError !== null || noPick
+                optionsLocked || state === null || !ready || targetsError !== null || noPick
               }
               onClick={() => void launch(options)}
             >
