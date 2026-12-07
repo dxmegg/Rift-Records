@@ -22,6 +22,10 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 # Zasady pracy
 
+- Zacznij od plików bezpośrednio związanych z zadaniem. Zbierz niezależne odczyty
+  w jednym przebiegu. Poszerz zakres, gdy wynik może zmienić decyzję. Po zmianie
+  sprawdź zmienione zachowanie i miejsca, które od niego zależą.
+
 - Pracuj na `redesign`. Commit na polecenie, zaraz po nim push na `redesign`;
   merge do `main` tylko przy wydaniu.
 - Nie dopisuj Claude jako współautora.

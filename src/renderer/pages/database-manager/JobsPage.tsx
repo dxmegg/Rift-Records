@@ -31,7 +31,7 @@ export default function JobsPage() {
           <Panel className="space-y-3">
             <h2 className="font-display text-title font-bold text-lol-text-bright">Finished</h2>
             {ended.length === 0 ? (
-              <EmptyState text="No job has finished yet in this session." />
+              <EmptyState text="No job has finished yet in this session. Finished downloads, scans and repairs will appear here." />
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-left text-body">

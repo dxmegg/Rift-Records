@@ -242,7 +242,7 @@ export default function Backups() {
       ) : backups === null ? (
         <TransferProgress label="Reading the backups" percent={null} />
       ) : backups.length === 0 ? (
-        <EmptyState variant="roomy" text="No backups yet." />
+        <EmptyState variant="roomy" text="No backups yet. Use Create backup above to make one." />
       ) : (
         <Panel className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-left text-body">

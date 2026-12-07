@@ -216,7 +216,10 @@ export default function Accounts() {
       ) : accounts === null ? (
         <TransferProgress label="Loading" percent={null} />
       ) : accounts.length === 0 ? (
-        <EmptyState variant="roomy" text="No saved accounts yet." />
+        <EmptyState
+          variant="roomy"
+          text="No saved accounts yet. Sign in to the League client so Rift Records can detect your account."
+        />
       ) : (
         <Panel className="overflow-x-auto p-0">
           <table className="w-full min-w-[1100px] text-left text-body">
