@@ -1,5 +1,14 @@
 # Rift Records
 
+## Token & Test Discipline
+
+- **Targeted reads:** Read only the line range (`offset`/`limit`) around the target symbol. Load a whole file only when strictly necessary.
+- **Lean DB queries:** When inspecting SQLite, select specific columns and always use `LIMIT`. Never run `SELECT *` or dump `raw_gz`.
+- **Ignore noise:** Skip `data/*.db`, `dist/`, `node_modules/`, lockfiles, screenshots, and HTML or image mockups unless the user names a specific file.
+- **Minimal, consolidated tests:** Add only essential assertions for core behavior and edge cases to existing tests. Do not create new test files. Prefer compact table-driven cases to repetitive tests.
+- **Verify once at the end:** Check the completed change using the scope in the Komendy section. Reuse the result when committing the same revision.
+- **Terse handoff:** At the end of each stage, list the modified files and only the critical notes or next steps.
+
 Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca lokalnie historię meczów LoL i statystyki. Najważniejszy jest ARAM Mayhem. Repo jest publiczne.
 
 # Język
@@ -15,7 +24,10 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 # Komendy
 
 - `npm run dev -- --remoteDebuggingPort 9222`: aplikacja deweloperska.
-- `npm test`, `npm run typecheck`, `npm run lint`, `npm run format:check`: przed każdym commitem.
+- Dobierz jedno sprawdzenie do rodzaju zmiany. Ta sama zasada obowiązuje przed commitem.
+  - Przy zmianie wyglądu wystarczy sprawdzenie w devce przez port 9222.
+  - Przy zmianie logiki wystarczy jeden celowany test, np. `node --no-warnings --test scripts/check-<obszar>.mjs`.
+  - Pełny zestaw (`npm test`, `npm run typecheck`, `npm run lint`, `npm run format:check`) uruchamiaj tylko na moje polecenie.
 - `npm run format`: formatowanie (oxfmt, nie Prettier).
 - Kod bazy poza aplikacją (testy, pomiary): `better-sqlite3` jest pod Electrona, więc buduj Vite'em i uruchamiaj w Node Electrona (`ELECTRON_RUN_AS_NODE=1`), wzór: `scripts/check-transfer.mjs`.
 - Zmiana w `src/main` wymaga restartu dev (ubij procesy na portach 9222 i 5173/5174, odpal `npm run dev -- --remoteDebuggingPort 9222`); drugi start przy żyjącej instancji kończy się sam.
@@ -30,6 +42,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
   merge do `main` tylko przy wydaniu.
 - Nie dopisuj Claude jako współautora.
 - Nowa logika dostaje mały test w `scripts/`.
+- Na czas pracy nad logiką w `queues.ts` i `filters.ts` wyłącz serwery MCP `shadcn` i `opgg` w `~/.codex/config.toml`, jeśli są tam aktywne. Przywróć ich poprzednie ustawienia przy etapie UI.
 - Instalator buduj tylko do wydania.
 - Gdy proszę o rozplanowanie czegoś, zapisz plan po polsku jako `.md` w `data\Baza Planów\` (poza gitem).
 - Pliki tymczasowe usuwaj od razu, gdy nie są potrzebne.
