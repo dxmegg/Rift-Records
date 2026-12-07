@@ -16,3 +16,8 @@ HANDOFF*
 
 # Impeccable design hook cache
 .impeccable/hook.cache.json
+
+# Local Codex files
+/.codex/config.local.toml
+/.codex/memory/
+/.codex/migrate-to-codex-report.txt
