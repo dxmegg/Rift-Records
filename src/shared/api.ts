@@ -85,6 +85,7 @@ export interface GameAugment {
 
 export interface MatchListItem {
   game_id: number;
+  puuid?: string | null;
   queue_id: number;
   game_creation: number;
   game_duration: number;
@@ -262,7 +263,7 @@ export interface MatchParticipantRecord extends ParticipantDetailStats {
   largestKillingSpree: number;
   spell1Id: number | null;
   spell2Id: number | null;
-  cs: number;
+  cs: number | null;
   runeIds: number[];
   primaryStyle: number | null;
   secondaryStyle: number | null;
@@ -295,6 +296,8 @@ export interface MatchParticipantRecord extends ParticipantDetailStats {
   damageToObjectives?: number | null;
   firstBloodKill?: boolean;
   objectivesStolen?: number | null;
+  turretPlatesTaken?: number | null;
+  largeShutdownsConceded?: number;
   challenges?: Record<string, number>;
 }
 

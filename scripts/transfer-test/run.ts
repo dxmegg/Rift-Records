@@ -26,14 +26,27 @@ import {
   inspectGame,
   setSetting,
   recalculateAllScores,
+  checkScoreBackfill,
+  repairDerivedScores,
   getTrendsData,
   getTrendsAugments,
 } from "../../src/main/db";
 import { MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
+import { computeMatchScoreBreakdowns } from "../../src/shared/opScore";
 import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
 import { SCHEMA_VERSION } from "../../src/main/db/schema";
-import { deleteGame, deleteGamePreview, isDeletedGame } from "../../src/main/db/matches";
+import {
+  deleteGame,
+  deleteGamePreview,
+  getMatchParticipants,
+  isDeletedGame,
+} from "../../src/main/db/matches";
+import { SCORE_ROW_COLUMNS, scoreInputsFromRows, type ScoreRow } from "../../src/main/db/scoring";
 import { restoreSummonerFull } from "../../src/main/db/summoner";
+import { getChampionClasses } from "../../src/main/dragon";
+import { scoreInputsFor } from "../../src/renderer/lib/participants";
+import { insertTimeline } from "../../src/main/db/timeline";
+import { parseTimeline } from "../../src/main/timeline";
 import {
   createBackup,
   getRecoveryReport,
@@ -353,8 +366,6 @@ assert.equal(imported.imported, 4);
 assert.deepEqual(fingerprint(), original);
 
 // ---- a whole timeline already stored is kept, a damaged one is rewritten ----
-await openDb("again");
-await importData(exportFile);
 const gold = (gameId: number) =>
   (
     db
@@ -393,6 +404,7 @@ assert.deepEqual(JSON.parse(header).totals, {
   timelineFrame: 2,
   timelineEvent: 1,
 });
+db.prepare("UPDATE games SET queue_id = 450 WHERE game_id = 1001").run();
 
 // ---- an export that can't be written fails instead of hanging ----
 await assert.rejects(writeExportTo(path.join(base, "no-such-folder", "export.json.gz")), {
@@ -928,6 +940,158 @@ await openDb("deleted-imported");
 await importData(deletedFile);
 assert.equal(isDeletedGame(1001), true);
 assert.equal(isDeletedGame(1999), false);
+
+// Late summary data rescores the lobby, including both tracked accounts.
+const mayhem = { ...game(2001, ALICE, BOB), queueId: 2400 };
+Object.assign(mayhem.participants[0], {
+  item0: 226617,
+  playerAugment1: 25,
+  playerAugment6: 20,
+  magicDamageDealtToChampions: 10000,
+  physicalDamageDealtToChampions: 9000,
+  trueDamageDealtToChampions: 1000,
+  damageSelfMitigated: 3000,
+});
+assert.ok(insertGameFull(mayhem, ALICE, "lcu"));
+assert.ok(insertGameFull(mayhem, BOB, "lcu"));
+const lobbyScores = db
+  .prepare("SELECT score FROM match_participants WHERE game_id = 2001 ORDER BY participant_id")
+  .pluck();
+const beforeSummary = lobbyScores.all();
+refreshParticipantTelemetry({
+  gameId: 2001,
+  participants: mayhem.participants.map((p) => ({
+    ...p,
+    challenges: {
+      ...p.challenges,
+      soloKills: p.participantId === 1 ? 2 : 0,
+      outnumberedKills: p.participantId === 1 ? 1 : 0,
+      saveAllyFromDeath: p.participantId === 1 ? 1 : 0,
+    },
+    totalTimeSpentDead: p.deaths * 15,
+    turretTakedowns: p.participantId % 3,
+    totalHealsOnTeammates: 0,
+    totalDamageShieldedOnTeammates: 0,
+  })),
+});
+const afterSummary = lobbyScores.all();
+assert.notDeepEqual(afterSummary, beforeSummary);
+assert.deepEqual(
+  db
+    .prepare(`
+  SELECT score FROM player_stats WHERE game_id = 2001
+  UNION ALL SELECT score FROM tracked_game_stats WHERE game_id = 2001 AND puuid = ?
+  UNION ALL SELECT score FROM tracked_game_stats WHERE game_id = 2001 AND puuid = ?
+`)
+    .pluck()
+    .all(ALICE, BOB),
+  [afterSummary[0], afterSummary[0], afterSummary[5]],
+);
+
+const timeline = {
+  info: {
+    frames: [
+      {
+        timestamp: 960000,
+        events: [
+          {
+            type: "CHAMPION_KILL",
+            timestamp: 900000,
+            victimId: 1,
+            killerId: 6,
+            shutdownBounty: 450,
+          },
+          {
+            type: "CHAMPION_KILL",
+            timestamp: 840000,
+            victimId: 1,
+            killerId: 6,
+            shutdownBounty: 550,
+          },
+          {
+            type: "CHAMPION_KILL",
+            timestamp: 960000,
+            victimId: 6,
+            killerId: 1,
+            shutdownBounty: 200,
+            bounty: 500,
+          },
+        ],
+      },
+    ],
+  },
+};
+insertTimeline(2001, parseTimeline(timeline), timeline);
+const afterTimeline = lobbyScores.all();
+
+const mayhemRows = db
+  .prepare(
+    `SELECT ${SCORE_ROW_COLUMNS} FROM match_participants WHERE game_id = 2001 ORDER BY participant_id`,
+  )
+  .all() as ScoreRow[];
+const sqliteInputs = scoreInputsFromRows(mayhemRows);
+const detailPlayers = getMatchParticipants(2001);
+const [detailParticipant] = detailPlayers;
+for (const key of [
+  "items",
+  "augments",
+  "magicDamageToChampions",
+  "physicalDamageToChampions",
+  "trueDamageToChampions",
+  "damageSelfMitigated",
+] as const) {
+  assert.deepEqual(sqliteInputs[0][key], detailParticipant[key], key);
+}
+assert.deepEqual(sqliteInputs[0].augments, [25, 20]);
+assert.deepEqual(
+  sqliteInputs.map(({ largeShutdownsConceded }) => largeShutdownsConceded),
+  [1, ...Array(9).fill(0)],
+);
+assert.deepEqual(
+  [sqliteInputs[0].soloKills, sqliteInputs[0].outnumberedKills, sqliteInputs[0].saveAllyFromDeath],
+  [2, 1, 1],
+);
+const mayhemBreakdowns = computeMatchScoreBreakdowns(sqliteInputs, getChampionClasses());
+assert.equal(mayhemBreakdowns.get(1)?.cls, "Support");
+const rendererInputs = scoreInputsFor(detailPlayers, {
+  queue_id: 2400,
+  game_duration: sqliteInputs[0].gameDuration ?? 0,
+});
+assert.deepEqual(
+  computeMatchScoreBreakdowns(rendererInputs, getChampionClasses()),
+  mayhemBreakdowns,
+);
+assert.deepEqual(
+  [...mayhemBreakdowns.values()].map((b) => b.score),
+  afterTimeline,
+);
+
+setSetting("score_formula_version", "old");
+db.exec(`CREATE TRIGGER stop_score_write BEFORE UPDATE OF score ON player_stats
+  BEGIN SELECT RAISE(ABORT, 'interrupted rescore'); END;`);
+assert.throws(() => checkScoreBackfill(), /interrupted rescore/);
+assert.equal(getSetting("score_formula_version"), "old");
+assert.deepEqual(lobbyScores.all(), afterTimeline);
+db.exec("DROP TRIGGER stop_score_write");
+
+// A remake clears every stored score and startup repair leaves it empty.
+db.prepare("UPDATE games SET is_remake = 1 WHERE game_id = 2001").run();
+assert.ok(checkScoreBackfill());
+assert.equal(checkScoreBackfill(), false);
+repairDerivedScores();
+assert.equal(
+  db
+    .prepare(`
+  SELECT COUNT(score) FROM (
+    SELECT score FROM player_stats WHERE game_id = 2001
+    UNION ALL SELECT score FROM tracked_game_stats WHERE game_id = 2001
+    UNION ALL SELECT score FROM match_participants WHERE game_id = 2001
+  )
+`)
+    .pluck()
+    .get(),
+  0,
+);
 
 closeDatabase();
 console.log("transfer checks passed");

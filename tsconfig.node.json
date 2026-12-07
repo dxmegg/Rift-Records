@@ -18,6 +18,7 @@
     "src/main/**/*.ts",
     "src/main/**/*.json",
     "src/preload/**/*.ts",
+    "src/renderer/lib/participants.ts",
     "src/shared/**/*.ts",
     "scripts/transfer-test/*.ts",
     "electron.vite.config.ts"

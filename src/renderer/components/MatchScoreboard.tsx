@@ -1,11 +1,5 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import {
-  type QualityMode,
-  kdaValue,
-  qualityTier,
-  scoreClass,
-  scorePillClass,
-} from "../lib/quality";
+import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { type QualityMode, kdaValue, qualityTier, scoreClass } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
 import type { MatchDetail, ParsedParticipant } from "../lib/types";
 import { parseParticipants, groupByTeam, scoreInputsFor } from "../lib/participants";
@@ -13,7 +7,7 @@ import { getChampionName, useRuneData } from "../hooks/useChampions";
 import { formatKDA, formatNumber, kdaRatio } from "../lib/format";
 import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
 import { computeMatchScoreBreakdowns, type ScoreBreakdown } from "../../shared/opScore";
-import { ScoreBreakdownTooltip } from "./ScoreBreakdownTooltip";
+import { ScoreBreakdownTooltip, ScoreBreakdownTrigger } from "./ScoreBreakdownTooltip";
 import ChampionIcon from "./ChampionIcon";
 import AugmentIcon from "./AugmentIcon";
 import ItemIcon from "./ItemIcon";
@@ -45,10 +39,11 @@ export default function MatchScoreboard({
   );
   const teams = useMemo(() => groupByTeam(participants), [participants]);
   const scores = useMemo(() => {
+    if (detail.game.is_remake) return new Map<number, ScoreBreakdown>();
     const classes: Record<number, string | undefined> = {};
     for (const p of participants) classes[p.championId] = champData?.[p.championId]?.class;
-    return computeMatchScoreBreakdowns(scoreInputsFor(participants, detail.game), classes);
-  }, [participants, champData, detail.game]);
+    return computeMatchScoreBreakdowns(scoreInputsFor(detail.participants, detail.game), classes);
+  }, [participants, champData, detail.game, detail.participants]);
 
   const gameMaxStats = useMemo(() => {
     let dmg = 0,
@@ -746,7 +741,9 @@ function PlayerRow({
         </div>
       </div>
 
-      <ScoreCell score={score} />
+      <ScoreBreakdownTrigger score={score?.score ?? null} badge={score?.badge}>
+        {score && <ScoreBreakdownTooltip breakdown={score} />}
+      </ScoreBreakdownTrigger>
 
       <div>
         <div className="whitespace-nowrap font-display text-section font-bold tabular-nums text-lol-text-bright">
@@ -837,39 +834,6 @@ function PlayerRow({
           />
         )}
       </div>
-    </div>
-  );
-}
-
-function ScoreCell({ score }: { score?: ScoreBreakdown }) {
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
-
-  return (
-    <div
-      className={`flex flex-col items-center gap-1 ${score ? "cursor-help" : ""}`}
-      onMouseEnter={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
-      onMouseLeave={() => setAnchor(null)}
-    >
-      <span
-        className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ${
-          score ? scorePillClass(score.score) : "text-lol-text"
-        }`}
-        title={score ? (qualityTier("score", score.score, null) ?? undefined) : undefined}
-      >
-        {score ? score.score.toFixed(1) : "—"}
-      </span>
-      {score?.badge && (
-        <span
-          className={`rounded-tile px-1.5 py-px font-display text-caption font-bold tracking-wide ${
-            score.badge === "MVP"
-              ? "bg-lol-crimson text-on-accent"
-              : "border border-lol-crimson text-lol-crimson-bright"
-          }`}
-        >
-          {score.badge}
-        </span>
-      )}
-      {score && anchor && <ScoreBreakdownTooltip breakdown={score} anchor={anchor} />}
     </div>
   );
 }

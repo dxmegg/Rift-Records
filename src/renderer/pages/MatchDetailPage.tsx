@@ -72,15 +72,17 @@ export default function MatchDetailPage() {
     () => (detail ? parseParticipants(detail.participants, puuids) : []),
     [detail, puuids],
   );
-  const self = players.find((p) => p.isSelf);
+  const self =
+    players.find((p) => p.puuid && p.puuid === detail?.game.puuid) ?? players.find((p) => p.isSelf);
   const win = !!detail?.stats?.win;
   const score = useMemo(() => {
-    if (!detail || !self) return null;
+    if (!detail || detail.game.is_remake || !self) return null;
     const classes: Record<number, string | undefined> = {};
     for (const p of players) classes[p.championId] = champData?.[p.championId]?.class;
-    return computeMatchScoreBreakdowns(scoreInputsFor(players, detail.game), classes).get(
-      self.participantId,
-    );
+    return computeMatchScoreBreakdowns(
+      scoreInputsFor(detail.participants, detail.game),
+      classes,
+    ).get(self.participantId);
   }, [detail, self, players, champData]);
   // Kills per side, from the viewer's team
   const teamKills = useMemo(() => {

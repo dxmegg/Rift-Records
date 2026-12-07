@@ -251,7 +251,7 @@ export async function initDatabase({
     console.warn("[db] could not create the missing-score indexes:", err);
   }
   const missingScoreCount = db
-    .prepare("SELECT COUNT(*) as n FROM match_participants WHERE score IS NULL")
+    .prepare("SELECT COUNT(*) as n FROM match_participants WHERE score IS NULL AND is_remake = 0")
     .get() as { n: number };
   if (missingScoreCount.n > 0) {
     console.log("[db] participant score backfill pending:", { count: missingScoreCount.n });

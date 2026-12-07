@@ -364,17 +364,9 @@ app
     }
 
     try {
-      const result = repairDerivedScores();
-      console.log(`[db] repaired ${result.repaired} stale derived scores`);
-    } catch (err: unknown) {
-      console.error("[db] Failed to repair stale derived scores:", err);
-    }
-
-    try {
       reconcileOwnerPuuids();
       adoptOrphanedRiotRows();
       handOverOwnedGames();
-      backfillMissingTrackedRows();
     } catch (err: unknown) {
       console.error("[startup] Failed to run tracked-row diagnostic:", err);
     }
@@ -392,9 +384,12 @@ app
     // backfill uses the same class weights as insert-time scoring.
     waitForChampionData()
       .then(() => {
+        const trackedRowsAdded = backfillMissingTrackedRows();
+        const rescored = checkScoreBackfill();
+        const { repaired } = rescored ? { repaired: 0 } : repairDerivedScores();
         runScoreBackfillIfNeeded();
-        if (checkScoreBackfill()) {
-          console.log("[score] formula changed, stored scores recomputed");
+        if (rescored || repaired > 0 || trackedRowsAdded > 0) {
+          if (rescored) console.log("[score] formula changed, stored scores recomputed");
           invalidateDashboardCache();
           mainWindow?.webContents.send("lcu:games-updated");
         }

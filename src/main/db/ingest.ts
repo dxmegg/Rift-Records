@@ -1,6 +1,7 @@
 import { db, type GameSource } from "../db";
 import type { PlayerScore } from "../../shared/opScore";
 import { setSetting } from "./settings";
+import { invalidateDashboardCache } from "./dashboard-cache";
 import {
   packRaw,
   challengeRowsFromRaw,
@@ -9,6 +10,8 @@ import {
   type RawParticipantRow,
 } from "./payloads";
 import {
+  affectsScoreChallenge,
+  backfillScores,
   computeOwnerScore,
   detectRemake,
   parsePatch,
@@ -142,9 +145,8 @@ export function insertTrackedStatsOnly(gameId: number, puuid: string): TrackedOn
              kills, deaths, assists,
              double_kills, triple_kills, quadra_kills, penta_kills,
              total_damage_dealt, total_damage_taken, gold_earned, total_heal,
-             largest_killing_spree, total_damage_dealt_all, true_damage_dealt,
+             largest_killing_spree, total_damage_dealt_all,
              largest_critical_strike, spell1, spell2,
-             item0, item1, item2, item3, item4, item5, item6,
              ${SCORE_EXTRA_COLUMNS}
       FROM match_participants
       WHERE game_id = ?
@@ -246,21 +248,6 @@ export function insertGameFull(
 
   const isRemake = detectRemake(gameData.gameDuration, rows) ? 1 : 0;
 
-  let ownerScore: PlayerScore | null = null;
-  if (!isRemake) {
-    ownerScore = computeOwnerScore(
-      rows,
-      puuid,
-      {
-        champion_id: owner.champion_id,
-        kills: owner.kills,
-        deaths: owner.deaths,
-        assists: owner.assists,
-      },
-      { queueId: gameData.queueId, gameDuration: gameData.gameDuration },
-    );
-  }
-
   const gameVersion = parsePatch(gameData.gameVersion);
 
   const insertGameStmt = db.prepare(`
@@ -277,7 +264,7 @@ export function insertGameFull(
     INSERT OR IGNORE INTO game_augments (game_id, slot, augment_id) VALUES (?, ?, ?)
   `);
   const insertTrackedStatsStmt = insertTrackedStatement();
-  const ownerStats = ownerStatsOf(owner, owner.items, ownerScore);
+  const ownerStats = ownerStatsOf(owner, owner.items, null);
   const participants = {
     is_remake: isRemake,
     queue_id: gameData.queueId,
@@ -322,6 +309,7 @@ export function insertGameFull(
         writeAugments();
       }
       const added = insertTrackedStatsStmt.run({ game_id: gameData.gameId, puuid, ...ownerStats });
+      backfillScores([gameData.gameId]);
       return adopted || added.changes > 0;
     }
 
@@ -329,6 +317,7 @@ export function insertGameFull(
     insertTrackedStatsStmt.run({ game_id: gameData.gameId, puuid, ...ownerStats });
     if (!foreign) insertStatsStmt.run({ game_id: gameData.gameId, ...ownerStats });
     writeAugments();
+    backfillScores([gameData.gameId]);
 
     return true;
   });
@@ -363,26 +352,40 @@ export function refreshParticipantTelemetry(gameData: any): number {
   const rows = participantRowsFromRaw(gameData);
   const update = db.prepare(`
     UPDATE match_participants SET
-      ${TELEMETRY_COLUMNS.map((c) => `${c} = COALESCE(NULLIF(${c}, 0), ?)`).join(",\n      ")}
-    WHERE game_id = ? AND participant_id = ?
+      ${TELEMETRY_COLUMNS.map((c) => `${c} = COALESCE(NULLIF(${c}, 0), @${c})`).join(",\n      ")}
+    WHERE game_id = @game_id AND participant_id = @participant_id AND
+      (${TELEMETRY_COLUMNS.map((c) => `(${c} IS NOT @${c} AND COALESCE(${c}, 0) = 0)`).join(" OR ")})
   `);
   const upsertChallenge = db.prepare(`
     INSERT OR REPLACE INTO match_participant_challenges (
       game_id, participant_id, challenge_key, value
     ) VALUES (?, ?, ?, ?)
   `);
+  const savedChallengeValue = db
+    .prepare(`
+    SELECT value FROM match_participant_challenges
+    WHERE game_id = ? AND participant_id = ? AND challenge_key = ?
+  `)
+    .pluck();
 
   let updated = 0;
+  let scoresChanged = false;
   const tx = db.transaction(() => {
     for (const row of rows) {
-      const result = update.run(
-        ...TELEMETRY_COLUMNS.map((c) => row[c]),
-        gameData.gameId,
-        row.participant_id,
-      );
+      const result = update.run({ ...row, game_id: gameData.gameId });
       updated += result.changes;
     }
     for (const challenge of challengeRowsFromRaw(gameData, gameData.gameId)) {
+      if (
+        affectsScoreChallenge(challenge.challenge_key) &&
+        savedChallengeValue.get(
+          challenge.game_id,
+          challenge.participant_id,
+          challenge.challenge_key,
+        ) !== challenge.value
+      ) {
+        scoresChanged = true;
+      }
       upsertChallenge.run(
         challenge.game_id,
         challenge.participant_id,
@@ -390,8 +393,10 @@ export function refreshParticipantTelemetry(gameData: any): number {
         challenge.value,
       );
     }
+    if (updated > 0 || scoresChanged) backfillScores([gameData.gameId]);
   });
   tx();
+  if (updated > 0 || scoresChanged) invalidateDashboardCache();
   return updated;
 }
 

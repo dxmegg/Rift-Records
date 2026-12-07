@@ -26,6 +26,7 @@ import {
   GAME_MAX_STATS_SQL,
 } from "./filters";
 import { extractRunes, displayName } from "./payloads";
+import { SCORE_SHUTDOWN_COLUMN } from "./scoring";
 
 export const MATCH_SORT_COLUMNS: Record<string, string> = {
   date: "g.game_creation",
@@ -460,11 +461,11 @@ export function getMatchParticipants(gameId: number): any[] {
              summoner1_casts, summoner2_casts,
              total_heal_on_teammates, total_damage_shielded_on_teammates,
              team_position, vision_score, time_cc_others, damage_to_objectives,
-             first_blood_kill, objectives_stolen,
+             first_blood_kill, objectives_stolen, turret_plates_taken, ${SCORE_SHUTDOWN_COLUMN},
              largest_critical_strike, true_damage_dealt, physical_damage_dealt, magic_damage_dealt,
              total_damage_dealt_all, damage_to_turrets, physical_damage_taken, magic_damage_taken,
              true_damage_taken, damage_self_mitigated, wards_placed, wards_killed, vision_wards_bought,
-             gold_spent, total_minions_killed, neutral_minions_killed, turret_kills, inhibitor_kills,
+             gold_spent, cs, total_minions_killed, neutral_minions_killed, turret_kills, inhibitor_kills,
              champ_level, total_cc_dealt, longest_alive, killing_sprees, total_units_healed,
              neutral_minions_team_jungle, neutral_minions_enemy_jungle
       FROM match_participants
@@ -569,6 +570,8 @@ export function getMatchParticipants(gameId: number): any[] {
       damageToObjectives: r.damage_to_objectives ?? null,
       firstBloodKill: r.first_blood_kill === 1,
       objectivesStolen: r.objectives_stolen ?? null,
+      turretPlatesTaken: r.turret_plates_taken ?? null,
+      largeShutdownsConceded: r.large_shutdowns_conceded,
       largestCriticalStrike: r.largest_critical_strike ?? null,
       trueDamageToChampions: r.true_damage_dealt ?? null,
       physicalDamageToChampions: r.physical_damage_dealt ?? null,
@@ -604,12 +607,7 @@ export function getMatchParticipants(gameId: number): any[] {
       challenges: challenges.get(r.participant_id),
       items: [r.item0, r.item1, r.item2, r.item3, r.item4, r.item5, r.item6].map((i) => i ?? 0),
       augments: augments.get(r.participant_id) ?? [],
-      cs: Number(
-        raw?.stats?.totalCreepScore ??
-          raw?.totalCreepScore ??
-          Number(raw?.stats?.totalMinionsKilled ?? raw?.totalMinionsKilled ?? 0) +
-            Number(raw?.stats?.neutralMinionsKilled ?? raw?.neutralMinionsKilled ?? 0),
-      ),
+      cs: r.cs ?? null,
       runeIds: runes.runeIds,
       primaryStyle: runes.primaryStyle,
       secondaryStyle: runes.secondaryStyle,

@@ -3,14 +3,15 @@ import { db } from "../db";
 import { getSetting, setSetting } from "./settings";
 import {
   SCORE_FORMULA_VERSION,
+  SCORE_SHUTDOWN,
   computeMatchScores,
+  measuredAllyProtection,
   scoreConfigHash,
   type PlayerScore,
   type ScoreInput,
 } from "../../shared/opScore";
 import { AUGMENT_SLOTS } from "../../shared/queues";
 import { getChampionClasses, getChampionDataVersion } from "../dragon";
-import { participantRowsFromRaw, unpackRaw } from "./payloads";
 
 export let scoreBackfillInFlight = false;
 
@@ -67,6 +68,31 @@ export interface ScoreRow {
   damage_to_objectives?: number | null;
   first_blood_kill?: number | null;
   objectives_stolen?: number | null;
+  turret_takedowns?: number | null;
+  seconds_dead?: number | null;
+  solo_kills?: number | null;
+  outnumbered_kills?: number | null;
+  ally_saves?: number | null;
+  large_shutdowns_conceded?: number | null;
+  wards_placed?: number | null;
+  wards_killed?: number | null;
+  control_wards_placed?: number | null;
+  dragon_takedowns?: number | null;
+  baron_takedowns?: number | null;
+  void_monster_kill?: number | null;
+  turret_plates_taken?: number | null;
+  item0?: number | null;
+  item1?: number | null;
+  item2?: number | null;
+  item3?: number | null;
+  item4?: number | null;
+  item5?: number | null;
+  item6?: number | null;
+  score_augments_json?: string | null;
+  magic_damage_dealt?: number | null;
+  physical_damage_dealt?: number | null;
+  true_damage_dealt?: number | null;
+  damage_self_mitigated?: number | null;
 }
 
 // Game-level facts a participant row doesn't hold when it comes from a raw payload
@@ -77,9 +103,45 @@ export interface ScoreContext {
 
 // The columns of match_participants a score reads. The duration is not a participant column, so it
 // is fetched alongside; queries using this must select FROM match_participants unaliased.
+const SCORE_CHALLENGES = {
+  turretTakedowns: "turret_takedowns",
+  totalTimeSpentDead: "seconds_dead",
+  soloKills: "solo_kills",
+  outnumberedKills: "outnumbered_kills",
+  saveAllyFromDeath: "ally_saves",
+  controlWardsPlaced: "control_wards_placed",
+  dragonTakedowns: "dragon_takedowns",
+  baronTakedowns: "baron_takedowns",
+  voidMonsterKill: "void_monster_kill",
+};
+
+export function affectsScoreChallenge(key: string) {
+  return Object.hasOwn(SCORE_CHALLENGES, key);
+}
+
+export const SCORE_SHUTDOWN_EVENT = `event_type = 'CHAMPION_KILL'
+  AND timestamp_ms >= ${SCORE_SHUTDOWN.fromMs} AND shutdown_bounty >= ${SCORE_SHUTDOWN.minGold}`;
+export const SCORE_SHUTDOWN_COLUMN = `(SELECT COUNT(*) FROM match_timeline_events e
+  WHERE e.game_id = match_participants.game_id AND e.victim_id = match_participants.participant_id
+    AND ${SCORE_SHUTDOWN_EVENT}) AS large_shutdowns_conceded`;
+
 export const SCORE_EXTRA_COLUMNS = `queue_id, team_position, player_subteam_id, player_subteam_placement,
        cs, vision_score, time_cc_others, total_heal_on_teammates,
        total_damage_shielded_on_teammates, damage_to_objectives, first_blood_kill, objectives_stolen,
+       wards_placed, wards_killed, turret_plates_taken,
+       item0, item1, item2, item3, item4, item5, item6,
+       magic_damage_dealt, physical_damage_dealt, true_damage_dealt, damage_self_mitigated,
+       (SELECT json_group_array(augment_id ORDER BY slot) FROM match_participant_augments a
+        WHERE a.game_id = match_participants.game_id AND a.participant_id = match_participants.participant_id
+       ) AS score_augments_json,
+       ${Object.entries(SCORE_CHALLENGES)
+         .map(
+           ([key, column]) => `(SELECT value FROM match_participant_challenges c
+        WHERE c.game_id = match_participants.game_id AND c.participant_id = match_participants.participant_id
+          AND c.challenge_key = '${key}') AS ${column}`,
+         )
+         .join(", ")},
+       ${SCORE_SHUTDOWN_COLUMN},
        (SELECT game_duration FROM games WHERE games.game_id = match_participants.game_id) AS game_duration`;
 
 export const SCORE_ROW_COLUMNS = `participant_id, puuid, team_id, champion_id, win,
@@ -105,6 +167,12 @@ export function scoreInputsFromRows(
     pentaKills: r.penta_kills,
     totalDamageDealtToChampions: r.total_damage_dealt,
     totalDamageTaken: r.total_damage_taken,
+    items: [r.item0, r.item1, r.item2, r.item3, r.item4, r.item5, r.item6].map((id) => id ?? 0),
+    augments: r.score_augments_json ? (JSON.parse(r.score_augments_json) as number[]) : [],
+    magicDamageToChampions: r.magic_damage_dealt,
+    physicalDamageToChampions: r.physical_damage_dealt,
+    trueDamageToChampions: r.true_damage_dealt,
+    damageSelfMitigated: r.damage_self_mitigated,
     goldEarned: r.gold_earned,
     totalHeal: r.total_heal,
     win: r.win === 1,
@@ -119,6 +187,24 @@ export function scoreInputsFromRows(
     damageToObjectives: r.damage_to_objectives,
     firstBlood: r.first_blood_kill === 1,
     objectivesStolen: r.objectives_stolen,
+    turretTakedowns: r.turret_takedowns,
+    secondsDead: r.seconds_dead,
+    soloKills: r.solo_kills,
+    outnumberedKills: r.outnumbered_kills,
+    saveAllyFromDeath: r.ally_saves,
+    largeShutdownsConceded: r.large_shutdowns_conceded,
+    wardsPlaced: r.wards_placed,
+    wardsKilled: r.wards_killed,
+    controlWardsPlaced: r.control_wards_placed,
+    dragonTakedowns: r.dragon_takedowns,
+    baronTakedowns: r.baron_takedowns,
+    voidMonsterKill: r.void_monster_kill,
+    turretPlatesTaken: r.turret_plates_taken,
+    allyProtection: measuredAllyProtection(
+      r.seconds_dead,
+      r.total_heal_on_teammates,
+      r.total_damage_shielded_on_teammates,
+    ),
     subteamId: r.player_subteam_id,
     placement: r.player_subteam_placement,
   }));
@@ -160,7 +246,7 @@ export function computeOwnerScore(
 
 export function getMissingScoreCount(): number {
   const row = db
-    .prepare("SELECT COUNT(*) as n FROM match_participants WHERE score IS NULL")
+    .prepare("SELECT COUNT(*) as n FROM match_participants WHERE score IS NULL AND is_remake = 0")
     .get() as { n: number };
   return row.n;
 }
@@ -177,7 +263,7 @@ export async function backfillParticipantScores(
         .prepare(
           `SELECT COUNT(*) as n
          FROM games g
-         WHERE g.raw_gz IS NOT NULL
+         WHERE g.is_remake = 0
            AND EXISTS (
              SELECT 1 FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.score IS NULL
@@ -186,9 +272,6 @@ export async function backfillParticipantScores(
         .get() as { n: number }
     ).n;
     const pageSize = 100;
-    const updateScore = db.prepare(
-      "UPDATE match_participants SET score = ? WHERE game_id = ? AND participant_id = ?",
-    );
     let done = 0;
     let updated = 0;
     // Paged by id: unscorable games stay NULL and would otherwise fill every page
@@ -197,9 +280,9 @@ export async function backfillParticipantScores(
     while (done < total) {
       const rows = db
         .prepare(
-          `SELECT g.game_id, g.raw_gz, g.queue_id, g.game_duration
+          `SELECT g.game_id
          FROM games g
-         WHERE g.raw_gz IS NOT NULL AND g.game_id > ?
+         WHERE g.is_remake = 0 AND g.game_id > ?
            AND EXISTS (
              SELECT 1 FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.score IS NULL
@@ -207,43 +290,17 @@ export async function backfillParticipantScores(
          ORDER BY g.game_id
          LIMIT ?`,
         )
-        .all(lastId, pageSize) as {
-        game_id: number;
-        raw_gz: Buffer;
-        queue_id: number;
-        game_duration: number;
-      }[];
+        .all(lastId, pageSize) as { game_id: number }[];
       if (rows.length === 0) break;
       lastId = rows[rows.length - 1].game_id;
 
-      const updatePage = db.transaction(() => {
-        for (const row of rows) {
-          const raw = unpackRaw(row.raw_gz);
-          const participants = participantRowsFromRaw(raw);
-          const scores = computeMatchScores(
-            scoreInputsFromRows(participants as ScoreRow[], {
-              queueId: row.queue_id,
-              gameDuration: row.game_duration,
-            }),
-            getChampionClasses(),
-          );
-          for (const participant of participants) {
-            const score = scores.get(participant.participant_id)?.score ?? null;
-            updated += updateScore.run(score, row.game_id, participant.participant_id).changes;
-          }
-
-          done++;
-          if (done % 50 === 0) onProgress(done, total);
-        }
-      });
-      updatePage();
+      updated += backfillScores(rows.map((row) => row.game_id));
+      done += rows.length;
+      onProgress(done, total);
       await new Promise<void>((resolve) => setImmediate(resolve));
     }
 
-    if (done > 0 && done % 50 !== 0) onProgress(done, total);
     console.log("[db] backfillParticipantScores done:", { done, total, updated });
-    // Team averages computed before this ran are now out of date
-    if (updated > 0) invalidateDashboardCache();
     return updated;
   } finally {
     scoreBackfillInFlight = false;
@@ -265,9 +322,12 @@ function rescoreParticipants(
   rows: ScoreRow[],
   gameId: number,
   update: { run: (score: number | null, gameId: number, participantId: number) => unknown },
+  isRemake: boolean,
 ) {
   if (rows.length === 0) return;
-  const scores = computeMatchScores(scoreInputsFromRows(rows), getChampionClasses());
+  const scores = isRemake
+    ? new Map<number, PlayerScore>()
+    : computeMatchScores(scoreInputsFromRows(rows), getChampionClasses());
   for (const r of rows) {
     update.run(scores.get(r.participant_id)?.score ?? null, gameId, r.participant_id);
   }
@@ -282,14 +342,14 @@ export function backfillScores(gameIds?: readonly number[]): number {
       SELECT g.game_id, g.puuid, g.is_remake,
              ps.champion_id, ps.kills, ps.deaths, ps.assists
       FROM games g
-      JOIN player_stats ps ON g.game_id = ps.game_id
+      LEFT JOIN player_stats ps ON g.game_id = ps.game_id
       ${only.replace("game_id", "g.game_id")}
     `)
     .all(...list) as {
     game_id: number;
     puuid: string;
     is_remake: number;
-    champion_id: number;
+    champion_id: number | null;
     kills: number;
     deaths: number;
     assists: number;
@@ -314,12 +374,28 @@ export function backfillScores(gameIds?: readonly number[]): number {
   const tx = db.transaction(() => {
     for (const row of games) {
       const gameParticipants = participants.get(row.game_id) ?? [];
-      rescoreParticipants(gameParticipants, row.game_id, updateParticipantStmt);
-      let result: PlayerScore | null = null;
-      if (row.is_remake) {
-        updateStmt.run(null, null, null, row.game_id);
-      } else {
-        result = computeOwnerScore(gameParticipants, row.puuid || null, row);
+      const inputs = scoreInputsFromRows(gameParticipants);
+      const scores = row.is_remake
+        ? new Map<number, PlayerScore>()
+        : computeMatchScores(inputs, getChampionClasses());
+      for (const p of inputs) {
+        updateParticipantStmt.run(
+          scores.get(p.participantId)?.score ?? null,
+          row.game_id,
+          p.participantId,
+        );
+      }
+      if (row.champion_id != null) {
+        const owner =
+          (row.puuid ? inputs.find((p) => p.puuid === row.puuid) : undefined) ??
+          inputs.find(
+            (p) =>
+              p.championId === row.champion_id &&
+              p.kills === row.kills &&
+              p.deaths === row.deaths &&
+              p.assists === row.assists,
+          );
+        const result = owner && scores.get(owner.participantId);
         updateStmt.run(
           result?.score ?? null,
           result?.raw ?? null,
@@ -330,9 +406,8 @@ export function backfillScores(gameIds?: readonly number[]): number {
 
       const trackedPuuids = trackedPuuidsStmt.all(row.game_id) as { puuid: string }[];
       for (const { puuid: trackedPuuid } of trackedPuuids) {
-        const trackedScore = row.is_remake
-          ? null
-          : computeOwnerScore(gameParticipants, trackedPuuid, undefined);
+        const player = inputs.find((p) => p.puuid === trackedPuuid);
+        const trackedScore = player && scores.get(player.participantId);
         updateTrackedStmt.run(
           trackedScore?.score ?? null,
           trackedScore?.raw ?? null,
@@ -344,6 +419,7 @@ export function backfillScores(gameIds?: readonly number[]): number {
     }
   });
   tx();
+  if (games.length > 0 && !db.inTransaction) invalidateDashboardCache();
   return games.length;
 }
 
@@ -360,16 +436,15 @@ export function repairDerivedScores(): { repaired: number } {
   const tx = db.transaction(() => {
     const stalePlayerRows = db
       .prepare(
-        `SELECT ps.game_id, g.puuid, g.is_remake,
+        `SELECT ps.game_id, g.puuid,
                 ps.champion_id, ps.kills, ps.deaths, ps.assists
          FROM player_stats ps
          JOIN games g ON g.game_id = ps.game_id
-         WHERE ps.score IS NULL`,
+         WHERE ps.score IS NULL AND g.is_remake = 0`,
       )
       .all() as {
       game_id: number;
       puuid: string;
-      is_remake: number;
       champion_id: number;
       kills: number;
       deaths: number;
@@ -377,9 +452,9 @@ export function repairDerivedScores(): { repaired: number } {
     }[];
     const staleTrackedRows = db
       .prepare(
-        `SELECT game_id, puuid
-         FROM tracked_game_stats
-         WHERE score IS NULL`,
+        `SELECT tgs.game_id, tgs.puuid
+         FROM tracked_game_stats tgs JOIN games g ON g.game_id = tgs.game_id
+         WHERE tgs.score IS NULL AND g.is_remake = 0`,
       )
       .all() as { game_id: number; puuid: string }[];
     const participants = groupByGame(
@@ -387,13 +462,11 @@ export function repairDerivedScores(): { repaired: number } {
         .prepare(
           `SELECT game_id, ${SCORE_ROW_COLUMNS}
            FROM match_participants
-           WHERE game_id IN (
-             SELECT game_id FROM player_stats WHERE score IS NULL
-             UNION
-             SELECT game_id FROM tracked_game_stats WHERE score IS NULL
-           )`,
+           WHERE game_id IN (SELECT value FROM json_each(?))`,
         )
-        .all() as (ScoreRow & { game_id: number })[],
+        .all(
+          JSON.stringify([...stalePlayerRows, ...staleTrackedRows].map((row) => row.game_id)),
+        ) as (ScoreRow & { game_id: number })[],
     );
     const updatePlayer = db.prepare(
       "UPDATE player_stats SET score = ?, score_raw = ?, score_badge = ? WHERE game_id = ? AND score IS NULL",
@@ -403,11 +476,7 @@ export function repairDerivedScores(): { repaired: number } {
     );
     let repaired = 0;
     for (const row of stalePlayerRows) {
-      const result =
-        row.is_remake === 1
-          ? null
-          : computeOwnerScore(participants.get(row.game_id) ?? [], row.puuid || null, row);
-      // Remakes and unscorable games stay NULL; rewriting them would count as a repair every launch
+      const result = computeOwnerScore(participants.get(row.game_id) ?? [], row.puuid || null, row);
       if (!result) continue;
       repaired += updatePlayer.run(result.score, result.raw, result.badge, row.game_id).changes;
     }
@@ -484,8 +553,7 @@ export function rebuildDerivedStats(): number {
     db
       .prepare(`
         SELECT game_id, ${SCORE_ROW_COLUMNS}, early_surrender, largest_killing_spree,
-               total_damage_dealt_all, true_damage_dealt, largest_critical_strike,
-               spell1, spell2, item0, item1, item2, item3, item4, item5, item6
+               total_damage_dealt_all, largest_critical_strike, spell1, spell2
         FROM match_participants
       `)
       .all() as (ScoreRow & {
@@ -568,7 +636,7 @@ export function rebuildDerivedStats(): number {
       // the new value down to the participant rows.
       const isRemake = detectRemake(row.game_duration, rows) ? 1 : 0;
       updateRemake.run(isRemake, row.game_id);
-      rescoreParticipants(rows, row.game_id, updateParticipantScore);
+      rescoreParticipants(rows, row.game_id, updateParticipantScore, isRemake === 1);
 
       let ownerScore: PlayerScore | null = null;
       if (!isRemake) {

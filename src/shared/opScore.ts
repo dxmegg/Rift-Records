@@ -10,7 +10,7 @@
 // Stored scores are recomputed at startup whenever the code version or the hash of every number
 // below changes (scoreConfigHash), so tuning a weight needs no manual version bump. Settings →
 // Repair rescores unconditionally, which is the way out when stored values went stale.
-export const SCORE_FORMULA_VERSION = 6;
+export const SCORE_FORMULA_VERSION = 10;
 
 // championId → Data Dragon class tag ("Assassin" | "Fighter" | "Mage" |
 // "Marksman" | "Support" | "Tank"). Supplied by the caller from live champion
@@ -61,8 +61,13 @@ export interface ScoreInput {
   goldEarned: number;
   totalHeal: number;
   win: boolean;
-  // Everything below is optional: a missing field makes its component score 0 rather than break
-  // the lobby, and a system that can't work without one falls back to the generic formula.
+  // Missing measurements are optional so older or incomplete lobbies can still be scored.
+  items?: number[] | null;
+  augments?: number[] | null;
+  magicDamageToChampions?: number | null;
+  physicalDamageToChampions?: number | null;
+  trueDamageToChampions?: number | null;
+  damageSelfMitigated?: number | null;
   queueId?: number | null;
   // Seconds
   gameDuration?: number | null;
@@ -76,6 +81,21 @@ export interface ScoreInput {
   damageToObjectives?: number | null;
   firstBlood?: boolean | null;
   objectivesStolen?: number | null;
+  turretTakedowns?: number | null;
+  secondsDead?: number | null;
+  soloKills?: number | null;
+  outnumberedKills?: number | null;
+  saveAllyFromDeath?: number | null;
+  largeShutdownsConceded?: number | null;
+  wardsPlaced?: number | null;
+  wardsKilled?: number | null;
+  controlWardsPlaced?: number | null;
+  dragonTakedowns?: number | null;
+  baronTakedowns?: number | null;
+  voidMonsterKill?: number | null;
+  turretPlatesTaken?: number | null;
+  // Null distinguishes a missing measurement from zero on normalized historical rows.
+  allyProtection?: number | null;
   // Arena: the duo/trio this player belongs to, and where that team finished (1 = best)
   subteamId?: number | null;
   placement?: number | null;
@@ -91,10 +111,13 @@ export type ScoreComponentKey =
   | "taken"
   | "heal"
   | "gold"
+  | "laneLead"
   | "cc"
   | "cs"
   | "vision"
   | "obj"
+  | "tower"
+  | "uptime"
   | "placement"
   | "contrib";
 
@@ -108,15 +131,19 @@ export interface ScoreComponent {
   value: number;
   // The value that earns full credit: a fixed cap, a role benchmark, or the lobby max.
   reference: number;
+  referenceRank?: 1 | 2;
   ratio: number;
   weight: number;
   points: number;
+  unit?: string;
+  rank?: number;
 }
 
 export interface ScoreBreakdown {
   system: ScoreSystem;
   // Class (aram, arena) or role (sr) whose weights were used; null means the system default.
   cls: string | null;
+  styleLabel?: string;
   components: ScoreComponent[];
   multikill: { label: string; points: number } | null;
   // Damage-dominance bonus. Null for everyone but the top damage dealer (of the lobby, or of the
@@ -129,12 +156,19 @@ export interface ScoreBreakdown {
   win: number;
   // Calibration offset: the points the rows above don't account for. 0 for the generic formula.
   adjust: number;
+  impact?: Array<{ label: string; points: number }>;
   // "afk" forces the score to 1.0; "low-sample" marks a game too short to judge fairly.
   flags: string[];
   // Scaled sum before the 1-10 clamp and 0.1 rounding.
   raw: number;
   score: number;
   badge: ScoreBadge;
+  lobbyRank?: { place: number; size: number };
+  transfers?: {
+    key: ScoreComponentKey;
+    reason: "profile" | "measurement" | "low-impact";
+    weight: number;
+  }[];
 }
 
 // ---- Tuning -------------------------------------------------------------------------------------
@@ -823,6 +857,643 @@ function genericBreakdowns(
   return out;
 }
 
+// ---- Contribution scoring -------------------------------------------------------------------------
+
+export type ContributionMode = "mayhem" | "mayhemClassic" | "aram" | "sr" | "arena";
+
+// Use the death event and its extra gold, excluding ordinary kill rewards.
+export const SCORE_SHUTDOWN = { fromMs: 15 * 60_000, minGold: 450, penalty: 0.1 };
+
+export function measuredAllyProtection(
+  secondsDead: number | null | undefined,
+  healing: number | null | undefined,
+  shielding: number | null | undefined,
+): number | null {
+  // The summary that carries time dead also carries both ally protection counters.
+  const total = n(healing) + n(shielding);
+  return total > 0 || (secondsDead != null && healing != null && shielding != null) ? total : null;
+}
+
+export function contributionMode(queue: number | null | undefined): ContributionMode | null {
+  if (queue === 2400) return "mayhem";
+  if (queue === 2450) return "mayhemClassic";
+  const system = scoreSystemFor(queue);
+  return system === "generic" ? null : system;
+}
+
+export const CONTRIBUTION_PILLARS = {
+  kda: "Combat",
+  kp: "Combat",
+  dmg: "Combat",
+  gold: "Combat",
+  cs: "Combat",
+  laneLead: "Combat",
+  contrib: "Combat",
+  placement: "Placement",
+  taken: "Survival & frontline",
+  uptime: "Survival & frontline",
+  heal: "Support & control",
+  cc: "Support & control",
+  vision: "Support & control",
+  tower: "Objectives",
+  obj: "Objectives",
+} as const;
+
+type ContributionKey = keyof typeof CONTRIBUTION_PILLARS;
+type ContributionWeights = Partial<Record<ContributionKey, number>>;
+
+export interface ContributionTuning {
+  curve: number;
+  kdaCap: number;
+  runnerUp: boolean;
+  towers: boolean;
+  frontline: boolean;
+  uptime: boolean;
+}
+
+export const CONTRIBUTION_CANDIDATE: ContributionTuning = {
+  curve: 0.85,
+  kdaCap: KDA_CAP,
+  runnerUp: true,
+  towers: true,
+  frontline: true,
+  uptime: false,
+};
+
+const CONTRIBUTION_LIVE: Partial<Record<ContributionMode, ContributionTuning>> = {
+  mayhem: { ...CONTRIBUTION_CANDIDATE, curve: 1.05 },
+  mayhemClassic: { ...CONTRIBUTION_CANDIDATE, curve: 1.05 },
+  aram: { ...CONTRIBUTION_CANDIDATE, curve: 1.05 },
+  sr: { ...CONTRIBUTION_CANDIDATE, curve: 1.05 },
+  arena: { ...CONTRIBUTION_CANDIDATE, curve: SCORE_TUNING.arena.curve },
+};
+const CONTRIBUTION_BONUS = { win: 0.4, multikillScale: 0.75, firstBlood: 0.05, steal: 0.1 };
+const CLUTCH = [
+  ["soloKills", "Solo kills", 0.05, 0.15],
+  ["outnumberedKills", "Outnumbered kills", 0.08, 0.16],
+  ["saveAllyFromDeath", "Ally saves", 0.06, 0.18],
+] as const;
+const IMPACT = {
+  minSeconds: 600,
+  goldFloor: 0.12,
+  highRoi: 1.35,
+  lowRoi: 0.7,
+  highBonus: 0.25,
+  lowPenalty: 0.2,
+  deadStart: 0.18,
+  deadMax: 0.32,
+  deadPenalty: 0.35,
+  max: 0.45,
+};
+const ROI_CLASSES = new Set(["Marksman", "Mage", "Assassin", "Fighter"]);
+const LANE_LEAD = { gold: 0.15, cs: 1.8 };
+const EPIC_CREDIT = { dragon: 5000, baron: 8000, grub: 2000, steal: 6000 };
+const RIFT_SUPPORT_WEIGHTS: ContributionWeights = {
+  kda: 1.5,
+  kp: 2.3,
+  vision: 1.8,
+  obj: 0.7,
+  heal: 1.6,
+  cc: 1.1,
+};
+const RIFT_JUNGLE_WEIGHTS: ContributionWeights = {
+  kda: 1.4,
+  dmg: 1.7,
+  kp: 2.3,
+  cs: 0.4,
+  gold: 0.4,
+  obj: 1.6,
+  taken: 0.65,
+  cc: 0.35,
+  heal: 0.2,
+};
+const RIFT_LANE_WEIGHTS: ContributionWeights = {
+  kda: 1.7,
+  dmg: 2.1,
+  kp: 1.9,
+  cs: 0.325,
+  gold: 0.325,
+  laneLead: 0.65,
+  tower: 0.6,
+  obj: 0.4,
+  taken: 0.6,
+  cc: 0.25,
+  heal: 0.15,
+};
+
+// shortcut: offline item groups from Dragon categories and known support items; refresh them
+// when new core items need to influence Mayhem scores. Boots and minor components are neutral.
+const MAYHEM_ITEM_GROUPS = {
+  support: [2524, 2530, 3011, 3107, 3109, 3190, 3222, 3504, 4005, 6616, 6617, 6620, 6621],
+  marksman: [
+    3004, 3031, 3032, 3033, 3036, 3042, 3046, 3072, 3085, 3087, 3091, 3094, 3095, 3124, 3131, 3153,
+    6672, 6673, 6675, 6676,
+  ],
+  lethality: [3142, 3179, 3814, 6691, 6693, 6694, 6695, 6696, 6697, 6698, 6699, 6701],
+  ap: [
+    2503, 3003, 3040, 3115, 3116, 3118, 3135, 3137, 3152, 3157, 3165, 4628, 4629, 4633, 4637, 6653,
+    6656, 6657,
+  ],
+  apBurst: [3089, 3100, 4645, 4646, 6655],
+  frontline: [
+    2501, 2502, 2504, 3001, 3026, 3053, 3065, 3068, 3071, 3073, 3075, 3078, 3083, 3084, 3110, 3119,
+    3143, 3156, 3161, 3748, 4401, 6333, 6610, 6631, 6632, 6662, 6665,
+  ],
+};
+type MayhemItemGroup = keyof typeof MAYHEM_ITEM_GROUPS;
+const MAYHEM_ITEM_GROUP = new Map<number, MayhemItemGroup>(
+  (Object.keys(MAYHEM_ITEM_GROUPS) as MayhemItemGroup[]).flatMap((group) =>
+    MAYHEM_ITEM_GROUPS[group].map((id) => [id, group] as const),
+  ),
+);
+
+const MAYHEM_STYLE = {
+  allyLeaderShare: 0.35,
+  allyMinimumPerMinute: 100,
+  allyStrongPerMinute: 350,
+  allyStrongDamageShare: 0.25,
+  allyLowDamageShare: 0.15,
+  damageTypeShare: 0.55,
+  damageRunnerUpShare: 0.55,
+  frontlineRunnerUpShare: 0.8,
+  killRunnerUpShare: 0.75,
+  ccPerMinute: 0.15,
+  ccRunnerUpShare: 0.05,
+};
+
+function mayhemProtection(p: ScoreInput): number {
+  return p.allyProtection ?? n(p.healOnTeammates) + n(p.shieldedOnTeammates);
+}
+
+function resolveEffectiveMayhemClass(
+  p: ScoreInput,
+  baseClass: string | undefined,
+  lobby: { protection: number; damage: number; taken: number; combined: number; kills: number },
+): string | undefined {
+  const build = { support: 0, marksman: 0, lethality: 0, ap: 0, apBurst: 0, frontline: 0 };
+  for (const id of p.items ?? []) {
+    // Alternate shop ids preserve the last four digits for the core items in these groups.
+    const baseId = (id >= 220000 && id < 230000) || (id >= 320000 && id < 330000) ? id % 10000 : id;
+    const group = MAYHEM_ITEM_GROUP.get(baseId);
+    if (group) build[group]++;
+  }
+
+  const damage = p.totalDamageDealtToChampions;
+  const physical = n(p.physicalDamageToChampions);
+  const magic = n(p.magicDamageToChampions);
+  const split = physical + magic + n(p.trueDamageToChampions);
+  const reliableSplit = damage > 0 && split >= 0.75 * damage && split <= 1.25 * damage;
+  const apItems = build.ap + build.apBurst;
+  const adItems = build.marksman + build.lethality;
+  const ap = apItems + Number(reliableSplit && magic >= MAYHEM_STYLE.damageTypeShare * damage);
+  const ad = adItems + Number(reliableSplit && physical >= MAYHEM_STYLE.damageTypeShare * damage);
+  const protection = mayhemProtection(p);
+  const protectionRate = protection / minutesOf(p);
+  const strongProtection =
+    protection >= damage * MAYHEM_STYLE.allyStrongDamageShare &&
+    (protectionRate >= MAYHEM_STYLE.allyStrongPerMinute ||
+      (protectionRate >= MAYHEM_STYLE.allyMinimumPerMinute &&
+        protectionRate >= lobby.protection * MAYHEM_STYLE.allyLeaderShare));
+
+  if (
+    strongProtection ||
+    (build.support > 0 &&
+      build.support >= Math.max(apItems, adItems) &&
+      build.support > build.frontline)
+  ) {
+    return "Support";
+  }
+
+  const damageRate = damage / minutesOf(p);
+  const strongDamage =
+    damageRate >= 800 && damageRate >= lobby.damage * MAYHEM_STYLE.damageRunnerUpShare;
+  if (baseClass === "Support" && build.support === 0 && strongDamage) {
+    const damageItems = ap > ad ? apItems : adItems;
+    const hasDamageBuild = damageItems >= 2 && damageItems > build.frontline;
+    // Let a clear damage build outweigh incidental ally protection or missing telemetry.
+    const lowProtection =
+      protection <= damage * MAYHEM_STYLE.allyLowDamageShare &&
+      (p.allyProtection != null || protection > 0);
+    if (hasDamageBuild || lowProtection) {
+      if (ap > ad) return "Mage";
+      if (ad > ap) return "Marksman";
+    }
+  }
+
+  if (baseClass === "Tank" || baseClass === "Fighter") {
+    const mitigated = n(p.damageSelfMitigated);
+    const hasCombined = mitigated > 0 && lobby.combined > 0;
+    const frontline = (p.totalDamageTaken + (hasCombined ? mitigated : 0)) / minutesOf(p);
+    const lowFrontline =
+      frontline <
+      (hasCombined ? lobby.combined : lobby.taken) * MAYHEM_STYLE.frontlineRunnerUpShare;
+    const strongKills =
+      p.kills >= Math.max(4, lobby.kills * MAYHEM_STYLE.killRunnerUpShare) &&
+      p.kills >= p.assists * 0.65;
+    if (lowFrontline && strongDamage && apItems > build.frontline && ap > ad) {
+      return build.frontline === 0 && build.apBurst >= 2 && strongKills ? "Assassin" : "Mage";
+    }
+    if (
+      lowFrontline &&
+      strongDamage &&
+      strongKills &&
+      build.frontline === 0 &&
+      ad > ap &&
+      adItems >= 2
+    ) {
+      return "Assassin";
+    }
+  }
+  return baseClass;
+}
+
+function completeTwoSidedLobby(players: ScoreInput[]): boolean {
+  return (
+    players.length === 10 &&
+    new Set(players.map((p) => p.participantId)).size === 10 &&
+    players.filter((p) => p.teamId === 100).length === 5 &&
+    players.filter((p) => p.teamId === 200).length === 5
+  );
+}
+
+function contributionImpact(
+  p: ScoreInput,
+  cls: string | undefined,
+  teamDamage: number,
+  teamGold: number,
+): NonNullable<ScoreBreakdown["impact"]> {
+  const impact: NonNullable<ScoreBreakdown["impact"]> = [];
+  const seconds = n(p.gameDuration);
+  if (
+    seconds >= IMPACT.minSeconds &&
+    cls &&
+    ROI_CLASSES.has(cls) &&
+    teamDamage > 0 &&
+    teamGold > 0
+  ) {
+    const roi =
+      p.totalDamageDealtToChampions /
+      teamDamage /
+      Math.max(IMPACT.goldFloor, p.goldEarned / teamGold);
+    if (roi >= IMPACT.highRoi) impact.push({ label: "Gold ROI", points: IMPACT.highBonus });
+    if (roi <= IMPACT.lowRoi) impact.push({ label: "Gold ROI", points: -IMPACT.lowPenalty });
+  }
+  const dead = n(p.secondsDead);
+  if (seconds > 0 && dead <= seconds && dead / seconds > IMPACT.deadStart) {
+    const share = (dead / seconds - IMPACT.deadStart) / (IMPACT.deadMax - IMPACT.deadStart);
+    impact.push({ label: "Time spent dead", points: -IMPACT.deadPenalty * clamp01(share) });
+  }
+  if (n(p.largeShutdownsConceded) > 0) {
+    impact.push({
+      label: "Shutdowns conceded",
+      points: -SCORE_SHUTDOWN.penalty * n(p.largeShutdownsConceded),
+    });
+  }
+  const net = impact.reduce((sum, entry) => sum + entry.points, 0);
+  if (Math.abs(net) > IMPACT.max) {
+    impact.push({ label: "Impact limit", points: Math.sign(net) * IMPACT.max - net });
+  }
+  return impact;
+}
+
+function laneLead(p: ScoreInput, opponent: ScoreInput | undefined): number | undefined {
+  if (!opponent) return undefined;
+  const gold = p.goldEarned / minutesOf(p);
+  const enemyGold = opponent.goldEarned / minutesOf(opponent);
+  const cs =
+    p.cs != null && opponent.cs != null
+      ? (p.cs / minutesOf(p) - opponent.cs / minutesOf(opponent)) / LANE_LEAD.cs
+      : undefined;
+  if (enemyGold <= 0) return cs == null ? undefined : clamp01(cs);
+  return clamp01(Math.max((gold / enemyGold - 1) / LANE_LEAD.gold, cs ?? 0));
+}
+
+function contributionBreakdowns(
+  players: ScoreInput[],
+  classes: ChampionClassMap | undefined,
+  system: "aram" | "sr" | "arena",
+  tuning: ContributionTuning,
+  arena?: { teams: number; size: number },
+): Map<number, ScoreBreakdown> {
+  const rift = system === "sr";
+  const rolesClean = rift && hasCleanRoles(players);
+  const teamOf = (p: ScoreInput) => (arena ? (p.subteamId ?? p.teamId) : p.teamId);
+  const towerWork = (p: ScoreInput) => n(p.turretTakedowns) + n(p.turretPlatesTaken) / 2;
+  const teams = new Map<
+    number,
+    { kills: number; towers: number; gold: number; damage: number[] }
+  >();
+  for (const p of players) {
+    const id = teamOf(p);
+    const team = teams.get(id) ?? { kills: 0, towers: 0, gold: 0, damage: [] };
+    team.kills += p.kills;
+    team.towers += towerWork(p);
+    team.gold += p.goldEarned;
+    team.damage.push(p.totalDamageDealtToChampions);
+    teams.set(id, team);
+  }
+  const measured = (value: number | null | undefined): value is number =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0;
+  const have = (read: (p: ScoreInput) => number | null | undefined) =>
+    players.every((p) => measured(read(p)));
+  const rate = (read: (p: ScoreInput) => number) => (p: ScoreInput) => read(p) / minutesOf(p);
+  const lobbyCap = (
+    read: (p: ScoreInput) => number,
+    fallback: number,
+  ): {
+    value: number;
+    rank?: 1 | 2;
+  } => {
+    const { top, second } = topTwo(players.map(read));
+    const value = tuning.runnerUp ? second : top;
+    return {
+      value: value || fallback,
+      rank: value > 0 && players.length > 1 ? (tuning.runnerUp ? 2 : 1) : undefined,
+    };
+  };
+  const damage = rate((p) => p.totalDamageDealtToChampions);
+  const protectionValue = (p: ScoreInput) => {
+    const recorded = mayhemProtection(p);
+    return p.allyProtection ?? (recorded > 0 ? recorded : null);
+  };
+  const protection = rate((p) => n(protectionValue(p)));
+  const control = rate((p) => n(p.timeCcingOthers));
+  const objectiveDamage = (p: ScoreInput) =>
+    n(p.damageToObjectives) +
+    EPIC_CREDIT.dragon * n(p.dragonTakedowns) +
+    EPIC_CREDIT.baron * n(p.baronTakedowns) +
+    EPIC_CREDIT.grub * n(p.voidMonsterKill) +
+    EPIC_CREDIT.steal * n(p.objectivesStolen);
+  const objectives = rate(objectiveDamage);
+  const vision = (p: ScoreInput) =>
+    p.visionScore ??
+    (p.wardsPlaced != null && p.wardsKilled != null
+      ? p.wardsPlaced + p.wardsKilled + n(p.controlWardsPlaced)
+      : null);
+  const frontline = rate((p) =>
+    tuning.frontline
+      ? p.totalDamageTaken * clamp01((p.kills + p.assists) / (3 * Math.max(1, p.deaths)))
+      : p.totalDamageTaken,
+  );
+  const references = {
+    dmg: lobbyCap(damage, rift ? 900 : 1800),
+    taken: lobbyCap(frontline, rift ? 1100 : 2100),
+    heal: lobbyCap(protection, 200),
+    cc: lobbyCap(control, 3),
+    obj: lobbyCap(objectives, 500),
+  };
+  const styleLobby = {
+    protection: topTwo(players.map(rate(mayhemProtection))).top,
+    damage: topTwo(players.map(damage)).second,
+    taken: topTwo(players.map(rate((p) => p.totalDamageTaken))).second,
+    combined: topTwo(
+      players
+        .filter((p) => n(p.damageSelfMitigated) > 0)
+        .map(rate((p) => p.totalDamageTaken + n(p.damageSelfMitigated))),
+    ).second,
+    kills: topTwo(players.map((p) => p.kills)).second,
+  };
+  const minControl = Math.max(
+    MAYHEM_STYLE.ccPerMinute,
+    topTwo(players.map(control)).second * MAYHEM_STYLE.ccRunnerUpShare,
+  );
+  const csCap = lobbyCap(
+    rate((p) => n(p.cs)),
+    8,
+  );
+  const goldCap = lobbyCap(
+    rate((p) => p.goldEarned),
+    rift ? 540 : 820,
+  );
+  const out = new Map<number, ScoreBreakdown>();
+  for (const p of players) {
+    const baseClass = classes?.[p.championId];
+    const cls = resolveEffectiveMayhemClass(p, baseClass, styleLobby);
+    const role = rolesClean ? (p.teamPosition ?? undefined) : undefined;
+    const roleLabel = role ? SR_ROLE_LABEL[role] : "Flexible role";
+    const bench = (role ? SR_BENCH[role] : undefined) ?? { cs: 8, gold: 540, vision: 1.5 };
+    const aram = pickWeights(ARAM_WEIGHTS, cls);
+    const team = teams.get(teamOf(p));
+    const opposingLaner =
+      role && role !== "UTILITY" && role !== "JUNGLE"
+        ? players.find((peer) => peer.teamId !== p.teamId && peer.teamPosition === role)
+        : undefined;
+    const lead = laneLead(p, opposingLaner);
+    const health = protectionValue(p);
+    const weights: ContributionWeights = arena
+      ? {
+          ...Object.fromEntries(
+            pickWeights(ARENA_WEIGHTS, cls).weights.map((w, i) => [ARENA_KEYS[i], (w * 6) / 6.8]),
+          ),
+          placement: ARENA_PLACEMENT_WEIGHT,
+        }
+      : rift
+        ? {
+            ...(role === "UTILITY"
+              ? RIFT_SUPPORT_WEIGHTS
+              : role === "JUNGLE"
+                ? RIFT_JUNGLE_WEIGHTS
+                : RIFT_LANE_WEIGHTS),
+          }
+        : Object.fromEntries(aram.weights.map((w, i) => [ARAM_KEYS[i], w]));
+    const transfers: NonNullable<ScoreBreakdown["transfers"]> = [];
+    if (role === "UTILITY") transfers.push({ key: "cs", reason: "profile", weight: 0 });
+    if (rift && role !== "UTILITY") {
+      const [kda, , dmg] = aram.weights;
+      const combat = n(weights.kda) + n(weights.dmg);
+      weights.kda = (combat * kda) / (kda + dmg);
+      weights.dmg = combat - weights.kda;
+    }
+    if (tuning.towers && !rift && !arena) {
+      weights.tower = Math.min(0.9, n(weights.dmg) / 2);
+      weights.dmg = n(weights.dmg) - weights.tower;
+    }
+    if (tuning.uptime && !arena) {
+      weights.uptime = n(weights.kda) / 4;
+      weights.kda = n(weights.kda) - weights.uptime;
+    }
+    const entries = Object.entries(weights) as [ContributionKey, number][];
+    const total = entries.reduce((sum, [, w]) => sum + w, 0);
+    const scale = arena ? 1 : 9 / total;
+    const available: Partial<Record<ContributionKey, boolean>> = {
+      heal: measured(health),
+      cc: measured(p.timeCcingOthers),
+      cs: measured(p.cs),
+      vision: measured(vision(p)),
+      obj: measured(p.damageToObjectives) || objectiveDamage(p) > 0,
+      tower: measured(p.turretTakedowns) || measured(p.turretPlatesTaken),
+      uptime: measured(p.secondsDead) && p.secondsDead <= n(p.gameDuration),
+      laneLead: lead != null,
+    };
+    const controlRate = control(p);
+    const frontlineClass = cls === "Tank" || cls === "Fighter" || !cls;
+    const kept: Partial<Record<ContributionKey, number>> = {
+      heal: Number(protection(p) > 0),
+      cc:
+        controlRate === 0
+          ? 0
+          : cls === "Tank" || cls === "Support"
+            ? 1
+            : controlRate <= minControl
+              ? 0.3 * (controlRate / minControl)
+              : clamp01(0.3 + 0.7 * (controlRate / minControl - 1)),
+      taken: rift && !frontlineClass ? (role === "JUNGLE" ? 0.35 : 0) : 1,
+    };
+    const remaining = new Map(
+      entries.map(
+        ([key, weight]) => [key, available[key] === false ? 0 : weight * (kept[key] ?? 1)] as const,
+      ),
+    );
+    const core = ["kda", "kp", "dmg", "taken", "contrib"] as const;
+    for (const [key, weight] of entries) {
+      const moved = weight - (remaining.get(key) ?? 0);
+      if (moved <= 0 && weight > 0) continue;
+      const reason =
+        weight === 0 || (key === "taken" && available[key] !== false)
+          ? "profile"
+          : available[key] === false
+            ? "measurement"
+            : "low-impact";
+      transfers.push({ key, reason, weight: moved * scale });
+      if (moved <= 0) continue;
+      const preferred: readonly ContributionKey[] =
+        key === "laneLead"
+          ? ["cs", "gold"]
+          : role === "UTILITY" && (key === "cc" || key === "heal")
+            ? ["cc", "heal", "vision"]
+            : core;
+      const active = entries.filter(
+        ([candidate]) =>
+          candidate !== key && candidate !== "placement" && n(remaining.get(candidate)) > 0,
+      );
+      const best = active.filter(([candidate]) => preferred.includes(candidate));
+      const targets = best.length > 0 ? best : active;
+      const pool = targets.reduce((sum, [target]) => sum + n(remaining.get(target)), 0);
+      for (const [target] of targets) {
+        weights[target] = n(weights[target]) + (moved * n(remaining.get(target))) / pool;
+      }
+      weights[key] = n(weights[key]) - moved;
+    }
+
+    const place = arena
+      ? 1 - (Math.min(p.placement ?? arena.teams, arena.teams) - 1) / (arena.teams - 1)
+      : 0;
+    const takedowns = p.kills + p.assists;
+    const values: Record<ContributionKey, [value: number, reference: number, unit: string]> = {
+      kda: [takedowns / Math.max(p.deaths, 1), tuning.kdaCap, "×"],
+      kp: [takedowns / (team?.kills || 1), KP_CAP, "%"],
+      contrib: [takedowns / (team?.kills || 1), KP_CAP, "%"],
+      placement: [place, 1, "%"],
+      dmg: [damage(p), references.dmg.value, "/ min"],
+      taken: [frontline(p), references.taken.value, "/ min"],
+      heal: [protection(p), references.heal.value, "/ min"],
+      cc: [control(p), references.cc.value, "s/min"],
+      gold: [
+        p.goldEarned / minutesOf(p),
+        system === "aram" ? 820 : role === "JUNGLE" ? bench.gold : goldCap.value,
+        "/ min",
+      ],
+      cs: [n(p.cs) / minutesOf(p), role === "JUNGLE" ? bench.cs : csCap.value, "/ min"],
+      laneLead: [lead ?? 0, 1, "%"],
+      vision: [n(vision(p)) / minutesOf(p), bench.vision, "/ min"],
+      obj: [objectives(p), references.obj.value, "/ min"],
+      tower: [towerWork(p) / (team?.towers || 1), 0.32, "%"],
+      uptime: [1 - n(p.secondsDead) / n(p.gameDuration), 0.95, "%"],
+    };
+    const components = entries
+      .filter(([key]) => available[key] !== false)
+      .map(([key]): ScoreComponent => {
+        const [value, reference, unit] = values[key];
+        const weight = n(weights[key]) * scale;
+        const ratio = clamp01(value / reference);
+        const cap =
+          key === "gold" && system !== "aram" && role !== "JUNGLE"
+            ? goldCap
+            : key === "cs" && role !== "JUNGLE" && have((peer) => peer.cs)
+              ? csCap
+              : key in references
+                ? references[key as keyof typeof references]
+                : undefined;
+        return {
+          key,
+          value,
+          reference,
+          referenceRank: cap?.rank,
+          unit,
+          ratio,
+          weight,
+          points: weight * ratio ** tuning.curve,
+        };
+      });
+    const win = p.win ? CONTRIBUTION_BONUS.win : 0;
+    const extras: ScoreBreakdown["extras"] = [];
+    let remainingBonus = 1 - win;
+    const award = (points: number) => {
+      const awarded = Math.min(remainingBonus, points);
+      remainingBonus -= awarded;
+      return awarded;
+    };
+    const mk = multikillOf(p);
+    for (const [label, requested] of [
+      ...CLUTCH.map(
+        ([key, text, perAction, cap]) =>
+          [text, Math.min(cap, Math.max(0, n(p[key])) * perAction)] as const,
+      ),
+      ["First place", arena && p.placement === 1 ? FIRST_PLACE_BONUS : 0],
+      ["First blood", p.firstBlood ? CONTRIBUTION_BONUS.firstBlood : 0],
+      ["Objective steal", rift && n(p.objectivesStolen) > 0 ? CONTRIBUTION_BONUS.steal : 0],
+    ] as const) {
+      const points = award(requested);
+      if (points > 0) extras.push({ label, points });
+    }
+    const multikillPoints = mk ? award(mk.unscaled * CONTRIBUTION_BONUS.multikillScale) : 0;
+    const multikill =
+      mk && multikillPoints > 0 ? { label: mk.label, points: multikillPoints } : null;
+    const mates = arena ? topTwo(team?.damage ?? []) : null;
+    const damageLead =
+      mates && p.totalDamageDealtToChampions >= mates.top && mates.second > 0
+        ? p.totalDamageDealtToChampions / mates.second
+        : 0;
+    const carryPoints = award(carryOf(damageLead, CARRY_MAX.arena));
+    const carry = carryPoints > 0 ? { lead: damageLead, points: carryPoints } : null;
+    const completeTeam = team && team.damage.length === (arena?.size ?? 5);
+    const impact = contributionImpact(
+      p,
+      cls,
+      completeTeam ? team.damage.reduce((sum, value) => sum + value, 0) : 0,
+      completeTeam ? team.gold : 0,
+    );
+    const raw =
+      components.reduce((sum, c) => sum + c.points, 1 - remainingBonus) +
+      impact.reduce((sum, e) => sum + e.points, 0);
+    const afk = !arena && isAfk(p, rift ? AFK.sr : AFK.aram);
+    const flags = afk ? ["afk"] : [];
+    if (!arena && n(p.gameDuration) < (rift ? LOW_SAMPLE_SECONDS.sr : LOW_SAMPLE_SECONDS.aram))
+      flags.push("low-sample");
+    out.set(p.participantId, {
+      system,
+      cls: rift ? (role ? roleLabel : null) : (cls ?? null),
+      ...(cls &&
+        (rift || cls !== baseClass) && {
+          styleLabel: `${rift ? `${roleLabel} · ` : ""}${cls} weights${cls !== baseClass ? " · playstyle override" : ""}`,
+        }),
+      components,
+      multikill,
+      carry,
+      extras,
+      win,
+      adjust: 0,
+      impact,
+      flags,
+      raw,
+      score: afk ? 1 : Math.min(10, Math.max(1, Math.round(raw * 10) / 10)),
+      badge: null,
+      transfers,
+    });
+  }
+  return out;
+}
+
 // ---- Entry points -----------------------------------------------------------------------------------
 
 // Best player on the winning side gets MVP, best on the losing side gets ACE. Ranked on `raw`, not
@@ -833,50 +1504,82 @@ function assignBadges(
   participants: ScoreInput[],
   breakdowns: Map<number, ScoreBreakdown>,
   perTeam: boolean,
+  complete: boolean,
 ) {
-  const best = new Map<string, ScoreInput>();
-  for (const p of participants) {
-    const flags = breakdowns.get(p.participantId)!.flags;
-    if (flags.includes("afk")) continue;
+  const ranked = participants.flatMap((p) => {
+    const b = breakdowns.get(p.participantId);
+    return b ? [{ p, b, afk: b.flags.includes("afk") }] : [];
+  });
+  ranked.sort(
+    (a, b) =>
+      Number(a.afk) - Number(b.afk) || b.b.raw - a.b.raw || a.p.participantId - b.p.participantId,
+  );
+  const awarded = new Set<string>();
+  for (const [index, { p, b, afk }] of ranked.entries()) {
+    if (complete) b.lobbyRank = { place: index + 1, size: ranked.length };
+    if (afk) continue;
     const key = perTeam ? String(p.teamId) : p.win ? "win" : "loss";
-    const current = best.get(key);
-    if (
-      !current ||
-      breakdowns.get(p.participantId)!.raw > breakdowns.get(current.participantId)!.raw
-    ) {
-      best.set(key, p);
+    if (!awarded.has(key)) {
+      awarded.add(key);
+      b.badge = p.win ? "MVP" : "ACE";
     }
   }
-  for (const p of best.values()) {
-    breakdowns.get(p.participantId)!.badge = p.win ? "MVP" : "ACE";
+  if (!complete) return;
+  for (const { b } of ranked) {
+    for (const c of b.components) {
+      if (c.key === "placement") continue;
+      const peers = ranked.map(({ b: peer }) => peer.components.find((row) => row.key === c.key));
+      if (peers.every((row) => row && row.unit === c.unit)) {
+        c.rank = 1 + peers.filter((row) => row && row.value > c.value).length;
+      }
+    }
   }
 }
 
 export function computeMatchScoreBreakdowns(
   participants: ScoreInput[],
   classes?: ChampionClassMap,
+  contribution?: ContributionTuning | false,
 ): Map<number, ScoreBreakdown> {
   if (participants.length === 0) return new Map();
 
   const system = scoreSystemFor(participants[0].queueId);
+  const mode = contributionMode(participants[0].queueId);
+  const tuning = contribution ?? (mode ? CONTRIBUTION_LIVE[mode] : undefined);
+  let complete = completeTwoSidedLobby(participants);
   let breakdowns: Map<number, ScoreBreakdown>;
   let perTeam = true;
-  if (system === "aram") {
+  if (tuning && (system === "aram" || system === "sr")) {
+    breakdowns = contributionBreakdowns(participants, classes, system, tuning);
+  } else if (system === "aram") {
     breakdowns = aramBreakdowns(participants, classes);
   } else if (system === "sr") {
     breakdowns = srBreakdowns(participants, classes);
   } else if (system === "arena") {
     const shape = arenaShape(participants);
     if (shape) {
-      breakdowns = arenaBreakdowns(participants, classes, shape);
+      breakdowns = tuning
+        ? contributionBreakdowns(participants, classes, "arena", tuning, shape)
+        : arenaBreakdowns(participants, classes, shape);
       perTeam = false;
+      complete =
+        ["4x2", "6x3", "8x2"].includes(`${shape.teams}x${shape.size}`) &&
+        new Set(participants.map((p) => p.participantId)).size === participants.length &&
+        new Set(participants.map((p) => p.placement)).size === shape.teams &&
+        participants.every(
+          (p) =>
+            participants.filter((peer) => peer.subteamId === p.subteamId).length === shape.size &&
+            participants.every(
+              (peer) => peer.subteamId !== p.subteamId || peer.placement === p.placement,
+            ),
+        );
     } else {
       breakdowns = genericBreakdowns(participants, classes);
     }
   } else {
     breakdowns = genericBreakdowns(participants, classes);
   }
-  assignBadges(participants, breakdowns, perTeam);
+  assignBadges(participants, breakdowns, perTeam, complete);
   return breakdowns;
 }
 
@@ -903,6 +1606,17 @@ export function scoreConfigHash(): string {
     [ARAM_WEIGHTS, SR_ROLE_WEIGHTS, SR_BENCH, SR_CLASS_MOD, ARENA_WEIGHTS, ARENA_PLACEMENT_WEIGHT],
     [ARAM_QUEUES, SR_QUEUES, ARENA_QUEUES].map((s) => [...s]),
     [CURVE, SCALE, CLASS_WEIGHTS, DEFAULT_WEIGHTS],
+    [CONTRIBUTION_LIVE, CONTRIBUTION_BONUS, MAYHEM_STYLE, MAYHEM_ITEM_GROUPS],
+    [
+      CLUTCH,
+      IMPACT,
+      SCORE_SHUTDOWN,
+      LANE_LEAD,
+      EPIC_CREDIT,
+      RIFT_SUPPORT_WEIGHTS,
+      RIFT_JUNGLE_WEIGHTS,
+      RIFT_LANE_WEIGHTS,
+    ],
   ]);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {

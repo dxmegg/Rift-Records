@@ -1,5 +1,5 @@
-import type { ScoreInput } from "../../shared/opScore";
-import type { MatchParticipantRecord, ParsedParticipant } from "./types";
+import { measuredAllyProtection, type ScoreInput } from "../../shared/opScore";
+import type { MatchParticipantRecord, ParsedParticipant } from "../../shared/api";
 
 // The main process sends participants already unpicked from the match payload,
 // so all that's left is marking which rows are ours.
@@ -26,7 +26,7 @@ export function parseParticipants(
 // The score systems need the queue and game length on top of each player's stats; the scoreboard
 // holds those on the game record rather than on the participants.
 export function scoreInputsFor(
-  participants: ParsedParticipant[],
+  participants: MatchParticipantRecord[],
   game: { queue_id: number; game_duration: number },
 ): ScoreInput[] {
   return participants.map((p) => ({
@@ -42,6 +42,12 @@ export function scoreInputsFor(
     pentaKills: p.pentaKills,
     totalDamageDealtToChampions: p.totalDamageDealtToChampions,
     totalDamageTaken: p.totalDamageTaken,
+    items: p.items,
+    augments: p.augments,
+    magicDamageToChampions: p.magicDamageToChampions,
+    physicalDamageToChampions: p.physicalDamageToChampions,
+    trueDamageToChampions: p.trueDamageToChampions,
+    damageSelfMitigated: p.damageSelfMitigated,
     goldEarned: p.goldEarned,
     totalHeal: p.totalHeal,
     win: p.win,
@@ -56,6 +62,24 @@ export function scoreInputsFor(
     damageToObjectives: p.damageToObjectives,
     firstBlood: p.firstBloodKill,
     objectivesStolen: p.objectivesStolen,
+    turretTakedowns: p.challenges?.turretTakedowns,
+    secondsDead: p.challenges?.totalTimeSpentDead,
+    soloKills: p.challenges?.soloKills,
+    outnumberedKills: p.challenges?.outnumberedKills,
+    saveAllyFromDeath: p.challenges?.saveAllyFromDeath,
+    largeShutdownsConceded: p.largeShutdownsConceded,
+    wardsPlaced: p.wardsPlaced,
+    wardsKilled: p.wardsKilled,
+    controlWardsPlaced: p.challenges?.controlWardsPlaced,
+    dragonTakedowns: p.challenges?.dragonTakedowns,
+    baronTakedowns: p.challenges?.baronTakedowns,
+    voidMonsterKill: p.challenges?.voidMonsterKill,
+    turretPlatesTaken: p.turretPlatesTaken,
+    allyProtection: measuredAllyProtection(
+      p.challenges?.totalTimeSpentDead,
+      p.totalHealOnTeammates,
+      p.totalDamageShieldedOnTeammates,
+    ),
     subteamId: p.playerSubteamId,
     placement: p.playerSubteamPlacement,
   }));

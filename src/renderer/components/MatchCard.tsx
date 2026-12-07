@@ -1,13 +1,14 @@
-import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
-import { kdaValue, qualityTier, scorePillClass } from "../lib/quality";
+import { type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { kdaValue, qualityTier } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
 import { useNavigate } from "react-router-dom";
 import type { ChampionData, MatchListItem } from "../../shared/api";
-import { computeMatchScoreBreakdowns, type ScoreBreakdown } from "../../shared/opScore";
+import { computeMatchScoreBreakdowns } from "../../shared/opScore";
 import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
 import { useChampionData, useRuneData } from "../hooks/useChampions";
 import { parseParticipants, scoreInputsFor } from "../lib/participants";
-import { ScoreBreakdownTooltip } from "./ScoreBreakdownTooltip";
+import { ScoreBreakdownTooltip, ScoreBreakdownTrigger } from "./ScoreBreakdownTooltip";
+import { useIpc } from "../hooks/useIpc";
 import { formatDuration, formatNumber, formatTimeAgo, gameEndedAt, kdaRatio } from "../lib/format";
 import { parseRuneIds, splitRuneSelections } from "../lib/runes";
 import { parseAugmentIds } from "./AugmentGrid";
@@ -99,77 +100,42 @@ function BarStat({
   );
 }
 
-// One detail fetch per game, shared by every hover
-const breakdownCache = new Map<number, Promise<ScoreBreakdown | null>>();
-
-function loadBreakdown(
-  match: MatchListItem,
-  champData: ChampionData,
-): Promise<ScoreBreakdown | null> {
-  let cached = breakdownCache.get(match.game_id);
-  if (!cached) {
-    cached = window.api.getMatchDetail(match.game_id).then((detail) => {
-      const players = parseParticipants(detail.participants, null);
-      const classes: Record<number, string | undefined> = {};
-      for (const p of players) classes[p.championId] = champData?.[p.championId]?.class;
-      const scores = computeMatchScoreBreakdowns(scoreInputsFor(players, detail.game), classes);
-      // The list row has no participant id; champion plus KDA identifies the player
-      const self = players.find(
-        (p) =>
-          p.championId === match.champion_id &&
-          p.kills === match.kills &&
-          p.deaths === match.deaths &&
-          p.assists === match.assists,
-      );
-      return (self && scores.get(self.participantId)) ?? null;
-    });
-    // A failed fetch must not stick: let the next hover retry
-    cached.catch(() => breakdownCache.delete(match.game_id));
-    breakdownCache.set(match.game_id, cached);
-  }
-  return cached;
-}
-
-function ScoreCell({ match, champData }: { match: MatchListItem; champData: ChampionData }) {
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const [breakdown, setBreakdown] = useState<ScoreBreakdown | null>(null);
-
-  const show = (el: HTMLElement) => {
-    setAnchor(el.getBoundingClientRect());
-    loadBreakdown(match, champData)
-      .then(setBreakdown)
-      .catch(() => {});
-  };
-
-  return (
-    <div
-      className="flex cursor-help flex-col items-center gap-1"
-      onMouseEnter={(e) => show(e.currentTarget)}
-      onMouseLeave={() => setAnchor(null)}
-    >
-      {match.score != null ? (
-        <span
-          className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ${scorePillClass(match.score)}`}
-          title={qualityTier("score", match.score, null) ?? undefined}
-        >
-          {match.score.toFixed(1)}
-        </span>
-      ) : (
-        <span className="text-lol-text">—</span>
-      )}
-      {match.score_badge && (
-        <span
-          className={`rounded-tile px-1.5 py-px font-display text-caption font-bold tracking-wide ${
-            match.score_badge === "MVP"
-              ? "bg-lol-crimson text-on-accent"
-              : "border border-lol-crimson text-lol-crimson-bright"
-          }`}
-        >
-          {match.score_badge}
-        </span>
-      )}
-      {anchor && breakdown && <ScoreBreakdownTooltip breakdown={breakdown} anchor={anchor} />}
-    </div>
+function HistoryScoreBreakdown({
+  match,
+  champData,
+}: {
+  match: MatchListItem;
+  champData: ChampionData;
+}) {
+  const {
+    data: detail,
+    loading,
+    error,
+  } = useIpc(() => window.api.getMatchDetail(match.game_id), [match.game_id]);
+  if (loading) return <p role="status">Loading score breakdown…</p>;
+  if (error || !detail) return <p>Score breakdown unavailable.</p>;
+  const players = parseParticipants(detail.participants, null);
+  const self =
+    (match.puuid ? players.find((p) => p.puuid === match.puuid) : undefined) ??
+    players.find(
+      (p) =>
+        p.championId === match.champion_id &&
+        p.kills === match.kills &&
+        p.deaths === match.deaths &&
+        p.assists === match.assists,
+    );
+  const classes = Object.fromEntries(
+    players.map((p) => [p.championId, champData?.[p.championId]?.class]),
+  );
+  const breakdown =
+    self &&
+    computeMatchScoreBreakdowns(scoreInputsFor(detail.participants, detail.game), classes).get(
+      self.participantId,
+    );
+  return breakdown ? (
+    <ScoreBreakdownTooltip breakdown={breakdown} />
+  ) : (
+    <p>Score breakdown unavailable.</p>
   );
 }
 
@@ -261,7 +227,9 @@ export function MatchCard({
         </div>
       </div>
 
-      <ScoreCell match={match} champData={champData} />
+      <ScoreBreakdownTrigger score={match.score} badge={match.score_badge}>
+        <HistoryScoreBreakdown match={match} champData={champData} />
+      </ScoreBreakdownTrigger>
 
       <div>
         <div className="whitespace-nowrap font-display text-title font-bold tabular-nums text-lol-text-bright">
