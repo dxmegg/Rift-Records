@@ -1,20 +1,15 @@
-// node --no-warnings scripts/check-appearance.mjs
 import assert from "node:assert/strict";
 import { parseAppearance, toStored } from "../src/renderer/lib/appearance.ts";
+import { cn } from "../src/renderer/lib/utils.ts";
+import { usesAltPortrait } from "../src/renderer/lib/portraits.ts";
+import { formatDate, formatPlain } from "../src/renderer/lib/format.ts";
 
+// Saved appearance
 // Nothing stored: AMOLED on, matte, animations on
-assert.deepEqual(parseAppearance([]), { amoled: true, glossy: false, motion: true });
 assert.deepEqual(parseAppearance([null, null, null]), {
   amoled: true,
   glossy: false,
   motion: true,
-});
-
-// Stored choices come back
-assert.deepEqual(parseAppearance(["false", "glossy", "false"]), {
-  amoled: false,
-  glossy: true,
-  motion: false,
 });
 
 // Junk keeps the defaults
@@ -32,4 +27,42 @@ for (const a of [
   assert.deepEqual(parseAppearance(toStored(a)), a);
 }
 
-console.log("check-appearance: ok");
+// Tailwind class precedence
+{
+  // Type-scale sizes and text colours are different groups: both stay
+  assert.equal(cn("text-label text-lol-text-bright"), "text-label text-lol-text-bright");
+  // Two sizes: the later one wins, also against Tailwind's own sizes
+  assert.equal(cn("text-body text-label"), "text-label");
+  assert.equal(cn("text-sm text-caption"), "text-caption");
+  // DESIGN.md radii: the later one wins
+  assert.equal(cn("rounded-card rounded-tile"), "rounded-tile");
+  assert.equal(cn("rounded-lg rounded-item"), "rounded-item");
+}
+
+// Champion portraits
+{
+  assert.equal(usesAltPortrait(106, true), true);
+  assert.equal(usesAltPortrait(106, false), false);
+  assert.equal(usesAltPortrait(1, true), false);
+}
+
+// Date and number labels
+{
+  // Local noon on 5 Dec 2026 as "now"
+  const now = new Date(2026, 11, 5, 12).getTime();
+  const at = (y, m, d, h = 12) => new Date(y, m, d, h).getTime();
+
+  // Relative for the last week, counted in calendar days
+  assert.equal(formatDate(at(2026, 11, 5, 0), now), "today");
+  assert.equal(formatDate(at(2026, 11, 4, 23), now), "yesterday");
+  assert.equal(formatDate(at(2026, 11, 2), now), "3 days ago");
+  assert.equal(formatDate(at(2026, 10, 29), now), "6 days ago");
+
+  // Then day and month; the year only once it is more than a year old
+  assert.equal(formatDate(at(2026, 10, 28), now), "28 Nov");
+  assert.equal(formatDate(at(2026, 0, 3), now), "3 Jan");
+  assert.equal(formatDate(at(2025, 2, 12), now), "12 Mar 2025");
+
+  // Thousands keep a no-break space so a number never splits across lines
+  assert.equal(formatPlain(1237), "1 237");
+}

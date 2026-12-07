@@ -1,0 +1,232 @@
+import assert from "node:assert/strict";
+import {
+  addQueueLabels,
+  minimapForGameMode,
+  QUEUE_LABELS,
+  toQueueNames,
+  hasVision,
+  QUEUE_SCOPE_MAYHEM,
+  QUEUE_SCOPE_RANKED,
+  qualityMode,
+} from "../src/shared/queues.ts";
+import { qualityColor, qualityTier } from "../src/renderer/lib/quality.ts";
+import {
+  lastTakedownMs,
+  premadeGroups,
+  purchaseOrder,
+  skillOrder,
+} from "../src/shared/match-build.ts";
+import { groupTeammates } from "../src/shared/groups.ts";
+import { groupDaysAndSessions } from "../src/renderer/lib/matchSessions.ts";
+import { parseTimeline } from "../src/main/timeline.ts";
+
+// Match build and premades
+const e = (event_type, ms, more) => ({
+  event_type,
+  timestamp_ms: ms,
+  participant_id: 1,
+  ...more,
+});
+const events = [
+  e("ITEM_PURCHASED", 1, { item_id: 10 }),
+  e("ITEM_PURCHASED", 2, { item_id: 11 }),
+  e("ITEM_UNDO", 3, { item_id: 11 }),
+  e("ITEM_SOLD", 4, { item_id: 10 }),
+  e("ITEM_PURCHASED", 5, { item_id: 12, participant_id: 2 }),
+  e("SKILL_LEVEL_UP", 6, { skill_slot: 1, level_up_type: "NORMAL" }),
+  e("SKILL_LEVEL_UP", 7, { skill_slot: 1, level_up_type: "EVOLVE" }),
+  e("SKILL_LEVEL_UP", 8, { skill_slot: 4, level_up_type: "NORMAL" }),
+  e("CHAMPION_KILL", 9, { killer_id: 1, assisting_participant_ids: null }),
+  e("CHAMPION_KILL", 20, { killer_id: 3, assisting_participant_ids: "[1,4]" }),
+  e("CHAMPION_KILL", 30, { killer_id: 3, assisting_participant_ids: "[4]" }),
+];
+assert.deepEqual(
+  purchaseOrder(events, 1).map((p) => [p.itemId, p.sold]),
+  [
+    [10, false],
+    [10, true],
+  ],
+);
+assert.deepEqual(skillOrder(events, 1), ["Q", "R"]);
+assert.equal(lastTakedownMs(events, 1), 20);
+assert.equal(lastTakedownMs(events, 9), null);
+
+const p = (championId, teamParticipantId) => ({ championId, teamParticipantId });
+const groups = premadeGroups({ teamOne: [p(1, 5), p(2, 5), p(3, 6)], teamTwo: [p(1, 7), p(4, 7)] });
+assert.deepEqual(
+  [...groups],
+  [
+    ["100:1", 1],
+    ["100:2", 1],
+    ["200:1", 2],
+    ["200:4", 2],
+  ],
+);
+assert.equal(premadeGroups(undefined).size, 0);
+
+// Teammate groups
+{
+  const row = (game_id, key, win = 1) => ({
+    game_id,
+    game_creation: game_id,
+    key,
+    name: key.toUpperCase(),
+    win,
+    kills: 1,
+    deaths: 1,
+    assists: 1,
+  });
+  const groups = groupTeammates([
+    row(1, "a"),
+    row(1, "b"),
+    row(1, "random"),
+    row(2, "b", 0),
+    row(2, "a", 0),
+    row(3, "a"),
+    row(3, "c"),
+  ]);
+  assert.equal(groups.length, 1);
+  assert.deepEqual(
+    [groups[0].names, groups[0].games, groups[0].wins, groups[0].kills, groups[0].lastGameId],
+    [["A", "B"], 2, 1, 4, 2],
+  );
+}
+
+// Match history sessions
+{
+  const match = (game_id, iso, game_version) => ({
+    game_id,
+    game_creation: new Date(iso).getTime(),
+    game_duration: 900,
+    game_version,
+    is_remake: 0,
+    win: 1,
+    kills: 1,
+    deaths: 1,
+    assists: 1,
+    score: null,
+  });
+  // Newest first: Thursday and Monday of one week, then the Sunday before
+  const matches = [
+    match(3, "2026-11-26T20:00:00", "16.23"),
+    match(2, "2026-11-23T20:00:00", "16.22"),
+    match(1, "2026-11-22T20:00:00", "16.22"),
+  ];
+  const sizes = (grouping) => groupDaysAndSessions(matches, grouping).map((g) => g.games);
+  assert.deepEqual(sizes("day"), [1, 1, 1]);
+  assert.deepEqual(sizes("week"), [2, 1]);
+  assert.deepEqual(sizes("patch"), [1, 2]);
+  assert.match(groupDaysAndSessions(matches, "patch")[0].label, /16\.23/);
+  // A list not in date order (shown while a new sort loads) still gets unique keys
+  for (const grouping of ["day", "week", "patch"]) {
+    const keys = groupDaysAndSessions([matches[0], matches[2], matches[1]], grouping).map(
+      (g) => g.key,
+    );
+    assert.equal(new Set(keys).size, keys.length);
+  }
+}
+
+// Timeline decoding
+{
+  const { events } = parseTimeline({
+    frames: [
+      {
+        timestamp: 1000,
+        events: [
+          { type: "WARD_PLACED", wardType: "YELLOW_TRINKET", creatorId: 7, timestamp: 1000 },
+          { type: "ITEM_PURCHASED", participantId: 3, itemId: 1055, timestamp: 1100 },
+          { type: "WARD_KILL", killerId: 2, timestamp: 1200 },
+        ],
+      },
+    ],
+  });
+  assert.equal(events[0].participant_id, 7); // placer comes from creatorId
+  assert.equal(events[1].participant_id, 3);
+  assert.equal(events[2].participant_id, null);
+}
+
+{
+  // Queue labels and maps
+  // Each game gets the minimap of its own map; an unknown mode gets none instead of the ARAM one
+  assert.match(minimapForGameMode("CLASSIC").image, /map11\.png$/);
+  assert.match(minimapForGameMode("TUTORIAL_MODULE_2").image, /map11\.png$/);
+  assert.match(minimapForGameMode("KIWI").image, /map12\.png$/);
+  assert.equal(minimapForGameMode("CHERRY"), null);
+  assert.equal(minimapForGameMode(null), null);
+
+  const names = toQueueNames([
+    { id: 450, name: "Other ARAM" },
+    { id: 999999, name: "" },
+    { id: 999999, name: " New Mode " },
+    { id: "5", name: "Bad id" },
+    null,
+  ]);
+  assert.deepEqual(names, { 450: "Other ARAM", 999999: "New Mode" });
+  assert.deepEqual(toQueueNames({ not: "a list" }), {});
+
+  addQueueLabels(names);
+  assert.equal(QUEUE_LABELS[450], "ARAM"); // the built-in name wins
+  assert.equal(QUEUE_LABELS[999999], "New Mode");
+
+  // Vision in records
+  {
+    // Records shows vision cards only where there is a vision game: not in Mayhem, ARAM or Arena
+    for (const queue of [QUEUE_SCOPE_MAYHEM, 2400, 2450, 450, 1700]) {
+      assert.equal(hasVision(queue), false, `vision in ${queue}`);
+    }
+    for (const queue of [undefined, QUEUE_SCOPE_RANKED, 420, 400]) {
+      assert.equal(hasVision(queue), true, `vision in ${queue}`);
+    }
+  }
+
+  // Mode-specific quality colours
+  {
+    // Thresholds are per mode
+    assert.equal(qualityTier("kda", 4.2, "mayhem"), "great");
+    assert.equal(qualityTier("kda", 4.2, "aram"), "good");
+    assert.equal(qualityTier("kda", 4.19, "mayhem"), "good");
+    assert.equal(qualityTier("dpm", 2000, "mayhem"), "poor");
+    assert.equal(qualityTier("dpm", 2000, "arena"), "good");
+
+    // Prestige and the fixed scales
+    assert.equal(qualityTier("kda", 7.9, "mayhem"), "prestige");
+    assert.equal(qualityTier("score", 10, null), "prestige");
+    assert.equal(qualityTier("score", 9.9, null), "elite");
+    assert.equal(qualityTier("score", 4.9, null), "poor");
+
+    // Win rate: Mayhem steps and small samples pulled to the middle
+    // 7/10 in Mayhem grades as 65 %, 28/40 as 68 %, 10/10 as 80 %
+    assert.equal(qualityTier("winRate", 70, "mayhem", 10), "great");
+    assert.equal(qualityTier("winRate", 70, "mayhem", 40), "great");
+    assert.equal(qualityTier("winRate", 100, "mayhem", 10), "prestige");
+    assert.equal(qualityTier("winRate", 60, "mayhem", 30), "good");
+    assert.equal(qualityTier("winRate", 40, "mayhem", 10), "fair");
+    assert.equal(qualityTier("winRate", 40, "mayhem", 100), "poor");
+    // ARAM, Arena and SR keep the plain 45 / 50 / 55 / 60 / 70; the ALL view (no mode) gets no colour
+    assert.equal(qualityTier("winRate", 71, "sr", 1000), "prestige");
+    assert.equal(qualityTier("winRate", 71, null, 1000), null);
+    assert.equal(qualityTier("winRate", 70, "arena", 20), "elite");
+
+    // No data means no colour
+    assert.equal(qualityTier("kda", null, "mayhem"), null);
+    assert.equal(qualityTier("kda", 5, null), null);
+    assert.equal(qualityTier("winRate", 80, null, 9), null);
+    assert.equal(qualityTier("dpm", Number.NaN, "aram"), null);
+
+    // Queues map to modes
+    assert.equal(qualityMode(2400), "mayhem");
+    assert.equal(qualityMode(1750), "arena");
+    assert.equal(qualityMode(450), "aram");
+    assert.equal(qualityMode(420), "sr");
+    assert.equal(qualityMode(1820), null);
+    assert.equal(qualityMode(undefined), null);
+    assert.equal(qualityMode(-1), "mayhem");
+    assert.equal(qualityMode(-2), null);
+
+    // Colours for bars and chart points: fair and no step are plain ink, prestige is gold
+    assert.equal(qualityColor(null), "var(--theme-text)");
+    assert.equal(qualityColor("fair"), "var(--theme-text)");
+    assert.equal(qualityColor("good"), "var(--theme-quality-good)");
+    assert.equal(qualityColor("prestige"), "var(--theme-gold)");
+  }
+}

@@ -1,0 +1,264 @@
+import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import { ignoreStreamErrors, logFileFor, logLine, redact } from "../src/shared/log-format.ts";
+import { redactRiotPath } from "../src/shared/redact-riot-path.ts";
+import { anonymizeRaw } from "../src/shared/anonymize-raw.ts";
+import { browseSql, maskPlayerIds, cellText } from "../src/shared/table-browser.ts";
+
+// Log formatting and redaction
+assert.equal(logFileFor("[sync x] Match 1 skipped"), "sync");
+assert.equal(logFileFor("[lcu-watcher] connected"), "sync");
+assert.equal(logFileFor("[backfill] page 0"), "sync");
+assert.equal(logFileFor("[backfill-tracked] done"), "database");
+assert.equal(logFileFor("[db] importData done"), "database");
+assert.equal(logFileFor("[update] could not clean up"), "app");
+
+const secret = "Bearer abc.def-123 puuid=759d5397-2900-5db2-b7f8-41b90c4a3706 " + "K".repeat(78);
+assert.equal(redact(secret), "Bearer <token> puuid=<id> <id>");
+assert.equal(redact("resolved KFsHjYayHkgf... (len=78)"), "resolved <id> (len=78)");
+assert.equal(redact("Added 3 games"), "Added 3 games");
+
+assert.equal(
+  logLine("WARN", "[sync] x", new Date(2026, 0, 5, 7, 8, 9)),
+  "2026-01-05 07:08:09 WARN [sync] x\n",
+);
+// An "error" event nobody listens to throws
+const stream = new EventEmitter();
+ignoreStreamErrors(stream);
+stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }));
+
+// Riot request path redaction
+{
+  // redactRiotPath: no player id survives, the endpoint stays
+  const puuid = "AbC-123_xyz";
+  const cases = [
+    `https://proxy.example/proxy/lol/summoner/v4/summoners/by-puuid/${puuid}?platform=eun1`,
+    `https://europe.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent("Zażółć Gęś")}/${encodeURIComponent("EUNE")}`,
+    `https://eun1.api.riotgames.com/lol/league/v4/entries/by-summoner/SUMM-ID-42`,
+    `https://eun1.api.riotgames.com/lol/champion-mastery/v4/scores/by-puuid/${puuid}`,
+  ];
+  const redacted = cases.map(redactRiotPath);
+  for (const text of redacted) {
+    for (const secret of [puuid, "Za%C5%BC", "EUNE", "SUMM-ID-42"]) {
+      assert.ok(!text.includes(secret), `${secret} left in ${text}`);
+    }
+  }
+  assert.equal(
+    redacted[0],
+    "https://proxy.example/proxy/lol/summoner/v4/summoners/by-puuid/<puuid>?platform=eun1",
+  );
+  assert.equal(
+    redacted[1],
+    "https://europe.api.riotgames.com/riot/account/v1/accounts/by-riot-id/<riot-id>",
+  );
+  assert.equal(
+    redacted[2],
+    "https://eun1.api.riotgames.com/lol/league/v4/entries/by-summoner/<summoner>",
+  );
+  const plain = "https://europe.api.riotgames.com/lol/match/v5/matches/EUN1_123";
+  assert.equal(redactRiotPath(plain), plain);
+}
+
+// Raw match anonymization
+{
+  // Match-V5 shape: metadata list first, then the players with Riot ids
+  const v5 = {
+    metadata: { matchId: "EUN1_1", participants: ["puuid-a", "puuid-b"] },
+    info: {
+      gameId: 1,
+      participants: [
+        {
+          participantId: 1,
+          puuid: "puuid-a",
+          riotIdGameName: "Alpha",
+          riotIdTagline: "EUNE",
+          summonerId: "sum-a",
+          kills: 3,
+        },
+        {
+          participantId: 2,
+          puuid: "puuid-b",
+          riotIdGameName: "Bravo",
+          riotIdTagline: "EUNE",
+          riotIdName: "Bravo-old",
+          summonerId: "sum-b",
+          kills: 5,
+        },
+      ],
+    },
+  };
+  // LCU shape: identities apart from the stats, numeric account ids, a history link
+  const lcu = {
+    gameId: 2,
+    ownerPuuid: "owner-long-id",
+    _ownerPuuid: "saved-owner-id",
+    participantIdentities: [
+      {
+        participantId: 1,
+        player: {
+          puuid: "puuid-c",
+          accountId: 111,
+          currentAccountId: 111,
+          summonerId: 222,
+          summonerName: "Charlie",
+          gameName: "Charlie",
+          tagLine: "EUW",
+          matchHistoryUri: "/v1/stats/player_history/EUW1/111",
+        },
+      },
+      {
+        participantId: 2,
+        player: {
+          puuid: "puuid-d",
+          accountId: 333,
+          currentAccountId: 333,
+          summonerId: 444,
+          summonerName: "",
+          gameName: "Delta",
+          tagLine: "EUW",
+          matchHistoryUri: "/v1/stats/player_history/EUW1/333",
+        },
+      },
+    ],
+    participants: [{ participantId: 1, stats: { kills: 7 } }],
+  };
+
+  const originals = {
+    v5: ["puuid-a", "puuid-b", "Alpha", "Bravo", "EUNE", "sum-a", "sum-b", "Bravo-old"],
+    lcu: [
+      "puuid-c",
+      "puuid-d",
+      "111",
+      "222",
+      "333",
+      "444",
+      "Charlie",
+      "Delta",
+      "EUW",
+      "player_history",
+      "saved-owner-id",
+      "owner-long-id",
+    ],
+  };
+
+  const outV5 = anonymizeRaw(v5);
+  const outLcu = anonymizeRaw(lcu);
+  for (const value of originals.v5) assert.ok(!JSON.stringify(outV5).includes(value), value);
+  for (const value of originals.lcu) assert.ok(!JSON.stringify(outLcu).includes(value), value);
+
+  // The same player is the same number in the metadata list and in the player's row
+  assert.equal(outV5.metadata.participants[0], outV5.info.participants[0].puuid);
+  assert.equal(outV5.info.participants[1].puuid, "Player 2");
+  assert.equal(outV5.info.participants[1].riotIdGameName, "Player 2");
+  assert.equal(outLcu.participantIdentities[1].player.accountId, "Player 2");
+
+  // The app's owner field: the saved account's id, which LCU games do not use for the player
+  assert.equal(outLcu._ownerPuuid, "Your account");
+  assert.equal(anonymizeRaw({ ...v5, _ownerPuuid: "puuid-b" })._ownerPuuid, "Player 2");
+
+  // Game data and empty names stay as they are, and the input is not changed
+  assert.equal(outV5.info.participants[0].kills, 3);
+  assert.equal(outV5.metadata.matchId, "EUN1_1");
+  assert.equal(outLcu.participantIdentities[1].player.summonerName, "");
+  assert.equal(outLcu.participants[0].stats.kills, 7);
+  assert.equal(v5.info.participants[0].puuid, "puuid-a");
+}
+
+// Table query validation and masking
+{
+  const schema = {
+    games: { columns: ["game_id", "puuid", "raw_gz"], indexed: ["game_id", "puuid"], rowid: true },
+    match_timeline_events: {
+      columns: ["game_id", "ts", "type"],
+      indexed: ["game_id"],
+      rowid: false,
+    },
+  };
+
+  // Unknown table or column: refused, nothing from the window reaches the SQL text
+  assert.throws(() => browseSql(schema, { table: "sqlite_master; DROP TABLE games" }), /table/);
+  assert.throws(() => browseSql(schema, { table: "games", columns: ["nope"] }), /column/);
+
+  // Sort and filter only by rowid or an indexed column
+  assert.throws(
+    () => browseSql(schema, { table: "match_timeline_events", sort: { column: "type" } }),
+    /index/,
+  );
+  assert.throws(
+    () =>
+      browseSql(schema, {
+        table: "match_timeline_events",
+        filter: { column: "type", op: "contains", value: "x" },
+      }),
+    /index/,
+  );
+  assert.throws(() =>
+    browseSql(schema, { table: "match_timeline_events", sort: { column: "rowid" } }),
+  );
+
+  // The filter value is a parameter; LIKE wildcards in it are literal
+  const q = browseSql(schema, {
+    table: "games",
+    columns: ["game_id"],
+    filter: { column: "puuid", op: "contains", value: "a%b'" },
+    sort: { column: "game_id", desc: true },
+    page: 2,
+    pageSize: 5000,
+  });
+  assert.equal(
+    q.sql,
+    String.raw`SELECT "game_id" FROM "games" WHERE "puuid" LIKE ? ESCAPE '\' ORDER BY "game_id" DESC LIMIT ? OFFSET ?`,
+  );
+  assert.deepEqual(q.params, [String.raw`%a\%b'%`, 200, 400]);
+
+  // Defaults: every column, rowid order where there is one, 50 a page
+  assert.deepEqual(browseSql(schema, { table: "games" }), {
+    sql: `SELECT "game_id", "puuid", "raw_gz" FROM "games" ORDER BY rowid LIMIT ? OFFSET ?`,
+    params: [50, 0],
+    columns: ["game_id", "puuid", "raw_gz"],
+  });
+  assert.equal(
+    browseSql(schema, {
+      table: "match_timeline_events",
+      filter: { column: "game_id", op: "equals", value: "7" },
+    }).sql,
+    `SELECT "game_id", "ts", "type" FROM "match_timeline_events" WHERE "game_id" = ? LIMIT ? OFFSET ?`,
+  );
+
+  // Masking: player id columns become Player N, the same value the same number
+  const rows = [
+    { game_id: 1, puuid: "p-a", game_name: "Alice" },
+    { game_id: 2, puuid: "p-b", game_name: null },
+    { game_id: 3, puuid: "p-a", game_name: "Alice" },
+  ];
+  assert.deepEqual(maskPlayerIds(rows, "match_participants"), [
+    { game_id: 1, puuid: "Player 1", game_name: "Player 2" },
+    { game_id: 2, puuid: "Player 3", game_name: null },
+    { game_id: 3, puuid: "Player 1", game_name: "Player 2" },
+  ]);
+
+  // Settings: ids in keys and in the values that hold accounts
+  const id = "0a1b2c3d-1111-2222-3333-444455556666";
+  assert.deepEqual(
+    maskPlayerIds(
+      [
+        { key: `backfill_complete_${id}`, value: "1" },
+        { key: "active_account", value: id },
+        { key: "riot_accounts", value: '[{"gameName":"Someone"}]' },
+        { key: "theme", value: "dark" },
+      ],
+      "settings",
+    ),
+    [
+      { key: "backfill_complete_Player 1", value: "1" },
+      { key: "active_account", value: "hidden" },
+      { key: "riot_accounts", value: "hidden" },
+      { key: "theme", value: "dark" },
+    ],
+  );
+
+  // BLOBs as their size, never their content
+  assert.equal(cellText(new Uint8Array(12)), "12 bytes");
+  assert.equal(cellText(null), "NULL");
+  assert.equal(cellText(5), "5");
+}

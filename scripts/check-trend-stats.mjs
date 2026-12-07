@@ -1,5 +1,8 @@
 // Self-check for the Trends aggregations: node scripts/check-trend-stats.mjs
 import assert from "node:assert/strict";
+import { byGameLength, byMonth, winRateBoost } from "../src/renderer/lib/itemStats.ts";
+import { mergeItemsByName } from "../src/shared/item-merge.ts";
+import { unknownIds, withModeChampions } from "../src/shared/static-data.ts";
 import {
   buildPeriods,
   byLength,
@@ -414,3 +417,66 @@ assert.equal(matchupMinGames(200), 5);
 assert.equal(matchupMinGames(2000), 8);
 
 console.log("trend stats ok");
+
+{
+  // Item detail stats
+  const game = (minutes, win, month = 0) => ({
+    game_duration: minutes * 60,
+    game_creation: new Date(2026, month, 10).getTime(),
+    win,
+  });
+
+  assert.deepEqual(
+    byGameLength([game(30, 1), game(8, 0), game(15, 1), game(19.9, 0), game(25, 1)]).map((b) => [
+      b.label,
+      b.games,
+      b.wins,
+    ]),
+    [
+      ["Under 15 min", 1, 0],
+      ["15–20 min", 2, 1],
+      ["25 min and more", 2, 2],
+    ],
+  );
+  assert.deepEqual(
+    byMonth([game(20, 1, 10), game(20, 0, 1)]).map((b) => b.label),
+    ["2026-02", "2026-11"],
+  );
+  // 8/10 with the item, 2/10 without it
+  assert.equal(
+    Math.round(winRateBoost({ games: 10, wins: 8, championGames: 20, championWins: 10 })),
+    60,
+  );
+  // Always built: nothing to compare against
+  assert.equal(winRateBoost({ games: 10, wins: 8, championGames: 10, championWins: 8 }), null);
+
+  // Items with the same name
+  {
+    const names = { 3095: "Stormrazor", 223095: "Stormrazor", 3031: "Infinity Edge" };
+    const merged = mergeItemsByName(
+      [
+        { item_id: 3031, picks: 3, wins: 1, avgBuyTimeMs: null },
+        { item_id: 223095, picks: 1, wins: 1, avgBuyTimeMs: 400 },
+        { item_id: 3095, picks: 3, wins: 1, avgBuyTimeMs: 800 },
+      ],
+      (id) => names[id],
+    );
+    assert.deepEqual(merged, [
+      { item_id: 3095, picks: 4, wins: 2, avgBuyTimeMs: 700 },
+      { item_id: 3031, picks: 3, wins: 1, avgBuyTimeMs: null },
+    ]);
+  }
+
+  // Catalog IDs and mode champions
+  {
+    assert.deepEqual(unknownIds([1, 2], { 1: {}, 2: {} }), []);
+    assert.deepEqual(unknownIds([3, 1, 950, 950, 3], { 1: {} }), [3, 950]);
+    assert.deepEqual(unknownIds([], {}), []);
+
+    // Mode champions (60000 + id) share the champion's entry; the own ids stay as they are
+    const modes = withModeChampions({ 23: { name: "Tryndamere" }, 1: { name: "Annie" } });
+    assert.equal(modes[60023].name, "Tryndamere");
+    assert.equal(modes[23].name, "Tryndamere");
+    assert.equal(Object.keys(modes).length, 4);
+  }
+}

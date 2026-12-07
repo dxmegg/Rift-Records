@@ -1,4 +1,3 @@
-// node --no-warnings scripts/check-data-download.mjs
 import assert from "node:assert/strict";
 import {
   SOURCE_MODES,
@@ -9,6 +8,23 @@ import {
   riotRequestsPerGame,
   isRiotSource,
   pushCapped,
+  applyTargetFilter,
+  checkTargetFilter,
+  dayRange,
+  describeFilter,
+  onlyIdFilter,
+  parseGameIds,
+  patchOf,
+  planTotals,
+  preflightBlocks,
+  failedGameIds,
+  NO_TARGETS,
+  targetsFilter,
+  MAX_STEPS,
+  checkSteps,
+  stepsOf,
+  continueOptions,
+  buildReport,
 } from "../src/shared/data-download.ts";
 import {
   RIOT_LIMITS,
@@ -17,7 +33,18 @@ import {
   scaleLimits,
   windowUsage,
 } from "../src/shared/rate-limit.ts";
+import { planBatches, retryAfterMs } from "../src/shared/bulk-download.ts";
+import { fullDataMiss } from "../src/shared/full-data.ts";
+import {
+  SOURCE_CAPABILITIES,
+  SMART_FILL_ORDER,
+  canFill,
+  smartFillSteps,
+  splitSmartFill,
+} from "../src/shared/source-capabilities.ts";
+import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM } from "../src/shared/queues.ts";
 
+// Pacing, progress, targets and resume
 // 80% of the personal key: 16 per second, 80 per two minutes
 const paced = scaleLimits(RIOT_LIMITS, 0.8);
 assert.deepEqual(paced, [
@@ -92,18 +119,7 @@ assert.equal(finishAt(full, 4_000, 1, paced), 120_100);
 assert.ok(finishAt(full, 4_000, 80, paced) >= 120_100 + 79 * 50);
 assert.ok(finishAt(full, 4_000, 81, paced) >= 240_000);
 
-console.log("data download checks passed");
-
 // ---- download targets ----
-import {
-  applyTargetFilter,
-  checkTargetFilter,
-  dayRange,
-  describeFilter,
-  onlyIdFilter,
-  parseGameIds,
-  patchOf,
-} from "../src/shared/data-download.ts";
 
 const g = (id, at, queue, version) => ({
   game_id: id,
@@ -174,7 +190,6 @@ assert.deepEqual(dayRange("", ""), {});
 assert.deepEqual(Object.keys(dayRange("2026-11-10", "")), ["from"]);
 
 // ---- check and plan ----
-import { planTotals, preflightBlocks } from "../src/shared/data-download.ts";
 
 const check = (status) => ({ id: "client", label: "League client", status, detail: "" });
 assert.equal(preflightBlocks([check("ok"), check("warn")]), false);
@@ -190,7 +205,6 @@ assert.equal(planTotals([acc(10), acc(null)], 2).total, null);
 assert.equal(planTotals([acc(10), acc(1)], 2).riotMinutes, 6);
 
 // ---- retry failed ----
-import { failedGameIds } from "../src/shared/data-download.ts";
 const row = (gameId, result, at) => ({
   at,
   gameId,
@@ -211,7 +225,6 @@ assert.deepEqual(
 assert.deepEqual(failedGameIds([], 0), []);
 
 // ---- targets as typed in the window ----
-import { NO_TARGETS, targetsFilter } from "../src/shared/data-download.ts";
 assert.deepEqual(targetsFilter(NO_TARGETS, false), { filter: undefined, invalid: [], error: null });
 const typed = { ids: "1, x", from: "2026-11-10", to: "", patch: "16.23", queueId: 2400 };
 assert.deepEqual(targetsFilter(typed, false), {
@@ -238,7 +251,6 @@ assert.equal(
 );
 
 // ---- several steps in one run ----
-import { MAX_STEPS, checkSteps, stepsOf } from "../src/shared/data-download.ts";
 
 const bulk = { source: "sgp-bulk", mode: "missing" };
 const lcu = { source: "lcu-timeline", mode: "missing" };
@@ -264,7 +276,6 @@ assert.deepEqual(stepsOf({ source: "sgp-single", mode: "refresh", scope: "all" }
 assert.deepEqual(stepsOf({ ...bulk, scope: "all", steps: [bulk, lcu] }), [bulk, lcu]);
 
 // ---- continue after a stop ----
-import { continueOptions } from "../src/shared/data-download.ts";
 
 const three = {
   source: "sgp-bulk",
@@ -311,3 +322,177 @@ assert.equal(stepFailureEndsRun({ aborted: false, stepIndex: 0, stepCount: 4 }),
 assert.equal(stepFailureEndsRun({ aborted: true, stepIndex: 0, stepCount: 4 }), true);
 assert.equal(stepFailureEndsRun({ aborted: false, stepIndex: 3, stepCount: 4 }), true);
 assert.equal(stepFailureEndsRun({ aborted: false, stepIndex: 0, stepCount: 1 }), true);
+
+// Batching and retry headers
+{
+  const ids = Array.from({ length: 120 }, (_, i) => 1000 + i);
+
+  // Only runs of 50 positions that hold a game we lack are fetched
+  assert.deepEqual(planBatches(ids, new Set([1000])), [{ startIndex: 0, count: 50 }]);
+  assert.deepEqual(planBatches(ids, new Set([1119])), [{ startIndex: 100, count: 20 }]);
+  assert.deepEqual(planBatches(ids, new Set([1010, 1060, 1110])), [
+    { startIndex: 0, count: 50 },
+    { startIndex: 50, count: 50 },
+    { startIndex: 100, count: 20 },
+  ]);
+  assert.deepEqual(planBatches(ids, new Set()), []);
+  assert.deepEqual(planBatches(ids, new Set([5])), []); // a game the service no longer lists
+
+  // Rate limit pause: seconds, a date, or the fallback
+  assert.equal(retryAfterMs("7"), 7000);
+  assert.equal(retryAfterMs(null), 30_000);
+  assert.equal(retryAfterMs("soon", 5000), 5000);
+  assert.equal(retryAfterMs(new Date(10_000).toUTCString(), 1, 4_000), 6000);
+  assert.equal(retryAfterMs(new Date(1_000).toUTCString(), 1, 4_000), 0);
+}
+
+// Riot request windows
+{
+  const starts = [];
+  for (let i = 0; i < 250; i++) starts.push(nextSlot(starts, 0));
+  for (const { max, windowMs } of RIOT_LIMITS) {
+    starts.forEach((at, i) => {
+      if (i >= max)
+        assert.ok(at - starts[i - max] > windowMs, `${max} per ${windowMs} broken at ${i}`);
+    });
+  }
+  assert.equal(starts[19], 0, "a burst of 20 goes out at once");
+  assert.ok(starts[99] < 10_000, "100 requests take seconds, not minutes");
+  assert.equal(nextSlot([], 5), 5);
+}
+
+// Missing match details
+{
+  const HOUR = 60 * 60 * 1000;
+
+  // Throttled or down: ask again soon, whatever the game's age
+  assert.equal(fullDataMiss(429, 100 * HOUR), "later");
+  assert.equal(fullDataMiss(503, 1 * HOUR), "later");
+  // A fresh game may not be written yet
+  assert.equal(fullDataMiss(404, 2 * HOUR), "next-round");
+  // A game played while the app was off is not set aside before three days
+  assert.equal(fullDataMiss(404, 48 * HOUR), "session");
+  assert.equal(fullDataMiss(404, 73 * HOUR), "set-aside");
+  // Only a clear "not there" sets a game aside
+  assert.equal(fullDataMiss(null, 100 * HOUR), "session");
+  assert.equal(fullDataMiss(403, 100 * HOUR), "session");
+}
+
+// Fallback sources
+{
+  // Every source the downloader knows has a row
+  assert.deepEqual(Object.keys(SOURCE_CAPABILITIES).sort(), Object.keys(SOURCE_MODES).sort());
+  for (const [source, row] of Object.entries(SOURCE_CAPABILITIES)) assert.equal(row.source, source);
+  // Match-V5 has no Mayhem; the history service and Match-V5 do not hold custom Mayhem
+  for (const queue of MAYHEM_QUEUE_IDS) assert.equal(canFill("match-v5", queue), false);
+  assert.equal(canFill("sgp-single", 2400), true);
+  for (const source of ["sgp-bulk", "sgp-single", "match-v5", "match-v5-ids"])
+    assert.equal(canFill(source, QUEUE_ID_MAYHEM_CUSTOM), false);
+  assert.equal(canFill("match-v5", 450), true);
+  // Smart fill only uses sources that can fill gaps, Match-V5 before the client's timeline (D1)
+  for (const source of SMART_FILL_ORDER) assert.ok(SOURCE_MODES[source].includes("missing"));
+  assert.deepEqual(SMART_FILL_ORDER, ["sgp-bulk", "sgp-single", "match-v5", "lcu-timeline"]);
+
+  // ---- smart fill ----
+
+  assert.deepEqual(
+    smartFillSteps(),
+    SMART_FILL_ORDER.map((source) => ({ source, mode: "missing" })),
+  );
+  const games = [
+    { game_id: 1, queue_id: 2400 }, // on the service's list
+    { game_id: 2, queue_id: 2400 }, // not listed: one by one
+    { game_id: 3, queue_id: 450 }, // not listed, Match-V5 serves ARAM: a fallback
+    { game_id: 4, queue_id: 3270 }, // custom Mayhem: only the client's timeline is left
+  ];
+  const split = splitSmartFill(games, new Set([1, 99]), 5);
+  const by = Object.fromEntries(split.bySource.map((s) => [s.source, s]));
+  assert.equal(by["sgp-bulk"].games, 1);
+  assert.equal(by["sgp-single"].games, 2);
+  assert.deepEqual([by["match-v5"].games, by["match-v5"].fallback], [0, 1]);
+  assert.equal(by["lcu-timeline"].games, 1);
+  assert.deepEqual(split.unrecoverable, [
+    { reason: "A source answered earlier that it does not have them", games: 5 },
+  ]);
+  // Every missing game is either planned for a source or counted as lost
+  const planned = split.bySource.reduce((sum, s) => sum + s.games, 0);
+  const lost = split.unrecoverable.reduce((sum, u) => sum + u.games, 0);
+  assert.equal(planned + lost, split.total);
+  assert.equal(split.total, games.length + 5);
+  // Nothing set aside: no line for it
+  assert.deepEqual(splitSmartFill([], new Set(), 0).unrecoverable, []);
+}
+
+// Download report and redaction
+{
+  const puuid = "aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3xY5zA7bC9dE1fG3hI5jK7lM9nO1pQ3rS5tU7vW9xY1zA3bC";
+  const row = (gameId, result, reason = null, account = "Gracz#EUNE") => ({
+    at: 2_000,
+    gameId,
+    queueId: 2400,
+    account,
+    source: "sgp-single",
+    result,
+    added: result === "saved" ? "summary + timeline" : "",
+    reason,
+  });
+  const state = {
+    progress: {
+      phase: "done",
+      source: "sgp-single",
+      mode: "missing",
+      stepIndex: 1,
+      stepCount: 1,
+      step: "Done",
+      account: "Gracz#EUNE",
+      accountIndex: 2,
+      accountCount: 2,
+      done: 1,
+      skipped: 2,
+      failed: 1,
+      total: 4,
+      skippedAtOnce: 0,
+      bytes: 3 * 1024 * 1024,
+      startedAt: 1_000,
+      endedAt: 1_000 + 125_000,
+      waitUntil: null,
+      cancelled: false,
+      riot: null,
+      stepResults: [{ source: "sgp-single", mode: "missing", done: 1, skipped: 2, failed: 1 }],
+    },
+    rows: [
+      row(11, "saved"),
+      row(12, "skipped", "Not there, set aside: SGP 404"),
+      row(13, "skipped", "Not there, set aside: SGP 404", "Drugi#EUW"),
+      row(14, "failed", `Gracz#EUNE answered 500 for ${puuid}`, "Drugi#EUW"),
+      row(1000000001, "skipped", "Not there: 404 /game-timelines/1000000001"),
+      row(1000000002, "skipped", "Not there: 404 /game-timelines/1000000002"),
+    ],
+    options: { source: "sgp-single", mode: "missing", scope: "all", filter: { patch: "16.23" } },
+    verify: { lines: [{ id: "timeline", label: "Timeline", before: 3, after: 1 }], games: 4 },
+    canContinue: false,
+  };
+
+  const report = buildReport(state, ["Gracz#EUNE", "Drugi#EUW"]);
+  // No player name or id
+  assert.ok(!report.includes("Gracz"), report);
+  assert.ok(!report.includes("Drugi"), report);
+  assert.ok(!report.includes(puuid), report);
+  assert.ok(!report.includes(puuid.slice(0, 40)), report);
+  // What the run did
+  assert.ok(report.includes("Account 1"), report);
+  assert.ok(report.includes("1. SGP single · Fill gaps: 1 saved, 2 skipped, 1 failed"), report);
+  assert.ok(report.includes("Not there, set aside: SGP 404 · 2"), report);
+  assert.ok(report.includes("Timeline 3 → 1"), report);
+  assert.ok(report.includes("targets: patch 16.23"), report);
+  assert.ok(report.includes("2 min 5 s"), report);
+  assert.ok(report.includes("3.0 MB"), report);
+  assert.ok(report.includes("Failed games: 14"), report);
+  // The same reason for different games is one line
+  assert.ok(report.includes("Not there: 404 /game-timelines/(game) · 2"), report);
+  // Nothing has run yet
+  assert.equal(
+    buildReport({ ...state, progress: null }, []),
+    "No download has run in this session.",
+  );
+}

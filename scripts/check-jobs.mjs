@@ -1,8 +1,10 @@
-// node --no-warnings scripts/check-jobs.mjs
 import assert from "node:assert/strict";
 import { filterLogs, isActive, jobStats, newlyEnded } from "../src/shared/jobs.ts";
 import { createJobEngine } from "../src/main/jobs/engine.ts";
+import { isBusy, onBusyChange, tracked } from "../src/main/activity.ts";
+import { createConfirmRegistry } from "../src/main/confirm-registry.ts";
 
+// Job lifecycle and progress
 const job = {
   id: "job-1",
   kind: "test",
@@ -307,4 +309,53 @@ const untilStopped = (ctx) =>
   );
 }
 
-console.log("job checks passed");
+// Concurrent activity
+{
+  const changes = [];
+  onBusyChange((busy) => changes.push(busy));
+
+  // Overlapping work: busy once at the start of the first, idle once after the last
+  let finishFirst;
+  const first = tracked(new Promise((resolve) => (finishFirst = resolve)));
+  const second = tracked(Promise.reject(new Error("failed")));
+  await assert.rejects(second);
+  assert.equal(isBusy(), true);
+  finishFirst(1);
+  assert.equal(await first, 1);
+  assert.equal(isBusy(), false);
+  assert.deepEqual(changes, [true, false]);
+}
+
+// Confirmation lifecycle
+{
+  const options = {
+    tone: "question",
+    message: "Back up?",
+    buttons: ["A", "B", "Cancel"],
+    defaultId: 0,
+    cancelId: 2,
+  };
+  const reg = createConfirmRegistry();
+
+  // An answer resolves the right question once
+  const one = reg.ask(7, options);
+  const two = reg.ask(7, options);
+  assert.notEqual(one.request.id, two.request.id);
+  assert.equal(reg.answer(one.request.id, 1), true);
+  assert.equal(await one.answer, 1);
+  assert.equal(reg.answer(one.request.id, 0), false);
+
+  // A response outside the buttons counts as cancel
+  assert.equal(reg.answer(two.request.id, 9), true);
+  assert.equal(await two.answer, 2);
+
+  // A closed or reloaded window cancels only its own questions
+  const a = reg.ask(1, options);
+  const b = reg.ask(2, options);
+  reg.cancelAll(1);
+  assert.equal(await a.answer, 2);
+  assert.equal(reg.pending(), 1);
+  reg.answer(b.request.id, 0);
+  assert.equal(await b.answer, 0);
+  assert.equal(reg.pending(), 0);
+}
