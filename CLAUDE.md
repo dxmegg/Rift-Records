@@ -117,7 +117,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
   się pobrać ponownie. Testy, które coś zmieniają, rób na kopii.
 - Zainstalowany program (z releases) ma własną bazę w `%APPDATA%\rift-records\data`. Nie używaj
   jej; wolno ją tylko czytać, gdy trzeba porównać bazy.
-- Hook blokuje kopiowanie z `data\`. Kopię `matches.db` do testu (np. `%TEMP%\rr-bench\data\`) robi użytkownik; usuń ją po teście.
+- Hook Codex blokuje zapisy poleceniami powłoki w `data\`, ale nie przechwytuje bezpośrednich edycji plików. Nie edytuj ani nie kopiuj danych z `data\`; kopię `matches.db` do testu (np. `%TEMP%\rr-bench\data\`) robi użytkownik i usuwa ją po teście.
 - MCP sqlite działa na `data\matches.db` i umie zapisywać: używaj go tylko do odczytu.
 - Migracje startują same przy uruchomieniu; nowej nie odpalaj na prawdziwej bazie bez zgody.
 - Przed usunięciem danych, publikacją na zewnątrz lub nadpisaniem historii gita zapytaj.
@@ -127,3 +127,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 - Tylko na polecenie, przez skill `/release`. Tag to `v` + wersja z `package.json`.
 - Bez sekcji "Unreleased"; zrzuty ekranu tylko na prośbę.
+
+## Zmigrowana pamięć Claude
+
+Przed większą pracą zapoznaj się z `.codex/memory/MEMORY.md`, a następnie z plikami, do których odsyła. To archiwum kontekstu projektu; aktualny stan zawsze potwierdź w kodzie i plikach projektu.
