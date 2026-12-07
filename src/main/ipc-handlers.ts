@@ -515,6 +515,7 @@ export function registerIpcHandlers() {
         recentStreak: number;
         avgGold: number;
         goldTotal: number;
+        avgScore: number | null;
         teamAvgScore: number;
       };
       const records = db.getRecords(queue, account, timePeriod) as RecordsData;
@@ -580,6 +581,7 @@ export function registerIpcHandlers() {
               : 0,
           avgGold: dashboard.avgGold,
           goldTotal: dashboard.goldTotal,
+          avgScore: dashboard.avgScore,
           teamAvgScore: dashboard.teamAvgScore,
           multikills: dashboard.multikills,
         },

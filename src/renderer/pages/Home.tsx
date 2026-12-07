@@ -7,6 +7,7 @@ import type {
 } from "../../shared/api";
 import { HomeDashboard } from "../components/HomeDashboard";
 import { useActiveAccount } from "../hooks/useActiveAccount";
+import { useIpc } from "../hooks/useIpc";
 import { getAccountsWithData } from "../hooks/useChampions";
 import { useLiveGame } from "../hooks/useLiveGame";
 import { useViewState } from "../hooks/useViewState";
@@ -21,8 +22,14 @@ export default function Home() {
   const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("home.timePeriod", "30d");
   const [localQueue, setQueue] = useViewState<number | undefined>("home.queue", undefined);
   const queue = useScopedQueue(localQueue);
-  const [dashboard, setDashboard] = useState<HomeDashboardPayload | null>(null);
-  const [loading, setLoading] = useState(false);
+  const {
+    data: dashboard,
+    loading,
+    error,
+  } = useIpc<HomeDashboardPayload>(
+    () => window.api.getHomeDashboard(account, timePeriod, queue),
+    [account, timePeriod, queue],
+  );
   const [savedAccounts, setSavedAccounts] = useState<AccountListItem[]>([]);
 
   useEffect(() => {
@@ -31,25 +38,6 @@ export default function Home() {
       .catch(() => setSavedAccounts([]));
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    window.api
-      .getHomeDashboard(account, timePeriod, queue)
-      .then((data) => {
-        if (!cancelled) setDashboard(data);
-      })
-      .catch(() => {
-        if (!cancelled) setDashboard(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [account, timePeriod, queue]);
-
   return (
     <HomeDashboard
       account={account}
@@ -57,7 +45,7 @@ export default function Home() {
       onQueueChange={setQueue}
       timePeriod={timePeriod}
       onTimePeriodChange={setTimePeriod}
-      dashboard={dashboard}
+      dashboard={error ? null : dashboard}
       loading={loading}
       liveGame={live.game}
       savedAccounts={savedAccounts}

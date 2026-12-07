@@ -3,6 +3,7 @@ import { type QualityTier, qualityTier, scoreClass } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { CircleHelp } from "lucide-react";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useDevMode } from "../hooks/useDevMode";
 import type {
@@ -36,10 +37,12 @@ import { useLiveGame } from "../hooks/useLiveGame";
 import { PRESENCE_LABEL } from "./live/ClientState";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatCompact, formatNumber, formatTimeAgo, gameEndedAt } from "../lib/format";
+import { recentScores } from "../lib/trendStats";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -159,7 +162,7 @@ function TileChartView({ chart, color }: { chart: TileChart; color: string }) {
   const points = chart.values
     .map((v, i) => ({ v, i }))
     .filter((p): p is { v: number; i: number } => p.v != null);
-  if (points.length < 2) return <div className="h-[34px]" />;
+  if (points.length < (chart.kind === "line" ? 2 : 1)) return <div className="h-[34px]" />;
   const [min, max] = chart.domain;
   const range = max - min || 1;
   const n = chart.values.length;
@@ -246,6 +249,7 @@ function HeroStat({
   tone,
   quality,
   note,
+  actions,
 }: {
   label: string;
   value: string;
@@ -253,6 +257,7 @@ function HeroStat({
   tone?: "win" | "loss";
   quality?: QualityTier | null;
   note?: string;
+  actions?: ReactNode;
 }) {
   // Lines and bars are neutral; only the results chart and the W/L split carry colour
   const color = "text-fg-subtle";
@@ -264,9 +269,12 @@ function HeroStat({
         : "text-lol-text-bright";
   return (
     <Card className="glass-card relative overflow-hidden rounded-card px-4 pb-3 pt-3.5">
-      <CardTitle className="font-display text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
-        {label}
-      </CardTitle>
+      <div className="flex items-center justify-between gap-1">
+        <CardTitle className="font-display text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
+          {label}
+        </CardTitle>
+        {actions}
+      </div>
       <CardContent>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
           <QualityValue
@@ -656,6 +664,7 @@ export function HomeDashboard({
   const [friends, setFriends] = useState<TeammateStats[]>([]);
   const [augmentStats, setAugmentStats] = useState<AugmentStats[]>([]);
   const [itemRows, setItemRows] = useState<OwnedItemStats[]>([]);
+  const [sortScore, setSortScore] = useState(false);
 
   const mode = MODES.find((m) => m.queue === queue) ?? MODES[0];
   const modeName = mode.queue === undefined ? "all modes" : mode.label;
@@ -779,7 +788,8 @@ export function HomeDashboard({
       return (won / (i + 1)) * 100;
     });
   })();
-  const scoreSeries = recentForm.map((g) => g.score);
+  const periodScore = summary?.avgScore ?? null;
+  const scoreSeries = recentScores(summary?.recentForm ?? [], sortScore);
   const n = recentForm.length;
   const WIN_SPLIT = {
     aBar: "bg-lol-win",
@@ -794,6 +804,7 @@ export function HomeDashboard({
     tone?: "win" | "loss";
     quality?: QualityTier | null;
     note?: string;
+    actions?: ReactNode;
   }> = [
     {
       label: "Matches",
@@ -836,14 +847,63 @@ export function HomeDashboard({
     },
     {
       label: "OP score",
-      value: avgOp != null ? avgOp.toFixed(1) : "—",
-      quality: qualityTier("score", avgOp, null),
+      value: periodScore != null ? periodScore.toFixed(1) : "—",
+      quality: qualityTier("score", periodScore, null),
+      actions: (
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-5 px-1 text-label text-lol-text"
+            aria-label="Sort recent scores highest first"
+            aria-pressed={sortScore}
+            disabled={scoreSeries.length < 2}
+            onClick={() => setSortScore((value) => !value)}
+          >
+            {sortScore ? "Highest first" : "By date"}
+          </Button>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                className="size-6 p-0"
+                aria-label="How OP score works"
+              >
+                <CircleHelp className="size-4" aria-hidden="true" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent
+              aria-label="How OP score works"
+              className="w-72 max-w-[calc(100vw-16px)] space-y-2"
+              collisionPadding={8}
+            >
+              <p className="font-semibold">How OP score works</p>
+              <p>
+                Each match is scored from 1 to 10. The large number and dashed line show your
+                average for the selected filters. Each bar is one of your recent scored matches.
+              </p>
+              <p>
+                In Mayhem, earn up to 9 points for combat, frontline play, support and crowd
+                control, and turret participation. Champion class changes the weights. Wins,
+                multikills and first blood can add bonus points.
+              </p>
+              <p>
+                Other modes use their own weights and rules. Open the score breakdown in Match
+                History for the exact points in a match.
+              </p>
+            </PopoverContent>
+          </Popover>
+        </div>
+      ),
       chart: {
         kind: "bars",
         values: scoreSeries,
-        domain: [0, 10],
-        reference: avgOp ?? undefined,
-        caption: `OP score per game (0–10), last ${n} · dashed = avg`,
+        domain: [1, 10],
+        reference: periodScore ?? undefined,
+        caption: scoreSeries.length
+          ? `Last ${scoreSeries.length} scored · ${sortScore ? "highest first" : "newest right"}`
+          : "No scored matches in this period",
       },
     },
     {

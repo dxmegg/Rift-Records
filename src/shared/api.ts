@@ -1066,6 +1066,7 @@ export interface HomeDashboardPayload {
     avgGameLength: number;
     avgGold: number;
     goldTotal: number;
+    avgScore: number | null;
     teamAvgScore: number;
     multikills: {
       doubles: number;

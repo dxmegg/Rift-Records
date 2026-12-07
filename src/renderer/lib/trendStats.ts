@@ -10,6 +10,11 @@ export type TimelineGame = {
 
 export type Split = { label: string; games: number; wins: number };
 
+export function recentScores(games: readonly { score: number | null }[], highestFirst: boolean) {
+  const scores = games.flatMap(({ score }) => (score == null ? [] : [score])).slice(0, 20);
+  return highestFirst ? scores.sort((a, b) => b - a) : scores.reverse();
+}
+
 // A break longer than this starts a new sitting, as the recent sessions list does
 const SESSION_GAP_MS = 2 * 60 * 60 * 1000;
 const SESSION_SLOTS = [
