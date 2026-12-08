@@ -1,3 +1,4 @@
+import { OWNER_STAT_COLUMNS } from "./ingest";
 import { EOG_COLUMNS, eogExtras, findEogPlayer } from "../../shared/eog";
 import { getEogBlock } from "./eog";
 import { getLiveGameData } from "./live-stats";
@@ -8,6 +9,7 @@ import zlib from "zlib";
 import type {} from "../../shared/api";
 import {
   ARENA_QUEUE_IDS,
+  isArenaQueue,
   QUEUE_GROUP_ARENA,
   QUEUE_SCOPE_NORMAL,
   QUEUE_SCOPE_ARAM,
@@ -25,7 +27,7 @@ import {
   statsSource,
   GAME_MAX_STATS_SQL,
 } from "./filters";
-import { extractRunes, displayName } from "./payloads";
+import { extractRunes, displayName, reportedDamageSelfMitigated } from "./payloads";
 import { SCORE_SHUTDOWN_COLUMN } from "./scoring";
 
 export const MATCH_SORT_COLUMNS: Record<string, string> = {
@@ -169,7 +171,7 @@ export function getMatchHistory(
            ${statsAlias}.champion_id, ${statsAlias}.win, ${statsAlias}.kills, ${statsAlias}.deaths, ${statsAlias}.assists,
            ${statsAlias}.double_kills, ${statsAlias}.triple_kills, ${statsAlias}.quadra_kills, ${statsAlias}.penta_kills,
            ${statsAlias}.total_damage_dealt, ${statsAlias}.total_damage_taken, ${statsAlias}.total_heal, ${statsAlias}.gold_earned,
-           ${statsAlias}.score, ${statsAlias}.score_badge,
+           ${statsAlias}.score, ${statsAlias}.score_badge, ${statsAlias}.score_breakdown_json,
            COALESCE(${statsAlias}.spell1, (
              SELECT mp.spell1 FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.puuid = ${matchPuuid}
@@ -433,9 +435,10 @@ export function getMatchFilterOptions(filters?: {
 // This is what the match detail view used to reconstruct by parsing raw_json in
 // the renderer; the payload is now a few kilobytes instead of thirty.
 export function getMatchParticipants(gameId: number): any[] {
-  const rawRow = db.prepare("SELECT raw_gz FROM games WHERE game_id = ?").get(gameId) as
-    | { raw_gz: Buffer | null }
-    | undefined;
+  const rawRow = db
+    .prepare("SELECT raw_gz, queue_id FROM games WHERE game_id = ? LIMIT 1")
+    .get(gameId) as { raw_gz: Buffer | null; queue_id: number } | undefined;
+  const arena = rawRow != null && isArenaQueue(rawRow.queue_id);
   let rawParticipants: any[] = [];
   try {
     rawParticipants = rawRow?.raw_gz
@@ -449,7 +452,13 @@ export function getMatchParticipants(gameId: number): any[] {
   }
   const rows = db
     .prepare(`
-      SELECT participant_id, puuid, game_name, tag_line, team_id, player_subteam_id, player_subteam_placement, champion_id, win,
+      SELECT participant_id, score, score_breakdown_json, puuid, game_name, tag_line, team_id, player_subteam_id, player_subteam_placement, champion_id, win,
+             CASE WHEN score_breakdown_json IS NULL THEN COALESCE(
+               (SELECT t.score_badge FROM tracked_game_stats t
+                 WHERE t.game_id = match_participants.game_id AND t.puuid = match_participants.puuid LIMIT 1),
+               (SELECT ps.score_badge FROM player_stats ps JOIN games g USING (game_id)
+                 WHERE g.game_id = match_participants.game_id AND g.puuid = match_participants.puuid LIMIT 1)
+             ) END AS score_badge,
              kills, deaths, assists, double_kills, triple_kills, quadra_kills, penta_kills,
              total_damage_dealt, total_damage_taken, gold_earned, total_heal,
              largest_killing_spree, spell1, spell2,
@@ -523,6 +532,9 @@ export function getMatchParticipants(gameId: number): any[] {
     const runes = extractRunes(raw);
     return {
       participantId: r.participant_id,
+      score: r.score,
+      score_badge: r.score_badge,
+      score_breakdown_json: r.score_breakdown_json,
       puuid: r.puuid,
       gameName: r.game_name,
       tagLine: r.tag_line,
@@ -581,7 +593,9 @@ export function getMatchParticipants(gameId: number): any[] {
       physicalDamageTaken: r.physical_damage_taken ?? null,
       magicDamageTaken: r.magic_damage_taken ?? null,
       trueDamageTaken: r.true_damage_taken ?? null,
-      damageSelfMitigated: r.damage_self_mitigated ?? null,
+      damageSelfMitigated: arena
+        ? r.damage_self_mitigated || reportedDamageSelfMitigated(raw)
+        : (r.damage_self_mitigated ?? null),
       wardsPlaced: r.wards_placed ?? null,
       wardsKilled: r.wards_killed ?? null,
       visionWardsBought: r.vision_wards_bought ?? null,
@@ -616,7 +630,7 @@ export function getMatchParticipants(gameId: number): any[] {
   });
 }
 
-export function getMatchDetail(gameId: number): any {
+export function getMatchDetail(gameId: number, account?: string): any {
   // Columns are listed rather than starred so the compressed payload stays out
   // of an IPC message that only needs the game's metadata.
   const game = db
@@ -627,14 +641,34 @@ export function getMatchDetail(gameId: number): any {
     `)
     .get(gameId) as any;
   if (!game) return null;
-  const stats = db.prepare("SELECT * FROM player_stats WHERE game_id = ?").get(gameId);
-  const augments = db
-    .prepare("SELECT * FROM game_augments WHERE game_id = ? ORDER BY slot")
-    .all(gameId);
+  const columns = OWNER_STAT_COLUMNS.join(", ");
+  const tracked =
+    account && account !== game.puuid
+      ? db
+          .prepare(
+            `SELECT game_id, ${columns} FROM tracked_game_stats WHERE game_id=? AND puuid=? LIMIT 1`,
+          )
+          .get(gameId, account)
+      : undefined;
+  const stats =
+    tracked ??
+    db.prepare(`SELECT game_id, ${columns} FROM player_stats WHERE game_id=? LIMIT 1`).get(gameId);
+  const augments = tracked
+    ? db
+        .prepare(`SELECT a.game_id, a.slot, a.augment_id FROM match_participant_augments a
+        JOIN match_participants p USING (game_id, participant_id)
+        WHERE a.game_id=? AND p.puuid=? ORDER BY a.slot LIMIT 6`)
+        .all(gameId, account)
+    : db
+        .prepare(
+          "SELECT game_id, slot, augment_id FROM game_augments WHERE game_id=? ORDER BY slot",
+        )
+        .all(gameId);
   return {
     game,
     stats,
     augments,
+    viewPuuid: tracked ? account : game.puuid,
     participants: getMatchParticipants(gameId),
     teams: db.prepare("SELECT * FROM match_teams WHERE game_id = ? ORDER BY team_id").all(gameId),
     postGame: getPostGameKinds(gameId),
@@ -695,7 +729,7 @@ export function getChampionMatchHistory(
            ps.champion_id, ps.win, ps.kills, ps.deaths, ps.assists,
            ps.double_kills, ps.triple_kills, ps.quadra_kills, ps.penta_kills,
            ps.total_damage_dealt, ps.total_damage_taken, ps.total_heal, ps.gold_earned, ps.cs,
-           ps.score, ps.score_badge,
+           ps.score, ps.score_badge, ps.score_breakdown_json,
            (SELECT mp.physical_damage_dealt FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS physical_damage_dealt,
            (SELECT mp.magic_damage_dealt FROM match_participants mp

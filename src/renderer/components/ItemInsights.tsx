@@ -278,7 +278,7 @@ function RecentGames({ games, noun }: { games: Games; noun: string }) {
                 g.score != null ? scoreClass(g.score) : "text-fg-subtle"
               }`}
             >
-              {g.score != null ? g.score.toFixed(1) : "—"}
+              {g.score != null ? g.score.toFixed(0) : "—"}
             </div>
           </Link>
         ))}

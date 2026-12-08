@@ -283,7 +283,7 @@ export default function FriendDetail() {
         />
         <StatCard
           label="Avg score"
-          value={avgScore != null ? avgScore.toFixed(1) : "—"}
+          value={avgScore != null ? avgScore.toFixed(0) : "—"}
           subtext={`${mvps} MVP · ${aces} ACE`}
           accent="sky"
         />

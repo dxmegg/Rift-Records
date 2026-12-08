@@ -190,9 +190,9 @@ assert.equal(premadeGroups(undefined).size, 0);
 
     // Prestige and the fixed scales
     assert.equal(qualityTier("kda", 7.9, "mayhem"), "prestige");
-    assert.equal(qualityTier("score", 10, null), "prestige");
-    assert.equal(qualityTier("score", 9.9, null), "elite");
-    assert.equal(qualityTier("score", 4.9, null), "poor");
+    assert.equal(qualityTier("score", 100, null), "prestige");
+    assert.equal(qualityTier("score", 99, null), "elite");
+    assert.equal(qualityTier("score", 49, null), "poor");
 
     // Win rate: Mayhem steps and small samples pulled to the middle
     // 7/10 in Mayhem grades as 65 %, 28/40 as 68 %, 10/10 as 80 %

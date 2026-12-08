@@ -267,7 +267,7 @@ export function MatchRow({
                 className={`rounded-tile px-1.5 py-0.5 ${scorePillClass(match.score)}`}
                 title={qualityTier("score", match.score, null) ?? undefined}
               >
-                {match.score.toFixed(1)}
+                {match.score.toFixed(0)}
               </b>
               {match.score_badge === "MVP" && <span className="badge mvp">MVP</span>}
               {match.score_badge === "ACE" && <span className="badge ace">ACE</span>}

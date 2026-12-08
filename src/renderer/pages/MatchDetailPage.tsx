@@ -1,6 +1,10 @@
+import {
+  RatingTags,
+  ScoreBreakdownTooltip,
+  ScoreBreakdownTrigger,
+} from "../components/ScoreBreakdownTooltip";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import { scoreClass } from "../lib/quality";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useIpc } from "../hooks/useIpc";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { LiveGameData } from "../components/live/LiveGameData";
@@ -15,7 +19,7 @@ import { MatchPostGame, MatchTeams } from "../components/MatchPostGame";
 import MatchScoreboard from "../components/MatchScoreboard";
 import { MatchTimeline } from "../components/MatchTimeline";
 import { queueLabel } from "../components/QueueSelect";
-import { computeMatchScoreBreakdowns } from "../../shared/opScore";
+import { readRating } from "../../shared/opScore";
 import {
   formatDuration,
   formatFullDate,
@@ -24,7 +28,7 @@ import {
   gameEndedAt,
   kdaRatio,
 } from "../lib/format";
-import { parseParticipants, scoreInputsFor } from "../lib/participants";
+import { parseParticipants } from "../lib/participants";
 import type { MatchDetail } from "../lib/types";
 
 type MatchTab = "overview" | "statistics" | "table" | "graphs" | "timeline";
@@ -51,6 +55,8 @@ function Tile({ label, children, sub }: { label: string; children: ReactNode; su
 export default function MatchDetailPage() {
   const navigate = useNavigate();
   const { gameId } = useParams<{ gameId: string }>();
+  const location = useLocation();
+  const account = typeof location.state?.account === "string" ? location.state.account : undefined;
   const parsedGameId = Number(gameId);
   const validGameId = Number.isInteger(parsedGameId) && parsedGameId > 0;
   const champData = useChampionData();
@@ -59,9 +65,9 @@ export default function MatchDetailPage() {
   const { data: detail, loading } = useIpc<MatchDetail>(
     () =>
       validGameId
-        ? window.api.getMatchDetail(parsedGameId)
+        ? window.api.getMatchDetail(parsedGameId, account)
         : Promise.reject(new Error("Invalid match id")),
-    [parsedGameId, validGameId],
+    [parsedGameId, validGameId, account],
   );
 
   useEffect(() => {
@@ -73,17 +79,12 @@ export default function MatchDetailPage() {
     [detail, puuids],
   );
   const self =
-    players.find((p) => p.puuid && p.puuid === detail?.game.puuid) ?? players.find((p) => p.isSelf);
+    players.find((p) => p.puuid && p.puuid === (detail?.viewPuuid ?? detail?.game.puuid)) ??
+    players.find((p) => p.isSelf);
   const win = !!detail?.stats?.win;
-  const score = useMemo(() => {
-    if (!detail || detail.game.is_remake || !self) return null;
-    const classes: Record<number, string | undefined> = {};
-    for (const p of players) classes[p.championId] = champData?.[p.championId]?.class;
-    return computeMatchScoreBreakdowns(
-      scoreInputsFor(detail.participants, detail.game),
-      classes,
-    ).get(self.participantId);
-  }, [detail, self, players, champData]);
+  const score = readRating(detail?.stats?.score_breakdown_json);
+  const rating = score?.score ?? detail?.stats?.score;
+  const badge = score ? score.badge : detail?.stats?.score_badge;
   // Kills per side, from the viewer's team
   const teamKills = useMemo(() => {
     const sum = (id: number | undefined) =>
@@ -198,9 +199,16 @@ export default function MatchDetailPage() {
 
               {self && (
                 <div className="ml-auto flex flex-wrap gap-2">
-                  {score && (
-                    <Tile label="Score" sub={score.badge ?? undefined}>
-                      <span className={scoreClass(score.score)}>{score.score.toFixed(1)}</span>
+                  {!detail.game.is_remake && rating != null && (
+                    <Tile label="Rift Rating" sub={score?.roleLabel ?? badge ?? undefined}>
+                      <ScoreBreakdownTrigger score={rating} badge={badge}>
+                        {score ? (
+                          <ScoreBreakdownTooltip breakdown={score} />
+                        ) : (
+                          <p>Rating breakdown unavailable.</p>
+                        )}
+                      </ScoreBreakdownTrigger>
+                      <RatingTags tags={score?.tags} expanded />
                     </Tile>
                   )}
                   <Tile label="Damage" sub={`${perMin(self.totalDamageDealtToChampions)} dpm`}>

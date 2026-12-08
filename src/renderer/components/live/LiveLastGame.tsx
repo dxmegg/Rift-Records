@@ -133,7 +133,7 @@ export function LiveLastGame() {
           label="CS"
           value={`${match.cs ?? 0} · ${((match.cs ?? 0) / minutes).toFixed(1)}/min`}
         />
-        <Metric label="Score" value={match.score != null ? match.score.toFixed(1) : "—"} />
+        <Metric label="Score" value={match.score != null ? match.score.toFixed(0) : "—"} />
       </div>
 
       <div className="mt-4">

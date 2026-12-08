@@ -19,5 +19,5 @@ HANDOFF*
 
 # Local Codex files
 /.codex/config.local.toml
-/.codex/memory/
+/.codex/memory
 /.codex/migrate-to-codex-report.txt

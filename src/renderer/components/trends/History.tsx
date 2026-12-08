@@ -182,7 +182,7 @@ function Sessions({ data }: { data: TrendsData }) {
                             }
                             detail={
                               <>
-                                {game.score != null && <div>score {game.score.toFixed(1)}</div>}
+                                {game.score != null && <div>score {game.score.toFixed(0)}</div>}
                                 <div>
                                   Game {i + 1} of {s.games} · {game.queueName}
                                 </div>
@@ -418,7 +418,7 @@ function Patches({ patches, rangeLabel }: { patches: TrendsData["patches"]; rang
                             <>
                               <WinLoss games={p.games} wins={p.wins} />
                               {thin ? " (too few to judge)" : ""}
-                              {p.avg_score != null && <div>avg score {p.avg_score.toFixed(1)}</div>}
+                              {p.avg_score != null && <div>avg score {p.avg_score.toFixed(0)}</div>}
                             </>
                           }
                         />

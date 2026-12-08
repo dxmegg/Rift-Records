@@ -653,10 +653,10 @@ export default function DebugTesting() {
               <div className="flex-1 text-right text-caption text-white/40">{m.ago}</div>
               <span
                 className={`w-14 rounded-tile py-1 text-center font-display text-title font-bold tabular-nums ${
-                  m.score >= 7 ? "bg-cyan-400/15 text-cyan-200" : "bg-white/[0.06] text-white/70"
+                  m.score >= 70 ? "bg-cyan-400/15 text-cyan-200" : "bg-white/[0.06] text-white/70"
                 }`}
               >
-                {m.score.toFixed(1)}
+                {m.score.toFixed(0)}
               </span>
             </div>
           ))}

@@ -306,11 +306,12 @@ let recording: Recording | null = null;
 
 let recordBusy = false;
 
-export function persistRecording() {
+export function persistRecording(onRescore?: () => void) {
   if (!recording) return;
   try {
     db.saveLiveStatPeaks(recording);
-    if (recording.snapshot) {
+    const rescored =
+      recording.snapshot &&
       db.saveLiveGameData(recording.gameId, recording.puuid, {
         snapshot: recording.snapshot,
         series: recording.series,
@@ -322,9 +323,9 @@ export function persistRecording() {
         spellLog: recording.spellLog,
         champSelect: recording.champSelect,
       });
-    }
     recording.dirty = false;
     recording.lastSave = Date.now();
+    if (rescored) onRescore?.();
   } catch (err) {
     console.log("Saving live stats failed:", err);
   }
@@ -359,7 +360,7 @@ function statSample(snap: LiveFull): Record<string, number> | null {
   return out;
 }
 
-export async function recordTick() {
+export async function recordTick(onRescore?: () => void) {
   // Nothing to do outside a game, unless a finished one still has to be written out
   if (recordBusy || (status !== "ingame" && !recording)) return;
   recordBusy = true;
@@ -376,14 +377,14 @@ export async function recordTick() {
       )
         return;
       if (recording && ++recording.misses >= MISSES_BEFORE_END) {
-        persistRecording();
+        persistRecording(onRescore);
         recording = null;
       }
       return;
     }
 
     if (recording && recording.gameId !== gameId) {
-      persistRecording();
+      persistRecording(onRescore);
       recording = null;
     }
     if (!recording) {
@@ -470,7 +471,8 @@ export async function recordTick() {
         recording.dirty = true;
       }
     }
-    if (recording.dirty && Date.now() - recording.lastSave >= CHECKPOINT_MS) persistRecording();
+    if (recording.dirty && Date.now() - recording.lastSave >= CHECKPOINT_MS)
+      persistRecording(onRescore);
   } catch (err) {
     console.log("Live stat recording failed:", err);
   } finally {

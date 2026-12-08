@@ -13,6 +13,7 @@ import {
   affectsScoreChallenge,
   backfillScores,
   computeOwnerScore,
+  ratingJson,
   detectRemake,
   parsePatch,
   SCORE_EXTRA_COLUMNS,
@@ -47,7 +48,7 @@ export function findOwnerRow(
 }
 
 // player_stats and tracked_game_stats share these columns; tracked_game_stats adds the account id
-const OWNER_STAT_COLUMNS = [
+export const OWNER_STAT_COLUMNS = [
   "champion_id",
   "win",
   "kills",
@@ -69,6 +70,7 @@ const OWNER_STAT_COLUMNS = [
   "score",
   "score_raw",
   "score_badge",
+  "score_breakdown_json",
   "spell1",
   "spell2",
   "item0",
@@ -82,7 +84,10 @@ const OWNER_STAT_COLUMNS = [
 type OwnerStatColumn = (typeof OWNER_STAT_COLUMNS)[number];
 type OwnerStats = Record<OwnerStatColumn, unknown>;
 type StatSource = Record<
-  Exclude<OwnerStatColumn, `item${number}` | "score" | "score_raw" | "score_badge">,
+  Exclude<
+    OwnerStatColumn,
+    `item${number}` | "score" | "score_raw" | "score_badge" | "score_breakdown_json"
+  >,
   unknown
 >;
 
@@ -117,6 +122,7 @@ function ownerStatsOf(
     score: score?.score ?? null,
     score_raw: score?.raw ?? null,
     score_badge: score?.badge ?? null,
+    score_breakdown_json: ratingJson(score),
     spell1: owner.spell1,
     spell2: owner.spell2,
     item0: items[0],
@@ -141,7 +147,7 @@ type TrackedOnlyResult = "inserted" | "duplicate" | "no-owner-row";
 export function insertTrackedStatsOnly(gameId: number, puuid: string): TrackedOnlyResult {
   const rows = db
     .prepare(`
-      SELECT participant_id, puuid, team_id, champion_id, win,
+      SELECT game_id, participant_id, puuid, team_id, champion_id, win,
              kills, deaths, assists,
              double_kills, triple_kills, quadra_kills, penta_kills,
              total_damage_dealt, total_damage_taken, gold_earned, total_heal,

@@ -34,6 +34,9 @@ export interface GameRecord {
 }
 
 export interface PlayerStatsRecord {
+  score?: number | null;
+  score_badge?: "MVP" | "ACE" | null;
+  score_breakdown_json?: string | null;
   game_id: number;
   champion_id: number;
   win: number;
@@ -84,6 +87,7 @@ export interface GameAugment {
 }
 
 export interface MatchListItem {
+  score_breakdown_json?: string | null;
   game_id: number;
   puuid?: string | null;
   queue_id: number;
@@ -240,6 +244,9 @@ export interface MatchTeamRecord {
 // One row per player, straight from match_participants — the scoreboard no
 // longer reconstructs these from a raw match payload.
 export interface MatchParticipantRecord extends ParticipantDetailStats {
+  score?: number | null;
+  score_badge?: "MVP" | "ACE" | null;
+  score_breakdown_json?: string | null;
   participantId: number;
   puuid: string | null;
   gameName: string | null;
@@ -306,6 +313,7 @@ export interface MatchParticipantRecord extends ParticipantDetailStats {
 export type GamesUpdate = { added: number[] };
 
 export interface MatchDetail {
+  viewPuuid?: string | null;
   game: GameRecord;
   stats: PlayerStatsRecord;
   augments: GameAugment[];
@@ -2429,7 +2437,7 @@ export interface ElectronAPI {
     filters?: Pick<MatchFilters, "championId" | "patch" | "queue" | "account">,
   ) => Promise<MatchFilterOptions>;
   getStoredQueues: () => Promise<number[]>;
-  getMatchDetail: (gameId: number) => Promise<MatchDetail>;
+  getMatchDetail: (gameId: number, account?: string) => Promise<MatchDetail>;
   getTimeline: (gameId: number) => Promise<TimelineData | null>;
   reparseTimelines: (limit: number) => Promise<number>;
   toggleFavorite: (gameId: number) => Promise<boolean>;

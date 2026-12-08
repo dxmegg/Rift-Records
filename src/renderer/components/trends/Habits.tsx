@@ -207,7 +207,7 @@ export function Habits({ data, average }: { data: TrendsData; average: number })
   const conditions = [
     ["With first blood", winningConditions.firstBloodWr],
     ["KDA above 3.0", winningConditions.kda3Wr],
-    ["Score 7.0 or more", winningConditions.score7Wr],
+    ["Rating 70 or more", winningConditions.score7Wr],
   ] as const;
   const verdict = sideVerdict({ label: "Blue side", ...team1 }, { label: "Red side", ...team2 });
   const short = (label: string) => label.replace(" game", "").replace(" and later", "+");

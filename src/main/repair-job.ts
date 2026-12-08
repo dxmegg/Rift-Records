@@ -32,16 +32,16 @@ import { notifyGamesUpdated } from "./lcu/backfill";
 const BATCH = 50;
 
 // The functions behind the Settings buttons, unchanged; each returns a line for the log and window
-const TOOLS: Record<RepairToolId, () => Promise<string>> = {
+const TOOLS: Record<RepairToolId, (ctx: JobContext) => Promise<string>> = {
   repair: async () => {
     // Rescoring needs champion classes, as in the Settings handler
     await dragon.waitForChampionData();
     const result = db.repairPuuids();
     return `${result.repairedGames} games reassigned, ${result.discoveredAccounts} accounts found, ${result.rebuiltGames} games rebuilt`;
   },
-  "recalculate-scores": async () => {
+  "recalculate-scores": async (ctx) => {
     await dragon.waitForChampionData();
-    return `${db.recalculateAllScores().games} games rescored`;
+    return `${(await db.recalculateAllScores((done, total) => ctx.progress({ done, total }))).games} games rescored`;
   },
   "teams-and-bans": async () => {
     const result = backfillTeamsLocal();
@@ -114,8 +114,7 @@ export function runRepairTool(
   return startJob(tool.title, win, async (ctx) => {
     ctx.setPhases([{ id, label: tool.title }]);
     ctx.phase(0, tool.title);
-    // One call with no progress of its own: the bar shows the phase until it is done
-    const summary = await TOOLS[id]();
+    const summary = await TOOLS[id](ctx);
     ctx.log("info", `${tool.title}: ${summary}`);
     ctx.progress({ done: 1, total: 1 });
     return { ok: true, summary, verify: null, skipped: [] };
@@ -157,9 +156,9 @@ export function runRepairPlanJob(
         await dragon.waitForChampionData();
         lines.push(`${backfillScores(action.games)} games rescored`);
       } else if (action.id === "repair-owners") {
-        lines.push(await TOOLS.repair());
+        lines.push(await TOOLS.repair(ctx));
       } else {
-        lines.push(await TOOLS["merge-accounts"]());
+        lines.push(await TOOLS["merge-accounts"](ctx));
       }
       ctx.log("info", `${action.label}: ${lines.at(-1)}`);
       ctx.progress({ done: index + 1, total: actions.length });

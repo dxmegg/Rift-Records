@@ -164,7 +164,7 @@ export const ACHIEVEMENTS: Achievement[] = [
     [
       "greatScores",
       "Standout",
-      "Games scored 9.0 or higher",
+      "Games scored 90 or higher",
       [1, 5, 15, 35, 70, 125, 200, 300, 450, 700],
     ],
     ["mvps", "Most valuable", "Games finished as MVP", [1, 5, 15, 40, 80, 150, 250, 400, 600, 900]],

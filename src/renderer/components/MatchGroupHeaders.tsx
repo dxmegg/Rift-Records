@@ -24,7 +24,7 @@ function StatPills({ s }: { s: GroupStats }) {
       )}
       <Pill className="text-lol-text-bright">{kda.toFixed(2)} KDA</Pill>
       {s.avgScore != null && (
-        <Pill className="text-lol-text-bright">{s.avgScore.toFixed(1)} score</Pill>
+        <Pill className="text-lol-text-bright">{s.avgScore.toFixed(0)} score</Pill>
       )}
     </>
   );

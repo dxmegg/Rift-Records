@@ -47,7 +47,8 @@ const api: ElectronAPI = {
 
   getStoredQueues: () => ipcRenderer.invoke("db:stored-queues"),
 
-  getMatchDetail: (gameId: number) => ipcRenderer.invoke("db:match-detail", gameId),
+  getMatchDetail: (gameId: number, account?: string) =>
+    ipcRenderer.invoke("db:match-detail", gameId, account),
 
   getTimeline: (gameId: number) => ipcRenderer.invoke("db:timeline-get", gameId),
 

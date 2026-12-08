@@ -25,8 +25,8 @@ const BY_MODE: Record<"kda" | "dpm", Record<QualityMode, number[]>> = {
   },
 };
 
-// OP score is already 0-10 against the lobby: same steps in every mode
-const FIXED_SCORE = [5, 7, 8.5, 9.5, 10];
+// Rift Rating is already 0–100 against the lobby: same steps in every mode
+const FIXED_SCORE = [50, 70, 85, 95, 100];
 
 // Win rate: Mayhem from the owner's champion win rates (10+ games) p20 / p50 / p75 / p90 / p97,
 // measured 2026-12-05 (average 60 %); ARAM, Arena and SR had too few such champions and keep plain steps
@@ -96,12 +96,12 @@ export function kdaValue(kills: number, deaths: number, assists: number): number
   return (kills + assists) / Math.max(deaths, 1);
 }
 
-// OP score text: the fixed score steps, plain bright ink when fair
+// Rift Rating text: the fixed score steps, plain bright ink when fair
 export function scoreClass(score: number): string {
   return qualityClass(qualityTier("score", score, null)) || "text-lol-text-bright";
 }
 
-// The OP score pill in Match History and on the match page
+// The Rift Rating pill in Match History and on the match page
 export function scorePillClass(score: number): string {
   return `bg-white/[0.06] ${scoreClass(score)}`;
 }

@@ -62,7 +62,6 @@ const RAW_STATS = [
 
 function formatValue(key: string, value: number): string {
   if (DURATION_KEYS.has(key)) return formatDuration(value);
-  if (key === "score" || key === "flawlessAce") return Math.min(value, 10).toFixed(1);
   if (key === "kda" || key === "csPerMinute" || key === "damagePerGold") return value.toFixed(2);
   if (key === "ccTime") return formatDuration(Math.round(value));
   if (key === "winStreak" || key === "lossStreak") return `${value} games`;
@@ -144,7 +143,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         stat("assists", "Most assists", "in one game", bests.assists),
         kda,
         stat("killingSpree", "Longest killing spree", "kills without dying", bests.killingSpree),
-        stat("score", "Highest score", "out of 10", bests.score),
+        stat("score", "Highest score", "out of 100", bests.score),
         stat("deaths", "Most deaths", "we don't talk about it", bests.deaths),
         extra("takedowns", "Most takedowns", "kills + assists"),
         extra("doubleKills", "Most double kills", "in one game"),

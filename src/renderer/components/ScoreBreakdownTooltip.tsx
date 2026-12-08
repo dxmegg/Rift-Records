@@ -30,10 +30,10 @@ const COMPONENT_LABELS: Record<ScoreComponentKey, string> = {
 
 const SYSTEM_LABELS = { aram: "ARAM", sr: "Rift", arena: "Arena", generic: "Standard" } as const;
 
-const FLAG_LABELS: Record<string, string> = {
-  afk: "AFK: score set to 1.0",
-  "low-sample": "Short game: score is less reliable",
-};
+const FLAG_LABELS = {
+  afk: "AFK: rating limited to 10",
+  lowSample: "Short game: score is less reliable",
+} as const;
 
 const small = (v: number) => (v >= 100 ? formatNumber(v) : Number(v.toFixed(2)).toString());
 
@@ -91,7 +91,7 @@ export function ScoreBreakdownTrigger({
           ref={trigger}
           type="button"
           className="flex cursor-help flex-col items-center gap-1 rounded-tile focus-visible:outline-2 focus-visible:outline-lol-crimson"
-          aria-label={`Score ${score.toFixed(1)}${badge ? ` ${badge}` : ""}, show breakdown`}
+          aria-label={`Score ${score.toFixed(0)}${badge ? ` ${badge}` : ""}, show breakdown`}
           onPointerEnter={(event) => {
             if (event.pointerType === "touch") return;
             cancelClose();
@@ -115,7 +115,7 @@ export function ScoreBreakdownTrigger({
           <span
             className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ${scorePillClass(score)}`}
           >
-            {score.toFixed(1)}
+            {score.toFixed(0)}
           </span>
           {badge && (
             <span
@@ -236,7 +236,97 @@ function Chip({ label, hint, value }: { label: string; hint?: string; value: str
   );
 }
 
+const pillarLabels = {
+  combat: "Combat",
+  survival: "Survival & Frontline",
+  support: "Support & Control",
+  objectives: "Objectives & Economy",
+  consistency: "Consistency & Tempo",
+} as const;
+
+export function RatingTags({
+  tags,
+  expanded = false,
+}: {
+  tags: ScoreBreakdown["tags"];
+  expanded?: boolean;
+}) {
+  if (!tags?.length) return null;
+  const chips = tags.slice(0, 3).map((tag) => (
+    <span key={tag.id} title={tag.description}>
+      {tag.label}
+    </span>
+  ));
+  return (
+    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-caption text-lol-text">
+      {chips}
+      {tags.length > 3 &&
+        (expanded ? (
+          <details>
+            <summary className="cursor-pointer">+{tags.length - 3}</summary>
+            {tags.slice(3).map((tag) => (
+              <p key={tag.id}>
+                {tag.label} · {tag.description}
+              </p>
+            ))}
+          </details>
+        ) : (
+          <span>+{tags.length - 3}</span>
+        ))}
+    </div>
+  );
+}
+
 export function ScoreBreakdownTooltip({ breakdown }: { breakdown: ScoreBreakdown }) {
+  if (breakdown.variant === "pillars" && breakdown.pillars) {
+    return (
+      <section aria-label="Rift Rating breakdown" className="space-y-3">
+        <header className="flex items-start justify-between gap-3">
+          <div>
+            <h3 className="font-display font-semibold text-lol-text-bright">Rift Rating</h3>
+            <p className="text-caption text-lol-text">{breakdown.roleLabel}</p>
+          </div>
+          <div className="shrink-0 text-right">
+            <strong className={scoreClass(breakdown.score)}>{breakdown.score}</strong>
+            {breakdown.lobbyRank && (
+              <div className="text-caption text-lol-text">
+                Rank {breakdown.lobbyRank.place}/{breakdown.lobbyRank.size}
+              </div>
+            )}
+          </div>
+        </header>
+        {breakdown.pillars.map((p) => (
+          <div key={p.id}>
+            <div className="flex justify-between gap-2 text-caption">
+              <span>
+                {breakdown.system === "arena" && p.id === "objectives"
+                  ? "Placement"
+                  : pillarLabels[p.id]}
+              </span>
+              <span className="font-mono tabular-nums">{p.score ?? "—"}</span>
+            </div>
+            {p.score != null && (
+              <div className="mt-1 h-1 bg-lol-border">
+                <div className="h-full bg-lol-gold" style={{ width: p.score + "%" }} />
+              </div>
+            )}
+            {p.note && <p className="mt-1 text-caption text-lol-text">{p.note}</p>}
+            {p.score === null && !p.note && (
+              <p className="text-caption text-lol-text">Excluded from this rating</p>
+            )}
+          </div>
+        ))}
+        {breakdown.system !== "arena" && (
+          <p className="text-caption text-lol-text">
+            Bonuses +{breakdown.bonusesTotal?.toFixed(1)} · Impact{" "}
+            {breakdown.impactTotal?.toFixed(1)}
+          </p>
+        )}
+        {breakdown.flags.afk && <p className="text-caption">AFK · Rating limited to 10</p>}
+        <RatingTags tags={breakdown.tags} />
+      </section>
+    );
+  }
   const adjust = Math.abs(breakdown.adjust) >= 0.05;
   const chips =
     (breakdown.multikill ? 1 : 0) +
@@ -245,7 +335,9 @@ export function ScoreBreakdownTooltip({ breakdown }: { breakdown: ScoreBreakdown
     breakdown.extras.length +
     (breakdown.impact?.length ?? 0) +
     (adjust ? 1 : 0);
-  const clamped = breakdown.raw !== breakdown.score && (breakdown.raw > 10 || breakdown.raw < 1);
+  const capped = breakdown.raw > (breakdown.flags.afk ? 10 : 100);
+  const floored = breakdown.system !== "generic" && breakdown.raw < 10;
+  const clamped = breakdown.raw !== breakdown.score && (capped || floored);
   const weights =
     breakdown.styleLabel ?? (breakdown.cls ? `${breakdown.cls} weights` : "Standard weights");
   const sections = new Map<string, ScoreComponent[]>();
@@ -279,7 +371,7 @@ export function ScoreBreakdownTooltip({ breakdown }: { breakdown: ScoreBreakdown
             <div
               className={`font-display text-display font-bold leading-none tabular-nums ${scoreClass(breakdown.score)}`}
             >
-              {breakdown.score.toFixed(1)}
+              {breakdown.score.toFixed(0)}
             </div>
             {(rank || breakdown.badge) && (
               <div className="flex flex-col items-start gap-0.5 whitespace-nowrap text-caption">
@@ -410,7 +502,7 @@ export function ScoreBreakdownTooltip({ breakdown }: { breakdown: ScoreBreakdown
           {adjust && (
             <Chip
               label="Calibration"
-              hint="Keeps the median of all games near 6.0"
+              hint="Keeps the median of all games near 60"
               value={`${breakdown.adjust > 0 ? "+" : "−"}${Math.abs(breakdown.adjust).toFixed(2)}`}
             />
           )}
@@ -437,16 +529,18 @@ export function ScoreBreakdownTooltip({ breakdown }: { breakdown: ScoreBreakdown
         </div>
       )}
 
-      {breakdown.flags.map((f) => (
-        <div key={f} className="mt-2 text-caption font-semibold text-lol-gold">
-          {FLAG_LABELS[f] ?? f}
-        </div>
-      ))}
+      {(["afk", "lowSample"] as const).map((flag) =>
+        breakdown.flags[flag] ? (
+          <div key={flag} className="mt-2 text-caption font-semibold text-lol-gold">
+            {FLAG_LABELS[flag]}
+          </div>
+        ) : null,
+      )}
 
       {clamped && (
         <div className="mt-2 text-caption text-lol-text">
-          Raw total {breakdown.raw.toFixed(2)}, {breakdown.raw > 10 ? "capped" : "floored"} at{" "}
-          {breakdown.score.toFixed(1)}
+          Raw total {breakdown.raw.toFixed(2)}, {capped ? "capped" : "floored"} at{" "}
+          {breakdown.score.toFixed(0)}
         </div>
       )}
     </>

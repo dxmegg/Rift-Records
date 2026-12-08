@@ -217,6 +217,7 @@ test("a live session handles partial samples, reconnect, pause, match end and ro
 
 test("the main-process recorder saves from the game endpoint without a renderer", async () => {
   const saves = [];
+  let updates = 0;
   let response = rawGame(25);
   const fixtures = new Map([
     ["https", `export default globalThis.__liveRecorderFixture.https`],
@@ -251,7 +252,10 @@ test("the main-process recorder saves from the game endpoint without a renderer"
         return request;
       },
     },
-    save: (...args) => saves.push(args),
+    save: (...args) => {
+      saves.push(args);
+      return saves.length > 1;
+    },
   };
   const recorderLoader = registerHooks({
     resolve(specifier, context, next) {
@@ -262,14 +266,17 @@ test("the main-process recorder saves from the game endpoint without a renderer"
   });
   try {
     const { recordTick, persistRecording } = await import("../src/main/lcu/live.ts");
-    await recordTick();
+    const onRescore = () => updates++;
+    await recordTick(onRescore);
+    assert.equal(updates, 0, "recording alone does not refresh saved games");
     assert.equal(saves[0][0], 10);
     assert.equal(saves[0][2].snapshot.players[0].creepScore, 17);
     response = null;
     for (let attempt = 0; attempt < 4; attempt++) await recordTick();
     assert.equal(saves.length, 1, "LCU still identifies this match during the timeout");
-    persistRecording();
+    persistRecording(onRescore);
     assert.equal(saves[1][2].snapshot.players[0].creepScore, 17);
+    assert.equal(updates, 1, "a committed rescore refreshes saved games");
   } finally {
     recorderLoader.deregister();
     delete globalThis.__liveRecorderFixture;

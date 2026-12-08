@@ -39,7 +39,7 @@ export function getAchievementTotals(queue?: number, account?: string): Achievem
            MAX(ps.largest_killing_spree) AS bestSpree,
            MAX(ps.largest_critical_strike) AS bestCrit,
            TOTAL(ps.win = 1 AND ps.deaths = 0) AS deathlessWins,
-           TOTAL(ps.score >= 9) AS greatScores,
+           TOTAL(ps.score >= 90) AS greatScores,
            TOTAL(ps.score_badge = 'MVP') AS mvps,
            TOTAL(g.favorite) AS favorites
          ${from}`,

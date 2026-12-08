@@ -456,7 +456,7 @@ export default function ChampionDetail() {
           <HeroTile label="KDA" value={kda != null ? kda.toFixed(2) : "∞"} />
           <HeroTile
             label="Score"
-            value={stats.avg_score != null ? stats.avg_score.toFixed(1) : "—"}
+            value={stats.avg_score != null ? stats.avg_score.toFixed(0) : "—"}
             valueClass={stats.avg_score != null ? scoreClass(stats.avg_score) : "text-lol-text"}
           />
           {/* Career totals are too wide for one tile, so the summary puts ACE on the second line */}

@@ -162,11 +162,11 @@ export function ProfileAugments({
         row: winning,
         detail: `${rate(winning.wins, winning.picks).toFixed(0)}% win rate over ${winning.picks} picks`,
       },
-      scorer && {
+      scorer?.avgScore != null && {
         label: "Top scorer",
         tone: good,
         row: scorer,
-        detail: `${(scorer.avgScore ?? 0).toFixed(1)} average score over ${scorer.picks} picks`,
+        detail: `${scorer.avgScore.toFixed(0)} average score over ${scorer.picks} picks`,
       },
       killer &&
         kdaOf(killer) >= 0 && {
@@ -326,7 +326,7 @@ export function ProfileAugments({
                     <b
                       className={`text-right font-display text-body ${s.avgScore != null ? scoreClass(s.avgScore) : "text-lol-text"}`}
                     >
-                      {s.avgScore != null ? s.avgScore.toFixed(1) : "—"}
+                      {s.avgScore != null ? s.avgScore.toFixed(0) : "—"}
                     </b>
                   </div>
                 );
@@ -494,7 +494,7 @@ function SessionRow({ session }: { session: Session }) {
           </div>
           <div className="text-caption text-lol-text">
             {score != null ? (
-              <span className={scoreClass(score)}>score {score.toFixed(1)}</span>
+              <span className={scoreClass(score)}>score {score.toFixed(0)}</span>
             ) : (
               "—"
             )}

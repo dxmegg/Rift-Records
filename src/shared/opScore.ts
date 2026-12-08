@@ -1,16 +1,36 @@
+import { ARENA_QUEUE_IDS, isArenaQueue, MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM } from "./queues.ts";
+import { traitConfig } from "./champion-traits.ts";
+import { applyMatchTags, ratingTagConfig, type RiftTagEvidence } from "./rating-tags.ts";
+import {
+  arenaPillarBreakdowns,
+  applyPillars,
+  ratingConfig,
+  ratingStyleConfig,
+  type MatchTag,
+  type PillarScore,
+  type RatingMode,
+  type TempoEvidence,
+} from "./rift-rating.ts";
+export function ratingMode(queue?: number | null): RatingMode | null {
+  if (queue != null && MAYHEM_QUEUE_IDS.includes(queue)) return "mayhem";
+  if (queue === QUEUE_ID_ARAM) return "aram";
+  if (queue === 480) return "swiftplay";
+  return queue === 400 || queue === 420 || queue === 440 ? "rift" : null;
+}
+
 // Shared between the main process (insert-time scoring + migration backfill)
 // and the renderer (full-scoreboard scoring).
 //
-// Three scoring systems, picked by queue (see scoreSystemFor):
+// Scoring systems, picked by queue (see scoreSystemFor):
 //   aram    — ARAM, ARAM Mayhem, Mayhem Classic: one long teamfight, graded by class
 //   sr      — Summoner's Rift: graded by role first, class second
 //   arena   — Arena in every lobby shape (8x2, 6x3, 4x2...), placement is the strongest signal
-//   generic — every other queue (co-op, URF, rotating modes): the original formula, unchanged
+//   generic — every other queue (co-op, URF, rotating modes): class-weighted lobby benchmarks
 //
 // Stored scores are recomputed at startup whenever the code version or the hash of every number
 // below changes (scoreConfigHash), so tuning a weight needs no manual version bump. Settings →
 // Repair rescores unconditionally, which is the way out when stored values went stale.
-export const SCORE_FORMULA_VERSION = 10;
+export const SCORE_FORMULA_VERSION = 11;
 
 // championId → Data Dragon class tag ("Assassin" | "Fighter" | "Mage" |
 // "Marksman" | "Support" | "Tank"). Supplied by the caller from live champion
@@ -21,21 +41,19 @@ export type ScoreBadge = "MVP" | "ACE" | null;
 
 export type ScoreSystem = "aram" | "sr" | "arena" | "generic";
 
-const ARAM_QUEUES = new Set([65, 100, 450, 2400, 2450]);
-// Swiftplay (480) is left out: its gold per minute is about double the Rift's, which every
-// per-minute benchmark below would misread
-const SR_QUEUES = new Set([400, 420, 430, 440, 490, 700]);
-const ARENA_QUEUES = new Set([1700, 1740, 1750]);
+const ARAM_QUEUES = new Set([65, 100, 450, ...MAYHEM_QUEUE_IDS]);
+const SR_QUEUES = new Set([400, 420, 430, 440, 480, 490, 700]);
 
 export function scoreSystemFor(queueId?: number | null): ScoreSystem {
   if (queueId == null) return "generic";
   if (ARAM_QUEUES.has(queueId)) return "aram";
   if (SR_QUEUES.has(queueId)) return "sr";
-  if (ARENA_QUEUES.has(queueId)) return "arena";
+  if (isArenaQueue(queueId)) return "arena";
   return "generic";
 }
 
 export interface PlayerScore {
+  breakdown?: ScoreBreakdown;
   score: number;
   // Unclamped, unrounded total. Stored alongside `score` purely as an ordering
   // key: `score` tops out at 10 and rounds to 0.1, so sorting on it leaves the
@@ -62,6 +80,12 @@ export interface ScoreInput {
   totalHeal: number;
   win: boolean;
   // Missing measurements are optional so older or incomplete lobbies can still be scored.
+  tempo?: TempoEvidence;
+  tagEvidence?: RiftTagEvidence;
+  goldSpent?: number | null;
+  runes?: Array<number | null>;
+  primaryStyle?: number | null;
+  secondaryStyle?: number | null;
   items?: number[] | null;
   augments?: number[] | null;
   magicDamageToChampions?: number | null;
@@ -79,6 +103,7 @@ export interface ScoreInput {
   healOnTeammates?: number | null;
   shieldedOnTeammates?: number | null;
   damageToObjectives?: number | null;
+  damageDealtToTurrets?: number | null;
   firstBlood?: boolean | null;
   objectivesStolen?: number | null;
   turretTakedowns?: number | null;
@@ -140,6 +165,14 @@ export interface ScoreComponent {
 }
 
 export interface ScoreBreakdown {
+  roleLabel?: string;
+  subclass?: string;
+  pillars?: PillarScore[];
+  tags?: MatchTag[];
+  bonusesTotal?: number;
+  impactTotal?: number;
+  version?: number;
+  variant?: "transitional" | "pillars";
   system: ScoreSystem;
   // Class (aram, arena) or role (sr) whose weights were used; null means the system default.
   cls: string | null;
@@ -157,9 +190,8 @@ export interface ScoreBreakdown {
   // Calibration offset: the points the rows above don't account for. 0 for the generic formula.
   adjust: number;
   impact?: Array<{ label: string; points: number }>;
-  // "afk" forces the score to 1.0; "low-sample" marks a game too short to judge fairly.
-  flags: string[];
-  // Scaled sum before the 1-10 clamp and 0.1 rounding.
+  flags: { afk: boolean; lowSample: boolean; consistencyFallback: boolean };
+  // Unrounded total before display bounds, used for ranking and badges.
   raw: number;
   score: number;
   badge: ScoreBadge;
@@ -169,6 +201,118 @@ export interface ScoreBreakdown {
     reason: "profile" | "measurement" | "low-impact";
     weight: number;
   }[];
+}
+
+const ratingPillarIds = ["combat", "survival", "support", "objectives", "consistency"];
+const isRatingScore = (score: number) => Number.isInteger(score) && score >= 0 && score <= 100;
+const isRatingBonus = (bonus: { label: string; points: number }) =>
+  bonus && typeof bonus.label === "string" && Number.isFinite(bonus.points);
+
+function flagsFromNames(names: readonly string[]): ScoreBreakdown["flags"] {
+  return {
+    afk: names.includes("afk"),
+    lowSample: names.includes("low-sample"),
+    consistencyFallback: false,
+  };
+}
+
+export function readRating(json?: string | null): ScoreBreakdown | null {
+  if (!json) return null;
+  try {
+    const value = JSON.parse(json);
+    if (
+      value?.version !== SCORE_FORMULA_VERSION ||
+      !isRatingScore(value.score) ||
+      !Number.isFinite(value.raw) ||
+      ![null, "MVP", "ACE"].includes(value.badge) ||
+      !Array.isArray(value.components) ||
+      !Array.isArray(value.extras)
+    )
+      return null;
+
+    if (Array.isArray(value.flags)) {
+      if (!value.flags.every((flag: unknown) => typeof flag === "string")) return null;
+      value.flags = flagsFromNames(value.flags);
+    } else if (
+      typeof value.flags?.afk !== "boolean" ||
+      typeof value.flags.lowSample !== "boolean" ||
+      typeof value.flags.consistencyFallback !== "boolean"
+    ) {
+      return null;
+    }
+
+    const rank = value.lobbyRank;
+    if (
+      rank !== undefined &&
+      (!Number.isInteger(rank?.place) ||
+        !Number.isInteger(rank?.size) ||
+        rank.place < 1 ||
+        rank.place > rank.size)
+    )
+      return null;
+
+    if (value.variant === "transitional") {
+      if (
+        !value.components.every(
+          (component: ScoreComponent) =>
+            component &&
+            typeof component.key === "string" &&
+            [component.value, component.reference, component.weight, component.points].every(
+              Number.isFinite,
+            ),
+        ) ||
+        !value.extras.every(isRatingBonus) ||
+        (value.impact !== undefined &&
+          (!Array.isArray(value.impact) || !value.impact.every(isRatingBonus))) ||
+        (value.multikill != null && !isRatingBonus(value.multikill)) ||
+        (value.carry != null &&
+          (!Number.isFinite(value.carry.lead) || !Number.isFinite(value.carry.points))) ||
+        !Number.isFinite(value.win) ||
+        !Number.isFinite(value.adjust) ||
+        (value.transfers !== undefined &&
+          (!Array.isArray(value.transfers) ||
+            !value.transfers.every(
+              (transfer: NonNullable<ScoreBreakdown["transfers"]>[number]) =>
+                transfer && typeof transfer.key === "string" && Number.isFinite(transfer.weight),
+            ))) ||
+        value.tags !== undefined
+      )
+        return null;
+      return value;
+    }
+    if (value.variant !== "pillars") return null;
+
+    if (
+      !Array.isArray(value.pillars) ||
+      value.pillars.length !== ratingPillarIds.length ||
+      !value.pillars.every(
+        (p: PillarScore) =>
+          p &&
+          ratingPillarIds.includes(p.id) &&
+          Number.isFinite(p.weight) &&
+          (p.score === null ? p.weight === 0 : p.weight > 0 && isRatingScore(p.score)) &&
+          (p.estimated === undefined || typeof p.estimated === "boolean") &&
+          (p.note === undefined || typeof p.note === "string"),
+      ) ||
+      new Set(value.pillars.map((p: PillarScore) => p.id)).size !== ratingPillarIds.length ||
+      !Array.isArray(value.tags) ||
+      !value.tags.every(
+        (t: MatchTag) =>
+          t &&
+          typeof t.id === "string" &&
+          typeof t.label === "string" &&
+          typeof t.description === "string",
+      ) ||
+      typeof value.roleLabel !== "string" ||
+      !Number.isFinite(value.bonusesTotal) ||
+      !Number.isFinite(value.impactTotal)
+    )
+      return null;
+    return value;
+  } catch {
+    // Older and damaged imports can still display the numeric score.
+    return null;
+  }
 }
 
 // ---- Tuning -------------------------------------------------------------------------------------
@@ -405,7 +549,7 @@ function assemble(args: {
     extras: args.extras.map((e) => ({ label: e.label, points: e.unscaled * k })),
     win: args.win * k,
     adjust: c + args.shift * k,
-    flags: args.flags,
+    flags: flagsFromNames(args.flags),
     raw,
     score: afk ? 1 : Math.min(10, Math.max(1, Math.round(raw * 10) / 10)),
     badge: null,
@@ -653,6 +797,48 @@ function arenaShape(participants: ScoreInput[]): { teams: number; size: number }
   return { teams: ids.size, size: Math.round(participants.length / ids.size) };
 }
 
+export type ArenaLobby = { teams: number; size: number };
+const arenaLobbyShapes: ArenaLobby[] = [
+  { teams: 4, size: 2 },
+  { teams: 6, size: 3 },
+  { teams: 8, size: 2 },
+];
+
+export function completeArenaLobby(
+  players: readonly Pick<ScoreInput, "participantId" | "subteamId" | "placement">[],
+): ArenaLobby | null {
+  const shape = arenaLobbyShapes.find(({ teams, size }) => teams * size === players.length);
+  if (!shape || new Set(players.map((p) => p.participantId)).size !== players.length) return null;
+
+  const subteams = new Map<number, { placement: number; count: number }>();
+  for (const { subteamId, placement } of players) {
+    if (
+      subteamId == null ||
+      !Number.isSafeInteger(subteamId) ||
+      subteamId < 1 ||
+      placement == null ||
+      !Number.isSafeInteger(placement) ||
+      placement < 1 ||
+      placement > shape.teams
+    )
+      return null;
+    const team = subteams.get(subteamId);
+    if (!team) subteams.set(subteamId, { placement, count: 1 });
+    else if (team.placement === placement) team.count++;
+    else return null;
+  }
+
+  return subteams.size === shape.teams &&
+    [...subteams.values()].every((team) => team.count === shape.size) &&
+    new Set([...subteams.values()].map((team) => team.placement)).size === shape.teams
+    ? shape
+    : null;
+}
+
+export function arenaVictory(lobby: ArenaLobby | null, placement: number | null | undefined) {
+  return lobby && placement != null ? placement <= lobby.teams / 2 : null;
+}
+
 function arenaBreakdowns(
   participants: ScoreInput[],
   classes: ChampionClassMap | undefined,
@@ -734,14 +920,9 @@ function arenaBreakdowns(
   return out;
 }
 
-// ---- Generic (the original formula) ------------------------------------------------------------------
-// Used for every queue the three systems above don't cover. Left exactly as it was.
+// ---- Generic fallback -------------------------------------------------------------------------------
 
-const CURVE = 1.3;
-const SCALE = 1.04;
-const G_CARRY_KNEE = 1.2;
-const G_CARRY_SPAN = 0.5;
-const G_CARRY_MAX = 0.6;
+const GENERIC_TUNING = { curve: 1.3, win: 4, multikill: 3, carry: 3 };
 
 interface ClassWeights {
   kda: number;
@@ -776,59 +957,63 @@ function genericBreakdown(
   max: { dmg: number; taken: number; heal: number; gold: number },
   runnerUpDmg: number,
   classes: ChampionClassMap | undefined,
+  complete: boolean,
 ): ScoreBreakdown {
   const kda = (p.kills + p.assists) / Math.max(p.deaths, 1);
   const kp = teamKills > 0 ? (p.kills + p.assists) / teamKills : 0;
   const cls = classes?.[p.championId];
   const w = (cls && CLASS_WEIGHTS[cls]) || DEFAULT_WEIGHTS;
 
-  let sum = 0;
+  const weightScale = ratingConfig.base / Object.values(w).reduce((sum, weight) => sum + weight, 0);
   const components: ScoreComponent[] = [];
   const component = (key: ScoreComponentKey, value: number, reference: number, weight: number) => {
     const ratio = clamp01(value / reference);
-    const unscaled = weight * ratio ** CURVE;
-    sum += unscaled;
+    const scaledWeight = weight * weightScale;
     components.push({
       key,
       value,
       reference,
       ratio,
-      weight: weight * SCALE,
-      points: unscaled * SCALE,
+      weight: scaledWeight,
+      points: scaledWeight * ratio ** GENERIC_TUNING.curve,
     });
   };
-  component("kda", kda, 8, w.kda);
-  component("kp", kp, 0.9, w.kp);
+  component("kda", kda, KDA_CAP, w.kda);
+  component("kp", kp, KP_CAP, w.kp);
   component("dmg", p.totalDamageDealtToChampions, max.dmg, w.dmg);
   component("taken", p.totalDamageTaken, max.taken, w.taken);
   component("heal", p.totalHeal, max.heal, w.heal);
   component("gold", p.goldEarned, max.gold, w.gold);
 
   const mk = multikillOf(p);
+  const multikill = mk
+    ? { label: mk.label, points: (mk.unscaled / MULTIKILL_BONUS.penta) * GENERIC_TUNING.multikill }
+    : null;
   let carry: ScoreBreakdown["carry"] = null;
-  let carryPoints = 0;
   if (p.totalDamageDealtToChampions >= max.dmg && runnerUpDmg > 0) {
     const lead = p.totalDamageDealtToChampions / runnerUpDmg;
-    carryPoints = clamp01((lead - G_CARRY_KNEE) / G_CARRY_SPAN) * G_CARRY_MAX;
-    if (carryPoints > 0) carry = { lead, points: carryPoints * SCALE };
+    const points = carryOf(lead, GENERIC_TUNING.carry);
+    if (points > 0) carry = { lead, points };
   }
-  if (mk) sum += mk.unscaled;
-  sum += carryPoints;
-  if (p.win) sum += WIN_BONUS;
-
-  const raw = sum * SCALE;
+  const win = p.win ? GENERIC_TUNING.win : 0;
+  const raw =
+    components.reduce((sum, term) => sum + term.points, 0) +
+    win +
+    (carry?.points ?? 0) +
+    (multikill?.points ?? 0);
+  const afk = complete && isAfk(p, AFK.sr);
   return {
     system: "generic",
     cls: cls && CLASS_WEIGHTS[cls] ? cls : null,
     components,
-    multikill: mk ? { label: mk.label, points: mk.unscaled * SCALE } : null,
+    multikill,
     carry,
     extras: [],
-    win: p.win ? WIN_BONUS * SCALE : 0,
+    win,
     adjust: 0,
-    flags: [],
+    flags: { afk, lowSample: false, consistencyFallback: false },
     raw,
-    score: Math.min(10, Math.max(1, Math.round(raw * 10) / 10)),
+    score: Math.round(Math.min(afk ? 10 : 100, Math.max(0, raw))),
     badge: null,
   };
 }
@@ -836,6 +1021,7 @@ function genericBreakdown(
 function genericBreakdowns(
   participants: ScoreInput[],
   classes: ChampionClassMap | undefined,
+  complete: boolean,
 ): Map<number, ScoreBreakdown> {
   const max = { dmg: 1, taken: 1, heal: 1, gold: 1 };
   const teamKills = new Map<number, number>();
@@ -851,7 +1037,7 @@ function genericBreakdowns(
   for (const p of participants) {
     out.set(
       p.participantId,
-      genericBreakdown(p, teamKills.get(p.teamId) ?? 0, max, second, classes),
+      genericBreakdown(p, teamKills.get(p.teamId) ?? 0, max, second, classes, complete),
     );
   }
   return out;
@@ -1225,11 +1411,14 @@ function contributionBreakdowns(
     EPIC_CREDIT.grub * n(p.voidMonsterKill) +
     EPIC_CREDIT.steal * n(p.objectivesStolen);
   const objectives = rate(objectiveDamage);
+  const hasVisionScores = rift && players.some((p) => measured(p.visionScore));
   const vision = (p: ScoreInput) =>
     p.visionScore ??
-    (p.wardsPlaced != null && p.wardsKilled != null
-      ? p.wardsPlaced + p.wardsKilled + n(p.controlWardsPlaced)
-      : null);
+    (hasVisionScores && p.teamPosition === "UTILITY"
+      ? 0
+      : p.wardsPlaced != null && p.wardsKilled != null
+        ? p.wardsPlaced + p.wardsKilled + n(p.controlWardsPlaced)
+        : null);
   const frontline = rate((p) =>
     tuning.frontline
       ? p.totalDamageTaken * clamp01((p.kills + p.assists) / (3 * Math.max(1, p.deaths)))
@@ -1467,9 +1656,8 @@ function contributionBreakdowns(
       components.reduce((sum, c) => sum + c.points, 1 - remainingBonus) +
       impact.reduce((sum, e) => sum + e.points, 0);
     const afk = !arena && isAfk(p, rift ? AFK.sr : AFK.aram);
-    const flags = afk ? ["afk"] : [];
-    if (!arena && n(p.gameDuration) < (rift ? LOW_SAMPLE_SECONDS.sr : LOW_SAMPLE_SECONDS.aram))
-      flags.push("low-sample");
+    const lowSample =
+      !arena && n(p.gameDuration) < (rift ? LOW_SAMPLE_SECONDS.sr : LOW_SAMPLE_SECONDS.aram);
     out.set(p.participantId, {
       system,
       cls: rift ? (role ? roleLabel : null) : (cls ?? null),
@@ -1484,7 +1672,7 @@ function contributionBreakdowns(
       win,
       adjust: 0,
       impact,
-      flags,
+      flags: { afk, lowSample, consistencyFallback: false },
       raw,
       score: afk ? 1 : Math.min(10, Math.max(1, Math.round(raw * 10) / 10)),
       badge: null,
@@ -1505,10 +1693,11 @@ function assignBadges(
   breakdowns: Map<number, ScoreBreakdown>,
   perTeam: boolean,
   complete: boolean,
+  won: (p: ScoreInput) => boolean = (p) => p.win,
 ) {
   const ranked = participants.flatMap((p) => {
     const b = breakdowns.get(p.participantId);
-    return b ? [{ p, b, afk: b.flags.includes("afk") }] : [];
+    return b ? [{ p, b, afk: b.flags.afk }] : [];
   });
   ranked.sort(
     (a, b) =>
@@ -1518,10 +1707,11 @@ function assignBadges(
   for (const [index, { p, b, afk }] of ranked.entries()) {
     if (complete) b.lobbyRank = { place: index + 1, size: ranked.length };
     if (afk) continue;
-    const key = perTeam ? String(p.teamId) : p.win ? "win" : "loss";
+    const victory = won(p);
+    const key = perTeam ? String(p.teamId) : victory ? "win" : "loss";
     if (!awarded.has(key)) {
       awarded.add(key);
-      b.badge = p.win ? "MVP" : "ACE";
+      b.badge = victory ? "MVP" : "ACE";
     }
   }
   if (!complete) return;
@@ -1536,7 +1726,7 @@ function assignBadges(
   }
 }
 
-export function computeMatchScoreBreakdowns(
+export function computeTransitionalBreakdowns(
   participants: ScoreInput[],
   classes?: ChampionClassMap,
   contribution?: ContributionTuning | false,
@@ -1562,24 +1752,75 @@ export function computeMatchScoreBreakdowns(
         ? contributionBreakdowns(participants, classes, "arena", tuning, shape)
         : arenaBreakdowns(participants, classes, shape);
       perTeam = false;
-      complete =
-        ["4x2", "6x3", "8x2"].includes(`${shape.teams}x${shape.size}`) &&
-        new Set(participants.map((p) => p.participantId)).size === participants.length &&
-        new Set(participants.map((p) => p.placement)).size === shape.teams &&
-        participants.every(
-          (p) =>
-            participants.filter((peer) => peer.subteamId === p.subteamId).length === shape.size &&
-            participants.every(
-              (peer) => peer.subteamId !== p.subteamId || peer.placement === p.placement,
-            ),
-        );
+      complete = completeArenaLobby(participants) != null;
     } else {
-      breakdowns = genericBreakdowns(participants, classes);
+      breakdowns = genericBreakdowns(participants, classes, complete);
     }
   } else {
-    breakdowns = genericBreakdowns(participants, classes);
+    breakdowns = genericBreakdowns(participants, classes, complete);
+  }
+  for (const b of breakdowns.values()) {
+    b.version = SCORE_FORMULA_VERSION;
+    b.variant = "transitional";
+    if (b.system === "generic") continue;
+    b.raw *= 10;
+    b.score = Math.round(b.score * 10);
+    b.win *= 10;
+    b.adjust *= 10;
+    if (b.multikill) b.multikill.points *= 10;
+    if (b.carry) b.carry.points *= 10;
+    for (const term of [...b.components, ...b.extras, ...(b.impact ?? [])]) term.points *= 10;
+    for (const term of [...b.components, ...(b.transfers ?? [])]) term.weight *= 10;
   }
   assignBadges(participants, breakdowns, perTeam, complete);
+  return breakdowns;
+}
+
+export function computeMatchScoreBreakdowns(
+  participants: ScoreInput[],
+  classes?: ChampionClassMap,
+  contribution?: ContributionTuning | false,
+): Map<number, ScoreBreakdown> {
+  if (contribution === undefined && isArenaQueue(participants[0]?.queueId)) {
+    const lobby = completeArenaLobby(participants);
+    const breakdowns = arenaPillarBreakdowns(participants, classes, lobby);
+    for (const breakdown of breakdowns.values()) breakdown.version = SCORE_FORMULA_VERSION;
+    if (lobby) {
+      assignBadges(
+        participants,
+        breakdowns,
+        false,
+        true,
+        (p) => arenaVictory(lobby, p.placement) === true,
+      );
+      applyMatchTags(participants, breakdowns, "arena");
+    }
+    return breakdowns;
+  }
+
+  const breakdowns = computeTransitionalBreakdowns(participants, classes, contribution);
+  const mode = ratingMode(participants[0]?.queueId);
+  if (contribution !== undefined) return breakdowns;
+  const complete = completeTwoSidedLobby(participants);
+  if (!mode) {
+    if (!complete) for (const b of breakdowns.values()) b.badge = null;
+    return breakdowns;
+  }
+  applyPillars(participants, classes, breakdowns, mode, complete);
+  for (const b of breakdowns.values()) {
+    b.badge = null;
+    // The pillar view uses its own accounting. Legacy terms are transient inputs, not stored results.
+    b.components = [];
+    b.extras = [];
+    delete b.transfers;
+    delete b.impact;
+    b.multikill = null;
+    b.carry = null;
+    b.win = 0;
+    b.adjust = 0;
+  }
+  // A subset of the lobby cannot establish who led either side.
+  if (complete) assignBadges(participants, breakdowns, true, true);
   return breakdowns;
 }
 
@@ -1589,7 +1830,7 @@ export function computeMatchScores(
 ): Map<number, PlayerScore> {
   const scores = new Map<number, PlayerScore>();
   for (const [id, b] of computeMatchScoreBreakdowns(participants, classes)) {
-    scores.set(id, { score: b.score, raw: b.raw, badge: b.badge });
+    scores.set(id, { score: b.score, raw: b.raw, badge: b.badge, breakdown: b });
   }
   return scores;
 }
@@ -1598,14 +1839,19 @@ export function computeMatchScores(
 // weight, benchmark or scale rescoring stored games without anyone remembering to bump a version.
 export function scoreConfigHash(): string {
   const text = JSON.stringify([
+    traitConfig,
+    ratingConfig,
+    ratingStyleConfig,
+    ratingTagConfig,
     SCORE_TUNING,
     MULTIKILL_BONUS,
     [WIN_BONUS, ARENA_WIN_BONUS, FIRST_PLACE_BONUS, FIRST_BLOOD_BONUS, OBJECTIVE_STEAL_BONUS],
     [CARRY_KNEE, CARRY_SPAN, CARRY_MAX],
     [LOW_SAMPLE_SECONDS, AFK, KDA_CAP, KP_CAP],
     [ARAM_WEIGHTS, SR_ROLE_WEIGHTS, SR_BENCH, SR_CLASS_MOD, ARENA_WEIGHTS, ARENA_PLACEMENT_WEIGHT],
-    [ARAM_QUEUES, SR_QUEUES, ARENA_QUEUES].map((s) => [...s]),
-    [CURVE, SCALE, CLASS_WEIGHTS, DEFAULT_WEIGHTS],
+    [ARAM_QUEUES, SR_QUEUES, ARENA_QUEUE_IDS].map((s) => [...s]),
+    arenaLobbyShapes,
+    [GENERIC_TUNING, CLASS_WEIGHTS, DEFAULT_WEIGHTS],
     [CONTRIBUTION_LIVE, CONTRIBUTION_BONUS, MAYHEM_STYLE, MAYHEM_ITEM_GROUPS],
     [
       CLUTCH,

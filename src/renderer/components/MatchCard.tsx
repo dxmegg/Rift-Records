@@ -2,13 +2,11 @@ import { type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { kdaValue, qualityTier } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
 import { useNavigate } from "react-router-dom";
-import type { ChampionData, MatchListItem } from "../../shared/api";
-import { computeMatchScoreBreakdowns } from "../../shared/opScore";
+import type { MatchListItem } from "../../shared/api";
+import { readRating } from "../../shared/opScore";
 import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
-import { useChampionData, useRuneData } from "../hooks/useChampions";
-import { parseParticipants, scoreInputsFor } from "../lib/participants";
-import { ScoreBreakdownTooltip, ScoreBreakdownTrigger } from "./ScoreBreakdownTooltip";
-import { useIpc } from "../hooks/useIpc";
+import { useRuneData } from "../hooks/useChampions";
+import { ScoreBreakdownTooltip, ScoreBreakdownTrigger, RatingTags } from "./ScoreBreakdownTooltip";
 import { formatDuration, formatNumber, formatTimeAgo, gameEndedAt, kdaRatio } from "../lib/format";
 import { parseRuneIds, splitRuneSelections } from "../lib/runes";
 import { parseAugmentIds } from "./AugmentGrid";
@@ -100,45 +98,6 @@ function BarStat({
   );
 }
 
-function HistoryScoreBreakdown({
-  match,
-  champData,
-}: {
-  match: MatchListItem;
-  champData: ChampionData;
-}) {
-  const {
-    data: detail,
-    loading,
-    error,
-  } = useIpc(() => window.api.getMatchDetail(match.game_id), [match.game_id]);
-  if (loading) return <p role="status">Loading score breakdown…</p>;
-  if (error || !detail) return <p>Score breakdown unavailable.</p>;
-  const players = parseParticipants(detail.participants, null);
-  const self =
-    (match.puuid ? players.find((p) => p.puuid === match.puuid) : undefined) ??
-    players.find(
-      (p) =>
-        p.championId === match.champion_id &&
-        p.kills === match.kills &&
-        p.deaths === match.deaths &&
-        p.assists === match.assists,
-    );
-  const classes = Object.fromEntries(
-    players.map((p) => [p.championId, champData?.[p.championId]?.class]),
-  );
-  const breakdown =
-    self &&
-    computeMatchScoreBreakdowns(scoreInputsFor(detail.participants, detail.game), classes).get(
-      self.participantId,
-    );
-  return breakdown ? (
-    <ScoreBreakdownTooltip breakdown={breakdown} />
-  ) : (
-    <p>Score breakdown unavailable.</p>
-  );
-}
-
 export function MatchCard({
   match,
   championName,
@@ -150,7 +109,7 @@ export function MatchCard({
 }) {
   const navigate = useNavigate();
   const runeData = useRuneData();
-  const champData = useChampionData();
+  const rating = readRating(match.score_breakdown_json);
   const isRemake = match.is_remake === 1;
   const isWin = !!match.win;
   const tone = isRemake ? "remake" : isWin ? "win" : "loss";
@@ -166,7 +125,7 @@ export function MatchCard({
   const runeSetup = splitRuneSelections(runeIds, match.primary_style, match.secondary_style);
   const items = [match.item0, match.item1, match.item2, match.item3, match.item4, match.item5];
 
-  const open = () => navigate(`/match/${match.game_id}`);
+  const open = () => navigate(`/match/${match.game_id}`, { state: { account: match.puuid } });
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -227,9 +186,16 @@ export function MatchCard({
         </div>
       </div>
 
-      <ScoreBreakdownTrigger score={match.score} badge={match.score_badge}>
-        <HistoryScoreBreakdown match={match} champData={champData} />
-      </ScoreBreakdownTrigger>
+      <div className="min-w-0 text-center">
+        <ScoreBreakdownTrigger score={match.score} badge={match.score_badge}>
+          {rating ? (
+            <ScoreBreakdownTooltip breakdown={rating} />
+          ) : (
+            <p>Rating breakdown unavailable.</p>
+          )}
+        </ScoreBreakdownTrigger>
+        <RatingTags tags={rating?.tags} />
+      </div>
 
       <div>
         <div className="whitespace-nowrap font-display text-title font-bold tabular-nums text-lol-text-bright">

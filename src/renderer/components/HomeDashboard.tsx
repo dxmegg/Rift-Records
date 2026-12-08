@@ -846,8 +846,8 @@ export function HomeDashboard({
       },
     },
     {
-      label: "OP score",
-      value: periodScore != null ? periodScore.toFixed(1) : "—",
+      label: "Rift Rating",
+      value: periodScore != null ? periodScore.toFixed(0) : "—",
       quality: qualityTier("score", periodScore, null),
       actions: (
         <div className="flex shrink-0 items-center gap-1">
@@ -868,25 +868,25 @@ export function HomeDashboard({
                 type="button"
                 variant="ghost"
                 className="size-6 p-0"
-                aria-label="How OP score works"
+                aria-label="How Rift Rating works"
               >
                 <CircleHelp className="size-4" aria-hidden="true" />
               </Button>
             </PopoverTrigger>
             <PopoverContent
-              aria-label="How OP score works"
+              aria-label="How Rift Rating works"
               className="w-72 max-w-[calc(100vw-16px)] space-y-2"
               collisionPadding={8}
             >
-              <p className="font-semibold">How OP score works</p>
+              <p className="font-semibold">How Rift Rating works</p>
               <p>
-                Each match is scored from 1 to 10. The large number and dashed line show your
+                Each match is scored from 0 to 100. The large number and dashed line show your
                 average for the selected filters. Each bar is one of your recent scored matches.
               </p>
               <p>
-                In Mayhem, earn up to 9 points for combat, frontline play, support and crowd
-                control, and turret participation. Champion class changes the weights. Wins,
-                multikills and first blood can add bonus points.
+                Mayhem and ranked or draft Rift games use combat, survival, support, objectives and
+                tempo. Bonuses add up to 10 points. The breakdown shows which pillars counted in
+                each match.
               </p>
               <p>
                 Other modes use their own weights and rules. Open the score breakdown in Match
@@ -899,7 +899,7 @@ export function HomeDashboard({
       chart: {
         kind: "bars",
         values: scoreSeries,
-        domain: [1, 10],
+        domain: [0, 100],
         reference: periodScore ?? undefined,
         caption: scoreSeries.length
           ? `Last ${scoreSeries.length} scored · ${sortScore ? "highest first" : "newest right"}`
@@ -1156,9 +1156,9 @@ export function HomeDashboard({
                     </div>
                   </div>
                   <div>
-                    <div className={LABEL}>OP score</div>
+                    <div className={LABEL}>Rift Rating</div>
                     <div className="font-display text-title font-bold text-lol-text-bright">
-                      {lastMatch.score != null ? lastMatch.score.toFixed(1) : "—"}
+                      {lastMatch.score != null ? lastMatch.score.toFixed(0) : "—"}
                     </div>
                   </div>
                 </div>
@@ -1212,15 +1212,15 @@ export function HomeDashboard({
           className="md:col-span-2 lg:col-span-1 lg:row-span-2"
         >
           <div className="text-body leading-snug text-lol-text">
-            Each bar is one game: height = OP score (0–10), green = win, red = loss. Newest on the
-            right.
+            Each bar is one game: height = Rift Rating (0–100), green = win, red = loss. Newest on
+            the right.
           </div>
           <div className="relative mt-3 min-h-[170px] flex-1">
-            {[10, 5, 0].map((tick) => (
+            {[100, 50, 0].map((tick) => (
               <div
                 key={tick}
                 className="absolute inset-x-0 flex items-center gap-2"
-                style={{ bottom: `${tick * 10}%` }}
+                style={{ bottom: `${tick}%` }}
               >
                 <span className="w-4 text-right text-caption font-bold text-fg-subtle">{tick}</span>
                 <i className="block h-px flex-1 bg-white/[0.07]" />
@@ -1228,8 +1228,7 @@ export function HomeDashboard({
             ))}
             <div className="absolute inset-y-0 left-6 right-0 flex items-end gap-[3px]">
               {recentForm.map((game) => {
-                const height =
-                  game.score != null ? Math.max(6, Math.min(100, game.score * 10)) : 30;
+                const height = game.score != null ? Math.max(6, Math.min(100, game.score)) : 30;
                 return (
                   <Tooltip key={game.game_id}>
                     <TooltipTrigger asChild>
@@ -1243,7 +1242,7 @@ export function HomeDashboard({
                       />
                     </TooltipTrigger>
                     <TooltipContent>
-                      {`${getChampionName(champData, game.champion_id)} · ${game.win ? "Win" : "Loss"} · score ${game.score != null ? game.score.toFixed(1) : "n/a"}`}
+                      {`${getChampionName(champData, game.champion_id)} · ${game.win ? "Win" : "Loss"} · score ${game.score != null ? game.score.toFixed(0) : "n/a"}`}
                     </TooltipContent>
                   </Tooltip>
                 );
@@ -1274,7 +1273,7 @@ export function HomeDashboard({
               tone={winRate >= 50 ? "win" : "loss"}
             />
             <BigStatMini label="Avg KDA" value={games > 0 ? avgKda.toFixed(2) : "—"} />
-            <BigStatMini label="Avg score" value={avgOp != null ? avgOp.toFixed(1) : "—"} />
+            <BigStatMini label="Avg score" value={avgOp != null ? avgOp.toFixed(0) : "—"} />
             <BigStatMini label="Avg damage" value={avgDamage} />
           </div>
         </HubCard>
@@ -1304,7 +1303,7 @@ export function HomeDashboard({
                       title="Game score"
                       className={`w-9 text-right font-display text-body ${game.score != null ? scoreClass(game.score) : "text-lol-text"}`}
                     >
-                      {game.score != null ? game.score.toFixed(1) : "—"}
+                      {game.score != null ? game.score.toFixed(0) : "—"}
                     </b>
                   </Link>
                 );

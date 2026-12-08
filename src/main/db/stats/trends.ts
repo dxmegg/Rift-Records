@@ -630,8 +630,8 @@ export function getTrendsData(
           ) THEN 1 ELSE 0 END), 0) as firstBloodWr,
         SUM(CASE WHEN (ps.kills + ps.assists) * 1.0 / MAX(ps.deaths, 1) > 3 THEN ps.win ELSE 0 END) * 100.0 /
           NULLIF(SUM(CASE WHEN (ps.kills + ps.assists) * 1.0 / MAX(ps.deaths, 1) > 3 THEN 1 ELSE 0 END), 0) as kda3Wr,
-        SUM(CASE WHEN ps.score >= 7 THEN ps.win ELSE 0 END) * 100.0 /
-          NULLIF(SUM(CASE WHEN ps.score >= 7 THEN 1 ELSE 0 END), 0) as score7Wr
+        SUM(CASE WHEN ps.score >= 70 THEN ps.win ELSE 0 END) * 100.0 /
+          NULLIF(SUM(CASE WHEN ps.score >= 70 THEN 1 ELSE 0 END), 0) as score7Wr
       ${roleFromSql}
       ${whereSql}
     `)

@@ -1,3 +1,6 @@
+import { backfillScores } from "./scoring";
+import { invalidateDashboardCache } from "./dashboard-cache";
+import { ratingMode } from "../../shared/opScore";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { db } from "../db";
 import { applyEogTelemetry, getEogBlock } from "./eog";
@@ -52,16 +55,24 @@ export function saveLiveStatPeaks(rec: LiveStatRecording): void {
 }
 
 // One row per game, overwritten by every checkpoint so the last write is the final state
-export function saveLiveGameData(gameId: number, puuid: string, data: StoredLiveBody): void {
+export function saveLiveGameData(gameId: number, puuid: string, data: StoredLiveBody): boolean {
   const payload = gzipSync(JSON.stringify(data));
-  db.prepare(
-    `INSERT INTO live_game_data (game_id, puuid, duration_s, payload, recorded_at)
+  const game = db.prepare("SELECT queue_id FROM games WHERE game_id = ? LIMIT 1").get(gameId) as
+    | { queue_id: number }
+    | undefined;
+  const rescored = db.transaction(() => {
+    db.prepare(
+      `INSERT INTO live_game_data (game_id, puuid, duration_s, payload, recorded_at)
      VALUES (?, ?, ?, ?, ?)
      ON CONFLICT(game_id, puuid) DO UPDATE SET
        duration_s = excluded.duration_s,
        payload = excluded.payload,
        recorded_at = excluded.recorded_at`,
-  ).run(gameId, puuid, Math.round(data.snapshot.game?.timeSec ?? 0), payload, Date.now());
+    ).run(gameId, puuid, Math.round(data.snapshot.game?.timeSec ?? 0), payload, Date.now());
+    return ratingMode(game?.queue_id) ? backfillScores([gameId]) : 0;
+  })();
+  if (rescored > 0) invalidateDashboardCache();
+  return rescored > 0;
 }
 
 export function getLiveGameData(gameId: number): StoredLiveGame | null {

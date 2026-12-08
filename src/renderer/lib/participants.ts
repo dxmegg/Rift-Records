@@ -60,6 +60,7 @@ export function scoreInputsFor(
     healOnTeammates: p.totalHealOnTeammates,
     shieldedOnTeammates: p.totalDamageShieldedOnTeammates,
     damageToObjectives: p.damageToObjectives,
+    damageDealtToTurrets: p.damageToTurrets,
     firstBlood: p.firstBloodKill,
     objectivesStolen: p.objectivesStolen,
     turretTakedowns: p.challenges?.turretTakedowns,

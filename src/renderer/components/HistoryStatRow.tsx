@@ -82,8 +82,8 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
       : null;
 
   const scoreExtras: Array<[string, string, string]> = [];
-  const addExtra = (label: string, value: number | null | undefined, tone: string, digits = 1) => {
-    if (value != null) scoreExtras.push([label, value.toFixed(digits), tone]);
+  const addExtra = (label: string, value: number | null | undefined, tone: string) => {
+    if (value != null) scoreExtras.push([label, value.toFixed(0), tone]);
   };
   addExtra("Average in wins", props.avgScoreWins, "text-lol-win");
   addExtra("Average in losses", props.avgScoreLosses, "text-lol-loss-text");
@@ -91,13 +91,15 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
     "Best game",
     props.bestScore,
     props.bestScore != null ? scoreClass(props.bestScore) : "text-lol-text-bright",
-    2,
   );
-  addExtra("Worst game", props.worstScore, "text-lol-text-bright", 2);
+  addExtra("Worst game", props.worstScore, "text-lol-text-bright");
   if (props.avgScoreWins != null && props.avgScoreLosses != null)
     scoreExtras.push([
       "Win vs loss gap",
-      `+${(props.avgScoreWins - props.avgScoreLosses).toFixed(1)}`,
+      (props.avgScoreWins - props.avgScoreLosses).toLocaleString("en", {
+        signDisplay: "exceptZero",
+        maximumFractionDigits: 0,
+      }),
       "text-lol-text-bright",
     ]);
   scoreExtras.push([
@@ -173,15 +175,15 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
               <b
                 className={`font-display text-display font-bold leading-none ${props.avgScore != null ? scoreClass(props.avgScore) : "text-lol-text-bright"}`}
               >
-                {props.avgScore != null ? props.avgScore.toFixed(1) : "—"}
-                <small className="text-section font-medium text-lol-text">/10</small>
+                {props.avgScore != null ? props.avgScore.toFixed(0) : "—"}
+                <small className="text-section font-medium text-lol-text">/100</small>
               </b>
             </div>
             <div className="text-right">
               <span className="block text-body text-lol-text">Team average</span>
               <b className="font-display text-display font-bold leading-none text-fg-subtle">
-                {props.teamAvgScore != null ? props.teamAvgScore.toFixed(1) : "—"}
-                <small className="text-section font-medium text-lol-text">/10</small>
+                {props.teamAvgScore != null ? props.teamAvgScore.toFixed(0) : "—"}
+                <small className="text-section font-medium text-lol-text">/100</small>
               </b>
             </div>
           </div>
@@ -190,14 +192,14 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
               <div className="relative h-2 rounded-full bg-white/[0.06]">
                 <i
                   className="absolute inset-y-0 left-0 rounded-full bg-lol-text"
-                  style={{ width: `${Math.min(100, props.avgScore * 10)}%` }}
+                  style={{ width: `${props.avgScore}%` }}
                 />
                 {props.teamAvgScore != null && (
                   <i
                     title="Team average"
                     className="absolute -top-1 h-4 w-0.5 rounded-tile bg-lol-text-bright/70"
                     style={{
-                      left: `${Math.min(100, props.teamAvgScore * 10)}%`,
+                      left: `${props.teamAvgScore}%`,
                     }}
                   />
                 )}
@@ -207,10 +209,10 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                 {vsTeam != null && (
                   <span className={vsTeam >= 0 ? "text-lol-win" : "text-lol-loss-text"}>
                     {vsTeam >= 0 ? "+" : ""}
-                    {vsTeam.toFixed(1)} vs team average
+                    {vsTeam.toFixed(0)} vs team average
                   </span>
                 )}
-                <span>10</span>
+                <span>100</span>
               </div>
             </div>
           )}

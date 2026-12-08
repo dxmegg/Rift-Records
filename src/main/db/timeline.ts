@@ -25,7 +25,7 @@ import {
   type TargetGame,
 } from "../../shared/data-download";
 import { applyQueueFilter, participantFilter, ownerFilter } from "./filters";
-import { SCORE_SHUTDOWN } from "../../shared/opScore";
+import { SCORE_SHUTDOWN, ratingMode } from "../../shared/opScore";
 import { backfillScores, SCORE_SHUTDOWN_EVENT } from "./scoring";
 import { invalidateDashboardCache } from "./dashboard-cache";
 
@@ -610,7 +610,10 @@ export function insertTimeline(gameId: number, parsed: ParsedTimeline, rawPayloa
         event.position_y,
       );
     }
-    return hasShutdown || hadShutdown ? backfillScores([gameId]) : 0;
+    const game = db.prepare("SELECT queue_id FROM games WHERE game_id = ? LIMIT 1").get(gameId) as
+      | { queue_id: number }
+      | undefined;
+    return hasShutdown || hadShutdown || ratingMode(game?.queue_id) ? backfillScores([gameId]) : 0;
   });
   if (tx() > 0) invalidateDashboardCache();
   console.log("[db] insertTimeline done:", {

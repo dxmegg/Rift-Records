@@ -28,10 +28,12 @@ import {
   recalculateAllScores,
   checkScoreBackfill,
   repairDerivedScores,
+  saveLiveGameData,
+  getDashboardData,
   getTrendsData,
   getTrendsAugments,
 } from "../../src/main/db";
-import { MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
+import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
 import { computeMatchScoreBreakdowns } from "../../src/shared/opScore";
 import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
 import { SCHEMA_VERSION } from "../../src/main/db/schema";
@@ -39,9 +41,12 @@ import {
   deleteGame,
   deleteGamePreview,
   getMatchParticipants,
+  getMatchDetail,
+  getMatchHistory,
   isDeletedGame,
 } from "../../src/main/db/matches";
 import { SCORE_ROW_COLUMNS, scoreInputsFromRows, type ScoreRow } from "../../src/main/db/scoring";
+import { gameTempo } from "../../src/main/db/rating-tempo";
 import { restoreSummonerFull } from "../../src/main/db/summoner";
 import { getChampionClasses } from "../../src/main/dragon";
 import { scoreInputsFor } from "../../src/renderer/lib/participants";
@@ -54,7 +59,8 @@ import {
   listBackups,
   restoreBackup,
 } from "../../src/main/backup";
-import { getBackupDir, getDbDir } from "../../src/main/paths";
+import { getBackupDir, getDbDir, setLocations } from "../../src/main/paths";
+import { getCachedDashboard, setCachedDashboard } from "../../src/main/db/dashboard-cache";
 
 const base = process.env.RR_TEST_DIR as string;
 const ALICE = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
@@ -97,7 +103,7 @@ function game(gameId: number, owner: string, other: string, ownerName = "Player0
   };
 }
 
-function seed(): void {
+async function seed(): Promise<void> {
   for (const [puuid, name] of [
     [ALICE, "Alice"],
     [BOB, "Bob"],
@@ -157,7 +163,7 @@ function seed(): void {
   db.prepare("INSERT INTO ignored_games (game_id) VALUES (999)").run();
   // What the app does at startup: owner rows moved to the account's id, scores from full rows
   reconcileOwnerPuuids();
-  recalculateAllScores();
+  await recalculateAllScores();
   db.prepare(
     "INSERT INTO riot_sync_state (puuid, platform, last_sync_at, last_match_id, complete) VALUES (?, 'eun1', 5, 'EUN1_1002', 1)",
   ).run(ALICE);
@@ -354,7 +360,7 @@ assert.equal(inspectGame(424242, []), null);
 
 // ---- export → import ----
 await openDb("source");
-seed();
+await seed();
 const original = fingerprint();
 assert.equal(original.games, 4);
 const exportFile = path.join(base, "export.json.gz");
@@ -573,7 +579,7 @@ assert.equal(getSetting("auto_backup"), "true");
 
 // ---- a v33 database comes up to v34 with every row ----
 await openDb("v33");
-seed();
+await seed();
 // A v33 summoner has no account data columns: the upgrade adds them empty
 const ACCOUNT_DATA = [
   "mastery_full_json",
@@ -656,9 +662,135 @@ assert.equal(db.pragma("user_version", { simple: true }), SCHEMA_VERSION);
 assert.deepEqual(await restoreBackup(oldSnapshot.file), { games: 4 });
 assert.deepEqual(fingerprint(), beforeUpgrade);
 
+// ---- Rift Rating upgrades an old schema which genuinely lacks all three breakdown columns ----
+for (const version of [6, 36]) {
+  const name = `rating-v${version}`;
+  await openDb(name);
+  await seed();
+  for (const table of ["player_stats", "tracked_game_stats", "match_participants"]) {
+    db.exec(`ALTER TABLE ${table} DROP COLUMN score_breakdown_json`);
+    db.exec(`UPDATE ${table} SET score = 7.3 WHERE game_id = 1001`);
+  }
+  if (version === 6) db.exec("DELETE FROM player_stats WHERE game_id = 1001");
+  db.pragma(`user_version = ${version}`);
+  await openDb(name);
+  assert.equal(db.pragma("user_version", { simple: true }), SCHEMA_VERSION);
+  for (const table of ["player_stats", "tracked_game_stats", "match_participants"]) {
+    const row = db
+      .prepare(`SELECT score, score_breakdown_json FROM ${table} WHERE game_id = 1001 LIMIT 1`)
+      .get() as { score: number; score_breakdown_json: string | null } | undefined;
+    assert.ok(row, `v${version} ${table}`);
+    if (version === 6) assert.ok(row.score_breakdown_json, `rebuild v6 ${table}`);
+    else assert.deepEqual(row, { score: 73, score_breakdown_json: null });
+  }
+}
+
+// A failed v37 snapshot stops the upgrade without triggering corruption recovery.
+await openDb("rating-backup-error");
+await seed();
+db.pragma("user_version = 36");
+const backupPath = path.join(getDbDir(), "not-a-backup-directory");
+fs.writeFileSync(backupPath, "occupied");
+setLocations({ backupDir: backupPath });
+closeDatabase();
+await assert.rejects(() => initDatabaseWithRecovery(), { code: "MIGRATION_FAILED" });
+assert.equal(getRecoveryReport(), null);
+assert.equal(db.pragma("user_version", { simple: true }), 36);
+assert.equal(db.prepare("SELECT COUNT(*) FROM games LIMIT 1").pluck().get(), 4);
+
+// ---- Arena placement stays consistent across stored history, details, and participants ----
+await openDb("arena-result");
+await seed();
+const arenaGameIds: number[] = [];
+for (const [teams, size, queue, cutoff] of [
+  [4, 2, 1700, 2],
+  [6, 3, 1740, 3],
+  [8, 2, 1750, 4],
+]) {
+  const arenaId = 7020 + teams;
+  const baseGame = game(arenaId, ALICE, BOB);
+  const arena = {
+    ...baseGame,
+    gameMode: "CHERRY",
+    queueId: queue,
+    participants: Array.from({ length: teams * size }, (_, i) => {
+      const placement = Math.floor(i / size) + 1;
+      return {
+        ...baseGame.participants[i % 10],
+        puuid: i === (cutoff - 1) * size ? ALICE : i === cutoff * size ? BOB : `arena-p${i}`,
+        participantId: i + 1,
+        playerSubteamId: placement,
+        playerSubteamPlacement: placement,
+        win: placement > cutoff,
+        ...(i === 0 ? {} : { damageSelfMitigated: i === 1 ? 0 : 1000 }),
+      };
+    }),
+  };
+  assert.ok(insertGameFull(arena, ALICE, "lcu"));
+  assert.ok(insertGameFull(arena, BOB, "lcu"));
+  assert.equal(getMatchDetail(arenaId).stats.win, 1, `ingest ${teams}×${size}`);
+  assert.equal(getMatchDetail(arenaId, BOB).stats.win, 0);
+  arenaGameIds.push(arenaId);
+}
+for (const table of ["player_stats", "tracked_game_stats", "match_participants"]) {
+  db.exec(`UPDATE ${table} SET win = 1 - win`);
+}
+setSetting("score_formula_version", "old");
+assert.ok(await checkScoreBackfill());
+for (const arenaId of arenaGameIds) {
+  const detail = getMatchDetail(arenaId);
+  assert.equal(detail.stats.win, 1);
+  assert.equal(getMatchDetail(arenaId, BOB).stats.win, 0);
+  assert.deepEqual(
+    detail.participants
+      .slice(0, 3)
+      .map((p: { damageSelfMitigated: number | null }) => p.damageSelfMitigated),
+    [null, 0, 1000],
+  );
+  const inputRows = db
+    .prepare(
+      `SELECT game_id, ${SCORE_ROW_COLUMNS} FROM match_participants WHERE game_id = ? ORDER BY participant_id LIMIT 18`,
+    )
+    .all(arenaId) as ScoreRow[];
+  assert.deepEqual(
+    scoreInputsFromRows(inputRows)
+      .slice(0, 3)
+      .map((p) => p.damageSelfMitigated),
+    [null, 0, 1000],
+  );
+  assert.equal(detail.participants.find((p: { puuid: string }) => p.puuid === ALICE).win, true);
+  assert.equal(detail.participants.find((p: { puuid: string }) => p.puuid === BOB).win, false);
+}
+assert.equal(getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, result: "win" }).total, 3);
+assert.equal(
+  getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, account: BOB, result: "loss" }).total,
+  3,
+);
+
+// A committed Live update invalidates an already cached dashboard for that history.
+const liveId = 7030;
+assert.ok(insertGameFull(game(liveId, ALICE, BOB), ALICE, "lcu"));
+const livePayload = {
+  snapshot: {
+    fetchedAt: 0,
+    state: "in-game" as const,
+    gameflowPhase: "InProgress",
+    game: null,
+    me: null,
+    players: [],
+    events: [],
+    raw: {},
+  },
+  series: [],
+};
+setCachedDashboard("live-test", getDashboardData());
+assert.ok(getCachedDashboard("live-test"));
+assert.equal(saveLiveGameData(liveId, ALICE, livePayload), true);
+assert.equal(getCachedDashboard("live-test"), undefined);
+
 // ---- a game stored from a searched player's history becomes Alice's own once she fetches it ----
 await openDb("adopt-foreign");
-seed();
+await seed();
 // Bob picked augment 111, Alice 222
 const searched = game(3001, BOB, ALICE);
 Object.assign(searched.participants[0], { playerAugment1: 111 });
@@ -690,7 +822,7 @@ assert.equal(getSetting("puuid_reconciled_v1"), "1");
 
 // ---- Recent form: the 30 latest games, oldest first ----
 await openDb("recent-form");
-seed();
+await seed();
 for (let gameId = 2001; gameId <= 2032; gameId++) {
   assert.ok(insertGameFull(game(gameId, ALICE, "x"), ALICE, "lcu"));
 }
@@ -740,7 +872,7 @@ assert.deepEqual(getTrendsData(undefined, ALICE, "7d").streaks.recentGames, []);
 
 // ---- Augments tab: the owner's own augments of Mayhem games, in the range and the one before ----
 await openDb("trends-augments");
-seed();
+await seed();
 const DAY = 86_400_000;
 const mayhemGame = (gameId: number, daysAgo: number, augments: number[]) => {
   const g = game(gameId, ALICE, "x");
@@ -838,7 +970,7 @@ assert.equal(getTrendsAugments(450, ALICE, "all").games, 0);
 
 // ---- the repair of chosen games rebuilds them from their stored data, and only them ----
 await openDb("rebuild");
-seed();
+await seed();
 const rowsOf = (gameId: number) =>
   db
     .prepare("SELECT * FROM match_participants WHERE game_id = ? ORDER BY participant_id")
@@ -1032,6 +1164,7 @@ const mayhemRows = db
 const sqliteInputs = scoreInputsFromRows(mayhemRows);
 const detailPlayers = getMatchParticipants(2001);
 const [detailParticipant] = detailPlayers;
+assert.equal(detailParticipant.score, afterTimeline[0]);
 for (const key of [
   "items",
   "augments",
@@ -1066,19 +1199,49 @@ assert.deepEqual(
   afterTimeline,
 );
 
+const tempoPlayers = [
+  { participant_id: 1, team_id: 100, game_name: "Alice", tag_line: "TEST" },
+  { participant_id: 6, team_id: 200, game_name: "Bob", tag_line: "TEST" },
+];
+const storeTempoSample = db.prepare(`
+  INSERT INTO live_game_data (game_id, puuid, duration_s, payload, recorded_at)
+  VALUES (2001, ?, 600, ?, 1)
+  ON CONFLICT(game_id, puuid) DO UPDATE SET payload = excluded.payload
+`);
+const activeSample = [0, 0, 0, 24, 1200, 6, 0, 0, 0];
+for (const [level, valid] of [
+  [0, false],
+  [1, true],
+] as const) {
+  const live = {
+    playerIds: ["Alice#TEST", "Bob#TEST"],
+    series: [
+      { t: 300, players: [activeSample, activeSample] },
+      { t: 600, players: [activeSample, [0, 0, 0, 0, 0, level, 0, 0, 0]] },
+    ],
+  };
+  storeTempoSample.run(ALICE, zlib.gzipSync(JSON.stringify(live)));
+  assert.equal(gameTempo(2001, tempoPlayers, "mayhem").has(6), valid);
+}
+
 setSetting("score_formula_version", "old");
 db.exec(`CREATE TRIGGER stop_score_write BEFORE UPDATE OF score ON player_stats
   BEGIN SELECT RAISE(ABORT, 'interrupted rescore'); END;`);
-assert.throws(() => checkScoreBackfill(), /interrupted rescore/);
+await assert.rejects(() => checkScoreBackfill(), /interrupted rescore/);
 assert.equal(getSetting("score_formula_version"), "old");
 assert.deepEqual(lobbyScores.all(), afterTimeline);
 db.exec("DROP TRIGGER stop_score_write");
 
+// A damaged breakdown is repaired once.
+db.exec("UPDATE player_stats SET score_breakdown_json = 'broken' WHERE game_id = 2001");
+assert.deepEqual(await repairDerivedScores(), { repaired: 1 });
+assert.deepEqual(await repairDerivedScores(), { repaired: 0 });
+
 // A remake clears every stored score and startup repair leaves it empty.
 db.prepare("UPDATE games SET is_remake = 1 WHERE game_id = 2001").run();
-assert.ok(checkScoreBackfill());
-assert.equal(checkScoreBackfill(), false);
-repairDerivedScores();
+assert.ok(await checkScoreBackfill());
+assert.equal(await checkScoreBackfill(), false);
+assert.deepEqual(await repairDerivedScores(), { repaired: 0 });
 assert.equal(
   db
     .prepare(`

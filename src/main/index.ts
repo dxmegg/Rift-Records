@@ -383,10 +383,10 @@ app
     // Recompute stored scores once champion class data is available, so the
     // backfill uses the same class weights as insert-time scoring.
     waitForChampionData()
-      .then(() => {
+      .then(async () => {
         const trackedRowsAdded = backfillMissingTrackedRows();
-        const rescored = checkScoreBackfill();
-        const { repaired } = rescored ? { repaired: 0 } : repairDerivedScores();
+        const rescored = await checkScoreBackfill();
+        const { repaired } = rescored ? { repaired: 0 } : await repairDerivedScores();
         runScoreBackfillIfNeeded();
         if (rescored || repaired > 0 || trackedRowsAdded > 0) {
           if (rescored) console.log("[score] formula changed, stored scores recomputed");

@@ -334,7 +334,7 @@ export default function Champions() {
         <HighlightCard
           title="Highest average score"
           champion={highestScore}
-          value={highestScore?.avg_score != null ? highestScore.avg_score.toFixed(1) : "—"}
+          value={highestScore?.avg_score != null ? highestScore.avg_score.toFixed(0) : "—"}
           caption={
             highestScore
               ? `across ${formatNumber(highestScore.games)} games`
@@ -501,7 +501,7 @@ export default function Champions() {
                             : "text-lol-text"
                         }`}
                       >
-                        {r.avg_score?.toFixed(1) ?? "—"}
+                        {r.avg_score?.toFixed(0) ?? "—"}
                       </div>
                       <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[10].align}`}>
                         <>

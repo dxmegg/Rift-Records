@@ -434,7 +434,7 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
         {figure("win rate", `${winRate.toFixed(0)}%`)}
         {figure(
           "avg score",
-          avgScore == null ? "—" : avgScore.toFixed(1),
+          avgScore == null ? "—" : avgScore.toFixed(0),
           undefined,
           avgScore == null ? undefined : (qualityTier("score", avgScore, null) ?? undefined),
         )}
@@ -552,7 +552,7 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
                   {kda.toFixed(2)} KDA
                 </span>
                 <b className="mt-1 text-title font-mono tabular-nums text-lol-text-bright">
-                  {game.score == null ? "—" : `★ ${game.score.toFixed(1)}`}
+                  {game.score == null ? "—" : `★ ${game.score.toFixed(0)}`}
                 </b>
               </button>
             </Hover>

@@ -2,17 +2,40 @@ import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { type QualityMode, kdaValue, qualityTier, scoreClass } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
 import type { MatchDetail, ParsedParticipant } from "../lib/types";
-import { parseParticipants, groupByTeam, scoreInputsFor } from "../lib/participants";
+import { parseParticipants, groupByTeam } from "../lib/participants";
 import { getChampionName, useRuneData } from "../hooks/useChampions";
 import { formatKDA, formatNumber, kdaRatio } from "../lib/format";
 import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
-import { computeMatchScoreBreakdowns, type ScoreBreakdown } from "../../shared/opScore";
+import {
+  arenaVictory,
+  completeArenaLobby,
+  readRating,
+  type ScoreBreakdown,
+} from "../../shared/opScore";
 import { ScoreBreakdownTooltip, ScoreBreakdownTrigger } from "./ScoreBreakdownTooltip";
 import ChampionIcon from "./ChampionIcon";
 import AugmentIcon from "./AugmentIcon";
 import ItemIcon from "./ItemIcon";
 import { RuneSetupGrid } from "./RuneSetup";
 import SummonerSpellIcon from "./SummonerSpellIcon";
+
+type MatchRating = {
+  value: number;
+  breakdown: ScoreBreakdown | null;
+  badge: ScoreBreakdown["badge"];
+};
+
+function MatchRatingCell({ score }: { score?: MatchRating }) {
+  return (
+    <ScoreBreakdownTrigger score={score?.value ?? null} badge={score?.badge}>
+      {score?.breakdown ? (
+        <ScoreBreakdownTooltip breakdown={score.breakdown} />
+      ) : (
+        <p>Rating breakdown unavailable.</p>
+      )}
+    </ScoreBreakdownTrigger>
+  );
+}
 
 // player | score | KDA | damage | healed | tanked | gold | CS | build | augments or runes
 const GRID_COLS =
@@ -39,11 +62,16 @@ export default function MatchScoreboard({
   );
   const teams = useMemo(() => groupByTeam(participants), [participants]);
   const scores = useMemo(() => {
-    if (detail.game.is_remake) return new Map<number, ScoreBreakdown>();
-    const classes: Record<number, string | undefined> = {};
-    for (const p of participants) classes[p.championId] = champData?.[p.championId]?.class;
-    return computeMatchScoreBreakdowns(scoreInputsFor(detail.participants, detail.game), classes);
-  }, [participants, champData, detail.game, detail.participants]);
+    const result = new Map<number, MatchRating>();
+    if (detail.game.is_remake) return result;
+    for (const player of detail.participants) {
+      const breakdown = readRating(player.score_breakdown_json);
+      const value = breakdown?.score ?? player.score;
+      const badge = breakdown ? breakdown.badge : (player.score_badge ?? null);
+      if (value != null) result.set(player.participantId, { value, breakdown, badge });
+    }
+    return result;
+  }, [detail.game.is_remake, detail.participants]);
 
   const gameMaxStats = useMemo(() => {
     let dmg = 0,
@@ -71,6 +99,7 @@ export default function MatchScoreboard({
         <div className={FIT_ZOOM}>
           <ArenaScoreboard
             participants={participants}
+            scores={scores}
             champData={champData}
             patch={detail.game.game_version}
             gameDuration={detail.game.game_duration}
@@ -109,16 +138,18 @@ export default function MatchScoreboard({
 const FIT_ZOOM = "@max-[1260px]:[zoom:0.9] @max-[1134px]:[zoom:0.8] @max-[1008px]:[zoom:0.72]";
 
 const ARENA_GRID_COLS =
-  "grid-cols-[28px_minmax(140px,240px)_64px_minmax(140px,220px)_minmax(140px,220px)_56px_56px_240px_220px_1fr]";
+  "grid-cols-[28px_minmax(140px,184px)_56px_64px_minmax(140px,220px)_minmax(140px,220px)_56px_56px_240px_220px_1fr]";
 
 function ArenaScoreboard({
   participants,
+  scores,
   champData,
   patch,
   gameDuration,
   onPlayerClick,
 }: {
   participants: ParsedParticipant[];
+  scores: ReadonlyMap<number, MatchRating>;
   champData: any;
   patch?: string | null;
   gameDuration: number;
@@ -128,6 +159,17 @@ function ArenaScoreboard({
     tagLine: string | null;
   }) => void;
 }) {
+  const lobby = useMemo(
+    () =>
+      completeArenaLobby(
+        participants.map((p) => ({
+          participantId: p.participantId,
+          subteamId: p.playerSubteamId,
+          placement: p.playerSubteamPlacement,
+        })),
+      ),
+    [participants],
+  );
   const subteams = useMemo(() => {
     const hasSubteams = participants.some((p) => p.playerSubteamId != null);
 
@@ -168,7 +210,9 @@ function ArenaScoreboard({
           key={subteamId}
           subteamId={subteamId}
           placement={placement}
+          victory={arenaVictory(lobby, placement) ?? players[0]?.win ?? null}
           players={players}
+          scores={scores}
           champData={champData}
           patch={patch}
           gameDuration={gameDuration}
@@ -196,7 +240,9 @@ function placementLabel(placement: number | null, subteamId: number): string {
 function ArenaTeamBlock({
   subteamId,
   placement,
+  victory,
   players,
+  scores,
   champData,
   patch,
   gameDuration,
@@ -204,7 +250,9 @@ function ArenaTeamBlock({
 }: {
   subteamId: number;
   placement: number | null;
+  victory: boolean | null;
   players: ParsedParticipant[];
+  scores: ReadonlyMap<number, MatchRating>;
   champData: any;
   patch?: string | null;
   gameDuration: number;
@@ -214,7 +262,6 @@ function ArenaTeamBlock({
     tagLine: string | null;
   }) => void;
 }) {
-  const isTopThree = placement != null ? placement <= 3 : (players[0]?.win ?? false);
   const totals = players.reduce(
     (acc, p) => {
       acc.kills += p.kills;
@@ -233,18 +280,24 @@ function ArenaTeamBlock({
     <div className="app-tile overflow-hidden p-0">
       <div
         className={`px-4 py-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 ${
-          isTopThree
-            ? "bg-gradient-to-r from-lol-win/15 via-lol-win/5 to-transparent"
-            : "bg-gradient-to-r from-lol-loss/15 via-lol-loss/5 to-transparent"
+          victory == null
+            ? ""
+            : victory
+              ? "bg-gradient-to-r from-lol-win/15 via-lol-win/5 to-transparent"
+              : "bg-gradient-to-r from-lol-loss/15 via-lol-loss/5 to-transparent"
         }`}
       >
         <span
           className={`text-body font-display font-bold uppercase tracking-wider ${
-            isTopThree ? "text-lol-win" : "text-lol-loss-text"
+            victory == null
+              ? "text-lol-text-bright"
+              : victory
+                ? "text-lol-win"
+                : "text-lol-loss-text"
           }`}
         >
           {placementLabel(placement, subteamId)}
-          {isTopThree ? " — Victory" : " — Defeat"}
+          {victory == null ? null : victory ? " — Victory" : " — Defeat"}
         </span>
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
           <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
@@ -278,9 +331,11 @@ function ArenaTeamBlock({
       </div>
       <div
         className={`h-0.5 bg-gradient-to-r ${
-          isTopThree
-            ? "from-lol-win/40 via-lol-win/15 to-transparent"
-            : "from-lol-loss/40 via-lol-loss/15 to-transparent"
+          victory == null
+            ? ""
+            : victory
+              ? "from-lol-win/40 via-lol-win/15 to-transparent"
+              : "from-lol-loss/40 via-lol-loss/15 to-transparent"
         }`}
       />
 
@@ -289,6 +344,7 @@ function ArenaTeamBlock({
       >
         <span></span>
         <span className="text-left">Player</span>
+        <span className="text-center">Score</span>
         <span className="text-center">KDA</span>
         <span className="text-right">Damage</span>
         <span className="text-right">Taken</span>
@@ -303,6 +359,7 @@ function ArenaTeamBlock({
         <ArenaPlayerRow
           key={p.participantId}
           player={p}
+          score={scores.get(p.participantId)}
           placement={placement}
           maxStats={{
             dmg: Math.max(1, ...players.map((x) => x.totalDamageDealtToChampions)),
@@ -320,6 +377,7 @@ function ArenaTeamBlock({
 
 function ArenaPlayerRow({
   player: p,
+  score,
   placement,
   maxStats,
   champData,
@@ -328,6 +386,7 @@ function ArenaPlayerRow({
   onPlayerClick,
 }: {
   player: ParsedParticipant;
+  score?: MatchRating;
   placement: number | null;
   maxStats: { dmg: number; taken: number };
   champData: any;
@@ -392,6 +451,8 @@ function ArenaPlayerRow({
         </div>
       </div>
 
+      <MatchRatingCell score={score} />
+
       <div className="text-center">
         <div className="whitespace-nowrap font-display text-body font-semibold text-lol-text-bright">
           {formatKDA(p.kills, p.deaths, p.assists)}
@@ -453,7 +514,7 @@ function TeamScoreboard({
   players: ParsedParticipant[];
   maxStats: { dmg: number; taken: number; gold: number; heal: number };
   champData: any;
-  scores: Map<number, ScoreBreakdown>;
+  scores: Map<number, MatchRating>;
   patch?: string | null;
   gameDuration: number;
   queueId: number;
@@ -488,7 +549,7 @@ function TeamScoreboard({
               <span
                 className={totals.avgScore != null ? scoreClass(totals.avgScore) : "text-lol-text"}
               >
-                {totals.avgScore != null ? totals.avgScore.toFixed(1) : "-"}
+                {totals.avgScore != null ? totals.avgScore.toFixed(0) : "-"}
               </span>
             </TeamStat>
           </div>
@@ -572,7 +633,7 @@ function TeamScoreboard({
   );
 }
 
-function computeTeamTotals(players: ParsedParticipant[], scores: Map<number, ScoreBreakdown>) {
+function computeTeamTotals(players: ParsedParticipant[], scores: Map<number, MatchRating>) {
   const t = {
     kills: 0,
     deaths: 0,
@@ -598,7 +659,7 @@ function computeTeamTotals(players: ParsedParticipant[], scores: Map<number, Sco
     t.heal += p.totalHeal;
     const s = scores.get(p.participantId);
     if (s) {
-      scoreSum += s.score;
+      scoreSum += s.value;
       scored++;
     }
   }
@@ -679,7 +740,7 @@ function PlayerRow({
   player: ParsedParticipant;
   maxStats: { dmg: number; taken: number; gold: number; heal: number };
   champData: any;
-  score?: ScoreBreakdown;
+  score?: MatchRating;
   patch?: string | null;
   gameDuration: number;
   showAugments: boolean;
@@ -741,9 +802,7 @@ function PlayerRow({
         </div>
       </div>
 
-      <ScoreBreakdownTrigger score={score?.score ?? null} badge={score?.badge}>
-        {score && <ScoreBreakdownTooltip breakdown={score} />}
-      </ScoreBreakdownTrigger>
+      <MatchRatingCell score={score} />
 
       <div>
         <div className="whitespace-nowrap font-display text-section font-bold tabular-nums text-lol-text-bright">

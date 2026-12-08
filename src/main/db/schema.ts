@@ -280,6 +280,7 @@ export function createTables() {
       pentakill_time INTEGER,
       team_position  TEXT,
       score          REAL,
+      score_breakdown_json TEXT,
       PRIMARY KEY (game_id, participant_id)
     );
 
@@ -359,6 +360,7 @@ export function createTables() {
       -- Unclamped score, ordering key only — see PlayerScore.raw
       score_raw            REAL,
       score_badge          TEXT,
+      score_breakdown_json TEXT,
       spell1 INTEGER, spell2 INTEGER,
       item0 INTEGER, item1 INTEGER, item2 INTEGER,
       item3 INTEGER, item4 INTEGER, item5 INTEGER, item6 INTEGER
@@ -384,7 +386,7 @@ export function createTables() {
       total_damage_dealt_all INTEGER NOT NULL DEFAULT 0,
       true_damage_dealt INTEGER NOT NULL DEFAULT 0,
       cs INTEGER NOT NULL DEFAULT 0, largest_critical_strike INTEGER NOT NULL DEFAULT 0,
-      score REAL, score_raw REAL, score_badge TEXT,
+      score REAL, score_raw REAL, score_badge TEXT, score_breakdown_json TEXT,
       spell1 INTEGER, spell2 INTEGER,
       item0 INTEGER, item1 INTEGER, item2 INTEGER, item3 INTEGER,
       item4 INTEGER, item5 INTEGER, item6 INTEGER,
@@ -543,7 +545,25 @@ export function createIndexes() {
 // versioning, so it could be missing any subset of the columns v1 adds — which
 // is why each step checks for its column rather than assuming. A database that
 // createTables just built is also version 0, and lands on the same no-op path.
-export const SCHEMA_VERSION = 36;
+export const SCHEMA_VERSION = 37;
+
+const ratingTables = ["player_stats", "tracked_game_stats", "match_participants"] as const;
+
+export function hasScoreBreakdownColumns(): boolean {
+  return ratingTables.every((table) => tableColumns(table).has("score_breakdown_json"));
+}
+
+export function migrateToV37(): void {
+  db.transaction(() => {
+    for (const table of ratingTables) {
+      if (!tableColumns(table).has("score_breakdown_json")) {
+        db.exec(`ALTER TABLE ${table} ADD COLUMN score_breakdown_json TEXT`);
+        const raw = table === "match_participants" ? "" : ", score_raw = score_raw * 10";
+        db.exec(`UPDATE ${table} SET score = ROUND(score * 10)${raw} WHERE score IS NOT NULL`);
+      }
+    }
+  })();
+}
 
 export function tableColumns(table: string): Set<string> {
   const rows = db.pragma(`table_info(${table})`) as { name: string }[];
@@ -2137,6 +2157,7 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
   // created by createTables above.
   const gamesCount = db.prepare("SELECT COUNT(*) as n FROM games").get() as { n: number };
   const currentSchemaReady =
+    hasScoreBreakdownColumns() &&
     ["is_remake", "puuid", "game_version", "favorite", "raw_gz"].every((column) =>
       tableColumns("games").has(column),
     ) &&
@@ -2166,6 +2187,18 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
   ) {
     db.pragma(`user_version = ${SCHEMA_VERSION}`);
     return;
+  }
+
+  if (current < 37 && backupFirst && gamesCount.n > 0) {
+    onProgress?.("Backing up before the Rift Rating upgrade…");
+    try {
+      await backup.createBackup("pre-migration-37");
+    } catch (err) {
+      throw migrationFailed(
+        "The backup before the Rift Rating upgrade failed. The upgrade was stopped.",
+        err,
+      );
+    }
   }
 
   if (current < 1) migrateToV1();
@@ -2204,6 +2237,15 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
   if (current < 34) await migrateToV34(onProgress, backupFirst);
   if (current < 35) migrateToV35();
   if (current < 36) migrateToV36();
+  if (current < 37) {
+    try {
+      migrateToV37();
+      // v6/v7 can reach the rebuild before its current schema dependencies exist.
+      if (current < 7) rebuildDerivedStats();
+    } catch (err) {
+      throw migrationFailed("The Rift Rating upgrade could not finish.", err);
+    }
+  }
 
   db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }

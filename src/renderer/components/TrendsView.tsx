@@ -201,7 +201,7 @@ export function TrendsView({
           value={
             scoreNow != null ? (
               <QualityValue tier={qualityTier("score", scoreNow, null)}>
-                {scoreNow.toFixed(1)}
+                {scoreNow.toFixed(0)}
               </QualityValue>
             ) : (
               "—"

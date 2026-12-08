@@ -550,7 +550,7 @@ export async function importData(
     }
     const result = importLegacyData(data);
     handOverOwnedGames();
-    const repairedScores = repairDerivedScores().repaired;
+    const { repaired: repairedScores } = await repairDerivedScores();
     console.log(`[db] post-import repaired ${repairedScores} derived scores`);
     const done = "Import complete";
     onProgress?.({ phase: "done", current: 0, total: 0, label: done, percent: 100 });
@@ -885,10 +885,12 @@ export async function importData(
       setSetting("puuid_reconciled_v1", "0");
       reconcileOwnerPuuids();
       handOverOwnedGames();
-      recalculateAllScores();
+      await recalculateAllScores((done, total) =>
+        reportProgress("finishing", `Recalculating ratings: ${done} / ${total}`, true),
+      );
     }
   }
-  const repairedScores = repairDerivedScores().repaired;
+  const { repaired: repairedScores } = await repairDerivedScores();
   console.log(`[db] post-import repaired ${repairedScores} derived scores`);
   const done = "Import complete";
   onProgress?.({ phase: "done", current: lineNumber, total: 0, label: done, percent: 100 });

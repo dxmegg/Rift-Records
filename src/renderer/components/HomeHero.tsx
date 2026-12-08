@@ -121,6 +121,7 @@ export function HomeHero({
           const edge =
             i < 9 ? "left-0" : i > ribbonData.length - 10 ? "right-0" : "left-1/2 -translate-x-1/2";
           const kda = (game.kills + game.assists) / Math.max(1, game.deaths);
+          const ratingFraction = (game.score ?? 50) / 100;
           const tooltip = (
             <span
               className={`pointer-events-none absolute bottom-full z-50 mb-3 hidden w-[190px] overflow-hidden rounded-card border border-lol-border bg-lol-card text-left group-hover:block ${edge}`}
@@ -146,7 +147,7 @@ export function HomeHero({
                   <b
                     className={`rounded-tile bg-black/30 px-1.5 py-0.5 font-display text-title ${scoreClass(game.score)}`}
                   >
-                    {game.score.toFixed(1)}
+                    {game.score.toFixed(0)}
                   </b>
                 )}
               </span>
@@ -171,14 +172,14 @@ export function HomeHero({
                 <b
                   className="row-start-1 self-end rounded-item bg-gradient-to-t from-lol-win/80 to-lol-win"
                   style={{
-                    height: `${Math.max(6, Math.round((((game.score ?? 5) as number) / 10) * 60))}px`,
+                    height: `${Math.max(6, Math.round(ratingFraction * 60))}px`,
                   }}
                 />
               ) : (
                 <b
                   className="row-start-2 self-start rounded-item bg-gradient-to-b from-lol-loss/80 to-lol-loss"
                   style={{
-                    height: `${Math.max(4, Math.round((((game.score ?? 5) as number) / 10) * 36))}px`,
+                    height: `${Math.max(4, Math.round(ratingFraction * 36))}px`,
                   }}
                 />
               )}

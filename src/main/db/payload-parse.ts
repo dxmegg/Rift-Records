@@ -230,6 +230,14 @@ export function normalizeTeamPosition(raw: any, stats: any): string | null {
   return lane;
 }
 
+export function reportedDamageSelfMitigated(participant?: {
+  damageSelfMitigated?: unknown;
+  stats?: { damageSelfMitigated?: unknown };
+}): number | null {
+  const value = (participant?.stats ?? participant)?.damageSelfMitigated;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
 export function participantRowsFromRaw(raw: any): RawParticipantRow[] {
   const participants = raw?.participants;
   if (!Array.isArray(participants)) return [];

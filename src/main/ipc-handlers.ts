@@ -238,8 +238,8 @@ export function registerIpcHandlers() {
     return db.getStoredQueues();
   });
 
-  ipcMain.handle("db:match-detail", (_event, gameId: number) => {
-    return db.getMatchDetail(gameId);
+  ipcMain.handle("db:match-detail", (_event, gameId: number, account?: string) => {
+    return db.getMatchDetail(gameId, account);
   });
 
   ipcMain.handle("db:timeline-get", (_event, gameId: number) => db.getTimeline(gameId));

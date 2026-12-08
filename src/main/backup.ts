@@ -38,7 +38,8 @@ export type BackupReason =
   | "pre-migration-20"
   | "pre-migration-23"
   | "pre-migration-24"
-  | "pre-migration-34";
+  | "pre-migration-34"
+  | "pre-migration-37";
 
 export interface BackupInfo {
   file: string;
