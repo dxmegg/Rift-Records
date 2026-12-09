@@ -20,12 +20,6 @@ colors:
   accent-all-light: "#f4f4f5"
   accent-mayhem: "#8b5cf6"
   accent-mayhem-light: "#c084fc"
-  accent-aram: "#38bdf8"
-  accent-aram-light: "#22d3ee"
-  accent-sr: "#14b8a6"
-  accent-sr-light: "#2dd4bf"
-  accent-arena: "#f97316"
-  accent-arena-light: "#fb923c"
   victory-green: "#2f9e6a"
   defeat-red: "#cc4a55"
   defeat-red-text: "#e05a66"
@@ -38,17 +32,17 @@ colors:
   quality-elite: "#ff8a3d"
 typography:
   display:
-    fontFamily: "Chakra Petch, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Chakra Petch, Rajdhani, Segoe UI, system-ui, sans-serif"
     fontSize: "34px"
     fontWeight: 700
     lineHeight: 1
   headline:
-    fontFamily: "Chakra Petch, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Chakra Petch, Rajdhani, Segoe UI, system-ui, sans-serif"
     fontSize: "28px"
     fontWeight: 700
     lineHeight: 1
   title:
-    fontFamily: "Chakra Petch, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Chakra Petch, Rajdhani, Segoe UI, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 600
     lineHeight: 1.2
@@ -91,12 +85,10 @@ components:
     rounded: "{rounded.button}"
     padding: "8px 16px"
   chip:
-    backgroundColor: "{colors.card}"
     textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
+    rounded: "{rounded.button}"
     padding: "4px 10px"
   chip-active:
-    backgroundColor: "{colors.card-active}"
     textColor: "{colors.ink-bright}"
   input:
     backgroundColor: "{colors.card}"
@@ -109,11 +101,11 @@ components:
     padding: "{spacing.panel}"
   tile:
     backgroundColor: "{colors.card}"
-    rounded: "{rounded.tile}"
-    padding: "{spacing.md}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.panel}"
   nav-item:
     textColor: "{colors.ink}"
-    rounded: "{rounded.item}"
+    rounded: "{rounded.card}"
     padding: "8px 10px"
   nav-item-active:
     backgroundColor: "{colors.card-active}"
@@ -122,7 +114,7 @@ components:
 
 # Design System: Rift Records
 
-> **Source of truth.** This file describes the look approved on the design mock-up (pattern "hybrid", AMOLED background, matte), and the code follows it. New work follows this file; when the two disagree, this file wins.
+> **Source of truth.** This file documents the current implementation of the Obsidian Archive design approved in the hybrid mock-up. Use it when extending the interface and update it when shared design patterns change.
 
 ## Overview
 
@@ -137,7 +129,7 @@ Controls are solid and material, precise and compact, with the bearing of a game
 **Key Characteristics:**
 
 - AMOLED black window (#030303); panels a step lighter, tinted faintly by the mode.
-- Square, hard corners: 3–6px, never soft.
+- Small 3–6px corner radii on the main surfaces and controls, with round controls in the top bar.
 - Solid, matte surfaces: no glass, blur, glow or shadow; depth from tone and hairline seams.
 - Colour as meaning: a rarity-style quality ladder for stats, animated gold for prestige.
 - IBM Plex Sans for reading, IBM Plex Mono for data, Chakra Petch for headings and hero values.
@@ -148,28 +140,22 @@ Black stone, one accent per mode, and a small, fixed set of meaning colours.
 
 ### Primary
 
-The **mode accent** marks where you are: the active navigation item, panel headings, the sorted table column, focus rings, active filters. Each mode has an accent and a light step; panel headings and the active nav item use the light step.
+The **mode accent** marks the active mode, active navigation, panel headings, the sorted table column, focus rings and active filters. The global switch offers Mayhem by default and All when **All matches mode** is enabled in Settings. Panel headings and the active sidebar item use the light step.
 
-| Mode            | Accent                 | Light step                   |
-| --------------- | ---------------------- | ---------------------------- |
-| ALL             | {colors.accent-all}    | {colors.accent-all-light}    |
-| Mayhem          | {colors.accent-mayhem} | {colors.accent-mayhem-light} |
-| ARAM            | {colors.accent-aram}   | {colors.accent-aram-light}   |
-| Summoner's Rift | {colors.accent-sr}     | {colors.accent-sr-light}     |
-| Arena           | {colors.accent-arena}  | {colors.accent-arena-light}  |
+| Mode   | Accent                 | Light step                   |
+| ------ | ---------------------- | ---------------------------- |
+| Mayhem | {colors.accent-mayhem} | {colors.accent-mayhem-light} |
+| All    | {colors.accent-all}    | {colors.accent-all-light}    |
 
 ### Neutral
 
 - **AMOLED Black** ({colors.amoled-black}): the window. **Sidebar Black** ({colors.sidebar-black}): the sidebar, a hair lighter. With the Settings switch "AMOLED background" off, both become **Graphite Black** ({colors.graphite-black}).
-- **Card tones** for panels and tiles: rest, hover, active. The frontmatter holds the ALL-mode values; other modes take a faint tint of their accent:
+- **Card tones** cover the default, hover and active states. The frontmatter holds the All values. Mayhem uses the tinted values below.
 
-| Mode            | Card          | Hover               | Active               | Seam          | Seam hover          |
-| --------------- | ------------- | ------------------- | -------------------- | ------------- | ------------------- |
-| ALL             | {colors.card} | {colors.card-hover} | {colors.card-active} | {colors.seam} | {colors.seam-hover} |
-| Mayhem          | #100e14       | #15121a             | #1b1721              | #262428       | #444248             |
-| ARAM            | #0e1114       | #12161a             | #171d21              | #242728       | #424548             |
-| Summoner's Rift | #0e1411       | #121a16             | #17211d              | #242827       | #424845             |
-| Arena           | #14100e       | #1a1512             | #211b17              | #282624       | #484442             |
+| Mode   | Card          | Hover               | Active               | Seam          | Seam hover          |
+| ------ | ------------- | ------------------- | -------------------- | ------------- | ------------------- |
+| ALL    | {colors.card} | {colors.card-hover} | {colors.card-active} | {colors.seam} | {colors.seam-hover} |
+| Mayhem | #100e14       | #15121a             | #1b1721              | #262428       | #444248             |
 
 - **Ink:** **Ink Bright** ({colors.ink-bright}) for values and headings of pages, **Ink** ({colors.ink}) for body text, **Ink Muted** ({colors.ink-muted}) for captions and table headers, **Ink Disabled** ({colors.ink-disabled}), for disabled controls only: it sits near 4:1 on a card, below the 4.5:1 that readable text needs. All neutral; no warm or tinted greys.
 - **Button White** ({colors.button-white}) with **On Button White** ({colors.on-button-white}): the primary button in every mode.
@@ -178,16 +164,16 @@ The **mode accent** marks where you are: the active navigation item, panel headi
 
 Stat values are coloured by how good they are, like item rarity in games: each step up is rarer.
 
-| Step     | Meaning                                                        | Colour                                                     |
-| -------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
-| q1       | poor                                                           | **Quality Poor** ({colors.quality-poor})                   |
-| q2       | average                                                        | Ink, no colour                                             |
-| q3       | good                                                           | **Quality Good** ({colors.quality-good})                   |
-| q4       | great                                                          | **Quality Great** ({colors.quality-great})                 |
-| q5       | elite                                                          | **Quality Elite** ({colors.quality-elite})                 |
-| prestige | perfect or near-perfect: the owner's top 3% per mode, score 10 | **Prestige Gold** ({colors.prestige-gold}), animated shine |
+| Step     | Meaning                                        | Colour                                                     |
+| -------- | ---------------------------------------------- | ---------------------------------------------------------- |
+| q1       | poor                                           | **Quality Poor** ({colors.quality-poor})                   |
+| q2       | average                                        | Ink, no colour                                             |
+| q3       | good                                           | **Quality Good** ({colors.quality-good})                   |
+| q4       | great                                          | **Quality Great** ({colors.quality-great})                 |
+| q5       | elite                                          | **Quality Elite** ({colors.quality-elite})                 |
+| prestige | top tier for the stat, or a Rift Rating of 100 | **Prestige Gold** ({colors.prestige-gold}), animated shine |
 
-Thresholds per stat and per mode live in code (`lib/quality.ts`): KDA, damage per minute and the Mayhem win rate take the owner's own spread (bottom 20% poor, top 10% elite, top 3% prestige); OP score has fixed steps. A win rate needs 10 games and is graded as if 10 more games sat at the middle step, so a short lucky run is not elite; the hover names the step and the games. Averages that mix modes get no colour. The ladder is colour only, by the owner's choice (no extra marks for colour-blind users). q5 sits close to the Arena accent; the overlap is accepted (owner's decision). Colour only the key values of a panel (two to four), not every number.
+The thresholds in `lib/quality.ts` use the owner's per-mode distribution for KDA and damage per minute (bottom 20% poor, top 10% elite, top 3% prestige). Mayhem win rate has its own thresholds. Rift Rating runs from 0 to 100 and uses fixed thresholds across modes (50, 70, 85, 95 and 100). A win rate needs at least 10 games. Small samples are weighted toward the mode's middle step, using the equivalent of 10 extra games at that step. The hover names the step and the game count. Mixed-mode win rates use neutral ink. The ladder uses colour alone. Reserve it for two to four key values per panel.
 
 ### Semantic
 
@@ -210,7 +196,7 @@ Thresholds per stat and per mode live in code (`lib/quality.ts`): KDA, damage pe
 
 **Display Font:** Chakra Petch (500/600/700, bundled), for page titles, panel headings and hero values.
 **Body Font:** IBM Plex Sans (400/500/600, bundled), for all running text, labels and table text.
-**Numeric Font:** IBM Plex Mono (to be bundled), for numbers in tables, tiles and lists.
+**Numeric Font:** IBM Plex Mono (500/600, bundled), for numeric columns and compact stats.
 
 **Character:** one family for reading and data (Plex Sans and Plex Mono share a skeleton), and one squared, technical face for headings and the few big numbers that lead a screen.
 
@@ -223,31 +209,31 @@ Seven sizes only: 11, 12, 13, 15, 20, 28, 34px.
 - **Title** (600, 15px): panel and tile headings, in the mode's light step. 20px for section headings inside a page.
 - **Body** (400, 13px, line-height 1.45): running text, list rows. 12px for secondary text.
 - **Numeric** (500, 13px): numbers in tables, tiles and lists. Plex Mono.
-- **Label** (600, 11px, uppercase, 0.08em tracking): group headings, filter chips, table headers.
+- **Label** (600, 11px, uppercase, 0.08em tracking): group headings and table headers.
 
 ### Named Rules
 
-**The Two Numbers Rule.** Hero values (one or two per screen, 28–34px) are Chakra Petch. Every other number is IBM Plex Mono, right-aligned in columns.
+**Numeric alignment.** Right-align numeric table columns in IBM Plex Mono. Hero values (28–34px) and the Rift Rating badges in Match History and match details use Chakra Petch.
 
 **The Neutral Page Heading Rule.** Page titles are neutral ink; panel headings take the mode's light step. Values carry meaning colours; headings never do.
 
 ## Layout
 
-A full-height desktop window: a collapsible left sidebar (navigation grouped under uppercase labels) and a top bar with a back arrow, then a scrolling content area. Home stays a dashboard of panels and tiles. Matches are grouped by day.
+The full-height desktop window has a narrow mode switcher on the far left, a collapsible sidebar with grouped navigation, and a top bar with a back arrow above the scrolling content. Home is a dashboard of panels and tiles. Matches are grouped by day.
 
-Spacing follows a 4px base with roomy panels: panel padding 16px, gaps between panels 14px, tile padding 12px, list rows padded 6px. Where in doubt, add space between groups rather than shrinking text. There are no breakpoints beyond window resizing; the sidebar collapses to icons by user choice.
+Panels and shared tiles use 16px padding. The shared panel-gap token is 14px. Home's stats and shortcuts grid uses a 16px gap and switches between one, two and four columns as the window widens. The sidebar collapses to icons by user choice.
 
 ### Motion
 
-Motion only when layout changes: the sidebar collapsing (200ms), a panel opening, a menu or drawer sliding in or out. Hover gets one short colour transition (about 80ms, background and border only) so states do not jump; nothing moves or scales on hover. The decorative exceptions are the prestige shine and the in-game dot beside Live game in the sidebar, which pulses while a game is running.
+The sidebar changes width over 200ms. Page content fades in and slides up by 8px over 280ms on navigation. Shared surfaces use an 80ms hover transition for border and background colours. The prestige value shines, and the dot beside Live Game pulses during an active game.
 
-A Settings switch **"Animations"** (on by default) turns all of it off: layout changes snap, the prestige shine becomes static. The app also follows the system's reduced-motion setting.
+The **Animations** switch in Settings is on by default. Turning it off disables transitions and decorative animations. The system's reduced-motion setting has the same effect. Loading spinners keep moving in both cases.
 
 ## Elevation & Depth
 
 **Flat and matte.** Depth comes only from tone (window → sidebar → card → hover → active) and 1px hairline seams. No shadows, no glow, no blur, no light sheen.
 
-A **Matte / Glossy** switch in Settings, **matte by default**. Glossy turns on the whole set at once: translucent cards with backdrop blur, a lit top edge, soft panel shadows (`0 1px 3px rgba(0,0,0,0.1), 0 1px 2px -1px rgba(0,0,0,0.1)`) and the accent glow on the active item and on hover. Glossy is a theme layer, never built into a component; every component is designed matte first.
+The **Glossy surfaces** switch in Settings is off by default. Glossy applies translucent gradients, a 10px backdrop blur and an inset highlight (`inset 0 1px 0 rgba(255, 255, 255, 0.06)`) to shared surfaces, with a deeper shadow (`0 14px 34px -18px rgba(0, 0, 0, 0.8)`). On hover, cards and tiles use a tinted border and a larger accent shadow. Featured tiles use a radial accent tint in their resting state, with no blur or shadow.
 
 ### Named Rules
 
@@ -255,7 +241,7 @@ A **Matte / Glossy** switch in Settings, **matte by default**. Glossy turns on t
 
 ## Shapes
 
-Square and hard. Radii: 3px on list items, navigation items, pills and chips; 4px on buttons, inputs and tiles; 6px on panels. Nothing rounder, except avatars and dots. Borders are 1px hairlines in the seam colour.
+Use 3px corners on compact list items and stat pills, 4px on standard buttons, inputs and filter chips, and 6px on shared panels, tiles and sidebar links. The top bar uses circular action buttons and pill-shaped status controls. Avatars and dots may be round. Shared surface borders are 1px hairlines in the seam colour.
 
 No angular cuts (bevelled corners) and no coloured 3px top edges; both were rejected on the mock-up.
 
@@ -265,32 +251,34 @@ Solid, precise and compact: small controls, hard edges, uppercase labels, no orn
 
 ### Buttons
 
-- **Primary:** Button White fill with dark text, in every mode; 4px corners, 8px × 16px padding, 13px medium. Hover: full white. The accent never fills a button: on light accents (ALL, ARAM) white text would be unreadable.
+- **Primary:** Button White fill with dark text in both modes, with 4px corners, 8px × 16px padding and 13px medium text. Hover uses full white.
 - **Secondary:** the active card tone with bright ink; hover one tone lighter.
 - **Ghost:** no fill; hover takes the hover card tone.
 - **Focus:** a 2px ring in the mode accent, offset 2px from the button so it stays visible on the white fill; at least 3:1 against the background. Disabled: Ink Disabled text, no fill change.
 
 ### Chips (filters)
 
-- **Style:** 3px corners, card fill, 1px seam, Ink text, 11px uppercase label.
-- **State:** active takes the active card tone, the hover seam and bright ink.
+- **Style:** 4px corners, 4px × 10px padding, a card fill at 40% opacity, a 1px seam at 50% opacity and a 12px bold uppercase label in Ink.
+- **State:** active uses the mode accent at 20% opacity for the fill and 60% for the border, with bright ink for the label.
+- **Home date tabs:** 4px corners, 4px × 12px padding and 12px semibold Chakra Petch. The selected tab uses the active card tone and bright ink.
 
 ### Panels and tiles
 
-- **Corners:** panels 6px, tiles 4px.
+- **Corners:** 6px on shared panels and tiles.
 - **Background:** the mode's card tone on the black window; hover moves one tone up.
 - **Border:** 1px seam; hover seam on hover.
 - **Heading:** Chakra Petch 15px in the mode's light step, no bar or line beside it.
-- **Padding:** panels 16px, tiles 12px.
+- **Padding:** 16px on shared panels and tiles.
 
 ### Inputs / Fields
 
 - **Style:** 4px corners, card fill, 1px seam, bright ink text, 6px × 12px padding. Selects carry an inline chevron.
 - **Focus:** the border takes the mode accent; no glow.
 
-### Navigation (sidebar)
+### Navigation
 
-- **Style:** Sidebar Black background, 13px medium items with 15px icons, 3px corners, grouped under 11px uppercase labels.
+- **Mode switcher:** the active button uses a gradient from the mode accent to its light step and the mode’s on-accent text colour.
+- **Sidebar:** Sidebar Black background, 13px medium items with 15px icons, 6px corners, grouped under 11px uppercase labels.
 - **Default:** Ink text, icon at 70%. **Hover:** hover card tone, bright ink.
 - **Active:** the active card tone, a 1px inset ring in the hover seam, text and icon in the mode's light step.
 - **Collapsed:** icons only; the width change animates (layout motion).
@@ -304,7 +292,7 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 
 - **Change pill:** a 3px-corner pill beside a value with the change against the previous period (+/−), coloured by the quality meaning.
 - **Percentage bars:** a thin bar beside a percentage, filled to the value.
-- **Recent form:** the last 10 games as small win/loss marks in a page header.
+- **Recent form on Home:** the Trends & progress card shows up to 20 games as green and red bars for wins and losses. Bar height represents Rift Rating when available, with the newest game on the right.
 - **Insight cards:** short text cards stating one takeaway from the data.
 - **Result frame:** the champion icon framed in the win or loss colour.
 - **Prestige value:** gold text with a slow light sweep across it (about 1.2s, repeating every few seconds); static faint glow when animations are off.
@@ -314,19 +302,19 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 ### Do:
 
 - **Do** use the AMOLED black window (#030303) and the mode's card tone with a 1px seam for every panel.
-- **Do** keep corners square: 3px items, 4px buttons and tiles, 6px panels.
+- **Do** use the shared corner sizes for list items, controls, panels and tiles.
 - **Do** make the primary button white with dark text in every mode.
 - **Do** colour two to four key values per panel with the quality ladder, and give perfect results animated gold.
-- **Do** set numbers in IBM Plex Mono, right-aligned; hero values in Chakra Petch.
+- **Do** right-align numeric table columns in IBM Plex Mono and use Chakra Petch for hero values and Rift Rating badges.
 - **Do** mark sorting, focus and selection with the mode accent.
-- **Do** animate only layout changes, the prestige shine, the in-game dot and the 80ms hover colour change, and respect the Animations switch.
+- **Do** respect the Animations switch and system reduced motion in page transitions, hover effects and status indicators. Keep visible loading spinners moving.
 - **Do** keep a visible keyboard focus ring on every interactive element.
 
 ### Don't:
 
 - **Don't** add shadows, glow, glass or blur to the matte look; glossy is a separate layer.
-- **Don't** round corners beyond 6px, and don't use bevelled corners or coloured top edges.
-- **Don't** fill buttons with the mode accent.
+- **Don't** use bevelled corners or coloured top edges on shared surfaces.
+- **Don't** extend the active mode switch's gradient to primary action buttons.
 - **Don't** use gold for anything but prestige, or red and green for anything but bad and good.
 - **Don't** use warm or tinted greys for text, or Ink Disabled for anything but disabled controls.
 - **Don't** show a remake as a win or a loss.
