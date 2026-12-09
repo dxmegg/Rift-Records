@@ -17,6 +17,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 # Gdzie co jest
 
+- Start with the [Rift Records program map](docs/program-map.md) to find the owning code, checks and detailed technical documentation.
 - `src/main`: proces główny (`db/` baza i statystyki, `lcu/` klient League, `riot-api.ts`).
 - `src/preload`, `src/shared/api.ts`: most IPC; nowa metoda wymaga zmian w obu i w `ipc-handlers.ts`.
 - `src/renderer`: interfejs. `scripts/check-*.mjs`: testy.
