@@ -95,23 +95,23 @@ export interface RawParticipantRow {
   wards_killed: number;
   vision_wards_bought: number;
   sight_wards_bought: number;
-  enemy_missing_pings: number;
-  danger_pings: number;
-  on_my_way_pings: number;
-  assist_me_pings: number;
-  get_back_pings: number;
-  vision_cleared_pings: number;
-  need_vision_pings: number;
-  push_pings: number;
-  all_in_pings: number;
-  basic_pings: number;
-  command_pings: number;
-  spell1_casts: number;
-  spell2_casts: number;
-  spell3_casts: number;
-  spell4_casts: number;
-  summoner1_casts: number;
-  summoner2_casts: number;
+  enemy_missing_pings: number | null;
+  danger_pings: number | null;
+  on_my_way_pings: number | null;
+  assist_me_pings: number | null;
+  get_back_pings: number | null;
+  vision_cleared_pings: number | null;
+  need_vision_pings: number | null;
+  push_pings: number | null;
+  all_in_pings: number | null;
+  basic_pings: number | null;
+  command_pings: number | null;
+  spell1_casts: number | null;
+  spell2_casts: number | null;
+  spell3_casts: number | null;
+  spell4_casts: number | null;
+  summoner1_casts: number | null;
+  summoner2_casts: number | null;
   total_heal_on_teammates: number | null;
   total_damage_shielded_on_teammates: number | null;
   spell1: number | null;
@@ -238,6 +238,29 @@ export function reportedDamageSelfMitigated(participant?: {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+// Participant columns a later fetch can fill in, which the stored game payload may lack
+export const TELEMETRY_COLUMNS = [
+  "enemy_missing_pings",
+  "danger_pings",
+  "on_my_way_pings",
+  "assist_me_pings",
+  "get_back_pings",
+  "vision_cleared_pings",
+  "need_vision_pings",
+  "push_pings",
+  "all_in_pings",
+  "basic_pings",
+  "command_pings",
+  "spell1_casts",
+  "spell2_casts",
+  "spell3_casts",
+  "spell4_casts",
+  "summoner1_casts",
+  "summoner2_casts",
+  "total_heal_on_teammates",
+  "total_damage_shielded_on_teammates",
+] as const;
+
 export function participantRowsFromRaw(raw: any): RawParticipantRow[] {
   const participants = raw?.participants;
   if (!Array.isArray(participants)) return [];
@@ -359,23 +382,23 @@ export function participantRowsFromRaw(raw: any): RawParticipantRow[] {
       wards_killed: s.wardsKilled ?? 0,
       vision_wards_bought: s.visionWardsBoughtInGame ?? 0,
       sight_wards_bought: s.sightWardsBoughtInGame ?? 0,
-      enemy_missing_pings: s.enemyMissingPings ?? p.enemyMissingPings ?? 0,
-      danger_pings: s.dangerPings ?? p.dangerPings ?? 0,
-      on_my_way_pings: s.onMyWayPings ?? p.onMyWayPings ?? 0,
-      assist_me_pings: s.assistMePings ?? p.assistMePings ?? 0,
-      get_back_pings: s.getBackPings ?? p.getBackPings ?? 0,
-      vision_cleared_pings: s.visionClearedPings ?? p.visionClearedPings ?? 0,
-      need_vision_pings: s.needVisionPings ?? p.needVisionPings ?? 0,
-      push_pings: s.pushPings ?? p.pushPings ?? 0,
-      all_in_pings: s.allInPings ?? p.allInPings ?? 0,
-      basic_pings: s.basicPings ?? p.basicPings ?? 0,
-      command_pings: s.commandPings ?? p.commandPings ?? 0,
-      spell1_casts: s.spell1Casts ?? p.spell1Casts ?? 0,
-      spell2_casts: s.spell2Casts ?? p.spell2Casts ?? 0,
-      spell3_casts: s.spell3Casts ?? p.spell3Casts ?? 0,
-      spell4_casts: s.spell4Casts ?? p.spell4Casts ?? 0,
-      summoner1_casts: s.summoner1Casts ?? p.summoner1Casts ?? 0,
-      summoner2_casts: s.summoner2Casts ?? p.summoner2Casts ?? 0,
+      enemy_missing_pings: s.enemyMissingPings ?? p.enemyMissingPings ?? null,
+      danger_pings: s.dangerPings ?? p.dangerPings ?? null,
+      on_my_way_pings: s.onMyWayPings ?? p.onMyWayPings ?? null,
+      assist_me_pings: s.assistMePings ?? p.assistMePings ?? null,
+      get_back_pings: s.getBackPings ?? p.getBackPings ?? null,
+      vision_cleared_pings: s.visionClearedPings ?? p.visionClearedPings ?? null,
+      need_vision_pings: s.needVisionPings ?? p.needVisionPings ?? null,
+      push_pings: s.pushPings ?? p.pushPings ?? null,
+      all_in_pings: s.allInPings ?? p.allInPings ?? null,
+      basic_pings: s.basicPings ?? p.basicPings ?? null,
+      command_pings: s.commandPings ?? p.commandPings ?? null,
+      spell1_casts: s.spell1Casts ?? p.spell1Casts ?? null,
+      spell2_casts: s.spell2Casts ?? p.spell2Casts ?? null,
+      spell3_casts: s.spell3Casts ?? p.spell3Casts ?? null,
+      spell4_casts: s.spell4Casts ?? p.spell4Casts ?? null,
+      summoner1_casts: s.summoner1Casts ?? p.summoner1Casts ?? null,
+      summoner2_casts: s.summoner2Casts ?? p.summoner2Casts ?? null,
       total_heal_on_teammates:
         s.totalHealsOnTeammates ??
         s.totalHealOnTeammates ??

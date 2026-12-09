@@ -6,6 +6,7 @@ import {
   packRaw,
   challengeRowsFromRaw,
   participantRowsFromRaw,
+  TELEMETRY_COLUMNS,
   writeParticipants,
   type RawParticipantRow,
 } from "./payloads";
@@ -330,29 +331,6 @@ export function insertGameFull(
 
   return tx() as boolean;
 }
-
-// Participant columns a later fetch can fill in, which the stored game payload may lack
-export const TELEMETRY_COLUMNS = [
-  "enemy_missing_pings",
-  "danger_pings",
-  "on_my_way_pings",
-  "assist_me_pings",
-  "get_back_pings",
-  "vision_cleared_pings",
-  "need_vision_pings",
-  "push_pings",
-  "all_in_pings",
-  "basic_pings",
-  "command_pings",
-  "spell1_casts",
-  "spell2_casts",
-  "spell3_casts",
-  "spell4_casts",
-  "summoner1_casts",
-  "summoner2_casts",
-  "total_heal_on_teammates",
-  "total_damage_shielded_on_teammates",
-] as const;
 
 export function refreshParticipantTelemetry(gameData: any): number {
   const rows = participantRowsFromRaw(gameData);

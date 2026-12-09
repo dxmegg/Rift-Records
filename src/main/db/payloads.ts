@@ -5,6 +5,7 @@ import {
   challengeRowsFromRaw,
   type GameDenorm,
   type RawParticipantRow,
+  TELEMETRY_COLUMNS,
   teamRowsFromRaw,
 } from "./payload-parse";
 
@@ -102,8 +103,7 @@ export function participantStatements() {
         ) VALUES (?, ?, ?, ?)
       `),
       savedTelemetry: db.prepare(`
-        SELECT puuid, time_cc_others, total_cc_dealt,
-               total_heal_on_teammates, total_damage_shielded_on_teammates
+        SELECT puuid, time_cc_others, total_cc_dealt, ${TELEMETRY_COLUMNS.join(", ")}
         FROM match_participants
         WHERE game_id = ? AND puuid IS NOT NULL AND puuid <> ''
         GROUP BY puuid HAVING COUNT(*) = 1
@@ -167,16 +167,13 @@ export function writeParticipants(
   gameId: number,
   meta: GameDenorm,
   rows: RawParticipantRow[],
-  raw?: any,
+  raw: unknown,
+  rebuilding = false,
 ): void {
   const stmts = participantStatements();
   type SavedTelemetry = Pick<
     RawParticipantRow,
-    | "puuid"
-    | "time_cc_others"
-    | "total_cc_dealt"
-    | "total_heal_on_teammates"
-    | "total_damage_shielded_on_teammates"
+    "puuid" | "time_cc_others" | "total_cc_dealt" | (typeof TELEMETRY_COLUMNS)[number]
   >;
   const saved = new Map(
     (stmts.savedTelemetry.all(gameId) as SavedTelemetry[]).map((row) => [row.puuid, row]),
@@ -192,6 +189,9 @@ export function writeParticipants(
 
   for (const row of rows) {
     const prior = saved.get(row.puuid);
+    // During repair the saved row can include a fetch newer than the stored payload.
+    const telemetry = (key: Exclude<keyof SavedTelemetry, "puuid">) =>
+      rebuilding ? (prior?.[key] ?? row[key]) : (row[key] ?? prior?.[key] ?? null);
     stmts.participant.run({
       game_id: gameId,
       participant_id: row.participant_id,
@@ -230,8 +230,8 @@ export function writeParticipants(
       damage_self_mitigated: row.damage_self_mitigated,
       damage_to_objectives: row.damage_to_objectives,
       damage_to_turrets: row.damage_to_turrets,
-      time_cc_others: row.time_cc_others ?? prior?.time_cc_others ?? 0,
-      total_cc_dealt: row.total_cc_dealt ?? prior?.total_cc_dealt ?? 0,
+      time_cc_others: telemetry("time_cc_others") ?? 0,
+      total_cc_dealt: telemetry("total_cc_dealt") ?? 0,
       longest_alive: row.longest_alive,
       killing_sprees: row.killing_sprees,
       first_blood_kill: row.first_blood_kill,
@@ -258,26 +258,7 @@ export function writeParticipants(
       wards_killed: row.wards_killed,
       vision_wards_bought: row.vision_wards_bought,
       sight_wards_bought: row.sight_wards_bought,
-      enemy_missing_pings: row.enemy_missing_pings,
-      danger_pings: row.danger_pings,
-      on_my_way_pings: row.on_my_way_pings,
-      assist_me_pings: row.assist_me_pings,
-      get_back_pings: row.get_back_pings,
-      vision_cleared_pings: row.vision_cleared_pings,
-      need_vision_pings: row.need_vision_pings,
-      push_pings: row.push_pings,
-      all_in_pings: row.all_in_pings,
-      basic_pings: row.basic_pings,
-      command_pings: row.command_pings,
-      spell1_casts: row.spell1_casts,
-      spell2_casts: row.spell2_casts,
-      spell3_casts: row.spell3_casts,
-      spell4_casts: row.spell4_casts,
-      summoner1_casts: row.summoner1_casts,
-      summoner2_casts: row.summoner2_casts,
-      total_heal_on_teammates: row.total_heal_on_teammates ?? prior?.total_heal_on_teammates ?? 0,
-      total_damage_shielded_on_teammates:
-        row.total_damage_shielded_on_teammates ?? prior?.total_damage_shielded_on_teammates ?? 0,
+      ...Object.fromEntries(TELEMETRY_COLUMNS.map((column) => [column, telemetry(column)])),
       team_position: row.team_position,
       is_remake: meta.is_remake,
       queue_id: meta.queue_id,

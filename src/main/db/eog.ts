@@ -31,7 +31,7 @@ export function applyEogTelemetry(gameId: number): void {
   const columns = Object.keys(EOG_COLUMNS);
   const update = db.prepare(
     `UPDATE match_participants SET ${columns
-      .map((c) => `${c} = COALESCE(NULLIF(${c}, 0), ?, ${c})`)
+      .map((c) => `${c} = COALESCE(${c}, ?)`)
       .join(", ")} WHERE game_id = ? AND participant_id = ?`,
   );
   for (const row of rows) {

@@ -7,7 +7,8 @@ import { pipeline } from "stream";
 import { pipeline as pipelineDone } from "stream/promises";
 import { db, type GameSource } from "../db";
 import { unpackRaw } from "./payloads";
-import { insertGameFull, insertTrackedStatsOnly, TELEMETRY_COLUMNS } from "./ingest";
+import { insertGameFull, insertTrackedStatsOnly } from "./ingest";
+import { TELEMETRY_COLUMNS } from "./payload-parse";
 import { upsertSummoner, restoreSummonerFull, getAllPuuids, handOverOwnedGames } from "./summoner";
 import { getSetting, setSetting } from "./settings";
 import { rebuildDerivedStats, recalculateAllScores, repairDerivedScores } from "./scoring";
@@ -631,6 +632,13 @@ export async function importData(
     timelineRoutes.set(gameId, route);
     return route;
   };
+  const hasSavedTimelineData = db
+    .prepare(`
+      SELECT EXISTS(SELECT 1 FROM match_timeline_status WHERE game_id = @id AND raw_gz IS NOT NULL)
+          OR EXISTS(SELECT 1 FROM match_timeline_frames WHERE game_id = @id)
+          OR EXISTS(SELECT 1 FROM match_timeline_events WHERE game_id = @id)
+    `)
+    .pluck();
   // A complete, equally recent or newer timeline needs no work.
   const storedTimeline = db.prepare(`
     SELECT 1 FROM match_timeline_status s
@@ -776,7 +784,8 @@ export async function importData(
         !status ||
         status.fetch_error != null ||
         status.frame_count !== counts.frames ||
-        status.event_count !== counts.events
+        status.event_count !== counts.events ||
+        (counts.frames === 0 && counts.events === 0 && hasSavedTimelineData.get({ id: gameId }))
       ) {
         skippedTimelines++;
         continue;

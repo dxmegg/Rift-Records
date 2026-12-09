@@ -35,7 +35,9 @@ export function getStorageInfo(): StorageInfo {
 export function ensureDbFolderAvailable(): boolean {
   for (;;) {
     const locations = getLocations();
-    if (!locations.dbDir || fs.existsSync(path.join(locations.dbDir, DB_FILE))) return true;
+    const database = path.join(getDbDir(), DB_FILE);
+    recoverFolderReplacement(database);
+    if (!locations.dbDir || fs.existsSync(database)) return true;
     const choice = dialog.showMessageBoxSync({
       type: "warning",
       title: "Rift Records",
@@ -97,6 +99,29 @@ function countGames(file: string): number {
   }
 }
 
+function removeDatabaseSidecars(file: string): void {
+  fs.rmSync(`${file}-wal`, { force: true });
+  fs.rmSync(`${file}-shm`, { force: true });
+}
+
+function archiveFolderSnapshot(file: string): void {
+  const archive = `${file}.old-${Date.now()}`;
+  if (fs.existsSync(archive)) throw new Error("The preserved database already exists");
+  fs.renameSync(`${file}.old`, archive);
+}
+
+function recoverFolderReplacement(file: string): void {
+  const snapshot = `${file}.old`;
+  if (!fs.existsSync(snapshot)) return;
+  if (fs.existsSync(file)) {
+    archiveFolderSnapshot(file);
+    return;
+  }
+  countGames(snapshot);
+  removeDatabaseSidecars(file);
+  fs.renameSync(snapshot, file);
+}
+
 async function exclusive(task: () => Promise<StorageResult>): Promise<StorageResult> {
   if (busy) return { status: "error", message: "Another folder change is still running" };
   busy = true;
@@ -118,6 +143,7 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
     if (!(await confirmRiskyFolder(win, target))) return { status: "cancelled" };
 
     const dest = path.join(target, DB_FILE);
+    recoverFolderReplacement(dest);
     let copy = true;
     if (fs.existsSync(dest)) {
       const response = await confirm(win, {
@@ -134,10 +160,6 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
 
     if (copy) {
       const partial = `${dest}.part`;
-      const removeJournal = () => {
-        fs.rmSync(`${dest}-wal`, { force: true });
-        fs.rmSync(`${dest}-shm`, { force: true });
-      };
       try {
         const games = (
           getDatabase().prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }
@@ -146,28 +168,27 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
         if (countGames(partial) < games) throw new Error("The copy is missing games");
 
         if (fs.existsSync(dest)) {
-          const preserved = `${dest}.old-${Date.now()}`;
-          if (fs.existsSync(preserved)) throw new Error("The preserved database already exists");
+          // Publish the recovery copy before removing the destination.
+          const preserved = `${dest}.old`;
+          const snapshotPartial = `${preserved}.part`;
           const previous = new Database(dest, { readonly: true, fileMustExist: true });
           try {
             // The old database may still have committed changes in its WAL.
-            await previous.backup(preserved);
-            countGames(preserved);
-          } catch (error) {
-            fs.rmSync(preserved, { force: true });
-            throw error;
+            await previous.backup(snapshotPartial);
+            countGames(snapshotPartial);
+            fs.renameSync(snapshotPartial, preserved);
           } finally {
             previous.close();
+            fs.rmSync(snapshotPartial, { force: true });
           }
 
           fs.unlinkSync(dest);
           try {
-            removeJournal();
+            removeDatabaseSidecars(dest);
             fs.renameSync(partial, dest);
           } catch (error) {
             try {
-              removeJournal();
-              fs.renameSync(preserved, dest);
+              recoverFolderReplacement(dest);
             } catch {
               throw new Error(
                 `The database could not be replaced or restored. Its saved copy is at ${preserved}`,
@@ -178,8 +199,9 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
             }
             throw error;
           }
+          archiveFolderSnapshot(dest);
         } else {
-          removeJournal();
+          removeDatabaseSidecars(dest);
           fs.renameSync(partial, dest);
         }
       } finally {

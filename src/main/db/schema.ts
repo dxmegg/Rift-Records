@@ -668,6 +668,7 @@ export function rebuildParticipantsFromPayloads(gameIds?: readonly number[]): No
           },
           participants,
           raw,
+          true,
         );
         result.normalized++;
       }

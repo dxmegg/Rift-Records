@@ -8,7 +8,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import Database from "better-sqlite3";
 import { BrowserWindow } from "electron";
-import { changeDbFolder } from "../../src/main/storage";
+import { changeDbFolder, ensureDbFolderAvailable } from "../../src/main/storage";
 import {
   initDatabase,
   closeDatabase,
@@ -453,6 +453,20 @@ fs.writeFileSync(
   ),
 );
 assert.equal((await importData(incompleteTimelineFile)).skippedTimelines, 1);
+assert.deepEqual(savedTimeline(), oldTimeline);
+const emptyTimelineFile = path.join(base, "empty-timeline.json.gz");
+const emptyTimeline = backupLines.flatMap((line) => {
+  const row = JSON.parse(line);
+  if (row.data?.game_id !== 1003) return [line];
+  if (row.type === "timelineFrame" || row.type === "timelineEvent") return [];
+  if (row.type === "timelineStatus") {
+    Object.assign(row.data, { frame_count: 0, event_count: 0, raw_gz: null });
+    return [JSON.stringify(row)];
+  }
+  return [line];
+});
+fs.writeFileSync(emptyTimelineFile, zlib.gzipSync(emptyTimeline.join("\n")));
+assert.equal((await importData(emptyTimelineFile)).skippedTimelines, 1);
 assert.deepEqual(savedTimeline(), oldTimeline);
 assert.equal((await importData(exportFile)).skippedTimelines, 0);
 assert.equal(gold(1003), 500);
@@ -957,6 +971,36 @@ for (const [gameId, complete, hasEog] of [
   if (!complete) assert.equal(rating.badge, null);
 }
 
+const olderPayload = game(3213, ALICE, BOB);
+Object.assign(olderPayload.participants[0], { spell1Casts: 0 });
+assert.ok(insertGameFull(olderPayload, ALICE, "lcu"));
+refreshParticipantTelemetry({
+  gameId: 3213,
+  participants: [{ participantId: 1, summoner1Casts: 11, totalHealsOnTeammates: 0 }],
+});
+savePostGameData(3213, ALICE, "eog", {
+  teams: [
+    {
+      players: [
+        { puuid: ALICE, stats: { spell1Casts: 30, dangerPings: 4, totalHealsOnTeammates: 500 } },
+      ],
+    },
+  ],
+});
+const laterStats = db
+  .prepare(`
+  SELECT spell1_casts, summoner1_casts, danger_pings, total_heal_on_teammates
+  FROM match_participants WHERE game_id = 3213 AND participant_id = 1
+`)
+  .raw();
+assert.deepEqual(laterStats.get(), [0, 11, 4, 0]);
+Object.assign(olderPayload.participants[0], { summoner1Casts: 3, totalHealsOnTeammates: 10 });
+db.prepare("UPDATE games SET raw_gz = ? WHERE game_id = 3213").run(
+  zlib.gzipSync(JSON.stringify(olderPayload)),
+);
+assert.equal(rebuildGamesFromRaw([3213]).rebuilt, 1);
+assert.deepEqual(laterStats.get(), [0, 11, 4, 0]);
+
 // ---- a file that breaks off halfway still gets the repairs after its games ----
 const whole = zlib.gunzipSync(fs.readFileSync(exportFile));
 const cutFile = path.join(base, "export-cut.json.gz");
@@ -968,7 +1012,7 @@ await assert.rejects(importData(cutFile));
 assert.equal(getSetting("puuid_reconciled_v1"), "1");
 
 // ---- Folder replacement preserves commits present only in the old destination's WAL ----
-for (const outcome of ["success", "backup-error", "rename-error"]) {
+for (const outcome of ["success", "backup-error", "rename-error", "interrupted"]) {
   await openDb(`folder-${outcome}`);
   closeDatabase();
   const destination = path.join(getDataDir(), "matches.db");
@@ -998,9 +1042,14 @@ for (const outcome of ["success", "backup-error", "rename-error"]) {
       connection.close();
     }
   };
-  if (outcome === "rename-error") {
+  if (outcome === "rename-error" || outcome === "interrupted") {
     fs.renameSync = (from, to) => {
-      if (from === `${destination}.part`) throw new Error("test: replacement rename failed");
+      if (
+        from === `${destination}.part` ||
+        (outcome === "interrupted" && from === `${destination}.old`)
+      ) {
+        throw new Error("test: replacement rename failed");
+      }
       rename(from, to);
     };
   }
@@ -1036,6 +1085,13 @@ for (const outcome of ["success", "backup-error", "rename-error"]) {
     assert.deepEqual(openIds(destination), [4001]);
   } else {
     assert.equal(getLocations().dbDir, source);
+    if (outcome === "interrupted") {
+      assert.equal(fs.existsSync(destination), false);
+      assert.deepEqual(openIds(`${destination}.old`), [4999]);
+      setLocations({});
+      assert.equal(ensureDbFolderAvailable(), true);
+      assert.equal(fs.existsSync(`${destination}.old`), false);
+    }
     assert.deepEqual(openIds(destination), [4999]);
     assert.equal(fs.existsSync(`${destination}.part`), false);
   }
