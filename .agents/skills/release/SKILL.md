@@ -22,7 +22,7 @@ Stop at the first failed command and report it.
 - Fix other README text the changes made wrong.
 - Screenshots: do not take or change any unless the user mentions them.
 
-Show the user the version and both texts and wait for a yes. That yes covers the push and publish below.
+Show the user the version and both texts and wait for a yes. That yes covers preparing the release only; commit, push, merge and publish still require their own explicit commands.
 
 ## 3. Check, bump, build
 
@@ -47,8 +47,8 @@ The result is `dist/Rift Records Setup.exe` (unsigned). Check that its time is f
 ## 4. Publish
 
 - Commit `package.json`, `package-lock.json`, `CHANGELOG.md`, `README.md` as `chore — release: vX.Y.Z`.
-- Tag `vX.Y.Z` (lightweight), push `redesign` and the tag.
-- Fast-forward `main` to the release (the README on GitHub comes from `main`): `git push origin redesign:main`. If it is rejected, stop and ask; never force.
+- Tag `vX.Y.Z` (lightweight) only when the user explicitly asks for tagging.
+- Push `redesign`, the tag, or `main` only after a separate explicit push/merge command. If a push is rejected, stop and ask; never force.
 - Write the new CHANGELOG section to a file in the scratchpad, then:
 
 ```powershell

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1 (2026-12-09)
+
+- Rift Rating scores matches on a 0–100 scale with a five-part breakdown and performance tags. Scoring is tuned separately for Mayhem, ARAM, Swiftplay, Summoner’s Rift, and Arena.
+- Arena ratings account for placement and combat contribution. Victory, defeat, MVP, and ACE follow the same rules in match history and on the scoreboard.
+- Scores on Home follow the selected match filters.
+- Live Game has a redesigned overview, champion panel, team comparison, Game Flow, scouting, and data views. Game Flow shows gaps when a sample is missing.
+- The database upgrade backs up existing matches before migration. Recalculating stored ratings shows progress in the Repair Center.
+- Database Manager adds help for its panels, makes empty states clearer, and refreshes results more reliably after repairs.
+
 ## 1.1.0 (2026-12-05)
 
 - New look: AMOLED black window, matte panels with square corners, IBM Plex Sans for text and IBM Plex Mono for numbers, one accent colour per mode

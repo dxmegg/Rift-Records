@@ -4,13 +4,13 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..", "..");
 const cases = [
   [2, { file_path: path.join(root, "data", "x.db") }],
-  [0, { file_path: path.join(root, "data", "Baza Planów", "p.md") }],
+  [2, { file_path: path.join(root, "data", "Baza Planów", "p.md") }],
   [0, { file_path: path.join(root, "src", "a.ts") }],
   [2, { command: "rm data/backups/a.db" }],
   [2, { command: "Remove-Item data\\backups\\a.db" }],
   [2, { command: "echo x > data/a.json" }],
   [0, { command: "ls data/ && cat data/x.json" }],
-  [0, { command: 'mv "data/Baza Planów/a.md" data/archiwum/' }],
+  [2, { command: 'mv "data/Baza Planów/a.md" data/archiwum/' }],
   [0, { command: 'cp data/woliber.gif "/c/Users/x/Easter eggi/woliber.gif"' }],
   [0, { command: 'Copy-Item data\\woliber.gif "C:\\Users\\x\\Easter eggi\\"' }],
   [2, { command: "cp /tmp/a.db data/matches.db" }],

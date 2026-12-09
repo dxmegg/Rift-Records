@@ -6,6 +6,15 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 
 ## Recent Changes
 
+**1.1.1**
+
+- **(NEW)** Rift Rating with 0–100 scores, a five-part breakdown, and performance tags.
+- **(IMPROVED)** Arena ratings account for placement and combat contribution, with consistent results and badges across views.
+- **(IMPROVED)** Redesigned Live Game views, with visible gaps when Game Flow samples are missing.
+- **(IMPROVED)** Database backup before migration, progress during rating recalculation, and clearer Database Manager panels.
+- Various small fixes
+
+
 **1.1.0**
 
 - **(NEW)** New look: AMOLED black, matte square panels, IBM Plex fonts, and an Appearance tab in Settings
@@ -38,11 +47,6 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 - **(CHANGED)** Export and import leave computer-specific settings out
 - Various small fixes
 
-**1.0.2-b**
-
-- **(NEW)** Added an easter egg
-- Various small fixes
-
 Full history: [CHANGELOG.md](CHANGELOG.md) · [Early builds changelog](CHANGELOG-EARLY.md)
 
 ## Screenshots
@@ -62,7 +66,7 @@ Full history: [CHANGELOG.md](CHANGELOG.md) · [Early builds changelog](CHANGELOG
 - **Champions, Items, Augments**: win rates, KDA, damage, gold, multikills and detailed breakdowns
 - **Match timeline**: gold and XP lead and a kill map for ARAM Mayhem games
 - **Misc. Data**: what the other players in your games picked and built
-- **Scoring**: separate systems for ARAM, Summoner's Rift and Arena, with MVP/ACE badges and a score breakdown on hover
+- **Rift Rating**: 0–100 match scores tuned by mode, with a five-part breakdown, performance tags, and MVP/ACE badges
 - **Your Profile, Friends & Foes, Trends, Records**: habits, time-of-day patterns, who you play with and your best games
 - **Achievements**: tiers from Iron to Challenger
 - **Multiple accounts**: show, hide or merge them

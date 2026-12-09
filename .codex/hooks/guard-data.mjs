@@ -1,10 +1,10 @@
 // PreToolUse guard: Claude may read data/, but not write, move or delete there
-// (except plans in "Baza Planów" and "archiwum"). Copying out of data/ is a read.
+// (except archived material in "archiwum"). Copying out of data/ is a read.
 import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..", "..");
 const dataDir = path.join(root, "data");
-const allowed = ["Baza Planów", "archiwum"].map((d) => path.join(dataDir, d) + path.sep);
+const allowed = ["archiwum"].map((d) => path.join(dataDir, d) + path.sep);
 
 const input = JSON.parse(
   await new Promise((r) => {
@@ -15,13 +15,11 @@ const input = JSON.parse(
 const ti = input.tool_input ?? {};
 
 const block = (what) => {
-  console.error(
-    `Blocked: ${what} touches data/ (protected; read-only except Baza Planów and archiwum).`,
-  );
+  console.error(`Blocked: ${what} touches data/ (protected; read-only except archiwum).`);
   process.exit(2);
 };
 
-const protectedRef = /(^|[\s"'=:\\/])data[\\/](?!Baza Plan|archiwum)/i;
+const protectedRef = /(^|[\s"'=:\\/])data[\\/](?!archiwum)/i;
 const copyVerb = /(^|\s)(cp|copy|Copy-Item)\s/i;
 const writeVerb =
   /(\brm\b|\brmdir\b|\bdel\b|\bmv\b|\bmove\b|Remove-Item|Move-Item|Set-Content|Add-Content|Out-File|New-Item|Rename-Item|\btee\b|\btruncate\b|sed\s+-i|git\s+(clean|checkout|restore|reset)|>\s*\S*data[\\/])/i;

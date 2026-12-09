@@ -38,16 +38,28 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
   w jednym przebiegu. Poszerz zakres, gdy wynik może zmienić decyzję. Po zmianie
   sprawdź zmienione zachowanie i miejsca, które od niego zależą.
 
-- Pracuj na `redesign`. Commit na polecenie, zaraz po nim push na `redesign`;
-  merge do `main` tylko przy wydaniu.
-- Nie dopisuj Claude jako współautora.
-- Nowa logika dostaje mały test w `scripts/`.
+- **Główna sesja Kodowanie** pracuje w głównym checkoutcie na gałęzi `redesign`.
+- **Codex** pracuje wyłącznie w worktree `C:\Users\Dxmeg\.codex\worktrees\codex\MayhemRecords` na gałęzi `codex`. Nie zmieniaj gałęzi ani worktree samodzielnie. Jeśli bieżący checkout nie pasuje do roli sesji, zatrzymaj pracę i zapytaj.
+- `main` służy wyłącznie do wydań i merge wymaga osobnego polecenia. Commit wykonuj tylko po osobnym poleceniu. Push wykonuj wyłącznie po osobnym poleceniu, po commicie. Nigdy nie łącz commita i pusha w jedną domyślną czynność.
+- Nie dopisuj żadnego agenta jako współautora.
+- Nowa logika dostaje małe asercje w istniejącym odpowiednim `scripts/check-*.mjs`. Nowego pliku testowego nie twórz bez decyzji użytkownika.
 - Na czas pracy nad logiką w `queues.ts` i `filters.ts` wyłącz serwery MCP `shadcn` i `opgg` w `~/.codex/config.toml`, jeśli są tam aktywne. Przywróć ich poprzednie ustawienia przy etapie UI.
 - Instalator buduj tylko do wydania.
-- Gdy proszę o rozplanowanie czegoś, zapisz plan po polsku jako `.md` w `data\Baza Planów\` (poza gitem).
+- Plany prowadź poza publicznym repozytorium, w biurze użytkownika. Nie twórz ani nie aktualizuj planu w `data\Baza Planów\`, `docs/superpowers/` ani innym folderze repo. Jeśli planu nie ma w przekazanym kontekście, zapytaj o jego lokalizację lub przekaż potrzebę do biura.
 - Pliki tymczasowe usuwaj od razu, gdy nie są potrzebne.
 - Nie uruchamiaj podagentów ani dodatkowych sesji bez prośby.
 - Mów wprost, czego nie sprawdziłeś i co się nie udało.
+
+## Decyzje i skille
+
+- Zapytaj przed zmianą zakresu, architektury, schematu danych, źródła danych, przypisania kolejki, gałęzi, merge, publikacji, instalacją zależności albo wyborem nowego pluginu. Nie zgaduj decyzji, która może zmienić dane lub publiczne repozytorium.
+- `brainstorming` stosuj przed nową funkcją albo zmianą zachowania, gdy wymagania nie są domknięte. `writing-plans` stosuj przy planie wieloetapowym, ale zapisz plan w biurze zgodnie z poleceniem użytkownika.
+- `executing-plans` stosuj dopiero po akceptacji planu, gdy implementację wykonujesz w bieżącej sesji.
+- `codebase-design` stosuj przy projektowaniu interfejsu modułu, seamów i testowalnej odpowiedzialności.
+- `riot-api-lcu-data-specialist` stosuj przy danych LCU, Riot API, mapowaniu payloadów, schemacie i score.
+- `frontend-design`, `impeccable` lub `ui-ux-pro-max` stosuj przy projektowaniu i audycie interfejsu. `product-design` tylko przy zadaniu projektowym lub audycie produktu.
+- `ponytail` stosuj, gdy jest aktywny albo użytkownik prosi o najmniejszą kompletną zmianę lub przegląd. Skill nie może zmienić gałęzi, miejsca planu, zasad danych ani wymaganej zgody.
+- Skill wydania `release` uruchamiaj tylko na osobne polecenie wydania. Nie dodawaj pluginów ani skilli na zapas.
 
 # Filozofia
 
