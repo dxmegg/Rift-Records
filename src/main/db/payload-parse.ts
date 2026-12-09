@@ -67,8 +67,8 @@ export interface RawParticipantRow {
   damage_self_mitigated: number;
   damage_to_objectives: number;
   damage_to_turrets: number;
-  time_cc_others: number;
-  total_cc_dealt: number;
+  time_cc_others: number | null;
+  total_cc_dealt: number | null;
   longest_alive: number;
   killing_sprees: number;
   first_blood_kill: number;
@@ -112,8 +112,8 @@ export interface RawParticipantRow {
   spell4_casts: number;
   summoner1_casts: number;
   summoner2_casts: number;
-  total_heal_on_teammates: number;
-  total_damage_shielded_on_teammates: number;
+  total_heal_on_teammates: number | null;
+  total_damage_shielded_on_teammates: number | null;
   spell1: number | null;
   spell2: number | null;
   rune0: number | null;
@@ -326,8 +326,13 @@ export function participantRowsFromRaw(raw: any): RawParticipantRow[] {
       damage_self_mitigated: s.damageSelfMitigated ?? 0,
       damage_to_objectives: s.damageDealtToObjectives ?? 0,
       damage_to_turrets: s.damageDealtToTurrets ?? 0,
-      time_cc_others: s.timeCCingOthers ?? 0,
-      total_cc_dealt: s.totalTimeCrowdControlDealt ?? 0,
+      time_cc_others: s.timeCCingOthers ?? p.timeCCingOthers ?? null,
+      total_cc_dealt:
+        s.totalTimeCrowdControlDealt ??
+        s.totalTimeCCDealt ??
+        p.totalTimeCrowdControlDealt ??
+        p.totalTimeCCDealt ??
+        null,
       longest_alive: s.longestTimeSpentLiving ?? 0,
       killing_sprees: s.killingSprees ?? 0,
       first_blood_kill: s.firstBloodKill ? 1 : 0,
@@ -372,9 +377,13 @@ export function participantRowsFromRaw(raw: any): RawParticipantRow[] {
       summoner1_casts: s.summoner1Casts ?? p.summoner1Casts ?? 0,
       summoner2_casts: s.summoner2Casts ?? p.summoner2Casts ?? 0,
       total_heal_on_teammates:
-        s.totalHealsOnTeammates ?? s.totalHealOnTeammates ?? p.totalHealsOnTeammates ?? 0,
+        s.totalHealsOnTeammates ??
+        s.totalHealOnTeammates ??
+        p.totalHealsOnTeammates ??
+        p.totalHealOnTeammates ??
+        null,
       total_damage_shielded_on_teammates:
-        s.totalDamageShieldedOnTeammates ?? p.totalDamageShieldedOnTeammates ?? 0,
+        s.totalDamageShieldedOnTeammates ?? p.totalDamageShieldedOnTeammates ?? null,
       spell1: p.spell1Id ?? p.summoner1Id ?? s.spell1Id ?? s.summoner1Id ?? null,
       spell2: p.spell2Id ?? p.summoner2Id ?? s.spell2Id ?? s.summoner2Id ?? null,
       cs:

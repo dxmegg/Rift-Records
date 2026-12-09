@@ -3,5 +3,17 @@ export const app = {
   isPackaged: true,
   getPath: () => process.env.RR_TEST_DIR as string,
   on: () => {},
+  relaunch: () => {},
+  quit: () => {},
+};
+export class BrowserWindow {
+  isDestroyed() {
+    return true;
+  }
+}
+export const dialog = {
+  showMessageBox: async ({ buttons }: { buttons: string[] }) => ({
+    response: buttons.length === 3 ? 2 : 0,
+  }),
 };
 export const ipcMain = { handle: () => {} };

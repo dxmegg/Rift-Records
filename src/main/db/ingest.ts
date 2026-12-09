@@ -358,9 +358,9 @@ export function refreshParticipantTelemetry(gameData: any): number {
   const rows = participantRowsFromRaw(gameData);
   const update = db.prepare(`
     UPDATE match_participants SET
-      ${TELEMETRY_COLUMNS.map((c) => `${c} = COALESCE(NULLIF(${c}, 0), @${c})`).join(",\n      ")}
+      ${TELEMETRY_COLUMNS.map((c) => `${c} = COALESCE(NULLIF(${c}, 0), @${c}, ${c})`).join(",\n      ")}
     WHERE game_id = @game_id AND participant_id = @participant_id AND
-      (${TELEMETRY_COLUMNS.map((c) => `(${c} IS NOT @${c} AND COALESCE(${c}, 0) = 0)`).join(" OR ")})
+      (${TELEMETRY_COLUMNS.map((c) => `(@${c} IS NOT NULL AND ${c} IS NOT @${c} AND COALESCE(${c}, 0) = 0)`).join(" OR ")})
   `);
   const upsertChallenge = db.prepare(`
     INSERT OR REPLACE INTO match_participant_challenges (

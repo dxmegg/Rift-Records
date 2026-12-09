@@ -2795,6 +2795,7 @@ export interface ElectronAPI {
     imported?: number;
     total?: number;
     skipped?: number;
+    skippedTimelines?: number;
     error?: string;
   }>;
   onImportProgress: (callback: (progress: ImportProgress) => void) => () => void;

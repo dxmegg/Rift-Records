@@ -131,27 +131,17 @@ const games = [g(1, 1000, 2400, "16.23.1.2"), g(2, 2000, 450, "16.22.5.1"), g(3,
 
 assert.equal(patchOf("16.23.734.1234"), "16.23");
 assert.equal(patchOf(null), null);
-assert.deepEqual(
-  applyTargetFilter(games, undefined).map((x) => x.game_id),
-  [1, 2, 3],
-);
-assert.deepEqual(
-  applyTargetFilter(games, { gameIds: [3, 1] }).map((x) => x.game_id),
-  [1, 3],
-);
-assert.deepEqual(
-  applyTargetFilter(games, { from: 2000, to: 3000 }).map((x) => x.game_id),
-  [2, 3],
-);
-assert.deepEqual(
-  applyTargetFilter(games, { patch: "16.23" }).map((x) => x.game_id),
-  [1],
-);
-assert.deepEqual(
-  applyTargetFilter(games, { queueId: 2400 }).map((x) => x.game_id),
-  [1, 3],
-);
-assert.deepEqual(applyTargetFilter(games, { patch: "15.1" }), []);
+for (const [filter, expected] of [
+  [undefined, [1, 2, 3]],
+  [{ gameIds: [3, 1] }, [1, 3]],
+  [{ from: 2000, to: 3000 }, [2, 3]],
+  [{ patch: "16.23" }, [1]],
+  [{ queueId: 2400 }, [1, 3]],
+  [{ patch: "15.1" }, []],
+]) {
+  const ids = applyTargetFilter(games, filter).map((game) => game.game_id);
+  assert.deepEqual(ids, expected, `Download targets: ${JSON.stringify(filter) ?? "all"}`);
+}
 
 assert.equal(onlyIdFilter({ gameIds: [1] }), true);
 assert.equal(onlyIdFilter({ gameIds: [1], patch: "16.23" }), false);

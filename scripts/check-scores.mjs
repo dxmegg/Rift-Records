@@ -310,8 +310,10 @@ const arenaBuild = (items, augments) =>
   computeRating(
     arenaPlayers.map((p) => (p.participantId === 1 ? { ...p, items, augments } : p)),
   ).get(1);
-assert.equal(arenaBuild([], [41]).subclass, arenaBuild([], []).subclass);
-assert.equal(arenaBuild([], [41, 41]).subclass, arenaBuild([], []).subclass);
+const arenaBaseSubclass = arenaBuild([], []).subclass;
+for (const augments of [[41], [41, 41]]) {
+  assert.equal(arenaBuild([], augments).subclass, arenaBaseSubclass, `Arena augments: ${augments}`);
+}
 assert.equal(arenaBuild([3083], [41, 313]).subclass, "Vanguard");
 
 assert.match(scoreConfigHash(), /^[0-9a-f]{8}$/);
@@ -553,26 +555,21 @@ assert.equal(clutch.get(2).impact.find((e) => e.label === "Gold ROI")?.points, -
 assert.ok(Math.abs(clutch.get(2).impact.reduce((sum, e) => sum + e.points, 0) + 4.5) < 1e-9);
 assert.ok(Math.abs(clutch.get(3).impact[0].points + 1.75) < 1e-9);
 assert.equal(clutch.get(4).impact.length, 0);
-for (const queue of [2400, 2450, 400, 420, 440, 450, 480]) {
-  const inputs = lobby(queue, 10, (id) => ({
+const roleRatingLobby = (queueId) =>
+  lobby(queueId, 10, (id) => ({
     teamPosition: roles[(id - 1) % 5],
     gameDuration: 1200,
   }));
-  const scores = computeRating(inputs, classMap);
+for (const queueId of [2400, 2450, 400, 420, 440, 450, 480]) {
+  const scores = computeRating(roleRatingLobby(queueId), classMap);
   for (const b of scores.values()) {
     assert.equal(b.variant, "pillars");
     assert.equal(b.pillars.length, 5);
     assert.ok(Number.isInteger(b.score) && b.score >= 0 && b.score <= 100);
     assert.ok(b.bonusesTotal <= 10 && Math.abs(b.impactTotal) <= 4);
   }
-  assert.equal(
-    computeRating(
-      inputs.map((p) => ({ ...p, queueId: 3270 })),
-      classMap,
-    ).get(1).variant,
-    "transitional",
-  );
 }
+assert.equal(computeRating(roleRatingLobby(3270), classMap).get(1).variant, "transitional");
 const swiftplay = lobby(480, 10, (id) => ({
   teamPosition: roles[(id - 1) % 5],
   tempo: { score: 67, source: "timeline", checkpoints: 3 },

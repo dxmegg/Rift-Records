@@ -437,6 +437,7 @@ const api: ElectronAPI = {
     imported?: number;
     total?: number;
     skipped?: number;
+    skippedTimelines?: number;
     error?: string;
   }> => ipcRenderer.invoke("data:import"),
 

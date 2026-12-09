@@ -1184,6 +1184,7 @@ export function registerIpcHandlers() {
         imported: result.imported,
         total: result.total,
         skipped: result.skipped,
+        skippedTimelines: result.skippedTimelines,
       };
     } catch (err: any) {
       // An import that stops halfway has still written games

@@ -136,6 +136,9 @@ assert.equal(premadeGroups(undefined).size, 0);
           { type: "WARD_PLACED", wardType: "YELLOW_TRINKET", creatorId: 7, timestamp: 1000 },
           { type: "ITEM_PURCHASED", participantId: 3, itemId: 1055, timestamp: 1100 },
           { type: "WARD_KILL", killerId: 2, timestamp: 1200 },
+          { type: "WARD_PLACED", creatorId: 6, participantId: 0, timestamp: 1300 },
+          { type: "WARD_PLACED", participantId: 4, timestamp: 1400 },
+          { type: "WARD_PLACED", creatorId: 0, timestamp: 1500 },
         ],
       },
     ],
@@ -143,6 +146,10 @@ assert.equal(premadeGroups(undefined).size, 0);
   assert.equal(events[0].participant_id, 7); // placer comes from creatorId
   assert.equal(events[1].participant_id, 3);
   assert.equal(events[2].participant_id, null);
+  assert.deepEqual(
+    events.slice(3).map((event) => event.participant_id),
+    [6, 4, null],
+  );
 }
 
 {

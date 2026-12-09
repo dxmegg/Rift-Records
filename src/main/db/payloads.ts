@@ -14,6 +14,7 @@ let writeParticipantsStmts: {
   participant: Database.Statement;
   augment: Database.Statement;
   challenge: Database.Statement;
+  savedTelemetry: Database.Statement;
   clearParticipants: Database.Statement;
   clearAugments: Database.Statement;
   clearChallenges: Database.Statement;
@@ -100,6 +101,13 @@ export function participantStatements() {
           game_id, participant_id, challenge_key, value
         ) VALUES (?, ?, ?, ?)
       `),
+      savedTelemetry: db.prepare(`
+        SELECT puuid, time_cc_others, total_cc_dealt,
+               total_heal_on_teammates, total_damage_shielded_on_teammates
+        FROM match_participants
+        WHERE game_id = ? AND puuid IS NOT NULL AND puuid <> ''
+        GROUP BY puuid HAVING COUNT(*) = 1
+      `),
       clearParticipants: db.prepare("DELETE FROM match_participants WHERE game_id = ?"),
       clearAugments: db.prepare("DELETE FROM match_participant_augments WHERE game_id = ?"),
       clearChallenges: db.prepare("DELETE FROM match_challenge_values WHERE game_id = ?"),
@@ -162,6 +170,20 @@ export function writeParticipants(
   raw?: any,
 ): void {
   const stmts = participantStatements();
+  type SavedTelemetry = Pick<
+    RawParticipantRow,
+    | "puuid"
+    | "time_cc_others"
+    | "total_cc_dealt"
+    | "total_heal_on_teammates"
+    | "total_damage_shielded_on_teammates"
+  >;
+  const saved = new Map(
+    (stmts.savedTelemetry.all(gameId) as SavedTelemetry[]).map((row) => [row.puuid, row]),
+  );
+  for (const [index, row] of rows.entries()) {
+    if (rows.findIndex((other) => other.puuid === row.puuid) !== index) saved.delete(row.puuid);
+  }
   stmts.clearParticipants.run(gameId);
   stmts.clearAugments.run(gameId);
   // LCU game details carry no challenges: the ones a download brought stay
@@ -169,6 +191,7 @@ export function writeParticipants(
   if (challenges.length > 0) stmts.clearChallenges.run(gameId);
 
   for (const row of rows) {
+    const prior = saved.get(row.puuid);
     stmts.participant.run({
       game_id: gameId,
       participant_id: row.participant_id,
@@ -207,8 +230,8 @@ export function writeParticipants(
       damage_self_mitigated: row.damage_self_mitigated,
       damage_to_objectives: row.damage_to_objectives,
       damage_to_turrets: row.damage_to_turrets,
-      time_cc_others: row.time_cc_others,
-      total_cc_dealt: row.total_cc_dealt,
+      time_cc_others: row.time_cc_others ?? prior?.time_cc_others ?? 0,
+      total_cc_dealt: row.total_cc_dealt ?? prior?.total_cc_dealt ?? 0,
       longest_alive: row.longest_alive,
       killing_sprees: row.killing_sprees,
       first_blood_kill: row.first_blood_kill,
@@ -252,8 +275,9 @@ export function writeParticipants(
       spell4_casts: row.spell4_casts,
       summoner1_casts: row.summoner1_casts,
       summoner2_casts: row.summoner2_casts,
-      total_heal_on_teammates: row.total_heal_on_teammates,
-      total_damage_shielded_on_teammates: row.total_damage_shielded_on_teammates,
+      total_heal_on_teammates: row.total_heal_on_teammates ?? prior?.total_heal_on_teammates ?? 0,
+      total_damage_shielded_on_teammates:
+        row.total_damage_shielded_on_teammates ?? prior?.total_damage_shielded_on_teammates ?? 0,
       team_position: row.team_position,
       is_remake: meta.is_remake,
       queue_id: meta.queue_id,

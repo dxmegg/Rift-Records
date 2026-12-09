@@ -12,7 +12,7 @@ import {
   QUEUE_ID_MAYHEM_CUSTOM,
   TUTORIAL_QUEUE_IDS,
 } from "../../shared/queues";
-import { parseTimeline, type ParsedTimeline } from "../timeline";
+import { parseTimeline, wardPlacer, type ParsedTimeline } from "../timeline";
 import { fetchMatchTimeline } from "../riot-api";
 import { db } from "../db";
 import { cachedQuery } from "./cache";
@@ -131,8 +131,7 @@ export function getTimelineStatus(gameId: number): TimelineStatus | null {
   return row ?? null;
 }
 
-// What has no column of its own is read from the stored payload: damage per minute, and which
-// item an undo took back
+// Enrich timelines with raw details, including ward owners missing from older imports.
 function addPayloadDetails(gameId: number, frames: TimelineFrame[], events: TimelineEvent[]): void {
   const row = db
     .prepare("SELECT raw_gz FROM match_timeline_status WHERE game_id = ?")
@@ -147,9 +146,18 @@ function addPayloadDetails(gameId: number, frames: TimelineFrame[], events: Time
   // event_index counts every event of every frame, in order
   const sourceEvents = source.flatMap((f) => f?.events ?? []);
   for (const event of events) {
-    if (event.event_type !== "ITEM_UNDO") continue;
-    const undo = sourceEvents[event.event_index];
-    event.item_id = undo?.beforeId || undo?.afterId || null;
+    const rawEvent = sourceEvents[event.event_index];
+    if (event.event_type === "ITEM_UNDO") {
+      event.item_id = rawEvent?.beforeId || rawEvent?.afterId || null;
+    }
+    if (
+      event.event_type === "WARD_PLACED" &&
+      !event.participant_id &&
+      rawEvent?.type === event.event_type &&
+      rawEvent.timestamp === event.timestamp_ms
+    ) {
+      event.participant_id = wardPlacer(rawEvent);
+    }
   }
 }
 

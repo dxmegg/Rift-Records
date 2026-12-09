@@ -6,6 +6,9 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import Database from "better-sqlite3";
+import { BrowserWindow } from "electron";
+import { changeDbFolder } from "../../src/main/storage";
 import {
   initDatabase,
   closeDatabase,
@@ -34,9 +37,9 @@ import {
   getTrendsAugments,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
-import { computeMatchScoreBreakdowns } from "../../src/shared/opScore";
+import { computeMatchScoreBreakdowns, readRating } from "../../src/shared/opScore";
 import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
-import { SCHEMA_VERSION } from "../../src/main/db/schema";
+import { rebuildParticipantsFromPayloads, SCHEMA_VERSION } from "../../src/main/db/schema";
 import {
   deleteGame,
   deleteGamePreview,
@@ -50,7 +53,9 @@ import { gameTempo } from "../../src/main/db/rating-tempo";
 import { restoreSummonerFull } from "../../src/main/db/summoner";
 import { getChampionClasses } from "../../src/main/dragon";
 import { scoreInputsFor } from "../../src/renderer/lib/participants";
-import { insertTimeline } from "../../src/main/db/timeline";
+import { getTimeline, insertTimeline } from "../../src/main/db/timeline";
+import { savePostGameData } from "../../src/main/db/live-stats";
+import { participantRowsFromRaw } from "../../src/main/db/payload-parse";
 import { parseTimeline } from "../../src/main/timeline";
 import {
   createBackup,
@@ -59,7 +64,13 @@ import {
   listBackups,
   restoreBackup,
 } from "../../src/main/backup";
-import { getBackupDir, getDbDir, setLocations } from "../../src/main/paths";
+import {
+  getBackupDir,
+  getDataDir,
+  getDbDir,
+  getLocations,
+  setLocations,
+} from "../../src/main/paths";
 import { getCachedDashboard, setCachedDashboard } from "../../src/main/db/dashboard-cache";
 
 const base = process.env.RR_TEST_DIR as string;
@@ -167,17 +178,20 @@ async function seed(): Promise<void> {
   db.prepare(
     "INSERT INTO riot_sync_state (puuid, platform, last_sync_at, last_match_id, complete) VALUES (?, 'eun1', 5, 'EUN1_1002', 1)",
   ).run(ALICE);
+  const insertFrame = db.prepare(
+    "INSERT INTO match_timeline_frames (game_id, frame_index, timestamp_ms, participant_id, gold) VALUES (?, ?, ?, 1, ?)",
+  );
   for (const gameId of [1001, 1003]) {
-    db.prepare(
-      "INSERT INTO match_timeline_status (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz) VALUES (?, 1, 2, 1, NULL, ?)",
-    ).run(gameId, zlib.gzipSync("{}"));
     // More than one import batch of frames (5000), so the batches meet the timeline status
     const frameCount = gameId === 1003 ? 5001 : 2;
-    for (let frame = 0; frame < frameCount; frame++) {
-      db.prepare(
-        "INSERT INTO match_timeline_frames (game_id, frame_index, timestamp_ms, participant_id, gold) VALUES (?, ?, ?, 1, ?)",
-      ).run(gameId, frame, frame * 60000, 500 + frame);
-    }
+    db.prepare(
+      "INSERT INTO match_timeline_status (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz) VALUES (?, 1, ?, 1, NULL, ?)",
+    ).run(gameId, frameCount, zlib.gzipSync("{}"));
+    db.transaction(() => {
+      for (let frame = 0; frame < frameCount; frame++) {
+        insertFrame.run(gameId, frame, frame * 60000, 500 + frame);
+      }
+    })();
     db.prepare(
       "INSERT INTO match_timeline_events (game_id, event_index, timestamp_ms, event_type, killer_id, victim_id) VALUES (?, 0, 90000, 'CHAMPION_KILL', 1, 6)",
     ).run(gameId);
@@ -396,6 +410,55 @@ assert.deepEqual(
 db.prepare("UPDATE match_timeline_status SET fetched_at = 0 WHERE game_id = 1001").run();
 await importData(exportFile);
 assert.equal(gold(1001), 500);
+
+// A replacement that reaches a full batch before the file fails must leave the saved timeline intact.
+db.prepare("UPDATE match_timeline_status SET fetched_at = 0 WHERE game_id = 1003").run();
+db.prepare(
+  "UPDATE match_timeline_frames SET gold = 7 WHERE game_id = 1003 AND frame_index = 0",
+).run();
+db.prepare("UPDATE match_timeline_events SET event_type = 'SAVED' WHERE game_id = 1003").run();
+const savedTimeline = () => ({
+  status: db.prepare("SELECT * FROM match_timeline_status WHERE game_id = 1003").get(),
+  firstGold: gold(1003),
+  frames: db
+    .prepare("SELECT COUNT(*) AS n FROM match_timeline_frames WHERE game_id = 1003")
+    .pluck()
+    .get(),
+  events: db.prepare("SELECT * FROM match_timeline_events WHERE game_id = 1003").all() as {
+    event_type: string;
+  }[],
+});
+const oldTimeline = savedTimeline();
+const backupLines = zlib.gunzipSync(fs.readFileSync(exportFile)).toString().trimEnd().split("\n");
+const firstEvent = backupLines.findIndex((line) => JSON.parse(line).type === "timelineEvent");
+assert.ok(firstEvent > 5000);
+const brokenTimelineFile = path.join(base, "broken-timeline.json.gz");
+fs.writeFileSync(
+  brokenTimelineFile,
+  zlib.gzipSync([...backupLines.slice(0, firstEvent), "{broken"].join("\n")),
+);
+await assert.rejects(importData(brokenTimelineFile), /Invalid JSON on backup line/);
+assert.deepEqual(savedTimeline(), oldTimeline);
+
+const incompleteTimelineFile = path.join(base, "incomplete-timeline.json.gz");
+fs.writeFileSync(
+  incompleteTimelineFile,
+  zlib.gzipSync(
+    backupLines
+      .filter((line) => {
+        const row = JSON.parse(line);
+        return row.type !== "timelineEvent" || row.data.game_id !== 1003;
+      })
+      .join("\n"),
+  ),
+);
+assert.equal((await importData(incompleteTimelineFile)).skippedTimelines, 1);
+assert.deepEqual(savedTimeline(), oldTimeline);
+assert.equal((await importData(exportFile)).skippedTimelines, 0);
+assert.equal(gold(1003), 500);
+assert.deepEqual(savedTimeline().events, [
+  { ...oldTimeline.events[0], event_type: "CHAMPION_KILL" },
+]);
 
 // ---- a Mayhem-only export counts only what it writes ----
 db.prepare("UPDATE games SET queue_id = ? WHERE game_id = 1001").run(MAYHEM_QUEUE_IDS[0]);
@@ -788,15 +851,73 @@ assert.ok(getCachedDashboard("live-test"));
 assert.equal(saveLiveGameData(liveId, ALICE, livePayload), true);
 assert.equal(getCachedDashboard("live-test"), undefined);
 
+// Both source shapes report independent CC counters. Only an explicit zero normalizes to zero.
+const ccRows = participantRowsFromRaw({
+  participants: [
+    { timeCCingOthers: 6, totalTimeCCDealt: 35 },
+    { stats: { timeCCingOthers: 8, totalTimeCrowdControlDealt: 42 } },
+    {
+      stats: { timeCCingOthers: 0, totalTimeCrowdControlDealt: 0 },
+      timeCCingOthers: 9,
+      totalTimeCCDealt: 47,
+    },
+    {},
+  ],
+});
+assert.deepEqual(
+  ccRows.map((row) => [row.time_cc_others, row.total_cc_dealt]),
+  [
+    [6, 35],
+    [8, 42],
+    [0, 0],
+    [null, null],
+  ],
+);
+
 // ---- a game stored from a searched player's history becomes Alice's own once she fetches it ----
 await openDb("adopt-foreign");
 await seed();
 // Bob picked augment 111, Alice 222
 const searched = game(3001, BOB, ALICE);
-Object.assign(searched.participants[0], { playerAugment1: 111 });
-Object.assign(searched.participants[5], { playerAugment1: 222 });
-assert.ok(insertGameFull(searched, BOB, "search-import", true));
-assert.ok(insertGameFull(searched, ALICE, "lcu"));
+const withoutTelemetry = searched.participants.map(
+  ({ timeCCingOthers: _cc, ...participant }) => participant,
+);
+Object.assign(withoutTelemetry[0], { playerAugment1: 111 });
+Object.assign(withoutTelemetry[5], { playerAugment1: 222 });
+const sparseMatch = { ...searched, participants: withoutTelemetry };
+assert.ok(insertGameFull(sparseMatch, BOB, "search-import", true));
+db.prepare(
+  "UPDATE match_participants SET time_cc_others = 10, total_cc_dealt = 40, total_heal_on_teammates = 20, total_damage_shielded_on_teammates = 30 WHERE game_id = 3001",
+).run();
+const ownMatch = {
+  ...sparseMatch,
+  participants: withoutTelemetry.map((participant, index) => {
+    const value = index === 0 ? 0 : index === 1 ? 7 : undefined;
+    return {
+      ...participant,
+      timeCCingOthers: value,
+      totalTimeCCDealt: value == null ? undefined : value * 2,
+      totalHealsOnTeammates: value,
+      totalDamageShieldedOnTeammates: value,
+    };
+  }),
+};
+const savedTelemetry = () =>
+  db
+    .prepare(
+      "SELECT time_cc_others, total_cc_dealt, total_heal_on_teammates, total_damage_shielded_on_teammates FROM match_participants WHERE game_id = 3001 AND participant_id IN (1, 2, 6) ORDER BY participant_id",
+    )
+    .raw()
+    .all();
+assert.ok(insertGameFull(ownMatch, ALICE, "lcu"));
+const expectedTelemetry = [
+  [0, 0, 0, 0],
+  [7, 14, 7, 7],
+  [10, 40, 20, 30],
+];
+assert.deepEqual(savedTelemetry(), expectedTelemetry);
+assert.equal(rebuildParticipantsFromPayloads([3001]).normalized, 1);
+assert.deepEqual(savedTelemetry(), expectedTelemetry);
 assert.deepEqual(db.prepare("SELECT augment_id FROM game_augments WHERE game_id = 3001").all(), [
   { augment_id: 222 },
 ]);
@@ -810,6 +931,32 @@ assert.equal(
   1,
 );
 
+// An EOG block can enrich a partial match, but only the match roster determines rating ranks.
+await openDb("eog-lobby");
+for (const [gameId, complete, hasEog] of [
+  [3211, true, false],
+  [3212, false, true],
+] as const) {
+  const match = game(gameId, ALICE, BOB);
+  if (!complete) match.participants.pop();
+  assert.ok(insertGameFull(match, ALICE, "lcu"));
+  if (hasEog) {
+    savePostGameData(gameId, ALICE, "eog", {
+      teams: [{ players: [{ puuid: ALICE, stats: { baronKills: 0 } }] }],
+    });
+  }
+  await recalculateAllScores();
+  const players = getMatchParticipants(gameId);
+  assert.equal(players.length, complete ? 10 : 9);
+  const own = players.find((player) => player.puuid === ALICE);
+  assert.ok(own);
+  assert.deepEqual(own.eog, hasEog ? { baronKills: 0 } : null);
+  const rating = readRating(own.score_breakdown_json);
+  assert.ok(rating);
+  assert.equal(rating.lobbyRank?.size, complete ? 10 : undefined);
+  if (!complete) assert.equal(rating.badge, null);
+}
+
 // ---- a file that breaks off halfway still gets the repairs after its games ----
 const whole = zlib.gunzipSync(fs.readFileSync(exportFile));
 const cutFile = path.join(base, "export-cut.json.gz");
@@ -819,6 +966,80 @@ setSetting("puuid_reconciled_v1", "0");
 await assert.rejects(importData(cutFile));
 // Set again by reconcileOwnerPuuids, which only the repairs after the import run
 assert.equal(getSetting("puuid_reconciled_v1"), "1");
+
+// ---- Folder replacement preserves commits present only in the old destination's WAL ----
+for (const outcome of ["success", "backup-error", "rename-error"]) {
+  await openDb(`folder-${outcome}`);
+  closeDatabase();
+  const destination = path.join(getDataDir(), "matches.db");
+  const source = path.join(path.dirname(getDataDir()), "source");
+  fs.mkdirSync(source);
+  setLocations({ dbDir: source, backupDir: source });
+  await initDatabase();
+  assert.ok(insertGameFull(game(4001, ALICE, BOB), ALICE, "lcu"));
+
+  const walFixture = path.join(source, "wal-fixture.db");
+  const writer = new Database(walFixture);
+  writer.pragma("journal_mode = WAL");
+  writer.pragma("wal_autocheckpoint = 0");
+  writer.exec("CREATE TABLE games (game_id INTEGER PRIMARY KEY)");
+  writer.pragma("wal_checkpoint(TRUNCATE)");
+  writer.exec("INSERT INTO games VALUES (4999)");
+  fs.copyFileSync(walFixture, destination);
+  fs.copyFileSync(`${walFixture}-wal`, `${destination}-wal`);
+  writer.close();
+
+  const rename = fs.renameSync;
+  const openIds = (file: string) => {
+    const connection = new Database(file, { readonly: true, fileMustExist: true });
+    try {
+      return connection.prepare("SELECT game_id FROM games").pluck().all();
+    } finally {
+      connection.close();
+    }
+  };
+  if (outcome === "rename-error") {
+    fs.renameSync = (from, to) => {
+      if (from === `${destination}.part`) throw new Error("test: replacement rename failed");
+      rename(from, to);
+    };
+  }
+  if (outcome === "backup-error") {
+    const backup = Database.prototype.backup;
+    Database.prototype.backup = function (file, options) {
+      if (this.name === destination) return Promise.reject(new Error("test: old backup failed"));
+      return backup.call(this, file, options);
+    };
+    try {
+      assert.deepEqual(await changeDbFolder(new BrowserWindow(), true), {
+        status: "error",
+        message: "test: old backup failed",
+      });
+    } finally {
+      Database.prototype.backup = backup;
+    }
+  } else {
+    try {
+      const result = await changeDbFolder(new BrowserWindow(), true);
+      assert.equal(result.status, outcome === "success" ? "ok" : "error");
+    } finally {
+      fs.renameSync = rename;
+    }
+  }
+
+  if (outcome === "success") {
+    const preserved = fs
+      .readdirSync(path.dirname(destination))
+      .filter((name) => name.startsWith("matches.db.old-"));
+    assert.equal(preserved.length, 1);
+    assert.deepEqual(openIds(path.join(path.dirname(destination), preserved[0])), [4999]);
+    assert.deepEqual(openIds(destination), [4001]);
+  } else {
+    assert.equal(getLocations().dbDir, source);
+    assert.deepEqual(openIds(destination), [4999]);
+    assert.equal(fs.existsSync(`${destination}.part`), false);
+  }
+}
 
 // ---- Recent form: the 30 latest games, oldest first ----
 await openDb("recent-form");
@@ -1003,6 +1224,27 @@ assert.deepEqual(
   [0, 0],
 );
 assert.deepEqual(rebuildGamesFromRaw([]), { rebuilt: 0, timelines: 0, skipped: [] });
+
+// Old timeline rows can recover a missing ward owner on read and persist it through local rebuild.
+const oldWardTimeline = {
+  info: {
+    frames: [
+      {
+        timestamp: 60_000,
+        participantFrames: { 7: { participantId: 7 } },
+        events: [{ type: "WARD_PLACED", creatorId: 7, timestamp: 60_000 }],
+      },
+    ],
+  },
+};
+insertTimeline(1001, parseTimeline(oldWardTimeline), oldWardTimeline);
+db.prepare("UPDATE match_timeline_events SET participant_id = NULL WHERE game_id = 1001").run();
+const storedWardOwner = () =>
+  db.prepare("SELECT participant_id FROM match_timeline_events WHERE game_id = 1001").pluck().get();
+assert.equal(getTimeline(1001)?.events[0].participant_id, 7);
+assert.equal(storedWardOwner(), null);
+assert.equal(rebuildGamesFromRaw([1001]).timelines, 1);
+assert.equal(storedWardOwner(), 7);
 // A stored game without teams (old Riot sync) leaves the team rows as they are
 const teamsOf = (gameId: number) =>
   db.prepare("SELECT * FROM match_teams WHERE game_id = ? ORDER BY team_id").all(gameId);

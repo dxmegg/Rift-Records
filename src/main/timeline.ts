@@ -51,6 +51,15 @@ export function frameCount(parsed: ParsedTimeline): number {
   return new Set(parsed.frames.map((frame) => frame.frame_index)).size;
 }
 
+export function wardPlacer(
+  event: { creatorId?: unknown; participantId?: unknown } | null | undefined,
+): number | null {
+  for (const id of [event?.creatorId, event?.participantId]) {
+    if (typeof id === "number" && Number.isSafeInteger(id) && id > 0) return id;
+  }
+  return null;
+}
+
 export function parseTimeline(raw: any): ParsedTimeline {
   // Match-V5 nests frames under info; the League client returns them at the top level
   const nested = raw?.info?.frames ?? raw?.frames;
@@ -99,8 +108,10 @@ export function parseTimeline(raw: any): ParsedTimeline {
     event_index: eventIndex,
     timestamp_ms: typeof event?.timestamp === "number" ? event.timestamp : 0,
     event_type: event?.type ?? "",
-    // WARD_PLACED carries the placer as creatorId, not participantId
-    participant_id: event?.participantId ?? event?.creatorId ?? null,
+    participant_id:
+      event?.type === "WARD_PLACED"
+        ? wardPlacer(event)
+        : (event?.participantId ?? event?.creatorId ?? null),
     killer_id: event?.killerId ?? null,
     victim_id: event?.victimId ?? null,
     team_id: event?.teamId ?? null,

@@ -134,15 +134,54 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
 
     if (copy) {
       const partial = `${dest}.part`;
-      try {
-        const games = (getDatabase().prepare("SELECT COUNT(*) AS n FROM games").get() as any).n;
-        await getDatabase().backup(partial);
-        if (countGames(partial) < games) throw new Error("The copy is missing games");
-        if (fs.existsSync(dest)) fs.renameSync(dest, `${dest}.old-${Date.now()}`);
-        // A -wal left by a replaced database would be replayed onto the new file
+      const removeJournal = () => {
         fs.rmSync(`${dest}-wal`, { force: true });
         fs.rmSync(`${dest}-shm`, { force: true });
-        fs.renameSync(partial, dest);
+      };
+      try {
+        const games = (
+          getDatabase().prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }
+        ).n;
+        await getDatabase().backup(partial);
+        if (countGames(partial) < games) throw new Error("The copy is missing games");
+
+        if (fs.existsSync(dest)) {
+          const preserved = `${dest}.old-${Date.now()}`;
+          if (fs.existsSync(preserved)) throw new Error("The preserved database already exists");
+          const previous = new Database(dest, { readonly: true, fileMustExist: true });
+          try {
+            // The old database may still have committed changes in its WAL.
+            await previous.backup(preserved);
+            countGames(preserved);
+          } catch (error) {
+            fs.rmSync(preserved, { force: true });
+            throw error;
+          } finally {
+            previous.close();
+          }
+
+          fs.unlinkSync(dest);
+          try {
+            removeJournal();
+            fs.renameSync(partial, dest);
+          } catch (error) {
+            try {
+              removeJournal();
+              fs.renameSync(preserved, dest);
+            } catch {
+              throw new Error(
+                `The database could not be replaced or restored. Its saved copy is at ${preserved}`,
+                {
+                  cause: error,
+                },
+              );
+            }
+            throw error;
+          }
+        } else {
+          removeJournal();
+          fs.renameSync(partial, dest);
+        }
       } finally {
         fs.rmSync(partial, { force: true });
       }

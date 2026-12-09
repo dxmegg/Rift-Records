@@ -26,7 +26,7 @@ const IMPORT_PROGRESS_LABELS: Record<ImportProgress["phase"], string> = {
   "timeline-status": "timeline statuses imported",
   "timeline-frames": "timeline frames imported",
   "timeline-events": "timeline events imported",
-  finishing: "lines read, recalculating scores",
+  finishing: "lines read",
   done: "done",
 };
 
@@ -188,12 +188,16 @@ export function useDataSettings() {
         const imported = result.imported ?? 0;
         const total = result.total ?? 0;
         const skipped = result.skipped ?? 0;
-        const message =
+        const summary =
           skipped === 0 && imported > 0
             ? `Imported ${imported} games`
             : imported === 0 && total > 0
               ? `All ${total} games were already in the database`
               : `Imported ${imported} new games (${skipped} already present)`;
+        const skippedTimelines = result.skippedTimelines ?? 0;
+        const message = skippedTimelines
+          ? `${summary}. Kept the saved timelines for ${skippedTimelines} games because the backup did not contain complete replacements.`
+          : summary;
         setImportStatus({ message, error: false });
         notify({ title: "Import finished", description: message });
       } else if (result.error) {
