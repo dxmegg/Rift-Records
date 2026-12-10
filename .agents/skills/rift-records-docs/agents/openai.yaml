@@ -1,0 +1,4 @@
+interface:
+  display_name: "Rift Records Docs"
+  short_description: "Write and verify Rift Records documentation"
+  default_prompt: "Use $rift-records-docs to check the README against the latest published release and list any corrections with source evidence."
