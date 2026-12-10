@@ -911,14 +911,13 @@ export function HomeDashboard({
           <img
             src={CHAMPION_SPLASH_URL(heroSplashKey)}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover object-[50%_22%] opacity-75"
+            className="absolute inset-0 h-full w-full object-cover object-[50%_22%] opacity-50"
             onError={(e) => {
               (e.target as HTMLImageElement).style.display = "none";
             }}
           />
         )}
         <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--theme-bg-deep)_4%,rgba(0,0,0,0.1)_48%,rgba(0,0,0,0.45)_100%),linear-gradient(to_top,var(--theme-bg-base),transparent_55%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(720px_380px_at_92%_-12%,var(--theme-crimson-glow),transparent_70%)]" />
 
         <div className="relative grid grid-cols-1 gap-6 p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
           <div className="flex flex-col justify-center gap-6">
@@ -1048,7 +1047,7 @@ export function HomeDashboard({
               <TabsTrigger
                 key={period}
                 value={period}
-                className="rounded-tile px-3 py-1 font-display text-caption font-semibold text-lol-text data-[state=active]:bg-card-active data-[state=active]:text-lol-text-bright"
+                className="rounded-tile border border-transparent px-3 py-1 font-display text-caption font-semibold text-lol-text duration-150 data-[state=active]:border-lol-crimson/60 data-[state=active]:bg-lol-crimson/15 data-[state=active]:text-lol-text-bright"
               >
                 {period === "full" ? "Full" : period}
               </TabsTrigger>
@@ -1216,8 +1215,8 @@ export function HomeDashboard({
           className="md:col-span-2 lg:col-span-1 lg:row-span-2"
         >
           <div className="text-body leading-snug text-lol-text">
-            Each bar is one game: height = Rift Rating (0–100), green = win, red = loss. Newest on
-            the right.
+            Bar height shows Rift Rating (0–100). Green = win, red = loss. Newest on the right.
+            {recentForm.length > scoredForm.length && " Dashed markers = unscored games."}
           </div>
           <div className="relative mt-3 min-h-[170px] flex-1">
             {[100, 50, 0].map((tick) => (
@@ -1232,17 +1231,19 @@ export function HomeDashboard({
             ))}
             <div className="absolute inset-y-0 left-6 right-0 flex items-end gap-[3px]">
               {recentForm.map((game) => {
-                const height = game.score != null ? Math.max(6, Math.min(100, game.score)) : 30;
+                const height = game.score != null ? Math.max(6, Math.min(100, game.score)) : null;
                 return (
                   <Tooltip key={game.game_id}>
                     <TooltipTrigger asChild>
                       <i
                         className={`block flex-1 rounded-t-tile ${
-                          game.win
-                            ? "bg-[linear-gradient(to_top,color-mix(in_oklab,var(--theme-win)_62%,black),var(--theme-win))]"
-                            : "bg-[linear-gradient(to_top,color-mix(in_oklab,var(--theme-loss)_62%,black),var(--theme-loss))]"
+                          height === null
+                            ? `h-1.5 border border-dashed ${game.win ? "border-lol-win" : "border-lol-loss"}`
+                            : game.win
+                              ? "bg-[linear-gradient(to_top,color-mix(in_oklab,var(--theme-win)_62%,black),var(--theme-win))]"
+                              : "bg-[linear-gradient(to_top,color-mix(in_oklab,var(--theme-loss)_62%,black),var(--theme-loss))]"
                         }`}
-                        style={{ height: `${height}%` }}
+                        style={height === null ? undefined : { height: `${height}%` }}
                       />
                     </TooltipTrigger>
                     <TooltipContent>
@@ -1277,7 +1278,7 @@ export function HomeDashboard({
               tone={winRate >= 50 ? "win" : "loss"}
             />
             <BigStatMini label="Avg KDA" value={games > 0 ? avgKda.toFixed(2) : "—"} />
-            <BigStatMini label="Avg score" value={avgOp != null ? avgOp.toFixed(0) : "—"} />
+            <BigStatMini label="Avg recent rating" value={avgOp != null ? avgOp.toFixed(0) : "—"} />
             <BigStatMini label="Avg damage" value={avgDamage} />
           </div>
         </HubCard>

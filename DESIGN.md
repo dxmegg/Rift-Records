@@ -225,7 +225,7 @@ Panels and shared tiles use 16px padding. The shared panel-gap token is 14px. Ho
 
 ### Motion
 
-The sidebar changes width over 200ms. Page content fades in and slides up by 8px over 280ms on navigation. Shared surfaces use an 80ms hover transition for border and background colours. The prestige value shines, and the dot beside Live Game pulses during an active game.
+The sidebar changes width over 200ms. Page content fades in and slides up by 8px over 280ms on navigation. Shared surfaces use an 80ms hover transition for border and background colours. The Home summary uses a 150ms opacity transition while the selected period loads, with a status message beside the date tabs. The prestige value shines, and the dot beside Live Game pulses during an active game.
 
 The **Animations** switch in Settings is on by default. Turning it off disables transitions and decorative animations. The system's reduced-motion setting has the same effect. Loading spinners keep moving in both cases.
 
@@ -260,7 +260,7 @@ Solid, precise and compact: small controls, hard edges, uppercase labels, no orn
 
 - **Style:** 4px corners, 4px × 10px padding, a card fill at 40% opacity, a 1px seam at 50% opacity and a 12px bold uppercase label in Ink.
 - **State:** active uses the mode accent at 20% opacity for the fill and 60% for the border, with bright ink for the label.
-- **Home date tabs:** 4px corners, 4px × 12px padding and 12px semibold Chakra Petch. The selected tab uses the active card tone and bright ink.
+- **Home date tabs:** 4px corners, 4px × 12px padding and 12px semibold Chakra Petch. The selected tab uses a 15% mode-accent fill, a 60% mode-accent border and bright ink.
 
 ### Panels and tiles
 
@@ -277,7 +277,7 @@ Solid, precise and compact: small controls, hard edges, uppercase labels, no orn
 
 ### Navigation
 
-- **Mode switcher:** the active button uses a gradient from the mode accent to its light step and the mode’s on-accent text colour.
+- **Mode switcher:** the active button uses a 15% mode-accent fill, an 80% mode-accent border, bright ink for the label and the light accent for the icon.
 - **Sidebar:** Sidebar Black background, 13px medium items with 15px icons, 6px corners, grouped under 11px uppercase labels.
 - **Default:** Ink text, icon at 70%. **Hover:** hover card tone, bright ink.
 - **Active:** the active card tone, a 1px inset ring in the hover seam, text and icon in the mode's light step.
@@ -292,7 +292,7 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 
 - **Change pill:** a 3px-corner pill beside a value with the change against the previous period (+/−), coloured by the quality meaning.
 - **Percentage bars:** a thin bar beside a percentage, filled to the value.
-- **Recent form on Home:** the Trends & progress card shows up to 20 games as green and red bars for wins and losses. Bar height represents Rift Rating when available, with the newest game on the right.
+- **Recent form on Home:** the Trends & progress card shows up to 20 games in green and red for wins and losses. Bar height represents Rift Rating, dashed markers identify unscored games, and the newest game sits on the right.
 - **Insight cards:** short text cards stating one takeaway from the data.
 - **Result frame:** the champion icon framed in the win or loss colour.
 - **Prestige value:** gold text with a slow light sweep across it (about 1.2s, repeating every few seconds); static faint glow when animations are off.
