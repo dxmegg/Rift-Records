@@ -13,7 +13,7 @@ Stop at the first failed command and report it.
 
 ## 1. Prepare
 
-- Work on `redesign`; `git status` must be clean. Ask what to do with uncommitted changes.
+- Release preparation belongs to the main Coding checkout on `redesign`, not to the Codex `codex` worktree. If this skill is invoked in Codex, stop and ask for the handoff instead of changing branches.
 - Version: use the argument; without one, propose one from the changes and ask.
 - Read what changed: `git log --reverse <last tag>..HEAD`, and the diffs where a message is not clear.
 

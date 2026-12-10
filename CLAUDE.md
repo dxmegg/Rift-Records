@@ -40,7 +40,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
   sprawdź zmienione zachowanie i miejsca, które od niego zależą.
 
 - **Główna sesja Kodowanie** pracuje w głównym checkoutcie na gałęzi `redesign`.
-- **Codex** pracuje wyłącznie w worktree `C:\Users\Dxmeg\.codex\worktrees\codex\MayhemRecords` na gałęzi `codex`. Nie zmieniaj gałęzi ani worktree samodzielnie. Jeśli bieżący checkout nie pasuje do roli sesji, zatrzymaj pracę i zapytaj.
+- **Codex** pracuje wyłącznie w worktree `%USERPROFILE%\.codex\worktrees\codex\MayhemRecords` na gałęzi `codex`. Nie zmieniaj gałęzi ani worktree samodzielnie. Jeśli bieżący checkout nie pasuje do roli sesji, zatrzymaj pracę i zapytaj.
 - `main` służy wyłącznie do wydań i merge wymaga osobnego polecenia. Commit wykonuj tylko po osobnym poleceniu. Push wykonuj wyłącznie po osobnym poleceniu, po commicie. Nigdy nie łącz commita i pusha w jedną domyślną czynność.
 - Nie dopisuj żadnego agenta jako współautora.
 - Nowa logika dostaje małe asercje w istniejącym odpowiednim `scripts/check-*.mjs`. Nowego pliku testowego nie twórz bez decyzji użytkownika.
