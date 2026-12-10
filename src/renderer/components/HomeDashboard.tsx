@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { type QualityTier, qualityTier, scoreClass } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
 import type { ReactNode } from "react";
@@ -15,8 +15,6 @@ import type {
   HomeTimePeriod,
   LiveGameData,
   LiveSessionData,
-  MatchListItem,
-  TeammateStats,
 } from "../../shared/api";
 import {
   QUEUE_SCOPE_ARAM,
@@ -34,6 +32,7 @@ import {
 } from "../hooks/useChampions";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { useLiveGame } from "../hooks/useLiveGame";
+import { useScopedIpc } from "../hooks/useIpc";
 import { PRESENCE_LABEL } from "./live/ClientState";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatCompact, formatNumber, formatTimeAgo, gameEndedAt } from "../lib/format";
@@ -250,6 +249,7 @@ function HeroStat({
   quality,
   note,
   actions,
+  available,
 }: {
   label: string;
   value: string;
@@ -258,6 +258,7 @@ function HeroStat({
   quality?: QualityTier | null;
   note?: string;
   actions?: ReactNode;
+  available: boolean;
 }) {
   // Lines and bars are neutral; only the results chart and the W/L split carry colour
   const color = "text-fg-subtle";
@@ -281,7 +282,7 @@ function HeroStat({
             tier={quality ?? null}
             className={`font-display text-headline font-bold leading-none ${quality && quality !== "fair" ? "" : valueColor}`}
           >
-            {value}
+            {available ? value : "—"}
           </QualityValue>
           {note && (
             <span className="text-caption text-fg-subtle" title={note}>
@@ -289,10 +290,12 @@ function HeroStat({
             </span>
           )}
         </div>
-        <div className="mt-2.5">
-          <TileChartView chart={chart} color={color} />
+        <div className={available ? undefined : "invisible"} aria-hidden={!available}>
+          <div className="mt-2.5">
+            <TileChartView chart={chart} color={color} />
+          </div>
+          <div className="mt-1.5 text-caption leading-tight text-fg-subtle">{chart.caption}</div>
         </div>
-        <div className="mt-1.5 text-caption leading-tight text-fg-subtle">{chart.caption}</div>
       </CardContent>
     </Card>
   );
@@ -534,12 +537,14 @@ function HubCard({
   title,
   to,
   linkLabel,
+  scope,
   className = "",
   children,
 }: {
   title: string;
   to: string;
   linkLabel: string;
+  scope?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -559,7 +564,10 @@ function HubCard({
           <Link to={to}>{linkLabel} →</Link>
         </Button>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col">{children}</CardContent>
+      <CardContent className="flex flex-1 flex-col">
+        {scope && <p className="mb-2 text-caption text-fg-subtle">{scope}</p>}
+        {children}
+      </CardContent>
     </Card>
   );
 }
@@ -637,6 +645,8 @@ export function HomeDashboard({
   onTimePeriodChange,
   dashboard,
   loading,
+  failed,
+  onRetry,
   liveGame,
   savedAccounts,
 }: {
@@ -647,6 +657,8 @@ export function HomeDashboard({
   onTimePeriodChange: (period: HomeTimePeriod) => void;
   dashboard: HomeDashboardPayload | null;
   loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
   liveGame: LiveGameData | null;
   savedAccounts: AccountListItem[];
 }) {
@@ -659,101 +671,45 @@ export function HomeDashboard({
   const [devMode] = useDevMode();
   // The Runes page is under Work in progress, and Mayhem has no runes
   const showRunes = devMode && !isMayhem;
-  const [lastMatch, setLastMatch] = useState<MatchListItem | null>(null);
-  const [allTimeGames, setAllTimeGames] = useState(0);
-  const [friends, setFriends] = useState<TeammateStats[]>([]);
-  const [augmentStats, setAugmentStats] = useState<AugmentStats[]>([]);
-  const [itemRows, setItemRows] = useState<OwnedItemStats[]>([]);
   const [sortScore, setSortScore] = useState(false);
 
   const mode = MODES.find((m) => m.queue === queue) ?? MODES[0];
   const modeName = mode.queue === undefined ? "all modes" : mode.label;
 
-  useEffect(() => {
-    let cancelled = false;
-    window.api
-      .getHomeMatchList(account, queue, 1)
-      .then((payload) => {
-        if (!cancelled) setLastMatch(payload.matches[0] ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setLastMatch(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [account, queue]);
+  const { data: lastMatch, loading: lastMatchLoading, error: lastMatchError } = useScopedIpc(
+    async () => (await window.api.getHomeMatchList(account, queue, 1)).matches[0] ?? null,
+    [account, queue],
+    false,
+  );
 
   // The period toggle narrows the dashboard, but a milestone counts the whole library.
-  useEffect(() => {
-    let cancelled = false;
-    window.api
-      .getHomeDashboard(account, "full", queue)
-      .then((data) => {
-        if (!cancelled) setAllTimeGames(data.summary.totalGames);
-      })
-      .catch(() => {
-        if (!cancelled) setAllTimeGames(0);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [account, queue]);
-
-  useEffect(() => {
-    let cancelled = false;
-    window.api
-      .getTeammateStats(queue, "friends")
-      .then((rows) => {
-        if (!cancelled) setFriends([...rows].sort((a, b) => b.games - a.games).slice(0, 4));
-      })
-      .catch(() => {
-        if (!cancelled) setFriends([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [queue]);
-
-  // Augment and item leaderboards follow the account and mode; the period only narrows augments,
-  // because the item query has no time filter.
-  const accountArg = typeof account === "string" ? account : undefined;
-  useEffect(() => {
-    let cancelled = false;
-    window.api
-      .getAugmentStats(undefined, undefined, queue, accountArg, timePeriod)
-      .then((rows) => {
-        if (!cancelled) setAugmentStats(rows);
-      })
-      .catch(() => {
-        if (!cancelled) setAugmentStats([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [queue, accountArg, timePeriod]);
-
-  useEffect(() => {
-    let cancelled = false;
-    window.api
-      .getOwnedItemStats(undefined, queue, accountArg)
-      .then((result) => {
-        if (cancelled) return;
-        const rows = result.rows ?? result;
-        setItemRows(rows.filter((row) => !row.isTrinket));
-      })
-      .catch(() => {
-        if (!cancelled) setItemRows([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [queue, accountArg]);
-  // account is a puuid, "all" or undefined; only a puuid we actually know counts as a specific pick
-  const selectedAccount =
-    typeof account === "string" && account !== "all"
-      ? (savedAccounts.find((item) => item.puuid === account) ?? null)
-      : null;
+  const { data: allTimeGames, loading: milestoneLoading } = useScopedIpc(
+    async () => (await window.api.getHomeDashboard(account, "full", queue)).summary.totalGames,
+    [account, queue],
+    false,
+  );
+  const { data: friends, loading: friendsLoading, error: friendsError } = useScopedIpc(
+    async () => [...(await window.api.getTeammateStats(queue, "friends"))]
+      .sort((a, b) => b.games - a.games)
+      .slice(0, 4),
+    [queue],
+    false,
+  );
+  const { data: augments, loading: augmentsLoading } = useScopedIpc(
+    () => window.api.getAugmentStats(undefined, undefined, queue, account, timePeriod),
+    [account, queue, timePeriod],
+    false,
+  );
+  const { data: itemRows, loading: itemsLoading, error: itemsError } = useScopedIpc(
+    async () => {
+      const result = await window.api.getOwnedItemStats(undefined, queue, account);
+      return (result.rows ?? result).filter((row) => !row.isTrinket);
+    },
+    [account, queue],
+    false,
+  );
+  const isAllAccounts = !account || account === "all";
+  const selectedAccount = savedAccounts.find((item) => item.puuid === account);
 
   const summary = dashboard?.summary;
   const records = dashboard?.records;
@@ -765,6 +721,11 @@ export function HomeDashboard({
   const avgKda = summary?.avgKda ?? 0;
   const avgDamage = summary?.statsEligibleGames ? compact(summary.avgDamageDealt) : "—";
   const periodText = timePeriod === "full" ? "all time" : `last ${timePeriod}`;
+  const periodStatus = loading
+    ? "Updating statistics…"
+    : dashboard && games === 0
+      ? "No games in this period."
+      : null;
   const connected = lcuStatus === "connected" || lcuStatus === "ingame";
   const liveStatus = describeLiveStatus(connected, live.session, live.game ?? liveGame);
   const liveStyle = LIVE_TONE_STYLE[liveStatus.tone];
@@ -937,13 +898,13 @@ export function HomeDashboard({
       },
     },
   ];
-  const nextMilestone = MILESTONES.find((m) => m > allTimeGames) ?? null;
-  const milestonePct = nextMilestone ? Math.min(100, (allTimeGames / nextMilestone) * 100) : 100;
+  const nextMilestone = allTimeGames === null ? null : MILESTONES.find((m) => m > allTimeGames);
+  const milestonePct = allTimeGames !== null && nextMilestone
+    ? Math.min(100, (allTimeGames / nextMilestone) * 100)
+    : 100;
 
   return (
-    <div
-      className={`flex min-h-full w-full flex-col gap-5 transition-opacity [&>*]:shrink-0 ${loading ? "opacity-70" : ""}`}
-    >
+    <div className="flex min-h-full w-full flex-col gap-5 [&>*]:shrink-0">
       {/* 1. Hero: splash-art banner with identity, quick launch and stat tiles */}
       <section className="relative overflow-hidden rounded-card border border-lol-border/70">
         {heroSplashKey && (
@@ -982,14 +943,12 @@ export function HomeDashboard({
               )}
               <div className="min-w-0">
                 <div className="font-display text-display font-bold leading-none text-lol-text-bright">
-                  {selectedAccount ? (selectedAccount.gameName ?? "Unknown") : "All Accounts"}
+                  {isAllAccounts ? "All Accounts" : selectedAccount?.gameName || "Selected account"}
                 </div>
                 <div className="mt-1.5 text-body text-lol-text">
-                  {selectedAccount
-                    ? selectedAccount.tagLine
-                      ? `#${selectedAccount.tagLine}`
-                      : ""
-                    : `${savedAccounts.length} ${savedAccounts.length === 1 ? "account" : "accounts"} tracked`}
+                  {isAllAccounts
+                    ? `${savedAccounts.length} ${savedAccounts.length === 1 ? "account" : "accounts"} tracked`
+                    : selectedAccount?.tagLine && `#${selectedAccount.tagLine}`}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <Badge
@@ -1018,9 +977,16 @@ export function HomeDashboard({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div
+            role="group"
+            aria-label="Period statistics"
+            aria-busy={loading}
+            className={`grid grid-cols-2 gap-3 transition-opacity duration-150 ease-out sm:grid-cols-3 ${
+              loading ? "opacity-75" : "opacity-100"
+            }`}
+          >
             {heroStats.map((stat) => (
-              <HeroStat key={stat.label} {...stat} />
+              <HeroStat key={stat.label} {...stat} available={dashboard !== null} />
             ))}
           </div>
         </div>
@@ -1051,12 +1017,33 @@ export function HomeDashboard({
             </TabsList>
           </Tabs>
         )}
+        <div role="status" className="text-body text-lol-text">
+          {failed
+            ? dashboard
+              ? "Could not refresh Home statistics. Showing last loaded results."
+              : "Could not load Home statistics."
+            : periodStatus}
+          {failed && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="ml-1 text-lol-crimson-bright"
+              onClick={onRetry}
+            >
+              Retry
+            </Button>
+          )}
+        </div>
         <Tabs
           value={timePeriod}
           onValueChange={(period) => onTimePeriodChange(period as HomeTimePeriod)}
           className="ml-auto"
         >
-          <TabsList className="h-auto rounded-tile border border-lol-border bg-lol-card p-[3px]">
+          <TabsList
+            aria-label="Home statistics period"
+            className="h-auto rounded-tile border border-lol-border bg-lol-card p-[3px]"
+          >
             {TIME_PERIODS.map((period) => (
               <TabsTrigger
                 key={period}
@@ -1072,7 +1059,12 @@ export function HomeDashboard({
 
       {/* 3. Four-column stats and quick access grid; Trends spans both rows in column 4 */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4 lg:grid-rows-[auto_auto]">
-        <HubCard title="Latest match" to={lastMatchLink} linkLabel="Detailed analysis">
+        <HubCard
+          title="Latest match"
+          to={lastMatchLink}
+          linkLabel="Detailed analysis"
+          scope="All time"
+        >
           {lastMatch ? (
             <div className="flex flex-1 flex-col gap-3">
               <div className="flex items-center gap-3.5">
@@ -1165,7 +1157,13 @@ export function HomeDashboard({
               </div>
             </div>
           ) : (
-            <div className="text-body text-lol-text">No matches recorded yet.</div>
+            <p className="text-body text-lol-text" role="status">
+              {lastMatchLoading
+                ? "Updating latest match…"
+                : lastMatchError
+                  ? "Could not load the latest match."
+                  : "No matches recorded yet."}
+            </p>
           )}
         </HubCard>
         <HubCard title="Champions" to="/champions" linkLabel="Open champions">
@@ -1198,12 +1196,18 @@ export function HomeDashboard({
               ))}
             </div>
           ) : (
-            <div className="text-body text-lol-text">No champions in this period.</div>
+            dashboard && <div className="text-body text-lol-text">No champions in this period.</div>
           )}
         </HubCard>
 
-        <HubCard title="Items" to="/items" linkLabel="Open items">
-          <TopItemsList rows={itemRows} />
+        <HubCard title="Items" to="/items" linkLabel="Open items" scope="All time">
+          {itemRows ? (
+            <TopItemsList rows={itemRows} />
+          ) : (
+            <p className="text-body text-lol-text" role="status">
+              {itemsLoading ? "Updating items…" : itemsError && "Could not load items."}
+            </p>
+          )}
         </HubCard>
         <HubCard
           title="Trends & progress"
@@ -1250,7 +1254,7 @@ export function HomeDashboard({
             </div>
           </div>
           <div className="mt-3 flex items-center justify-between text-body text-lol-text">
-            <span>Last {recentForm.length} games</span>
+            <span>{dashboard ? `Last ${n} games` : "—"}</span>
             {summary && summary.recentStreak !== 0 && (
               <Badge
                 variant="outline"
@@ -1310,7 +1314,7 @@ export function HomeDashboard({
               })}
             </div>
           ) : (
-            <div className="text-body text-lol-text">No games in this period.</div>
+            dashboard && <div className="text-body text-lol-text">No games in this period.</div>
           )}
         </HubCard>
         <HubCard title="Peaks" to="/records" linkLabel="Open records">
@@ -1345,8 +1349,12 @@ export function HomeDashboard({
             championId={records?.mostDeaths?.championId}
           />
         </HubCard>
-        <HubCard title="Best milestone" to="/records" linkLabel="Open records">
-          {nextMilestone ? (
+        <HubCard title="Best milestone" to="/records" linkLabel="Open records" scope="All time">
+          {allTimeGames === null ? (
+            <p className="text-body text-lol-text" role="status">
+              {milestoneLoading ? "Updating milestone…" : "Could not load milestone."}
+            </p>
+          ) : nextMilestone ? (
             <>
               <div className="font-display text-section font-bold text-lol-text-bright">
                 {formatNumber(nextMilestone)} tracked games
@@ -1370,14 +1378,25 @@ export function HomeDashboard({
       </div>
 
       {/* 5. Augments by rarity */}
-      <HubCard title="Augments" to="/augments" linkLabel="All augments">
-        <AugmentRarityRows stats={augmentStats} />
+      <HubCard title="Augments" to="/augments" linkLabel="All augments" scope={periodText}>
+        {augments ? (
+          <AugmentRarityRows stats={augments} />
+        ) : (
+          <p className="text-body text-lol-text" role="status">
+            {augmentsLoading ? "Updating augments…" : "Could not load augments."}
+          </p>
+        )}
       </HubCard>
 
       {/* 6. Bottom row: friends and live data */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <HubCard title="Friends & foes" to="/friends" linkLabel="Open friends">
-          {friends.length > 0 ? (
+        <HubCard
+          title="Friends & foes"
+          to="/friends"
+          linkLabel="Open friends"
+          scope="All accounts · all time"
+        >
+          {friends && friends.length > 0 ? (
             <div className="flex flex-col gap-2">
               {friends.map((friend) => {
                 const rate = (friend.wins / Math.max(1, friend.games)) * 100;
@@ -1404,7 +1423,13 @@ export function HomeDashboard({
               })}
             </div>
           ) : (
-            <div className="text-body text-lol-text">No frequent teammates yet.</div>
+            <p className="text-body text-lol-text" role="status">
+              {friendsLoading
+                ? "Updating teammates…"
+                : friendsError
+                  ? "Could not load teammates."
+                  : "No frequent teammates yet."}
+            </p>
           )}
         </HubCard>
 

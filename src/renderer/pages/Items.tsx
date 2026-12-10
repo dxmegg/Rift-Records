@@ -11,7 +11,7 @@ import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useScopedQueue } from "../lib/historyScope";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useViewState } from "../hooks/useViewState";
-import { useIpc } from "../hooks/useIpc";
+import { useIpc, useScopedIpc } from "../hooks/useIpc";
 import { isAugmentQueue, qualityMode } from "../../shared/queues";
 import { formatNumber } from "../lib/format";
 
@@ -92,7 +92,7 @@ export default function Items() {
     () => window.api.getMatchFilterOptions(),
     [],
   );
-  const { data: statsResult, loading } = useIpc<OwnedItemStatsResult & OwnedItemStats[]>(
+  const { data: statsResult, loading, error, refetch } = useScopedIpc(
     () => window.api.getOwnedItemStats(patch, scopedQueue, account),
     [patch, scopedQueue, account],
   );
@@ -100,7 +100,7 @@ export default function Items() {
   const currentPatch = patch ?? patches[0];
   const previousPatch =
     currentPatch == null ? undefined : patches[patches.indexOf(currentPatch) + 1];
-  const { data: previousResult } = useIpc<(OwnedItemStatsResult & OwnedItemStats[]) | null>(
+  const { data: previousResult, error: previousError } = useScopedIpc(
     () =>
       previousPatch
         ? window.api.getOwnedItemStats(previousPatch, scopedQueue, account)
@@ -109,7 +109,7 @@ export default function Items() {
   );
 
   // With all patches selected the table is all-time, but the trend still compares two patches
-  const { data: newestResult } = useIpc<(OwnedItemStatsResult & OwnedItemStats[]) | null>(
+  const { data: newestResult, error: newestError } = useScopedIpc(
     () =>
       !patch && currentPatch
         ? window.api.getOwnedItemStats(currentPatch, scopedQueue, account)
@@ -123,8 +123,8 @@ export default function Items() {
     // By name: each patch may have its own most picked id of an item
     const byName = (result: Parameters<typeof resultRows>[0]) =>
       new Map(merged(result).map((row) => [getItemName(itemData, row.item_id), row]));
-    const previous = byName(previousResult);
-    const newest = byName(patch ? statsResult : newestResult);
+    const previous = byName(previousError ? null : previousResult);
+    const newest = byName(patch ? statsResult : newestError ? null : newestResult);
     return merged(statsResult).map((row) => {
       const price = itemData[row.item_id]?.price;
       return {
@@ -147,7 +147,7 @@ export default function Items() {
         ),
       };
     });
-  }, [statsResult, previousResult, newestResult, itemData, patch]);
+  }, [statsResult, previousResult, previousError, newestResult, newestError, itemData, patch]);
 
   return (
     <CatalogPage
@@ -158,7 +158,9 @@ export default function Items() {
       extraLabel="Bought at · price"
       groups={["All", "AD", "AP", "Tank", "Boots", "Other"].map((value) => ({ value }))}
       rows={rows}
-      loading={loading || !statsResult}
+      loading={loading}
+      failed={error !== null}
+      onRetry={() => void refetch()}
       onOpen={(id) => navigate(`/items/${id}`)}
       filters={
         <>

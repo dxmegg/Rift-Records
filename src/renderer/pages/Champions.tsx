@@ -11,10 +11,10 @@ import { Title } from "../components/live/shared";
 import { ChampionCombobox } from "../components/ChampionCombobox";
 import { FilterSelect } from "../components/FilterSelect";
 import PatchSelect from "../components/PatchSelect";
-import { useChampionData, getChampionName } from "../hooks/useChampions";
+import { getAccountsWithData, getChampionName, useChampionData } from "../hooks/useChampions";
 import { useScopedQueue } from "../lib/historyScope";
 import { useActiveMode } from "../hooks/useActiveMode";
-import { useIpc } from "../hooks/useIpc";
+import { useIpc, useScopedIpc } from "../hooks/useIpc";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useViewState } from "../hooks/useViewState";
 import { formatNumber } from "../lib/format";
@@ -100,10 +100,18 @@ export default function Champions() {
   const [dataMode] = useActiveMode();
   const [activeAccountRaw] = useActiveAccount();
   const account = activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
+  const { data: accounts } = useIpc(getAccountsWithData, [], false);
+  const selectedAccount = accounts?.find((item) => item.puuid === account);
+  const accountLabel = account === "all"
+    ? "All accounts"
+    : selectedAccount?.gameName
+      ? `${selectedAccount.gameName}${selectedAccount.tagLine ? `#${selectedAccount.tagLine}` : ""}`
+      : "Selected account";
 
   const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("champions.timePeriod", "full");
+  const periodLabel = timePeriod === "full" ? "All time" : `Last ${timePeriod}`;
 
-  const { data } = useIpc<ChampionStats[]>(
+  const { data, loading, error } = useScopedIpc(
     () => window.api.getChampionStats(patch, scopedQueue, account, timePeriod),
     [patch, scopedQueue, account, timePeriod],
   );
@@ -119,7 +127,7 @@ export default function Champions() {
   const [visible, setVisible] = useState(SCROLL_PAGE);
   useEffect(
     () => setVisible(SCROLL_PAGE),
-    [championFilter, searchText, sortKey, sortDir, patch, scopedQueue, timePeriod],
+    [championFilter, searchText, sortKey, sortDir, patch, scopedQueue, account, timePeriod],
   );
 
   const filtered = useMemo(() => {
@@ -217,17 +225,17 @@ export default function Champions() {
     {
       label: "Champions shown",
       value: formatNumber(filtered.length),
-      caption: `of ${formatNumber(data?.length ?? 0)} tracked`,
+      caption: data ? `of ${formatNumber(data.length)} tracked` : undefined,
     },
     {
       label: "Total games",
       value: formatNumber(totalGames),
-      caption: "in the selected queue and patch",
+      caption: "matching the current filters",
     },
     {
       label: "Average win rate",
       value: totalGames > 0 ? `${((totalWins / totalGames) * 100).toFixed(1)}%` : "—",
-      caption: "across all champions",
+      caption: "among shown champions",
     },
     {
       label: "Games per champion",
@@ -235,6 +243,13 @@ export default function Champions() {
       caption: "average sample",
     },
   ];
+  const emptyTableMessage = loading
+    ? "Updating champion statistics…"
+    : error && !data
+      ? "Could not load champion statistics."
+      : data?.length === 0
+        ? "No champion games recorded for this selection."
+        : "No champions match your filters";
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
@@ -244,12 +259,17 @@ export default function Champions() {
             Champions
           </h1>
           <p className="mt-2 text-body text-lol-text">
-            Your performance on every champion, all accounts
+            {accountLabel} · {periodLabel}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div
+          className="grid grid-cols-2 gap-3 xl:grid-cols-4"
+          role="group"
+          aria-label="Champion statistics"
+          aria-busy={loading}
+        >
           {kpis.map((k) => (
-            <HeroTile key={k.label} label={k.label} value={k.value} sub={k.caption} />
+            <HeroTile key={k.label} label={k.label} value={data ? k.value : "—"} sub={k.caption} />
           ))}
         </div>
       </SplashHero>
@@ -305,14 +325,14 @@ export default function Champions() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 min-[106rem]:grid-cols-4">
+      <div className={data ? "grid grid-cols-1 gap-3 md:grid-cols-2 min-[106rem]:grid-cols-4" : "hidden"}>
         <HighlightCard
           title="Most played"
           champion={mostPlayed}
           value={mostPlayed ? `${formatNumber(mostPlayed.games)} games` : "—"}
           caption={
             mostPlayed && totalGames > 0
-              ? `${((mostPlayed.games / totalGames) * 100).toFixed(1)}% of all games`
+              ? `${((mostPlayed.games / totalGames) * 100).toFixed(1)}% of shown games`
               : "No champion data"
           }
           champData={champData}
@@ -368,33 +388,36 @@ export default function Champions() {
           >
             <div role="rowgroup">
               <div role="row" className={grid}>
-                {COLUMNS.map((column) => (
+                {COLUMNS.map(({ key, label, align }) => (
                   <div
-                    key={column.label}
+                    key={label}
                     role="columnheader"
-                    data-k={column.key ?? undefined}
+                    data-k={key ?? undefined}
                     aria-sort={
-                      column.key === sortKey
+                      key === sortKey
                         ? sortDir === "asc"
                           ? "ascending"
                           : "descending"
                         : undefined
                     }
-                    onClick={column.key ? () => handleSort(column.key as ColumnKey) : undefined}
-                    className={`px-2.5 pb-3 text-label font-semibold uppercase tracking-wider text-fg-subtle ${column.align} ${column.key ? "cursor-pointer select-none" : ""}`}
+                    className={`text-label font-semibold uppercase tracking-wider text-fg-subtle ${align}`}
                   >
-                    <span
-                      className={`flex items-center gap-1 ${
-                        column.align === "text-right"
-                          ? "justify-end"
-                          : column.align === "text-center"
-                            ? "justify-center"
-                            : "justify-start"
-                      }`}
-                    >
-                      {column.label}
-                      {column.key === sortKey ? (sortDir === "asc" ? "▴" : "▾") : ""}
-                    </span>
+                    {key ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSort(key)}
+                        className="block w-full cursor-pointer select-none rounded-item px-2.5 pb-3 uppercase [text-align:inherit] hover:text-lol-text-bright focus-visible:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      >
+                        {label}
+                        {key === sortKey && (
+                          <span aria-hidden="true" className="ml-1">
+                            {sortDir === "asc" ? "▴" : "▾"}
+                          </span>
+                        )}
+                      </button>
+                    ) : (
+                      <span className="block px-2.5 pb-3">{label}</span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -403,7 +426,7 @@ export default function Champions() {
               {sorted.length === 0 ? (
                 <div role="row" className={grid}>
                   <div role="cell" className="col-span-full px-2.5 py-2 text-left">
-                    No champions match your filters
+                    <p role="status">{emptyTableMessage}</p>
                   </div>
                 </div>
               ) : (

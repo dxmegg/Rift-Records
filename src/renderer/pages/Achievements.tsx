@@ -1,11 +1,11 @@
 import { useViewState } from "../hooks/useViewState";
-import type { AchievementTotals } from "../../shared/api";
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useScopedQueue } from "../lib/historyScope";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatCompact, formatNumber } from "../lib/format";
 import { FilterChip } from "../components/FilterChip";
+import { Button } from "../components/ui/button";
 import { ACHIEVEMENTS, TIERS, progressOf } from "../lib/achievements";
 
 const CATEGORIES = ["All", ...new Set(ACHIEVEMENTS.map((a) => a.category))];
@@ -30,7 +30,7 @@ export default function Achievements() {
   const [accountRaw] = useActiveAccount();
   const account = accountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : accountRaw;
   const queue = useScopedQueue(undefined);
-  const { data, loading } = useIpc<AchievementTotals>(
+  const { data, loading, error, refetch } = useScopedIpc(
     () => window.api.getAchievementTotals(queue, account),
     [queue, account],
   );
@@ -56,31 +56,60 @@ export default function Achievements() {
           <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
             Achievements
           </h1>
-          <p
-            className="mt-2 font-display text-section font-bold"
-            style={{ color: overall < 0 ? undefined : TIERS[overall].color }}
-          >
-            {overall < 0 ? "Unranked" : TIERS[overall].name}
-          </p>
-          <p className="text-body text-lol-text">
-            {formatNumber(points)} of {formatNumber(maxPoints)} points · {formatNumber(reached)} of{" "}
-            {ACHIEVEMENTS.length * TIERS.length} tiers unlocked
-          </p>
+          {data && (
+            <>
+              <p
+                className="mt-2 font-display text-section font-bold"
+                style={{ color: overall < 0 ? undefined : TIERS[overall].color }}
+              >
+                {overall < 0 ? "Unranked" : TIERS[overall].name}
+              </p>
+              <p className="text-body text-lol-text">
+                {formatNumber(points)} of {formatNumber(maxPoints)} points · {formatNumber(reached)}{" "}
+                of {ACHIEVEMENTS.length * TIERS.length} tiers unlocked
+              </p>
+            </>
+          )}
         </div>
-        <div className="flex w-full flex-wrap justify-between gap-3 border-t border-lol-border/50 pt-4">
-          {TIERS.map((tier, index) => (
-            <div key={tier.name} className="flex w-16 flex-col items-center" title={tier.name}>
-              <Emblem tier={index} size={30} />
-              <span className="font-display text-title font-bold tabular-nums text-lol-text-bright">
-                {graded.filter((a) => a.tier === index).length}
-              </span>
-              <span className="max-w-full text-center text-caption leading-tight text-lol-text">
-                {tier.name}
-              </span>
-            </div>
-          ))}
-        </div>
+        {data && (
+          <div className="flex w-full flex-wrap justify-between gap-3 border-t border-lol-border/50 pt-4">
+            {TIERS.map((tier, index) => (
+              <div key={tier.name} className="flex w-16 flex-col items-center" title={tier.name}>
+                <Emblem tier={index} size={30} />
+                <span className="font-display text-title font-bold tabular-nums text-lol-text-bright">
+                  {graded.filter((a) => a.tier === index).length}
+                </span>
+                <span className="max-w-full text-center text-caption leading-tight text-lol-text">
+                  {tier.name}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
+
+      {loading && (
+        <p role="status" className="text-body text-lol-text">
+          Loading…
+        </p>
+      )}
+      {!loading && error && (
+        <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">
+          <p role="status">
+            {data
+              ? "Could not refresh achievements. Showing last loaded results."
+              : "Could not load achievements."}
+          </p>
+          <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </div>
+      )}
+      {!loading && !error && data?.games === 0 && (
+        <p role="status" className="text-body text-lol-text">
+          No games recorded for this selection.
+        </p>
+      )}
 
       {closest.length > 0 && (
         <p className="text-body text-lol-text">
@@ -102,9 +131,7 @@ export default function Achievements() {
         ))}
       </div>
 
-      {loading || !data ? (
-        <div className="py-10 text-center text-body text-lol-text">Loading…</div>
-      ) : (
+      {data && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3">
           {shown.map((a) => {
             const color = a.tier < 0 ? "#64748b" : TIERS[a.tier].color;
