@@ -3,10 +3,10 @@ import {
   ClientElevatedPermsError,
   ClientNotFoundError,
   createHttp1Request,
-  Credentials,
-  HttpRequestOptions,
+  type Credentials,
+  type HttpRequestOptions,
 } from "league-connect";
-import { BrowserWindow } from "electron";
+import type { BrowserWindow } from "electron";
 import * as db from "../db";
 import { markSuccess } from "../last-success";
 import { logNetwork } from "../logger";
@@ -81,8 +81,17 @@ export async function lcuRequest(url: string, method: HttpRequestOptions["method
   return response.json();
 }
 
-async function fetchCurrentSummoner(): Promise<any> {
-  return lcuRequest("/lol-summoner/v1/current-summoner");
+async function fetchCurrentSummoner(): Promise<unknown> {
+  const url = "/lol-summoner/v1/current-summoner";
+  const previousCredentials = credentials;
+  try {
+    return await lcuRequest(url);
+  } catch (error) {
+    if (!previousCredentials) throw error;
+    // Process discovery can fail in-game while the existing LCU connection still works.
+    if (credentials === previousCredentials) await connect();
+    return lcuRequest(url);
+  }
 }
 
 async function fetchLoginSession(): Promise<unknown> {
@@ -140,7 +149,6 @@ export function rankEntry(value: unknown): RankEntry | null {
 // syncing never depends on this endpoint; configured Riot ID settings remain
 // the fallback when the client is closed.
 export async function getCurrentSummoner(): Promise<CurrentSummoner> {
-  await connect();
   const rawSummoner = recordPayload(await fetchCurrentSummoner());
   const gameName = stringField(rawSummoner.gameName);
   const displayName = stringField(rawSummoner.displayName) || gameName;

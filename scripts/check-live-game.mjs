@@ -219,20 +219,27 @@ test("the main-process recorder saves from the game endpoint without a renderer"
   const saves = [];
   let updates = 0;
   let response = rawGame(25);
+  let discoveryCalls = 0;
+  let discoveryAvailable = true;
+  let activeCredentials = { puuid: "local-fixture" };
   const fixtures = new Map([
     ["https", `export default globalThis.__liveRecorderFixture.https`],
     [
       "../db",
       `export const saveLiveStatPeaks = () => {};
-      export const saveLiveGameData = (...args) => globalThis.__liveRecorderFixture.save(...args);`,
+      export const saveLiveGameData = (...args) => globalThis.__liveRecorderFixture.save(...args);
+      export const upsertSummoner = ({ puuid }) => puuid;
+      export const setRiotSyncState = () => {};`,
     ],
     [
-      "./connection",
-      `export const status = "ingame";
-      export const isClientConnected = () => true;
-      export const lcuRequest = async () => ({ phase: "InProgress", gameData: { gameId: 10 } });
-      export const getCurrentSummoner = async () => ({ puuid: "local-fixture" });`,
+      "league-connect",
+      `export const authenticate = () => globalThis.__liveRecorderFixture.discover();
+      export const createHttp1Request = (...args) => globalThis.__liveRecorderFixture.request(...args);
+      export class ClientElevatedPermsError extends Error {}
+      export class ClientNotFoundError extends Error {}`,
     ],
+    ["../last-success", "export const markSuccess = () => {}"],
+    ["../logger", "export const logNetwork = () => {}"],
     ["./profile", `export const fetchClientProfile = async () => null;`],
   ]);
   globalThis.__liveRecorderFixture = {
@@ -256,20 +263,46 @@ test("the main-process recorder saves from the game endpoint without a renderer"
       saves.push(args);
       return saves.length > 1;
     },
+    discover: async () => {
+      discoveryCalls++;
+      if (!discoveryAvailable) throw new Error("Client process not found while in game");
+      return activeCredentials;
+    },
+    request: async ({ url }, credentials) => {
+      if (credentials !== activeCredentials) return { ok: false, status: 401 };
+      const payloads = {
+        "/lol-gameflow/v1/session": {
+          phase: "InProgress",
+          gameData: { gameId: 10, queue: { id: 2400 } },
+        },
+        "/lol-summoner/v1/current-summoner": { puuid: credentials.puuid },
+        "/lol-login/v1/session": { platformId: "EUW1" },
+      };
+      assert.ok(url in payloads, `Unexpected LCU request: ${url}`);
+      return { ok: true, status: 200, json: async () => payloads[url] };
+    },
   };
   const recorderLoader = registerHooks({
     resolve(specifier, context, next) {
-      const fixture = context.parentURL?.endsWith("/main/lcu/live.ts") && fixtures.get(specifier);
+      const isRecorderModule = /\/main\/lcu\/(live|connection)\.ts$/.test(context.parentURL ?? "");
+      const fixture = isRecorderModule && fixtures.get(specifier);
       if (fixture) return next(`data:text/javascript,${encodeURIComponent(fixture)}`, context);
       return resolveTypeScript(specifier, context, next);
     },
   });
   try {
+    const { getCurrentSummoner, setStatus } = await import("../src/main/lcu/connection.ts");
+    assert.equal((await getCurrentSummoner()).puuid, "local-fixture");
+    discoveryAvailable = false;
+    setStatus("ingame");
+
     const { recordTick, persistRecording } = await import("../src/main/lcu/live.ts");
     const onRescore = () => updates++;
     await recordTick(onRescore);
     assert.equal(updates, 0, "recording alone does not refresh saved games");
     assert.equal(saves[0][0], 10);
+    assert.equal(saves[0][1], "local-fixture");
+    assert.equal(discoveryCalls, 1, "the recorder uses working credentials without rediscovery");
     assert.equal(saves[0][2].snapshot.players[0].creepScore, 17);
     response = null;
     for (let attempt = 0; attempt < 4; attempt++) await recordTick();
@@ -277,6 +310,11 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     persistRecording(onRescore);
     assert.equal(saves[1][2].snapshot.players[0].creepScore, 17);
     assert.equal(updates, 1, "a committed rescore refreshes saved games");
+
+    discoveryAvailable = true;
+    activeCredentials = { puuid: "reconnected-fixture" };
+    assert.equal((await getCurrentSummoner()).puuid, "reconnected-fixture");
+    assert.equal(discoveryCalls, 2, "stale credentials trigger one rediscovery");
   } finally {
     recorderLoader.deregister();
     delete globalThis.__liveRecorderFixture;
