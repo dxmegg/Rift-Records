@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import type { AugmentStatsDetailedResult } from "../lib/types";
-import { useIpc } from "../hooks/useIpc";
+import { useIpc, useScopedIpc } from "../hooks/useIpc";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useAugmentData, getAugmentName } from "../hooks/useChampions";
 import { useScopedQueue } from "../lib/historyScope";
@@ -34,7 +33,7 @@ export default function Augments() {
   const [activeAccountRaw] = useActiveAccount();
   const account = activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
   const augmentData = useAugmentData(patch);
-  const { data, loading } = useIpc<AugmentStatsDetailedResult>(
+  const { data, loading, error, refetch } = useScopedIpc(
     () => window.api.getAugmentStatsDetailed(patch, scopedQueue, account),
     [patch, scopedQueue, account],
   );
@@ -46,7 +45,7 @@ export default function Augments() {
   const currentPatch = patch ?? patches[0];
   const previousPatch =
     currentPatch == null ? undefined : patches[patches.indexOf(currentPatch) + 1];
-  const { data: previousData } = useIpc<AugmentStatsDetailedResult | null>(
+  const { data: previousData, error: previousError } = useScopedIpc(
     () =>
       previousPatch
         ? window.api.getAugmentStatsDetailed(previousPatch, scopedQueue, account)
@@ -55,7 +54,7 @@ export default function Augments() {
   );
 
   // With all patches selected the table is all-time, but the trend still compares two patches
-  const { data: newestData } = useIpc<AugmentStatsDetailedResult | null>(
+  const { data: newestData, error: newestError } = useScopedIpc(
     () =>
       !patch && currentPatch
         ? window.api.getAugmentStatsDetailed(currentPatch, scopedQueue, account)
@@ -64,9 +63,11 @@ export default function Augments() {
   );
 
   const rows = useMemo<CatalogRow[]>(() => {
-    const previous = new Map(previousData?.augments.map((row) => [row.augment_id, row]));
+    const previous = new Map(
+      (previousError ? null : previousData)?.augments.map((row) => [row.augment_id, row]),
+    );
     const newest = new Map(
-      (patch ? data : newestData)?.augments.map((row) => [row.augment_id, row]),
+      (patch ? data : newestError ? null : newestData)?.augments.map((row) => [row.augment_id, row]),
     );
     return (data?.augments ?? []).map((row) => {
       const rarity = rarityOf(augmentData[row.augment_id]?.rarity);
@@ -91,7 +92,7 @@ export default function Augments() {
           )),
       };
     });
-  }, [data, previousData, newestData, augmentData, patch]);
+  }, [data, previousData, previousError, newestData, newestError, augmentData, patch]);
 
   return (
     <CatalogPage
@@ -102,7 +103,9 @@ export default function Augments() {
       extraLabel="Mostly on"
       groups={[{ value: "All" }, ...RARITIES.map((r) => ({ value: r.label, color: r.color }))]}
       rows={rows}
-      loading={loading || !data}
+      loading={loading}
+      failed={error !== null}
+      onRetry={() => void refetch()}
       onOpen={(id) => navigate(`/augments/${id}`)}
       filters={
         <>

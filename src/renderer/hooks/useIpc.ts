@@ -1,10 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 
 // `followGames` false: a heavy fetch that must not rerun on every new game
-export function useIpc<T>(fetcher: () => Promise<T>, deps: any[] = [], followGames = true) {
-  const [data, setData] = useState<T | null>(null);
+export function useIpc<T>(
+  fetcher: () => Promise<T>,
+  deps: any[] = [],
+  followGames = true,
+  scope?: string,
+) {
+  const [response, setResponse] = useState<{ data: T; scope?: string } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{ error: string; scope?: string } | null>(null);
 
   // Callers pass an inline arrow, which is a new function every render. Reading
   // it through a ref keeps refetch tied to the caller's deps instead — those
@@ -25,14 +30,14 @@ export function useIpc<T>(fetcher: () => Promise<T>, deps: any[] = [], followGam
     async (quiet: boolean) => {
       const id = ++requestId.current;
       if (!quiet) setLoading(true);
-      setError(null);
+      setFailure(null);
       try {
         const result = await fetcherRef.current();
         if (id !== requestId.current) return;
-        setData(result);
+        setResponse({ data: result, scope });
       } catch (err: any) {
         if (id !== requestId.current) return;
-        setError(err.message || "Unknown error");
+        setFailure({ error: err?.message || "Unknown error", scope });
       } finally {
         if (id === requestId.current) setLoading(false);
       }
@@ -52,5 +57,22 @@ export function useIpc<T>(fetcher: () => Promise<T>, deps: any[] = [], followGam
     return followGames ? window.api.onGamesUpdated(() => void load(true)) : undefined;
   }, [load, followGames]);
 
-  return { data, loading, error, refetch };
+  const currentResponse = response?.scope === scope ? response : null;
+  const currentFailure = failure?.scope === scope ? failure : null;
+  return {
+    data: currentResponse ? currentResponse.data : null,
+    loading: loading || (scope !== undefined && !currentResponse && !currentFailure),
+    error: currentFailure?.error ?? null,
+    refetch,
+  };
+}
+
+export function useScopedIpc<T>(
+  fetcher: () => Promise<T>,
+  filters: readonly (string | number | undefined)[],
+  followGames = true,
+) {
+  // Cached values and failures only describe the selection that produced them.
+  const scope = JSON.stringify(filters);
+  return useIpc(fetcher, [scope], followGames, scope);
 }

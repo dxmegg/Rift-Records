@@ -2,12 +2,11 @@ import { useEffect, useState } from "react";
 import type {
   AccountListItem,
   HomeAccountFilter,
-  HomeDashboardPayload,
   HomeTimePeriod,
 } from "../../shared/api";
 import { HomeDashboard } from "../components/HomeDashboard";
 import { useActiveAccount } from "../hooks/useActiveAccount";
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { getAccountsWithData } from "../hooks/useChampions";
 import { useLiveGame } from "../hooks/useLiveGame";
 import { useViewState } from "../hooks/useViewState";
@@ -26,10 +25,12 @@ export default function Home() {
     data: dashboard,
     loading,
     error,
-  } = useIpc<HomeDashboardPayload>(
-    () => window.api.getHomeDashboard(account, timePeriod, queue),
-    [account, timePeriod, queue],
-  );
+    refetch,
+  } = useScopedIpc(() => window.api.getHomeDashboard(account, timePeriod, queue), [
+    account,
+    queue,
+    timePeriod,
+  ]);
   const [savedAccounts, setSavedAccounts] = useState<AccountListItem[]>([]);
 
   useEffect(() => {
@@ -45,8 +46,10 @@ export default function Home() {
       onQueueChange={setQueue}
       timePeriod={timePeriod}
       onTimePeriodChange={setTimePeriod}
-      dashboard={error ? null : dashboard}
+      dashboard={dashboard}
       loading={loading}
+      failed={error !== null && !loading}
+      onRetry={() => void refetch()}
       liveGame={live.game}
       savedAccounts={savedAccounts}
     />

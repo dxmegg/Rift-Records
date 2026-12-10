@@ -8,6 +8,7 @@ import { QualityValue } from "./QualityValue";
 import { FilterChip } from "./FilterChip";
 import { SearchInput } from "./SearchInput";
 import ScrollMore, { SCROLL_PAGE } from "./ScrollMore";
+import { Button } from "./ui/button";
 
 export type CatalogRow = {
   id: number;
@@ -54,6 +55,8 @@ export function CatalogPage({
   groups,
   rows,
   loading,
+  failed,
+  onRetry,
   filters,
   onOpen,
 }: {
@@ -66,6 +69,8 @@ export function CatalogPage({
   groups: { value: string; color?: string }[];
   rows: CatalogRow[];
   loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
   filters: ReactNode;
   onOpen: (id: number) => void;
 }) {
@@ -122,6 +127,9 @@ export function CatalogPage({
       });
   }, [rows, group, minGames, search, sort]);
 
+  const hasRows = rows.length > 0;
+  const average = totals.games > 0 ? `${totals.average.toFixed(1)}%` : "—";
+
   const header = (key: SortKey, label: string, align = "text-right") => (
     <button
       type="button"
@@ -169,18 +177,21 @@ export function CatalogPage({
           <p className="mt-2 text-body text-lol-text">
             {subtitle}
             {!loading &&
-              ` · ${formatNumber(rows.length)} ${noun} · ${formatNumber(totals.games)} picks · ${totals.average.toFixed(1)}% average win rate`}
+              (!failed || hasRows) &&
+              ` · ${formatNumber(rows.length)} ${noun} · ${formatNumber(totals.games)} picks · ${average} average win rate`}
           </p>
         </div>
         <div className="flex items-center gap-2">{filters}</div>
       </div>
 
-      <div className="grid shrink-0 grid-cols-2 gap-3 min-[85rem]:grid-cols-4">
-        {highlight("Most popular", totals.popular, (r) => formatNumber(r.games))}
-        {highlight("Best win rate", totals.strongest, (r) => `${winRate(r).toFixed(1)}%`)}
-        {highlight("Worst win rate", totals.weakest, (r) => `${winRate(r).toFixed(1)}%`)}
-        {highlight("Rising since last patch", totals.rising, (r) => `${signed(r.trend!)}`)}
-      </div>
+      {!loading && totals.games > 0 && (
+        <div className="grid shrink-0 grid-cols-2 gap-3 min-[85rem]:grid-cols-4">
+          {highlight("Most popular", totals.popular, (r) => formatNumber(r.games))}
+          {highlight("Best win rate", totals.strongest, (r) => `${winRate(r).toFixed(1)}%`)}
+          {highlight("Worst win rate", totals.weakest, (r) => `${winRate(r).toFixed(1)}%`)}
+          {highlight("Rising since last patch", totals.rising, (r) => `${signed(r.trend!)}`)}
+        </div>
+      )}
 
       <div className="app-tile min-w-0 !p-0">
         <div className="sticky -top-6 z-10 rounded-t-[var(--tile-radius)] border-b border-lol-border/60 bg-[var(--theme-bg-elevated)]">
@@ -225,10 +236,29 @@ export function CatalogPage({
           </div>
         </div>
 
-        {loading || visible.length === 0 ? (
-          <div className="py-10 text-center text-body text-lol-text">
-            {loading ? "Loading…" : `No ${noun} match these filters.`}
+        {!loading && failed && (
+          <div className="flex flex-wrap items-center justify-center gap-2 p-4 text-body text-lol-text">
+            <p role="status">
+              {hasRows
+                ? `Could not refresh ${noun}. Showing last loaded results.`
+                : `Could not load ${noun}.`}
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+              Retry
+            </Button>
           </div>
+        )}
+
+        {loading || visible.length === 0 ? (
+          (loading || !failed || hasRows) && (
+            <div className="py-10 text-center text-body text-lol-text" role="status">
+              {loading
+                ? "Loading…"
+                : hasRows
+                  ? `No ${noun} match these filters.`
+                  : `No ${noun} recorded for this selection.`}
+            </div>
+          )
         ) : (
           visible.slice(0, shownCount).map((row, index) => {
             const wr = winRate(row);
