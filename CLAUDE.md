@@ -75,7 +75,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 - Nowe ustawienie domyślnie zachowuje dotychczasowe działanie.
 - Gdy prośbę da się zrozumieć na dwa sposoby, zapytaj przed zmianą.
 - Nie dodawaj nowych bibliotek bez pytania; elementy shadcn i Tremor są dozwolone.
-- Elementy shadcn i Tremor są mile widziane: gdy pasuje gotowy komponent (przełącznik, suwak, dialog, tabela, wykres itd.), użyj go zamiast pisać własny. Dodawaj przez shadcn MCP do `src/renderer/components/ui` i dostosuj do motywu.
+- Elementy shadcn i Tremor są mile widziane: gdy pasuje gotowy komponent (przełącznik, suwak, dialog, tabela, wykres itd.), użyj go zamiast pisać własny. Dodawaj przez `npx shadcn@latest add <nazwa>` do `src/renderer/components/ui` i dostosuj do motywu.
 
 # TypeScript
 
