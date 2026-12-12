@@ -1,7 +1,15 @@
 import type { LiveEvent, LiveFull, LivePlayer, SummonerSpellData } from "../../shared/api";
 import { riotIdKey, uniqueMatch } from "../../shared/live-identity";
 import { playerTotal } from "./liveSession";
-import { formatCompact, formatNumber } from "./format";
+import {
+  ARENA_QUEUE_IDS,
+  MAYHEM_QUEUE_IDS,
+  QUEUE_ID_ARAM,
+  QUEUE_SCOPE_ARAM,
+  QUEUE_SCOPE_ARENA,
+  QUEUE_SCOPE_MAYHEM,
+} from "../../shared/queues";
+import { formatCompact, formatPlain } from "./format";
 
 export const MODE_LABELS: Record<string, string> = {
   CLASSIC: "Summoner's Rift",
@@ -25,6 +33,13 @@ export const MAP_LABELS: Record<number, string> = {
   22: "Convergence",
   30: "Rings of Wrath",
 };
+
+// The queues that count as the same mode as this one
+export function modeScope(queue: number): number {
+  if (MAYHEM_QUEUE_IDS.includes(queue)) return QUEUE_SCOPE_MAYHEM;
+  if (ARENA_QUEUE_IDS.includes(queue)) return QUEUE_SCOPE_ARENA;
+  return queue === QUEUE_ID_ARAM ? QUEUE_SCOPE_ARAM : queue;
+}
 
 export const modeLabel = (mode: string): string => MODE_LABELS[mode] ?? (mode || "Unknown mode");
 export const mapLabel = (num: number, name: string): string =>
@@ -163,16 +178,32 @@ const n = (stats: Record<string, number | string>, key: string): number => {
   return typeof v === "number" ? v : NaN;
 };
 
-const f0 = (v: number) => (Number.isFinite(v) ? formatNumber(v) : "—");
-const f1 = (v: number) =>
-  Number.isFinite(v)
-    ? (Math.round(v * 10) / 10).toLocaleString(undefined, { maximumFractionDigits: 1 })
-    : "—";
-const f2 = (v: number) =>
-  Number.isFinite(v)
-    ? (Math.round(v * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })
-    : "—";
+const f0 = (v: number) => formatPlain(v, 0);
+const f1 = (v: number) => formatPlain(v, 1);
+const f2 = (v: number) => formatPlain(v, 2);
 const pct = (v: number) => (Number.isFinite(v) ? `${f1(v)}%` : "—");
+
+// A zero with no earlier peak to show; stats without a tracked peak fold away even if once above zero
+export const isZeroRow = (row: StatRow): boolean => /^0%?$/.test(row.value) && !row.peak;
+
+// The stats worth announcing; health, level or gold would beat a record in half the games
+const RECORD_STATS = new Set(["attackDamage", "abilityPower", "armor", "magicResist", "maxHealth"]);
+
+// Stats that are above the best of every earlier game on this champion
+export function newBests(
+  stats: Record<string, number | string>,
+  peaks: Record<string, number>,
+  earlier: Array<{ stat: string; peak: number }>,
+): Set<string> {
+  return new Set(
+    earlier
+      .filter(
+        ({ stat, peak }) =>
+          RECORD_STATS.has(stat) && Math.max(n(stats, stat) || 0, peaks[stat] ?? 0) > peak,
+      )
+      .map(({ stat }) => stat),
+  );
+}
 
 export function statGroups(
   stats: Record<string, number | string>,

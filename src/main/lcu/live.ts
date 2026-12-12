@@ -10,6 +10,7 @@ import type {
 import { QUEUE_ID_MAYHEM_CUSTOM, QUEUE_LABELS } from "../../shared/queues";
 import { normalizeLiveSnapshot, type LiveSessionMetadata } from "../../shared/live-snapshot";
 import { skillCap } from "../../shared/skills";
+import { loadItemData } from "../dragon";
 import { status, isClientConnected, lcuRequest, getCurrentSummoner } from "./connection";
 import { fetchClientProfile } from "./profile";
 
@@ -189,14 +190,21 @@ export async function fetchLiveFull(): Promise<LiveFull> {
   let raw: Record<string, unknown>;
   try {
     raw = rec(JSON.parse(await liveClientGet("/liveclientdata/allgamedata")));
-  } catch {
-    // Not in a match, or the game client hasn't opened the port yet.
+  } catch (err) {
+    // A closed port means no match and 404 a match still loading; anything else is a failed read
+    const readFailed = rec(err).code !== "ECONNREFUSED" && rec(err).message !== "status 404";
     const session = await readGameSession();
-    return { ...noGame, gameflowPhase: session.phase, gameflowGameId: session.gameId };
+    return {
+      ...noGame,
+      gameflowPhase: session.phase,
+      gameflowGameId: session.gameId,
+      readFailed,
+    };
   }
   const fetchedAt = Date.now();
   const session = await readGameSession();
-  return normalizeLiveSnapshot(raw, session, fetchedAt);
+  const items = await loadItemData().catch(() => null);
+  return normalizeLiveSnapshot(raw, session, fetchedAt, (id) => items?.[id]?.price);
 }
 
 const CHECKPOINT_MS = 30_000;
@@ -329,6 +337,47 @@ export function persistRecording() {
   }
 }
 
+// An app restart (or a few missed samples) mid-game starts a new recording. It carries on from what
+// was saved, or the next checkpoint would overwrite it
+function restoreRecording(into: Recording) {
+  for (const { stat, peak, final } of db.getGameStatPeaks(into.gameId)) {
+    into.peaks[stat] = peak;
+    into.finals[stat] = final;
+  }
+  const saved = db.getLiveGameData(into.gameId);
+  if (!saved) return;
+  into.series = saved.series;
+  into.firstSampleSec = saved.firstSampleSec ?? null;
+  into.playerIds = saved.playerIds ?? [];
+  into.itemLog = saved.itemLog ?? [];
+  into.skillLog = saved.skillLog ?? [];
+  into.statSeries = saved.statSeries ?? [];
+  into.spellLog = saved.spellLog ?? [];
+  into.champSelect = saved.champSelect ?? into.champSelect;
+  for (const { p, id, d } of into.itemLog) {
+    const items = into.prevItems.get(p) ?? new Map<number, number>();
+    const count = (items.get(id) ?? 0) + d;
+    if (count) items.set(id, count);
+    else items.delete(id);
+    into.prevItems.set(p, items);
+  }
+  for (const { key, level } of into.skillLog) {
+    into.prevSkills[key] = Math.max(into.prevSkills[key] ?? 0, level);
+  }
+  for (const { p, slot, name, key } of into.spellLog)
+    into.prevSpells.set(`${p}|${slot}`, key || name);
+}
+
+// What the recorder has of the running game, for a screen that was opened after it began
+export function getLiveHistory() {
+  if (!recording) return null;
+  return {
+    gameId: recording.gameId,
+    peaks: recording.peaks,
+    series: recording.series.map(({ t, ORDER, CHAOS }) => ({ t, ORDER, CHAOS })),
+  };
+}
+
 function statSample(snap: LiveFull): Record<string, number> | null {
   const me = snap.me;
   if (!me) return null;
@@ -392,7 +441,7 @@ export async function recordTick() {
       const row = snap.players.find((p) => p.isMe);
       const puuid = row?.puuid ?? (await getCurrentSummoner().catch(() => null))?.puuid;
       if (!puuid) return;
-      recording = {
+      const started: Recording = {
         gameId,
         puuid,
         championId: row?.championId ?? null,
@@ -419,6 +468,8 @@ export async function recordTick() {
         prevItems: new Map(),
         prevSkills: {},
       };
+      restoreRecording(started);
+      recording = started;
     }
     recording.misses = 0;
     recording.snapshot = snap;

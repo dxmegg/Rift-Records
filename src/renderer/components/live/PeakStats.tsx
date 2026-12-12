@@ -3,8 +3,8 @@ import type { LiveStatRecord } from "../../../shared/api";
 import { PEAK_GROUPS, PEAK_ROWS, formatPeak, penetrationPercent } from "../../lib/liveStats";
 import { StatIcon } from "./shared";
 
-// Your highest value of each stat in one game, as recorded while it was played, next to your best on
-// that champion so a new record stands out.
+// The stats you ended one game with, the peak where it was higher, and your best peak on that champion
+// so a new record stands out.
 export function PeakStats({ gameId, championId }: { gameId: number; championId: number }) {
   const [peaks, setPeaks] = useState<Array<{ stat: string; peak: number; final: number }>>([]);
   const [records, setRecords] = useState<Map<string, LiveStatRecord>>(new Map());
@@ -79,8 +79,15 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
                       <div className="font-display text-section font-bold leading-tight tabular-nums text-lol-text-bright">
                         {r.penetration
                           ? formatPeak(penetrationPercent(finalBy.get(r.key) ?? 1), r.fmt)
-                          : formatPeak(peakBy.get(r.key) ?? 0, r.fmt)}
+                          : formatPeak(finalBy.get(r.key) ?? 0, r.fmt)}
                       </div>
+                      {!r.penetration &&
+                        formatPeak(peakBy.get(r.key) ?? 0, r.fmt) !==
+                          formatPeak(finalBy.get(r.key) ?? 0, r.fmt) && (
+                          <div className="text-caption tabular-nums text-lol-text">
+                            peak {formatPeak(peakBy.get(r.key) ?? 0, r.fmt)}
+                          </div>
+                        )}
                     </div>
                     {rec &&
                       !r.penetration &&

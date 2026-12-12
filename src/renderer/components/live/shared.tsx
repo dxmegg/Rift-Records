@@ -41,6 +41,9 @@ export function useLiveResolvers() {
   };
 }
 
+export const PANEL_HEADING =
+  "font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright";
+
 export function Title({
   children,
   aside,
@@ -56,7 +59,7 @@ export function Title({
       <h2
         id={headingId}
         tabIndex={headingId ? -1 : undefined}
-        className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright"
+        className={`flex items-center gap-2 ${PANEL_HEADING}`}
       >
         {children}
       </h2>
@@ -172,20 +175,27 @@ export function Pill({ children, className = "" }: { children: ReactNode; classN
   );
 }
 
-export function SpellPair({ player }: { player: Pick<LivePlayer, "spellOne" | "spellTwo"> }) {
+export function SpellPair({
+  player,
+  stacked = false,
+}: {
+  player: Pick<LivePlayer, "spellOne" | "spellTwo">;
+  // Two small icons on top of each other, as tall as the champion icon beside them
+  stacked?: boolean;
+}) {
   const { spellId } = useLiveResolvers();
   return (
-    <span className="inline-flex gap-1">
+    <span className={`inline-flex ${stacked ? "flex-col gap-0.5" : "gap-1"}`}>
       {[player.spellOne, player.spellTwo].map((s, i) => {
         const id = spellId(s);
         return (
           <span
             key={i}
             title={s.name || "Unknown spell"}
-            className="flex h-[22px] w-[22px] items-center justify-center overflow-hidden rounded-tile border border-lol-border/60 bg-black/30"
+            className={`flex items-center justify-center overflow-hidden rounded-tile border border-lol-border/60 bg-black/30 ${stacked ? "size-4" : "size-[22px]"}`}
           >
             {id ? (
-              <SummonerSpellIcon spellId={id} size={22} className="rounded-tile" />
+              <SummonerSpellIcon spellId={id} size={stacked ? 16 : 22} className="rounded-tile" />
             ) : (
               <span className="text-caption font-bold text-lol-text">
                 {s.name.slice(0, 2).toUpperCase() || "?"}

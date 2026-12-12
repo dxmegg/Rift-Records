@@ -46,6 +46,8 @@ export function normalizeLiveSnapshot(
   raw: Record<string, unknown>,
   session: LiveSessionMetadata,
   fetchedAt: number,
+  // Full shop price of an item: the game reports only what its last combine step cost
+  priceOf?: (id: number) => number | undefined,
 ): LiveFull {
   const gd = rec(raw.gameData);
   const ap = rec(raw.activePlayer);
@@ -90,19 +92,28 @@ export function normalizeLiveSnapshot(
     const items: LiveItem[] = list(p.items)
       .map(rec)
       .filter((it) => num(it.itemID) > 0)
-      .map((it) => ({
-        missing: [
-          ...["count", "price", "slot"].filter((key) => !isNumber(it[key])),
-          ...["consumable", "canUse"].filter((key) => typeof it[key] !== "boolean"),
-        ],
-        id: num(it.itemID),
-        name: str(it.displayName),
-        count: Math.max(1, num(it.count)),
-        price: num(it.price),
-        slot: num(it.slot),
-        consumable: it.consumable === true,
-        canUse: it.canUse === true,
-      }));
+      .map((it) => {
+        // A free item is free; a paid one the price list does not know has no known value
+        const price = priceOf
+          ? (priceOf(num(it.itemID)) ?? (it.price === 0 ? 0 : undefined))
+          : isNumber(it.price)
+            ? it.price
+            : undefined;
+        return {
+          missing: [
+            ...(price === undefined ? ["price"] : []),
+            ...["count", "slot"].filter((key) => !isNumber(it[key])),
+            ...["consumable", "canUse"].filter((key) => typeof it[key] !== "boolean"),
+          ],
+          id: num(it.itemID),
+          name: str(it.displayName),
+          count: Math.max(1, num(it.count)),
+          price: price ?? 0,
+          slot: num(it.slot),
+          consumable: it.consumable === true,
+          canUse: it.canUse === true,
+        };
+      });
     const spells = rec(p.summonerSpells);
     const riotId =
       str(p.riotId) || (fullId(p) ? `${str(p.riotIdGameName)}#${str(p.riotIdTagLine)}` : "");

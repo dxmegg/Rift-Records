@@ -273,239 +273,250 @@ export function LivePulse({
     );
 
   return (
-    <Panel variant="tile">
-      <Title
-        aside={
-          <span className="text-body text-lol-text">
-            {!eventsAvailable
-              ? "Event feed unavailable"
-              : finished
-                ? "From the recorded event feed"
-                : "From available events"}
-          </span>
-        }
-      >
-        Pulse
-      </Title>
-      <h3 className="mb-2 font-display text-title font-semibold text-lol-text-bright">
-        {finished ? "At match end" : "Now"}
-      </h3>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile
-          label={
-            finished ? `Kills, final ${WINDOW_SEC / 60} min` : `Kills, last ${WINDOW_SEC / 60} min`
+    <div className="@container">
+      <Panel variant="tile">
+        <Title
+          aside={
+            <span className="text-body text-lol-text">
+              {!eventsAvailable
+                ? "Event feed unavailable"
+                : finished
+                  ? "From the recorded event feed"
+                  : "From available events"}
+            </span>
           }
-          hint={`Champion kills by each team in the ${finished ? "last" : "most recent"} three minutes`}
         >
-          {byGroup((team) => (eventsAvailable ? (pulse.recent[team] ?? 0) : null))}
-          {!neutral && (
-            <ShareBar ally={pulse.recent[allyTeam] ?? 0} enemy={pulse.recent[enemyTeam] ?? 0} />
-          )}
-          <div className="mt-1.5 text-caption text-lol-text">Count of reported champion kills</div>
-        </Tile>
+          Pulse
+        </Title>
+        <h3 className="mb-2 font-display text-title font-semibold text-lol-text-bright">
+          {finished ? "At match end" : "Now"}
+        </h3>
+        <div className="grid grid-cols-1 gap-x-4 gap-y-2 @min-[460px]:grid-cols-2 @min-[900px]:grid-cols-4">
+          <Tile
+            label={
+              finished
+                ? `Kills, final ${WINDOW_SEC / 60} min`
+                : `Kills, last ${WINDOW_SEC / 60} min`
+            }
+            hint={`Champion kills by each team in the ${finished ? "last" : "most recent"} three minutes`}
+          >
+            {byGroup((team) => (eventsAvailable ? (pulse.recent[team] ?? 0) : null))}
+            {!neutral && (
+              <ShareBar ally={pulse.recent[allyTeam] ?? 0} enemy={pulse.recent[enemyTeam] ?? 0} />
+            )}
+            <div className="mt-1.5 text-caption text-lol-text">
+              Count of reported champion kills
+            </div>
+          </Tile>
 
-        <Tile label="Kill pace" hint="Champion kills per minute over the whole game so far">
-          {byGroup(pace, "/min")}
-          {!neutral && (
-            <ShareBar ally={pulse.total[allyTeam] ?? 0} enemy={pulse.total[enemyTeam] ?? 0} />
-          )}
-          <div className="mt-1.5 text-caption text-lol-text">
-            {eventsAvailable &&
-              (neutral
-                ? "Reported kills"
-                : `${pulse.total[allyTeam] ?? 0} vs ${pulse.total[enemyTeam] ?? 0} reported kills`)}
-            {pulse.busiest && (
+          <Tile label="Kill pace" hint="Champion kills per minute over the whole game so far">
+            {byGroup(pace, "/min")}
+            {!neutral && (
+              <ShareBar ally={pulse.total[allyTeam] ?? 0} enemy={pulse.total[enemyTeam] ?? 0} />
+            )}
+            <div className="mt-1.5 text-caption text-lol-text">
+              {eventsAvailable &&
+                (neutral
+                  ? "Reported kills"
+                  : `${pulse.total[allyTeam] ?? 0} vs ${pulse.total[enemyTeam] ?? 0} reported kills`)}
+              {pulse.busiest && (
+                <>
+                  {" · "}bloodiest minute {fmtClock(pulse.busiest.minute * 60)} with{" "}
+                  {pulse.busiest.kills} {pulse.busiest.kills === 1 ? "kill" : "kills"}
+                </>
+              )}
+            </div>
+          </Tile>
+
+          <Tile
+            label={finished ? "Alive at the end" : "Alive now"}
+            hint="Champions that are not waiting to respawn"
+          >
+            {byGroup(alive)}
+            {!neutral && (
               <>
-                {" · "}bloodiest minute {fmtClock(pulse.busiest.minute * 60)} with{" "}
-                {pulse.busiest.kills} {pulse.busiest.kills === 1 ? "kill" : "kills"}
+                <div className="mt-2 flex flex-col gap-1.5">
+                  <Roster players={teamPlayers(allyTeam)} tone={SIDE.ally} />
+                  <Roster players={teamPlayers(enemyTeam)} tone={SIDE.enemy} />
+                </div>
+                <div className="mt-1.5 text-caption text-lol-text">
+                  Longest reported respawn · your team {longestRespawn(allyTeam)}, enemy{" "}
+                  {longestRespawn(enemyTeam)}
+                </div>
               </>
             )}
-          </div>
-        </Tile>
+          </Tile>
 
-        <Tile
-          label={finished ? "Alive at the end" : "Alive now"}
-          hint="Champions that are not waiting to respawn"
-        >
-          {byGroup(alive)}
-          {!neutral && (
-            <>
-              <div className="mt-2 flex flex-col gap-1.5">
-                <Roster players={teamPlayers(allyTeam)} tone={SIDE.ally} />
-                <Roster players={teamPlayers(enemyTeam)} tone={SIDE.enemy} />
+          <Tile label="Aces and shutdowns" hint="Team wipes, and kills that ended a three-kill run">
+            <div className="flex flex-col gap-2.5">
+              <div>
+                <div className="flex items-baseline justify-between text-section">
+                  <span className="text-caption text-lol-text">Aces</span>
+                  {!eventsAvailable
+                    ? "—"
+                    : neutral
+                      ? byGroup((team) => pulse.aces[team] ?? 0)
+                      : kd(pulse.aces[allyTeam] ?? 0, pulse.aces[enemyTeam] ?? 0)}
+                </div>
+                <div className="text-caption text-fg-subtle">Whole team wiped out</div>
               </div>
-              <div className="mt-1.5 text-caption text-lol-text">
-                Longest reported respawn · your team {longestRespawn(allyTeam)}, enemy{" "}
-                {longestRespawn(enemyTeam)}
+              <div>
+                <div className="flex items-baseline justify-between text-section">
+                  <span className="text-caption text-lol-text">Shutdowns</span>
+                  {!eventsAvailable
+                    ? "—"
+                    : neutral
+                      ? byGroup((team) => pulse.shutdowns[team] ?? 0)
+                      : kd(pulse.shutdowns[allyTeam] ?? 0, pulse.shutdowns[enemyTeam] ?? 0)}
+                </div>
+                <div className="text-caption text-fg-subtle">A run of three kills cut short</div>
               </div>
-            </>
-          )}
-        </Tile>
+            </div>
+          </Tile>
 
-        <Tile label="Aces and shutdowns" hint="Team wipes, and kills that ended a three-kill run">
-          <div className="flex flex-col gap-2.5">
-            <div>
-              <div className="flex items-baseline justify-between text-section">
-                <span className="text-caption text-lol-text">Aces</span>
-                {!eventsAvailable
-                  ? "—"
-                  : neutral
-                    ? byGroup((team) => pulse.aces[team] ?? 0)
-                    : kd(pulse.aces[allyTeam] ?? 0, pulse.aces[enemyTeam] ?? 0)}
+          <Tile
+            label={finished ? "On a run at the end" : "On a run"}
+            hint="Champions with two or more kills since their last death"
+          >
+            {pulse.streaks.length === 0 ? (
+              <div className="text-body text-lol-text">
+                {finished
+                  ? "No recorded active streak."
+                  : "No active streak in the available events."}
               </div>
-              <div className="text-caption text-fg-subtle">Whole team wiped out</div>
-            </div>
-            <div>
-              <div className="flex items-baseline justify-between text-section">
-                <span className="text-caption text-lol-text">Shutdowns</span>
-                {!eventsAvailable
-                  ? "—"
-                  : neutral
-                    ? byGroup((team) => pulse.shutdowns[team] ?? 0)
-                    : kd(pulse.shutdowns[allyTeam] ?? 0, pulse.shutdowns[enemyTeam] ?? 0)}
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {pulse.streaks.slice(0, 4).map(({ player, streak }) => (
+                  <div
+                    key={player.riotId || player.summonerName}
+                    className="flex items-center gap-2"
+                  >
+                    <Who player={player} fallback={player.championName} ally={side(player)} />
+                    <b className="font-display text-body text-lol-crimson-bright">
+                      {streak} in a row
+                    </b>
+                  </div>
+                ))}
               </div>
-              <div className="text-caption text-fg-subtle">A run of three kills cut short</div>
-            </div>
-          </div>
-        </Tile>
+            )}
+            {pulse.tally.length > 0 && (
+              <div className="mt-2.5 border-t border-lol-border/40 pt-2">
+                <div className="mb-1 text-label uppercase tracking-wider text-fg-subtle">
+                  Most kills
+                </div>
+                {pulse.tally.slice(0, 3).map(({ player, kills, deaths }) => (
+                  <div
+                    key={player.riotId || player.summonerName}
+                    className="flex items-center justify-between gap-2 py-0.5"
+                  >
+                    <Who
+                      player={player}
+                      fallback={player.championName}
+                      ally={side(player)}
+                      size={20}
+                    />
+                    <span className="text-caption font-mono tabular-nums text-lol-text">
+                      <b className="text-lol-text-bright">{kills}</b>{" "}
+                      {kills === 1 ? "kill" : "kills"} · {deaths}{" "}
+                      {deaths === 1 ? "death" : "deaths"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Tile>
+        </div>
+        <h3 className="mt-4 mb-2 font-display text-title font-semibold text-lol-text-bright">
+          Match highlights
+        </h3>
+        <div className="grid grid-cols-1 gap-x-4 gap-y-2 @min-[460px]:grid-cols-2 @min-[900px]:grid-cols-3">
+          <Tile label="First blood">
+            {pulse.firstBlood ? (
+              <>
+                <Who
+                  player={pulse.firstBlood.player}
+                  fallback={pulse.firstBlood.player.championName}
+                  ally={side(pulse.firstBlood.player)}
+                  size={24}
+                />
+                <div className="mt-2 text-caption text-lol-text">
+                  at <b className="text-lol-text-bright">{fmtClock(pulse.firstBlood.at)}</b>
+                  {pulse.firstBlood.victim && (
+                    <>
+                      {" · "}took out{" "}
+                      <b
+                        className={
+                          neutral
+                            ? "text-lol-text-bright"
+                            : side(pulse.firstBlood.victim)
+                              ? SIDE.ally.text
+                              : SIDE.enemy.text
+                        }
+                      >
+                        {pulse.firstBlood.victim.championName}
+                      </b>
+                    </>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="text-body text-lol-text">No first blood reported.</div>
+            )}
+          </Tile>
 
-        <Tile
-          label={finished ? "On a run at the end" : "On a run"}
-          hint="Champions with two or more kills since their last death"
-        >
-          {pulse.streaks.length === 0 ? (
-            <div className="text-body text-lol-text">
-              {finished
-                ? "No recorded active streak."
-                : "No active streak in the available events."}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {pulse.streaks.slice(0, 4).map(({ player, streak }) => (
-                <div key={player.riotId || player.summonerName} className="flex items-center gap-2">
-                  <Who player={player} fallback={player.championName} ally={side(player)} />
+          <Tile
+            label={finished ? "Best streak" : "Best streak so far"}
+            hint="Longest run of kills without dying, this game"
+          >
+            {pulse.bestStreak && pulse.bestStreak.streak >= 2 ? (
+              <>
+                <div className="flex items-center gap-2">
+                  <Who
+                    player={pulse.bestStreak.player}
+                    fallback={pulse.bestStreak.player.championName}
+                    ally={side(pulse.bestStreak.player)}
+                  />
                   <b className="font-display text-body text-lol-crimson-bright">
-                    {streak} in a row
+                    {pulse.bestStreak.streak} kills
                   </b>
                 </div>
-              ))}
-            </div>
-          )}
-          {pulse.tally.length > 0 && (
-            <div className="mt-2.5 border-t border-lol-border/40 pt-2">
-              <div className="mb-1 text-label uppercase tracking-wider text-fg-subtle">
-                Most kills
-              </div>
-              {pulse.tally.slice(0, 3).map(({ player, kills, deaths }) => (
-                <div
-                  key={player.riotId || player.summonerName}
-                  className="flex items-center justify-between gap-2 py-0.5"
-                >
+                <div className="mt-2 text-caption text-lol-text">
+                  without dying, reached at{" "}
+                  <b className="text-lol-text-bright">{fmtClock(pulse.bestStreak.at)}</b>
+                </div>
+              </>
+            ) : (
+              <div className="text-body text-lol-text">No run of two or more reported.</div>
+            )}
+          </Tile>
+
+          <Tile label="Biggest multikill">
+            {pulse.bestMulti ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
                   <Who
-                    player={player}
-                    fallback={player.championName}
-                    ally={side(player)}
-                    size={20}
+                    player={pulse.bestMulti.player}
+                    fallback={pulse.bestMulti.player.championName}
+                    ally={side(pulse.bestMulti.player)}
                   />
-                  <span className="text-caption font-mono tabular-nums text-lol-text">
-                    <b className="text-lol-text-bright">{kills}</b> kills · {deaths} deaths
+                  <b className="font-display text-body text-lol-crimson-bright">
+                    {streakLabel(pulse.bestMulti.kills)}
+                  </b>
+                  <span className="text-caption text-lol-text">
+                    at {fmtClock(pulse.bestMulti.at)}
                   </span>
                 </div>
-              ))}
-            </div>
-          )}
-        </Tile>
-      </div>
-      <h3 className="mt-4 mb-2 font-display text-title font-semibold text-lol-text-bright">
-        Match highlights
-      </h3>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">
-        <Tile label="First blood">
-          {pulse.firstBlood ? (
-            <>
-              <Who
-                player={pulse.firstBlood.player}
-                fallback={pulse.firstBlood.player.championName}
-                ally={side(pulse.firstBlood.player)}
-                size={24}
-              />
-              <div className="mt-2 text-caption text-lol-text">
-                at <b className="text-lol-text-bright">{fmtClock(pulse.firstBlood.at)}</b>
-                {pulse.firstBlood.victim && (
-                  <>
-                    {" · "}took out{" "}
-                    <b
-                      className={
-                        neutral
-                          ? "text-lol-text-bright"
-                          : side(pulse.firstBlood.victim)
-                            ? SIDE.ally.text
-                            : SIDE.enemy.text
-                      }
-                    >
-                      {pulse.firstBlood.victim.championName}
-                    </b>
-                  </>
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="text-body text-lol-text">No first blood reported.</div>
-          )}
-        </Tile>
-
-        <Tile
-          label={finished ? "Best streak" : "Best streak so far"}
-          hint="Longest run of kills without dying, this game"
-        >
-          {pulse.bestStreak && pulse.bestStreak.streak >= 2 ? (
-            <>
-              <div className="flex items-center gap-2">
-                <Who
-                  player={pulse.bestStreak.player}
-                  fallback={pulse.bestStreak.player.championName}
-                  ally={side(pulse.bestStreak.player)}
-                />
-                <b className="font-display text-body text-lol-crimson-bright">
-                  {pulse.bestStreak.streak} kills
-                </b>
-              </div>
-              <div className="mt-2 text-caption text-lol-text">
-                without dying, reached at{" "}
-                <b className="text-lol-text-bright">{fmtClock(pulse.bestStreak.at)}</b>
-              </div>
-            </>
-          ) : (
-            <div className="text-body text-lol-text">No run of two or more reported.</div>
-          )}
-        </Tile>
-
-        <Tile label="Biggest multikill">
-          {pulse.bestMulti ? (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <Who
-                  player={pulse.bestMulti.player}
-                  fallback={pulse.bestMulti.player.championName}
-                  ally={side(pulse.bestMulti.player)}
-                />
-                <b className="font-display text-body text-lol-crimson-bright">
-                  {streakLabel(pulse.bestMulti.kills)}
-                </b>
-                <span className="text-caption text-lol-text">
-                  at {fmtClock(pulse.bestMulti.at)}
-                </span>
-              </div>
-              <div className="mt-2 text-caption text-lol-text">
-                All multikills this game:{" "}
-                <b className="text-lol-text-bright">{multiParts.join(" · ")}</b>
-              </div>
-            </>
-          ) : (
-            <div className="text-body text-lol-text">No multikills reported.</div>
-          )}
-        </Tile>
-      </div>
-    </Panel>
+                <div className="mt-2 text-caption text-lol-text">
+                  All multikills this game:{" "}
+                  <b className="text-lol-text-bright">{multiParts.join(" · ")}</b>
+                </div>
+              </>
+            ) : (
+              <div className="text-body text-lol-text">No multikills reported.</div>
+            )}
+          </Tile>
+        </div>
+      </Panel>
+    </div>
   );
 }

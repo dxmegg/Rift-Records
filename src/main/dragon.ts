@@ -563,7 +563,8 @@ export function loadItemData(patch?: string): Promise<Record<number, ItemInfo>> 
         console.log(
           `Loaded ${Object.keys(items).length} items from CommunityDragon (${usedBranch})`,
         );
-        writeDragonCache(`items2-${key}`, items);
+        // Without Data Dragon there are no prices: not kept for a day, the next start asks again
+        if (dataDragon) writeDragonCache(`items2-${key}`, items);
         return items;
       } catch (err) {
         const stale = readDragonCacheStale<Record<number, ItemInfo>>(`items2-${key}`);

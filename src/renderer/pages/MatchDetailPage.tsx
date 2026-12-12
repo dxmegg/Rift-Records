@@ -253,7 +253,7 @@ export default function MatchDetailPage() {
                   <span className="text-body text-lol-text">Recorded live while you played</span>
                 }
               >
-                Your highest values this game
+                Your stats at the end of this game
               </Title>
               <PeakStats gameId={parsedGameId} championId={detail.stats.champion_id} />
             </Panel>

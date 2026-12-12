@@ -1996,6 +1996,7 @@ export interface LiveFull {
   fetchedAt: number;
   // "no-game" means the Live Client port is closed or answered nothing usable
   state: "in-game" | "no-game";
+  readFailed?: boolean;
   gameflowPhase: string | null;
   // LCU identity can remain available while the local game endpoint is unreachable.
   gameflowGameId?: number | null;
@@ -2713,6 +2714,7 @@ export interface ElectronAPI {
     championId?: number;
     stat?: string;
     queueId?: number;
+    excludeGameId?: number;
   }) => Promise<LiveStatRecord[]>;
   getGameStatPeaks: (
     gameId: number,
@@ -2720,6 +2722,11 @@ export interface ElectronAPI {
   getGameLiveData: (gameId: number) => Promise<StoredLiveGame | null>;
   getPostGameData: () => Promise<PostGameRecord[]>;
   getLiveFull: () => Promise<LiveFull>;
+  getLiveHistory: () => Promise<{
+    gameId: number;
+    series: Pick<LiveSeriesPoint, "t" | "ORDER" | "CHAOS">[];
+    peaks: Record<string, number>;
+  } | null>;
   getChampionDataVersion: () => Promise<string>;
   getChampionData: () => Promise<ChampionData>;
   getQueueNames: () => Promise<Record<number, string>>;

@@ -1,6 +1,7 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 import { db } from "../db";
 import { invalidateDashboardCache } from "./dashboard-cache";
+import { applyQueueFilter } from "./filters";
 import { applyEogTelemetry, getEogBlock } from "./eog";
 import { stripEogSecrets, withGameEnd } from "../../shared/eog";
 import type {
@@ -84,6 +85,7 @@ export function getStatRecords(filters?: {
   championId?: number;
   stat?: string;
   queueId?: number;
+  excludeGameId?: number;
 }): LiveStatRecord[] {
   // Recordings of accounts switched off in Settings stay out
   const where: string[] = [
@@ -98,9 +100,11 @@ export function getStatRecords(filters?: {
     where.push("stat = ?");
     params.push(filters.stat);
   }
-  if (filters?.queueId != null) {
-    where.push("queue_id = ?");
-    params.push(filters.queueId);
+  // A single queue or a mode scope; without one every mode counts
+  if (filters?.queueId != null) applyQueueFilter(where, params, filters.queueId, "live_stat_peaks");
+  if (filters?.excludeGameId != null) {
+    where.push("game_id <> ?");
+    params.push(filters.excludeGameId);
   }
   // With MAX() in the select list SQLite returns the other columns from the row that holds the maximum
   return db

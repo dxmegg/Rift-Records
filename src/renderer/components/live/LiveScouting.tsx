@@ -5,20 +5,13 @@ import type {
   LivePlayer,
   TeammateStats,
 } from "../../../shared/api";
-import {
-  ARENA_QUEUE_IDS,
-  MAYHEM_QUEUE_IDS,
-  QUEUE_ID_ARAM,
-  QUEUE_SCOPE_ARENA,
-  QUEUE_SCOPE_ARAM,
-  QUEUE_SCOPE_MAYHEM,
-} from "../../../shared/queues";
 import { riotIdKey } from "../../../shared/live-identity";
 import { formatTimeAgo } from "../../lib/format";
-import { sideName } from "../../lib/live";
+import { modeScope, sideName } from "../../lib/live";
 import { findScoutingHistory, scoutingIdentity } from "../../lib/liveSession";
 import { Panel } from "../Panel";
-import { SIDE, Who, useLiveResolvers } from "./shared";
+import { Button } from "../ui/button";
+import { PANEL_HEADING, SIDE, Who, useLiveResolvers } from "./shared";
 
 type Result<T> = { data: T } | { error: true };
 const read = <T,>(promise: Promise<T>): Promise<Result<T>> =>
@@ -83,16 +76,7 @@ export function LiveScouting({
   const { championId } = useLiveResolvers();
   const me = players.find((p) => p.isMe);
   const myChampion = me ? championId(me) : null;
-  const scope =
-    queue === undefined
-      ? undefined
-      : MAYHEM_QUEUE_IDS.includes(queue)
-        ? QUEUE_SCOPE_MAYHEM
-        : ARENA_QUEUE_IDS.includes(queue)
-          ? QUEUE_SCOPE_ARENA
-          : queue === QUEUE_ID_ARAM
-            ? QUEUE_SCOPE_ARAM
-            : queue;
+  const scope = queue === undefined ? undefined : modeScope(queue);
   const [results, setResults] = useState<{
     scope?: number;
     champion: number | null;
@@ -128,6 +112,11 @@ export function LiveScouting({
     };
   }, [scope, myChampion, active, history, demo]);
 
+  const failed =
+    history !== null &&
+    [history.friends, history.enemies, history.allies, history.matchups].some(
+      (result) => "error" in result,
+    );
   const others = players.filter((player) => !player.isMe);
   const groups = [...new Set(others.map((player) => player.team))].sort(
     (a, b) => Number(b === allyTeam) - Number(a === allyTeam),
@@ -136,13 +125,21 @@ export function LiveScouting({
   return (
     <Panel variant="tile" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="font-display text-section font-semibold text-lol-text-bright">Scouting</h2>
+        <h2 className={PANEL_HEADING}>Scouting</h2>
         <p className="text-body text-lol-text">
           {demo
             ? "Sample roster · No match history"
             : `From your match history · ${scope === undefined ? "All modes" : "Current mode"}`}
         </p>
       </div>
+      {failed && (
+        <div className="flex flex-wrap items-center gap-3 text-body text-lol-text" role="alert">
+          Part of your match history could not be read.
+          <Button size="sm" variant="outline" onClick={() => setResults(null)}>
+            Retry
+          </Button>
+        </div>
+      )}
       {others.length ? (
         <div className="scroll-themed overflow-x-auto">
           <table className="w-full min-w-[36rem] table-fixed border-collapse text-body">

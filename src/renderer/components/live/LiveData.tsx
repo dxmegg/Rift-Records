@@ -3,6 +3,7 @@ import type { LiveFull } from "../../../shared/api";
 import { FilterChip } from "../FilterChip";
 import { Panel } from "../Panel";
 import { Button } from "../ui/button";
+import { PANEL_HEADING } from "./shared";
 
 const SECTIONS = [
   ["All", ""],
@@ -63,9 +64,7 @@ export function LiveData({
     <Panel variant="tile" className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-section font-semibold text-lol-text-bright">
-            Raw API payload
-          </h2>
+          <h2 className={PANEL_HEADING}>Raw API payload</h2>
           <p className="mt-1 text-body text-lol-text">
             {demo ? "Synthetic sample" : "Live Client Data API"} ·{" "}
             <code className="wrap-anywhere">/liveclientdata/allgamedata</code>

@@ -12,10 +12,24 @@ function resolveTypeScript(specifier, context, next) {
 
 const loader = registerHooks({ resolve: resolveTypeScript });
 const { normalizeLiveSnapshot } = await import("../src/shared/live-snapshot.ts");
-const { advanceLiveSession, initialLiveSession, findScoutingHistory, leadReadings, playerTotal } =
-  await import("../src/renderer/lib/liveSession.ts");
-const { findPlayer, summarizeTeams, statGroups, teamOfBuilding, turretLabel, inhibLabel } =
-  await import("../src/renderer/lib/live.ts");
+const {
+  advanceLiveSession,
+  initialLiveSession,
+  findScoutingHistory,
+  leadReadings,
+  playerTotal,
+  withRecorded,
+} = await import("../src/renderer/lib/liveSession.ts");
+const {
+  findPlayer,
+  summarizeTeams,
+  statGroups,
+  isZeroRow,
+  newBests,
+  teamOfBuilding,
+  turretLabel,
+  inhibLabel,
+} = await import("../src/renderer/lib/live.ts");
 const { makeDemoHistory, makeDemoSnapshot } = await import("../src/renderer/lib/liveDemo.ts");
 loader.deregister();
 
@@ -32,6 +46,55 @@ test("building names of both client formats give side and lane", () => {
     assert.equal(turretLabel(name), label, name);
   }
   assert.equal(inhibLabel("Inhib_TChaos_L1_P1"), "Mid Inhibitor");
+});
+
+test("zero stats fold away and a new best needs an earlier game to beat", () => {
+  for (const [value, peak, zero] of [
+    ["0", undefined, true],
+    ["0%", undefined, true],
+    ["0%", "12%", false],
+    ["0.8", undefined, false],
+  ])
+    assert.equal(isZeroRow({ label: "", value, peak }), zero, value);
+  const earlier = [
+    { stat: "abilityPower", peak: 500 },
+    { stat: "armor", peak: 100 },
+    { stat: "gold", peak: 1 },
+  ];
+  const bests = newBests(
+    { abilityPower: 450, armor: 100, gold: 9 },
+    { abilityPower: 600 },
+    earlier,
+  );
+  assert.deepEqual([...bests], ["abilityPower"]);
+  assert.equal(newBests({ abilityPower: 450 }, {}, []).size, 0, "a first game beats nothing");
+});
+
+test("recorded points fill in only what came before the screen's own", () => {
+  const at = (...times) => times.map((t) => ({ t }));
+  assert.deepEqual(withRecorded(at(10, 15), at(0, 5, 10, 20)), at(0, 5, 10, 15));
+  assert.deepEqual(withRecorded([], at(0, 5)), at(0, 5));
+});
+
+test("item value uses the full shop price, not the last combine cost", () => {
+  const item = (itemID, price) => ({
+    itemID,
+    price,
+    count: 1,
+    slot: 0,
+    consumable: false,
+    canUse: false,
+  });
+  const session = { phase: null, queueId: null, gameId: null, roster: [] };
+  const value = (items) =>
+    normalizeLiveSnapshot(
+      { gameData: { gameTime: 1 }, activePlayer: {}, allPlayers: [{ items }] },
+      session,
+      0,
+      (id) => ({ 3031: 3450 })[id],
+    ).players[0];
+  assert.equal(value([item(3031, 725), item(220013, 0)]).itemValue, 3450);
+  assert.ok(value([item(9999, 500)]).missing.includes("itemValue"));
 });
 
 test("Game Flow leaves holes in the timeline and preserves which team is ahead", () => {
@@ -241,7 +304,12 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     ["https", `export default globalThis.__liveRecorderFixture.https`],
     [
       "../db",
-      `export const saveLiveStatPeaks = () => {};
+      `export const saveLiveStatPeaks = (rec) => globalThis.__liveRecorderFixture.peaks = { ...rec.peaks };
+      export const getGameStatPeaks = () => [{ stat: "abilityPower", peak: 9999, final: 1 }];
+      export const getLiveGameData = () => ({
+        series: [{ t: 1, ORDER: {}, CHAOS: {}, gold: 0, players: [] }],
+        itemLog: [{ t: 1, p: "gone", id: 1001, d: 1 }],
+      });
       export const saveLiveGameData = (...args) => globalThis.__liveRecorderFixture.save(...args);
       export const upsertSummoner = ({ puuid }) => puuid;
       export const setRiotSyncState = () => {};`,
@@ -254,6 +322,7 @@ test("the main-process recorder saves from the game endpoint without a renderer"
       export class ClientNotFoundError extends Error {}`,
     ],
     ["../last-success", "export const markSuccess = () => {}"],
+    ["../dragon", "export const loadItemData = async () => ({})"],
     ["../logger", "export const logNetwork = () => {}"],
     ["./profile", `export const fetchClientProfile = async () => null;`],
   ]);
@@ -263,7 +332,8 @@ test("the main-process recorder saves from the game endpoint without a renderer"
         const request = new EventEmitter();
         queueMicrotask(() => {
           if (!response) {
-            request.emit("error", new Error("no game endpoint"));
+            const { errorCode: code } = globalThis.__liveRecorderFixture;
+            request.emit("error", Object.assign(new Error("no game endpoint"), { code }));
             return;
           }
           const stream = Object.assign(new EventEmitter(), { statusCode: 200, setEncoding() {} });
@@ -316,6 +386,10 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     assert.equal(saves[0][1], "local-fixture");
     assert.equal(discoveryCalls, 1, "the recorder uses working credentials without rediscovery");
     assert.equal(saves[0][2].snapshot.players[0].creepScore, 17);
+    // A recording started mid-game carries on from the saved one instead of replacing it
+    assert.equal(saves[0][2].series[0].t, 1);
+    assert.equal(saves[0][2].itemLog[0].p, "gone");
+    assert.equal(globalThis.__liveRecorderFixture.peaks.abilityPower, 9999);
     response = null;
     for (let attempt = 0; attempt < 4; attempt++) await recordTick();
     assert.equal(saves.length, 1, "LCU still identifies this match during the timeout");
@@ -333,6 +407,16 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     activeCredentials = { puuid: "reconnected-fixture" };
     assert.equal((await getCurrentSummoner()).puuid, "reconnected-fixture");
     assert.equal(discoveryCalls, 2, "stale credentials trigger one rediscovery");
+
+    const { fetchLiveFull } = await import("../src/main/lcu/live.ts");
+    response = null;
+    for (const [code, failed] of [
+      ["ECONNREFUSED", false],
+      ["ECONNRESET", true],
+    ]) {
+      globalThis.__liveRecorderFixture.errorCode = code;
+      assert.equal((await fetchLiveFull()).readFailed, failed, code);
+    }
   } finally {
     recorderLoader.deregister();
     delete globalThis.__liveRecorderFixture;

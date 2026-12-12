@@ -19,7 +19,7 @@ import {
 } from "../../lib/liveSession";
 import { FilterChip } from "../FilterChip";
 import { Panel } from "../Panel";
-import { SIDE } from "./shared";
+import { PANEL_HEADING, SIDE } from "./shared";
 
 const METRICS: { key: keyof TeamPoint; label: string; unit: string }[] = [
   { key: "kills", label: "Kill lead", unit: "kills" },
@@ -56,7 +56,7 @@ function LeadChart({
   return (
     <LineChart
       responsive
-      style={{ width: "100%", height: 260 }}
+      style={{ width: "100%", minHeight: 260, flex: "1 0 260px" }}
       data={points}
       title={label + " over game time"}
       margin={{ top: 10, right: 16, bottom: 0, left: 0 }}
@@ -166,9 +166,9 @@ export function LiveTrends({
   const span = Math.max(1, high?.value ?? 0, -(low?.value ?? 0));
 
   return (
-    <Panel variant="tile" className="space-y-3">
+    <Panel variant="tile" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="font-display text-section font-semibold text-lol-text-bright">Team leads</h2>
+        <h2 className={PANEL_HEADING}>Team leads</h2>
         {first !== undefined && last !== undefined && (
           <span className="font-mono text-caption text-lol-text">
             {first === last ? fmtClock(first) : fmtClock(first) + "–" + fmtClock(last)}

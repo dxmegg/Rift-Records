@@ -5,7 +5,9 @@ import {
   advanceLiveSession,
   initialLiveSession,
   LIVE_HISTORY_STEP_SEC,
+  maxValues,
   scoreboardPoint,
+  withRecorded,
   type LiveHistoryPoint,
 } from "../lib/liveSession";
 
@@ -17,6 +19,8 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
   const [history, setHistory] = useState<LiveHistoryPoint[]>([]);
   const [peaks, setPeaks] = useState<Record<string, number>>({});
   const current = useRef(initialLiveSession);
+  const recordedFor = useRef<number | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (demo) return;
@@ -30,6 +34,7 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
       } catch {
         // IPC can fail during shutdown or reload. Preserve the last confirmed sample.
         next = {
+          readFailed: true,
           fetchedAt: Date.now(),
           state: "no-game",
           gameflowPhase: null,
@@ -41,6 +46,7 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
         };
       }
       if (cancelled) return;
+      setFailed(next.readFailed === true);
 
       const before = current.current;
       const after = advanceLiveSession(before, next, paused);
@@ -50,6 +56,7 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
       if (fresh) {
         setHistory([]);
         setPeaks({});
+        recordedFor.current = null;
       }
       if (after.snapshot && before.snapshot !== after.snapshot) {
         const point = scoreboardPoint(after.snapshot);
@@ -60,16 +67,18 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
             return [...prev, point].slice(-HISTORY_MAX);
           });
         const stats = after.snapshot.me?.stats;
-        if (stats)
-          setPeaks((prev) => {
-            const values = { ...prev };
-            for (const [key, value] of Object.entries(stats)) {
-              if (typeof value === "number" && (values[key] === undefined || value > values[key])) {
-                values[key] = value;
-              }
-            }
-            return values;
-          });
+        if (stats) setPeaks((prev) => maxValues(prev, stats));
+      }
+      // Once per game, tried again until the recorder has started on it
+      const { gameId } = after;
+      if (gameId !== null && after.snapshot && recordedFor.current !== gameId) {
+        const recorded = await window.api.getLiveHistory().catch(() => null);
+        if (cancelled) return;
+        if (recorded?.gameId === gameId) {
+          recordedFor.current = gameId;
+          setHistory((prev) => withRecorded(prev, recorded.series).slice(-HISTORY_MAX));
+          setPeaks((prev) => maxValues(prev, recorded.peaks));
+        }
       }
       timer = window.setTimeout(tick, POLL_MS);
     };
@@ -93,6 +102,7 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
         status: "live" as const,
         history: demoHistory,
         peaks: {},
+        failed: false,
       }
-    : { ...session, history, peaks };
+    : { ...session, history, peaks, failed };
 }

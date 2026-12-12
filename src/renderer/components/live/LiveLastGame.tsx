@@ -138,7 +138,7 @@ export function LiveLastGame() {
 
       <div className="mt-4">
         <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
-          Your highest values this game
+          Your stats at the end of this game
         </div>
         <PeakStats gameId={match.game_id} championId={match.champion_id} />
       </div>

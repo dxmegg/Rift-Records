@@ -29,6 +29,22 @@ export function scoreboardPoint(snap: LiveFull): LiveHistoryPoint | null {
   return { t: snap.game.timeSec, ORDER: team("ORDER"), CHAOS: team("CHAOS") };
 }
 
+// Puts what the recorder saw before this screen started sampling in front of the screen's own points
+export function withRecorded(local: LiveHistoryPoint[], recorded: LiveHistoryPoint[]) {
+  const first = local[0]?.t ?? Infinity;
+  return [...recorded.filter((point) => point.t < first), ...local];
+}
+
+export function maxValues(current: Record<string, number>, next: Record<string, unknown>) {
+  const values = { ...current };
+  for (const [key, value] of Object.entries(next)) {
+    if (typeof value === "number" && (values[key] === undefined || value > values[key])) {
+      values[key] = value;
+    }
+  }
+  return values;
+}
+
 export function leadReadings(
   history: LiveHistoryPoint[],
   allyTeam: LiveTeam,

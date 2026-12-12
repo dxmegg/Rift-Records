@@ -310,9 +310,14 @@ const api: ElectronAPI = {
   getLcuStatus: () => ipcRenderer.invoke("lcu:status"),
   getLiveGame: () => ipcRenderer.invoke("lcu:live-game"),
   getLiveFull: () => ipcRenderer.invoke("lcu:live-full"),
+  getLiveHistory: () => ipcRenderer.invoke("lcu:live-history"),
   getLiveSession: () => ipcRenderer.invoke("lcu:live-session"),
-  getStatRecords: (filters?: { championId?: number; stat?: string; queueId?: number }) =>
-    ipcRenderer.invoke("stats:records", filters),
+  getStatRecords: (filters?: {
+    championId?: number;
+    stat?: string;
+    queueId?: number;
+    excludeGameId?: number;
+  }) => ipcRenderer.invoke("stats:records", filters),
   getGameStatPeaks: (gameId: number) => ipcRenderer.invoke("stats:game-peaks", gameId),
   getGameLiveData: (gameId: number) => ipcRenderer.invoke("stats:game-live", gameId),
   getPostGameData: () => ipcRenderer.invoke("stats:post-game"),

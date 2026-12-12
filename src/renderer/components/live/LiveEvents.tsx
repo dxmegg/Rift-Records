@@ -245,25 +245,9 @@ export function LiveEvents({
         className="scroll-themed max-h-[460px] overflow-y-auto [overflow-anchor:none]"
       >
         {shown.map((e) => (
-          <details
-            key={`${e.id}-${e.name}`}
-            className={`group border-t border-l ${edgeOf(e)} open:bg-card-active`}
-          >
-            <summary className="grid cursor-pointer list-none grid-cols-[52px_80px_minmax(0,1fr)_16px] items-center gap-2 px-2 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring hover:bg-card-hover [&::-webkit-details-marker]:hidden">
-              <time className="font-mono text-caption text-lol-text">{fmtClock(e.time)}</time>
-              <span className="text-caption capitalize text-lol-text">{categoryOf(e)}</span>
-              <span className="min-w-0 wrap-anywhere text-body text-lol-text-bright">
-                {describe(e)}
-              </span>
-              <ChevronRight
-                className="size-4 text-lol-text group-open:rotate-90"
-                aria-hidden="true"
-              />
-            </summary>
-            <pre className="overflow-auto px-3 py-2 font-mono text-caption text-lol-text-bright">
-              {JSON.stringify(e, null, 2)}
-            </pre>
-          </details>
+          <EventRow key={`${e.id}-${e.name}`} event={e} edge={edgeOf(e)}>
+            {describe(e)}
+          </EventRow>
         ))}
         {shown.length === 0 && (
           <p className="py-5 text-body text-lol-text">
@@ -274,6 +258,36 @@ export function LiveEvents({
         )}
       </div>
     </Panel>
+  );
+}
+
+function EventRow({
+  event: e,
+  edge,
+  children,
+}: {
+  event: LiveEvent;
+  edge: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className={`group border-t border-l ${edge} open:bg-card-active`}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="grid cursor-pointer list-none grid-cols-[52px_80px_minmax(0,1fr)_16px] items-center gap-2 px-2 py-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring hover:bg-card-hover [&::-webkit-details-marker]:hidden">
+        <time className="font-mono text-caption text-lol-text">{fmtClock(e.time)}</time>
+        <span className="text-caption capitalize text-lol-text">{categoryOf(e)}</span>
+        <span className="min-w-0 wrap-anywhere text-body text-lol-text-bright">{children}</span>
+        <ChevronRight className="size-4 text-lol-text group-open:rotate-90" aria-hidden="true" />
+      </summary>
+      {open && (
+        <pre className="overflow-auto px-3 py-2 font-mono text-caption text-lol-text-bright">
+          {JSON.stringify(e, null, 2)}
+        </pre>
+      )}
+    </details>
   );
 }
 

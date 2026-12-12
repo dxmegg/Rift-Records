@@ -771,6 +771,8 @@ export function registerIpcHandlers() {
 
   ipcMain.handle("lcu:live-full", () => lcu.fetchLiveFull());
 
+  ipcMain.handle("lcu:live-history", () => lcu.getLiveHistory());
+
   ipcMain.handle("lcu:live-game", async () => {
     return lcu.fetchLiveGameData();
   });
@@ -779,10 +781,8 @@ export function registerIpcHandlers() {
     return lcu.fetchLiveSessionData();
   });
 
-  ipcMain.handle(
-    "stats:records",
-    (_event, filters?: { championId?: number; stat?: string; queueId?: number }) =>
-      db.getStatRecords(filters),
+  ipcMain.handle("stats:records", (_event, filters?: Parameters<typeof db.getStatRecords>[0]) =>
+    db.getStatRecords(filters),
   );
 
   ipcMain.handle("stats:game-peaks", (_event, gameId: number) =>

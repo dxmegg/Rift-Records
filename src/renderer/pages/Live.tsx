@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Tabs as TabsPrimitive } from "radix-ui";
+import { memo, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { LiveFull } from "../../shared/api";
 import {
@@ -8,6 +7,7 @@ import {
   QUEUE_ID_MAYHEM_CUSTOM,
   QUEUE_LABELS,
 } from "../../shared/queues";
+import { FilterChip } from "../components/FilterChip";
 import { ClientStatePanel } from "../components/live/ClientState";
 import { LiveData } from "../components/live/LiveData";
 import { LiveEvents } from "../components/live/LiveEvents";
@@ -19,17 +19,12 @@ import { LiveTeamStrip, LiveTeamTable } from "../components/live/LiveTeams";
 import { LiveTrends } from "../components/live/LiveTrends";
 import { Panel } from "../components/Panel";
 import { Button } from "../components/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useDevMode } from "../hooks/useDevMode";
 import { useLiveFull } from "../hooks/useLiveFull";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { useLiveGame } from "../hooks/useLiveGame";
 import { useSavedLiveMatch } from "../hooks/useSavedLiveMatch";
 import { fmtClock, mapLabel, modeLabel, summarizeTeams } from "../lib/live";
-
-const VIEWS = ["Overview", "Your Champion", "Game Flow", "Scouting", "Data"];
-const VIEW_STYLE =
-  "space-y-4 outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=inactive]:hidden";
 
 const PHASE_LABEL: Record<string, string> = {
   None: "In client",
@@ -41,6 +36,45 @@ const PHASE_LABEL: Record<string, string> = {
   InProgress: "Waiting for match data",
   Reconnect: "Reconnecting",
 };
+
+// A closed section stays mounted once opened, so its filters survive, but skips the re-render of every
+// sample
+const FoldBody = memo(
+  ({ children }: { open: boolean; children: ReactNode }) => children,
+  (previous, next) => !previous.open && !next.open,
+);
+
+// Secondary detail: built on first opening, then kept so its filters survive being switched off
+function Sections({
+  sections,
+}: {
+  sections: Array<{ name: string; body: (open: boolean) => ReactNode }>;
+}) {
+  const [open, setOpen] = useState<string[]>([]);
+  const [seen, setSeen] = useState<string[]>([]);
+  const toggle = (name: string) => {
+    setOpen((now) => (now.includes(name) ? now.filter((n) => n !== name) : [...now, name]));
+    setSeen((now) => (now.includes(name) ? now : [...now, name]));
+  };
+  return (
+    <>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="More details">
+        {sections.map(({ name }) => (
+          <FilterChip key={name} active={open.includes(name)} onClick={() => toggle(name)}>
+            {name}
+          </FilterChip>
+        ))}
+      </div>
+      {sections
+        .filter(({ name }) => seen.includes(name))
+        .map(({ name, body }) => (
+          <div key={name} hidden={!open.includes(name)} className="space-y-4">
+            <FoldBody open={open.includes(name)}>{body(open.includes(name))}</FoldBody>
+          </div>
+        ))}
+    </>
+  );
+}
 
 function GameClock({
   snapshot,
@@ -80,25 +114,6 @@ export default function Live() {
   const ended = status === "ended";
   const saved = useSavedLiveMatch(ended ? live.gameId : null);
   const viewKey = demo ? "demo" : generation;
-  const [selection, setSelection] = useState<{ key: string | number; name: string }>({
-    key: 0,
-    name: "Overview",
-  });
-  const view = selection.key === viewKey ? selection.name : "Overview";
-  const tabs = useRef<HTMLDivElement>(null);
-  const eventFeed = useRef<HTMLElement>(null);
-  const setView = (name: string) => setSelection({ key: viewKey, name });
-  const goTo = (name: string) => {
-    setView(name);
-    tabs.current?.querySelector<HTMLButtonElement>(`[role="tab"][data-view="${name}"]`)?.focus();
-  };
-  const goToEvents = () => {
-    setView("Game Flow");
-    window.requestAnimationFrame(() => {
-      eventFeed.current?.focus({ preventScroll: true });
-      eventFeed.current?.scrollIntoView({ block: "start" });
-    });
-  };
   useEffect(() => setPaused(false), [generation]);
   const teams = useMemo(() => (snapshot ? summarizeTeams(snapshot) : []), [snapshot]);
   const me = snapshot?.players.find((p) => p.isMe);
@@ -141,7 +156,7 @@ export default function Live() {
     game?.mode === "CHERRY";
 
   return (
-    <div className="@container flex min-w-0 flex-col gap-4">
+    <div className="@container mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-lol-border pb-4">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
           <div className="space-y-1">
@@ -193,19 +208,20 @@ export default function Live() {
             </Button>
           )}
           {devMode && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setDemo(!demo);
-                setSelection({ key: !demo ? "demo" : generation, name: "Overview" });
-              }}
-            >
+            <Button variant="outline" size="sm" onClick={() => setDemo(!demo)}>
               {demo ? "Exit sample data" : "Sample data"}
             </Button>
           )}
         </div>
       </header>
+
+      {live.failed && (
+        <Panel variant="tile">
+          <p className="text-body text-lol-text" role="alert">
+            Could not read the game data. Trying again every few seconds.
+          </p>
+        </Panel>
+      )}
 
       {ended && (
         <Panel variant="tile">
@@ -244,135 +260,125 @@ export default function Live() {
               </Panel>
             )
           )}
-          {!ended && <LiveLastGame />}
+          {(!ended || saved === "saved") && <LiveLastGame />}
         </>
       ) : (
-        <Tabs ref={tabs} key={viewKey} value={view} onValueChange={setView} activationMode="manual">
-          <TabsList
-            aria-label="Live Game views"
-            className="mb-1 h-auto max-w-full flex-wrap justify-start gap-1 bg-transparent p-0"
-          >
-            {VIEWS.map((label) => (
-              <TabsTrigger
-                key={label}
-                value={label}
-                data-view={label}
-                className="h-10 border border-transparent px-4 text-body text-lol-text data-[state=active]:border-lol-border data-[state=active]:bg-card-active data-[state=active]:text-lol-crimson-bright"
-              >
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <TabsPrimitive.Content value="Overview" forceMount className={VIEW_STYLE}>
-            <LiveMeSummary me={snapshot.me} player={me} onDetails={() => goTo("Your Champion")} />
-            {ally && enemy && (
-              <LiveTeamStrip
-                ally={ally}
-                enemy={enemy}
-                map={game.mapNumber}
-                eventsReported={snapshot.eventsAvailable ?? snapshot.events.length > 0}
-              />
-            )}
-            <div className="grid gap-3 @min-[980px]:grid-cols-2">
-              {orderedTeams.map((team) => (
-                <LiveTeamTable
-                  key={team.team}
-                  team={team}
-                  ally={relativeTeam ? team === ally : null}
-                  clockSec={game.timeSec}
-                  vision={game.mapNumber === 11}
-                />
-              ))}
-            </div>
-            {!teams.length && <Panel variant="tile">Waiting for the player list.</Panel>}
-            <Panel variant="tile">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-display text-section font-semibold text-lol-text-bright">
-                  Recent events
-                </h2>
-                <Button variant="outline" size="sm" onClick={goToEvents}>
-                  Open event feed
-                </Button>
-              </div>
-              {snapshot.events.length ? (
-                <ul className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-body text-lol-text">
-                  {snapshot.events
-                    .slice(-3)
-                    .reverse()
-                    .map((event) => (
-                      <li key={event.id}>
-                        <span className="mr-2 font-mono">{fmtClock(event.time)}</span>
-                        {event.name}
-                      </li>
-                    ))}
-                </ul>
-              ) : (
-                <p className="text-body text-lol-text">
-                  {snapshot.eventsAvailable === false
-                    ? "This sample did not include events."
-                    : "No events reported yet."}
-                </p>
-              )}
-            </Panel>
-          </TabsPrimitive.Content>
-          <TabsPrimitive.Content value="Your Champion" forceMount className={VIEW_STYLE}>
-            {snapshot.me ? (
-              <LiveMe
-                me={snapshot.me}
-                player={me}
+        // Keyed by game, so sections opened in the last one start closed again
+        <div key={viewKey} className="flex flex-col gap-3">
+          <LiveMeSummary
+            me={snapshot.me}
+            player={me}
+            clockSec={game.timeSec}
+            teamKills={ally?.kills ?? null}
+            peaks={peaks}
+            gameId={game.gameId}
+            queueId={game.queueId}
+          />
+          {ally && enemy && (
+            <LiveTeamStrip
+              ally={ally}
+              enemy={enemy}
+              map={game.mapNumber}
+              eventsReported={snapshot.eventsAvailable ?? snapshot.events.length > 0}
+            />
+          )}
+          <div className="grid gap-3 @min-[980px]:grid-cols-2">
+            {orderedTeams.map((team) => (
+              <LiveTeamTable
+                key={team.team}
+                team={team}
+                ally={relativeTeam ? team === ally : null}
                 clockSec={game.timeSec}
-                teamKills={ally?.kills ?? null}
-                peaks={peaks}
                 vision={game.mapNumber === 11}
               />
-            ) : (
-              <Panel variant="tile">Waiting for active player data.</Panel>
-            )}
-            {augmentsUnconfirmed && (
-              <p className="text-body text-lol-text">
-                Live augment selections are unconfirmed for this mode.
-              </p>
-            )}
-          </TabsPrimitive.Content>
-          <TabsPrimitive.Content value="Game Flow" forceMount className={VIEW_STYLE}>
-            {relativeTeam === "ORDER" || relativeTeam === "CHAOS" ? (
-              <LiveTrends history={history} allyTeam={relativeTeam} active={view === "Game Flow"} />
-            ) : (
-              <Panel variant="tile">
-                Team comparison charts become available when both sides and your team are
-                identified.
-              </Panel>
-            )}
-            <LivePulse
-              events={snapshot.events}
-              eventsAvailable={snapshot.eventsAvailable}
-              players={snapshot.players}
-              allyTeam={relativeTeam}
-              clockSec={game.timeSec}
-              finished={ended}
-            />
-            <section ref={eventFeed} tabIndex={-1} aria-label="Event feed">
-              <LiveEvents
+            ))}
+          </div>
+          {!teams.length && <Panel variant="tile">Waiting for the player list.</Panel>}
+          <div className="grid gap-3 @min-[1100px]:grid-cols-2">
+            <div className="min-w-0 *:h-full">
+              {relativeTeam === "ORDER" || relativeTeam === "CHAOS" ? (
+                <LiveTrends history={history} allyTeam={relativeTeam} />
+              ) : (
+                <Panel variant="tile">
+                  Team comparison charts become available when both sides and your team are
+                  identified.
+                </Panel>
+              )}
+            </div>
+            <div className="min-w-0 *:h-full [&>*>*]:h-full">
+              <LivePulse
                 events={snapshot.events}
                 eventsAvailable={snapshot.eventsAvailable}
                 players={snapshot.players}
                 allyTeam={relativeTeam}
+                clockSec={game.timeSec}
+                finished={ended}
               />
-            </section>
-          </TabsPrimitive.Content>
-          <TabsPrimitive.Content value="Scouting" forceMount className={VIEW_STYLE}>
-            <LiveScouting
-              players={snapshot.players}
-              allyTeam={relativeTeam}
-              queue={queue ?? undefined}
-              active={view === "Scouting"}
-              demo={demo}
-            />
-          </TabsPrimitive.Content>
-          <TabsPrimitive.Content value="Data" forceMount className={VIEW_STYLE}>
-            <LiveData snapshot={snapshot} active={view === "Data"} demo={demo} />
-          </TabsPrimitive.Content>
-        </Tabs>
+            </div>
+          </div>
+          <Sections
+            sections={[
+              {
+                name: "All champion stats",
+                body: () => (
+                  <>
+                    {snapshot.me ? (
+                      <LiveMe
+                        me={snapshot.me}
+                        player={me}
+                        clockSec={game.timeSec}
+                        peaks={peaks}
+                        gameId={game.gameId}
+                        queueId={game.queueId}
+                        vision={game.mapNumber === 11}
+                      />
+                    ) : (
+                      <Panel variant="tile">Waiting for active player data.</Panel>
+                    )}
+                    {augmentsUnconfirmed && (
+                      <p className="text-body text-lol-text">
+                        Live augment selections are unconfirmed for this mode.
+                      </p>
+                    )}
+                  </>
+                ),
+              },
+              {
+                name: "Event feed",
+                body: () => (
+                  <LiveEvents
+                    events={snapshot.events}
+                    eventsAvailable={snapshot.eventsAvailable}
+                    players={snapshot.players}
+                    allyTeam={relativeTeam}
+                  />
+                ),
+              },
+              {
+                name: "Scouting",
+                body: (open) => (
+                  <LiveScouting
+                    players={snapshot.players}
+                    allyTeam={relativeTeam}
+                    queue={queue ?? undefined}
+                    active={open}
+                    demo={demo}
+                  />
+                ),
+              },
+              ...(devMode
+                ? [
+                    {
+                      name: "Raw data",
+                      body: (open: boolean) => (
+                        <LiveData snapshot={snapshot} active={open} demo={demo} />
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
+        </div>
       )}
     </div>
   );
