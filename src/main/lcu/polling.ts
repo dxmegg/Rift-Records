@@ -1,6 +1,6 @@
 import { BrowserWindow } from "electron";
 import { setStatus, connect, fetchGameflowPhase } from "./connection";
-import { backfillRunning, notifyGamesUpdated, syncGames } from "./backfill";
+import { backfillRunning, syncGames } from "./backfill";
 import { eogSocket, attachEogListener, stopEogListener } from "./capture";
 import { persistRecording, recordTick } from "./live";
 

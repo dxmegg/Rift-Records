@@ -356,10 +356,9 @@ ${GAME_MAX_STATS_SQL}
       champ.assists += friend.assists;
 
       const gameRows = scoreRows.get(row.game_id) ?? [];
-      const friendScore = computeMatchScores(
-        scoreInputsFromRows(gameRows),
-        getChampionData(),
-      ).get(friend.participant_id);
+      const friendScore = computeMatchScores(scoreInputsFromRows(gameRows), getChampionData()).get(
+        friend.participant_id,
+      );
       const friendStats = gameRows.find((p) => p.participant_id === friend.participant_id);
 
       const base = {
