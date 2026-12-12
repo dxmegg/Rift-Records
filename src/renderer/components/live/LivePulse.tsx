@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import type { LiveEvent, LivePlayer } from "../../../shared/api";
-import { findPlayer, fmtClock, streakLabel } from "../../lib/live";
+import { findPlayer, fmtClock, sideName, streakLabel } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import { Panel } from "../Panel";
 import { SIDE, Title, Who, useLiveResolvers } from "./shared";
@@ -239,7 +239,7 @@ export function LivePulse({
       <ul className="space-y-1 text-body text-lol-text">
         {groups.filter(Boolean).map((team) => (
           <li key={team}>
-            {team} · {metric(team) ?? "—"}
+            {sideName(team)} · {metric(team) ?? "—"}
             {suffix}
           </li>
         ))}
@@ -317,7 +317,7 @@ export function LivePulse({
             {pulse.busiest && (
               <>
                 {" · "}bloodiest minute {fmtClock(pulse.busiest.minute * 60)} with{" "}
-                {pulse.busiest.kills} kills
+                {pulse.busiest.kills} {pulse.busiest.kills === 1 ? "kill" : "kills"}
               </>
             )}
           </div>

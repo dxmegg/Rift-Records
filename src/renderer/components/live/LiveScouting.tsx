@@ -15,6 +15,7 @@ import {
 } from "../../../shared/queues";
 import { riotIdKey } from "../../../shared/live-identity";
 import { formatTimeAgo } from "../../lib/format";
+import { sideName } from "../../lib/live";
 import { findScoutingHistory, scoutingIdentity } from "../../lib/liveSession";
 import { Panel } from "../Panel";
 import { SIDE, Who, useLiveResolvers } from "./shared";
@@ -164,11 +165,7 @@ export function LiveScouting({
             {groups.map((group) => {
               const isAlly = allyTeam ? group === allyTeam : null;
               const groupLabel =
-                isAlly === null
-                  ? group || "Unassigned players"
-                  : isAlly
-                    ? "Your team"
-                    : "Enemy team";
+                isAlly === null ? sideName(group) : isAlly ? "Your team" : "Enemy team";
               const pairing = isAlly ? history?.allies : history?.matchups;
               return (
                 <tbody key={group}>

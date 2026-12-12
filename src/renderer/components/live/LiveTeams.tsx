@@ -1,7 +1,7 @@
 import type { LivePlayer } from "../../../shared/api";
 import { ChevronRight } from "lucide-react";
 import { formatNumber } from "../../lib/format";
-import { compact, kdaRatio, type TeamSummary } from "../../lib/live";
+import { compact, kdaRatio, sideName, type TeamSummary } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import ItemIcon from "../ItemIcon";
 import { Panel } from "../Panel";
@@ -276,12 +276,7 @@ export function LiveTeamTable({
   clockSec: number;
   vision: boolean;
 }) {
-  const name =
-    team.team === "ORDER"
-      ? "Blue side"
-      : team.team === "CHAOS"
-        ? "Red side"
-        : team.team || "Unassigned players";
+  const name = sideName(team.team);
   const title = ally === null ? name : ally ? "Your team" : "Enemy team";
   const tone = ally === null ? "text-lol-text-bright" : ally ? SIDE.ally.text : SIDE.enemy.text;
 

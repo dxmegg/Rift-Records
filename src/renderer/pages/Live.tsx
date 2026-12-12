@@ -245,11 +245,6 @@ export default function Live() {
             )
           )}
           {!ended && <LiveLastGame />}
-          {paused && status === "paused" && (
-            <Button variant="outline" size="sm" onClick={() => setPaused(false)}>
-              Resume updates
-            </Button>
-          )}
         </>
       ) : (
         <Tabs ref={tabs} key={viewKey} value={view} onValueChange={setView} activationMode="manual">

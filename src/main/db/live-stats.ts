@@ -108,7 +108,7 @@ export function getStatRecords(filters?: {
       `SELECT stat, MAX(peak) AS peak, game_id AS gameId, champion_id AS championId,
               champion_name AS championName, recorded_at AS recordedAt
        FROM live_stat_peaks
-       ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+       WHERE ${where.join(" AND ")}
        GROUP BY stat
        ORDER BY stat`,
     )

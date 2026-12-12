@@ -259,17 +259,7 @@ function ProfileCard({ p }: { p: ClientProfile }) {
 
 // Everything the League client reports while no game is running: lobby, queue, ready check and champion
 // select, plus who is signed in. Rendered on the Live tab in place of the live game.
-export function ClientStatePanel({ session }: { session: LiveSessionData | null }) {
-  if (!session) {
-    return (
-      <Panel variant="tile" accent="var(--color-lol-text)">
-        <Title>League client</Title>
-        <p className="text-body text-lol-text">
-          The League client is not open or not connected yet. Start it and its state shows up here.
-        </p>
-      </Panel>
-    );
-  }
+export function ClientStatePanel({ session }: { session: LiveSessionData }) {
   const info = describeClient(session);
   const showLobby = ["Lobby", "Matchmaking", "ReadyCheck"].includes(session.phase);
   const showQueue = session.phase === "Matchmaking" || session.phase === "ReadyCheck";
@@ -282,7 +272,7 @@ export function ClientStatePanel({ session }: { session: LiveSessionData | null 
       </Title>
       <div className="mb-4 flex items-center gap-3">
         <span
-          className="h-3 w-3 shrink-0 animate-pulse rounded-full"
+          className="h-3 w-3 shrink-0 rounded-full motion-safe:animate-pulse"
           style={{
             background: TONE_COLOR[info.tone],
           }}

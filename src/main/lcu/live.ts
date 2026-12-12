@@ -306,12 +306,11 @@ let recording: Recording | null = null;
 
 let recordBusy = false;
 
-export function persistRecording(onRescore?: () => void) {
+export function persistRecording() {
   if (!recording) return;
   try {
     db.saveLiveStatPeaks(recording);
-    const rescored =
-      recording.snapshot &&
+    if (recording.snapshot)
       db.saveLiveGameData(recording.gameId, recording.puuid, {
         snapshot: recording.snapshot,
         series: recording.series,
@@ -325,7 +324,6 @@ export function persistRecording(onRescore?: () => void) {
       });
     recording.dirty = false;
     recording.lastSave = Date.now();
-    if (rescored) onRescore?.();
   } catch (err) {
     console.log("Saving live stats failed:", err);
   }
@@ -360,7 +358,7 @@ function statSample(snap: LiveFull): Record<string, number> | null {
   return out;
 }
 
-export async function recordTick(onRescore?: () => void) {
+export async function recordTick() {
   // Nothing to do outside a game, unless a finished one still has to be written out
   if (recordBusy || (status !== "ingame" && !recording)) return;
   recordBusy = true;
@@ -370,6 +368,9 @@ export async function recordTick(onRescore?: () => void) {
     const sample = snap.state === "in-game" && gameId != null ? statSample(snap) : null;
 
     if (!sample || gameId == null) {
+      // The game still answers but the client does not say which one: not an end, or the next
+      // recording of the same game would overwrite what is saved so far
+      if (snap.state === "in-game" && gameId == null) return;
       if (
         recording &&
         snap.gameflowGameId === recording.gameId &&
@@ -377,14 +378,14 @@ export async function recordTick(onRescore?: () => void) {
       )
         return;
       if (recording && ++recording.misses >= MISSES_BEFORE_END) {
-        persistRecording(onRescore);
+        persistRecording();
         recording = null;
       }
       return;
     }
 
     if (recording && recording.gameId !== gameId) {
-      persistRecording(onRescore);
+      persistRecording();
       recording = null;
     }
     if (!recording) {
@@ -471,8 +472,7 @@ export async function recordTick(onRescore?: () => void) {
         recording.dirty = true;
       }
     }
-    if (recording.dirty && Date.now() - recording.lastSave >= CHECKPOINT_MS)
-      persistRecording(onRescore);
+    if (recording.dirty && Date.now() - recording.lastSave >= CHECKPOINT_MS) persistRecording();
   } catch (err) {
     console.log("Live stat recording failed:", err);
   } finally {
@@ -598,17 +598,13 @@ export async function fetchLiveSessionData(): Promise<LiveSessionData | null> {
           cellId?: unknown;
           championId?: unknown;
         }>;
-        bench?: Array<{ championId?: unknown }>;
+        benchChampions?: Array<{ championId?: unknown }>;
         actions?: Array<
           Array<{
             actorCellId?: unknown;
             type?: unknown;
             completed?: unknown;
             isInProgress?: unknown;
-            timer?: {
-              adjustedTimeLeftInPhase?: unknown;
-              internalNowInEpochMs?: unknown;
-            };
           }>
         >;
         gameData?: { queue?: { id?: unknown } };
@@ -625,14 +621,13 @@ export async function fetchLiveSessionData(): Promise<LiveSessionData | null> {
               isMe: Number(member.cellId) === localCellId,
             }))
           : [];
-        const bench = Array.isArray(session.bench)
-          ? session.bench.map((entry) => ({ championId: Number(entry.championId ?? 0) }))
+        const bench = Array.isArray(session.benchChampions)
+          ? session.benchChampions.map((entry) => ({ championId: Number(entry.championId ?? 0) }))
           : [];
         const me = session.myTeam?.find((member) => Number(member.cellId) === localCellId);
         const myChampionId = me ? Number(me.championId ?? 0) : null;
 
         let isMyTurn = false;
-        let timeLeftMs: number | null = null;
         for (const group of session.actions ?? []) {
           for (const action of group ?? []) {
             if (
@@ -641,12 +636,6 @@ export async function fetchLiveSessionData(): Promise<LiveSessionData | null> {
               !action.completed
             ) {
               isMyTurn = action.isInProgress === true;
-            }
-            if (action.isInProgress) {
-              timeLeftMs =
-                Number(
-                  action.timer?.adjustedTimeLeftInPhase ?? action.timer?.internalNowInEpochMs ?? 0,
-                ) || null;
             }
           }
         }
@@ -666,7 +655,7 @@ export async function fetchLiveSessionData(): Promise<LiveSessionData | null> {
           myTeam,
           bench,
           isMyTurn,
-          timeLeftMs: timeLeftMs ?? (num(timer.adjustedTimeLeftInPhase) || null),
+          timeLeftMs: num(timer.adjustedTimeLeftInPhase) || null,
           timerPhase: timer.phase ? str(timer.phase) : null,
           bans: { mine: toIds(bans.myTeamBans), theirs: toIds(bans.theirTeamBans) },
           rerollsRemaining: typeof rerolls === "number" ? rerolls : null,

@@ -14,9 +14,25 @@ const loader = registerHooks({ resolve: resolveTypeScript });
 const { normalizeLiveSnapshot } = await import("../src/shared/live-snapshot.ts");
 const { advanceLiveSession, initialLiveSession, findScoutingHistory, leadReadings, playerTotal } =
   await import("../src/renderer/lib/liveSession.ts");
-const { findPlayer, summarizeTeams, statGroups } = await import("../src/renderer/lib/live.ts");
+const { findPlayer, summarizeTeams, statGroups, teamOfBuilding, turretLabel, inhibLabel } =
+  await import("../src/renderer/lib/live.ts");
 const { makeDemoHistory, makeDemoSnapshot } = await import("../src/renderer/lib/liveDemo.ts");
 loader.deregister();
+
+test("building names of both client formats give side and lane", () => {
+  for (const [name, team, label] of [
+    ["Turret_T1_C_05_A", "ORDER", "Mid Outer Turret"],
+    ["Turret_TOrder_L1_P3_2250400266_0", "ORDER", "Mid Outer Turret"],
+    ["Turret_TChaos_L2_P4", "CHAOS", "Nexus Turret"],
+    ["Turret_T2_L_03_A", "CHAOS", "Top Outer Turret"],
+    ["Turret_T1_C_01_A", "ORDER", "Nexus Turret"],
+    ["Obelisk", null, "Turret"],
+  ]) {
+    assert.equal(teamOfBuilding(name), team, name);
+    assert.equal(turretLabel(name), label, name);
+  }
+  assert.equal(inhibLabel("Inhib_TChaos_L1_P1"), "Mid Inhibitor");
+});
 
 test("Game Flow leaves holes in the timeline and preserves which team is ahead", () => {
   const sample = (t, allyKills, enemyKills) => ({
@@ -217,7 +233,6 @@ test("a live session handles partial samples, reconnect, pause, match end and ro
 
 test("the main-process recorder saves from the game endpoint without a renderer", async () => {
   const saves = [];
-  let updates = 0;
   let response = rawGame(25);
   let discoveryCalls = 0;
   let discoveryAvailable = true;
@@ -261,7 +276,6 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     },
     save: (...args) => {
       saves.push(args);
-      return saves.length > 1;
     },
     discover: async () => {
       discoveryCalls++;
@@ -297,9 +311,7 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     setStatus("ingame");
 
     const { recordTick, persistRecording } = await import("../src/main/lcu/live.ts");
-    const onRescore = () => updates++;
-    await recordTick(onRescore);
-    assert.equal(updates, 0, "recording alone does not refresh saved games");
+    await recordTick();
     assert.equal(saves[0][0], 10);
     assert.equal(saves[0][1], "local-fixture");
     assert.equal(discoveryCalls, 1, "the recorder uses working credentials without rediscovery");
@@ -307,9 +319,15 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     response = null;
     for (let attempt = 0; attempt < 4; attempt++) await recordTick();
     assert.equal(saves.length, 1, "LCU still identifies this match during the timeout");
-    persistRecording(onRescore);
+    persistRecording();
     assert.equal(saves[1][2].snapshot.players[0].creepScore, 17);
-    assert.equal(updates, 1, "a committed rescore refreshes saved games");
+
+    // Client unreachable mid-game: the game still answers, so the recording must stay open
+    response = rawGame(30);
+    activeCredentials = { puuid: "gone" };
+    for (let attempt = 0; attempt < 4; attempt++) await recordTick();
+    persistRecording();
+    assert.equal(saves.length, 3, "the recording survives a lost client");
 
     discoveryAvailable = true;
     activeCredentials = { puuid: "reconnected-fixture" };

@@ -229,27 +229,34 @@ export function statGroups(
       peak: pk("abilityHaste", f0),
     },
   ];
-  const penRows: Array<[string, number, (v: number) => string]> = [
-    ["Lethality", n(stats, "physicalLethality"), f0],
-    ["Magic lethality", n(stats, "magicLethality"), f0],
-    ["Armor pen (flat)", n(stats, "armorPenetrationFlat"), f0],
-    ["Armor pen", penFromMultiplier(n(stats, "armorPenetrationPercent")), pct],
-    ["Bonus armor pen", penFromMultiplier(n(stats, "bonusArmorPenetrationPercent")), pct],
-    ["Magic pen (flat)", n(stats, "magicPenetrationFlat"), f0],
-    ["Magic pen", penFromMultiplier(n(stats, "magicPenetrationPercent")), pct],
-    ["Bonus magic pen", penFromMultiplier(n(stats, "bonusMagicPenetrationPercent")), pct],
+  const flatPen: Array<[string, string]> = [
+    ["Lethality", "physicalLethality"],
+    ["Magic lethality", "magicLethality"],
+    ["Armor pen (flat)", "armorPenetrationFlat"],
+    ["Magic pen (flat)", "magicPenetrationFlat"],
   ];
-  for (const [label, v, fmt] of penRows)
-    if (Number.isFinite(v)) offense.push({ label, value: fmt(v), icon: label });
-  const sustain: Array<[string, number]> = [
-    ["Life steal", asPercent(n(stats, "lifeSteal"))],
-    ["Physical vamp", asPercent(n(stats, "physicalVamp"))],
-    ["Spell vamp", asPercent(n(stats, "spellVamp"))],
-    ["Omnivamp", asPercent(n(stats, "omnivamp"))],
+  for (const [label, icon] of flatPen)
+    if (Number.isFinite(n(stats, icon))) offense.push({ label, value: f0(n(stats, icon)), icon });
+  const percentPen: Array<[string, string]> = [
+    ["Armor pen", "armorPenetrationPercent"],
+    ["Bonus armor pen", "bonusArmorPenetrationPercent"],
+    ["Magic pen", "magicPenetrationPercent"],
+    ["Bonus magic pen", "bonusMagicPenetrationPercent"],
   ];
-  for (const [label, v] of sustain)
-    if (Number.isFinite(v))
-      offense.push({ label, value: pct(v), accent: "text-lol-win", icon: label });
+  for (const [label, icon] of percentPen) {
+    const v = penFromMultiplier(n(stats, icon));
+    if (Number.isFinite(v)) offense.push({ label, value: pct(v), icon });
+  }
+  const sustain: Array<[string, string]> = [
+    ["Life steal", "lifeSteal"],
+    ["Physical vamp", "physicalVamp"],
+    ["Spell vamp", "spellVamp"],
+    ["Omnivamp", "omnivamp"],
+  ];
+  for (const [label, icon] of sustain) {
+    const v = asPercent(n(stats, icon));
+    if (Number.isFinite(v)) offense.push({ label, value: pct(v), accent: "text-lol-win", icon });
+  }
 
   const defense: StatRow[] = [
     {
@@ -273,13 +280,23 @@ export function statGroups(
       icon: "magicResist",
       peak: pk("magicResist", f0),
     },
-    { label: "Health regen / 5s", value: f1(n(stats, "healthRegenRate") * 5), icon: "regen" },
+    {
+      label: "Health regen / 5s",
+      value: f1(n(stats, "healthRegenRate") * 5),
+      icon: "healthRegenRate",
+    },
     {
       label: "Effective HP (physical)",
       value: f0(ehpPhys),
       hint: "Max health against physical damage",
+      icon: "effectiveHpPhysical",
     },
-    { label: "Effective HP (magic)", value: f0(ehpMagic), hint: "Max health against magic damage" },
+    {
+      label: "Effective HP (magic)",
+      value: f0(ehpMagic),
+      hint: "Max health against magic damage",
+      icon: "effectiveHpMagic",
+    },
   ];
   const tenacity = asPercent(n(stats, "tenacity"));
   if (Number.isFinite(tenacity))
@@ -290,7 +307,7 @@ export function statGroups(
       label: "Heal & shield power",
       value: pct(hsp),
       accent: "text-lol-win",
-      icon: "healShield",
+      icon: "healShieldPower",
     });
 
   const utility: StatRow[] = [
@@ -301,11 +318,11 @@ export function statGroups(
       icon: "moveSpeed",
       peak: pk("moveSpeed", f0),
     },
-    { label: "Attack range", value: f0(n(stats, "attackRange")), icon: "range" },
+    { label: "Attack range", value: f0(n(stats, "attackRange")), icon: "attackRange" },
     {
       label: "Resource regen / 5s",
       value: f1(n(stats, "resourceRegenRate") * 5),
-      icon: "resourceRegen",
+      icon: "resourceRegenRate",
     },
   ];
   // Whatever else the game reports for your champion, so nothing it sends is left out
@@ -356,11 +373,17 @@ export type TeamSummary = {
   grubs: number;
 };
 
-const teamOfBuilding = (name: string | null): string | null => {
-  // "Turret_T1_..." belongs to ORDER, "Turret_T2_..." to CHAOS
-  const m = name?.match(/_T([12])_/);
-  return m ? (m[1] === "1" ? "ORDER" : "CHAOS") : null;
+// "Turret_T1_..." and "Turret_TOrder_..." belong to ORDER, "_T2_" and "_TChaos_" to CHAOS
+export const teamOfBuilding = (name: string | null): "ORDER" | "CHAOS" | null => {
+  const m = name?.match(/_T(1|2|Order|Chaos)_/);
+  return m ? (m[1] === "1" || m[1] === "Order" ? "ORDER" : "CHAOS") : null;
 };
+
+// Lane digit of the newer names
+const LANE_BY_DIGIT = ["Bot", "Mid", "Top"];
+
+export const sideName = (team: string): string =>
+  team === "ORDER" ? "Blue side" : team === "CHAOS" ? "Red side" : team || "Unassigned players";
 
 export function findPlayer(players: LivePlayer[], name: string | null): LivePlayer | undefined {
   if (!name) return undefined;
@@ -457,16 +480,26 @@ export const streakLabel = (k: number | null): string =>
 
 export function turretLabel(raw: string | null): string {
   if (!raw) return "Turret";
+  const modern = raw.match(/_L([012])_P([1-5])(?:_|$)/);
+  if (modern) {
+    const tierName = ["Inhibitor", "Inner", "Outer"][Number(modern[2]) - 1];
+    const laneName = LANE_BY_DIGIT[Number(modern[1])];
+    return tierName ? `${laneName} ${tierName} Turret` : "Nexus Turret";
+  }
+  if (!/_T[12]_/.test(raw)) return "Turret";
   const lane = raw.match(/_([LCR])_/)?.[1];
-  const tier = raw.match(/_(\d{2})_/)?.[1];
+  const digits = Number(raw.match(/_(\d{2})_/)?.[1]);
+  // Mid has two nexus turrets in front of its numbering: 05 is outer there, 03 on the side lanes
+  const tier = lane === "C" ? digits - 2 : digits;
   const laneName = lane === "L" ? "Top" : lane === "C" ? "Mid" : lane === "R" ? "Bot" : "";
-  const tierName =
-    tier === "03" ? "Outer" : tier === "02" ? "Inner" : tier === "01" ? "Inhibitor" : "";
-  if (raw.includes("_A")) return [laneName, tierName, "Turret"].filter(Boolean).join(" ");
-  return [laneName, "Nexus Turret"].filter(Boolean).join(" ");
+  const tierName = ["Inhibitor", "Inner", "Outer"][tier - 1];
+  if (!tierName) return "Nexus Turret";
+  return [laneName, tierName, "Turret"].filter(Boolean).join(" ");
 }
 
 export function inhibLabel(raw: string | null): string {
+  const digit = raw?.match(/_L([012])_P\d/)?.[1];
+  if (digit) return `${LANE_BY_DIGIT[Number(digit)]} Inhibitor`;
   const lane = raw?.match(/_([LCR])\d?$/)?.[1] ?? raw?.match(/_(L|C|R)/)?.[1];
   const laneName = lane === "L" ? "Top" : lane === "C" ? "Mid" : lane === "R" ? "Bot" : "";
   return [laneName, "Inhibitor"].filter(Boolean).join(" ");

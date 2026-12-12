@@ -67,11 +67,7 @@ export async function pollTick(win: BrowserWindow) {
 
 export function startPolling(win: BrowserWindow, firstAttempt = true) {
   pollingStopped = false;
-  if (!recorderTimer)
-    recorderTimer = setInterval(
-      () => void recordTick(() => notifyGamesUpdated(win)),
-      RECORD_INTERVAL_MS,
-    );
+  if (!recorderTimer) recorderTimer = setInterval(() => void recordTick(), RECORD_INTERVAL_MS);
 
   // Show "connecting" only on the very first attempt after app launch
   setStatus(firstAttempt ? "connecting" : "disconnected", win);

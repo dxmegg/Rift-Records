@@ -8,6 +8,7 @@ import {
   fmtClock,
   inhibLabel,
   streakLabel,
+  teamOfBuilding,
   turretLabel,
   type EventCategory,
 } from "../../lib/live";
@@ -64,10 +65,9 @@ export function LiveEvents({
     return <span className="text-body italic text-lol-text">{prettyNeutral(name)}</span>;
   };
   const sideOfBuilding = (raw: string | null): string => {
-    const owner = raw?.match(/_T([12])_/)?.[1];
-    if (!owner) return "";
-    const team = owner === "1" ? "ORDER" : "CHAOS";
-    return allyTeam ? (team === allyTeam ? "Your" : "Enemy") : owner === "1" ? "Blue" : "Red";
+    const team = teamOfBuilding(raw);
+    if (!team) return "";
+    return allyTeam ? (team === allyTeam ? "Your" : "Enemy") : team === "ORDER" ? "Blue" : "Red";
   };
 
   const describe = (e: LiveEvent): ReactNode => {
@@ -112,7 +112,14 @@ export function LiveEvents({
             <b className="font-display text-lol-crimson-bright">ACE</b>
             {actor(e.acer)}
             <span className="text-lol-text">
-              wiped out the {e.acingTeam === allyTeam ? "enemy" : "your"} team
+              wiped out the{" "}
+              {allyTeam
+                ? e.acingTeam === allyTeam
+                  ? "enemy team"
+                  : "your team"
+                : e.acingTeam === "ORDER"
+                  ? "Red side"
+                  : "Blue side"}
             </span>
           </span>
         );

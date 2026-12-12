@@ -170,7 +170,7 @@ function AbilityTile({ ability }: { ability: LiveActivePlayer["abilities"][numbe
   const max = MAX_RANK[ability.key] ?? 5;
   return (
     <div className="flex min-w-0 flex-col gap-1.5 rounded-card border border-lol-border/60 bg-black/25 p-2.5">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-tile font-display text-caption font-bold ${
             ability.key === "R"
@@ -181,7 +181,7 @@ function AbilityTile({ ability }: { ability: LiveActivePlayer["abilities"][numbe
           {ability.key === "Passive" ? "P" : ability.key}
         </span>
         <span
-          className="text-caption font-semibold text-lol-text-bright [overflow-wrap:anywhere]"
+          className="min-w-0 text-caption font-semibold wrap-break-word text-lol-text-bright"
           title={ability.name}
         >
           {ability.name || "—"}
