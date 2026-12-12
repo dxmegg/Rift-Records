@@ -59,10 +59,8 @@ import {
   scoreInputsFromRows,
   type ScoreRow,
 } from "../../src/main/db/scoring";
-import { gameTempo } from "../../src/main/db/rating-tempo";
 import { restoreSummonerFull } from "../../src/main/db/summoner";
 import { getChampionData } from "../../src/main/dragon";
-import { scoreInputsFor } from "../../src/renderer/lib/participants";
 import { getTimeline, insertTimeline } from "../../src/main/db/timeline";
 import { savePostGameData } from "../../src/main/db/live-stats";
 import { participantRowsFromRaw } from "../../src/main/db/payload-parse";
@@ -872,7 +870,7 @@ const livePayload = {
 };
 setCachedDashboard("live-test", getDashboardData());
 assert.ok(getCachedDashboard("live-test"));
-assert.equal(saveLiveGameData(liveId, ALICE, livePayload), true);
+saveLiveGameData(liveId, ALICE, livePayload);
 assert.equal(getCachedDashboard("live-test"), undefined);
 
 // Both source shapes report independent CC counters. Only an explicit zero normalizes to zero.
@@ -1477,69 +1475,23 @@ const sqliteInputs = scoreInputsFromRows(mayhemRows);
 const detailPlayers = getMatchParticipants(2001);
 const [detailParticipant] = detailPlayers;
 assert.equal(detailParticipant.score, afterTimeline[0]);
-for (const key of [
-  "items",
-  "augments",
-  "magicDamageToChampions",
-  "physicalDamageToChampions",
-  "trueDamageToChampions",
-  "damageSelfMitigated",
-] as const) {
+for (const key of ["items", "damageSelfMitigated"] as const) {
   assert.deepEqual(sqliteInputs[0][key], detailParticipant[key], key);
 }
-assert.deepEqual(sqliteInputs[0].augments, [25, 20]);
-assert.deepEqual(
-  sqliteInputs.map(({ largeShutdownsConceded }) => largeShutdownsConceded),
-  [1, ...Array(9).fill(0)],
-);
-assert.deepEqual(
-  [sqliteInputs[0].soloKills, sqliteInputs[0].outnumberedKills, sqliteInputs[0].saveAllyFromDeath],
-  [2, 1, 1],
-);
 const mayhemBreakdowns = computeMatchScoreBreakdowns(sqliteInputs, getChampionData());
 // Only the first player mitigated damage, only the second healed allies
 assert.equal(mayhemBreakdowns.get(1)?.cls, "Tank");
 assert.equal(mayhemBreakdowns.get(2)?.cls, "Support");
-// A transitional participant breakdown stays readable (no tags field).
-const transitional = computeMatchScores(
-  sqliteInputs.map((input) => ({ ...input, queueId: 3270 })),
-  getChampionData(),
-).get(1);
-assert.equal(readRating(ratingJson(transitional))?.variant, "transitional");
-const rendererInputs = scoreInputsFor(detailPlayers, {
-  queue_id: 2400,
-  game_duration: sqliteInputs[0].gameDuration ?? 0,
-});
-assert.deepEqual(computeMatchScoreBreakdowns(rendererInputs, getChampionData()), mayhemBreakdowns);
+// A stored breakdown reads back as it was computed
+const stored = computeMatchScores(sqliteInputs, getChampionData()).get(1);
+assert.deepEqual(
+  readRating(ratingJson(stored)),
+  JSON.parse(JSON.stringify(mayhemBreakdowns.get(1))),
+);
 assert.deepEqual(
   [...mayhemBreakdowns.values()].map((b) => b.score),
   afterTimeline,
 );
-
-const tempoPlayers = [
-  { participant_id: 1, team_id: 100, game_name: "Alice", tag_line: "TEST" },
-  { participant_id: 6, team_id: 200, game_name: "Bob", tag_line: "TEST" },
-];
-const storeTempoSample = db.prepare(`
-  INSERT INTO live_game_data (game_id, puuid, duration_s, payload, recorded_at)
-  VALUES (2001, ?, 600, ?, 1)
-  ON CONFLICT(game_id, puuid) DO UPDATE SET payload = excluded.payload
-`);
-const activeSample = [0, 0, 0, 24, 1200, 6, 0, 0, 0];
-for (const [level, valid] of [
-  [0, false],
-  [1, true],
-] as const) {
-  const live = {
-    playerIds: ["Alice#TEST", "Bob#TEST"],
-    series: [
-      { t: 300, players: [activeSample, activeSample] },
-      { t: 600, players: [activeSample, [0, 0, 0, 0, 0, level, 0, 0, 0]] },
-    ],
-  };
-  storeTempoSample.run(ALICE, zlib.gzipSync(JSON.stringify(live)));
-  assert.equal(gameTempo(2001, tempoPlayers, "mayhem").has(6), valid);
-}
 
 setSetting("score_formula_version", "old");
 db.exec(`CREATE TRIGGER stop_score_write BEFORE UPDATE OF score ON player_stats

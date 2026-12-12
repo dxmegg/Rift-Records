@@ -1,4 +1,3 @@
-import { gameTempo } from "./rating-tempo";
 import { invalidateDashboardCache } from "./dashboard-cache";
 import { db } from "../db";
 import { hasScoreBreakdownColumns } from "./schema";
@@ -6,13 +5,10 @@ import { reportedDamageSelfMitigated, unpackRaw } from "./payload-parse";
 import { getSetting, setSetting } from "./settings";
 import {
   SCORE_FORMULA_VERSION,
-  SCORE_SHUTDOWN,
   arenaVictory,
   completeArenaLobby,
   computeMatchScores,
-  measuredAllyProtection,
   scoreConfigHash,
-  ratingMode,
   readRating,
   type PlayerScore,
   type ScoreInput,
@@ -27,7 +23,7 @@ export let scoreBackfillInFlight = false;
 // re-tagged champion).
 export function scoreFormulaKey() {
   // The hash covers tuning. Bump the input revision when the way score inputs are read changes.
-  return `${SCORE_FORMULA_VERSION}.${scoreConfigHash()}.5@${getChampionDataVersion()}`;
+  return `${SCORE_FORMULA_VERSION}.${scoreConfigHash()}.6@${getChampionDataVersion()}`;
 }
 
 // Recompute stored scores from the participant rows. Runs whenever the formula version or
@@ -44,9 +40,6 @@ export async function checkScoreBackfill(): Promise<boolean> {
 // game's worth of participant rows.
 export interface ScoreRow {
   game_id?: number;
-  game_name?: string | null;
-  tag_line?: string | null;
-  gold_spent?: number | null;
   participant_id: number;
   puuid: string | null;
   team_id: number;
@@ -63,7 +56,7 @@ export interface ScoreRow {
   total_damage_taken: number;
   gold_earned: number;
   total_heal: number;
-  // What the Rift, ARAM and Arena systems read on top of the above. Rows built from a raw payload
+  // What the score reads on top of the above. Rows built from a raw payload
   // carry all of them except queue_id and game_duration, which come in through ScoreContext.
   queue_id?: number | null;
   game_duration?: number | null;
@@ -76,22 +69,8 @@ export interface ScoreRow {
   total_heal_on_teammates?: number | null;
   total_damage_shielded_on_teammates?: number | null;
   damage_to_objectives?: number | null;
-  damage_to_turrets?: number | null;
-  first_blood_kill?: number | null;
-  objectives_stolen?: number | null;
-  turret_takedowns?: number | null;
-  seconds_dead?: number | null;
-  solo_kills?: number | null;
-  outnumbered_kills?: number | null;
-  ally_saves?: number | null;
-  large_shutdowns_conceded?: number | null;
-  wards_placed?: number | null;
-  wards_killed?: number | null;
-  control_wards_placed?: number | null;
   dragon_takedowns?: number | null;
   baron_takedowns?: number | null;
-  void_monster_kill?: number | null;
-  turret_plates_taken?: number | null;
   item0?: number | null;
   item1?: number | null;
   item2?: number | null;
@@ -99,18 +78,6 @@ export interface ScoreRow {
   item4?: number | null;
   item5?: number | null;
   item6?: number | null;
-  rune0?: number | null;
-  rune1?: number | null;
-  rune2?: number | null;
-  rune3?: number | null;
-  rune4?: number | null;
-  rune5?: number | null;
-  primary_style?: number | null;
-  secondary_style?: number | null;
-  score_augments_json?: string | null;
-  magic_damage_dealt?: number | null;
-  physical_damage_dealt?: number | null;
-  true_damage_dealt?: number | null;
   damage_self_mitigated?: number | null;
 }
 
@@ -123,36 +90,18 @@ export interface ScoreContext {
 // The columns of match_participants a score reads. The duration is not a participant column, so it
 // is fetched alongside; queries using this must select FROM match_participants unaliased.
 const SCORE_CHALLENGES = {
-  turretTakedowns: "turret_takedowns",
-  totalTimeSpentDead: "seconds_dead",
-  soloKills: "solo_kills",
-  outnumberedKills: "outnumbered_kills",
-  saveAllyFromDeath: "ally_saves",
-  controlWardsPlaced: "control_wards_placed",
   dragonTakedowns: "dragon_takedowns",
   baronTakedowns: "baron_takedowns",
-  voidMonsterKill: "void_monster_kill",
 };
 
 export function affectsScoreChallenge(key: string) {
   return Object.hasOwn(SCORE_CHALLENGES, key);
 }
 
-export const SCORE_SHUTDOWN_EVENT = `event_type = 'CHAMPION_KILL'
-  AND timestamp_ms >= ${SCORE_SHUTDOWN.fromMs} AND shutdown_bounty >= ${SCORE_SHUTDOWN.minGold}`;
-export const SCORE_SHUTDOWN_COLUMN = `(SELECT COUNT(*) FROM match_timeline_events e
-  WHERE e.game_id = match_participants.game_id AND e.victim_id = match_participants.participant_id
-    AND ${SCORE_SHUTDOWN_EVENT}) AS large_shutdowns_conceded`;
-
-export const SCORE_EXTRA_COLUMNS = `game_name, tag_line, gold_spent, rune0, rune1, rune2, rune3, rune4, rune5, primary_style, secondary_style, (SELECT queue_id FROM games WHERE games.game_id = match_participants.game_id) AS queue_id, team_position, player_subteam_id, player_subteam_placement,
+export const SCORE_EXTRA_COLUMNS = `(SELECT queue_id FROM games WHERE games.game_id = match_participants.game_id) AS queue_id, team_position, player_subteam_id, player_subteam_placement,
        cs, vision_score, time_cc_others, total_heal_on_teammates,
-       total_damage_shielded_on_teammates, damage_to_objectives, damage_to_turrets, first_blood_kill, objectives_stolen,
-       wards_placed, wards_killed, turret_plates_taken,
-       item0, item1, item2, item3, item4, item5, item6,
-       magic_damage_dealt, physical_damage_dealt, true_damage_dealt, damage_self_mitigated,
-       (SELECT json_group_array(augment_id ORDER BY slot) FROM match_participant_augments a
-        WHERE a.game_id = match_participants.game_id AND a.participant_id = match_participants.participant_id
-       ) AS score_augments_json,
+       total_damage_shielded_on_teammates, damage_to_objectives,
+       item0, item1, item2, item3, item4, item5, item6, damage_self_mitigated,
        ${Object.entries(SCORE_CHALLENGES)
          .map(
            ([key, column]) => `(SELECT value FROM match_participant_challenges c
@@ -160,7 +109,6 @@ export const SCORE_EXTRA_COLUMNS = `game_name, tag_line, gold_spent, rune0, rune
           AND c.challenge_key = '${key}') AS ${column}`,
          )
          .join(", ")},
-       ${SCORE_SHUTDOWN_COLUMN},
        (SELECT game_duration FROM games WHERE games.game_id = match_participants.game_id) AS game_duration`;
 
 export const SCORE_ROW_COLUMNS = `participant_id, puuid, team_id, champion_id, win,
@@ -174,17 +122,13 @@ export function scoreInputsFromRows(
 ): (ScoreInput & { puuid: string | null })[] {
   const gameId = rows[0]?.game_id;
   const queueId = ctx?.queueId ?? rows[0]?.queue_id;
-  const mode = ratingMode(queueId);
   const arena = isArenaQueue(queueId);
   // A stored zero could be the legacy default. Only read the payload for ambiguous rows.
   const mitigation =
     arena && gameId != null && rows.some((r) => !r.damage_self_mitigated)
       ? arenaMitigationFromPayload(gameId)
       : undefined;
-  const duration = ctx?.gameDuration ?? rows[0]?.game_duration;
-  const tempo = gameId != null && mode ? gameTempo(gameId, rows, mode, duration) : undefined;
   return rows.map((r) => ({
-    tempo: tempo?.get(r.participant_id),
     participantId: r.participant_id,
     teamId: r.team_id,
     puuid: r.puuid,
@@ -199,18 +143,10 @@ export function scoreInputsFromRows(
     totalDamageDealtToChampions: r.total_damage_dealt,
     totalDamageTaken: r.total_damage_taken,
     items: [r.item0, r.item1, r.item2, r.item3, r.item4, r.item5, r.item6].map((id) => id ?? 0),
-    runes: [r.rune0, r.rune1, r.rune2, r.rune3, r.rune4, r.rune5].map((id) => id ?? null),
-    primaryStyle: r.primary_style,
-    secondaryStyle: r.secondary_style,
-    augments: r.score_augments_json ? (JSON.parse(r.score_augments_json) as number[]) : [],
-    magicDamageToChampions: r.magic_damage_dealt,
-    physicalDamageToChampions: r.physical_damage_dealt,
-    trueDamageToChampions: r.true_damage_dealt,
     damageSelfMitigated: arena
       ? r.damage_self_mitigated || (mitigation?.get(r.participant_id) ?? null)
       : r.damage_self_mitigated,
     goldEarned: r.gold_earned,
-    totalHeal: r.total_heal,
     win: r.win === 1,
     queueId: ctx?.queueId ?? r.queue_id,
     gameDuration: ctx?.gameDuration ?? r.game_duration,
@@ -221,27 +157,8 @@ export function scoreInputsFromRows(
     healOnTeammates: r.total_heal_on_teammates,
     shieldedOnTeammates: r.total_damage_shielded_on_teammates,
     damageToObjectives: r.damage_to_objectives,
-    damageDealtToTurrets: r.damage_to_turrets,
-    firstBlood: r.first_blood_kill === 1,
-    objectivesStolen: r.objectives_stolen,
-    turretTakedowns: r.turret_takedowns,
-    secondsDead: r.seconds_dead,
-    soloKills: r.solo_kills,
-    outnumberedKills: r.outnumbered_kills,
-    saveAllyFromDeath: r.ally_saves,
-    largeShutdownsConceded: r.large_shutdowns_conceded,
-    wardsPlaced: r.wards_placed,
-    wardsKilled: r.wards_killed,
-    controlWardsPlaced: r.control_wards_placed,
     dragonTakedowns: r.dragon_takedowns,
     baronTakedowns: r.baron_takedowns,
-    voidMonsterKill: r.void_monster_kill,
-    turretPlatesTaken: r.turret_plates_taken,
-    allyProtection: measuredAllyProtection(
-      r.seconds_dead,
-      r.total_heal_on_teammates,
-      r.total_damage_shielded_on_teammates,
-    ),
     subteamId: r.player_subteam_id,
     placement: r.player_subteam_placement,
   }));

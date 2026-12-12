@@ -2,7 +2,7 @@
 
 This document describes development commit `58a0284952fbc450a3904e8d9699e2a61ae7a70e` from `origin/redesign`. The package version at that revision is `1.1.1`, the SQLite schema version is `37`, and the score formula version is `17`. The package version identifies the source configuration. Consult the release history for published behavior. [Package manifest](../package.json) · [schema](../src/main/db/schema.ts) · [score version](../src/shared/opScore.ts) · [changelog](../CHANGELOG.md)
 
-Use the [program map](program-map.md) to find implementation entry points and [Rift Rating](rift-rating.md) for score inputs, formula behavior, persistence, and a worked example. [Live Game data](live-game-data.md) describes the Live screen and its data sources in more detail.
+Use the [program map](program-map.md) to find implementation entry points and [Rift Rating](rift-rating.md) for score inputs, formula behavior and persistence. [Live Game data](live-game-data.md) describes the Live screen and its data sources in more detail.
 
 - [Architecture and startup](#architecture-and-startup)
 - [Electron processes and IPC](#electron-processes-and-ipc)
@@ -146,7 +146,7 @@ Check which writer supplied a missing metric before using it as a zero. `applyEo
 
 ### Persist and refresh Rift Rating
 
-1. **Input and write.** The scoring pass reads the stored lobby, with available timeline or Live evidence for the modes that use it. It writes scores and `score_breakdown_json` to `match_participants`, `player_stats` and `tracked_game_stats`. Ingest, telemetry and timeline updates can refresh an individual match. Match History and Match Detail consume the stored results. See [Rift Rating](rift-rating.md) for formulas, mode selection and a worked example.
+1. **Input and write.** The scoring pass reads the stored lobby. It writes scores and `score_breakdown_json` to `match_participants`, `player_stats` and `tracked_game_stats`. Ingest and telemetry updates can refresh an individual match. Match History and Match Detail consume the stored results. See [Rift Rating](rift-rating.md) for the formula.
 2. **Startup.** After the champion-data load attempt, `checkScoreBackfill` compares the stored key with the formula version, tuning hash, input-mapping revision and champion data version in `scoreFormulaKey`. A failed fetch can leave the last cached champion data in use. With no cache, its version is `none`. A changed key triggers a full pass. With the same key, `repairDerivedScores` checks eligible games for missing score fields or invalid breakdowns. It checks structure and presence. A structurally valid but outdated score can survive this repair.
 3. **Manual run and recovery.** **Settings → Database Manager → Repair Center → Recalculate scores** offers a snapshot and starts a writing job. `recalculateAllScores` commits batches of up to 64 games and saves the formula key when the pass finishes. A failed batch rolls back and earlier batches stay committed. A startup pass interrupted before updating an old key is eligible to run again at the next launch. To redo an interrupted manual pass, run the repair tool again after resolving the error. The job refreshes affected views after success or failure.
 
@@ -229,7 +229,7 @@ Run checks from the checkout root with Node.js 24 and the Electron dependencies 
 node --no-warnings --test scripts/check-transfer.mjs
 ```
 
-`npm run check:scores` runs the scoring checks directly. Its final calibration check writes synthetic match and champion JSON fixtures to a temporary directory, then removes them. The broader checks are `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm run build`. The Windows pull-request workflow runs all of them plus `npm test`. Its build step checks that Electron Vite can resolve and bundle the app. Electron Vite and TypeScript checks run separately. [Scripts](../package.json) · [CI workflow](../.github/workflows/ci.yml) · [project test guidance](../CLAUDE.md)
+`npm run check:scores` runs the scoring checks directly. The broader checks are `npm run typecheck`, `npm run lint`, `npm run format:check` and `npm run build`. The Windows pull-request workflow runs all of them plus `npm test`. Its build step checks that Electron Vite can resolve and bundle the app. Electron Vite and TypeScript checks run separately. [Scripts](../package.json) · [CI workflow](../.github/workflows/ci.yml) · [project test guidance](../CLAUDE.md)
 
 | Behavior                                                                                    | Owning checks                                                                                                                              |
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |

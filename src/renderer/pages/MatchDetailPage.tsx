@@ -196,7 +196,7 @@ export default function MatchDetailPage() {
               {self && (
                 <div className="ml-auto flex flex-wrap gap-2">
                   {!detail.game.is_remake && rating != null && (
-                    <Tile label="Rift Rating" sub={score?.roleLabel ?? badge ?? undefined}>
+                    <Tile label="Rift Rating" sub={score?.cls ?? badge ?? undefined}>
                       <ScoreBreakdownTrigger
                         score={rating ?? null}
                         badge={badge}

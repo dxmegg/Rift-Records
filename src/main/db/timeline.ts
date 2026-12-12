@@ -25,8 +25,6 @@ import {
   type TargetGame,
 } from "../../shared/data-download";
 import { applyQueueFilter, participantFilter, ownerFilter } from "./filters";
-import { SCORE_SHUTDOWN, ratingMode } from "../../shared/opScore";
-import { backfillScores, SCORE_SHUTDOWN_EVENT } from "./scoring";
 import { invalidateDashboardCache } from "./dashboard-cache";
 
 export interface TimelineBucket {
@@ -530,17 +528,7 @@ export function getChampionKillDeathPositions(
 
 export function insertTimeline(gameId: number, parsed: ParsedTimeline, rawPayload: any): void {
   const rawGz = zlib.gzipSync(JSON.stringify(rawPayload));
-  const hasShutdown = parsed.events.some(
-    (event) =>
-      event.event_type === "CHAMPION_KILL" &&
-      event.timestamp_ms >= SCORE_SHUTDOWN.fromMs &&
-      (event.shutdown_bounty ?? 0) >= SCORE_SHUTDOWN.minGold,
-  );
   const tx = db.transaction(() => {
-    const hadShutdown = db
-      .prepare(`SELECT 1 FROM match_timeline_events
-      WHERE game_id = ? AND ${SCORE_SHUTDOWN_EVENT} LIMIT 1`)
-      .get(gameId);
     db.prepare(`
       INSERT OR REPLACE INTO match_timeline_status
         (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz)
@@ -618,12 +606,9 @@ export function insertTimeline(gameId: number, parsed: ParsedTimeline, rawPayloa
         event.position_y,
       );
     }
-    const game = db.prepare("SELECT queue_id FROM games WHERE game_id = ? LIMIT 1").get(gameId) as
-      | { queue_id: number }
-      | undefined;
-    return hasShutdown || hadShutdown || ratingMode(game?.queue_id) ? backfillScores([gameId]) : 0;
   });
-  if (tx() > 0) invalidateDashboardCache();
+  tx();
+  invalidateDashboardCache();
   console.log("[db] insertTimeline done:", {
     gameId,
     frameCount: parsed.frames.length,

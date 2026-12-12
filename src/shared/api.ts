@@ -304,7 +304,6 @@ export interface MatchParticipantRecord extends ParticipantDetailStats {
   firstBloodKill?: boolean;
   objectivesStolen?: number | null;
   turretPlatesTaken?: number | null;
-  largeShutdownsConceded?: number;
   challenges?: Record<string, number>;
 }
 

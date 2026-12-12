@@ -775,7 +775,7 @@ html[data-motion="off"] .prestige-value {
   }
 }
 
-/* Score window: each place dot travels from first place to the player's own */
+/* Score window: each place dot travels from the worst end to the player's place */
 .place-dot {
   animation: place-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
