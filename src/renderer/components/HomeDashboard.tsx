@@ -856,14 +856,10 @@ export function HomeDashboard({
                 average for the selected filters. Each bar is one of your recent scored matches.
               </p>
               <p>
-                Mayhem and ranked or draft Rift games use combat, survival, support, objectives and
-                tempo. Bonuses add up to 10 points. The breakdown shows which pillars counted in
-                each match.
+                It grades how you played, not whether you won. The weights follow your play style in
+                that match: tank, bruiser, support or damage.
               </p>
-              <p>
-                Other modes use their own weights and rules. Open the score breakdown in Match
-                History for the exact points in a match.
-              </p>
+              <p>Open the score breakdown in Match History for the exact points in a match.</p>
             </PopoverContent>
           </Popover>
         </div>

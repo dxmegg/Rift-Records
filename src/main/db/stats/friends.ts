@@ -4,7 +4,7 @@ import { cachedQuery } from "../cache";
 import { computeMatchScores } from "../../../shared/opScore";
 import { groupTeammates, type TeammateGroup } from "../../../shared/groups";
 import type { TeammateChampionStats } from "../../../shared/api";
-import { getChampionClasses } from "../../dragon";
+import { getChampionData } from "../../dragon";
 import { applyQueueFilter, EXCLUDED_STATS_SQL, GAME_MAX_STATS_SQL } from "../filters";
 import { displayName } from "../payloads";
 import { groupByGame, scoreInputsFromRows, SCORE_ROW_COLUMNS, type ScoreRow } from "../scoring";
@@ -358,7 +358,7 @@ ${GAME_MAX_STATS_SQL}
       const gameRows = scoreRows.get(row.game_id) ?? [];
       const friendScore = computeMatchScores(
         scoreInputsFromRows(gameRows),
-        getChampionClasses(),
+        getChampionData(),
       ).get(friend.participant_id);
       const friendStats = gameRows.find((p) => p.participant_id === friend.participant_id);
 

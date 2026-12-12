@@ -1,6 +1,6 @@
 # Rift Records technical documentation
 
-This document describes development commit `58a0284952fbc450a3904e8d9699e2a61ae7a70e` from `origin/redesign`. The package version at that revision is `1.1.1`, the SQLite schema version is `37`, and the score formula version is `12`. The package version identifies the source configuration. Consult the release history for published behavior. [Package manifest](../package.json) · [schema](../src/main/db/schema.ts) · [score version](../src/shared/opScore.ts) · [changelog](../CHANGELOG.md)
+This document describes development commit `58a0284952fbc450a3904e8d9699e2a61ae7a70e` from `origin/redesign`. The package version at that revision is `1.1.1`, the SQLite schema version is `37`, and the score formula version is `17`. The package version identifies the source configuration. Consult the release history for published behavior. [Package manifest](../package.json) · [schema](../src/main/db/schema.ts) · [score version](../src/shared/opScore.ts) · [changelog](../CHANGELOG.md)
 
 Use the [program map](program-map.md) to find implementation entry points and [Rift Rating](rift-rating.md) for score inputs, formula behavior, persistence, and a worked example. [Live Game data](live-game-data.md) describes the Live screen and its data sources in more detail.
 

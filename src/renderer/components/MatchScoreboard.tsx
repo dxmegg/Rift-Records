@@ -12,7 +12,7 @@ import {
   readRating,
   type ScoreBreakdown,
 } from "../../shared/opScore";
-import { ScoreBreakdownTooltip, ScoreBreakdownTrigger } from "./ScoreBreakdownTooltip";
+import { ScoreBreakdownTrigger } from "./ScoreBreakdownTooltip";
 import ChampionIcon from "./ChampionIcon";
 import AugmentIcon from "./AugmentIcon";
 import ItemIcon from "./ItemIcon";
@@ -21,19 +21,20 @@ import SummonerSpellIcon from "./SummonerSpellIcon";
 
 type MatchRating = {
   value: number;
-  breakdown: ScoreBreakdown | null;
+  gameId: number;
+  participantId: number;
   badge: ScoreBreakdown["badge"];
 };
 
 function MatchRatingCell({ score }: { score?: MatchRating }) {
+  if (!score) return <span className="text-center text-lol-text">—</span>;
   return (
-    <ScoreBreakdownTrigger score={score?.value ?? null} badge={score?.badge}>
-      {score?.breakdown ? (
-        <ScoreBreakdownTooltip breakdown={score.breakdown} />
-      ) : (
-        <p>Rating breakdown unavailable.</p>
-      )}
-    </ScoreBreakdownTrigger>
+    <ScoreBreakdownTrigger
+      score={score.value}
+      badge={score.badge}
+      gameId={score.gameId}
+      participantId={score.participantId}
+    />
   );
 }
 
@@ -68,10 +69,13 @@ export default function MatchScoreboard({
       const breakdown = readRating(player.score_breakdown_json);
       const value = breakdown?.score ?? player.score;
       const badge = breakdown ? breakdown.badge : (player.score_badge ?? null);
-      if (value != null) result.set(player.participantId, { value, breakdown, badge });
+      if (value != null) {
+        const { participantId } = player;
+        result.set(participantId, { value, badge, gameId: detail.game.game_id, participantId });
+      }
     }
     return result;
-  }, [detail.game.is_remake, detail.participants]);
+  }, [detail.game.game_id, detail.game.is_remake, detail.participants]);
 
   const gameMaxStats = useMemo(() => {
     let dmg = 0,

@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import {
   completeArenaLobby,
-  computeMatchScoreBreakdowns,
+  // The weights tuned here belong to the pillar rating, not to the active play-style score
+  computePillarBreakdowns as computeMatchScoreBreakdowns,
   computeTransitionalBreakdowns,
   CONTRIBUTION_CANDIDATE,
 } from "../src/shared/opScore.ts";

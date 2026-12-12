@@ -1,5 +1,44 @@
 # Rift Rating
 
+## Active formula (version 17)
+
+Every queue is scored by `computeMatchScoreBreakdowns` in `src/shared/opScore.ts`. It grades the player's own game: winning or losing adds nothing.
+
+**Profile.** The weights follow how the player played, checked in this order. "Share" is the player's multiple of their team's average, with idle teammates left out.
+
+| Condition                                                              | Profile                                                                   |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Frontline without high damage                                          | Tank                                                                      |
+| Frontline and high damage, champion class Mage                         | Battlemage                                                                |
+| Frontline and high damage, melee champion (plus Gnar, Urgot and Jayce) | Bruiser                                                                   |
+| Ally healing and shielding share of 1.5 and 300 a minute               | Support                                                                   |
+| High damage (share of 1.15)                                            | the champion's damage class, else Fighter (melee) or Marksman             |
+| Nothing above                                                          | average of the champion's two classes (Data Dragon tags), or its only one |
+
+Frontline is damage taken plus mitigated: a share of 1.15 with two tank items, or 1.5 without them. Guardian Angel, Maw of Malmortius and Death's Dance do not count as tank items. In teams of two only the champion classes are used.
+
+**Parts.** Each earns `weight × min(1, value / full credit) ^ 1.3`. The weights add up to 96.
+
+| Part                            | Full credit at                                    |
+| ------------------------------- | ------------------------------------------------- |
+| KDA                             | 8                                                 |
+| Kill participation              | 90% (Arena: of the subteam)                       |
+| Damage to champions             | 1.6 × team average (Bruiser and Battlemage 2.08)  |
+| Damage taken plus mitigated     | 1.7 × team average (Bruiser and Battlemage 2.21)  |
+| Healing and shields on allies   | 3 × team average                                  |
+| Crowd control a minute          | 1.5 × the champion's usual (half that on Rift)    |
+| Gold earned                     | 1.6 × team average                                |
+| Objectives (Summoner's Rift)    | 1.6 × team average of damage and epic takedowns   |
+| Vision, CS a minute (Rift only) | lobby best; no CS for Support profile or position |
+
+A part with no data, or with nothing recorded by the whole team, drops out and the others share its weight. The crowd control weight shrinks for champions who usually apply less than 1.4 s a minute, down to nothing; the usual values are in `src/shared/champion-cc.ts`. Damage taken only weighs for the frontline profiles, Fighter and Tank.
+
+**Bonuses.** 6.24 for a penta (quadra 4.68, triple 3.12, double 1.56) and up to 6.24 for leading the second-highest damage by 20–70%. The score is rounded and held between 10 and 100; an idle player is capped at 10. Custom games and lobbies without a single kill get no score.
+
+With a complete lobby each part shows its place among all players, also against players whose profile gives that part no weight. The breakdown also shows the share of stored scores of the same champion in the same queue that are lower.
+
+The rest of this document describes the version 12 pillar rating (`computePillarBreakdowns`), which the app no longer uses.
+
 Rift Rating is the per-match player score displayed on a 0–100 scale. This reference describes formula version 12 at commit `6e8482142c9358aadb17aa22e678cee203d49aee`. Rating starts with the saved participants in one match. It produces an integer score for display, an unrounded total for ordering and, when the lobby is complete, a lobby rank and eligible badges. The [program map](program-map.md) lists the entry points across the application.
 
 ## From match data to scoring inputs

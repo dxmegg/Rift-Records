@@ -10,7 +10,10 @@ import { type StaticSet, withModeChampions } from "../shared/static-data";
 // request that never settles leaves those hanging with no error to show.
 const REQUEST_TIMEOUT_MS = 10_000;
 
-let championCache: Record<number, { name: string; key: string; class?: string }> = {};
+let championCache: Record<
+  number,
+  { name: string; key: string; class?: string; second?: string; range?: number }
+> = {};
 // Data Dragon version the champion cache came from ("none" until any data
 // loads). Folded into the score-backfill key so stored scores recompute when
 // champion class data changes.
@@ -137,7 +140,13 @@ export function loadChampionData() {
       );
       const cache: typeof championCache = {};
       for (const [key, champ] of Object.entries(data.data) as any[]) {
-        cache[parseInt(champ.key)] = { name: champ.name, key, class: champ.tags?.[0] };
+        cache[parseInt(champ.key)] = {
+          name: champ.name,
+          key,
+          class: champ.tags?.[0],
+          second: champ.tags?.[1],
+          range: champ.stats?.attackrange,
+        };
       }
       championCache = cache;
       championDataVersion = version;
@@ -702,16 +711,11 @@ export function getChampionData() {
   return modeChampions.all;
 }
 
-export function getChampionClasses(): Record<number, string> {
-  const map: Record<number, string> = {};
-  for (const [id, champ] of Object.entries(getChampionData())) {
-    if (champ.class) map[Number(id)] = champ.class;
-  }
-  return map;
-}
-
+// Read by the score backfill. A cache written before attack ranges were stored gets its own
+// version, so scores computed from it are redone once fresh data arrives.
 export function getChampionDataVersion() {
-  return championDataVersion;
+  const complete = Object.values(championCache).every((c) => c.range != null);
+  return complete ? championDataVersion : `${championDataVersion}-partial`;
 }
 
 // The live export, for callers that reason about the current game rather than

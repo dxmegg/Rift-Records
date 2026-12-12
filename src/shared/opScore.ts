@@ -1,4 +1,5 @@
 import { ARENA_QUEUE_IDS, isArenaQueue, MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM } from "./queues.ts";
+import { CHAMPION_CC, TYPICAL_CC } from "./champion-cc.ts";
 import { traitConfig } from "./champion-traits.ts";
 import {
   arenaPillarBreakdowns,
@@ -28,7 +29,7 @@ export function ratingMode(queue?: number | null): RatingMode | null {
 // Stored scores are recomputed at startup whenever the code version or the hash of every number
 // below changes (scoreConfigHash), so tuning a weight needs no manual version bump. Settings →
 // Repair rescores unconditionally, which is the way out when stored values went stale.
-export const SCORE_FORMULA_VERSION = 12;
+export const SCORE_FORMULA_VERSION = 17;
 
 // championId → Data Dragon class tag ("Assassin" | "Fighter" | "Mage" |
 // "Marksman" | "Support" | "Tank"). Supplied by the caller from live champion
@@ -193,6 +194,8 @@ export interface ScoreBreakdown {
   score: number;
   badge: ScoreBadge;
   lobbyRank?: { place: number; size: number };
+  // The queue the score is ranked against
+  queueId?: number;
   transfers?: {
     key: ScoreComponentKey;
     reason: "profile" | "measurement" | "low-impact";
@@ -912,7 +915,8 @@ function arenaBreakdowns(
 
 // ---- Generic fallback -------------------------------------------------------------------------------
 
-const GENERIC_TUNING = { curve: 1.3, win: 4, multikill: 3, carry: 3 };
+// Class rows sum to 9.8; `scale` and the bonuses put the 1–10 original on a 10–100 scale.
+const GENERIC_TUNING = { curve: 1.3, scale: 10.4, win: 6.24, multikill: 6.24, carry: 6.24 };
 
 interface ClassWeights {
   kda: number;
@@ -954,11 +958,10 @@ function genericBreakdown(
   const cls = classes?.[p.championId];
   const w = (cls && CLASS_WEIGHTS[cls]) || DEFAULT_WEIGHTS;
 
-  const weightScale = ratingConfig.base / Object.values(w).reduce((sum, weight) => sum + weight, 0);
   const components: ScoreComponent[] = [];
   const component = (key: ScoreComponentKey, value: number, reference: number, weight: number) => {
     const ratio = clamp01(value / reference);
-    const scaledWeight = weight * weightScale;
+    const scaledWeight = weight * GENERIC_TUNING.scale;
     components.push({
       key,
       value,
@@ -1003,7 +1006,7 @@ function genericBreakdown(
     adjust: 0,
     flags: { afk, lowSample: false, consistencyFallback: false },
     raw,
-    score: Math.round(Math.min(afk ? 10 : 100, Math.max(0, raw))),
+    score: Math.round(Math.min(afk ? 10 : 100, Math.max(10, raw))),
     badge: null,
   };
 }
@@ -1014,20 +1017,22 @@ function genericBreakdowns(
   complete: boolean,
 ): Map<number, ScoreBreakdown> {
   const max = { dmg: 1, taken: 1, heal: 1, gold: 1 };
+  // Arena players share kills with their subteam, not with the whole teamId side.
+  const team = (p: ScoreInput) => p.subteamId || p.teamId;
   const teamKills = new Map<number, number>();
   for (const p of participants) {
     max.dmg = Math.max(max.dmg, p.totalDamageDealtToChampions);
     max.taken = Math.max(max.taken, p.totalDamageTaken);
     max.heal = Math.max(max.heal, p.totalHeal);
     max.gold = Math.max(max.gold, p.goldEarned);
-    teamKills.set(p.teamId, (teamKills.get(p.teamId) ?? 0) + p.kills);
+    teamKills.set(team(p), (teamKills.get(team(p)) ?? 0) + p.kills);
   }
   const { second } = topTwo(participants.map((p) => p.totalDamageDealtToChampions));
   const out = new Map<number, ScoreBreakdown>();
   for (const p of participants) {
     out.set(
       p.participantId,
-      genericBreakdown(p, teamKills.get(p.teamId) ?? 0, max, second, classes, complete),
+      genericBreakdown(p, teamKills.get(team(p)) ?? 0, max, second, classes, complete),
     );
   }
   return out;
@@ -1766,7 +1771,320 @@ export function computeTransitionalBreakdowns(
   return breakdowns;
 }
 
+// ---- Active score -----------------------------------------------------------------------------
+//
+// Grades the player, not the result: winning adds nothing. The weights follow the way the player
+// actually played, read from the match, with the champion's classes as the fallback.
+
+export interface ChampionProfile {
+  class?: string;
+  second?: string;
+  // Data Dragon base attack range
+  range?: number;
+}
+export type ChampionProfileMap = Record<number, ChampionProfile | undefined>;
+
+const PROFILE_TUNING = {
+  base: 96,
+  curve: 1.3,
+  multikill: 6.24,
+  carry: 6.24,
+  // Multiple of the team average that earns a part in full
+  full: { dmg: 1.6, gold: 1.6, taken: 1.7, heal: 3 },
+  // Full crowd control marks: this multiple of what the champion usually applies
+  ccFull: 1.5,
+  // Summoner's Rift has about half the crowd control per minute of ARAM Mayhem
+  riftCc: 0.5,
+  // Players who do two jobs need more of each for full marks
+  hybrid: 1.3,
+  // Team-average multiples that show a play style
+  front: 1.15,
+  frontWithoutItems: 1.5,
+  frontItems: 2,
+  damage: 1.15,
+  support: 1.5,
+  supportPerMinute: 300,
+  meleeRange: 300,
+};
+// Guardian Angel, Maw of Malmortius and Death's Dance are bought for one enemy, not to tank
+const SITUATIONAL_ITEMS = new Set([3026, 3156, 6333]);
+const FRONT_ITEMS = new Set(
+  MAYHEM_ITEM_GROUPS.frontline.filter((id) => !SITUATIONAL_ITEMS.has(id)),
+);
+// Gnar, Urgot and Jayce fight up close although their base range says otherwise
+const MELEE_CHAMPIONS = new Set([150, 6, 126]);
+
+const PROFILE_KEYS = [
+  "kda",
+  "kp",
+  "dmg",
+  "taken",
+  "heal",
+  "cc",
+  "gold",
+  "obj",
+  "vision",
+  "cs",
+] as const;
+type ProfileKey = (typeof PROFILE_KEYS)[number];
+
+// kda, kp, dmg, taken, heal, cc, gold, then what only Summoner's Rift adds: obj, vision, cs
+const PROFILE_WEIGHTS: Record<string, number[]> = {
+  Assassin: [2.6, 2.4, 3.2, 0, 0, 0.3, 1.3, 1, 0.4, 1],
+  Marksman: [2.2, 2.2, 3.4, 0, 0, 0.3, 1.4, 1.2, 0.4, 1.4],
+  Mage: [2.2, 2.3, 3.2, 0, 0, 0.7, 1.2, 0.8, 0.5, 1.2],
+  Fighter: [2.2, 2.2, 2.4, 1.6, 0, 0.7, 1, 1.2, 0.4, 1],
+  Tank: [2, 2.5, 1.6, 2.4, 0, 1.5, 0.5, 0.8, 0.8, 0.5],
+  Support: [2.2, 2.7, 1.4, 0, 1.8, 1.2, 0.4, 0.5, 2.2, 0],
+  Bruiser: [2.2, 2.2, 3, 2, 0, 0.7, 1, 1.2, 0.4, 1],
+  Battlemage: [2.2, 2.3, 3, 1.4, 0, 0.9, 1, 0.8, 0.5, 1.2],
+};
+const DAMAGE_CLASSES = new Set(["Assassin", "Marksman", "Mage"]);
+
+const frontOf = (p: ScoreInput) => p.totalDamageTaken + n(p.damageSelfMitigated);
+const protectionOf = (p: ScoreInput) =>
+  p.healOnTeammates == null && p.shieldedOnTeammates == null
+    ? null
+    : n(p.healOnTeammates) + n(p.shieldedOnTeammates);
+const takedownsOf = (p: ScoreInput) =>
+  p.dragonTakedowns == null && p.baronTakedowns == null
+    ? null
+    : n(p.dragonTakedowns) + n(p.baronTakedowns);
+
+// The player's multiple of the team average; null when the match has no such data
+function teamShare(
+  p: ScoreInput,
+  mates: ScoreInput[],
+  pick: (m: ScoreInput) => number | null | undefined,
+): number | null {
+  const own = pick(p);
+  const total = mates.reduce((sum, m) => sum + n(pick(m)), 0);
+  return own == null || total <= 0 ? null : (own * mates.length) / total;
+}
+
+function playStyle(
+  p: ScoreInput,
+  mates: ScoreInput[],
+  champion: ChampionProfile | undefined,
+): { profile: string | null; reason: string } {
+  const t = PROFILE_TUNING;
+  const classes = [champion?.class, champion?.second].filter(
+    (c): c is string => c != null && c in PROFILE_WEIGHTS,
+  );
+  const melee = MELEE_CHAMPIONS.has(p.championId) || (champion?.range ?? Infinity) <= t.meleeRange;
+  // Two players cannot show who carried which role
+  const readable = mates.length >= 3;
+  const front = readable ? (teamShare(p, mates, frontOf) ?? 0) : 0;
+  const isFront =
+    front >= t.frontWithoutItems ||
+    (front >= t.front &&
+      (p.items ?? []).filter((id) => FRONT_ITEMS.has(id)).length >= t.frontItems);
+  const isDamage =
+    readable && (teamShare(p, mates, (m) => m.totalDamageDealtToChampions) ?? 0) >= t.damage;
+
+  if (isFront && !isDamage) return { profile: "Tank", reason: "frontline" };
+  if (isFront && champion?.class === "Mage")
+    return { profile: "Battlemage", reason: "mage with high damage on the frontline" };
+  if (isFront && melee) return { profile: "Bruiser", reason: "high damage and frontline" };
+  const minutes = Math.max(1, n(p.gameDuration) / 60);
+  if (
+    readable &&
+    !isDamage &&
+    (teamShare(p, mates, protectionOf) ?? 0) >= t.support &&
+    n(protectionOf(p)) / minutes >= t.supportPerMinute
+  )
+    return { profile: "Support", reason: "healing and shielding allies" };
+  if (isDamage) {
+    const profile = classes.find((c) => DAMAGE_CLASSES.has(c)) ?? (melee ? "Fighter" : "Marksman");
+    return { profile, reason: "high damage" };
+  }
+  if (classes.length === 0) return { profile: null, reason: "unknown champion" };
+  return {
+    profile: classes.join("/"),
+    reason: classes.length > 1 ? "no clear play style, both champion classes" : "champion class",
+  };
+}
+
+function profileBreakdown(
+  p: ScoreInput,
+  mates: ScoreInput[],
+  lobby: { vision: number; cs: number; dmg: number; runnerUpDmg: number },
+  champion: ChampionProfile | undefined,
+  system: ScoreSystem,
+  complete: boolean,
+) {
+  const t = PROFILE_TUNING;
+  const { profile, reason } = playStyle(p, mates, champion);
+  // "A/B" averages the two classes; an unknown champion is weighed as a Fighter
+  const rows = (profile ?? "Fighter").split("/").map((name) => PROFILE_WEIGHTS[name]);
+  const weights = PROFILE_KEYS.map(
+    (key, i) =>
+      // Lane farm is the carry's job, and only Summoner's Rift has objectives, wards and lanes
+      (i >= 7 && (system !== "sr" || (key === "cs" && p.teamPosition === "UTILITY"))
+        ? 0
+        : rows.reduce((sum, row) => sum + row[i], 0)) / rows.length,
+  );
+  // Champions with little crowd control in their kit are graded on it less, or not at all
+  const typicalCc = CHAMPION_CC[p.championId] ?? TYPICAL_CC;
+  weights[PROFILE_KEYS.indexOf("cc")] *= Math.min(1, typicalCc / TYPICAL_CC);
+  const hybrid = profile === "Bruiser" || profile === "Battlemage" ? t.hybrid : 1;
+
+  type Part = { value: number; reference: number; ratio: number } | null;
+  const part = (value: number | null | undefined, reference: number): Part =>
+    value == null || reference <= 0
+      ? null
+      : { value, reference, ratio: clamp01(value / reference) };
+  const fromTeam = (pick: (m: ScoreInput) => number | null | undefined, full: number): Part => {
+    const own = pick(p);
+    const average = mates.reduce((sum, m) => sum + n(pick(m)), 0) / mates.length;
+    return part(own, average * full);
+  };
+  const perMinute = (value: number | null | undefined, best: number): Part =>
+    part(value == null ? null : value / minutesOf(p), best / minutesOf(p));
+  const teamKills = mates.reduce((sum, m) => sum + m.kills, 0);
+  const objectives = [
+    fromTeam((m) => m.damageToObjectives, t.full.dmg),
+    fromTeam(takedownsOf, t.full.dmg),
+  ].flatMap((o) => (o ? [o.ratio] : []));
+  const parts: Record<ProfileKey, Part> = {
+    kda: part((p.kills + p.assists) / Math.max(p.deaths, 1), KDA_CAP),
+    kp: part(teamKills > 0 ? (p.kills + p.assists) / teamKills : 0, KP_CAP),
+    dmg: fromTeam((m) => m.totalDamageDealtToChampions, t.full.dmg * hybrid),
+    taken: fromTeam(frontOf, t.full.taken * hybrid),
+    heal: fromTeam(protectionOf, t.full.heal),
+    cc: perMinute(
+      p.timeCcingOthers,
+      typicalCc * t.ccFull * (system === "sr" ? t.riftCc : 1) * minutesOf(p),
+    ),
+    gold: fromTeam((m) => m.goldEarned, t.full.gold),
+    obj: objectives.length
+      ? part(objectives.reduce((a, b) => a + b, 0) / objectives.length, 1)
+      : null,
+    vision: perMinute(p.visionScore, lobby.vision),
+    cs: perMinute(p.cs, lobby.cs),
+  };
+
+  // A part without data drops out and the others share its weight
+  const active = PROFILE_KEYS.flatMap((key, i) => {
+    const measured = parts[key];
+    return weights[i] > 0 && measured ? [{ key, weight: weights[i], ...measured }] : [];
+  });
+  const total = active.reduce((sum, a) => sum + a.weight, 0);
+  const components: ScoreComponent[] = active.map((a) => {
+    const weight = (a.weight / total) * t.base;
+    const unit = a.key === "obj" ? { unit: "%" } : a.key === "cc" ? { unit: "s / min" } : {};
+    return { ...a, ...unit, weight, points: weight * a.ratio ** t.curve };
+  });
+
+  const mk = multikillOf(p);
+  const multikill = mk
+    ? { label: mk.label, points: (mk.unscaled / MULTIKILL_BONUS.penta) * t.multikill }
+    : null;
+  let carry: ScoreBreakdown["carry"] = null;
+  if (p.totalDamageDealtToChampions >= lobby.dmg && lobby.runnerUpDmg > 0) {
+    const lead = p.totalDamageDealtToChampions / lobby.runnerUpDmg;
+    const points = carryOf(lead, t.carry);
+    if (points > 0) carry = { lead, points };
+  }
+  const raw =
+    components.reduce((sum, term) => sum + term.points, 0) +
+    (carry?.points ?? 0) +
+    (multikill?.points ?? 0);
+  const afk = complete && isAfk(p, AFK.sr);
+  const breakdown: ScoreBreakdown = {
+    system: "generic",
+    queueId: p.queueId ?? undefined,
+    cls: profile,
+    roleLabel: profile ?? undefined,
+    styleLabel: reason,
+    components,
+    multikill,
+    carry,
+    extras: [],
+    win: 0,
+    adjust: 0,
+    flags: { afk, lowSample: false, consistencyFallback: false },
+    raw,
+    score: Math.round(Math.min(afk ? 10 : 100, Math.max(10, raw))),
+    badge: null,
+  };
+  const measured: Partial<Record<ScoreComponentKey, Part>> = parts;
+  return { breakdown, measured };
+}
+
+function profileBreakdowns(
+  participants: ScoreInput[],
+  champions: ChampionProfileMap | undefined,
+  complete: boolean,
+): Map<number, ScoreBreakdown> {
+  // Arena players share kills with their subteam, not with the whole teamId side.
+  const team = (p: ScoreInput) => p.subteamId || p.teamId;
+  const playing = new Map<number, ScoreInput[]>();
+  // An idle teammate would otherwise inflate everyone else's share
+  for (const p of participants) {
+    if (isAfk(p, AFK.sr)) continue;
+    playing.set(team(p), [...(playing.get(team(p)) ?? []), p]);
+  }
+  const { top, second } = topTwo(participants.map((p) => p.totalDamageDealtToChampions));
+  const lobby = {
+    vision: Math.max(0, ...participants.map((p) => n(p.visionScore))),
+    cs: Math.max(0, ...participants.map((p) => n(p.cs))),
+    dmg: top,
+    runnerUpDmg: second,
+  };
+  const system = scoreSystemFor(participants[0].queueId);
+  const scored = participants.map((p) => ({
+    id: p.participantId,
+    ...profileBreakdown(
+      p,
+      playing.get(team(p)) ?? [p],
+      lobby,
+      champions?.[p.championId],
+      system,
+      complete,
+    ),
+  }));
+  // A place compares everyone's measured value, also players whose profile gives it no weight
+  if (complete) {
+    for (const { breakdown } of scored) {
+      for (const c of breakdown.components) {
+        const peers = scored.map((s) => s.measured[c.key]);
+        if (peers.every((peer) => peer)) {
+          c.rank = 1 + peers.filter((peer) => peer && peer.value > c.value).length;
+        }
+      }
+    }
+  }
+  return new Map(scored.map((s) => [s.id, s.breakdown]));
+}
+
+// The active score. Custom games and lobbies without a single kill are practice, not matches, and
+// get no score.
 export function computeMatchScoreBreakdowns(
+  participants: ScoreInput[],
+  champions?: ChampionProfileMap,
+): Map<number, ScoreBreakdown> {
+  if (participants.length === 0) return new Map();
+  if (participants[0].queueId === 0 || participants.every((p) => p.kills === 0)) return new Map();
+  const arena = isArenaQueue(participants[0].queueId);
+  const lobby = arena ? completeArenaLobby(participants) : null;
+  const complete = !arena && completeTwoSidedLobby(participants);
+  const breakdowns = profileBreakdowns(participants, champions, lobby != null || complete);
+  for (const b of breakdowns.values()) {
+    b.version = SCORE_FORMULA_VERSION;
+    b.variant = "transitional";
+  }
+  if (lobby) {
+    const won = (p: ScoreInput) => arenaVictory(lobby, p.placement) === true;
+    assignBadges(participants, breakdowns, false, true, won);
+  } else if (complete) {
+    assignBadges(participants, breakdowns, true, true);
+  }
+  return breakdowns;
+}
+
+// The previous pillar-based Rift Rating. Not used by the app.
+export function computePillarBreakdowns(
   participants: ScoreInput[],
   classes?: ChampionClassMap,
   contribution?: ContributionTuning | false,
@@ -1815,10 +2133,10 @@ export function computeMatchScoreBreakdowns(
 
 export function computeMatchScores(
   participants: ScoreInput[],
-  classes?: ChampionClassMap,
+  champions?: ChampionProfileMap,
 ): Map<number, PlayerScore> {
   const scores = new Map<number, PlayerScore>();
-  for (const [id, b] of computeMatchScoreBreakdowns(participants, classes)) {
+  for (const [id, b] of computeMatchScoreBreakdowns(participants, champions)) {
     scores.set(id, { score: b.score, raw: b.raw, badge: b.badge, breakdown: b });
   }
   return scores;
@@ -1840,6 +2158,8 @@ export function scoreConfigHash(): string {
     [ARAM_QUEUES, SR_QUEUES, ARENA_QUEUE_IDS].map((s) => [...s]),
     arenaLobbyShapes,
     [GENERIC_TUNING, CLASS_WEIGHTS, DEFAULT_WEIGHTS],
+    [CHAMPION_CC, TYPICAL_CC],
+    [PROFILE_TUNING, PROFILE_WEIGHTS, [...SITUATIONAL_ITEMS], [...MELEE_CHAMPIONS]],
     [CONTRIBUTION_LIVE, CONTRIBUTION_BONUS, MAYHEM_STYLE, MAYHEM_ITEM_GROUPS],
     [
       CLUTCH,

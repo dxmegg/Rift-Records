@@ -18,7 +18,7 @@ import {
   type ScoreInput,
 } from "../../shared/opScore";
 import { AUGMENT_SLOTS, isArenaQueue } from "../../shared/queues";
-import { getChampionClasses, getChampionDataVersion } from "../dragon";
+import { getChampionData, getChampionDataVersion } from "../dragon";
 
 export let scoreBackfillInFlight = false;
 
@@ -290,7 +290,7 @@ export function computeOwnerScore(
     );
   }
   if (!owner) return null;
-  return computeMatchScores(inputs, getChampionClasses()).get(owner.participantId) ?? null;
+  return computeMatchScores(inputs, getChampionData()).get(owner.participantId) ?? null;
 }
 
 export function getMissingScoreCount(): number {
@@ -409,7 +409,7 @@ export function backfillScores(gameIds?: readonly number[]): number {
   const updateParticipantStmt = db.prepare(
     "UPDATE match_participants SET score = ?, score_breakdown_json = ?, win = COALESCE(?, win) WHERE game_id = ? AND participant_id = ?",
   );
-  const classes = getChampionClasses();
+  const champions = getChampionData();
   const tx = db.transaction(() => {
     for (const row of games) {
       const gameParticipants = participants.get(row.game_id) ?? [];
@@ -422,7 +422,7 @@ export function backfillScores(gameIds?: readonly number[]): number {
       };
       const scores = row.is_remake
         ? new Map<number, PlayerScore>()
-        : computeMatchScores(inputs, classes);
+        : computeMatchScores(inputs, champions);
       for (const p of inputs) {
         updateParticipantStmt.run(
           scores.get(p.participantId)?.score ?? null,

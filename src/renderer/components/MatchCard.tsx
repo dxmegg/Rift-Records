@@ -3,10 +3,9 @@ import { kdaValue, qualityTier } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
 import { useNavigate } from "react-router-dom";
 import type { MatchListItem } from "../../shared/api";
-import { readRating } from "../../shared/opScore";
 import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
 import { useRuneData } from "../hooks/useChampions";
-import { ScoreBreakdownTooltip, ScoreBreakdownTrigger } from "./ScoreBreakdownTooltip";
+import { ScoreBreakdownTrigger } from "./ScoreBreakdownTooltip";
 import { formatDuration, formatNumber, formatTimeAgo, gameEndedAt, kdaRatio } from "../lib/format";
 import { parseRuneIds, splitRuneSelections } from "../lib/runes";
 import { parseAugmentIds } from "./AugmentGrid";
@@ -109,7 +108,6 @@ export function MatchCard({
 }) {
   const navigate = useNavigate();
   const runeData = useRuneData();
-  const rating = readRating(match.score_breakdown_json);
   const isRemake = match.is_remake === 1;
   const isWin = !!match.win;
   const tone = isRemake ? "remake" : isWin ? "win" : "loss";
@@ -187,13 +185,12 @@ export function MatchCard({
       </div>
 
       <div className="min-w-0 text-center">
-        <ScoreBreakdownTrigger score={match.score} badge={match.score_badge}>
-          {rating ? (
-            <ScoreBreakdownTooltip breakdown={rating} />
-          ) : (
-            <p>Rating breakdown unavailable.</p>
-          )}
-        </ScoreBreakdownTrigger>
+        <ScoreBreakdownTrigger
+          score={match.score}
+          badge={match.score_badge}
+          gameId={match.game_id}
+          account={match.puuid ?? undefined}
+        />
       </div>
 
       <div>

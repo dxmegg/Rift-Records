@@ -1,4 +1,4 @@
-import { ScoreBreakdownTooltip, ScoreBreakdownTrigger } from "../components/ScoreBreakdownTooltip";
+import { ScoreBreakdownTrigger } from "../components/ScoreBreakdownTooltip";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useIpc } from "../hooks/useIpc";
@@ -197,13 +197,12 @@ export default function MatchDetailPage() {
                 <div className="ml-auto flex flex-wrap gap-2">
                   {!detail.game.is_remake && rating != null && (
                     <Tile label="Rift Rating" sub={score?.roleLabel ?? badge ?? undefined}>
-                      <ScoreBreakdownTrigger score={rating} badge={badge}>
-                        {score ? (
-                          <ScoreBreakdownTooltip breakdown={score} />
-                        ) : (
-                          <p>Rating breakdown unavailable.</p>
-                        )}
-                      </ScoreBreakdownTrigger>
+                      <ScoreBreakdownTrigger
+                        score={rating ?? null}
+                        badge={badge}
+                        gameId={parsedGameId}
+                        account={account}
+                      />
                     </Tile>
                   )}
                   <Tile label="Damage" sub={`${perMin(self.totalDamageDealtToChampions)} dpm`}>

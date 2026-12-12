@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { scoreClass, scorePillClass } from "../lib/quality";
-import { formatNumber } from "../lib/format";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { formatDuration, formatNumber } from "../lib/format";
+import { useIpc } from "../hooks/useIpc";
+import { getChampionName, useChampionData } from "../hooks/useChampions";
+import ChampionIcon from "./ChampionIcon";
+import { queueLabel } from "./QueueSelect";
+import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import type { MatchDetail, MatchParticipantRecord } from "../../shared/api";
 import {
-  CONTRIBUTION_PILLARS,
+  readRating,
   type ScoreBreakdown,
   type ScoreComponent,
   type ScoreComponentKey,
@@ -29,159 +34,228 @@ const COMPONENT_LABELS: Record<ScoreComponentKey, string> = {
   contrib: "Team kill share",
 };
 
-const SYSTEM_LABELS = { aram: "ARAM", sr: "Rift", arena: "Arena", generic: "Standard" } as const;
+const LABEL = "text-label font-semibold uppercase tracking-wide text-lol-text";
 
 const FLAG_LABELS = {
   afk: "AFK: rating limited to 10",
   lowSample: "Short game: score is less reliable",
 } as const;
 
-const small = (v: number) => (v >= 100 ? formatNumber(v) : Number(v.toFixed(2)).toString());
+const small = (v: number) => (v >= 100 ? formatNumber(v) : Number(v.toFixed(1)).toString());
 
 function componentValue(c: ScoreComponent, value: number): string {
   const unit =
     c.unit ??
     (c.key === "kp" || c.key === "contrib" || c.key === "placement"
       ? "%"
-      : c.key === "kda"
-        ? "×"
-        : c.key === "cs" || c.key === "vision"
-          ? "/ min"
-          : c.key === "cc"
-            ? "s"
-            : "");
-  if (unit === "%") return `${small(value * 100)}%`;
-  return unit ? `${small(value)} ${unit}` : small(value);
+      : c.key === "cs" || c.key === "vision"
+        ? "/min"
+        : c.key === "cc"
+          ? "s"
+          : "");
+  if (unit === "%") return `${Math.round(value * 100)}%`;
+  return unit ? `${small(value)} ${unit.replaceAll(" / ", "/")}` : small(value);
 }
 
 export function ScoreBreakdownTrigger({
   score,
   badge,
-  children,
+  ...target
 }: {
   score: number | null;
   badge?: ScoreBreakdown["badge"];
-  children?: ReactNode;
-}) {
+} & ScoreTarget) {
   const [open, setOpen] = useState(false);
-  const pinned = useRef(false);
-  const restoreFocus = useRef(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const leaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const cancelClose = () => clearTimeout(leaveTimer.current);
-  useEffect(() => () => clearTimeout(leaveTimer.current), []);
-  const closeAfterHover = (event: PointerEvent<HTMLElement>) => {
-    cancelClose();
-    if (event.relatedTarget instanceof Node && content.current?.contains(event.relatedTarget))
-      return;
-    if (!pinned.current) leaveTimer.current = setTimeout(() => setOpen(false), 180);
-  };
   if (score == null) return <span className="text-center text-lol-text">—</span>;
+  // The window is portalled, but React still bubbles its events to the clickable match card
+  const stop = (event: SyntheticEvent) => event.stopPropagation();
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        cancelClose();
-        setOpen(next);
-      }}
-    >
-      <PopoverTrigger asChild>
+    <span className="contents" onClick={stop} onKeyDown={stop} onContextMenu={stop}>
+      <Dialog open={open} onOpenChange={setOpen}>
         <button
-          ref={trigger}
           type="button"
-          className="flex cursor-help flex-col items-center gap-1 rounded-tile focus-visible:outline-2 focus-visible:outline-lol-crimson"
+          className="flex cursor-pointer flex-col items-center gap-1 rounded-tile focus-visible:outline-2 focus-visible:outline-lol-crimson"
           aria-label={`Score ${score.toFixed(0)}${badge ? ` ${badge}` : ""}, show breakdown`}
-          onPointerEnter={(event) => {
-            if (event.pointerType === "touch") return;
-            cancelClose();
-            setOpen(true);
-          }}
-          onPointerLeave={closeAfterHover}
-          onKeyDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            cancelClose();
-            if (open && pinned.current) {
-              setOpen(false);
-            } else {
-              pinned.current = true;
-              setOpen(true);
-              content.current?.focus();
-            }
-          }}
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
         >
           <span
             className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ${scorePillClass(score)}`}
           >
             {score.toFixed(0)}
           </span>
-          {badge && (
-            <span
-              className={`rounded-tile px-1.5 py-px font-display text-caption font-bold tracking-wide ${
-                badge === "MVP"
-                  ? "bg-lol-crimson text-on-accent"
-                  : "border border-lol-crimson text-lol-crimson-bright"
-              }`}
-            >
-              {badge}
-            </span>
-          )}
+          {badge && <Badge badge={badge} />}
         </button>
-      </PopoverTrigger>
-      <PopoverContent
-        ref={content}
-        aria-label="Score breakdown"
-        align="center"
-        side="right"
-        collisionPadding={12}
-        sticky="always"
-        hideWhenDetached
-        tabIndex={0}
-        className="z-[1000] max-h-[var(--radix-popover-content-available-height)] w-[min(344px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-card border-lol-border bg-lol-card p-4 text-left text-lol-text data-[state=closed]:animate-none data-[state=open]:animate-none"
-        onPointerEnter={cancelClose}
-        onPointerLeave={closeAfterHover}
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => event.stopPropagation()}
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          if (pinned.current) content.current?.focus();
-        }}
-        onEscapeKeyDown={() => {
-          restoreFocus.current = pinned.current;
-        }}
-        onCloseAutoFocus={(event) => {
-          if (restoreFocus.current || !pinned.current) event.preventDefault();
-          if (restoreFocus.current) trigger.current?.focus({ preventScroll: true });
-          restoreFocus.current = false;
-          pinned.current = false;
-        }}
-      >
-        {children}
-      </PopoverContent>
-    </Popover>
+        {open && (
+          <DialogContent
+            aria-describedby={undefined}
+            className="z-[1000] flex max-h-[min(760px,calc(100vh-4rem))] min-h-[min(560px,calc(100vh-4rem))] gap-0 overflow-hidden bg-lol-card p-0 text-lol-text sm:max-w-[min(940px,calc(100%-2rem))]"
+          >
+            <ScoreWindow {...target} />
+          </DialogContent>
+        )}
+      </Dialog>
+    </span>
   );
 }
 
-function componentLabel(c: ScoreComponent) {
+function Badge({ badge }: { badge: NonNullable<ScoreBreakdown["badge"]> }) {
+  return (
+    <span
+      className={`rounded-tile px-1.5 py-px font-display text-caption font-bold tracking-wide ${
+        badge === "MVP"
+          ? "bg-lol-crimson text-on-accent"
+          : "border border-lol-crimson text-lol-crimson-bright"
+      }`}
+    >
+      {badge}
+    </span>
+  );
+}
+
+// Which player of which match the window opens on: a scoreboard row, or else the match's owner
+type ScoreTarget = { gameId: number; account?: string; participantId?: number };
+
+function ratingOf(p: MatchParticipantRecord) {
+  const breakdown = readRating(p.score_breakdown_json);
+  return {
+    breakdown,
+    score: breakdown?.score ?? p.score ?? null,
+    badge: breakdown ? breakdown.badge : (p.score_badge ?? null),
+  };
+}
+
+const teamOf = (p: MatchParticipantRecord) => p.playerSubteamId || p.teamId;
+
+function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
+  const { data, loading, refetch } = useIpc<MatchDetail>(
+    () => window.api.getMatchDetail(gameId, account),
+    [gameId, account],
+  );
+  const champData = useChampionData();
+  const [picked, setPicked] = useState(participantId);
+
+  const owner = data?.participants.find((p) => p.puuid === data.viewPuuid);
+  const player =
+    data?.participants.find((p) => p.participantId === picked) ?? owner ?? data?.participants[0];
+  if (!data || !player) {
+    return (
+      <div className="m-auto p-8 text-body">
+        <DialogTitle className="sr-only">Score breakdown</DialogTitle>
+        {loading ? (
+          "Loading score…"
+        ) : (
+          <>
+            Couldn't load this match.{" "}
+            <button type="button" className="underline" onClick={() => void refetch()}>
+              Retry
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  const home = teamOf(owner ?? player);
+  const ranked = data.participants
+    .map((p) => ({ p, ...ratingOf(p) }))
+    .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const groups = [
+    { label: "Your team", rows: ranked.filter((r) => teamOf(r.p) === home) },
+    { label: "Opponents", rows: ranked.filter((r) => teamOf(r.p) !== home) },
+  ];
+  const rating = ratingOf(player);
+
+  return (
+    <>
+      <nav
+        aria-label="Players in this match"
+        className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto border-r border-lol-border bg-lol-dark py-3"
+      >
+        {groups.map((group) => (
+          <div key={group.label} className="flex flex-col" style={{ flexGrow: group.rows.length }}>
+            <h3 className={`px-3 pb-1 ${LABEL}`}>{group.label}</h3>
+            {group.rows.map((r) => (
+              <button
+                key={r.p.participantId}
+                type="button"
+                aria-pressed={r.p === player}
+                autoFocus={r.p === player}
+                onClick={() => setPicked(r.p.participantId)}
+                className={`flex min-h-8 w-full flex-1 items-center gap-2 px-3 text-left text-caption hover:bg-lol-card-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson ${
+                  r.p === player ? "bg-lol-crimson/15 font-semibold text-lol-text-bright" : ""
+                }`}
+              >
+                <ChampionIcon championId={r.p.championId} size={24} />
+                <span
+                  className="min-w-0 flex-1 truncate"
+                  title={[getChampionName(champData, r.p.championId), r.p.gameName]
+                    .filter(Boolean)
+                    .join(" · ")}
+                >
+                  {getChampionName(champData, r.p.championId)}
+                  {r.p === owner && <span className="ml-1 text-lol-crimson-bright">· You</span>}
+                </span>
+                <span
+                  className={`font-mono font-semibold tabular-nums ${r.score == null ? "" : scoreClass(r.score)}`}
+                >
+                  {r.score?.toFixed(0) ?? "—"}
+                </span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </nav>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex shrink-0 items-center gap-3 px-6 pt-6 pb-4 pr-14">
+          <ChampionIcon championId={player.championId} size={44} />
+          <div className="min-w-0">
+            <DialogTitle className="truncate font-display text-title text-lol-text-bright">
+              {getChampionName(champData, player.championId)}
+              {player.gameName && (
+                <span className="ml-2 font-sans text-caption font-normal text-lol-text">
+                  {player.gameName}
+                </span>
+              )}
+            </DialogTitle>
+            <p className="mt-1 flex flex-wrap gap-x-2 text-caption tabular-nums">
+              <span>{queueLabel(data.game.queue_id)}</span>
+              <span className={player.win ? "text-lol-win" : "text-lol-loss-text"}>
+                {player.win ? "Win" : "Loss"}
+              </span>
+              <span>{formatDuration(data.game.game_duration)}</span>
+              <span className="text-lol-text-bright">
+                {player.kills} / {player.deaths} / {player.assists}
+              </span>
+            </p>
+          </div>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6">
+          {rating.breakdown ? (
+            <Breakdown
+              key={player.participantId}
+              breakdown={rating.breakdown}
+              queueId={data.game.queue_id}
+              championId={player.championId}
+              championName={getChampionName(champData, player.championId)}
+              lobby={data.participants.length}
+            />
+          ) : (
+            <p className="mt-2 text-body">Rating breakdown unavailable.</p>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function componentLabel(c: Pick<ScoreComponent, "key" | "unit">) {
   if (c.unit && c.key === "taken") return "Frontline pressure";
   if (c.unit && c.key === "obj") return "Objective control";
   if (c.key === "heal" && !c.unit) return "Healing";
   return COMPONENT_LABELS[c.key];
-}
-
-function componentSection(c: ScoreComponent) {
-  return c.key in CONTRIBUTION_PILLARS
-    ? CONTRIBUTION_PILLARS[c.key as keyof typeof CONTRIBUTION_PILLARS]
-    : "";
-}
-
-function barTone(ratio: number): string {
-  if (ratio >= 0.85) return "bg-lol-win";
-  if (ratio >= 0.45) return "bg-lol-crimson";
-  return "bg-lol-loss";
 }
 
 const ordinalRules = new Intl.PluralRules("en", { type: "ordinal" });
@@ -214,26 +288,6 @@ function ScoreHint({
         {text}
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-function Chip({ label, hint, value }: { label: string; hint?: string; value: string }) {
-  const className =
-    "inline-flex items-baseline gap-1.5 rounded-tile border border-lol-border bg-lol-card-hover px-2 py-1 text-caption text-lol-text";
-  const content = (
-    <>
-      {label}
-      <b className="font-display text-caption font-semibold tabular-nums text-lol-text-bright">
-        {value}
-      </b>
-    </>
-  );
-  return hint ? (
-    <ScoreHint className={className} text={hint}>
-      {content}
-    </ScoreHint>
-  ) : (
-    <span className={className}>{content}</span>
   );
 }
 
@@ -305,21 +359,7 @@ function PillarBreakdown({ breakdown }: { breakdown: ScoreBreakdown }) {
   ];
   return (
     <section aria-label="Rift Rating breakdown" className="space-y-2">
-      <header className="flex items-center justify-between gap-3">
-        <div>
-          <h3 className="font-display font-semibold leading-tight text-lol-text-bright">
-            Rift Rating
-          </h3>
-          <p className="text-caption text-lol-text">
-            {breakdown.roleLabel}
-            {breakdown.lobbyRank &&
-              ` · Rank ${breakdown.lobbyRank.place}/${breakdown.lobbyRank.size}`}
-          </p>
-        </div>
-        <strong className={`font-display text-section ${scoreClass(breakdown.score)}`}>
-          {breakdown.score}
-        </strong>
-      </header>
+      {breakdown.roleLabel && <p className="text-caption">Scored as {breakdown.roleLabel}</p>}
 
       {breakdown.system !== "arena" && (
         <div>
@@ -397,206 +437,343 @@ function PillarBreakdown({ breakdown }: { breakdown: ScoreBreakdown }) {
   );
 }
 
-export function ScoreBreakdownTooltip({ breakdown }: { breakdown: ScoreBreakdown }) {
-  if (breakdown.variant === "pillars" && breakdown.pillars) {
-    return <PillarBreakdown breakdown={breakdown} />;
+// Below this many scores of one champion a percentile says more about the sample than the game
+const MIN_SCORES = 20;
+const BINS = [10, 20, 30, 40, 50, 60, 70, 80, 90];
+const binOf = (score: number) => Math.min(BINS.length - 1, Math.max(0, Math.floor(score / 10) - 1));
+
+const binRange = (i: number) => `${BINS[i]}–${i === BINS.length - 1 ? 100 : BINS[i] + 9}`;
+
+function ScoreStanding({
+  queueId,
+  championId,
+  championName,
+  score,
+}: {
+  queueId: number;
+  championId: number;
+  championName: string;
+  score: number;
+}) {
+  const { data, error } = useIpc(
+    () => window.api.getScoreSpread(queueId, championId),
+    [queueId, championId],
+  );
+  // The line keeps its height while loading, so the table below does not jump
+  if (!data)
+    return <p className="mt-1 min-h-7 text-caption">{error && "Comparison unavailable."}</p>;
+  const scores = data.reduce((sum, row) => sum + row.n, 0);
+  if (scores < MIN_SCORES) {
+    return (
+      <p className="mt-1 min-h-7 text-caption">
+        Not enough {championName} scores in this mode to compare ({scores} of {MIN_SCORES})
+      </p>
+    );
   }
+  const below = data.reduce((sum, row) => sum + (row.score < score ? row.n : 0), 0);
+  const bins = BINS.map(() => 0);
+  for (const row of data) bins[binOf(row.score)] += row.n;
+  const tallest = Math.max(...bins);
+  return (
+    <div className="mt-1 flex min-h-7 items-center gap-4">
+      <p className="text-caption">
+        Better than <b className="text-lol-text-bright">{Math.round((below / scores) * 100)}%</b> of{" "}
+        {formatNumber(scores)} {championName} scores in your {queueLabel(queueId)} matches
+      </p>
+      <div
+        role="img"
+        aria-label={`${championName} scores: ${bins.map((n, i) => `${binRange(i)}: ${n}`).join(", ")}`}
+        className="flex shrink-0 items-end gap-1 text-label text-lol-text"
+      >
+        10
+        <span className="flex h-7 items-end gap-px">
+          {bins.map((n, i) => (
+            <i
+              key={BINS[i]}
+              title={`${binRange(i)}: ${n}`}
+              className={`block w-2 bg-current ${scoreClass(BINS[i] + 5)} ${i === binOf(score) ? "" : "opacity-40"}`}
+              style={{ height: `${Math.max(i === binOf(score) ? 30 : 8, (n / tallest) * 100)}%` }}
+            />
+          ))}
+        </span>
+        100
+      </div>
+    </div>
+  );
+}
+
+const ordinal = (place: number) => `${place}${ordinalSuffix[ordinalRules.select(place)]}`;
+
+// Top and bottom 30% of the lobby carry colour; the middle stays neutral
+function placeTone(place: number, lobby: number) {
+  const edge = Math.ceil(lobby * 0.3);
+  if (place <= edge) return { text: "text-lol-win", dot: "bg-lol-win" };
+  if (place > lobby - edge) return { text: "text-lol-loss-text", dot: "bg-lol-loss" };
+  return { text: "text-lol-text-bright", dot: "bg-lol-text-bright" };
+}
+
+const COLUMNS =
+  "grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,1.4fr)_4.5rem] items-center gap-x-3";
+
+function Breakdown({
+  breakdown,
+  queueId,
+  championId,
+  championName,
+  lobby,
+}: {
+  breakdown: ScoreBreakdown;
+  queueId: number;
+  championId: number;
+  championName: string;
+  lobby: number;
+}) {
   const adjust = Math.abs(breakdown.adjust) >= 0.05;
-  const chips =
-    (breakdown.multikill ? 1 : 0) +
-    (breakdown.carry ? 1 : 0) +
-    (breakdown.win > 0 ? 1 : 0) +
-    breakdown.extras.length +
-    (breakdown.impact?.length ?? 0) +
-    (adjust ? 1 : 0);
   const capped = breakdown.raw > (breakdown.flags.afk ? 10 : 100);
   const floored = breakdown.system !== "generic" && breakdown.raw < 10;
   const clamped = breakdown.raw !== breakdown.score && (capped || floored);
+  // Generic breakdowns name the profile the player was scored as, and why
   const weights =
-    breakdown.styleLabel ?? (breakdown.cls ? `${breakdown.cls} weights` : "Standard weights");
-  const sections = new Map<string, ScoreComponent[]>();
-  const inactive = new Map<ScoreComponentKey, string>();
-  const active = new Set<ScoreComponentKey>();
-  for (const component of breakdown.components) {
-    if (component.weight === 0) {
-      inactive.set(component.key, componentLabel(component));
-      continue;
-    }
-    active.add(component.key);
-    const section = breakdown.transfers ? componentSection(component) : "";
-    const rows = sections.get(section) ?? [];
-    rows.push(component);
-    sections.set(section, rows);
-  }
-  for (const { key } of breakdown.transfers ?? []) {
-    if (!active.has(key) && !inactive.has(key)) inactive.set(key, COMPONENT_LABELS[key]);
-  }
+    breakdown.system === "generic" && breakdown.cls && breakdown.styleLabel
+      ? `Scored as ${breakdown.cls}: ${breakdown.styleLabel}`
+      : (breakdown.styleLabel ?? (breakdown.cls ? `${breakdown.cls} weights` : null));
+  const size = breakdown.lobbyRank?.size ?? lobby;
   const place = breakdown.lobbyRank?.place;
-  const rank = place == null ? null : `${place}${ordinalSuffix[ordinalRules.select(place)]}`;
+  const tone = scoreClass(breakdown.score);
+  // The green and red ends of every place scale: the same top and bottom 30% the dots are coloured by
+  const zone = `${((Math.ceil(size * 0.3) - 1) / Math.max(1, size - 1)) * 100}%`;
+
+  const rows = breakdown.components
+    .filter((c) => c.weight >= 0.5)
+    .sort((a, b) => b.weight - a.weight);
+  const uncounted = breakdown.components.filter((c) => c.weight < 0.5).map(componentLabel);
+  const best = rows.filter((c) => c.rank != null).sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))[0];
+  const worst = [...rows].sort((a, b) => b.weight - b.points - (a.weight - a.points))[0];
+  const lost = worst ? Math.round(worst.weight - worst.points) : 0;
+  const costliest = lost > 0 ? worst : undefined;
+  // Praise only a place the dots would also paint green
+  const strongest = best?.rank != null && best.rank <= Math.ceil(size * 0.3) ? best : undefined;
+  // Everything on top of the categories, listed as rows so the points add up to the score
+  const bonuses: { label: string; points: number; note?: string }[] = [
+    ...(breakdown.multikill ? [breakdown.multikill] : []),
+    ...(breakdown.carry
+      ? [
+          {
+            label: "Carry",
+            points: breakdown.carry.points,
+            note: `${breakdown.carry.lead.toFixed(2)}× the next best damage`,
+          },
+        ]
+      : []),
+    ...breakdown.extras,
+    ...(breakdown.win > 0 ? [{ label: "Victory", points: breakdown.win }] : []),
+    ...(breakdown.impact ?? []),
+    ...(adjust
+      ? [
+          {
+            label: "Calibration",
+            points: breakdown.adjust,
+            note: "Adjustment so a typical game scores about 60",
+          },
+        ]
+      : []),
+  ].filter((b) => Math.round(Math.abs(b.points)) > 0);
 
   return (
     <>
-      <div className="mb-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="font-display text-title font-semibold text-lol-text-bright">
-            Score breakdown
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <div
-              className={`font-display text-display font-bold leading-none tabular-nums ${scoreClass(breakdown.score)}`}
-            >
+      <div className="-mx-6 flex items-center gap-5 border-y border-lol-border bg-lol-dark px-6 py-4">
+        {/* The one solid block of the window. A perfect score keeps its gold shine on a plain tile. */}
+        <div className="flex shrink-0 flex-col items-center gap-1">
+          <strong
+            className={`flex size-20 shrink-0 items-center justify-center rounded-card font-display text-display leading-none tabular-nums ${
+              tone === "prestige-value" ? "border border-lol-border" : `${tone} bg-current`
+            }`}
+          >
+            <span className={tone === "prestige-value" ? tone : "text-lol-dark"}>
               {breakdown.score.toFixed(0)}
-            </div>
-            {(rank || breakdown.badge) && (
-              <div className="flex flex-col items-start gap-0.5 whitespace-nowrap text-caption">
-                {rank && breakdown.lobbyRank && (
-                  <span className="rounded-tile border border-lol-border bg-lol-card-hover px-1.5 font-mono text-lol-text">
-                    {rank} / {breakdown.lobbyRank.size}
-                  </span>
-                )}
-                {breakdown.badge && (
-                  <span className="rounded-tile border border-lol-crimson/40 bg-lol-crimson/10 px-1.5 font-semibold text-lol-crimson-bright">
-                    {breakdown.badge}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
+            </span>
+          </strong>
+          <ScoreHint
+            className={`${LABEL} underline decoration-fg-subtle decoration-dotted underline-offset-4`}
+            text="Grades how you played, not whether you won. From 10 to 100."
+          >
+            Rift Rating
+          </ScoreHint>
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-x-1.5">
-          <span className="text-caption font-semibold text-lol-crimson-bright">
-            {SYSTEM_LABELS[breakdown.system]}
-          </span>
-          <span className="text-caption text-lol-text">{weights}</span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {place != null && (
+              <span className="font-display text-headline font-bold text-lol-text-bright">
+                {ordinal(place)} of {size} in this match
+              </span>
+            )}
+            {breakdown.badge && <Badge badge={breakdown.badge} />}
+          </div>
+          <ScoreStanding
+            queueId={queueId}
+            championId={championId}
+            championName={championName}
+            score={breakdown.score}
+          />
         </div>
       </div>
 
-      <div className="flex flex-col gap-2.5">
-        {[...sections].map(([section, rows]) => (
-          <section key={section} className="flex flex-col gap-2">
-            {section && (
-              <h3 className="border-b border-lol-border pb-1 text-label font-semibold">
-                {section}
-              </h3>
-            )}
+      {breakdown.variant === "pillars" && breakdown.pillars ? (
+        <div className="mt-4">
+          <PillarBreakdown breakdown={breakdown} />
+        </div>
+      ) : (
+        <>
+          {weights && <p className="mt-3 text-caption">{weights}</p>}
+          {(strongest || costliest) && (
+            <p className="mt-1 text-body text-lol-text-bright">
+              {strongest && (
+                <>
+                  Best: <b className="text-lol-win">{componentLabel(strongest)}</b> (
+                  {ordinal(strongest.rank ?? 1)}).{" "}
+                </>
+              )}
+              {costliest && (
+                <>
+                  Most points lost:{" "}
+                  <b className="text-lol-loss-text">{componentLabel(costliest)}</b> (−{lost}).
+                </>
+              )}
+            </p>
+          )}
+
+          <div role="table" aria-label="Score categories" className="mt-4">
+            <div role="row" className={`${COLUMNS} border-b border-lol-border pb-1 ${LABEL}`}>
+              <span role="columnheader">Category</span>
+              <span role="columnheader" className="text-right">
+                Value
+              </span>
+              <span role="columnheader">Place, best to worst</span>
+              <span role="columnheader" className="text-right">
+                Points
+              </span>
+            </div>
             {rows.map((c) => {
-              const share = c.points / c.weight;
+              const tone = c.rank == null ? null : placeTone(c.rank, size);
               const benchmark = componentValue(c, c.reference);
-              const benchmarkLabel =
+              const full = `${
                 c.referenceRank === 2
                   ? "2nd best"
                   : c.referenceRank === 1
-                    ? "lobby best"
-                    : "full credit at";
+                    ? "Lobby best"
+                    : "Full credit at"
+              } ${benchmark}`;
+              const note =
+                c.key === "laneLead"
+                  ? "Full credit at 15% more gold per minute or 1.8 more CS per minute than your lane opponent."
+                  : c.key === "taken" && c.unit
+                    ? `Damage taken per minute, reduced when takedowns are low relative to deaths. ${full}.`
+                    : c.key === "obj" && c.unit
+                      ? `Objective damage plus credit for epic monster takedowns and steals. ${full}.`
+                      : c.key === "tower" && c.unit
+                        ? `Share of your team's turret takedowns and plates. ${full}.`
+                        : c.key === "taken" && breakdown.system === "generic"
+                          ? `Damage taken plus mitigated. ${full}.`
+                          : `${full}.`;
               return (
-                <div key={c.key}>
-                  <div className="flex items-baseline justify-between gap-2">
+                <div
+                  role="row"
+                  key={c.key}
+                  className={`${COLUMNS} border-b border-lol-border/50 py-2 text-body`}
+                >
+                  <span role="cell">
                     <ScoreHint
-                      className="text-caption font-semibold text-lol-text-bright underline-offset-2 hover:underline focus-visible:underline"
-                      text={
-                        c.key === "laneLead"
-                          ? "Full credit at 15% more gold per minute or 1.8 more CS per minute than your lane opponent."
-                          : c.key === "taken" && c.unit
-                            ? `Damage taken per minute, reduced when takedowns are low relative to deaths. Full credit at ${benchmark}.`
-                            : c.key === "obj" && c.unit
-                              ? `Objective damage plus credit for epic monster takedowns and steals. Full credit at ${benchmark}.`
-                              : c.key === "tower" && c.unit
-                                ? `Share of your team's turret takedowns and plates. Full credit at ${benchmark}.`
-                                : `Full credit at ${benchmark}.`
-                      }
+                      className="text-lol-text-bright underline decoration-fg-subtle decoration-dotted underline-offset-4"
+                      text={`${note} ${c.points.toFixed(1)} of ${c.weight.toFixed(1)} points.`}
                     >
                       {componentLabel(c)}
                     </ScoreHint>
-                    <span className="whitespace-nowrap font-mono text-caption tabular-nums text-lol-text-bright">
-                      {c.points.toFixed(2)}
-                      <span className="text-fg-subtle"> / {c.weight.toFixed(2)} pts</span>
-                    </span>
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap gap-x-1 text-caption text-lol-text">
-                    {c.rank != null && (
-                      <span className="font-mono text-lol-text-bright">#{c.rank} ·</span>
+                  </span>
+                  <span role="cell" className="text-right font-mono tabular-nums">
+                    {componentValue(c, c.value)}
+                  </span>
+                  <span role="cell" className="flex items-center gap-2">
+                    {c.rank != null && tone ? (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="relative mx-1 h-1 flex-1 rounded-full bg-lol-border"
+                        >
+                          <i
+                            className="absolute inset-y-0 left-0 rounded-full bg-lol-win/45"
+                            style={{ width: zone }}
+                          />
+                          <i
+                            className="absolute inset-y-0 right-0 rounded-full bg-lol-loss/45"
+                            style={{ width: zone }}
+                          />
+                          <i
+                            className={`place-dot absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${tone.dot}`}
+                            style={{ left: `${((c.rank - 1) / Math.max(1, size - 1)) * 100}%` }}
+                          />
+                        </span>
+                        <b className={`w-8 text-right font-mono tabular-nums ${tone.text}`}>
+                          #{c.rank}
+                        </b>
+                      </>
+                    ) : (
+                      <span className="w-full text-right">—</span>
                     )}
-                    <span className="whitespace-nowrap">{componentValue(c, c.value)}</span>
-                    <span>
-                      · {benchmarkLabel} <span className="whitespace-nowrap">{benchmark}</span>
-                    </span>
-                  </div>
-                  <div
-                    aria-hidden="true"
-                    className="mt-1 h-1 overflow-hidden rounded-tile bg-lol-border"
-                  >
-                    <i
-                      className={`block h-full ${barTone(share)}`}
-                      style={{ width: `${share * 100}%` }}
-                    />
-                  </div>
+                  </span>
+                  <span role="cell" className="text-right font-mono tabular-nums">
+                    <b className="text-lol-text-bright">{Math.round(c.points)}</b> /{" "}
+                    {Math.round(c.weight)}
+                  </span>
                 </div>
               );
             })}
-          </section>
-        ))}
-        {inactive.size > 0 && (
-          <ul className="space-y-1 border-t border-lol-border pt-2 text-caption text-lol-text-bright opacity-45">
-            {[...inactive].map(([key, label]) => (
-              <li key={key} className="flex justify-between gap-2">
-                <span>{label}</span>
-                <span>Redistributed</span>
-              </li>
+            {bonuses.map((b) => (
+              <div
+                role="row"
+                key={b.label}
+                className={`${COLUMNS} border-b border-lol-border/50 py-2 text-body`}
+              >
+                <span role="cell" className="col-span-3">
+                  {b.note ? (
+                    <ScoreHint
+                      className="underline decoration-fg-subtle decoration-dotted underline-offset-4"
+                      text={b.note}
+                    >
+                      {b.label}
+                    </ScoreHint>
+                  ) : (
+                    b.label
+                  )}
+                </span>
+                <span role="cell" className="text-right font-mono tabular-nums">
+                  {b.points > 0 ? "+" : "−"}
+                  {Math.round(Math.abs(b.points))}
+                </span>
+              </div>
             ))}
-          </ul>
-        )}
-      </div>
+          </div>
 
-      {chips > 0 && (
-        <div className="mt-3 flex flex-wrap gap-1.5 border-t border-lol-border/40 pt-3">
-          {breakdown.multikill && (
-            <Chip
-              label={breakdown.multikill.label}
-              value={`+${breakdown.multikill.points.toFixed(2)}`}
-            />
+          {uncounted.length > 0 && (
+            <p className="mt-2 text-caption">Not counted: {uncounted.join(", ")}</p>
           )}
-          {breakdown.carry && (
-            <Chip
-              label="Carry"
-              hint={`${breakdown.carry.lead.toFixed(2)}× the next best damage`}
-              value={`+${breakdown.carry.points.toFixed(2)}`}
-            />
-          )}
-          {breakdown.extras.map((e) => (
-            <Chip key={e.label} label={e.label} value={`+${e.points.toFixed(2)}`} />
-          ))}
-          {breakdown.win > 0 && <Chip label="Victory" value={`+${breakdown.win.toFixed(2)}`} />}
-          {breakdown.impact?.map(({ label, points }) => (
-            <Chip
-              key={label}
-              label={label}
-              value={`${points > 0 ? "+" : "−"}${Math.abs(points).toFixed(2)}`}
-            />
-          ))}
-          {adjust && (
-            <Chip
-              label="Calibration"
-              hint="Keeps the median of all games near 60"
-              value={`${breakdown.adjust > 0 ? "+" : "−"}${Math.abs(breakdown.adjust).toFixed(2)}`}
-            />
-          )}
-        </div>
+        </>
       )}
+
       {breakdown.transfers && breakdown.transfers.length > 0 && (
         <div className="mt-3 border-t border-lol-border pt-2 text-caption">
           <h3 className="font-semibold text-lol-text-bright">Weight adjustments</h3>
           <ul className="mt-1 space-y-0.5">
             {breakdown.transfers.map(({ key, reason, weight }) => (
               <li key={key}>
-                {COMPONENT_LABELS[key]} ·{" "}
+                {componentLabel(breakdown.components.find((c) => c.key === key) ?? { key })} ·{" "}
                 {reason === "profile"
                   ? weight > 0
                     ? "reassigned by the role or playstyle profile"
                     : "excluded by the profile"
                   : reason === "low-impact"
                     ? "little or no recorded contribution"
-                    : "lobby measurement unavailable"}
-                {weight > 0 && ` · ${weight.toFixed(2)} pts reassigned`}
+                    : "not recorded in this match"}
+                {weight > 0 && ` · ${weight.toFixed(1)} points moved`}
               </li>
             ))}
           </ul>
@@ -605,7 +782,7 @@ export function ScoreBreakdownTooltip({ breakdown }: { breakdown: ScoreBreakdown
 
       {(["afk", "lowSample"] as const).map((flag) =>
         breakdown.flags[flag] ? (
-          <div key={flag} className="mt-2 text-caption font-semibold text-lol-gold">
+          <div key={flag} className="mt-2 text-caption font-semibold text-warning">
             {FLAG_LABELS[flag]}
           </div>
         ) : null,
@@ -613,7 +790,7 @@ export function ScoreBreakdownTooltip({ breakdown }: { breakdown: ScoreBreakdown
 
       {clamped && (
         <div className="mt-2 text-caption text-lol-text">
-          Raw total {breakdown.raw.toFixed(2)}, {capped ? "capped" : "floored"} at{" "}
+          Raw total {breakdown.raw.toFixed(1)}, {capped ? "capped" : "floored"} at{" "}
           {breakdown.score.toFixed(0)}
         </div>
       )}

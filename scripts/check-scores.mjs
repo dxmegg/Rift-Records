@@ -10,7 +10,8 @@ import {
   arenaVictory,
   completeArenaLobby,
   computeTransitionalBreakdowns as computeMatchScoreBreakdowns,
-  computeMatchScoreBreakdowns as computeRating,
+  computeMatchScoreBreakdowns as computeActive,
+  computePillarBreakdowns as computeRating,
   CONTRIBUTION_CANDIDATE,
   measuredAllyProtection,
   readRating,
@@ -161,17 +162,98 @@ const generic = computeRating(
 assert.deepEqual([generic.get(1).score, generic.get(1).badge], [100, "MVP"]);
 assert.deepEqual(
   [generic.get(10).score, generic.get(10).badge, generic.get(10).flags.afk],
-  [0, null, true],
+  [10, null, true],
 );
 for (const b of generic.values()) {
   assert.equal(b.system, "generic");
-  assert.ok(Math.abs(weightSum(b) - 90) < 1e-9);
+  assert.ok(Math.abs(weightSum(b) - 101.92) < 1e-9);
   const points = b.components.reduce((sum, c) => sum + c.points, 0);
   assert.ok(
     Math.abs(b.raw - points - b.win - (b.carry?.points ?? 0) - (b.multikill?.points ?? 0)) < 1e-9,
   );
   assert.equal(readRating(JSON.stringify(b)).score, b.score);
 }
+
+// The app grades the player's own game: winning adds nothing, the weights follow the play style.
+for (const queueId of [2400, 450, 420, 480, 9999]) {
+  const b = computeActive(
+    lobby(queueId, 10, (id) => ({ ...(id === 1 && { pentaKills: 1 }) })),
+    classMap,
+  ).get(1);
+  assert.deepEqual(
+    [b.system, b.variant, b.win, b.multikill.points],
+    ["generic", "transitional", 0, 6.24],
+  );
+  assert.equal(readRating(JSON.stringify(b)).score, b.score);
+}
+const flipped = computeActive(
+  lobby(2400, 10, (id) => ({ win: id > 5 })),
+  classMap,
+);
+for (const [id, b] of computeActive(lobby(2400), classMap))
+  assert.equal(flipped.get(id).score, b.score);
+// Player 1 of each case; the rest of the lobby stays average.
+const profiles = { 1: { class: "Mage", second: "Support", range: 500 } };
+for (const [over, champion, expected] of [
+  [{ totalDamageDealtToChampions: 60000 }, profiles[1], "Mage"],
+  [{ totalDamageDealtToChampions: 60000, totalDamageTaken: 90000 }, profiles[1], "Battlemage"],
+  [
+    { totalDamageDealtToChampions: 60000, totalDamageTaken: 90000 },
+    { class: "Fighter", range: 175 },
+    "Bruiser",
+  ],
+  [
+    { totalDamageDealtToChampions: 60000, totalDamageTaken: 90000 },
+    { class: "Marksman", range: 550 },
+    "Marksman",
+  ],
+  [{ totalDamageTaken: 90000 }, { class: "Fighter", range: 175 }, "Tank"],
+  [{ healOnTeammates: 20000 }, profiles[1], "Support"],
+  [{}, profiles[1], "Mage/Support"],
+]) {
+  const b = computeActive(
+    lobby(2400, 10, (id) => (id === 1 ? over : {})),
+    { 1: champion },
+  ).get(1);
+  assert.equal(b.cls, expected, JSON.stringify(over));
+}
+// Missing shield data drops the part and keeps the full weight; damage taken counts only up front.
+const bare = computeActive(
+  lobby(2400, 10, () => ({ healOnTeammates: null, shieldedOnTeammates: null })),
+  profiles,
+).get(1);
+assert.equal(stat(bare, "heal"), undefined);
+assert.equal(stat(bare, "taken"), undefined);
+assert.ok(Math.abs(weightSum(bare) - 96) < 1e-9);
+assert.ok(stat(computeActive(lobby(420), profiles).get(1), "cs"), "Rift counts farm");
+assert.equal(stat(bare, "cs"), undefined);
+// Crowd control weighs by what the champion can do: Master Yi (11) has none, Nautilus (111) a lot.
+const ccOf = (championId, seconds) =>
+  stat(
+    computeActive(
+      lobby(2400, 10, (id) => (id === 1 ? { championId, timeCcingOthers: seconds } : {})),
+      { [championId]: { class: "Tank" } },
+    ).get(1),
+    "cc",
+  );
+assert.equal(ccOf(11, 60), undefined);
+assert.equal(ccOf(111, 0).points, 0);
+assert.ok(ccOf(111, 60).weight > ccOf(8, 60).weight);
+// Custom games and lobbies without a kill are not scored.
+assert.equal(computeActive(lobby(0), profiles).size, 0);
+assert.equal(
+  computeActive(
+    lobby(2400, 10, () => ({ kills: 0 })),
+    profiles,
+  ).size,
+  0,
+);
+// Arena kill participation counts the subteam only.
+const activeArena = computeActive(
+  arenaLobby(6, 3).map((p) => ({ ...p, teamId: 100 })),
+  {},
+);
+assert.equal(stat(activeArena.get(1), "kp").value, 13 / 15);
 
 // Placement counts: identical stats, better finish scores higher
 SCORE_TUNING.arena.anchors.default = arenaAnchors;

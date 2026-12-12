@@ -3,6 +3,23 @@ import type { MatchInsights } from "../../shared/api";
 import { cachedQuery } from "./cache";
 import { applyQueueFilter, statsSource, EXCLUDED_STATS_SQL } from "./filters";
 
+// How many stored scores of one champion in a queue, every player's, sit at each value
+export function getScoreSpread(queue: number, champion: number): { score: number; n: number }[] {
+  return cachedQuery("getScoreSpread", [queue, champion], 60_000, () => {
+    const where = ["g.is_remake = 0", "mp.score IS NOT NULL", "mp.champion_id = ?"];
+    const params: any[] = [champion];
+    applyQueueFilter(where, params, queue);
+    return db
+      .prepare(
+        `SELECT mp.score AS score, COUNT(*) AS n
+         FROM games g JOIN match_participants mp ON mp.game_id = g.game_id
+         WHERE ${where.join(" AND ")}
+         GROUP BY mp.score`,
+      )
+      .all(...params) as { score: number; n: number }[];
+  });
+}
+
 // Timeline frames come one a minute, so the frame index is the minute
 const MINUTES = [5, 10, 15];
 

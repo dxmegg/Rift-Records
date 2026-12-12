@@ -2594,6 +2594,7 @@ export interface ElectronAPI {
   ) => Promise<ChampionSkillOrdersResult>;
   getTeammateStats: (queue?: number, relation?: "friends" | "enemies") => Promise<TeammateStats[]>;
   getTeammateGroups: (queue?: number) => Promise<import("./groups").TeammateGroup[]>;
+  getScoreSpread: (queue: number, champion: number) => Promise<{ score: number; n: number }[]>;
   getMatchInsights: (queue?: number, account?: string, days?: number) => Promise<MatchInsights>;
   getTeammateChampions: (
     queue?: number,

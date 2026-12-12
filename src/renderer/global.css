@@ -774,3 +774,22 @@ html[data-motion="off"] .prestige-value {
     text-shadow: 0 0 8px color-mix(in oklab, var(--theme-gold) 35%, transparent);
   }
 }
+
+/* Score window: each place dot travels from first place to the player's own */
+.place-dot {
+  animation: place-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@keyframes place-in {
+  from {
+    left: 0;
+    opacity: 0;
+  }
+}
+html[data-motion="off"] .place-dot {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .place-dot {
+    animation: none;
+  }
+}

@@ -35,6 +35,7 @@ import {
   getDashboardData,
   getTrendsData,
   getTrendsAugments,
+  getScoreSpread,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
 import {
@@ -60,7 +61,7 @@ import {
 } from "../../src/main/db/scoring";
 import { gameTempo } from "../../src/main/db/rating-tempo";
 import { restoreSummonerFull } from "../../src/main/db/summoner";
-import { getChampionClasses } from "../../src/main/dragon";
+import { getChampionData } from "../../src/main/dragon";
 import { scoreInputsFor } from "../../src/renderer/lib/participants";
 import { getTimeline, insertTimeline } from "../../src/main/db/timeline";
 import { savePostGameData } from "../../src/main/db/live-stats";
@@ -1409,7 +1410,7 @@ refreshParticipantTelemetry({
     },
     totalTimeSpentDead: p.deaths * 15,
     turretTakedowns: p.participantId % 3,
-    totalHealsOnTeammates: 0,
+    totalHealsOnTeammates: p.participantId === 2 ? 9000 : 100,
     totalDamageShieldedOnTeammates: 0,
   })),
 });
@@ -1462,6 +1463,10 @@ const timeline = {
 };
 insertTimeline(2001, parseTimeline(timeline), timeline);
 const afterTimeline = lobbyScores.all();
+// The score window compares one champion's scores within one queue
+const spread = getScoreSpread(2400, mayhem.participants[0].championId);
+assert.ok(spread.some((row) => row.score === afterTimeline[0]));
+assert.deepEqual(getScoreSpread(2400, -1), []);
 
 const mayhemRows = db
   .prepare(
@@ -1491,22 +1496,21 @@ assert.deepEqual(
   [sqliteInputs[0].soloKills, sqliteInputs[0].outnumberedKills, sqliteInputs[0].saveAllyFromDeath],
   [2, 1, 1],
 );
-const mayhemBreakdowns = computeMatchScoreBreakdowns(sqliteInputs, getChampionClasses());
-assert.equal(mayhemBreakdowns.get(1)?.cls, "Support");
+const mayhemBreakdowns = computeMatchScoreBreakdowns(sqliteInputs, getChampionData());
+// Only the first player mitigated damage, only the second healed allies
+assert.equal(mayhemBreakdowns.get(1)?.cls, "Tank");
+assert.equal(mayhemBreakdowns.get(2)?.cls, "Support");
 // A transitional participant breakdown stays readable (no tags field).
 const transitional = computeMatchScores(
   sqliteInputs.map((input) => ({ ...input, queueId: 3270 })),
-  getChampionClasses(),
+  getChampionData(),
 ).get(1);
 assert.equal(readRating(ratingJson(transitional))?.variant, "transitional");
 const rendererInputs = scoreInputsFor(detailPlayers, {
   queue_id: 2400,
   game_duration: sqliteInputs[0].gameDuration ?? 0,
 });
-assert.deepEqual(
-  computeMatchScoreBreakdowns(rendererInputs, getChampionClasses()),
-  mayhemBreakdowns,
-);
+assert.deepEqual(computeMatchScoreBreakdowns(rendererInputs, getChampionData()), mayhemBreakdowns);
 assert.deepEqual(
   [...mayhemBreakdowns.values()].map((b) => b.score),
   afterTimeline,

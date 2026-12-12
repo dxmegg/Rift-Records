@@ -912,6 +912,10 @@ export function registerIpcHandlers() {
 
   ipcMain.handle("db:teammate-groups", (_event, queue?: number) => db.getTeammateGroups(queue));
 
+  ipcMain.handle("db:score-spread", (_event, queue: number, champion: number) =>
+    db.getScoreSpread(queue, champion),
+  );
+
   ipcMain.handle("db:match-insights", (_event, queue?: number, account?: string, days?: number) =>
     db.getMatchInsights(queue, account, days),
   );
