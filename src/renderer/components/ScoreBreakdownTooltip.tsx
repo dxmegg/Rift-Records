@@ -328,7 +328,8 @@ function Breakdown({
   championName: string;
   lobby: number;
 }) {
-  const clamped = breakdown.raw > (breakdown.flags.afk ? 10 : 100);
+  // The 10 floor, the 100 cap or the idle limit: the rows then do not add up to the score
+  const clamped = Math.round(breakdown.raw) !== breakdown.score;
   // Why the player was scored with these weights
   const weights = breakdown.cls
     ? `Scored as ${breakdown.cls}: ${breakdown.styleLabel}`
@@ -526,7 +527,7 @@ function Breakdown({
 
       {clamped && (
         <div className="mt-2 text-caption text-lol-text">
-          Raw total {breakdown.raw.toFixed(1)}, capped at {breakdown.score.toFixed(0)}
+          Raw total {breakdown.raw.toFixed(1)}, limited to {breakdown.score.toFixed(0)}
         </div>
       )}
     </>

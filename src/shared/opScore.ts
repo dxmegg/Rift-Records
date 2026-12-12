@@ -451,9 +451,9 @@ function profileBreakdown(
 
   type Part = { value: number; reference: number; ratio: number } | null;
   const part = (value: number | null | undefined, reference: number): Part =>
-    value == null || reference <= 0
+    value == null
       ? null
-      : { value, reference, ratio: clamp01(value / reference) };
+      : { value, reference, ratio: reference > 0 ? clamp01(value / reference) : 0 };
   const fromTeam = (pick: (m: ScoreInput) => number | null | undefined, full: number): Part => {
     const own = pick(p);
     const average = mates.reduce((sum, m) => sum + n(pick(m)), 0) / mates.length;
@@ -465,7 +465,7 @@ function profileBreakdown(
   const objectives = [
     fromTeam((m) => m.damageToObjectives, t.full.dmg),
     fromTeam(takedownsOf, t.full.dmg),
-  ].flatMap((o) => (o ? [o.ratio] : []));
+  ].flatMap((o) => (o && o.reference > 0 ? [o.ratio] : []));
   const parts: Record<ProfileKey, Part> = {
     kda: part((p.kills + p.assists) / Math.max(p.deaths, 1), KDA_CAP),
     kp: part(teamKills > 0 ? (p.kills + p.assists) / teamKills : 0, KP_CAP),
@@ -481,10 +481,13 @@ function profileBreakdown(
     cs: perMinute(p.cs, lobby.cs),
   };
 
-  // A part without data drops out and the others share its weight
+  // A part without data or a benchmark drops out and the others share its weight. It stays in
+  // `parts`, so the players who do have a benchmark can still be placed against this one.
   const active = PROFILE_KEYS.flatMap((key, i) => {
     const measured = parts[key];
-    return weights[i] > 0 && measured ? [{ key, weight: weights[i], ...measured }] : [];
+    return weights[i] > 0 && measured && measured.reference > 0
+      ? [{ key, weight: weights[i], ...measured }]
+      : [];
   });
   const total = active.reduce((sum, a) => sum + a.weight, 0);
   const components: ScoreComponent[] = active.map((a) => {

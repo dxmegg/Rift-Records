@@ -66,7 +66,7 @@ Full history: [CHANGELOG.md](CHANGELOG.md) · [Early builds changelog](CHANGELOG
 - **Champions, Items, Augments**: win rates, KDA, damage, gold, multikills and detailed breakdowns
 - **Match timeline**: gold and XP lead and a kill map for ARAM Mayhem games
 - **Misc. Data**: what the other players in your games picked and built
-- **Rift Rating**: 0–100 match scores tuned by mode, with a five-part breakdown, performance tags, and MVP/ACE badges
+- **Rift Rating**: 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, and MVP/ACE badges
 - **Your Profile, Friends & Foes, Trends, Records**: habits, time-of-day patterns, who you play with and your best games
 - **Achievements**: tiers from Iron to Challenger
 - **Multiple accounts**: show, hide or merge them

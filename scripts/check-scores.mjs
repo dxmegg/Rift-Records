@@ -161,6 +161,12 @@ const ranked = computeActive(
   { 1: { class: "Fighter", range: 175 } },
 );
 assert.equal(stat(ranked.get(1), "taken").rank, 1);
+// A champion with no crowd control (Master Yi) does not take the place away from the others
+const withYi = computeActive(
+  lobby(2400, 10, (id) => ({ championId: id === 1 ? 11 : 111, timeCcingOthers: id * 10 })),
+  {},
+);
+assert.equal(stat(withYi.get(10), "cc").rank, 1);
 // Stored breakdowns are read back; damaged ones are refused
 const [first] = ranked.values();
 assert.deepEqual(readRating(JSON.stringify(first)), JSON.parse(JSON.stringify(first)));

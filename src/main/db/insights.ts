@@ -1,12 +1,18 @@
 import { db } from "../db";
 import type { MatchInsights } from "../../shared/api";
 import { cachedQuery } from "./cache";
-import { applyQueueFilter, statsSource, EXCLUDED_STATS_SQL } from "./filters";
+import { applyQueueFilter, localGamesFilter, statsSource, EXCLUDED_STATS_SQL } from "./filters";
 
-// How many stored scores of one champion in a queue, every player's, sit at each value
+// How many scores of one champion in a queue, every player's in the visible accounts' own games,
+// sit at each value
 export function getScoreSpread(queue: number, champion: number): { score: number; n: number }[] {
   return cachedQuery("getScoreSpread", [queue, champion], 60_000, () => {
-    const where = ["g.is_remake = 0", "mp.score IS NOT NULL", "mp.champion_id = ?"];
+    const where = [
+      "g.is_remake = 0",
+      localGamesFilter("g"),
+      "mp.score IS NOT NULL",
+      "mp.champion_id = ?",
+    ];
     const params: any[] = [champion];
     applyQueueFilter(where, params, queue);
     return db

@@ -23,7 +23,7 @@ export let scoreBackfillInFlight = false;
 // re-tagged champion).
 export function scoreFormulaKey() {
   // The hash covers tuning. Bump the input revision when the way score inputs are read changes.
-  return `${SCORE_FORMULA_VERSION}.${scoreConfigHash()}.6@${getChampionDataVersion()}`;
+  return `${SCORE_FORMULA_VERSION}.${scoreConfigHash()}.7@${getChampionDataVersion()}`;
 }
 
 // Recompute stored scores from the participant rows. Runs whenever the formula version or
