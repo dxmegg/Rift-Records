@@ -10,7 +10,7 @@ import type {
 import { QUEUE_ID_MAYHEM_CUSTOM, QUEUE_LABELS } from "../../shared/queues";
 import { normalizeLiveSnapshot, type LiveSessionMetadata } from "../../shared/live-snapshot";
 import { skillCap } from "../../shared/skills";
-import { loadItemData } from "../dragon";
+import { loadItemData, refreshStaticSet } from "../dragon";
 import { status, isClientConnected, lcuRequest, getCurrentSummoner } from "./connection";
 import { fetchClientProfile } from "./profile";
 
@@ -204,8 +204,19 @@ export async function fetchLiveFull(): Promise<LiveFull> {
   const fetchedAt = Date.now();
   const session = await readGameSession();
   const items = await loadItemData().catch(() => null);
-  return normalizeLiveSnapshot(raw, session, fetchedAt, (id) => items?.[id]?.price);
+  return normalizeLiveSnapshot(raw, session, fetchedAt, (id) => {
+    // An item from a patch newer than the list in memory: fetch it again, once per item
+    if (items && !items[id] && !askedItems.has(id)) {
+      askedItems.add(id);
+      void refreshStaticSet("items").catch(() => {
+        // The list in use stays; the next start tries again
+      });
+    }
+    return items?.[id]?.price;
+  });
 }
+
+const askedItems = new Set<number>();
 
 const CHECKPOINT_MS = 30_000;
 

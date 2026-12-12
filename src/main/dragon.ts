@@ -540,6 +540,14 @@ export function loadItemData(patch?: string): Promise<Record<number, ItemInfo>> 
         } catch {
           // CommunityDragon remains the source for descriptions and icons.
         }
+        // Without Data Dragon there are no prices: an older copy beats a list with none
+        const priced = dataDragon
+          ? null
+          : readDragonCacheStale<Record<number, ItemInfo>>(`items2-${key}`);
+        if (priced) {
+          itemCache.set(key, priced);
+          return priced;
+        }
         const items: Record<number, ItemInfo> = {};
         if (Array.isArray(data)) {
           for (const item of data) {
@@ -563,7 +571,7 @@ export function loadItemData(patch?: string): Promise<Record<number, ItemInfo>> 
         console.log(
           `Loaded ${Object.keys(items).length} items from CommunityDragon (${usedBranch})`,
         );
-        // Without Data Dragon there are no prices: not kept for a day, the next start asks again
+        // A list without prices is not kept for a day, the next start asks again
         if (dataDragon) writeDragonCache(`items2-${key}`, items);
         return items;
       } catch (err) {

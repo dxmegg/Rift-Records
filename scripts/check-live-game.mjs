@@ -322,7 +322,11 @@ test("the main-process recorder saves from the game endpoint without a renderer"
       export class ClientNotFoundError extends Error {}`,
     ],
     ["../last-success", "export const markSuccess = () => {}"],
-    ["../dragon", "export const loadItemData = async () => ({})"],
+    [
+      "../dragon",
+      `export const loadItemData = async () => ({});
+      export const refreshStaticSet = async (id) => globalThis.__liveRecorderFixture.refreshed.push(id);`,
+    ],
     ["../logger", "export const logNetwork = () => {}"],
     ["./profile", `export const fetchClientProfile = async () => null;`],
   ]);
@@ -344,6 +348,7 @@ test("the main-process recorder saves from the game endpoint without a renderer"
         return request;
       },
     },
+    refreshed: [],
     save: (...args) => {
       saves.push(args);
     },
@@ -390,6 +395,12 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     assert.equal(saves[0][2].series[0].t, 1);
     assert.equal(saves[0][2].itemLog[0].p, "gone");
     assert.equal(globalThis.__liveRecorderFixture.peaks.abilityPower, 9999);
+    // An item the list does not know asks for a fresh list, once however often it is seen
+    response = rawGame(25);
+    response.allPlayers[0].items = [{ itemID: 424242, count: 1, price: 10, slot: 0 }];
+    await recordTick();
+    await recordTick();
+    assert.deepEqual(globalThis.__liveRecorderFixture.refreshed, ["items"]);
     response = null;
     for (let attempt = 0; attempt < 4; attempt++) await recordTick();
     assert.equal(saves.length, 1, "LCU still identifies this match during the timeout");
