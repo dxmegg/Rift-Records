@@ -1,6 +1,5 @@
 import type { ArenaLobby, ChampionClassMap, ScoreBreakdown, ScoreInput } from "./opScore";
 import { championTraits } from "./champion-traits.ts";
-import { applyMatchTags } from "./rating-tags.ts";
 
 export type RatingMode = "mayhem" | "rift" | "aram" | "swiftplay";
 export type PillarId = "combat" | "survival" | "support" | "objectives" | "consistency";
@@ -11,23 +10,15 @@ export interface PillarScore {
   estimated?: boolean;
   note?: string;
 }
-export interface MatchTag {
-  id: string;
-  label: string;
-  category: "flow" | "macro" | "combat" | "tank" | "objective";
-  priority: number;
-  description: string;
-}
 export interface TempoEvidence {
   score: number;
   source: "timeline" | "live";
   checkpoints: number;
   momentum?: number;
-  laneLead?: boolean;
 }
 const ARAM_450 = {
-  curve: 1.6,
-  referenceScale: 1,
+  curve: 3,
+  referenceScale: 0.89,
   combatWeight: 4,
   kpReference: 0.9,
   kdaReference: 8,
@@ -36,8 +27,6 @@ const ARAM_450 = {
   deathRateCap: 1.15,
   deadShareCap: 0.45,
   kpBaseline: 0.66,
-  supportWeight: 1,
-  enchanterWeight: 2.5,
   supportReferenceScale: 1.15,
   objectivesWeight: 1.2,
   goldPerMinute: 720,
@@ -47,8 +36,8 @@ const ARAM_450 = {
   base: 95,
 };
 const SWIFTPLAY_480 = {
-  curve: 1.15,
-  referenceScale: 1,
+  curve: 3,
+  referenceScale: 0.73,
   combatWeight: 3.5,
   kpReference: 0.75,
   kdaReference: 8,
@@ -86,15 +75,57 @@ export const ratingConfig = {
   arena: ARENA,
   swiftplay: SWIFTPLAY_480,
   aram: ARAM_450,
-  mayhem: { curve: 8, referenceScale: 0.78 },
-  rift: { curve: 2, referenceScale: 0.9 },
+  mayhem: { curve: 10, referenceScale: 0.82 },
+  rift: { curve: 10, referenceScale: 0.73 },
   base: 90,
   bonusCap: 10,
   impactCap: 4,
-  minimumBuildSeconds: 600,
-  minimumSpend: 2500,
   economyMayhem: 0.5,
+  // Scoring KDA divides by 1 + this × deaths per minute.
+  kdaDeathWeight: 5,
+  // Gold ROI penalty limits: one huge damage dealer should not sink winning teammates.
+  roiPenalty: { loss: 2, win: 0.5 },
+  // A player stands out at `share` times an equal fifth of the team's total.
+  roles: {
+    share: 1.15,
+    supportShare: 1.5,
+    minProtectionPerMinute: 300,
+    tankWeight: 2,
+    // Front-liners are graded less on damage and KDA than the other roles.
+    tankCombatFactor: 0.67,
+    bruiserWeight: 1.5,
+    supportWeight: 2.5,
+  },
 };
+
+export type Role = "Damage" | "Tank" | "Bruiser" | "Support";
+
+// The champion's class decides only when the match itself shows no clear profile.
+const classRoles: Record<string, Role> = { Tank: "Tank", Fighter: "Bruiser", Support: "Support" };
+
+function matchRole(p: ScoreInput, allies: ScoreInput[], baseClass?: string): Role {
+  const limits = ratingConfig.roles;
+  const fallbackRole = classRoles[baseClass ?? ""] ?? "Damage";
+  if (p.teamPosition === "UTILITY") return "Support";
+  if (allies.length !== 5) return fallbackRole;
+  const share = (pick: (a: ScoreInput) => number) => {
+    const total = allies.reduce((sum, a) => sum + pick(a), 0);
+    return total > 0 ? (pick(p) * allies.length) / total : 0;
+  };
+  const damage = share((a) => a.totalDamageDealtToChampions) >= limits.share;
+  const front = share((a) => a.totalDamageTaken + (a.damageSelfMitigated ?? 0)) >= limits.share;
+  const minutes = Math.max(1, (p.gameDuration ?? 0) / 60);
+  if (
+    !damage &&
+    (p.allyProtection ?? 0) / minutes >= limits.minProtectionPerMinute &&
+    share((a) => a.allyProtection ?? 0) >= limits.supportShare
+  )
+    return "Support";
+  if (front) return damage ? "Bruiser" : "Tank";
+  if (damage) return "Damage";
+  // Crowd control alone marks a support only outside the front line, or every engage tank would.
+  return share((a) => a.timeCcingOthers ?? 0) >= limits.supportShare ? "Support" : fallbackRole;
+}
 const bounded = (x: number, min = 0, max = 1) => Math.min(max, Math.max(min, x));
 type Metric = { ratio: number; weight: number } | null;
 function metric(value: number | null | undefined, target: number, weight: number): Metric {
@@ -129,15 +160,6 @@ const roleNames: Record<string, string> = {
   UTILITY: "Support",
 };
 const front = new Set(["Vanguard", "Warden", "Juggernaut", "Diver", "Skirmisher"]);
-const sustainItems = new Set([1053, 3072, 3153, 3074, 6673]);
-const keystones = new Set([8010, 8021, 8437]);
-const dps = new Set([
-  "AP Assassin",
-  "AD Assassin",
-  "DPS Marksman",
-  "Caster / Poke Marksman",
-  "Skirmisher",
-]);
 const apItems = new Set([3089, 3100, 4645, 4646, 6655, 3116, 3157, 3118, 3137]);
 const adItems = new Set([3031, 3036, 3072, 3085, 6672, 6676, 3142, 3814, 6691, 6692, 3153]);
 const tankItems = new Set([3083, 3084, 3075, 3143, 6665, 3110, 3065, 2502, 6662]);
@@ -170,77 +192,55 @@ const augments = {
 };
 export const ratingStyleConfig = {
   front: [...front],
-  sustainItems: [...sustainItems],
-  keystones: [...keystones],
-  dps: [...dps],
   apItems: [...apItems],
   adItems: [...adItems],
   tankItems: [...tankItems],
   supportItems: [...supportItems],
   augments: Object.values(augments).map((m) => [...m]),
 };
-function buildProfile(
-  p: ScoreInput,
-  base: string | undefined,
-  useAugments: boolean,
-  arena = false,
-) {
+function buildProfile(p: ScoreInput, base: string | undefined) {
   const traits = championTraits(p.championId, base);
   const items = (p.items ?? []).map((id) =>
     (id >= 220000 && id < 230000) || (id >= 320000 && id < 330000) ? id % 10000 : id,
   );
-  const selectedAugments = useAugments ? (p.augments ?? []) : [];
-  const buildAugments = arena ? [...new Set(selectedAugments)] : selectedAugments;
+  const buildAugments = [...new Set(p.augments ?? [])];
   const signal = (group: Set<number>, augment?: Map<number, number>) => {
     const itemCount = items.filter((id) => group.has(id)).length;
     const matchingAugments = buildAugments.filter((id) => augment?.has(id));
     const augmentSignal =
-      arena && itemCount === 0 && matchingAugments.length < 2
+      itemCount === 0 && matchingAugments.length < 2
         ? 0
         : matchingAugments.reduce((sum, id) => sum + (augment?.get(id) ?? 0), 0);
     return itemCount * 2 + augmentSignal;
   };
   let subclass: string = traits.subclass ?? base ?? "Flexible";
-  const reliable =
-    arena ||
-    ((p.gameDuration ?? 0) >= ratingConfig.minimumBuildSeconds &&
-      (p.goldSpent == null || p.goldSpent >= ratingConfig.minimumSpend));
-  if (reliable) {
-    const ap = signal(apItems, augments.ap),
-      ad = signal(adItems, augments.ad),
-      tank = signal(tankItems, augments.tank),
-      support = signal(supportItems);
-    if (support >= 4 && support > Math.max(ap, ad, tank)) subclass = "Enchanter";
-    else if (tank >= 4 && tank > Math.max(ap, ad, support)) subclass = "Vanguard";
-    else if (
-      ap >= 4 &&
-      ap > Math.max(ad, tank, support) &&
-      (front.has(subclass) || traits.hybridDamage || subclass === "Enchanter")
-    )
-      subclass = traits.hybridDamage ? "AP Assassin" : "Burst Mage";
-    else if (
-      ad >= 4 &&
-      ad > Math.max(ap, tank, support) &&
-      (front.has(subclass) ||
-        traits.hybridDamage ||
-        subclass === "Enchanter" ||
-        p.championId === 555)
-    )
-      subclass =
-        traits.hybridDamage || p.championId === 555
-          ? "AD Assassin"
-          : base === "Fighter"
-            ? "Diver"
-            : "DPS Marksman";
-  }
+  const ap = signal(apItems, augments.ap),
+    ad = signal(adItems, augments.ad),
+    tank = signal(tankItems, augments.tank),
+    support = signal(supportItems);
+  if (support >= 4 && support > Math.max(ap, ad, tank)) subclass = "Enchanter";
+  else if (tank >= 4 && tank > Math.max(ap, ad, support)) subclass = "Vanguard";
+  else if (
+    ap >= 4 &&
+    ap > Math.max(ad, tank, support) &&
+    (front.has(subclass) || traits.hybridDamage || subclass === "Enchanter")
+  )
+    subclass = traits.hybridDamage ? "AP Assassin" : "Burst Mage";
+  else if (
+    ad >= 4 &&
+    ad > Math.max(ap, tank, support) &&
+    (front.has(subclass) || traits.hybridDamage || subclass === "Enchanter" || p.championId === 555)
+  )
+    subclass =
+      traits.hybridDamage || p.championId === 555
+        ? "AD Assassin"
+        : base === "Fighter"
+          ? "Diver"
+          : "DPS Marksman";
   const tanky =
     front.has(subclass) ||
     (subclass === "Catcher" && (traits.tankyCatcher || [8439, 8465].includes(p.runes?.[0] ?? 0)));
-  const selfSustain =
-    traits.selfSustain ||
-    (traits.sustainCombat &&
-      (keystones.has(p.runes?.[0] ?? 0) || items.some((id) => sustainItems.has(id))));
-  return { traits, subclass, tanky, selfSustain };
+  return { traits, subclass, tanky };
 }
 function endgameConsistency(
   p: ScoreInput,
@@ -280,7 +280,7 @@ export function arenaPillarBreakdowns(
   const breakdowns = new Map<number, ScoreBreakdown>();
   for (const p of players) {
     const base = classes?.[p.championId];
-    const { traits, subclass, tanky } = buildProfile(p, base, true, true);
+    const { traits, subclass, tanky } = buildProfile(p, base);
     const supportProfile =
       base === "Support" || ["Enchanter", "Catcher", "Warden"].includes(subclass);
     const duration = p.gameDuration != null && p.gameDuration > 0 ? p.gameDuration : null;
@@ -406,9 +406,7 @@ export function applyPillars(
   classes: ChampionClassMap | undefined,
   breakdowns: Map<number, ScoreBreakdown>,
   mode: RatingMode,
-  complete: boolean,
 ) {
-  const neutralScores = new Map<number, number>();
   const swiftplay = mode === "swiftplay";
   const rift = mode === "rift" || swiftplay;
   const aram = mode === "aram";
@@ -434,32 +432,29 @@ export function applyPillars(
     players.some(
       (p) => p.visionScore != null && Number.isFinite(p.visionScore) && p.visionScore >= 0,
     );
-  const sustain = (p: ScoreInput) =>
-    p.healOnTeammates != null && p.damageSelfMitigated != null
-      ? Math.max(0, p.totalHeal - p.healOnTeammates) + p.damageSelfMitigated
-      : null;
-  const sustainRef = runner(sustain);
   const mitigationRef = runner((x) => x.damageSelfMitigated),
     towerRef = runner((x) => x.turretTakedowns),
     objectiveRef = runner((x) => x.damageToObjectives);
   for (const p of players) {
     const b = breakdowns.get(p.participantId);
     if (!b) continue;
-    const { traits, subclass, tanky, selfSustain } = buildProfile(
-      p,
-      classes?.[p.championId],
-      !benchmarks,
-    );
     const allies = players.filter((x) => x.teamId === p.teamId),
       kills = allies.reduce((n, x) => n + x.kills, 0);
     const kp = kills ? (p.kills + p.assists) / kills : null;
     const rate = p.deaths / minutes(p),
-      kda = (p.kills + p.assists * 0.7) / Math.max(1, 1 + rate * 10);
-    const role = p.teamPosition ?? "",
-      utility = rift && role === "UTILITY";
-    const caster = ["Burst Mage", "Artillery / Poke", "Battlemage"].includes(subclass);
-    const roleSubclass = rift && role === "BOTTOM" && caster ? "APC" : subclass;
-    const combat = pillar("combat", benchmarks?.combatWeight ?? 3, [
+      kda = (p.kills + p.assists * 0.7) / (1 + rate * ratingConfig.kdaDeathWeight);
+    const position = p.teamPosition ?? "",
+      utility = rift && position === "UTILITY";
+    const role = matchRole(
+      // Positions are stored for queues without lanes too; only Rift queues may use them.
+      rift ? p : { ...p, teamPosition: "" },
+      allies,
+      classes?.[p.championId],
+    );
+    const tanky = role === "Tank" || role === "Bruiser";
+    const combatWeight =
+      (benchmarks?.combatWeight ?? 3) * (role === "Tank" ? ratingConfig.roles.tankCombatFactor : 1);
+    const combat = pillar("combat", combatWeight, [
       metric(p.totalDamageDealtToChampions / minutes(p), damageRef, 2),
       metric(kp, benchmarks?.kpReference ?? 0.9, 1),
       metric(kda, benchmarks?.kdaReference ?? 8, 1),
@@ -467,16 +462,19 @@ export function applyPillars(
     ]);
     const survival = pillar(
       "survival",
-      tanky ? (aram ? ARAM_450.tankWeight : 2) : aram ? ARAM_450.survivalWeight : 1,
+      role === "Tank"
+        ? aram
+          ? ARAM_450.tankWeight
+          : ratingConfig.roles.tankWeight
+        : role === "Bruiser"
+          ? ratingConfig.roles.bruiserWeight
+          : aram
+            ? ARAM_450.survivalWeight
+            : 1,
       tanky
         ? [
-            metric(
-              kp == null ? null : (p.totalDamageTaken / minutes(p)) * bounded(kp / 0.65),
-              takenRef,
-              2,
-            ),
+            metric(p.totalDamageTaken / minutes(p), takenRef, 2),
             metric(p.damageSelfMitigated, mitigationRef, 1),
-            selfSustain ? metric(sustain(p), sustainRef, 1) : null,
           ]
         : [
             metric(
@@ -490,13 +488,11 @@ export function applyPillars(
     );
     const vision = p.visionScore ?? (utility && hasVisionScores ? 0 : null);
     const control =
-      dps.has(subclass) && !utility
+      role === "Damage"
         ? []
         : [
-            subclass === "Enchanter" || subclass === "Catcher"
-              ? metric(p.allyProtection, shieldRef, 2)
-              : null,
-            traits.lightControl || dps.has(subclass) ? null : metric(p.timeCcingOthers, ccRef, 1),
+            role === "Support" && p.allyProtection ? metric(p.allyProtection, shieldRef, 2) : null,
+            metric(p.timeCcingOthers, ccRef, 1),
             rift
               ? metric(
                   vision == null ? null : vision / minutes(p),
@@ -505,16 +501,9 @@ export function applyPillars(
                 )
               : null,
           ];
-    const primarySupport = utility || subclass === "Enchanter";
     const support = pillar(
       "support",
-      aram
-        ? primarySupport
-          ? ARAM_450.enchanterWeight
-          : ARAM_450.supportWeight
-        : primarySupport
-          ? 2.5
-          : 1,
+      role === "Support" ? ratingConfig.roles.supportWeight : 1,
       control,
     );
     const gold = benchmarks
@@ -525,11 +514,10 @@ export function applyPillars(
         )
       : metric(p.goldEarned / minutes(p), rift ? 540 : 820, rift ? 1 : 7);
     const tower = metric(p.turretTakedowns, towerRef, rift || aram ? 1 : 3);
-    // The scoring weight uses its historical rule independently of the display tag.
     const splitWeight =
       rift &&
-      role !== "UTILITY" &&
-      role !== "JUNGLE" &&
+      position !== "UTILITY" &&
+      position !== "JUNGLE" &&
       p.cs != null &&
       p.cs / minutes(p) >= 7 &&
       kp != null &&
@@ -580,11 +568,6 @@ export function applyPillars(
           note: "Estimated from end-of-game stats (no timeline data)",
         };
     const pillars = [combat, survival, support, objectives, consistency];
-    if (traits.focus) {
-      const [id, factor] = traits.focus;
-      const focused = pillars.find((pillar) => pillar.id === id);
-      if (focused) focused.weight *= factor;
-    }
     const weights = pillars.reduce((sum, x) => sum + x.weight, 0);
     const avg = weights
       ? pillars.reduce((sum, x) => sum + (x.score ?? 0) * x.weight, 0) / weights
@@ -603,9 +586,8 @@ export function applyPillars(
           : p.doubleKills
             ? 1.125
             : 0;
-    const victoryBonus = p.win ? 4 : 0;
     const uncappedBonus =
-      victoryBonus +
+      (p.win ? 4 : 0) +
       carry +
       multikill +
       Math.min(1.5, (p.soloKills ?? 0) * 0.5) +
@@ -622,10 +604,14 @@ export function applyPillars(
       allies.length === 5 &&
       minutes(p) >= 10 &&
       share >= 0.12 &&
-      !["Vanguard", "Warden", "Catcher", "Enchanter"].includes(subclass)
+      role !== "Tank" &&
+      role !== "Support"
         ? roi >= 1
           ? 2.5 * bounded((roi - 1) / 0.35)
-          : -2 * bounded((1 - roi) / 0.3)
+          : -Math.min(
+              p.win ? ratingConfig.roiPenalty.win : ratingConfig.roiPenalty.loss,
+              2 * bounded((1 - roi) / 0.3),
+            )
         : 0;
     const impact = bounded(
       roiImpact + (tempo?.momentum ?? 0) - (p.largeShutdownsConceded ?? 0),
@@ -634,24 +620,13 @@ export function applyPillars(
     );
     b.variant = "pillars";
     b.pillars = pillars;
-    b.subclass = roleSubclass;
-    b.roleLabel = [
-      rift ? (roleNames[role] ?? "Flexible role") : null,
-      [traits.specialist ?? classes?.[p.championId], roleSubclass].filter(Boolean).join(" · "),
-    ]
-      .filter(Boolean)
-      .join(" | ");
+    b.subclass = role;
+    b.roleLabel = rift && roleNames[position] ? `${roleNames[position]} | ${role}` : role;
     b.bonusesTotal = bonus;
     b.impactTotal = impact;
     b.raw = ((benchmarks?.base ?? ratingConfig.base) / 100) * avg + bonus + impact;
     b.flags.consistencyFallback = tempo == null;
     b.score = Math.round(bounded(b.raw, 0, b.flags.afk ? 10 : 100));
     b.tags = [];
-    if (complete) {
-      const withoutVictory =
-        b.raw - bonus + Math.min(ratingConfig.bonusCap, uncappedBonus - victoryBonus);
-      neutralScores.set(p.participantId, bounded(withoutVictory, 0, b.flags.afk ? 10 : 100));
-    }
   }
-  if (complete) applyMatchTags(players, breakdowns, mode, neutralScores);
 }

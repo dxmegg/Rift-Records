@@ -1494,7 +1494,7 @@ const transitional = computeMatchScores(
   sqliteInputs.map((input) => ({ ...input, queueId: 3270 })),
   getChampionClasses(),
 ).get(1);
-assert.equal(readRating(ratingJson(transitional, false))?.variant, "transitional");
+assert.equal(readRating(ratingJson(transitional))?.variant, "transitional");
 const rendererInputs = scoreInputsFor(detailPlayers, {
   queue_id: 2400,
   game_duration: sqliteInputs[0].gameDuration ?? 0,

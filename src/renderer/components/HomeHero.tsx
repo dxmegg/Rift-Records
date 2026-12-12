@@ -1,5 +1,6 @@
 import type { ChampionData, HomeDashboardPayload, HomeTimePeriod } from "../../shared/api";
 import { scoreClass } from "../lib/quality";
+import { Hint } from "./Hint";
 import ChampionIcon from "./ChampionIcon";
 import { getChampionName } from "../hooks/useChampions";
 import { formatCompact, formatNumber } from "../lib/format";
@@ -77,18 +78,16 @@ export function HomeHero({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-lol-text">
-            <span>{formatNumber(totalGames)} games played</span>
+            <Hint
+              text={
+                remakes > 0
+                  ? `${formatNumber(remakes)} ${remakes === 1 ? "remake" : "remakes"} not counted`
+                  : null
+              }
+            >
+              <span>{formatNumber(totalGames)} games played</span>
+            </Hint>
             {totalGames > 0 && <span>{formatPlayTime(totalTimeSeconds)} played</span>}
-            {remakes > 0 && (
-              <span
-                title="Remade games are left out of every statistic"
-                className="inline-flex items-center gap-1.5 rounded-full border border-lol-border/70 bg-white/[0.04] px-2.5 py-0.5 text-caption"
-              >
-                <i className="h-1.5 w-1.5 rounded-full bg-lol-text/60" />
-                {formatNumber(remakes)} {remakes === 1 ? "remake" : "remakes"}
-                <span className="text-fg-subtle">not counted</span>
-              </span>
-            )}
           </div>
         </div>
         <div className="flex items-center gap-3">

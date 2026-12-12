@@ -6,7 +6,6 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { championTraits } from "../src/shared/champion-traits.ts";
-import { applyMatchTags, riftGoldTrends } from "../src/shared/rating-tags.ts";
 import {
   arenaVictory,
   completeArenaLobby,
@@ -255,7 +254,7 @@ const withoutOutlier = computeRating(
 );
 assert.equal(arenaRating.get(1).raw, withoutOutlier.get(1).raw);
 assert.deepEqual(
-  computeRating(arenaPlayers.map((p) => ({ ...p, goldEarned: 200000, goldSpent: 0 }))),
+  computeRating(arenaPlayers.map((p) => ({ ...p, goldEarned: 200000 }))),
   arenaRating,
 );
 const fightless = computeRating(
@@ -576,6 +575,19 @@ const swiftplay = lobby(480, 10, (id) => ({
 }));
 const swiftplayRating = computeRating(swiftplay, classMap).get(1);
 assert.ok(swiftplayRating.roleLabel.startsWith("Top |"));
+const unplaced = swiftplay.map((p) => ({ ...p, teamPosition: "" }));
+assert.ok(!computeRating(unplaced, classMap).get(1).roleLabel.includes("|"));
+// Poor gold efficiency costs a winner at most 0.5 and a loser at most 2.
+for (const [id, expected] of [
+  [1, -0.5],
+  [6, -2],
+]) {
+  const players = lobby(2400, 10, (i) => ({
+    gameDuration: 1200,
+    ...(i === id && { totalDamageDealtToChampions: 1000 }),
+  }));
+  assert.equal(computeRating(players, {}).get(id).impactTotal, expected);
+}
 assert.equal(swiftplayRating.pillars.find((p) => p.id === "consistency").score, 67);
 assert.notDeepEqual(
   swiftplayRating.pillars,
@@ -588,9 +600,10 @@ assert.notDeepEqual(
 const aram = lobby(450, 10, (id) => ({
   championId: id === 1 ? 36 : id,
   items: id === 1 ? [3083] : [],
+  totalDamageTaken: id === 1 ? 60000 : 20000,
   damageDealtToTurrets: 500,
   turretTakedowns: 1,
-  tempo: { score: 62, source: "timeline", checkpoints: 2, roam: true, laneLead: true },
+  tempo: { score: 62, source: "timeline", checkpoints: 2, roam: true },
 }));
 const aramRating = computeRating(aram, classMap).get(1);
 assert.deepEqual(
@@ -614,9 +627,8 @@ assert.ok(
 );
 
 for (const id of [268, 31, 9, 41, 150, 104, 74, 10, 85, 76, 133, 27, 17, 26]) {
-  assert.ok(championTraits(id).specialist && championTraits(id).focus);
+  assert.ok(championTraits(id).specialist);
 }
-assert.equal(championTraits(16).lightControl, true);
 assert.equal(championTraits(412).tankyCatcher, true);
 assert.equal(championTraits(555).tankyCatcher, false);
 assert.equal(championTraits(9999, "Mage").subclass, "Burst Mage");
@@ -629,7 +641,7 @@ const gradeOne = (over) =>
     { 99: "Mage", 555: "Support", 51: "Marksman" },
   ).get(1);
 const apc = gradeOne({ championId: 99, teamPosition: "BOTTOM" });
-assert.equal(apc.subclass, "APC");
+assert.equal(apc.roleLabel, "Bottom | Damage");
 const fallback = apc.pillars.find((p) => p.id === "consistency");
 assert.ok(Number.isInteger(fallback.score) && fallback.score >= 0 && fallback.score <= 100);
 assert.ok(fallback.weight > 0 && fallback.estimated);
@@ -643,213 +655,62 @@ const support = gradeOne({
   championId: 555,
   teamPosition: "UTILITY",
   items: [3142, 3814],
-  goldSpent: 6000,
   visionScore: 50,
 });
-assert.ok(support.roleLabel.includes("Support") && support.subclass === "AD Assassin");
+assert.equal(support.roleLabel, "Support | Support");
+// The match profile decides; the champion class only fills in when nothing stands out.
+for (const [over, baseClass, expected] of [
+  [{}, "Mage", "Damage"],
+  [{}, "Fighter", "Bruiser"],
+  [{ totalDamageDealtToChampions: 60000 }, "Tank", "Damage"],
+  [{ totalDamageTaken: 60000 }, "Mage", "Tank"],
+  [{ totalDamageDealtToChampions: 60000, totalDamageTaken: 60000 }, "Mage", "Bruiser"],
+  [{ totalDamageTaken: 60000, timeCcingOthers: 200 }, "Mage", "Tank"],
+  [{ allyProtection: 20000 }, "Mage", "Support"],
+]) {
+  const players = lobby(2400, 10, (id) => ({
+    gameDuration: 1200,
+    allyProtection: 1000,
+    ...(id === 1 && over),
+  }));
+  assert.equal(computeRating(players, { 1: baseClass }).get(1).roleLabel, expected);
+}
 assert.ok(support.pillars.find((p) => p.id === "support").weight > 0);
 const checkpoints = gradeOne({
   championId: 51,
   teamPosition: "TOP",
-  tempo: { score: 68, source: "timeline", checkpoints: 4, laneLead: true },
-  tagEvidence: { roams: 2, epicTotal: 0, epics: 0 },
+  tempo: { score: 68, source: "timeline", checkpoints: 4 },
   cs: 220,
   turretTakedowns: 4,
   damageDealtToTurrets: 4000,
   kills: 2,
   assists: 1,
 });
-assert.ok(checkpoints.tags.some((tag) => tag.id === "roamer"));
-assert.ok(checkpoints.tags.some((tag) => tag.id === "lane-owner"));
-assert.ok(checkpoints.tags.some((tag) => tag.id === "splitpusher"));
 assert.equal(consistency(checkpoints), 68);
 assert.equal(checkpoints.flags.consistencyFallback, false);
-for (const [queue, role, damage, allyDamage, emptyAlly, tag, weighted] of [
-  [420, "TOP", 1000, 750, false, false, true], // Old weight uses the 25% threshold.
-  [420, "TOP", 2500, 1400, false, true, true],
-  [420, "TOP", 2499, 1400, false, false, true],
-  [420, "TOP", 4000, 4000, false, true, true],
-  [480, null, 7999, 3000, false, false, true],
-  [480, null, 8000, 5000, false, false, true],
-  [480, null, 8000, 5000, true, true, true],
-  [480, "JUNGLE", 8000, 3000, false, false, false],
+for (const [queue, role, damage, allyDamage, emptyAlly, weighted] of [
+  [420, "TOP", 1000, 750, false, true], // Old weight uses the 25% threshold.
+  [420, "TOP", 2500, 1400, false, true],
+  [420, "TOP", 2499, 1400, false, true],
+  [420, "TOP", 4000, 4000, false, true],
+  [480, null, 7999, 3000, false, true],
+  [480, null, 8000, 5000, false, true],
+  [480, null, 8000, 5000, true, true],
+  [480, "JUNGLE", 8000, 3000, false, false],
 ]) {
   const players = lobby(queue, 10, (id) => ({
     damageDealtToTurrets: id === 1 ? damage : id === 2 && emptyAlly ? 0 : allyDamage,
     ...(id === 1 && { teamPosition: role, cs: 220, turretTakedowns: 0, kills: 2, assists: 1 }),
   }));
   const rating = computeRating(players, classMap).get(1);
-  assert.equal(
-    rating.tags.some((t) => t.id === "splitpusher"),
-    tag,
-  );
   assert.equal(rating.pillars.find((p) => p.id === "objectives").weight, weighted ? 2.5 : 1.5);
 }
 
-const tagIds = (b) => b.tags.map((t) => t.id);
-for (const [roams, expected] of [
-  [1, []],
-  [2, ["roamer"]],
-  [3, ["roamer"]],
-  [4, ["second-jungler"]],
-]) {
-  const b = gradeOne({ tagEvidence: { roams, epicTotal: 0, epics: 0 } });
-  assert.deepEqual(
-    tagIds(b).filter((id) => id === "roamer" || id === "second-jungler"),
-    expected,
-  );
-}
-
-for (const [roams, expected, description] of [
-  [4, "roamer", /^Two to four/],
-  [5, "second-jungler", /^At least five/],
-]) {
-  const b = computeRating(
-    lobby(480, 10, (id) =>
-      id === 1
-        ? {
-            teamPosition: "TOP",
-            tagEvidence: { roams, epicTotal: 0, epics: 0 },
-          }
-        : {},
-    ),
-    classMap,
-  ).get(1);
-  const tags = b.tags.filter((t) => t.id === "roamer" || t.id === "second-jungler");
-  assert.deepEqual(
-    tags.map((t) => t.id),
-    [expected],
-  );
-  assert.match(tags[0].description, description);
-}
-for (const [queueId, goldEarned, hasWellFed, hasGlassCannon] of [
-  [450, 15000, false, false],
-  [450, 15200, true, false],
-  [2400, 15000, true, true],
-]) {
-  const b = computeRating(
-    lobby(queueId, 10, (id) => ({
-      goldEarned: id === 1 ? goldEarned : 10000,
-      totalDamageDealtToChampions: id === 1 ? 31000 : 20000,
-      damageSelfMitigated: 3000,
-    })),
-    classMap,
-  ).get(1);
-  assert.equal(tagIds(b).includes("well-fed"), hasWellFed);
-  assert.equal(tagIds(b).includes("glass-cannon"), hasGlassCannon);
-  if (queueId === 450 && hasWellFed)
-    assert.match(b.tags.find((t) => t.id === "well-fed").description, /27\.5%/);
-}
-for (const [queueId, deaths, expected] of [
-  [2400, 6, "painless"],
-  [2400, 7, "heavy-duty"],
-  [450, 6, "target-dummy"],
-]) {
-  const b = computeRating(
-    lobby(queueId, 10, (id) =>
-      id === 1
-        ? {
-            deaths,
-            secondsDead: 180,
-            totalDamageTaken: 50000,
-          }
-        : {},
-    ),
-    classMap,
-  ).get(1);
-  assert.deepEqual(
-    b.tags.filter((t) => t.category === "tank").map((t) => t.id),
-    [expected],
-  );
-}
-
-const goldAt = (minute, blueGold, redGold = 25000) => ({
-  timestampMs: minute * 60000,
-  blueGold,
-  redGold,
-});
-const comeback = riftGoldTrends([goldAt(10, 22000), goldAt(11, 22000)], "rift");
-assert.equal(comeback.get(100).behind, true);
-assert.equal(comeback.get(200).ahead, true);
-assert.equal(riftGoldTrends([goldAt(10, 22000), goldAt(12, 22000)], "rift").get(100).behind, false);
-assert.equal(riftGoldTrends([goldAt(10, 23500), goldAt(11, 23500)], "rift").get(100).behind, false);
-const lateGold = [goldAt(10, 25000), goldAt(15, 29000), goldAt(16, 29000)];
-assert.equal(riftGoldTrends(lateGold, "rift").get(100).scaling, false);
-const scaling = riftGoldTrends(lateGold, "swiftplay").get(100);
-assert.equal(scaling.scaling, true);
-assert.ok(
-  tagIds(gradeOne({ tagEvidence: { roams: 0, epics: 0, epicTotal: 0, gold: scaling } })).includes(
-    "chill-we-scale",
-  ),
-);
-const comebackRating = gradeOne({
-  objectivesStolen: 1,
-  tagEvidence: { roams: 0, epics: 4, epicTotal: 6, gold: { ...comeback.get(100), scaling: true } },
-});
-assert.deepEqual(tagIds(readRating(JSON.stringify(comebackRating))), [
-  "mine",
-  "ggez",
-  "dragon-slayer",
-]);
-const thrownRating = gradeOne({
-  win: false,
-  tagEvidence: { roams: 0, epics: 4, epicTotal: 7, gold: comeback.get(200) },
-});
-assert.deepEqual(tagIds(thrownRating), ["thrown"]);
-
-const tankIds = ["painless", "heavy-duty", "target-dummy"];
-for (const [deaths, secondsDead, expected] of [
-  [3, 144, ["painless"]],
-  [5, 240, ["heavy-duty"]],
-  [8, 360, ["target-dummy"]],
-  [9, 360, []],
-  [0, null, []],
-]) {
-  assert.deepEqual(
-    tagIds(gradeOne({ deaths, secondsDead, totalDamageTaken: 50000 })).filter((id) =>
-      tankIds.includes(id),
-    ),
-    expected,
-  );
-}
-const glass = gradeOne({
-  totalDamageDealtToChampions: 80000,
-  damageSelfMitigated: 3000,
-  goldEarned: 26000,
-  deaths: 2,
-  secondsDead: 120,
-});
-assert.ok(["glass-cannon", "discipline", "well-fed"].every((id) => tagIds(glass).includes(id)));
-assert.ok(
-  !tagIds(gradeOne({ totalDamageDealtToChampions: 80000, damageSelfMitigated: null })).includes(
-    "glass-cannon",
-  ),
-);
-
-const comparisonLobby = lobby(420, 10, (id) => ({ teamPosition: roles[(id - 1) % 5] }));
-const comparison = computeRating(comparisonLobby, classMap);
-const neutral = new Map(comparisonLobby.map((p) => [p.participantId, p.teamId === 100 ? 68 : 40]));
-neutral.set(1, 84);
-neutral.set(6, 82);
-applyMatchTags(comparisonLobby, comparison, "rift", neutral);
-assert.ok(tagIds(comparison.get(1)).includes("carry"));
-assert.deepEqual(tagIds(comparison.get(6)), ["team-diff"]);
-neutral.set(6, 69);
-applyMatchTags(comparisonLobby, comparison, "rift", neutral);
-assert.ok(tagIds(comparison.get(1)).includes("role-diff"));
-assert.deepEqual(
-  tagIds(
-    computeRating(
-      comparisonLobby.slice(0, 9).map((p) => ({ ...p, objectivesStolen: 1 })),
-      classMap,
-    ).get(1),
-  ),
-  [],
-);
-assert.deepEqual(
-  gradeOne({ championId: 51, totalDamageTaken: 0, totalHeal: 0, timeCcingOthers: 0 }).score,
-  gradeOne({ championId: 51, totalDamageTaken: 20000, totalHeal: 15000, timeCcingOthers: 50 })
-    .score,
+// A damage role is not graded on crowd control.
+const carryOnly = { championId: 51, totalDamageDealtToChampions: 80000 };
+assert.equal(
+  gradeOne({ ...carryOnly, timeCcingOthers: 0 }).score,
+  gradeOne({ ...carryOnly, timeCcingOthers: 50 }).score,
 );
 // The explicit split and JSON output accept and report a candidate on holdout.
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "rr-calibration-test-"));

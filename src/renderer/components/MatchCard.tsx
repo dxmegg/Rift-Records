@@ -6,7 +6,7 @@ import type { MatchListItem } from "../../shared/api";
 import { readRating } from "../../shared/opScore";
 import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
 import { useRuneData } from "../hooks/useChampions";
-import { ScoreBreakdownTooltip, ScoreBreakdownTrigger, RatingTags } from "./ScoreBreakdownTooltip";
+import { ScoreBreakdownTooltip, ScoreBreakdownTrigger } from "./ScoreBreakdownTooltip";
 import { formatDuration, formatNumber, formatTimeAgo, gameEndedAt, kdaRatio } from "../lib/format";
 import { parseRuneIds, splitRuneSelections } from "../lib/runes";
 import { parseAugmentIds } from "./AugmentGrid";
@@ -194,7 +194,6 @@ export function MatchCard({
             <p>Rating breakdown unavailable.</p>
           )}
         </ScoreBreakdownTrigger>
-        <RatingTags tags={rating?.tags} />
       </div>
 
       <div>

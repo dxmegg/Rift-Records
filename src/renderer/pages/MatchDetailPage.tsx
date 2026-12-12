@@ -1,5 +1,4 @@
 import {
-  RatingTags,
   ScoreBreakdownTooltip,
   ScoreBreakdownTrigger,
 } from "../components/ScoreBreakdownTooltip";
@@ -208,7 +207,6 @@ export default function MatchDetailPage() {
                           <p>Rating breakdown unavailable.</p>
                         )}
                       </ScoreBreakdownTrigger>
-                      <RatingTags tags={score?.tags} expanded />
                     </Tile>
                   )}
                   <Tile label="Damage" sub={`${perMin(self.totalDamageDealtToChampions)} dpm`}>

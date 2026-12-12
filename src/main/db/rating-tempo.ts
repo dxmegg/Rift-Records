@@ -1,12 +1,6 @@
 import { db } from "../db";
 import { gunzipSync } from "node:zlib";
 import type { StoredLiveBody } from "../../shared/api";
-import {
-  ratingTagConfig,
-  riftGoldTrends,
-  type RiftGoldFrame,
-  type RiftTagEvidence,
-} from "../../shared/rating-tags";
 import { ratingConfig, type RatingMode, type TempoEvidence } from "../../shared/rift-rating";
 
 interface Player {
@@ -72,12 +66,6 @@ function compare(
       });
   }
   return result;
-}
-function laneAt(x: number, y: number) {
-  if ((y > 10500 && x < 10500) || (x < 3300 && y > 5000)) return "TOP";
-  if ((x > 10500 && y < 10500) || (y < 3300 && x > 5000)) return "BOTTOM";
-  if (Math.abs(x - y) < 1700 && x > 4000 && x < 11000) return "MIDDLE";
-  return null;
 }
 export function gameTempo(
   gameId: number,
@@ -184,92 +172,7 @@ export function gameTempo(
       const evidence = result.get(p.participant_id);
       if (!evidence) continue;
       evidence.momentum = lateTeams.has(p.team_id) ? 1.5 : 0;
-      const opponents = players.filter(
-        (peer) =>
-          peer.team_id !== p.team_id && p.team_position && p.team_position === peer.team_position,
-      );
-      if (opponents.length === 1 && evidence.source === "timeline")
-        evidence.laneLead = [1, 2].every((bucket) => {
-          const own = samples.find((s) => s.id === p.participant_id && s.bucket === bucket)?.gold;
-          const other = samples.find(
-            (s) => s.id === opponents[0].participant_id && s.bucket === bucket,
-          )?.gold;
-          return own != null && other != null && other > 0 && own >= other * 1.1;
-        });
     }
   }
-  return result;
-}
-
-export function gameTagEvidence(gameId: number, players: Player[], mode: "rift" | "swiftplay") {
-  const result = new Map<number, RiftTagEvidence>();
-  if (
-    players.length !== 10 ||
-    new Set(players.map((p) => p.participant_id)).size !== 10 ||
-    players.filter((p) => p.team_id === 100).length !== 5 ||
-    players.filter((p) => p.team_id === 200).length !== 5
-  )
-    return result;
-
-  const frames = db
-    .prepare(`
-    SELECT f.timestamp_ms AS timestampMs,
-           SUM(CASE WHEN p.team_id = 100 THEN f.gold ELSE 0 END) AS blueGold,
-           SUM(CASE WHEN p.team_id = 200 THEN f.gold ELSE 0 END) AS redGold
-    FROM match_timeline_frames f
-    JOIN match_participants p ON p.game_id = f.game_id AND p.participant_id = f.participant_id
-    WHERE f.game_id = ? AND f.timestamp_ms >= ? AND f.gold > 0
-    GROUP BY f.timestamp_ms, f.frame_index
-    HAVING COUNT(*) = 10 AND SUM(p.team_id = 100) = 5 AND SUM(p.team_id = 200) = 5
-    ORDER BY f.timestamp_ms, f.frame_index
-    LIMIT 500
-  `)
-    .all(gameId, ratingTagConfig.gold.firstMinute * 60_000 - 20_000) as RiftGoldFrame[];
-  const gold = frames.length > 0 ? riftGoldTrends(frames, mode) : undefined;
-
-  const events = db
-    .prepare(`
-    SELECT event_type, killer_id, assisting_participant_ids, position_x, position_y
-    FROM match_timeline_events WHERE game_id = ? AND (
-      (event_type = 'CHAMPION_KILL' AND timestamp_ms >= 0 AND timestamp_ms < ?
-        AND position_x IS NOT NULL AND position_y IS NOT NULL)
-      OR (event_type = 'ELITE_MONSTER_KILL' AND monster_type IN ('DRAGON', 'BARON_NASHOR', 'RIFTHERALD'))
-    )
-    ORDER BY event_index LIMIT 1000
-  `)
-    .all(gameId, ratingTagConfig.roam.beforeMs) as {
-    event_type: string;
-    killer_id: number | null;
-    assisting_participant_ids: string | null;
-    position_x: number | null;
-    position_y: number | null;
-  }[];
-
-  let epicTotal = 0;
-  const byId = new Map(players.map((p) => [p.participant_id, p]));
-  for (const p of players) {
-    result.set(p.participant_id, { roams: 0, epics: 0, epicTotal: 0, gold: gold?.get(p.team_id) });
-  }
-  for (const event of events) {
-    const epic = event.event_type === "ELITE_MONSTER_KILL";
-    if (epic) epicTotal++;
-    const lane =
-      event.position_x != null && event.position_y != null
-        ? laneAt(event.position_x, event.position_y)
-        : null;
-    if (!epic && !lane) continue;
-    const credited = new Set((event.assisting_participant_ids?.match(/\d+/g) ?? []).map(Number));
-    if (event.killer_id != null) credited.add(event.killer_id);
-    for (const id of credited) {
-      const p = byId.get(id);
-      const evidence = result.get(id);
-      if (!p || !evidence) continue;
-      const role = p.team_position === "UTILITY" ? "BOTTOM" : p.team_position;
-      if (epic) evidence.epics++;
-      else if ((role === "TOP" || role === "MIDDLE" || role === "BOTTOM") && lane !== role)
-        evidence.roams++;
-    }
-  }
-  for (const evidence of result.values()) evidence.epicTotal = epicTotal;
   return result;
 }

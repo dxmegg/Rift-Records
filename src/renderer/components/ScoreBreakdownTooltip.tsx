@@ -9,6 +9,7 @@ import {
   type ScoreComponent,
   type ScoreComponentKey,
 } from "../../shared/opScore";
+import type { PillarScore } from "../../shared/rift-rating";
 
 const COMPONENT_LABELS: Record<ScoreComponentKey, string> = {
   kda: "KDA",
@@ -134,7 +135,7 @@ export function ScoreBreakdownTrigger({
         ref={content}
         aria-label="Score breakdown"
         align="center"
-        side="bottom"
+        side="right"
         collisionPadding={12}
         sticky="always"
         hideWhenDetached
@@ -238,94 +239,167 @@ function Chip({ label, hint, value }: { label: string; hint?: string; value: str
 
 const pillarLabels = {
   combat: "Combat",
-  survival: "Survival & Frontline",
-  support: "Support & Control",
-  objectives: "Objectives & Economy",
-  consistency: "Consistency & Tempo",
+  survival: "Survival",
+  support: "Support",
+  objectives: "Economy",
+  consistency: "Tempo",
 } as const;
 
-export function RatingTags({
-  tags,
-  expanded = false,
-}: {
-  tags: ScoreBreakdown["tags"];
-  expanded?: boolean;
-}) {
-  if (!tags?.length) return null;
-  const chips = tags.slice(0, 3).map((tag) => (
-    <span key={tag.id} title={tag.description}>
-      {tag.label}
-    </span>
-  ));
+// One line saying what a pillar measures for this player.
+function pillarSource(id: PillarScore["id"], { system, subclass }: ScoreBreakdown): string {
+  const front = subclass === "Tank" || subclass === "Bruiser";
+  if (system === "arena") {
+    if (id === "survival") return "alive, front line";
+    if (id === "objectives") return "final placement";
+  }
+  switch (id) {
+    case "combat":
+      return "damage, kills, KDA";
+    case "survival":
+      return front ? "damage taken, mitigated" : "time alive";
+    case "support":
+      return (
+        (subclass === "Support" ? "heals, shields, CC" : "crowd control") +
+        (system === "sr" ? ", vision" : "")
+      );
+    case "objectives":
+      return system === "sr" ? "gold, towers, CS" : "gold, towers";
+    case "consistency":
+      return "gold, XP, CS vs opponents";
+  }
+}
+
+// The number as a sum: what play earned in each pillar out of what the pillar could give,
+// then bonuses and impact on top. Bar length is the pillar's weight, fill is what was earned.
+function PillarBreakdown({ breakdown }: { breakdown: ScoreBreakdown }) {
+  const pillars = (breakdown.pillars ?? []).filter((p) => p.score != null || p.note);
+  const weight = pillars.reduce((sum, p) => sum + p.weight, 0);
+  const average = pillars.reduce((sum, p) => sum + (p.score ?? 0) * p.weight, 0) / (weight || 1);
+  const bonuses = breakdown.bonusesTotal ?? 0;
+  const impact = breakdown.impactTotal ?? 0;
+  const play = breakdown.raw - bonuses - impact;
+  // Points a perfect average is worth: the mode's base, recovered from the stored total.
+  const base = average > 0 ? Math.min(100, (play / average) * 100) : 90;
+  const points = (p: PillarScore) => (weight ? (p.weight / weight) * base : 0);
+  const widest = Math.max(...pillars.map(points), 1);
+  const percent = (value: number) => `${Math.min(100, Math.max(0, value))}%`;
+  const parts = [
+    {
+      label: "play",
+      value: play + Math.min(0, impact),
+      text: play.toFixed(1),
+      tone: "bg-lol-crimson-bright",
+    },
+    {
+      label: "bonuses",
+      value: bonuses,
+      text: `+${bonuses.toFixed(1)}`,
+      tone: "bg-lol-crimson-bright/55",
+    },
+    {
+      label: "impact",
+      value: impact,
+      text: `${impact < 0 ? "−" : "+"}${Math.abs(impact).toFixed(1)}`,
+      tone: "bg-lol-crimson-bright/30",
+    },
+  ];
   return (
-    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-caption text-lol-text">
-      {chips}
-      {tags.length > 3 &&
-        (expanded ? (
-          <details>
-            <summary className="cursor-pointer">+{tags.length - 3}</summary>
-            {tags.slice(3).map((tag) => (
-              <p key={tag.id}>
-                {tag.label} · {tag.description}
-              </p>
+    <section aria-label="Rift Rating breakdown" className="space-y-2">
+      <header className="flex items-center justify-between gap-3">
+        <div>
+          <h3 className="font-display font-semibold leading-tight text-lol-text-bright">
+            Rift Rating
+          </h3>
+          <p className="text-caption text-lol-text">
+            {breakdown.roleLabel}
+            {breakdown.lobbyRank &&
+              ` · Rank ${breakdown.lobbyRank.place}/${breakdown.lobbyRank.size}`}
+          </p>
+        </div>
+        <strong className={`font-display text-section ${scoreClass(breakdown.score)}`}>
+          {breakdown.score}
+        </strong>
+      </header>
+
+      {breakdown.system !== "arena" && (
+        <div>
+          <div className="flex h-2 overflow-hidden rounded-tile bg-lol-border" aria-hidden="true">
+            {parts.map((part) => (
+              <div key={part.label} className={part.tone} style={{ width: percent(part.value) }} />
             ))}
-          </details>
-        ) : (
-          <span>+{tags.length - 3}</span>
+          </div>
+          <p className="mt-1 flex flex-wrap gap-x-3 text-caption tabular-nums text-lol-text">
+            {parts.map((part) => (
+              <span key={part.label} className="inline-flex items-center gap-1">
+                <i className={`h-2 w-2 rounded-item ${part.tone}`} aria-hidden="true" />
+                <b className="text-lol-text-bright">{part.text}</b> {part.label}
+              </span>
+            ))}
+          </p>
+        </div>
+      )}
+
+      <div className="space-y-1.5 border-t border-lol-border pt-2">
+        {pillars.map((p) => (
+          <div key={p.id}>
+            <div className="flex items-baseline justify-between gap-2 text-caption">
+              <span className="min-w-0">
+                <span className="font-semibold text-lol-text-bright">
+                  {breakdown.system === "arena" && p.id === "objectives"
+                    ? "Placement"
+                    : pillarLabels[p.id]}
+                </span>{" "}
+                <span className="text-lol-text">
+                  {p.score == null || p.estimated ? "" : pillarSource(p.id, breakdown)}
+                </span>
+              </span>
+              <span className="shrink-0 tabular-nums text-lol-text">
+                {p.score == null ? (
+                  "—"
+                ) : (
+                  <>
+                    <b className="text-lol-text-bright">
+                      {Math.round((points(p) * p.score) / 100)}
+                    </b>
+                    /{Math.round(points(p))}
+                  </>
+                )}
+              </span>
+            </div>
+            {p.score != null && (
+              <div
+                className="mt-0.5 h-1.5 rounded-item bg-lol-border"
+                style={{ width: percent((points(p) / widest) * 100) }}
+              >
+                <div
+                  className="h-full rounded-item bg-lol-crimson-bright"
+                  style={{ width: percent(p.score) }}
+                />
+              </div>
+            )}
+            {(p.score == null || p.estimated) && p.note && (
+              <p className="text-caption text-lol-text">{p.note}</p>
+            )}
+          </div>
         ))}
-    </div>
+      </div>
+
+      {breakdown.system !== "arena" && (
+        <p className="border-t border-lol-border pt-1.5 text-caption leading-snug text-lol-text">
+          Bonuses: win, carry, multikills, saves.
+          <br />
+          Impact: gold efficiency, objectives, shutdowns.
+        </p>
+      )}
+      {breakdown.raw > 100 && <p className="text-caption">Rating is capped at 100</p>}
+      {breakdown.flags.afk && <p className="text-caption">AFK · Rating limited to 10</p>}
+    </section>
   );
 }
 
 export function ScoreBreakdownTooltip({ breakdown }: { breakdown: ScoreBreakdown }) {
   if (breakdown.variant === "pillars" && breakdown.pillars) {
-    return (
-      <section aria-label="Rift Rating breakdown" className="space-y-3">
-        <header className="flex items-start justify-between gap-3">
-          <div>
-            <h3 className="font-display font-semibold text-lol-text-bright">Rift Rating</h3>
-            <p className="text-caption text-lol-text">{breakdown.roleLabel}</p>
-          </div>
-          <div className="shrink-0 text-right">
-            <strong className={scoreClass(breakdown.score)}>{breakdown.score}</strong>
-            {breakdown.lobbyRank && (
-              <div className="text-caption text-lol-text">
-                Rank {breakdown.lobbyRank.place}/{breakdown.lobbyRank.size}
-              </div>
-            )}
-          </div>
-        </header>
-        {breakdown.pillars.map((p) => (
-          <div key={p.id}>
-            <div className="flex justify-between gap-2 text-caption">
-              <span>
-                {breakdown.system === "arena" && p.id === "objectives"
-                  ? "Placement"
-                  : pillarLabels[p.id]}
-              </span>
-              <span className="font-mono tabular-nums">{p.score ?? "—"}</span>
-            </div>
-            {p.score != null && (
-              <div className="mt-1 h-1 bg-lol-border">
-                <div className="h-full bg-lol-gold" style={{ width: p.score + "%" }} />
-              </div>
-            )}
-            {p.note && <p className="mt-1 text-caption text-lol-text">{p.note}</p>}
-            {p.score === null && !p.note && (
-              <p className="text-caption text-lol-text">Excluded from this rating</p>
-            )}
-          </div>
-        ))}
-        {breakdown.system !== "arena" && (
-          <p className="text-caption text-lol-text">
-            Bonuses +{breakdown.bonusesTotal?.toFixed(1)} · Impact{" "}
-            {breakdown.impactTotal?.toFixed(1)}
-          </p>
-        )}
-        {breakdown.flags.afk && <p className="text-caption">AFK · Rating limited to 10</p>}
-        <RatingTags tags={breakdown.tags} />
-      </section>
-    );
+    return <PillarBreakdown breakdown={breakdown} />;
   }
   const adjust = Math.abs(breakdown.adjust) >= 0.05;
   const chips =

@@ -46,6 +46,7 @@ import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AugmentIcon from "./AugmentIcon";
+import { Hint } from "./Hint";
 import { parseAugmentIds } from "./AugmentGrid";
 import ChampionIcon from "./ChampionIcon";
 import ItemIcon from "./ItemIcon";
@@ -278,17 +279,14 @@ function HeroStat({
       </div>
       <CardContent>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-          <QualityValue
-            tier={quality ?? null}
-            className={`font-display text-headline font-bold leading-none ${quality && quality !== "fair" ? "" : valueColor}`}
-          >
-            {available ? value : "—"}
-          </QualityValue>
-          {note && (
-            <span className="text-caption text-fg-subtle" title={note}>
-              {note}
-            </span>
-          )}
+          <Hint text={note}>
+            <QualityValue
+              tier={quality ?? null}
+              className={`font-display text-headline font-bold leading-none ${quality && quality !== "fair" ? "" : valueColor}`}
+            >
+              {available ? value : "—"}
+            </QualityValue>
+          </Hint>
         </div>
         <div className={available ? undefined : "invisible"} aria-hidden={!available}>
           <div className="mt-2.5">

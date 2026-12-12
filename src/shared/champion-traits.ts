@@ -40,26 +40,6 @@ const byId = new Map<number, Subclass>();
 for (const name of Object.keys(subclasses) as Subclass[]) {
   for (const id of subclasses[name]) byId.set(id, name);
 }
-// Specialists keep their own emphasis when their effective subclass changes with a build.
-const specialistFocus: Record<
-  number,
-  readonly ["combat" | "survival" | "support" | "objectives", number]
-> = {
-  268: ["combat", 1.25],
-  31: ["survival", 1.35],
-  9: ["support", 1.2],
-  41: ["objectives", 1.2],
-  150: ["survival", 1.15],
-  104: ["combat", 1.15],
-  74: ["objectives", 1.35],
-  10: ["combat", 1.3],
-  85: ["support", 1.25],
-  76: ["combat", 1.1],
-  133: ["objectives", 1.15],
-  27: ["survival", 1.25],
-  17: ["objectives", 1.25],
-  26: ["support", 1.4],
-};
 const specialistById = new Map(
   Object.entries(specialists).map(([id, value]) => [Number(id), value]),
 );
@@ -71,20 +51,13 @@ const fallback: Record<string, Subclass> = {
   Assassin: "AD Assassin",
   Marksman: "DPS Marksman",
 };
-const sustainCombat = [11, 23, 24, 39, 55, 84, 104, 114, 157, 200, 234, 777, 887];
-const innateSustain = [2, 8, 19, 31, 36, 48, 50, 75, 82, 106, 122, 266, 420];
 const tankyCatchers = [53, 412, 497];
-const lightControl = [16, 37, 350, 902];
 const hybridDamage = [10, 42, 55, 76, 84, 96, 110, 145];
 export const traitConfig = {
   subclasses,
   specialists,
-  specialistFocus,
   fallback,
-  sustainCombat,
-  innateSustain,
   tankyCatchers,
-  lightControl,
   hybridDamage,
 };
 
@@ -93,12 +66,8 @@ export function championTraits(id: number, baseClass?: string) {
   const subclass = special?.[1] ?? byId.get(id) ?? fallback[baseClass ?? ""];
   return {
     subclass,
-    focus: specialistFocus[id],
     specialist: special?.[0],
-    selfSustain: innateSustain.includes(id),
-    sustainCombat: sustainCombat.includes(id),
     hybridDamage: hybridDamage.includes(id),
     tankyCatcher: tankyCatchers.includes(id),
-    lightControl: lightControl.includes(id),
   };
 }

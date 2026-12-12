@@ -1,12 +1,10 @@
 import { ARENA_QUEUE_IDS, isArenaQueue, MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM } from "./queues.ts";
 import { traitConfig } from "./champion-traits.ts";
-import { applyMatchTags, ratingTagConfig, type RiftTagEvidence } from "./rating-tags.ts";
 import {
   arenaPillarBreakdowns,
   applyPillars,
   ratingConfig,
   ratingStyleConfig,
-  type MatchTag,
   type PillarScore,
   type RatingMode,
   type TempoEvidence,
@@ -30,7 +28,7 @@ export function ratingMode(queue?: number | null): RatingMode | null {
 // Stored scores are recomputed at startup whenever the code version or the hash of every number
 // below changes (scoreConfigHash), so tuning a weight needs no manual version bump. Settings →
 // Repair rescores unconditionally, which is the way out when stored values went stale.
-export const SCORE_FORMULA_VERSION = 11;
+export const SCORE_FORMULA_VERSION = 12;
 
 // championId → Data Dragon class tag ("Assassin" | "Fighter" | "Mage" |
 // "Marksman" | "Support" | "Tank"). Supplied by the caller from live champion
@@ -81,8 +79,6 @@ export interface ScoreInput {
   win: boolean;
   // Missing measurements are optional so older or incomplete lobbies can still be scored.
   tempo?: TempoEvidence;
-  tagEvidence?: RiftTagEvidence;
-  goldSpent?: number | null;
   runes?: Array<number | null>;
   primaryStyle?: number | null;
   secondaryStyle?: number | null;
@@ -168,7 +164,8 @@ export interface ScoreBreakdown {
   roleLabel?: string;
   subclass?: string;
   pillars?: PillarScore[];
-  tags?: MatchTag[];
+  // Always empty: match tags were removed, the field stays in the stored format.
+  tags?: [];
   bonusesTotal?: number;
   impactTotal?: number;
   version?: number;
@@ -296,13 +293,6 @@ export function readRating(json?: string | null): ScoreBreakdown | null {
       ) ||
       new Set(value.pillars.map((p: PillarScore) => p.id)).size !== ratingPillarIds.length ||
       !Array.isArray(value.tags) ||
-      !value.tags.every(
-        (t: MatchTag) =>
-          t &&
-          typeof t.id === "string" &&
-          typeof t.label === "string" &&
-          typeof t.description === "string",
-      ) ||
       typeof value.roleLabel !== "string" ||
       !Number.isFinite(value.bonusesTotal) ||
       !Number.isFinite(value.impactTotal)
@@ -1793,7 +1783,6 @@ export function computeMatchScoreBreakdowns(
         true,
         (p) => arenaVictory(lobby, p.placement) === true,
       );
-      applyMatchTags(participants, breakdowns, "arena");
     }
     return breakdowns;
   }
@@ -1806,7 +1795,7 @@ export function computeMatchScoreBreakdowns(
     if (!complete) for (const b of breakdowns.values()) b.badge = null;
     return breakdowns;
   }
-  applyPillars(participants, classes, breakdowns, mode, complete);
+  applyPillars(participants, classes, breakdowns, mode);
   for (const b of breakdowns.values()) {
     b.badge = null;
     // The pillar view uses its own accounting. Legacy terms are transient inputs, not stored results.
@@ -1842,7 +1831,6 @@ export function scoreConfigHash(): string {
     traitConfig,
     ratingConfig,
     ratingStyleConfig,
-    ratingTagConfig,
     SCORE_TUNING,
     MULTIKILL_BONUS,
     [WIN_BONUS, ARENA_WIN_BONUS, FIRST_PLACE_BONUS, FIRST_BLOOD_BONUS, OBJECTIVE_STEAL_BONUS],

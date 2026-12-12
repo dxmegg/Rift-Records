@@ -1,4 +1,4 @@
-import { gameTagEvidence, gameTempo } from "./rating-tempo";
+import { gameTempo } from "./rating-tempo";
 import { invalidateDashboardCache } from "./dashboard-cache";
 import { db } from "../db";
 import { hasScoreBreakdownColumns } from "./schema";
@@ -183,14 +183,8 @@ export function scoreInputsFromRows(
       : undefined;
   const duration = ctx?.gameDuration ?? rows[0]?.game_duration;
   const tempo = gameId != null && mode ? gameTempo(gameId, rows, mode, duration) : undefined;
-  const tagEvidence =
-    gameId != null && (mode === "rift" || mode === "swiftplay")
-      ? gameTagEvidence(gameId, rows, mode)
-      : undefined;
   return rows.map((r) => ({
     tempo: tempo?.get(r.participant_id),
-    tagEvidence: tagEvidence?.get(r.participant_id),
-    goldSpent: r.gold_spent,
     participantId: r.participant_id,
     teamId: r.team_id,
     puuid: r.puuid,
@@ -373,11 +367,8 @@ export function runScoreBackfillIfNeeded(onProgress?: (done: number, total: numb
 // Rewrites match_participants.score for every player of a game. The score columns on player_stats
 // and tracked_game_stats only cover the tracked accounts; this one feeds the other players' scores
 // (team averages, friends), which would otherwise keep the old formula's numbers.
-export function ratingJson(score?: PlayerScore | null, tracked = true): string | null {
-  const b = score?.breakdown;
-  if (!b) return null;
-  // Transitional breakdowns carry no tags, and readRating rejects them when the field is present.
-  return JSON.stringify(tracked || b.variant === "transitional" ? b : { ...b, tags: [] });
+export function ratingJson(score?: PlayerScore | null): string | null {
+  return score?.breakdown ? JSON.stringify(score.breakdown) : null;
 }
 
 // Without a list, every game; with one, only those (the repair of chosen games)
@@ -435,7 +426,7 @@ export function backfillScores(gameIds?: readonly number[]): number {
       for (const p of inputs) {
         updateParticipantStmt.run(
           scores.get(p.participantId)?.score ?? null,
-          ratingJson(scores.get(p.participantId), false),
+          ratingJson(scores.get(p.participantId)),
           win(p),
           row.game_id,
           p.participantId,
