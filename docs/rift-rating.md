@@ -167,7 +167,7 @@ Ingest flags any game shorter than 300 seconds as a remake. From 300 through 599
 
 | Saved row | Fields updated by `backfillScores` |
 | --- | --- |
-| `match_participants` | `score` and `score_breakdown_json` for each participant. The JSON includes raw score, rank and badge when available. `ratingJson` sets the participant copy's tags to an empty array. |
+| `match_participants` | `score` and `score_breakdown_json` for each participant. The JSON includes raw score, rank and badge when available. For pillar breakdowns `ratingJson` sets the participant copy's tags to an empty array; transitional breakdowns are stored unchanged. |
 | `player_stats` | `score`, `score_raw`, `score_badge` and the full `score_breakdown_json` for the match's owner. When needed, the owner lookup falls back from the saved account identifier to matching champion and K/D/A. |
 | `tracked_game_stats` | The same four fields for every tracked account already stored for the match, using a participant with the matching account identifier. |
 
