@@ -57,6 +57,7 @@ export {
   listUsedItemIds,
 } from "./matches";
 export { getSetting, setSetting } from "./settings";
+export { fillTimelineDeaths, getDeathSummary } from "./deaths";
 export {
   insertGameFull,
   refreshParticipantTelemetry,

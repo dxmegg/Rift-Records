@@ -48,6 +48,7 @@ const PAGE_TITLES: Record<string, string> = {
   history: "History",
   match: "Match",
   test: "Live game",
+  "last-game": "Last game",
   "match-history": "Match history",
 };
 

@@ -13,6 +13,7 @@ import {
   PanelLeftIcon,
   ShieldIcon,
   SparklesIcon,
+  TimerIcon,
   TrendingUpIcon,
   TrophyIcon,
   StarIcon,
@@ -25,6 +26,7 @@ type NavIcon = (props: SVGProps<SVGSVGElement>) => React.JSX.Element;
 
 const NAV_ICONS: Record<string, NavIcon> = {
   "/test": ZapIcon,
+  "/last-game": TimerIcon,
   "/home": HomeIcon,
   "/profile": UserIcon,
   "/match-history": MedalIcon,
@@ -41,6 +43,7 @@ const NAV_ICONS: Record<string, NavIcon> = {
 
 const TABS = [
   { to: "/test", label: "LIVE GAME" },
+  { to: "/last-game", label: "LAST GAME" },
   { to: "/home", label: "HOME" },
   { to: "/profile", label: "YOUR PROFILE" },
   { to: "/match-history", label: "MATCH HISTORY" },
@@ -57,7 +60,7 @@ const TABS = [
 
 // Each tab appears in exactly one group, or in the tools zone at the bottom
 const NAV_GROUPS = [
-  { title: "Play", paths: ["/test", "/home", "/profile", "/match-history"] },
+  { title: "Play", paths: ["/test", "/last-game", "/home", "/profile", "/match-history"] },
   { title: "Analytics", paths: ["/champions", "/items", "/augments", "/trends", "/records"] },
   { title: "Social & progress", paths: ["/friends", "/achievements", "/misc"] },
 ];

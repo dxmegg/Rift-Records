@@ -767,6 +767,7 @@ export async function importData(
     const replace = db.transaction((gameId: number, status: Record<string, unknown>) => {
       deleteTimelineFrames.run(gameId);
       deleteTimelineEvents.run(gameId);
+      db.prepare("DELETE FROM timeline_deaths WHERE game_id = ?").run(gameId);
       writeTimelineStatus(status);
       const rows = rowsFor.iterate(gameId) as Iterable<{ kind: TimelinePart; body: string }>;
       for (const { kind, body } of rows) {

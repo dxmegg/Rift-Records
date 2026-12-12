@@ -29,7 +29,9 @@ function Metric({ label, value, tone = "" }: { label: string; value: string; ton
 // The most recent stored game with everything the post-game screen gave us (damage, augments, items),
 // plus how strong your champion got in it, as recorded while it was being played.
 export function LiveLastGame() {
-  const [match, setMatch] = useState<MatchListItem | null>(null);
+  // undefined while the first read is running, null when nothing is stored
+  const [match, setMatch] = useState<MatchListItem | null>();
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,9 +39,13 @@ export function LiveLastGame() {
       window.api
         .getHomeMatchList("all", undefined, 1)
         .then((p) => {
-          if (!cancelled) setMatch(p.matches[0] ?? null);
+          if (cancelled) return;
+          setMatch(p.matches[0] ?? null);
+          setFailed(false);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!cancelled) setFailed(true);
+        });
     void load();
     const off = window.api.onGamesUpdated(() => void load());
     return () => {
@@ -48,7 +54,18 @@ export function LiveLastGame() {
     };
   }, []);
 
-  if (!match) return null;
+  if (!match)
+    return (
+      <Panel variant="tile">
+        <p className="text-body text-lol-text" role="status">
+          {failed
+            ? "Could not load the last game."
+            : match === null
+              ? "No games stored yet."
+              : "Loading…"}
+        </p>
+      </Panel>
+    );
   const augments = parseAugmentIds(match.augment_ids);
   const items = [
     match.item0,
@@ -65,14 +82,9 @@ export function LiveLastGame() {
   return (
     <Panel variant="tile" accent={win ? "var(--color-lol-win)" : "var(--color-lol-loss)"}>
       <Title
-        aside={
-          <span className="text-body text-lol-text">
-            {QUEUE_LABELS[match.queue_id] ?? `Queue ${match.queue_id}`} ·{" "}
-            {formatTimeAgo(gameEndedAt(match))}
-          </span>
-        }
+        aside={<span className="text-body text-lol-text">{formatTimeAgo(gameEndedAt(match))}</span>}
       >
-        Last game
+        {QUEUE_LABELS[match.queue_id] ?? `Queue ${match.queue_id}`}
       </Title>
 
       <div className="flex flex-wrap items-center gap-5">

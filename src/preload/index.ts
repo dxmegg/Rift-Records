@@ -5,6 +5,7 @@ import type { BrowseQuery } from "../shared/table-browser";
 import type { ConfirmRequest } from "../shared/confirm";
 import type { RepairToolId } from "../shared/repairs";
 import type {
+  DeathSummaryFilter,
   ScanMode,
   BackfillProgress,
   GamesUpdate,
@@ -335,6 +336,15 @@ const api: ElectronAPI = {
   getItemData: (patch?: string) => ipcRenderer.invoke("dragon:items", patch),
 
   getSummonerSpellData: () => ipcRenderer.invoke("dragon:summoner-spells"),
+  getDeathSummary: (filter: DeathSummaryFilter) => ipcRenderer.invoke("db:death-summary", filter),
+  onDeathProgress: (callback: (progress: { done: number; total: number }) => void) => {
+    const handler = (_event: unknown, progress: { done: number; total: number }) =>
+      callback(progress);
+    ipcRenderer.on("db:death-progress", handler);
+    return () => ipcRenderer.removeListener("db:death-progress", handler);
+  },
+  getChampionAbilities: (championIds: number[]) =>
+    ipcRenderer.invoke("dragon:champion-abilities", championIds),
 
   getChampionItemStats: (
     championId: number | null,

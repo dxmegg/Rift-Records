@@ -27,6 +27,7 @@ const Achievements = lazy(() => import("./pages/Achievements"));
 const Challenges = lazy(() => import("./pages/Challenges"));
 const MatchDetailPage = lazy(() => import("./pages/MatchDetailPage"));
 const Live = lazy(() => import("./pages/Live"));
+const LastGame = lazy(() => import("./pages/LastGame"));
 const MatchHistory = lazy(() => import("./pages/MatchHistory"));
 const DebugTesting = lazy(() => import("./pages/DebugTesting"));
 const Wip = lazy(() => import("./pages/Wip"));
@@ -64,6 +65,7 @@ export default function App() {
         <Route element={<AppShell />}>
           <Route path="/" element={<Navigate to="/home" replace />} />
           <Route path="/test" element={<Live />} />
+          <Route path="/last-game" element={<LastGame />} />
           <Route path="/home" element={<Home />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/match-history" element={<MatchHistory />} />

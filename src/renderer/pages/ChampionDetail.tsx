@@ -29,6 +29,7 @@ import {
 } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
 import { useViewState } from "../hooks/useViewState";
+import { DeathSummaryView } from "../components/DeathSummaryView";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatDuration, formatNumber, formatPlain, formatPlaytime } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
@@ -234,6 +235,13 @@ function SummaryPanels({ detail }: { detail: ChampionDetailStats }) {
     </div>
   );
 }
+
+const DEATH_DAYS: Record<HomeTimePeriod, number | null> = {
+  "24h": 1,
+  "7d": 7,
+  "30d": 30,
+  full: null,
+};
 
 export default function ChampionDetail() {
   const { championId = "" } = useParams<{ championId: string }>();
@@ -692,6 +700,18 @@ export default function ChampionDetail() {
           </Section>
         ))}
       </div>
+
+      <Section title="What kills you" hint="From match timelines">
+        <DeathSummaryView
+          filter={{
+            queue: scopedQueue,
+            account,
+            days: DEATH_DAYS[timePeriod],
+            patch,
+            championId: id,
+          }}
+        />
+      </Section>
 
       {shownRecords.length > 0 && (
         <Section title="Personal records">

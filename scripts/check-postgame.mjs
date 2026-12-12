@@ -14,6 +14,13 @@ import {
   stripEogSecrets,
   withGameEnd,
 } from "../src/shared/eog.ts";
+import {
+  hitKind,
+  playerDeaths,
+  storedDeaths,
+  summarizeDeaths,
+  topAttackers,
+} from "../src/shared/deaths.ts";
 import { mergeAccountData, EMPTY_ACCOUNT_DATA } from "../src/shared/account-data.ts";
 
 // Capture after a game
@@ -173,3 +180,88 @@ for (const [saved, parsed, rebuilding, kept] of [
   [7, null, false, 7],
 ])
   assert.equal(mergeTelemetry(saved, parsed, rebuilding), kept);
+
+const hit = (over) => ({
+  participantId: 6,
+  type: "OTHER",
+  spellName: "ahriq",
+  spellSlot: 0,
+  basic: false,
+  physical: 0,
+  magic: 100,
+  true: 0,
+  ...over,
+});
+// [hit fields, kind]
+for (const [over, kind] of [
+  [{}, "Q"],
+  [{ spellName: "ahribasicattack", spellSlot: 64, basic: true }, "Auto attack"],
+  [{ spellName: "leonabasicattack", spellSlot: 64 }, "Auto attack"],
+  [{ spellName: "caitlynpassive" }, "Passive"],
+  [{ spellName: "summonerdot", spellSlot: 4 }, "Summoner spell"],
+  [{ spellName: "snowballfollowupcast", spellSlot: 5 }, "Summoner spell"],
+  [{ spellName: "nunuesnowballburstfire", spellSlot: 2 }, "E"],
+  [{ spellName: "6698active", spellSlot: 7 }, "Item"],
+  [{ spellName: "augment_aram_bladewaltz", spellSlot: 52 }, "Augment"],
+  [{ type: "TOWER", participantId: 0 }, "Turret"],
+  [{ spellName: "" }, "Other"],
+])
+  assert.equal(hitKind(hit(over)), kind);
+const deaths = playerDeaths(
+  [
+    {
+      event_type: "CHAMPION_KILL",
+      timestamp_ms: 5000,
+      victim_id: 1,
+      killer_id: 6,
+      assisting_participant_ids: "[7]",
+      damage_received: [hit({}), hit({ magic: 50 }), hit({ participantId: 7, magic: 400 })],
+    },
+    { event_type: "CHAMPION_KILL", victim_id: 2 },
+  ],
+  1,
+);
+assert.equal(deaths.length, 1);
+assert.equal(deaths[0].magic, 550);
+assert.deepEqual(
+  deaths[0].sources.map((s) => [s.attackerId, s.magic]),
+  [
+    [7, 400],
+    [6, 150],
+  ],
+);
+assert.deepEqual(topAttackers(deaths, 1), [{ attackerId: 7, total: 400 }]);
+
+const stored = storedDeaths({
+  frames: [
+    {
+      events: [
+        {
+          type: "CHAMPION_KILL",
+          timestamp: 125_000,
+          victimId: 1,
+          killerId: 6,
+          victimDamageReceived: [
+            { participantId: 6, type: "OTHER", spellName: "ahriq", spellSlot: 0, magicDamage: 300 },
+            { participantId: 0, type: "TOWER", physicalDamage: 100 },
+          ],
+        },
+      ],
+    },
+  ],
+});
+const enemies = new Map([[6, 103]]);
+const game = (championId, deaths) => ({
+  participantId: 1,
+  championId,
+  enemies,
+  deaths,
+});
+const summary = summarizeDeaths([game(10, stored), game(20, [])], null);
+assert.deepEqual([summary.games, summary.deaths, summary.turretDamage], [2, 1, 100]);
+assert.deepEqual(summary.byMinute, [0, 0, 1]);
+// Faced in both games, hurt you in one
+assert.deepEqual(summary.threats, [{ championId: 103, damage: 300, games: 2, kills: 1 }]);
+// A picked champion narrows everything but the list of your champions
+const picked = summarizeDeaths([game(10, stored), game(20, [])], 20);
+assert.deepEqual([picked.games, picked.deaths, picked.yourChampions.length], [1, 0, 2]);

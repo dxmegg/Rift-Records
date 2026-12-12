@@ -1,5 +1,5 @@
 import { Suspense, useEffect } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import RecoveryBanner from "./RecoveryBanner";
 import { Rail } from "./Rail";
@@ -7,6 +7,7 @@ import { TopBar } from "./TopBar";
 import { NewGameToasts } from "./NewGameToasts";
 import { ConfirmHost } from "./ConfirmHost";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { useLcuStatus } from "../hooks/useLcuStatus";
 import { startUpdater } from "../hooks/useUpdater";
 
 export function AppShell() {
@@ -15,6 +16,14 @@ export function AppShell() {
   useEffect(() => {
     void startUpdater();
   }, []);
+
+  // Opens Live Game when a game starts. Once per game: a tab picked afterwards stays open
+  const inGame = useLcuStatus() === "ingame";
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (inGame) void navigate("/test");
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- navigate changes on every route
+  }, [inGame]);
 
   return (
     <div className="flex h-full w-full min-h-0">

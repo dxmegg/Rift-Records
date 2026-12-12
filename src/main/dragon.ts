@@ -4,6 +4,7 @@ import { getDataDir } from "./paths";
 import augmentDescriptions from "./augment-descriptions.json";
 import { addQueueLabels, QUEUE_LABELS, toQueueNames } from "../shared/queues";
 import { type StaticSet, withModeChampions } from "../shared/static-data";
+import type { ChampionAbilities, ChampionAbilityKey } from "../shared/api";
 
 // Every one of these requests gates something the UI waits on: champion data
 // blocks dragon:champions, db:teammate-detail and data:repair-puuids, and a
@@ -997,6 +998,44 @@ export function resolveAugmentIcon(id: number, patch?: string): Promise<string |
     augmentIconPending.set(key, pending);
   }
   return pending;
+}
+
+const abilityCache = new Map<number, ChampionAbilities>();
+
+const abilityIconUrl = (iconPath: string): string =>
+  `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/${iconPath
+    .replace("/lol-game-data/assets/", "")
+    .toLowerCase()}`;
+
+export async function loadChampionAbilities(championId: number): Promise<ChampionAbilities> {
+  const cached =
+    abilityCache.get(championId) ?? readDragonCache<ChampionAbilities>(`abilities-${championId}`);
+  if (cached) {
+    abilityCache.set(championId, cached);
+    return cached;
+  }
+  try {
+    const data = await fetchJson(
+      `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champions/${championId}.json`,
+    );
+    const abilities: ChampionAbilities = {};
+    const add = (key: ChampionAbilityKey, spell: any) => {
+      if (spell?.name && spell.abilityIconPath)
+        abilities[key] = { name: spell.name, iconUrl: abilityIconUrl(spell.abilityIconPath) };
+    };
+    add("Passive", data?.passive);
+    for (const spell of data?.spells ?? []) {
+      const key = String(spell?.spellKey).toUpperCase();
+      if (key === "Q" || key === "W" || key === "E" || key === "R") add(key, spell);
+    }
+    abilityCache.set(championId, abilities);
+    writeDragonCache(`abilities-${championId}`, abilities);
+    return abilities;
+  } catch (err) {
+    const stale = readDragonCacheStale<ChampionAbilities>(`abilities-${championId}`);
+    if (stale) return stale;
+    throw err;
+  }
 }
 
 // ---- Static data panel: what each set holds on disk, and a forced refresh ----

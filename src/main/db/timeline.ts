@@ -12,6 +12,7 @@ import {
   QUEUE_ID_MAYHEM_CUSTOM,
   TUTORIAL_QUEUE_IDS,
 } from "../../shared/queues";
+import { readHits } from "../../shared/deaths";
 import { parseTimeline, wardPlacer, type ParsedTimeline } from "../timeline";
 import { fetchMatchTimeline } from "../riot-api";
 import { db } from "../db";
@@ -140,11 +141,25 @@ function addPayloadDetails(gameId: number, frames: TimelineFrame[], events: Time
   for (const frame of frames) {
     const stats = source[frame.frame_index]?.participantFrames?.[frame.participant_id]?.damageStats;
     frame.damage = stats?.totalDamageDoneToChampions ?? null;
+    frame.taken =
+      typeof stats?.physicalDamageTaken === "number" &&
+      typeof stats.magicDamageTaken === "number" &&
+      typeof stats.trueDamageTaken === "number"
+        ? {
+            physical: stats.physicalDamageTaken,
+            magic: stats.magicDamageTaken,
+            true: stats.trueDamageTaken,
+          }
+        : null;
   }
   // event_index counts every event of every frame, in order
   const sourceEvents = source.flatMap((f) => f?.events ?? []);
   for (const event of events) {
     const rawEvent = sourceEvents[event.event_index];
+    const hits = rawEvent?.victimDamageReceived;
+    if (event.event_type === "CHAMPION_KILL" && Array.isArray(hits)) {
+      event.damage_received = readHits(hits);
+    }
     if (event.event_type === "ITEM_UNDO") {
       event.item_id = rawEvent?.beforeId || rawEvent?.afterId || null;
     }
@@ -537,6 +552,8 @@ export function insertTimeline(gameId: number, parsed: ParsedTimeline, rawPayloa
 
     db.prepare("DELETE FROM match_timeline_frames WHERE game_id = ?").run(gameId);
     db.prepare("DELETE FROM match_timeline_events WHERE game_id = ?").run(gameId);
+    // Counted again from the new timeline the next time the death summary is opened
+    db.prepare("DELETE FROM timeline_deaths WHERE game_id = ?").run(gameId);
 
     const insertFrame = db.prepare(`
       INSERT INTO match_timeline_frames (

@@ -62,6 +62,7 @@ import {
 import { restoreSummonerFull } from "../../src/main/db/summoner";
 import { getChampionData } from "../../src/main/dragon";
 import { getTimeline, insertTimeline } from "../../src/main/db/timeline";
+import { fillTimelineDeaths, getDeathSummary } from "../../src/main/db/deaths";
 import { savePostGameData } from "../../src/main/db/live-stats";
 import { participantRowsFromRaw } from "../../src/main/db/payload-parse";
 import { parseTimeline } from "../../src/main/timeline";
@@ -1007,7 +1008,8 @@ db.prepare("UPDATE games SET raw_gz = ? WHERE game_id = 3213").run(
   zlib.gzipSync(JSON.stringify(olderPayload)),
 );
 assert.equal(rebuildGamesFromRaw([3213]).rebuilt, 1);
-assert.deepEqual(laterStats.get(), [0, 11, 4, 0]);
+// A repair replaces a stored zero with what the payload holds, other saved values stay
+assert.deepEqual(laterStats.get(), [0, 11, 4, 10]);
 
 // ---- a file that breaks off halfway still gets the repairs after its games ----
 const whole = zlib.gunzipSync(fs.readFileSync(exportFile));
@@ -1309,6 +1311,34 @@ assert.equal(getTimeline(1001)?.events[0].participant_id, 7);
 assert.equal(storedWardOwner(), null);
 assert.equal(rebuildGamesFromRaw([1001]).timelines, 1);
 assert.equal(storedWardOwner(), 7);
+
+// Deaths are counted from the stored timeline, and counted again after it is replaced
+const ownerSlot = db
+  .prepare(
+    "SELECT mp.participant_id FROM match_participants mp JOIN games g ON g.game_id = mp.game_id AND g.puuid = mp.puuid WHERE g.game_id = 1001",
+  )
+  .pluck()
+  .get() as number;
+const deathTimeline = {
+  info: {
+    frames: [
+      {
+        timestamp: 60_000,
+        participantFrames: { 7: { participantId: 7 } },
+        events: [{ type: "CHAMPION_KILL", victimId: ownerSlot, killerId: 7, timestamp: 61_000 }],
+      },
+    ],
+  },
+};
+const storedDeathRows = () =>
+  db.prepare("SELECT COUNT(*) FROM timeline_deaths WHERE game_id = 1001").pluck().get();
+insertTimeline(1001, parseTimeline(deathTimeline), deathTimeline);
+await fillTimelineDeaths(() => {});
+assert.equal(storedDeathRows(), 1);
+const deathSummary = getDeathSummary({ days: null, championId: null });
+assert.deepEqual([deathSummary.deaths, deathSummary.byMinute], [1, [0, 1]]);
+insertTimeline(1001, parseTimeline(deathTimeline), deathTimeline);
+assert.equal(storedDeathRows(), 0);
 // A stored game without teams (old Riot sync) leaves the team rows as they are
 const teamsOf = (gameId: number) =>
   db.prepare("SELECT * FROM match_teams WHERE game_id = ? ORDER BY team_id").all(gameId);

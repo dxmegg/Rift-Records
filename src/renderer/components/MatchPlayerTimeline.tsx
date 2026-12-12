@@ -1,11 +1,13 @@
 import { useState } from "react";
 import type { TimelineData } from "../../shared/api";
+import { totalDamage } from "../../shared/deaths";
 import { lastTakedownMs, purchaseOrder, skillOrder } from "../../shared/match-build";
 import { getItemName, useItemData } from "../hooks/useChampions";
 import { formatDuration, formatNumber } from "../lib/format";
 import type { parseParticipants } from "../lib/participants";
 import ChampionIcon from "./ChampionIcon";
 import ItemIcon from "./ItemIcon";
+import { MatchDeaths } from "./MatchDeaths";
 import { LineChart } from "./LineChart";
 import { Panel } from "./Panel";
 import { Title } from "./live/shared";
@@ -18,9 +20,10 @@ const CHARTS = [
   { key: "cs", title: "CS", color: "var(--theme-win)" },
   { key: "gold", title: "Gold earned", color: "var(--color-lol-gold)" },
   { key: "damage", title: "Damage to champions", color: "var(--theme-loss)" },
+  { key: "taken", title: "Damage taken", color: "var(--theme-orange)" },
 ] as const;
 
-// One player at a time: how their CS, gold and damage grew, what they bought and levelled
+// One player at a time: how their CS, gold and damage grew, what killed them, what they bought and levelled
 export function MatchPlayerTimeline({
   data,
   players,
@@ -82,9 +85,11 @@ export function MatchPlayerTimeline({
         </div>
       </Panel>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {CHARTS.map(({ key, title, color }) => {
-          const values = frames.map((f) => f[key] ?? 0);
+          const values = frames.map((f) =>
+            key === "taken" ? (f.taken ? totalDamage(f.taken) : 0) : (f[key] ?? 0),
+          );
           return values.some((v) => v > 0) ? (
             <Panel key={key} variant="tile">
               <Title>{title}</Title>
@@ -100,6 +105,8 @@ export function MatchPlayerTimeline({
           ) : null;
         })}
       </div>
+
+      <MatchDeaths data={data} players={players} player={player} />
 
       {skills.length > 0 && (
         <Panel variant="tile">

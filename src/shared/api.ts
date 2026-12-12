@@ -2735,6 +2735,9 @@ export interface ElectronAPI {
   cacheDragonAsset: (remoteUrl: string) => Promise<string | null>;
   getItemData: (patch?: string) => Promise<ItemData>;
   getSummonerSpellData: () => Promise<SummonerSpellData>;
+  getChampionAbilities: (championIds: number[]) => Promise<Record<number, ChampionAbilities>>;
+  getDeathSummary: (filter: DeathSummaryFilter) => Promise<DeathSummary>;
+  onDeathProgress: (callback: (progress: { done: number; total: number }) => void) => () => void;
   onStatusChanged: (callback: (status: LcuStatus) => void) => () => void;
   onGamesUpdated: (callback: (update: GamesUpdate) => void) => () => void;
   // Questions the main process asks in the window (backup, storage); the answer is a button index
@@ -2875,6 +2878,27 @@ export interface TimelineStatus {
   fetch_error: string | null;
 }
 
+export interface DamageSplit {
+  physical: number;
+  magic: number;
+  true: number;
+}
+
+// One line of a death's damage report, as the League client records it
+export interface DeathHit extends DamageSplit {
+  // 0 for turrets, minions and monsters
+  participantId: number;
+  type: string;
+  spellName: string;
+  spellSlot: number;
+  basic: boolean;
+}
+
+export type ChampionAbilityKey = "Passive" | "Q" | "W" | "E" | "R";
+export type ChampionAbilities = Partial<
+  Record<ChampionAbilityKey, { name: string; iconUrl: string }>
+>;
+
 export interface TimelineFrame {
   frame_index: number;
   timestamp_ms: number;
@@ -2897,6 +2921,8 @@ export interface TimelineFrame {
   current_health: number | null;
   // Damage to champions so far; only timelines from the match history service carry it
   damage?: number | null;
+  // Damage received so far, by type
+  taken?: DamageSplit | null;
 }
 
 export interface TimelineEvent {
@@ -2917,6 +2943,35 @@ export interface TimelineEvent {
   position_x: number | null;
   position_y: number | null;
   assisting_participant_ids: string | null;
+  // Champion kills only: what hit the victim before dying
+  damage_received?: DeathHit[];
+}
+
+export interface DeathSummaryFilter {
+  queue?: number;
+  account?: string;
+  // How many days back; null is everything
+  days: number | null;
+  patch?: string;
+  // Your champion; null is every champion
+  championId: number | null;
+}
+
+// Your deaths over many games
+export interface DeathSummary {
+  // Games with a timeline, and matching games that have none
+  games: number;
+  withoutTimeline: number;
+  deaths: number;
+  split: DamageSplit;
+  turretDamage: number;
+  minionDamage: number;
+  // Deaths per minute of game time
+  byMinute: number[];
+  // Enemy champions by damage done to you before your deaths; games is how often you faced them
+  threats: Array<{ championId: number; damage: number; games: number; kills: number }>;
+  // Every champion of yours in the range, whatever champion is picked
+  yourChampions: Array<{ championId: number; games: number; deaths: number; split: DamageSplit }>;
 }
 
 export interface MatchInsights {

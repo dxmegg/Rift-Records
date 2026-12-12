@@ -438,6 +438,13 @@ export function createTables() {
       game_id INTEGER PRIMARY KEY
     );
 
+    -- Deaths of each game, counted from the stored timeline for the death summary. Derived from
+    -- match_timeline_status.raw_gz and filled when first needed, so it is not exported.
+    CREATE TABLE IF NOT EXISTS timeline_deaths (
+      game_id INTEGER PRIMARY KEY REFERENCES games(game_id) ON DELETE CASCADE,
+      deaths  TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS riot_sync_state (
       puuid        TEXT PRIMARY KEY,
       platform     TEXT NOT NULL,
@@ -545,7 +552,7 @@ export function createIndexes() {
 // versioning, so it could be missing any subset of the columns v1 adds — which
 // is why each step checks for its column rather than assuming. A database that
 // createTables just built is also version 0, and lands on the same no-op path.
-export const SCHEMA_VERSION = 37;
+export const SCHEMA_VERSION = 38;
 
 const ratingTables = ["player_stats", "tracked_game_stats", "match_participants"] as const;
 
@@ -1830,6 +1837,14 @@ export function migrateToV36(): void {
   }
 }
 
+// Deaths counted from the timelines, for the summary over many games
+export function migrateToV38(): void {
+  db.exec(`CREATE TABLE IF NOT EXISTS timeline_deaths (
+    game_id INTEGER PRIMARY KEY REFERENCES games(game_id) ON DELETE CASCADE,
+    deaths  TEXT NOT NULL
+  )`);
+}
+
 export type MigrationProgress = (text: string) => void;
 
 // Lets the progress window repaint and the system see the program is alive
@@ -2247,6 +2262,7 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
       throw migrationFailed("The Rift Rating upgrade could not finish.", err);
     }
   }
+  if (current < 38) migrateToV38();
 
   db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }

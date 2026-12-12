@@ -72,6 +72,12 @@ const TABS = [
       "Whether an early gold lead wins you the game, and how you do against the champions and champion classes you face.",
   },
   {
+    id: "deaths",
+    title: "Deaths",
+    about:
+      "What kills you: the enemy champions that hurt you most before your deaths, the damage types, and the minute of the game you die in. Counted from match timelines.",
+  },
+  {
     id: "augments",
     title: "Augments",
     about:
@@ -122,6 +128,7 @@ export function TrendsView({
   setTimeRange,
   matchups,
   augments,
+  deaths,
   queue,
 }: {
   data: TrendsData | null;
@@ -131,6 +138,7 @@ export function TrendsView({
   setTimeRange: (timeRange: TimeRange) => void;
   // The panels over all saved games, shown on their own tab
   matchups: ReactNode;
+  deaths: ReactNode;
   // Only in the modes that have augments; null hides the tab
   augments: ReactNode | null;
   // Picks the quality thresholds; all queues get none, as they mix modes
@@ -274,6 +282,7 @@ export function TrendsView({
 
   // The matchup panels run their own queries, so a period without games must not hide them
   if (tab === "matchups") return frame(matchups);
+  if (tab === "deaths") return frame(deaths);
   if (tab === "augments") return frame(augments);
 
   if (!ready) {

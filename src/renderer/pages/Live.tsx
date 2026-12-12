@@ -11,7 +11,6 @@ import { FilterChip } from "../components/FilterChip";
 import { ClientStatePanel } from "../components/live/ClientState";
 import { LiveData } from "../components/live/LiveData";
 import { LiveEvents } from "../components/live/LiveEvents";
-import { LiveLastGame } from "../components/live/LiveLastGame";
 import { LiveMe, LiveMeSummary } from "../components/live/LiveMe";
 import { LivePulse } from "../components/live/LivePulse";
 import { LiveScouting } from "../components/live/LiveScouting";
@@ -242,31 +241,23 @@ export default function Live() {
       )}
 
       {!snapshot || !game ? (
-        <>
-          {/* After a match its stats come first; a champion select matters more than the last game */}
-          <div
-            className={`flex gap-4 ${session?.phase === "ChampSelect" ? "flex-col" : "flex-col-reverse"}`}
-          >
-            {session ? (
-              <ClientStatePanel session={session} />
-            ) : (
-              !ended && (
-                <Panel variant="tile">
-                  <p className="text-body text-lol-text">
-                    {phase === "InProgress" || phase === "GameStart"
-                      ? "Waiting for match data."
-                      : client === "disconnected"
-                        ? "The League client is not connected. Start League and Rift Records connects on its own."
-                        : client === "connecting"
-                          ? "Connecting to the League client."
-                          : "The League client is ready. Match data appears when a game starts."}
-                  </p>
-                </Panel>
-              )
-            )}
-            {(!ended || saved === "saved") && <LiveLastGame />}
-          </div>
-        </>
+        session ? (
+          <ClientStatePanel session={session} />
+        ) : (
+          !ended && (
+            <Panel variant="tile">
+              <p className="text-body text-lol-text">
+                {phase === "InProgress" || phase === "GameStart"
+                  ? "Waiting for match data."
+                  : client === "disconnected"
+                    ? "The League client is not connected. Start League and Rift Records connects on its own."
+                    : client === "connecting"
+                      ? "Connecting to the League client."
+                      : "The League client is ready. Match data appears when a game starts."}
+              </p>
+            </Panel>
+          )
+        )
       ) : (
         // Keyed by game, so sections opened in the last one start closed again. Your stats stay in
         // their own column, so nothing about you is below the teams

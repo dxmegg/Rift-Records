@@ -47,6 +47,7 @@ import {
 } from "./db/dashboard-cache";
 import { invalidateAllCaches } from "./db/cache";
 import type {
+  DeathSummaryFilter,
   GameDeleteResult,
   RepairRunResult,
   AccountRefreshResult,
@@ -880,6 +881,20 @@ export function registerIpcHandlers() {
     } catch {
       return {};
     }
+  });
+  ipcMain.handle("db:death-summary", async (event, filter: DeathSummaryFilter) => {
+    await db.fillTimelineDeaths((done, total) => {
+      if (!event.sender.isDestroyed()) event.sender.send("db:death-progress", { done, total });
+    });
+    return db.getDeathSummary(filter);
+  });
+  ipcMain.handle("dragon:champion-abilities", async (_event, championIds: number[]) => {
+    const ids = championIds.filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, 20);
+    // A champion that cannot be fetched is left out; the view then shows the ability letter
+    const loaded = await Promise.allSettled(ids.map((id) => dragon.loadChampionAbilities(id)));
+    return Object.fromEntries(
+      loaded.flatMap((r, i) => (r.status === "fulfilled" ? [[ids[i], r.value]] : [])),
+    );
   });
   ipcMain.handle("dragon:runes", async () => {
     try {
