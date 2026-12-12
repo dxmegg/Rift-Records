@@ -31,11 +31,11 @@ Frontline is damage taken plus mitigated: a share of 1.15 with two tank items, o
 | Objectives (Summoner's Rift)    | 1.6 × team average of damage and epic takedowns   |
 | Vision, CS a minute (Rift only) | lobby best; no CS for Support profile or position |
 
-A part with no data, or with nothing recorded by the whole team, drops out and the others share its weight. The crowd control weight shrinks for champions who usually apply less than 1.4 s a minute, down to nothing; the usual values are in `src/shared/champion-cc.ts`. Damage taken only weighs for the frontline profiles, Fighter and Tank.
+A part with no data, or with no benchmark because the whole team recorded nothing, drops out and the others share its weight. The crowd control weight shrinks for champions who usually apply less than 1.4 s a minute, down to nothing; the usual values are in `src/shared/champion-cc.ts`. Damage taken only weighs for the frontline profiles, Fighter and Tank.
 
 **Bonuses.** 6.24 for a penta (quadra 4.68, triple 3.12, double 1.56) and up to 6.24 for leading the second-highest damage by 20–70%. The score is rounded and held between 10 and 100; an idle player is capped at 10. Custom games and lobbies without a single kill get no score.
 
-With a complete lobby each part shows its place among all players, also against players whose profile gives that part no weight. The breakdown also shows the share of stored scores of the same champion in the same queue that are lower.
+With a complete lobby each part shows its place among all players, also against players whose profile gives that part no weight or whose team recorded nothing. The breakdown also shows the share of stored scores of the same champion in the same queue that are lower. It draws on every player in the visible accounts' own games, so games of hidden accounts and search imports are left out.
 
 ## Lobby completeness and ranking
 
