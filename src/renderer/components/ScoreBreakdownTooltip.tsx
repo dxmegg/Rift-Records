@@ -1,3 +1,4 @@
+import { ScoreRing } from "./ScoreRing";
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { scoreClass, scorePillClass } from "../lib/quality";
 import { formatDuration, formatNumber } from "../lib/format";
@@ -334,7 +335,6 @@ function Breakdown({
     : breakdown.styleLabel;
   const size = breakdown.lobbyRank?.size ?? lobby;
   const place = breakdown.lobbyRank?.place;
-  const tone = scoreClass(breakdown.score);
   const rows = breakdown.components
     .filter((c) => c.weight >= 0.5)
     .sort((a, b) => b.weight - a.weight);
@@ -364,17 +364,8 @@ function Breakdown({
   return (
     <>
       <div className="-mx-6 flex items-center gap-5 border-y border-lol-border bg-lol-dark px-6 py-4">
-        {/* The one solid block of the window. A perfect score keeps its gold shine on a plain tile. */}
         <div className="flex shrink-0 flex-col items-center gap-1">
-          <strong
-            className={`flex size-20 shrink-0 items-center justify-center rounded-card font-display text-display leading-none tabular-nums ${
-              tone === "prestige-value" ? "border border-lol-border" : `${tone} bg-current`
-            }`}
-          >
-            <span className={tone === "prestige-value" ? tone : "text-lol-dark"}>
-              {breakdown.score.toFixed(0)}
-            </span>
-          </strong>
+          <ScoreRing score={breakdown.score} />
           <ScoreHint
             className={`${LABEL} underline decoration-fg-subtle decoration-dotted underline-offset-4`}
             text="Grades how you played, not whether you won. From 10 to 100."

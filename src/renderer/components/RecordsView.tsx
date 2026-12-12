@@ -1,3 +1,5 @@
+import { CountUp } from "./CountUp";
+import { motionOff } from "../lib/motion";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type {
@@ -229,6 +231,9 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
     .filter((group) => group.entries.length > 0);
 }
 
+// Records nobody wants stay plain: no gold frame
+const UNWANTED_RECORDS = new Set(["deaths", "lossStreak", "fastestLoss"]);
+
 function RecordCard({ entry }: { entry: Entry }) {
   const champions = useChampionData();
   const { match } = entry;
@@ -237,7 +242,7 @@ function RecordCard({ entry }: { entry: Entry }) {
     <Link
       to={`/match/${match.game_id}`}
       title="Open the match"
-      className="group relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-card border border-lol-border/60 bg-black/30 p-4 transition-colors hover:border-lol-border-hover"
+      className={`group relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-card border border-lol-border/60 bg-black/30 p-4 transition-colors hover:border-lol-border-hover ${UNWANTED_RECORDS.has(entry.key) ? "" : "record-frame"}`}
     >
       {splash && (
         <img
@@ -257,7 +262,7 @@ function RecordCard({ entry }: { entry: Entry }) {
         <div className="text-caption text-lol-text">{entry.hint}</div>
       </div>
       <div className="relative font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
-        {entry.value}
+        <CountUp value={entry.value} />
       </div>
       <div className="relative flex items-center gap-2.5">
         <ChampionIcon championId={match.champion_id} size={36} className="rounded-tile" />
@@ -290,9 +295,7 @@ function RecordCard({ entry }: { entry: Entry }) {
 function jumpTo(id: string) {
   const heading = document.getElementById(`records-${id}-title`);
   if (!heading) return;
-  const still =
-    document.documentElement.dataset.motion === "off" ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = motionOff();
   heading.focus({ preventScroll: true });
   heading
     .closest("section")
@@ -585,7 +588,7 @@ export function RecordsView({
                 {MULTIKILLS.map(([key, label]) => (
                   <div key={key} className={`p-4 text-center ${ROW}`}>
                     <div className="font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
-                      {formatNumber(data.multikillTotals![key])}
+                      <CountUp value={formatNumber(data.multikillTotals![key])} />
                     </div>
                     <div className="mt-2 text-label font-bold uppercase tracking-widest text-lol-text">
                       {label}

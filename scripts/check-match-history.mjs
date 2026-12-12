@@ -10,6 +10,7 @@ import {
   qualityMode,
 } from "../src/shared/queues.ts";
 import { qualityColor, qualityTier } from "../src/renderer/lib/quality.ts";
+import { countText } from "../src/renderer/lib/motion.ts";
 import {
   lastTakedownMs,
   premadeGroups,
@@ -232,8 +233,14 @@ assert.equal(premadeGroups(undefined).size, 0);
 
     // Colours for bars and chart points: fair and no step are plain ink, prestige is gold
     assert.equal(qualityColor(null), "var(--theme-text)");
-    assert.equal(qualityColor("fair"), "var(--theme-text)");
+    assert.equal(qualityColor("fair"), "var(--theme-quality-fair)");
     assert.equal(qualityColor("good"), "var(--theme-quality-good)");
     assert.equal(qualityColor("prestige"), "var(--theme-gold)");
   }
 }
+
+// Count-up text keeps its format, and leaves times and ratios alone
+assert.equal(countText("12,400", 0.5), "6,200");
+assert.equal(countText("48.6%", 0.5), "24.3%");
+assert.equal(countText("34.00", 1), "34.00");
+assert.equal(countText("18:25", 0.5), "18:25");

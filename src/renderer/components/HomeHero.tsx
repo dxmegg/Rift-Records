@@ -1,3 +1,4 @@
+import { CountUp } from "./CountUp";
 import { useState } from "react";
 import type { ChampionData, HomeDashboardPayload, HomeTimePeriod } from "../../shared/api";
 import { scoreClass } from "../lib/quality";
@@ -74,9 +75,13 @@ export function HomeHero({
               {periodLabel(timePeriod)}
             </div>
             <div className="flex items-baseline gap-2.5 font-display text-display font-bold leading-none tracking-[-1px]">
-              <span className="text-lol-win">{formatNumber(wins)}</span>
+              <span className="text-lol-win">
+                <CountUp value={formatNumber(wins)} />
+              </span>
               <span className="font-medium text-fg-subtle">–</span>
-              <span className="text-lol-loss-text">{formatNumber(losses)}</span>
+              <span className="text-lol-loss-text">
+                <CountUp value={formatNumber(losses)} />
+              </span>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-lol-text">
@@ -95,7 +100,8 @@ export function HomeHero({
         <div className="flex items-center gap-3">
           <div className="text-right">
             <b className="block font-display text-headline font-bold leading-none text-lol-text-bright">
-              {winRate}% <span className="text-caption tracking-[0.08em]">WIN RATE</span>
+              <CountUp value={`${winRate}%`} />{" "}
+              <span className="text-caption tracking-[0.08em]">WIN RATE</span>
             </b>
           </div>
           {recentStreak !== 0 && (
@@ -174,14 +180,14 @@ export function HomeHero({
             >
               {game.win ? (
                 <b
-                  className="row-start-1 self-end rounded-item bg-gradient-to-t from-lol-win/80 to-lol-win"
+                  className="grow-y row-start-1 self-end rounded-item hover:brightness-125 bg-gradient-to-t from-lol-win/80 to-lol-win"
                   style={{
                     height: `${Math.max(6, Math.round(ratingFraction * 60))}px`,
                   }}
                 />
               ) : (
                 <b
-                  className="row-start-2 self-start rounded-item bg-gradient-to-b from-lol-loss/80 to-lol-loss"
+                  className="grow-y-down row-start-2 self-start rounded-item hover:brightness-125 bg-gradient-to-b from-lol-loss/80 to-lol-loss"
                   style={{
                     height: `${Math.max(4, Math.round(ratingFraction * 36))}px`,
                   }}

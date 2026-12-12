@@ -27,6 +27,7 @@ colors:
   assist-blue: "#4db8ff"
   warning-yellow: "#facc15"
   quality-poor: "#f05252"
+  quality-fair: "#cdbdfa"
   quality-good: "#4ade80"
   quality-great: "#60a5fa"
   quality-elite: "#ff8a3d"
@@ -130,7 +131,7 @@ Controls are solid and material, precise and compact, with the bearing of a game
 
 - AMOLED black window (#030303); panels a step lighter, tinted faintly by the mode.
 - Small 3–6px corner radii on the main surfaces and controls, with round controls in the top bar.
-- Solid, matte surfaces: no glass, blur, glow or shadow; depth from tone and hairline seams.
+- Solid, matte surfaces: no glass or blur; depth from tone and hairline seams, with a gradient card border, a light hover glow and a pointer light.
 - Colour as meaning: a rarity-style quality ladder for stats, animated gold for prestige.
 - IBM Plex Sans for reading, IBM Plex Mono for data, Chakra Petch for headings and hero values.
 
@@ -167,13 +168,13 @@ Stat values are coloured by how good they are, like item rarity in games: each s
 | Step     | Meaning                                        | Colour                                                     |
 | -------- | ---------------------------------------------- | ---------------------------------------------------------- |
 | q1       | poor                                           | **Quality Poor** ({colors.quality-poor})                   |
-| q2       | average                                        | Ink, no colour                                             |
+| q2       | average                                        | **Quality Fair** ({colors.quality-fair}), lilac            |
 | q3       | good                                           | **Quality Good** ({colors.quality-good})                   |
 | q4       | great                                          | **Quality Great** ({colors.quality-great})                 |
 | q5       | elite                                          | **Quality Elite** ({colors.quality-elite})                 |
 | prestige | top tier for the stat, or a Rift Rating of 100 | **Prestige Gold** ({colors.prestige-gold}), animated shine |
 
-The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distribution for KDA and damage per minute (bottom 20% poor, top 10% elite, top 3% prestige). Mayhem win rate has its own thresholds. Rift Rating runs from 0 to 100 and uses fixed thresholds across modes (50, 70, 85, 95 and 100). A win rate needs at least 10 games. Small samples are weighted toward the mode's middle step, using the equivalent of 10 extra games at that step. The hover names the step and the game count. Mixed-mode win rates use neutral ink. The ladder uses colour alone. Reserve it for two to four key values per panel.
+The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distribution for KDA and damage per minute (bottom 20% poor, top 10% elite, top 3% prestige). Mayhem win rate has its own thresholds. Rift Rating runs from 0 to 100 and uses fixed thresholds across modes (50, 70, 85, 95 and 100). A win rate needs at least 10 games. Small samples are weighted toward the mode's middle step, using the equivalent of 10 extra games at that step. The hover names the step and the game count. Mixed-mode win rates use neutral ink. The ladder uses colour alone. Every graded value carries its step's colour, the average included.
 
 ### Semantic
 
@@ -225,19 +226,27 @@ Panels and shared tiles use 16px padding. The shared panel-gap token is 14px. Ho
 
 ### Motion
 
-The sidebar changes width over 200ms. Page content fades in and slides up by 8px over 280ms on navigation. Shared surfaces use an 80ms hover transition for border and background colours. The prestige value shines, and the dot beside Live Game pulses during an active game.
+When they appear, bars grow from their base and hero numbers count up, once, over 500ms. The record frame sweeps once.
+
+The sidebar changes width over 200ms. Page content fades in and slides up by 8px over 280ms on navigation. Shared surfaces use an 80ms hover transition for border and background colours. The prestige value shines, the place dots in the score window slide to the player's place when it opens, and the dot beside Live Game pulses during an active game.
 
 The **Animations** switch in Settings is on by default. Turning it off disables transitions and decorative animations. The system's reduced-motion setting has the same effect. Loading spinners keep moving in both cases.
 
 ## Elevation & Depth
 
-**Flat and matte.** Depth comes only from tone (window → sidebar → card → hover → active) and 1px hairline seams. No shadows, no glow, no blur, no light sheen.
+**Flat and matte.** Depth comes from tone (window → sidebar → card → hover → active) and 1px hairline seams. No blur and no resting shadows. Shared cards (`.glass-card`, `.app-tile`) add three accent effects, defined once in `global.css`:
+
+- **Gradient border:** 1px, brightest at the top left, fading to the seam and returning faintly at the bottom right.
+- **Hover glow:** `0 8px 24px -14px` in the accent at 60%. The card does not lift or move.
+- **Pointer light:** a soft accent light on the border and fill follows the pointer. It is off with the Animations switch and system reduced motion.
+
+A hovered table row takes a 10% accent tint with a 2px accent mark in its first cell, and a hovered chart bar brightens.
 
 The **Glossy surfaces** switch in Settings is off by default. Glossy applies translucent gradients, a 10px backdrop blur and an inset highlight (`inset 0 1px 0 rgba(255, 255, 255, 0.06)`) to shared surfaces, with a deeper shadow (`0 14px 34px -18px rgba(0, 0, 0, 0.8)`). On hover, cards and tiles use a tinted border and a larger accent shadow. Featured tiles use a radial accent tint in their resting state, with no blur or shadow.
 
 ### Named Rules
 
-**The Solid Material Rule.** Surfaces are matte and opaque, like stone. No blur, glass, shadow or glow in the matte look. The single exception is the prestige shine on gold values.
+**The Solid Material Rule.** Surfaces are matte and opaque, like stone. No blur or glass in the matte look. The only light is the card border, hover glow and pointer light above, plus the prestige shine on gold values.
 
 ## Shapes
 
@@ -265,8 +274,8 @@ Solid, precise and compact: small controls, hard edges, uppercase labels, no orn
 ### Panels and tiles
 
 - **Corners:** 6px on shared panels and tiles.
-- **Background:** the mode's card tone on the black window; hover moves one tone up.
-- **Border:** 1px seam; hover seam on hover.
+- **Background:** the mode's card tone on the black window.
+- **Border:** 1px accent gradient over the seam, with the hover glow (see Elevation & Depth). Glossy keeps its own border.
 - **Heading:** Chakra Petch 15px in the mode's light step, no bar or line beside it.
 - **Padding:** 16px on shared panels and tiles.
 
@@ -286,7 +295,7 @@ Solid, precise and compact: small controls, hard edges, uppercase labels, no orn
 
 ### Tables
 
-Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppercase headers in Ink Muted, the sorted header in the mode accent, 1px row seams, hover row in the hover card tone. Match rows take a faint tint by result.
+Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppercase headers in Ink Muted, the sorted header in the mode accent, 1px row seams, hover row in the hover card tone. Match rows take a gradient by result.
 
 ### Data marks
 
@@ -294,7 +303,9 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 - **Percentage bars:** a thin bar beside a percentage, filled to the value.
 - **Recent form on Home:** the Trends & progress card shows up to 20 games as green and red bars for wins and losses. Bar height represents Rift Rating when available, with the newest game on the right.
 - **Insight cards:** short text cards stating one takeaway from the data.
-- **Result frame:** the champion icon framed in the win or loss colour.
+- **Result frame:** the champion icon framed 2px in the win or loss colour, and match rows carry a gradient of the same colour from the left.
+- **Rating ring:** a large Rift Rating sits in a ring filled to the score in its quality colour. Table cells keep the plain number.
+- **Record frame:** record cards and a match with a rating of 100 take a gold frame and one sweep of light. Records nobody wants (deaths, losses) stay plain.
 - **Prestige value:** gold text with a slow light sweep across it (about 1.2s, repeating every few seconds); static faint glow when animations are off.
 
 ## Do's and Don'ts
@@ -304,7 +315,9 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 - **Do** use the AMOLED black window (#030303) and the mode's card tone with a 1px seam for every panel.
 - **Do** use the shared corner sizes for list items, controls, panels and tiles.
 - **Do** make the primary button white with dark text in every mode.
-- **Do** colour two to four key values per panel with the quality ladder, and give perfect results animated gold.
+- **Do** colour every graded value with the quality ladder, average in lilac, and give perfect results animated gold.
+- **Do** make charts and percentage bars green or red by whether the result is good, unless the series is a category.
+- **Do** build cards from `.app-tile` or `.glass-card` so they get the shared border, glow and pointer light.
 - **Do** right-align numeric table columns in IBM Plex Mono and use Chakra Petch for hero values and Rift Rating badges.
 - **Do** mark sorting, focus and selection with the mode accent.
 - **Do** respect the Animations switch and system reduced motion in page transitions, hover effects and status indicators. Keep visible loading spinners moving.
@@ -312,7 +325,8 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 
 ### Don't:
 
-- **Don't** add shadows, glow, glass or blur to the matte look; glossy is a separate layer.
+- **Don't** add other shadows or glow, or any glass or blur, to the matte look; glossy is a separate layer.
+- **Don't** lift or move a card on hover, tint card fills per section, or give sections their own colour.
 - **Don't** use bevelled corners or coloured top edges on shared surfaces.
 - **Don't** extend the active mode switch's gradient to primary action buttons.
 - **Don't** use gold for anything but prestige, or red and green for anything but bad and good.

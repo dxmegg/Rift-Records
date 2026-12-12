@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-12T14:45:08+00:00",
+  "generatedAt": "2026-12-12T16:17:53Z",
   "title": "Design System: Rift Records",
   "extensions": {
     "colorMeta": {
@@ -404,6 +404,11 @@
         "displayName": "Warning Yellow",
         "canonical": "#facc15",
         "usage": "Warnings that need attention (paused download, failed link); never values or prestige."
+      },
+      "quality-fair": {
+        "role": "semantic",
+        "displayName": "Quality Fair",
+        "canonical": "#cdbdfa"
       }
     },
     "typographyMeta": {
@@ -531,7 +536,7 @@
     "keyCharacteristics": [
       "AMOLED black window (#030303); panels a step lighter, tinted faintly by the mode.",
       "Small 3–6px corner radii on the main surfaces and controls, with round controls in the top bar.",
-      "Solid, matte surfaces: no glass, blur, glow or shadow; depth from tone and hairline seams.",
+      "Solid, matte surfaces: no glass or blur; depth from tone and hairline seams, with a gradient card border, a light hover glow and a pointer light.",
       "Colour as meaning: a rarity-style quality ladder for stats, animated gold for prestige.",
       "IBM Plex Sans for reading, IBM Plex Mono for data, Chakra Petch for headings and hero values."
     ],
@@ -563,7 +568,7 @@
       },
       {
         "name": "The Solid Material Rule",
-        "body": "Surfaces are matte and opaque, like stone. No blur, glass, shadow or glow in the matte look. The single exception is the prestige shine on gold values.",
+        "body": "Surfaces are matte and opaque, like stone. No blur or glass in the matte look. The only light is the card border, hover glow and pointer light above, plus the prestige shine on gold values.",
         "section": "elevation"
       }
     ],
@@ -571,14 +576,17 @@
       "**Do** use the AMOLED black window (#030303) and the mode's card tone with a 1px seam for every panel.",
       "**Do** use the shared corner sizes for list items, controls, panels and tiles.",
       "**Do** make the primary button white with dark text in every mode.",
-      "**Do** colour two to four key values per panel with the quality ladder, and give perfect results animated gold.",
+      "**Do** colour every graded value with the quality ladder, average in lilac, and give perfect results animated gold.",
+      "**Do** make charts and percentage bars green or red by whether the result is good, unless the series is a category.",
+      "**Do** build cards from `.app-tile` or `.glass-card` so they get the shared border, glow and pointer light.",
       "**Do** right-align numeric table columns in IBM Plex Mono and use Chakra Petch for hero values and Rift Rating badges.",
       "**Do** mark sorting, focus and selection with the mode accent.",
       "**Do** respect the Animations switch and system reduced motion in page transitions, hover effects and status indicators. Keep visible loading spinners moving.",
       "**Do** keep a visible keyboard focus ring on every interactive element."
     ],
     "donts": [
-      "**Don't** add shadows, glow, glass or blur to the matte look; glossy is a separate layer.",
+      "**Don't** add other shadows or glow, or any glass or blur, to the matte look; glossy is a separate layer.",
+      "**Don't** lift or move a card on hover, tint card fills per section, or give sections their own colour.",
       "**Don't** use bevelled corners or coloured top edges on shared surfaces.",
       "**Don't** extend the active mode switch's gradient to primary action buttons.",
       "**Don't** use gold for anything but prestige, or red and green for anything but bad and good.",

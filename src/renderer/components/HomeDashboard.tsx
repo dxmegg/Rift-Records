@@ -1,3 +1,4 @@
+import { CountUp } from "./CountUp";
 import { useState } from "react";
 import { type QualityTier, qualityTier, scoreClass } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
@@ -132,7 +133,7 @@ function TileChartView({ chart, color }: { chart: TileChart; color: string }) {
         {chart.results.map((win, i) => (
           <i
             key={i}
-            className={`block flex-1 rounded-item ${win ? "h-full bg-lol-win" : "h-[55%] bg-lol-loss"}`}
+            className={`grow-y block flex-1 rounded-item hover:brightness-125 ${win ? "h-full bg-lol-win" : "h-[55%] bg-lol-loss"}`}
           />
         ))}
       </div>
@@ -283,9 +284,17 @@ function HeroStat({
           <Hint text={note}>
             <QualityValue
               tier={quality ?? null}
-              className={`font-display text-headline font-bold leading-none ${quality && quality !== "fair" ? "" : valueColor}`}
+              className={`font-display text-headline font-bold leading-none ${quality ? "" : valueColor}`}
             >
-              {available ? value : "—"}
+              {available ? (
+                typeof value === "string" || typeof value === "number" ? (
+                  <CountUp value={value} />
+                ) : (
+                  value
+                )
+              ) : (
+                "—"
+              )}
             </QualityValue>
           </Hint>
         </div>
@@ -1253,7 +1262,7 @@ export function HomeDashboard({
                   <Tooltip key={game.game_id}>
                     <TooltipTrigger asChild>
                       <i
-                        className={`block flex-1 rounded-t-tile ${
+                        className={`grow-y block flex-1 rounded-t-tile hover:brightness-125 ${
                           game.win
                             ? "bg-[linear-gradient(to_top,color-mix(in_oklab,var(--theme-win)_62%,black),var(--theme-win))]"
                             : "bg-[linear-gradient(to_top,color-mix(in_oklab,var(--theme-loss)_62%,black),var(--theme-loss))]"

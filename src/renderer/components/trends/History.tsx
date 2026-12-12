@@ -426,7 +426,7 @@ function Patches({ patches, rangeLabel }: { patches: TrendsData["patches"]; rang
                     >
                       <div className="relative min-w-0 max-w-24 flex-1">
                         <div
-                          className="absolute inset-x-1 bottom-0 rounded-tile transition-[filter] hover:brightness-125"
+                          className="grow-y absolute inset-x-1 bottom-0 rounded-tile transition-[filter] hover:brightness-125"
                           style={{
                             height: `${at(value)}%`,
                             backgroundColor: thin

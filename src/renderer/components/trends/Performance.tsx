@@ -115,7 +115,7 @@ function StatTile({
           >
             <div className="relative min-w-0 flex-1">
               <div
-                className={`absolute inset-x-0 bottom-0 rounded-tile transition-[filter] hover:brightness-125 ${
+                className={`grow-y absolute inset-x-0 bottom-0 rounded-tile transition-[filter] hover:brightness-125 ${
                   i === last ? "bg-lol-crimson" : "bg-lol-crimson/45"
                 }`}
                 style={{ height: `${Math.max(3, (series[i] / max) * 100)}%` }}

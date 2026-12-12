@@ -131,15 +131,20 @@ export function MatchCard({
     }
   };
 
-  // The result word and a 2px seam on the left edge carry the result; the band stays neutral
+  // The result word, the left seam, the icon frame and a gradient from the left carry the result
+  const wash = {
+    win: "border-lol-win/30 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-win)_24%,var(--theme-card)),color-mix(in_srgb,var(--theme-win)_5%,var(--theme-card))_55%)] hover:border-lol-win/60",
+    loss: "border-lol-loss/30 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-loss)_24%,var(--theme-card)),color-mix(in_srgb,var(--theme-loss)_5%,var(--theme-card))_55%)] hover:border-lol-loss/60",
+    remake: "border-lol-border bg-lol-card hover:border-line-hover",
+  }[tone];
   const band = {
     win: "text-lol-win border-l-lol-win",
     loss: "text-lol-loss-text border-l-lol-loss",
     remake: "text-lol-text border-l-lol-border",
   }[tone];
   const iconFrame = {
-    win: "border-lol-win/70",
-    loss: "border-lol-loss/70",
+    win: "border-2 border-lol-win",
+    loss: "border-2 border-lol-loss",
     remake: "border-lol-border-hover",
   }[tone];
 
@@ -150,7 +155,7 @@ export function MatchCard({
       onClick={open}
       onKeyDown={onKeyDown}
       onContextMenu={onContextMenu}
-      className={`grid cursor-pointer items-center gap-x-3 gap-y-3 overflow-hidden rounded-card py-3 @min-[1520px]:min-h-[116px] @min-[1520px]:gap-y-0 @min-[1520px]:py-0 border border-lol-border bg-lol-card pr-4 transition-colors hover:border-line-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
+      className={`grid cursor-pointer items-center gap-x-3 gap-y-3 overflow-hidden rounded-card py-3 @min-[1520px]:min-h-[116px] @min-[1520px]:gap-y-0 @min-[1520px]:py-0 border ${wash}${match.score === 100 ? " record-frame" : ""} pr-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
     >
       {/* Result band: the one strong colour block, full card height */}
       <div

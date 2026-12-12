@@ -1,3 +1,4 @@
+import { ScoreRing } from "./ScoreRing";
 import ChampionIcon from "./ChampionIcon";
 import SummonerIcon from "./SummonerIcon";
 import { formatNumber } from "../lib/format";
@@ -171,13 +172,17 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
           </h2>
           <div className="grid flex-1 grid-cols-2 content-center items-baseline gap-x-8 gap-y-4">
             <div>
-              <span className="block text-body text-lol-text">Average</span>
-              <b
-                className={`font-display text-display font-bold leading-none ${props.avgScore != null ? scoreClass(props.avgScore) : "text-lol-text-bright"}`}
-              >
-                {props.avgScore != null ? props.avgScore.toFixed(0) : "—"}
-                <small className="text-section font-medium text-lol-text">/100</small>
-              </b>
+              <span className="mb-1 block text-body text-lol-text">Average</span>
+              {props.avgScore != null ? (
+                <div className="flex items-center gap-2">
+                  <ScoreRing score={props.avgScore} />
+                  <small className="text-section font-medium text-lol-text">/100</small>
+                </div>
+              ) : (
+                <b className="font-display text-display font-bold leading-none text-lol-text-bright">
+                  —
+                </b>
+              )}
             </div>
             <div className="text-right">
               <span className="block text-body text-lol-text">Team average</span>

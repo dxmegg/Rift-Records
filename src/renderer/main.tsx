@@ -17,6 +17,15 @@ import { dbg } from "../shared/debug";
 import { addQueueLabels } from "../shared/queues";
 import "./global.css";
 
+// Pointer position for the card light in global.css
+document.addEventListener("pointermove", (event) => {
+  const card = (event.target as Element).closest<HTMLElement>(".glass-card, .app-tile");
+  if (!card) return;
+  const box = card.getBoundingClientRect();
+  card.style.setProperty("--mx", `${event.clientX - box.left}px`);
+  card.style.setProperty("--my", `${event.clientY - box.top}px`);
+});
+
 const root = createRoot(document.getElementById("root")!);
 
 // Not awaited: a slow download must not hold up the window

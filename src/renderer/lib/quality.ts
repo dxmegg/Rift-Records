@@ -63,10 +63,10 @@ function stepOf(bounds: number[], value: number): QualityTier {
   return TIERS[bounds.filter((bound) => value >= bound).length];
 }
 
-// Text colour per step; fair stays plain ink, prestige is the animated gold in global.css
+// Text colour per step; fair (average) is lilac, prestige is the animated gold in global.css
 export const QUALITY_TEXT: Record<QualityTier, string> = {
   poor: "text-quality-poor",
-  fair: "",
+  fair: "text-quality-fair",
   good: "text-quality-good",
   great: "text-quality-great",
   elite: "text-quality-elite",
@@ -77,10 +77,10 @@ export function qualityClass(tier: QualityTier | null): string {
   return tier ? QUALITY_TEXT[tier] : "";
 }
 
-// The same steps as a CSS colour, for bars, rings and chart points; fair and no step are plain ink
+// The same steps as a CSS colour, for bars, rings and chart points; no step is plain ink
 const QUALITY_COLOR: Record<QualityTier, string> = {
   poor: "var(--theme-quality-poor)",
-  fair: "var(--theme-text)",
+  fair: "var(--theme-quality-fair)",
   good: "var(--theme-quality-good)",
   great: "var(--theme-quality-great)",
   elite: "var(--theme-quality-elite)",
@@ -88,7 +88,7 @@ const QUALITY_COLOR: Record<QualityTier, string> = {
 };
 
 export function qualityColor(tier: QualityTier | null): string {
-  return QUALITY_COLOR[tier ?? "fair"];
+  return tier ? QUALITY_COLOR[tier] : "var(--theme-text)";
 }
 
 // KDA as the thresholds were measured: a deathless game counts as one death
@@ -96,9 +96,9 @@ export function kdaValue(kills: number, deaths: number, assists: number): number
   return (kills + assists) / Math.max(deaths, 1);
 }
 
-// Rift Rating text: the fixed score steps, plain bright ink when fair
+// Rift Rating text: the fixed score steps
 export function scoreClass(score: number): string {
-  return qualityClass(qualityTier("score", score, null)) || "text-lol-text-bright";
+  return qualityClass(qualityTier("score", score, null));
 }
 
 // The Rift Rating pill in Match History and on the match page

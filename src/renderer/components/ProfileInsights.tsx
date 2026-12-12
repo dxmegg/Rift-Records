@@ -892,7 +892,7 @@ export function ProfilePlayInsights({
                       {s.games ? `${wr.toFixed(1)}%` : "—"}
                     </span>
                     <div
-                      className={`w-full rounded-t-tile transition-[filter] group-hover:brightness-125 ${
+                      className={`grow-y w-full rounded-t-tile transition-[filter] group-hover:brightness-125 ${
                         wr >= average
                           ? "bg-gradient-to-t from-lol-win/30 to-lol-win/85"
                           : "bg-gradient-to-t from-lol-loss/30 to-lol-loss/85"

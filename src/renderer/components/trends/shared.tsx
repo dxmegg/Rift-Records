@@ -256,7 +256,7 @@ export function RateColumns({
             >
               <div className="relative min-w-0 flex-1">
                 <div
-                  className="absolute inset-x-0 bottom-0 rounded-tile transition-[filter] hover:brightness-125"
+                  className="grow-y absolute inset-x-0 bottom-0 rounded-tile transition-[filter] hover:brightness-125"
                   style={{
                     height: `${row.games ? at(value) : 2}%`,
                     backgroundColor: thin

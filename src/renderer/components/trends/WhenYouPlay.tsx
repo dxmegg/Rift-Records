@@ -238,7 +238,7 @@ function Mini({
             >
               <div className="flex h-full min-w-0 flex-1 items-end">
                 <i
-                  className={`block w-full rounded-item hover:brightness-125 ${i === winner ? "bg-[var(--theme-gold)]" : thin ? "bg-lol-border" : "bg-lol-crimson/50"}`}
+                  className={`grow-y block w-full rounded-item hover:brightness-125 ${i === winner ? "bg-[var(--theme-gold)]" : thin ? "bg-lol-border" : "bg-lol-crimson/50"}`}
                   style={{ height: `${Math.max(4, (value / top) * 100)}%` }}
                 />
               </div>

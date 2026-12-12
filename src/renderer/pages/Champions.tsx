@@ -502,7 +502,7 @@ export default function Champions() {
                         </QualityValue>
                         <span className="h-1.5 w-12 overflow-hidden rounded-full bg-white/10">
                           <i
-                            className={`block h-full rounded-full ${wr < 50 ? "bg-lol-loss" : "bg-lol-win"}`}
+                            className={`grow-x block h-full rounded-full ${wr < 50 ? "bg-lol-loss" : "bg-lol-win"}`}
                             style={{ width: `${wr}%` }}
                           />
                         </span>

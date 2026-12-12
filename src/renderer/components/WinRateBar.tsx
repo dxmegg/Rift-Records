@@ -17,7 +17,7 @@ export default function WinRateBar({
     <div className="flex items-center gap-2">
       <div className="flex-1 h-2.5 bg-lol-loss/20 rounded-full overflow-hidden min-w-16">
         <div
-          className="h-full rounded-full transition-colors bg-lol-win"
+          className="grow-x h-full rounded-full transition-colors bg-lol-win"
           style={{ width: `${rate}%` }}
         />
       </div>

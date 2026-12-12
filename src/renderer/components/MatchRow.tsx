@@ -38,12 +38,12 @@ const STYLE = `
 .match-row[data-win="false"] { --edge: var(--theme-loss); }
 .match-row[data-win="true"],
 .match-row[data-win="false"] {
-  border-color: color-mix(in srgb, var(--edge) 20%, var(--theme-border));
-  background: color-mix(in srgb, var(--edge) 7%, var(--theme-card));
+  border-color: color-mix(in srgb, var(--edge) 30%, var(--theme-border));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--edge) 24%, var(--theme-card)), color-mix(in srgb, var(--edge) 5%, var(--theme-card)) 55%);
 }
 .match-row:hover {
-  border-color: color-mix(in srgb, var(--edge) 45%, var(--theme-border));
-  background: color-mix(in srgb, var(--edge) 7%, var(--theme-card-hover));
+  border-color: color-mix(in srgb, var(--edge) 55%, var(--theme-border));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--edge) 30%, var(--theme-card-hover)), color-mix(in srgb, var(--edge) 7%, var(--theme-card-hover)) 55%);
 }
 .match-row[data-polish="matches"] {
   padding-top: 2px;
@@ -183,7 +183,7 @@ export function MatchRow({
     <div>
       <style>{STYLE}</style>
       <article
-        className={`match-row${onToggle ? " cursor-pointer" : ""}`}
+        className={`match-row${onToggle ? " cursor-pointer" : ""}${match.score === 100 ? " record-frame" : ""}`}
         data-win={isWin}
         data-remake={isRemake}
         data-polish={polishRows ? "matches" : undefined}
