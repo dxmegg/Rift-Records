@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.2 (2026-12-12)
+
+- Rift Rating now scores how you played, without a win bonus and without performance tags; crowd control is weighed against what the champion usually does. Stored matches are scored again after the update.
+- The score window is redesigned: the match's players, your place in the lobby, a comparison with the same champion and a scale for each part.
+- Live Game is one screen instead of tabs: your full stats stay in their own column beside both teams, the lead chart and the live summary. Event feed and scouting open on demand.
+- Live Game marks a new best for your champion and says when the game data cannot be read.
+- After a match, and in match details, your stats show the values you ended the game with, with the peak where it was higher.
+- Item value counts the full shop price of each item, not only its last combine step. Games recorded before this update keep their old values.
+- A Live Game recording carries on after an app restart or a lost client connection, and reads the new turret names and the champion select bench.
+- Home and Profile are easier to read, with card light, growing bars, a rating ring and record frames.
+- Importing data, moving storage and swapping databases keep matches and timelines safer.
+- Clearer labels and loading states; "Misc. Data" is now "Others' Picks".
+
 ## 1.1.1 (2026-12-09)
 
 - Rift Rating scores matches on a 0–100 scale with a five-part breakdown and performance tags. Scoring is tuned separately for Mayhem, ARAM, Swiftplay, Summoner’s Rift, and Arena.

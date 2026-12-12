@@ -6,6 +6,14 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 
 ## Recent Changes
 
+**1.1.2**
+
+- **(CHANGED)** Rift Rating scores play style, without a win bonus or performance tags; redesigned score window
+- **(IMPROVED)** Live Game on one screen with your full stats beside the teams, end-of-game stats and new best badges
+- **(IMPROVED)** Item value at full shop price; recordings survive an app restart
+- **(IMPROVED)** Easier to read Home and Profile; safer import and storage changes
+- Various small fixes
+
 **1.1.1**
 
 - **(NEW)** Rift Rating with 0–100 scores, a five-part breakdown, and performance tags.
@@ -39,16 +47,6 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 - **(CHANGED)** Check button in the title bar replaces Sync; questions open inside the app instead of Windows dialogs
 - Various small fixes
 
-**1.0.3**
-
-- **(NEW)** Trends tab rebuilt: seven date ranges, a fixed header with period-over-period changes, and six tabs (Overview, Performance, Habits, When you play, History, Matchups)
-- **(NEW)** Recent form: your last 20 games at a glance
-- **(IMPROVED)** Everything in Trends follows the selected date range, with graded colours and hover details
-- **(CHANGED)** Export and import leave computer-specific settings out
-- Various small fixes
-
-Full history: [CHANGELOG.md](CHANGELOG.md) · [Early builds changelog](CHANGELOG-EARLY.md)
-
 ## Screenshots
 
 ![Home dashboard](docs/screenshots/home.png)
@@ -61,11 +59,11 @@ Full history: [CHANGELOG.md](CHANGELOG.md) · [Early builds changelog](CHANGELOG
 ## Features
 
 - **Automatic tracking**: detects the League client and stores games as you play, also from the system tray
-- **Live Game**: scoreboard, game flow charts, events and peak stats while a match is running
+- **Live Game**: your stats, both teams, lead charts, events and peak stats while a match is running
 - **Match history**: grouped by day and session, with a detailed page per match (items, runes, augments, per-player stats)
 - **Champions, Items, Augments**: win rates, KDA, damage, gold, multikills and detailed breakdowns
 - **Match timeline**: gold and XP lead and a kill map for ARAM Mayhem games
-- **Misc. Data**: what the other players in your games picked and built
+- **Others' Picks**: what the other players in your games picked and built
 - **Rift Rating**: 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, and MVP/ACE badges
 - **Your Profile, Friends & Foes, Trends, Records**: habits, time-of-day patterns, who you play with and your best games
 - **Achievements**: tiers from Iron to Challenger
