@@ -51,7 +51,7 @@ const TABS = [
   { to: "/trends", label: "TRENDS" },
   { to: "/records", label: "RECORDS" },
   { to: "/achievements", label: "ACHIEVEMENTS" },
-  { to: "/misc", label: "MISC. DATA" },
+  { to: "/misc", label: "OTHERS’ PICKS" },
   { to: "/data", label: "STORAGE" },
 ];
 

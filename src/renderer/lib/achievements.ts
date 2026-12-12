@@ -177,6 +177,39 @@ export const ACHIEVEMENTS: Achievement[] = [
   ]),
 ];
 
+// What the numbers of each achievement count
+export const UNITS: Record<Achievement["key"], string> = {
+  games: "games",
+  wins: "wins",
+  hours: "hours",
+  bestStreak: "wins in a row",
+  kills: "kills",
+  assists: "assists",
+  deaths: "deaths",
+  bestKills: "kills",
+  bestAssists: "assists",
+  bestSpree: "kills in a spree",
+  doubles: "double kills",
+  triples: "triple kills",
+  quadras: "quadra kills",
+  pentas: "penta kills",
+  damage: "damage",
+  damageTaken: "damage",
+  healing: "healing",
+  gold: "gold",
+  cs: "CS",
+  bestDamage: "damage",
+  bestCrit: "damage",
+  champions: "champions",
+  championsWon: "champions",
+  mainGames: "games",
+  masteredChampions: "champions",
+  deathlessWins: "wins",
+  greatScores: "games",
+  mvps: "games",
+  favorites: "games",
+};
+
 // Tier reached (-1 = none yet), progress toward the next one and the points earned
 export function progressOf(achievement: Achievement, totals: AchievementTotals) {
   const value = Math.floor(totals[achievement.key] ?? 0);

@@ -83,7 +83,7 @@ function BarStat({
   barClass: string;
 }) {
   return (
-    <div className="pr-2">
+    <div className="pr-2" title="Bar: share of the highest value among all players in this game">
       <div className="font-display text-title font-bold tabular-nums text-lol-text-bright">
         {formatNumber(total)}
       </div>

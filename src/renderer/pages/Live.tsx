@@ -22,6 +22,7 @@ import { Button } from "../components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { useDevMode } from "../hooks/useDevMode";
 import { useLiveFull } from "../hooks/useLiveFull";
+import { useLcuStatus } from "../hooks/useLcuStatus";
 import { useLiveGame } from "../hooks/useLiveGame";
 import { useSavedLiveMatch } from "../hooks/useSavedLiveMatch";
 import { fmtClock, mapLabel, modeLabel, summarizeTeams } from "../lib/live";
@@ -69,6 +70,13 @@ export default function Live() {
   const game = snapshot?.game;
   const { session } = useLiveGame(false, !demo && !snapshot && status !== "ended");
   const phase = live.phase ?? session?.phase;
+  const client = useLcuStatus();
+  const clientText =
+    client === "disconnected"
+      ? "League client disconnected"
+      : client === "connecting"
+        ? "Connecting to League"
+        : "Waiting for a game";
   const ended = status === "ended";
   const saved = useSavedLiveMatch(ended ? live.gameId : null);
   const viewKey = demo ? "demo" : generation;
@@ -121,7 +129,7 @@ export default function Live() {
             ? "Live"
             : phase
               ? (PHASE_LABEL[phase] ?? phase)
-              : "Waiting for a game";
+              : clientText;
   const queue = game?.queueId;
   const mode = game
     ? ((queue != null ? QUEUE_LABELS[queue] : undefined) ?? modeLabel(game.mode))
@@ -227,7 +235,11 @@ export default function Live() {
                 <p className="text-body text-lol-text">
                   {phase === "InProgress" || phase === "GameStart"
                     ? "Waiting for match data."
-                    : "Match data appears when the League client starts a game."}
+                    : client === "disconnected"
+                      ? "The League client is not connected. Start League and Rift Records connects on its own."
+                      : client === "connecting"
+                        ? "Connecting to the League client."
+                        : "The League client is ready. Match data appears when a game starts."}
                 </p>
               </Panel>
             )

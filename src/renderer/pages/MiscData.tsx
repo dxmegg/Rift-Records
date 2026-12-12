@@ -4,6 +4,7 @@ import AugmentIcon from "../components/AugmentIcon";
 import ChampionIcon from "../components/ChampionIcon";
 import ItemIcon from "../components/ItemIcon";
 import ScrollMore, { SCROLL_PAGE } from "../components/ScrollMore";
+import { Button } from "../components/ui/button";
 import { Title } from "../components/live/shared";
 import {
   getAugmentName,
@@ -13,7 +14,7 @@ import {
   useChampionData,
   useItemData,
 } from "../hooks/useChampions";
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { useViewState } from "../hooks/useViewState";
 import { formatNumber } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
@@ -66,7 +67,9 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
       </div>
       <div className="flex max-h-[65vh] flex-col gap-1.5 overflow-y-auto">
         {sorted.length === 0 && (
-          <p className="py-4 text-center text-caption text-fg-subtle">No data</p>
+          <p className="py-4 text-center text-caption text-fg-subtle">
+            No {title.toLowerCase()} recorded for this selection.
+          </p>
         )}
         {sorted.slice(0, visible).map((r) => (
           <div
@@ -98,19 +101,39 @@ export default function MiscData() {
   const champData = useChampionData();
   const augmentData = useAugmentData(undefined);
   const itemData = useItemData(undefined);
-  const { data } = useIpc<OtherPlayersStats>(() => window.api.getOtherPlayersStats(queue), [queue]);
+  const { data, loading, error, refetch } = useScopedIpc<OtherPlayersStats>(
+    () => window.api.getOtherPlayersStats(queue),
+    [queue],
+  );
 
   return (
     <div className="flex w-full flex-col gap-5">
       <div>
         <h1 className="font-display text-display leading-none font-bold text-lol-text-bright">
-          Misc. Data
+          Other Players’ Picks
         </h1>
         <p className="mt-2 text-body text-lol-text">
           What the other players in your games picked and built. Your own accounts are left out.
         </p>
       </div>
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+      {!loading && error && (
+        <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">
+          <p role="status">
+            {data
+              ? "Could not refresh the picks. Showing last loaded results."
+              : "Could not load the picks."}
+          </p>
+          <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </div>
+      )}
+      {loading && (
+        <p role="status" className="text-body text-lol-text">
+          Loading…
+        </p>
+      )}
+      <div className={data && !loading ? "grid grid-cols-1 gap-5 xl:grid-cols-3" : "hidden"}>
         <CountTable
           title="Champions"
           viewKey="champions"

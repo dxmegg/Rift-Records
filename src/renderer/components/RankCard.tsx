@@ -43,7 +43,7 @@ export function RankCard({
     <div
       className={
         compact
-          ? "flex items-center gap-3 rounded-card border border-lol-border bg-black/30 px-4 py-2.5"
+          ? "flex items-center gap-3 rounded-card border border-lol-border bg-black/75 px-4 py-2.5"
           : "flex items-center gap-4 rounded-card border border-lol-border bg-[linear-gradient(180deg,var(--theme-card-hover),var(--theme-card))] p-5"
       }
     >

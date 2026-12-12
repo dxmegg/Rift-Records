@@ -286,6 +286,19 @@ function RecordCard({ entry }: { entry: Entry }) {
   );
 }
 
+// Scrolls to a section and puts keyboard focus on its heading, so Tab continues from there
+function jumpTo(id: string) {
+  const heading = document.getElementById(`records-${id}-title`);
+  if (!heading) return;
+  const still =
+    document.documentElement.dataset.motion === "off" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  heading.focus({ preventScroll: true });
+  heading
+    .closest("section")
+    ?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+}
+
 function aside(text: string) {
   return <span className="text-caption text-lol-text">{text}</span>;
 }
@@ -482,16 +495,17 @@ export function RecordsView({
       </PageHero>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav className="flex flex-wrap gap-2" aria-label="Record groups">
+        <nav className="flex flex-wrap items-center gap-2" aria-label="Record groups">
+          {groups.length > 0 && (
+            <span className="text-label font-bold uppercase tracking-wider text-lol-text">
+              Jump to section
+            </span>
+          )}
           {groups.map((group) => (
             <button
               type="button"
               key={group.id}
-              onClick={() =>
-                document
-                  .getElementById(`records-${group.id}`)
-                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }
+              onClick={() => jumpTo(group.id)}
               className="flex items-center gap-2 rounded-tile border border-lol-border/60 bg-lol-card/40 px-3 py-1.5 text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
             >
               <i className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
@@ -538,8 +552,11 @@ export function RecordsView({
       ) : (
         <>
           {groups.map((group) => (
-            <section key={group.id} id={`records-${group.id}`} className="app-tile min-w-0">
-              <Title aside={aside(`${group.note} · ${group.entries.length} records`)}>
+            <section key={group.id} className="app-tile min-w-0">
+              <Title
+                headingId={`records-${group.id}-title`}
+                aside={aside(`${group.note} · ${group.entries.length} records`)}
+              >
                 <span className="inline-flex items-center gap-2">
                   <i className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
                   {group.title}

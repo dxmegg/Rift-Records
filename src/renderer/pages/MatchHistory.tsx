@@ -294,6 +294,13 @@ export default function MatchHistoryTab() {
           </div>
         </div>
 
+        {matches.length > 0 && (
+          <p className="mb-2 text-caption text-lol-text">
+            Damage, healing and damage taken bars are scaled to the highest value in that game, so
+            their lengths do not compare between games.
+          </p>
+        )}
+
         {loading && matches.length === 0 && (
           <p className="py-8 text-center text-body text-lol-text">Loading matches...</p>
         )}

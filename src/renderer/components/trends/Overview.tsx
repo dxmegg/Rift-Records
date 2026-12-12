@@ -330,12 +330,21 @@ export type Takeaway = {
 };
 
 // The page's findings in words, so nobody has to read every chart to get them
-function Takeaways({ items, average }: { items: Takeaway[]; average: number }) {
+function Takeaways({
+  items,
+  average,
+  minGames,
+}: {
+  items: Takeaway[];
+  average: number;
+  minGames: number;
+}) {
   const quality = useQualityMode();
   return (
     <Tile
       title="What stands out"
       note={`compared with your ${average.toFixed(0)}%`}
+      info={`A champion, day, game of a sitting, hour or length needs at least ${minGames} games to be named (3, or 3% of the games in this range if that is more). “After a loss” has no minimum.`}
       className="xl:col-span-5"
     >
       {items.length === 0 ? (
@@ -356,12 +365,17 @@ function Takeaways({ items, average }: { items: Takeaway[]; average: number }) {
                   {item.title}
                 </b>
                 <div className="flex items-baseline justify-between gap-2">
-                  <b
-                    className="font-display text-headline tabular-nums"
-                    style={{ color: rateColor(item.value, item.games, quality) }}
-                  >
-                    {item.value.toFixed(0)}%
-                  </b>
+                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                    <b
+                      className="font-display text-headline tabular-nums"
+                      style={{ color: rateColor(item.value, item.games, quality) }}
+                    >
+                      {item.value.toFixed(0)}%
+                    </b>
+                    <span className="text-caption font-semibold text-lol-text-bright">
+                      of {formatNumber(item.games)} {item.games === 1 ? "game" : "games"}
+                    </span>
+                  </span>
                   <b
                     className={`text-title font-mono tabular-nums ${good ? "text-lol-win" : "text-lol-loss-text"}`}
                   >
@@ -369,7 +383,6 @@ function Takeaways({ items, average }: { items: Takeaway[]; average: number }) {
                     {item.delta.toFixed(0)}
                   </b>
                 </div>
-                <span className="text-caption text-lol-text">{formatNumber(item.games)} games</span>
               </div>
             );
           })}
@@ -569,17 +582,19 @@ export function Overview({
   unit,
   takeaways,
   average,
+  minGames,
 }: {
   data: TrendsData;
   periods: Period[];
   unit: PeriodUnit;
   takeaways: Takeaway[];
+  minGames: number;
   average: number;
 }) {
   return (
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
       <OverTime periods={periods} unit={unit} data={data} average={average} />
-      <Takeaways items={takeaways} average={average} />
+      <Takeaways items={takeaways} average={average} minGames={minGames} />
       <RecentForm data={data} average={average} />
     </div>
   );

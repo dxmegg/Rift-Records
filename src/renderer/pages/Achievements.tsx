@@ -6,7 +6,7 @@ import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatCompact, formatNumber } from "../lib/format";
 import { FilterChip } from "../components/FilterChip";
 import { Button } from "../components/ui/button";
-import { ACHIEVEMENTS, TIERS, progressOf } from "../lib/achievements";
+import { ACHIEVEMENTS, TIERS, UNITS, progressOf } from "../lib/achievements";
 
 const CATEGORIES = ["All", ...new Set(ACHIEVEMENTS.map((a) => a.category))];
 
@@ -111,6 +111,12 @@ export default function Achievements() {
         </p>
       )}
 
+      <p className="text-caption text-lol-text">
+        A medal’s tier is the highest of ten thresholds reached by the number named under its title.
+        The bar runs from the current threshold to the next one. The overall rank follows the
+        average tier across all achievements.
+      </p>
+
       {closest.length > 0 && (
         <p className="text-body text-lol-text">
           <span className="font-bold text-lol-text-bright">Almost there: </span>
@@ -158,7 +164,9 @@ export default function Achievements() {
                     />
                   </div>
                   <div className="mt-1 flex justify-between text-caption font-mono tabular-nums text-lol-text">
-                    <span title={formatNumber(a.value)}>{formatCompact(a.value)}</span>
+                    <span title={formatNumber(a.value)}>
+                      {formatCompact(a.value)} {UNITS[a.key]}
+                    </span>
                     <span>
                       {a.next === undefined
                         ? "Maxed"

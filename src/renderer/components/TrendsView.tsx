@@ -370,6 +370,7 @@ export function TrendsView({
           periods={buildPeriods(data.daily, unit)}
           unit={unit}
           takeaways={takeaways}
+          minGames={minGames}
           average={average}
         />
       )}

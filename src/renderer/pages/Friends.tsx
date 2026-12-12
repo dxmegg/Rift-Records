@@ -2,7 +2,7 @@ import { useViewState } from "../hooks/useViewState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { TeammateChampionStats, TeammateStats } from "../lib/types";
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 import { formatNumber, formatTimeAgo } from "../lib/format";
@@ -10,6 +10,7 @@ import { QueueFilterChips } from "../components/QueueFilterChips";
 import ChampionIcon from "../components/ChampionIcon";
 import SummonerIcon from "../components/SummonerIcon";
 import { FilterChip } from "../components/FilterChip";
+import { Button } from "../components/ui/button";
 import { SearchInput } from "../components/SearchInput";
 import { UsersIcon } from "../components/icons";
 import type { TeammateGroup } from "../../shared/groups";
@@ -49,16 +50,16 @@ export default function Friends() {
   });
   const [visible, setVisible] = useState(SCROLL_PAGE);
 
-  const players = useIpc<TeammateStats[]>(
+  const players = useScopedIpc<TeammateStats[]>(
     () => window.api.getTeammateStats(queue, relation),
     [queue, relation],
   );
-  const champions = useIpc<TeammateChampionStats[]>(
+  const champions = useScopedIpc<TeammateChampionStats[]>(
     () => window.api.getTeammateChampions(queue, relation),
     [queue, relation],
   );
 
-  const groups = useIpc<TeammateGroup[]>(() => window.api.getTeammateGroups(queue), [queue]);
+  const groups = useScopedIpc<TeammateGroup[]>(() => window.api.getTeammateGroups(queue), [queue]);
   // Only your own side forms groups
   const shownSubject: Subject =
     relation === "enemies" && subject === "groups" ? "players" : subject;
@@ -123,27 +124,50 @@ export default function Friends() {
     const regulars = rows.filter((r) => r.games >= 10);
     const best = (list: Row[], score: (r: Row) => number) =>
       list.reduce<Row | null>((a, b) => (!a || score(b) > score(a) ? b : a), null);
+    const tied = (list: Row[], row: Row | null, score: (r: Row) => number) => {
+      const others = row ? list.filter((r) => score(r) === score(row)).length - 1 : 0;
+      return others > 0 ? ` · tied with ${formatNumber(others)} more` : "";
+    };
     const friends = relation === "friends";
+    const most = best(rows, (r) => r.games);
+    const top = best(regulars, winRate);
+    const bottom = best(regulars, (r) => -winRate(r));
+    // One qualifier, or everyone level: there is no best and worst, only one shared result
+    const flat = !!top && !!bottom && winRate(top) === winRate(bottom);
+    const percent = (r: Row) => `${winRate(r).toFixed(1)}%`;
     return [
       {
         label: friends ? "Most played with" : "Most faced",
-        row: best(rows, (r) => r.games),
+        row: most,
         value: (r: Row) => `${formatNumber(r.games)} games`,
+        note: tied(rows, most, (r) => r.games),
+        empty: "No games recorded",
       },
       {
-        label: friends ? "Best duo" : "Easiest opponent",
-        row: best(regulars, winRate),
-        value: (r: Row) => `${winRate(r).toFixed(1)}%`,
+        label: flat
+          ? regulars.length === 1
+            ? "Only one with 10+ games"
+            : "Same win rate for all"
+          : friends
+            ? "Best duo"
+            : "Easiest opponent",
+        row: top,
+        value: percent,
+        note: tied(regulars, top, winRate),
+        empty: "10 games needed",
       },
       {
         label: friends ? "Worst luck together" : "Your nemesis",
-        row: best(regulars, (r) => -winRate(r)),
-        value: (r: Row) => `${winRate(r).toFixed(1)}%`,
+        row: flat ? null : bottom,
+        value: percent,
+        note: flat ? "" : tied(regulars, bottom, winRate),
+        empty: flat ? "Needs two different win rates" : "10 games needed",
       },
     ];
   }, [rows, relation]);
 
-  const loading = { players, champions, groups }[shownSubject].loading;
+  const { data, loading, error, refetch } = { players, champions, groups }[shownSubject];
+  const failed = !loading && !!error;
   const columns =
     "grid grid-cols-[2.5rem_minmax(12rem,2fr)_4.5rem_6rem_minmax(10rem,1.5fr)_4.5rem_6rem] items-center gap-3 px-4";
   const header = (key: SortKey, label: string, align = "text-right") => (
@@ -188,7 +212,7 @@ export default function Friends() {
       </div>
 
       <div className="grid shrink-0 grid-cols-1 gap-3 xl:grid-cols-3">
-        {highlights.map(({ label, row, value }) => (
+        {highlights.map(({ label, row, value, note, empty }) => (
           <Link
             key={label}
             to={row?.to ?? "#"}
@@ -202,10 +226,16 @@ export default function Friends() {
                 {label}
               </span>
               <span className="block font-display text-title font-bold text-lol-text-bright [overflow-wrap:anywhere]">
-                {row?.name ?? "Not enough games"}
+                {row?.name ?? "—"}
               </span>
               <span className="block text-caption text-lol-text">
-                {row ? `${row.wins}W ${row.games - row.wins}L` : "10 games needed"}
+                {row
+                  ? `${row.wins}W ${row.games - row.wins}L${note}`
+                  : !data
+                    ? loading
+                      ? "Loading…"
+                      : "Not loaded"
+                    : empty}
               </span>
             </span>
             <span className="shrink-0 font-display text-section font-bold tabular-nums text-lol-text-bright">
@@ -214,6 +244,11 @@ export default function Friends() {
           </Link>
         ))}
       </div>
+
+      <p className="shrink-0 text-caption text-lol-text">
+        The cards count the selected queue and {relation === "friends" ? "Friends" : "Foes"}. Search
+        and Min games narrow only the list below.
+      </p>
 
       <div className="app-tile min-w-0 !p-0">
         <div className="flex flex-wrap items-center gap-2 border-b border-lol-border/60 p-3">
@@ -263,55 +298,72 @@ export default function Friends() {
           {shownSubject !== "champions" ? header("lastPlayed", "Last played") : <span />}
         </div>
 
-        {loading || shown.length === 0 ? (
-          <div className="py-10 text-center text-body text-lol-text">
-            {loading ? "Loading…" : "Nobody matches these filters."}
+        {failed && (
+          <div className="flex flex-wrap items-center justify-center gap-2 p-4 text-body text-lol-text">
+            <p role="status">
+              {data
+                ? `Could not refresh ${shownSubject}. Showing last loaded results.`
+                : `Could not load ${shownSubject}.`}
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+              Retry
+            </Button>
           </div>
-        ) : (
-          shown.slice(0, visible).map((row, index) => {
-            const rate = winRate(row);
-            return (
-              <Link
-                key={row.id}
-                to={row.to}
-                className={`${columns} border-b border-lol-border/30 py-2 transition-colors last:border-0 hover:bg-white/[0.05]`}
-              >
-                <span className="text-right text-caption font-mono tabular-nums text-fg-subtle">
-                  {index + 1}
-                </span>
-                <span className="flex min-w-0 items-center gap-3">
-                  <span className="shrink-0">{row.icon(34)}</span>
-                  <span className="text-title font-semibold text-lol-text-bright [overflow-wrap:anywhere]">
-                    {row.name}
-                  </span>
-                </span>
-                <span className="text-right text-body font-mono tabular-nums text-lol-text-bright">
-                  {formatNumber(row.games)}
-                </span>
-                <span className="text-right text-caption font-mono tabular-nums">
-                  <span className="text-lol-win">{row.wins}W</span>{" "}
-                  <span className="text-lol-loss-text">{row.games - row.wins}L</span>
-                </span>
-                <span className="flex items-center gap-2">
-                  <span
-                    className={`w-14 font-display text-title font-bold tabular-nums ${rate >= 50 ? "text-lol-win" : "text-lol-loss-text"}`}
-                  >
-                    {rate.toFixed(1)}%
-                  </span>
-                  <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-lol-loss/40">
-                    <span className="block h-full bg-lol-win" style={{ width: `${rate}%` }} />
-                  </span>
-                </span>
-                <span className="text-right text-body font-mono tabular-nums text-lol-text">
-                  {row.kda.toFixed(2)}
-                </span>
-                <span className="text-right text-caption text-lol-text">
-                  {row.lastPlayed ? formatTimeAgo(row.lastPlayed) : ""}
-                </span>
-              </Link>
-            );
-          })
         )}
+
+        {loading || shown.length === 0
+          ? (loading || !failed || data) && (
+              <div className="py-10 text-center text-body text-lol-text" role="status">
+                {loading
+                  ? "Loading…"
+                  : rows.length === 0
+                    ? `No ${shownSubject} recorded for this selection.`
+                    : "Nobody matches these filters."}
+              </div>
+            )
+          : shown.slice(0, visible).map((row, index) => {
+              const rate = winRate(row);
+              return (
+                <Link
+                  key={row.id}
+                  to={row.to}
+                  className={`${columns} border-b border-lol-border/30 py-2 transition-colors last:border-0 hover:bg-white/[0.05]`}
+                >
+                  <span className="text-right text-caption font-mono tabular-nums text-fg-subtle">
+                    {index + 1}
+                  </span>
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className="shrink-0">{row.icon(34)}</span>
+                    <span className="text-title font-semibold text-lol-text-bright [overflow-wrap:anywhere]">
+                      {row.name}
+                    </span>
+                  </span>
+                  <span className="text-right text-body font-mono tabular-nums text-lol-text-bright">
+                    {formatNumber(row.games)}
+                  </span>
+                  <span className="text-right text-caption font-mono tabular-nums">
+                    <span className="text-lol-win">{row.wins}W</span>{" "}
+                    <span className="text-lol-loss-text">{row.games - row.wins}L</span>
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <span
+                      className={`w-14 font-display text-title font-bold tabular-nums ${rate >= 50 ? "text-lol-win" : "text-lol-loss-text"}`}
+                    >
+                      {rate.toFixed(1)}%
+                    </span>
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-lol-loss/40">
+                      <span className="block h-full bg-lol-win" style={{ width: `${rate}%` }} />
+                    </span>
+                  </span>
+                  <span className="text-right text-body font-mono tabular-nums text-lol-text">
+                    {row.kda.toFixed(2)}
+                  </span>
+                  <span className="text-right text-caption text-lol-text">
+                    {row.lastPlayed ? formatTimeAgo(row.lastPlayed) : ""}
+                  </span>
+                </Link>
+              );
+            })}
         {!loading && shown.length > visible && (
           <ScrollMore onMore={() => setVisible((n) => n + SCROLL_PAGE)} />
         )}

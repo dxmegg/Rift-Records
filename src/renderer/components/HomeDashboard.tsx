@@ -674,7 +674,11 @@ export function HomeDashboard({
   const mode = MODES.find((m) => m.queue === queue) ?? MODES[0];
   const modeName = mode.queue === undefined ? "all modes" : mode.label;
 
-  const { data: lastMatch, loading: lastMatchLoading, error: lastMatchError } = useScopedIpc(
+  const {
+    data: lastMatch,
+    loading: lastMatchLoading,
+    error: lastMatchError,
+  } = useScopedIpc(
     async () => (await window.api.getHomeMatchList(account, queue, 1)).matches[0] ?? null,
     [account, queue],
     false,
@@ -686,10 +690,15 @@ export function HomeDashboard({
     [account, queue],
     false,
   );
-  const { data: friends, loading: friendsLoading, error: friendsError } = useScopedIpc(
-    async () => [...(await window.api.getTeammateStats(queue, "friends"))]
-      .sort((a, b) => b.games - a.games)
-      .slice(0, 4),
+  const {
+    data: friends,
+    loading: friendsLoading,
+    error: friendsError,
+  } = useScopedIpc(
+    async () =>
+      [...(await window.api.getTeammateStats(queue, "friends"))]
+        .sort((a, b) => b.games - a.games)
+        .slice(0, 4),
     [queue],
     false,
   );
@@ -698,7 +707,11 @@ export function HomeDashboard({
     [account, queue, timePeriod],
     false,
   );
-  const { data: itemRows, loading: itemsLoading, error: itemsError } = useScopedIpc(
+  const {
+    data: itemRows,
+    loading: itemsLoading,
+    error: itemsError,
+  } = useScopedIpc(
     async () => {
       const result = await window.api.getOwnedItemStats(undefined, queue, account);
       return (result.rows ?? result).filter((row) => !row.isTrinket);
@@ -897,9 +910,10 @@ export function HomeDashboard({
     },
   ];
   const nextMilestone = allTimeGames === null ? null : MILESTONES.find((m) => m > allTimeGames);
-  const milestonePct = allTimeGames !== null && nextMilestone
-    ? Math.min(100, (allTimeGames / nextMilestone) * 100)
-    : 100;
+  const milestonePct =
+    allTimeGames !== null && nextMilestone
+      ? Math.min(100, (allTimeGames / nextMilestone) * 100)
+      : 100;
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5 [&>*]:shrink-0">

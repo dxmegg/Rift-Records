@@ -29,6 +29,8 @@ export type CatalogRow = {
 type SortKey = "name" | "games" | "winRate" | "trend";
 // Fewer games than this on either patch and the change is noise, not a trend
 const TREND_MIN_GAMES = 10;
+// Fewer picks than this and a win rate is not highlighted
+const HIGHLIGHT_MIN_PICKS = 25;
 
 // Win-rate change between two patches, in points
 export function patchTrend(
@@ -89,7 +91,7 @@ export function CatalogPage({
     const games = rows.reduce((sum, r) => sum + r.games, 0);
     const wins = rows.reduce((sum, r) => sum + r.wins, 0);
     const main = rows.filter((r) => !r.minor);
-    const enough = main.filter((r) => r.games >= 25);
+    const enough = main.filter((r) => r.games >= HIGHLIGHT_MIN_PICKS);
     const best = (list: CatalogRow[], score: (r: CatalogRow) => number) =>
       list.reduce<CatalogRow | null>((a, b) => (!a || score(b) > score(a) ? b : a), null);
     return {
@@ -102,6 +104,7 @@ export function CatalogPage({
         enough.filter((r) => r.trend != null),
         (r) => r.trend!,
       ),
+      enough: enough.length,
       maxGames: rows.reduce((max, r) => Math.max(max, r.games), 1),
     };
   }, [rows]);
@@ -143,7 +146,13 @@ export function CatalogPage({
     </button>
   );
 
-  const highlight = (label: string, row: CatalogRow | null, value: (r: CatalogRow) => string) => (
+  const tooFew = `No ${noun} with ${HIGHLIGHT_MIN_PICKS}+ picks`;
+  const highlight = (
+    label: string,
+    row: CatalogRow | null,
+    value: (r: CatalogRow) => string,
+    empty = tooFew,
+  ) => (
     <button
       type="button"
       disabled={!row}
@@ -158,7 +167,7 @@ export function CatalogPage({
           {label}
         </span>
         <span className="block font-display text-title font-bold text-lol-text-bright [overflow-wrap:anywhere]">
-          {row?.name ?? "Not enough games"}
+          {row?.name ?? empty}
         </span>
       </span>
       <span className="shrink-0 font-display text-section font-bold tabular-nums text-lol-text-bright">
@@ -189,7 +198,16 @@ export function CatalogPage({
           {highlight("Most popular", totals.popular, (r) => formatNumber(r.games))}
           {highlight("Best win rate", totals.strongest, (r) => `${winRate(r).toFixed(1)}%`)}
           {highlight("Worst win rate", totals.weakest, (r) => `${winRate(r).toFixed(1)}%`)}
-          {highlight("Rising since last patch", totals.rising, (r) => `${signed(r.trend!)}`)}
+          {highlight(
+            "Rising since last patch",
+            totals.rising,
+            (r) => `${signed(r.trend!)}`,
+            totals.enough === 0 ? tooFew : "No patch comparison",
+          )}
+          <p className="col-span-full text-caption text-lol-text">
+            Best and worst win rate need {HIGHLIGHT_MIN_PICKS}+ picks. Rising also needs{" "}
+            {TREND_MIN_GAMES}+ picks on both compared patches.
+          </p>
         </div>
       )}
 
@@ -249,98 +267,96 @@ export function CatalogPage({
           </div>
         )}
 
-        {loading || visible.length === 0 ? (
-          (loading || !failed || hasRows) && (
-            <div className="py-10 text-center text-body text-lol-text" role="status">
-              {loading
-                ? "Loading…"
-                : hasRows
-                  ? `No ${noun} match these filters.`
-                  : `No ${noun} recorded for this selection.`}
-            </div>
-          )
-        ) : (
-          visible.slice(0, shownCount).map((row, index) => {
-            const wr = winRate(row);
-            const tier = qualityTier("winRate", wr, mode, row.games);
-            return (
-              <button
-                type="button"
-                key={row.id}
-                onClick={() => onOpen(row.id)}
-                // Off-screen rows are skipped by layout and paint, which keeps long lists quick
-                style={{
-                  contentVisibility: "auto",
-                  containIntrinsicSize: "auto 52px",
-                }}
-                className={`${COLUMNS} w-full border-b border-lol-border/30 py-2 text-left transition-colors last:border-0 hover:bg-white/[0.05]`}
-              >
-                <span className="text-right text-caption font-mono tabular-nums text-fg-subtle">
-                  {index + 1}
-                </span>
-                <span className="flex min-w-0 items-center gap-3">
-                  <span
-                    className="shrink-0 overflow-hidden rounded-tile border border-lol-border"
-                    style={{ borderColor: row.color }}
-                  >
-                    {row.icon(34)}
+        {loading || visible.length === 0
+          ? (loading || !failed || hasRows) && (
+              <div className="py-10 text-center text-body text-lol-text" role="status">
+                {loading
+                  ? "Loading…"
+                  : hasRows
+                    ? `No ${noun} match these filters.`
+                    : `No ${noun} recorded for this selection.`}
+              </div>
+            )
+          : visible.slice(0, shownCount).map((row, index) => {
+              const wr = winRate(row);
+              const tier = qualityTier("winRate", wr, mode, row.games);
+              return (
+                <button
+                  type="button"
+                  key={row.id}
+                  onClick={() => onOpen(row.id)}
+                  // Off-screen rows are skipped by layout and paint, which keeps long lists quick
+                  style={{
+                    contentVisibility: "auto",
+                    containIntrinsicSize: "auto 52px",
+                  }}
+                  className={`${COLUMNS} w-full border-b border-lol-border/30 py-2 text-left transition-colors last:border-0 hover:bg-white/[0.05]`}
+                >
+                  <span className="text-right text-caption font-mono tabular-nums text-fg-subtle">
+                    {index + 1}
                   </span>
-                  <span className="min-w-0">
-                    <span className="block text-title font-semibold text-lol-text-bright [overflow-wrap:anywhere]">
-                      {row.name}
-                    </span>
+                  <span className="flex min-w-0 items-center gap-3">
                     <span
-                      className="block text-caption font-semibold text-lol-text"
-                      style={{ color: row.color }}
+                      className="shrink-0 overflow-hidden rounded-tile border border-lol-border"
+                      style={{ borderColor: row.color }}
                     >
-                      {row.group}
+                      {row.icon(34)}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-title font-semibold text-lol-text-bright [overflow-wrap:anywhere]">
+                        {row.name}
+                      </span>
+                      <span
+                        className="block text-caption font-semibold text-lol-text"
+                        style={{ color: row.color }}
+                      >
+                        {row.group}
+                      </span>
                     </span>
                   </span>
-                </span>
-                <span>
-                  <span className="text-body font-mono tabular-nums text-lol-text-bright">
-                    {formatNumber(row.games)}
+                  <span>
+                    <span className="text-body font-mono tabular-nums text-lol-text-bright">
+                      {formatNumber(row.games)}
+                    </span>
+                    <span className="mt-1 block h-1 overflow-hidden rounded-full bg-white/[0.07]">
+                      <span
+                        className="block h-full bg-lol-text/60"
+                        style={{
+                          width: `${(row.games / totals.maxGames) * 100}%`,
+                        }}
+                      />
+                    </span>
                   </span>
-                  <span className="mt-1 block h-1 overflow-hidden rounded-full bg-white/[0.07]">
-                    <span
-                      className="block h-full bg-lol-text/60"
-                      style={{
-                        width: `${(row.games / totals.maxGames) * 100}%`,
-                      }}
-                    />
+                  <span className="flex items-center gap-2">
+                    <span className="w-14 font-display text-title font-bold tabular-nums text-lol-text-bright">
+                      <QualityValue tier={tier} games={row.games}>
+                        {wr.toFixed(1)}%
+                      </QualityValue>
+                    </span>
+                    <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+                      <span
+                        className="block h-full"
+                        style={{ width: `${wr}%`, backgroundColor: qualityColor(tier) }}
+                      />
+                      <span className="absolute inset-y-0 left-1/2 w-px bg-white/40" />
+                    </span>
                   </span>
-                </span>
-                <span className="flex items-center gap-2">
-                  <span className="w-14 font-display text-title font-bold tabular-nums text-lol-text-bright">
-                    <QualityValue tier={tier} games={row.games}>
-                      {wr.toFixed(1)}%
-                    </QualityValue>
+                  <span
+                    className={`text-right text-caption font-mono tabular-nums ${tone(wr - totals.average)}`}
+                  >
+                    {signed(wr - totals.average)}
                   </span>
-                  <span className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
-                    <span
-                      className="block h-full"
-                      style={{ width: `${wr}%`, backgroundColor: qualityColor(tier) }}
-                    />
-                    <span className="absolute inset-y-0 left-1/2 w-px bg-white/40" />
+                  <span
+                    className={`text-right text-caption font-mono tabular-nums ${row.trend == null ? "text-fg-subtle" : tone(row.trend)}`}
+                  >
+                    {row.trend == null ? "—" : signed(row.trend)}
                   </span>
-                </span>
-                <span
-                  className={`text-right text-caption font-mono tabular-nums ${tone(wr - totals.average)}`}
-                >
-                  {signed(wr - totals.average)}
-                </span>
-                <span
-                  className={`text-right text-caption font-mono tabular-nums ${row.trend == null ? "text-fg-subtle" : tone(row.trend)}`}
-                >
-                  {row.trend == null ? "—" : signed(row.trend)}
-                </span>
-                <span className="flex items-center justify-end gap-1 text-caption text-lol-text">
-                  {row.extra}
-                </span>
-              </button>
-            );
-          })
-        )}
+                  <span className="flex items-center justify-end gap-1 text-caption text-lol-text">
+                    {row.extra}
+                  </span>
+                </button>
+              );
+            })}
         {!loading && visible.length > shownCount && (
           <ScrollMore onMore={() => setShownCount((n) => n + SCROLL_PAGE)} />
         )}

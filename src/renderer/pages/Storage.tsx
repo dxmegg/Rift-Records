@@ -1,5 +1,6 @@
 // The Storage tab: what is on disk, how big it is, and the ways to copy it out or back in
 import { useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type {
   AccountListItem,
   BackupInfo,
@@ -46,6 +47,26 @@ const TABLE_LABELS: Record<string, string> = {
   settings: "Settings",
   ignored_games: "Ignored matches",
   riot_sync_state: "Sync positions",
+  deleted_games: "Deleted matches",
+  match_participant_challenges: "Player challenge values",
+};
+
+const TABLE_HINTS: Record<string, string> = {
+  match_challenge_names: "Names of the challenge values Riot sends",
+  match_challenge_values: "Challenge numbers for each player in a match",
+  match_participant_challenges: "Challenge numbers in the older storage format",
+  match_teams: "Objectives and result of each side",
+  match_timeline_frames: "Minute-by-minute state from the match timeline",
+  match_timeline_events: "Kills, purchases and other timed events",
+  player_stats: "One line of your stats per match",
+  tracked_game_stats: "The same line kept for each of your accounts",
+  game_augments: "Augments you picked",
+  live_stat_peaks: "Highest champion stats seen while a game ran",
+  live_game_data: "What Live Game recorded during a match",
+  post_game_data: "Raw results screen data from the League client",
+  ignored_games: "Match IDs that downloads skip",
+  deleted_games: "Match IDs you deleted, so they are not brought back",
+  riot_sync_state: "Where the last Riot download stopped",
 };
 
 // Shown without "Show all tables": what most people ask about
@@ -114,10 +135,21 @@ export default function Storage() {
     }
   };
 
+  // The one a new snapshot replaces: manual and safety copies share a slot (see backupSlot in
+  // main/storage-files.ts). The list is newest first; plain .db files are never removed.
+  const replaced = backups.data?.find(
+    (b) => b.reason !== "monthly" && b.reason !== "auto" && b.file.endsWith(".gz"),
+  );
+  const snapshotHint = !backups.data
+    ? "A copy of the whole database. Replaces the previous manual or safety copy."
+    : replaced
+      ? `A copy of the whole database. Replaces the “${replaced.reason}” copy from ${formatFullDate(replaced.created)}.`
+      : "A copy of the whole database. No manual or safety copy yet, so nothing is replaced.";
+
   const actions = [
     {
       name: "export",
-      label: `Export backup file (${exportScope})`,
+      label: `Export matches to a file (${exportScope})`,
       hint:
         mode === "mayhem"
           ? "Only ARAM Mayhem games go into the file. Switch the mode to All to export every game."
@@ -138,8 +170,8 @@ export default function Storage() {
     },
     {
       name: "import",
-      label: "Import backup file",
-      hint: "Adds the games from a backup file. Asks about a snapshot first.",
+      label: "Import matches from a file",
+      hint: "Adds the games from an export file. Asks about a snapshot first.",
       run: async () => {
         const r = await window.api.importData();
         const text = r.success
@@ -157,7 +189,7 @@ export default function Storage() {
     {
       name: "snapshot",
       label: "Take snapshot now",
-      hint: "A copy of the whole database. Replaces the previous manual one.",
+      hint: snapshotHint,
       run: async () => {
         const r = await window.api.createBackup();
         return r.success ? `Snapshot saved: ${r.backup?.file}` : (r.error ?? "Snapshot failed");
@@ -255,8 +287,15 @@ export default function Storage() {
               key={table.name}
               className="grid grid-cols-[minmax(0,1fr)_8rem_6rem] items-center gap-3 py-1.5 text-body"
             >
-              <span className="truncate text-lol-text-bright">
-                {TABLE_LABELS[table.name] ?? table.name}
+              <span className="min-w-0 text-lol-text-bright">
+                <span className="block truncate" title={table.name}>
+                  {TABLE_LABELS[table.name] ?? table.name}
+                </span>
+                {TABLE_HINTS[table.name] && (
+                  <span className="block text-caption text-lol-text">
+                    {TABLE_HINTS[table.name]}
+                  </span>
+                )}
               </span>
               <span className="h-1 overflow-hidden rounded-full bg-white/[0.07]">
                 <span
@@ -284,7 +323,14 @@ export default function Storage() {
         <div className="flex min-w-0 flex-col gap-3">
           <div className="app-tile">
             <Title
-              aside={<span className="text-caption text-lol-text">Restore from Settings</span>}
+              aside={
+                <Link
+                  to="/wip/database-manager/backups"
+                  className="text-caption text-lol-crimson-bright hover:underline"
+                >
+                  Restore a snapshot
+                </Link>
+              }
             >
               Snapshots
             </Title>

@@ -38,7 +38,7 @@ const PAGE_TITLES: Record<string, string> = {
   records: "Records",
   achievements: "Achievements",
   challenges: "Challenges",
-  misc: "Misc. Data",
+  misc: "Other Players’ Picks",
   data: "Storage",
   settings: "Settings",
   "whats-new": "What's new",

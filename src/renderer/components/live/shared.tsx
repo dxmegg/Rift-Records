@@ -41,10 +41,23 @@ export function useLiveResolvers() {
   };
 }
 
-export function Title({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+export function Title({
+  children,
+  aside,
+  headingId,
+}: {
+  children: ReactNode;
+  aside?: ReactNode;
+  // Set when a section jump moves focus to this heading
+  headingId?: string;
+}) {
   return (
     <div className="mb-4 flex h-8 flex-wrap items-center justify-between gap-3">
-      <h2 className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
+      <h2
+        id={headingId}
+        tabIndex={headingId ? -1 : undefined}
+        className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright"
+      >
         {children}
       </h2>
       {aside}

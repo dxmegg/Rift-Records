@@ -278,20 +278,31 @@ export function ProfileView({
           // Always a panel, so the row keeps its height across accounts and while loading
           leading={
             single ? (
-              <Panel variant="tile">
+              <Panel
+                variant="tile"
+                className={profile && !profile.topMasteryChampions?.length ? "self-start" : ""}
+              >
                 <SectionTitle
                   aside={
-                    <span className="text-body text-lol-text">
-                      {profile?.topMasteryChampions?.length ?? 0} champions
-                    </span>
+                    profile?.topMasteryChampions?.length ? (
+                      <span className="text-body text-lol-text">
+                        {profile.topMasteryChampions.length} champions
+                      </span>
+                    ) : undefined
                   }
                 >
                   Champion mastery
                 </SectionTitle>
-                {profile ? (
-                  <ChampionMastery rows={profile.topMasteryChampions ?? []} champData={champData} />
+                {profile?.topMasteryChampions?.length ? (
+                  <ChampionMastery rows={profile.topMasteryChampions} champData={champData} />
                 ) : (
-                  <p className="py-6 text-center text-body text-lol-text">Loading…</p>
+                  <p className="py-6 text-center text-body text-lol-text">
+                    {profile
+                      ? "No mastery data is saved for this account. Log in to it in the League client to fetch it."
+                      : error
+                        ? "Mastery is not available because the profile did not load."
+                        : "Loading…"}
+                  </p>
                 )}
               </Panel>
             ) : (
