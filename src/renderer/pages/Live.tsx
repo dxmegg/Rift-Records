@@ -156,7 +156,7 @@ export default function Live() {
     game?.mode === "CHERRY";
 
   return (
-    <div className="@container mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-4">
+    <div className="@container mx-auto flex w-full max-w-[2200px] min-w-0 flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-lol-border pb-4">
         <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
           <div className="space-y-1">
@@ -243,141 +243,142 @@ export default function Live() {
 
       {!snapshot || !game ? (
         <>
-          {session ? (
-            <ClientStatePanel session={session} />
-          ) : (
-            !ended && (
-              <Panel variant="tile">
-                <p className="text-body text-lol-text">
-                  {phase === "InProgress" || phase === "GameStart"
-                    ? "Waiting for match data."
-                    : client === "disconnected"
-                      ? "The League client is not connected. Start League and Rift Records connects on its own."
-                      : client === "connecting"
-                        ? "Connecting to the League client."
-                        : "The League client is ready. Match data appears when a game starts."}
-                </p>
-              </Panel>
-            )
-          )}
-          {(!ended || saved === "saved") && <LiveLastGame />}
+          {/* After a match its stats come first; a champion select matters more than the last game */}
+          <div
+            className={`flex gap-4 ${session?.phase === "ChampSelect" ? "flex-col" : "flex-col-reverse"}`}
+          >
+            {session ? (
+              <ClientStatePanel session={session} />
+            ) : (
+              !ended && (
+                <Panel variant="tile">
+                  <p className="text-body text-lol-text">
+                    {phase === "InProgress" || phase === "GameStart"
+                      ? "Waiting for match data."
+                      : client === "disconnected"
+                        ? "The League client is not connected. Start League and Rift Records connects on its own."
+                        : client === "connecting"
+                          ? "Connecting to the League client."
+                          : "The League client is ready. Match data appears when a game starts."}
+                  </p>
+                </Panel>
+              )
+            )}
+            {(!ended || saved === "saved") && <LiveLastGame />}
+          </div>
         </>
       ) : (
-        // Keyed by game, so sections opened in the last one start closed again
-        <div key={viewKey} className="flex flex-col gap-3">
-          <LiveMeSummary
-            me={snapshot.me}
-            player={me}
-            clockSec={game.timeSec}
-            teamKills={ally?.kills ?? null}
-            peaks={peaks}
-            gameId={game.gameId}
-            queueId={game.queueId}
-          />
-          {ally && enemy && (
-            <LiveTeamStrip
-              ally={ally}
-              enemy={enemy}
-              map={game.mapNumber}
-              eventsReported={snapshot.eventsAvailable ?? snapshot.events.length > 0}
+        // Keyed by game, so sections opened in the last one start closed again. Your stats stay in
+        // their own column, so nothing about you is below the teams
+        <div
+          key={viewKey}
+          className="grid items-start gap-3 @min-[1000px]:grid-cols-[400px_minmax(0,1fr)] @min-[1500px]:grid-cols-[500px_minmax(0,1fr)] @min-[2000px]:grid-cols-[540px_minmax(0,1fr)]"
+        >
+          <div className="@container flex min-w-0 flex-col gap-3">
+            <LiveMeSummary
+              me={snapshot.me}
+              player={me}
+              clockSec={game.timeSec}
+              teamKills={ally?.kills ?? null}
             />
-          )}
-          <div className="grid gap-3 @min-[980px]:grid-cols-2">
-            {orderedTeams.map((team) => (
-              <LiveTeamTable
-                key={team.team}
-                team={team}
-                ally={relativeTeam ? team === ally : null}
+            {snapshot.me && (
+              <LiveMe
+                me={snapshot.me}
+                player={me}
                 clockSec={game.timeSec}
+                peaks={peaks}
+                gameId={game.gameId}
+                queueId={game.queueId}
                 vision={game.mapNumber === 11}
               />
-            ))}
+            )}
+            {augmentsUnconfirmed && (
+              <p className="text-body text-lol-text">
+                Live augment selections are unconfirmed for this mode.
+              </p>
+            )}
           </div>
-          {!teams.length && <Panel variant="tile">Waiting for the player list.</Panel>}
-          <div className="grid gap-3 @min-[1100px]:grid-cols-2">
-            <div className="min-w-0 *:h-full">
-              {relativeTeam === "ORDER" || relativeTeam === "CHAOS" ? (
-                <LiveTrends history={history} allyTeam={relativeTeam} />
-              ) : (
-                <Panel variant="tile">
-                  Team comparison charts become available when both sides and your team are
-                  identified.
-                </Panel>
-              )}
-            </div>
-            <div className="min-w-0 *:h-full [&>*>*]:h-full">
-              <LivePulse
-                events={snapshot.events}
-                eventsAvailable={snapshot.eventsAvailable}
-                players={snapshot.players}
-                allyTeam={relativeTeam}
-                clockSec={game.timeSec}
-                finished={ended}
+          <div className="@container flex min-w-0 flex-col gap-3">
+            {ally && enemy && (
+              <LiveTeamStrip
+                ally={ally}
+                enemy={enemy}
+                map={game.mapNumber}
+                eventsReported={snapshot.eventsAvailable ?? snapshot.events.length > 0}
               />
+            )}
+            <div className="grid gap-3 @min-[1150px]:grid-cols-2">
+              {orderedTeams.map((team) => (
+                <LiveTeamTable
+                  key={team.team}
+                  team={team}
+                  ally={relativeTeam ? team === ally : null}
+                  clockSec={game.timeSec}
+                  vision={game.mapNumber === 11}
+                />
+              ))}
             </div>
+            {!teams.length && <Panel variant="tile">Waiting for the player list.</Panel>}
+            <div className="grid gap-3 @min-[1060px]:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+              <div className="min-w-0 *:h-full">
+                {relativeTeam === "ORDER" || relativeTeam === "CHAOS" ? (
+                  <LiveTrends history={history} allyTeam={relativeTeam} />
+                ) : (
+                  <Panel variant="tile">
+                    Team comparison charts become available when both sides and your team are
+                    identified.
+                  </Panel>
+                )}
+              </div>
+              <div className="min-w-0 *:h-full [&>*>*]:h-full">
+                <LivePulse
+                  events={snapshot.events}
+                  eventsAvailable={snapshot.eventsAvailable}
+                  players={snapshot.players}
+                  allyTeam={relativeTeam}
+                  clockSec={game.timeSec}
+                  finished={ended}
+                />
+              </div>
+            </div>
+            <Sections
+              sections={[
+                {
+                  name: "Event feed",
+                  body: () => (
+                    <LiveEvents
+                      events={snapshot.events}
+                      eventsAvailable={snapshot.eventsAvailable}
+                      players={snapshot.players}
+                      allyTeam={relativeTeam}
+                    />
+                  ),
+                },
+                {
+                  name: "Scouting",
+                  body: (open) => (
+                    <LiveScouting
+                      players={snapshot.players}
+                      allyTeam={relativeTeam}
+                      queue={queue ?? undefined}
+                      active={open}
+                      demo={demo}
+                    />
+                  ),
+                },
+                ...(devMode
+                  ? [
+                      {
+                        name: "Raw data",
+                        body: (open: boolean) => (
+                          <LiveData snapshot={snapshot} active={open} demo={demo} />
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
           </div>
-          <Sections
-            sections={[
-              {
-                name: "All champion stats",
-                body: () => (
-                  <>
-                    {snapshot.me ? (
-                      <LiveMe
-                        me={snapshot.me}
-                        player={me}
-                        clockSec={game.timeSec}
-                        peaks={peaks}
-                        gameId={game.gameId}
-                        queueId={game.queueId}
-                        vision={game.mapNumber === 11}
-                      />
-                    ) : (
-                      <Panel variant="tile">Waiting for active player data.</Panel>
-                    )}
-                    {augmentsUnconfirmed && (
-                      <p className="text-body text-lol-text">
-                        Live augment selections are unconfirmed for this mode.
-                      </p>
-                    )}
-                  </>
-                ),
-              },
-              {
-                name: "Event feed",
-                body: () => (
-                  <LiveEvents
-                    events={snapshot.events}
-                    eventsAvailable={snapshot.eventsAvailable}
-                    players={snapshot.players}
-                    allyTeam={relativeTeam}
-                  />
-                ),
-              },
-              {
-                name: "Scouting",
-                body: (open) => (
-                  <LiveScouting
-                    players={snapshot.players}
-                    allyTeam={relativeTeam}
-                    queue={queue ?? undefined}
-                    active={open}
-                    demo={demo}
-                  />
-                ),
-              },
-              ...(devMode
-                ? [
-                    {
-                      name: "Raw data",
-                      body: (open: boolean) => (
-                        <LiveData snapshot={snapshot} active={open} demo={demo} />
-                      ),
-                    },
-                  ]
-                : []),
-            ]}
-          />
         </div>
       )}
     </div>

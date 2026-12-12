@@ -53,29 +53,29 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-3">
       {PEAK_GROUPS.map((group) => {
         const rows = PEAK_ROWS.filter((r) => r.group === group.id && peakBy.has(r.key));
         if (rows.length === 0) return null;
         return (
           <section key={group.id}>
-            <h3 className="mb-2.5 flex items-center gap-3 font-display text-label font-bold uppercase tracking-widest text-lol-text-bright">
+            <h3 className="mb-1.5 flex items-center gap-3 font-display text-label font-bold uppercase tracking-widest text-lol-text-bright">
               {group.label}
               <span className="h-px flex-1 bg-lol-border/60" aria-hidden="true" />
             </h3>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2">
               {rows.map((r) => {
                 const rec = records.get(r.key);
                 return (
                   <div
                     key={r.key}
-                    className="relative flex items-center gap-3 rounded-card border border-lol-border/60 bg-black/25 px-3.5 py-3 transition-colors hover:border-lol-border-hover"
+                    className="relative flex items-center gap-3 rounded-card border border-lol-border/60 bg-black/25 px-3 py-1.5 transition-colors hover:border-lol-border-hover"
                   >
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-tile border border-lol-border/50 bg-white/[0.04]">
                       <StatIcon iconKey={r.key} label={r.label} size={28} />
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate text-caption text-lol-text">{r.label}</div>
+                      <div className="leading-tight text-caption text-lol-text">{r.label}</div>
                       <div className="font-display text-section font-bold leading-tight tabular-nums text-lol-text-bright">
                         {r.penetration
                           ? formatPeak(penetrationPercent(finalBy.get(r.key) ?? 1), r.fmt)

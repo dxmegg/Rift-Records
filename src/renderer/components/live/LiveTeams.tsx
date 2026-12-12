@@ -123,8 +123,7 @@ export function InventoryIcons({ player, size = 22 }: { player: LivePlayer; size
   );
 }
 
-const COLS =
-  "grid grid-cols-[minmax(95px,1.3fr)_76px_34px_minmax(112px,0.9fr)] items-center gap-2 px-3";
+const COLS = "grid grid-cols-[minmax(95px,1fr)_64px_30px_minmax(0,232px)] items-center gap-2 px-3";
 
 function PlayerRow({
   player: p,

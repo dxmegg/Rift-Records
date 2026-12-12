@@ -407,7 +407,7 @@ export function LivePulse({
                 {pulse.tally.slice(0, 3).map(({ player, kills, deaths }) => (
                   <div
                     key={player.riotId || player.summonerName}
-                    className="flex items-center justify-between gap-2 py-0.5"
+                    className="flex flex-wrap items-center justify-between gap-x-2 py-0.5"
                   >
                     <Who
                       player={player}
@@ -415,7 +415,7 @@ export function LivePulse({
                       ally={side(player)}
                       size={20}
                     />
-                    <span className="text-caption font-mono tabular-nums text-lol-text">
+                    <span className="whitespace-nowrap text-caption font-mono tabular-nums text-lol-text">
                       <b className="text-lol-text-bright">{kills}</b>{" "}
                       {kills === 1 ? "kill" : "kills"} · {deaths}{" "}
                       {deaths === 1 ? "death" : "deaths"}
