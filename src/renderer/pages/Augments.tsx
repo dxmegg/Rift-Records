@@ -67,7 +67,10 @@ export default function Augments() {
       (previousError ? null : previousData)?.augments.map((row) => [row.augment_id, row]),
     );
     const newest = new Map(
-      (patch ? data : newestError ? null : newestData)?.augments.map((row) => [row.augment_id, row]),
+      (patch ? data : newestError ? null : newestData)?.augments.map((row) => [
+        row.augment_id,
+        row,
+      ]),
     );
     return (data?.augments ?? []).map((row) => {
       const rarity = rarityOf(augmentData[row.augment_id]?.rarity);

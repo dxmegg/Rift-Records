@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
-import type {
-  AccountListItem,
-  HomeAccountFilter,
-  HomeTimePeriod,
-} from "../../shared/api";
+import type { AccountListItem, HomeAccountFilter, HomeTimePeriod } from "../../shared/api";
 import { HomeDashboard } from "../components/HomeDashboard";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useScopedIpc } from "../hooks/useIpc";
@@ -26,11 +22,10 @@ export default function Home() {
     loading,
     error,
     refetch,
-  } = useScopedIpc(() => window.api.getHomeDashboard(account, timePeriod, queue), [
-    account,
-    queue,
-    timePeriod,
-  ]);
+  } = useScopedIpc(
+    () => window.api.getHomeDashboard(account, timePeriod, queue),
+    [account, queue, timePeriod],
+  );
   const [savedAccounts, setSavedAccounts] = useState<AccountListItem[]>([]);
 
   useEffect(() => {

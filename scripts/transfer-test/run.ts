@@ -37,7 +37,11 @@ import {
   getTrendsAugments,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
-import { computeMatchScoreBreakdowns, computeMatchScores, readRating } from "../../src/shared/opScore";
+import {
+  computeMatchScoreBreakdowns,
+  computeMatchScores,
+  readRating,
+} from "../../src/shared/opScore";
 import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
 import { rebuildParticipantsFromPayloads, SCHEMA_VERSION } from "../../src/main/db/schema";
 import {

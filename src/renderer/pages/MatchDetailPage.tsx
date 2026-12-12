@@ -1,7 +1,4 @@
-import {
-  ScoreBreakdownTooltip,
-  ScoreBreakdownTrigger,
-} from "../components/ScoreBreakdownTooltip";
+import { ScoreBreakdownTooltip, ScoreBreakdownTrigger } from "../components/ScoreBreakdownTooltip";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useIpc } from "../hooks/useIpc";

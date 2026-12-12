@@ -102,11 +102,12 @@ export default function Champions() {
   const account = activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
   const { data: accounts } = useIpc(getAccountsWithData, [], false);
   const selectedAccount = accounts?.find((item) => item.puuid === account);
-  const accountLabel = account === "all"
-    ? "All accounts"
-    : selectedAccount?.gameName
-      ? `${selectedAccount.gameName}${selectedAccount.tagLine ? `#${selectedAccount.tagLine}` : ""}`
-      : "Selected account";
+  const accountLabel =
+    account === "all"
+      ? "All accounts"
+      : selectedAccount?.gameName
+        ? `${selectedAccount.gameName}${selectedAccount.tagLine ? `#${selectedAccount.tagLine}` : ""}`
+        : "Selected account";
 
   const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("champions.timePeriod", "full");
   const periodLabel = timePeriod === "full" ? "All time" : `Last ${timePeriod}`;
@@ -325,7 +326,11 @@ export default function Champions() {
         </div>
       </div>
 
-      <div className={data ? "grid grid-cols-1 gap-3 md:grid-cols-2 min-[106rem]:grid-cols-4" : "hidden"}>
+      <div
+        className={
+          data ? "grid grid-cols-1 gap-3 md:grid-cols-2 min-[106rem]:grid-cols-4" : "hidden"
+        }
+      >
         <HighlightCard
           title="Most played"
           champion={mostPlayed}
@@ -394,11 +399,7 @@ export default function Champions() {
                     role="columnheader"
                     data-k={key ?? undefined}
                     aria-sort={
-                      key === sortKey
-                        ? sortDir === "asc"
-                          ? "ascending"
-                          : "descending"
-                        : undefined
+                      key === sortKey ? (sortDir === "asc" ? "ascending" : "descending") : undefined
                     }
                     className={`text-label font-semibold uppercase tracking-wider text-fg-subtle ${align}`}
                   >

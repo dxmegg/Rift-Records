@@ -92,7 +92,12 @@ export default function Items() {
     () => window.api.getMatchFilterOptions(),
     [],
   );
-  const { data: statsResult, loading, error, refetch } = useScopedIpc(
+  const {
+    data: statsResult,
+    loading,
+    error,
+    refetch,
+  } = useScopedIpc(
     () => window.api.getOwnedItemStats(patch, scopedQueue, account),
     [patch, scopedQueue, account],
   );
