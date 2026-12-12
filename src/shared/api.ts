@@ -4,6 +4,7 @@
 // src/renderer/lib/types.ts re-exports all of it, so renderer imports are
 // unchanged.
 
+import type { LastGame } from "./lastGame";
 import type {
   DataDownloadOptions,
   DataDownloadState,
@@ -2564,6 +2565,7 @@ export interface ElectronAPI {
     queue: number | number[] | undefined,
     limit: number,
   ) => Promise<HomeMatchListPayload>;
+  getLastGame: (account: string, queue: number | undefined) => Promise<LastGame | null>;
   getChampionMatchHistory: (
     championId: number | null,
     limit: number,

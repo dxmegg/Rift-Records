@@ -220,6 +220,9 @@ const api: ElectronAPI = {
     limit: number,
   ) => ipcRenderer.invoke("db:home-match-list", account, queue, limit),
 
+  getLastGame: (account: string, queue: number | undefined) =>
+    ipcRenderer.invoke("db:last-game", account, queue),
+
   getChampionMatchHistory: (
     championId: number | null,
     limit: number,

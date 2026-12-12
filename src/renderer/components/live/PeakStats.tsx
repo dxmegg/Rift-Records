@@ -5,7 +5,16 @@ import { StatIcon } from "./shared";
 
 // The stats you ended one game with, the peak where it was higher, and your best peak on that champion
 // so a new record stands out.
-export function PeakStats({ gameId, championId }: { gameId: number; championId: number }) {
+export function PeakStats({
+  gameId,
+  championId,
+  hideZero = false,
+}: {
+  gameId: number;
+  championId: number;
+  // Leave out the stats that were never above zero
+  hideZero?: boolean;
+}) {
   const [peaks, setPeaks] = useState<Array<{ stat: string; peak: number; final: number }>>([]);
   const [records, setRecords] = useState<Map<string, LiveStatRecord>>(new Map());
 
@@ -55,7 +64,15 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
   return (
     <div className="flex flex-col gap-3">
       {PEAK_GROUPS.map((group) => {
-        const rows = PEAK_ROWS.filter((r) => r.group === group.id && peakBy.has(r.key));
+        const rows = PEAK_ROWS.filter(
+          (r) =>
+            r.group === group.id &&
+            peakBy.has(r.key) &&
+            (!hideZero ||
+              (r.penetration
+                ? penetrationPercent(finalBy.get(r.key) ?? 1) !== 0
+                : peakBy.get(r.key) !== 0 || finalBy.get(r.key) !== 0)),
+        );
         if (rows.length === 0) return null;
         return (
           <section key={group.id}>

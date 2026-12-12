@@ -628,6 +628,12 @@ export function registerIpcHandlers() {
     },
   );
 
+  ipcMain.handle("db:last-game", (_event, account: string, queue?: number) => {
+    if (typeof account !== "string") throw new TypeError("account must be a string");
+    assertQueueFilter(queue);
+    return db.getLastGame(account, queue);
+  });
+
   ipcMain.handle(
     "db:champion-match-history",
     (

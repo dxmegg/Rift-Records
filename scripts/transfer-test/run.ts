@@ -8,6 +8,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import Database from "better-sqlite3";
 import { BrowserWindow } from "electron";
+import { standoutStat } from "../../src/shared/lastGame";
 import { changeDbFolder, ensureDbFolderAvailable } from "../../src/main/storage";
 import {
   initDatabase,
@@ -36,6 +37,7 @@ import {
   getTrendsData,
   getTrendsAugments,
   getScoreSpread,
+  getLastGame,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
 import {
@@ -1495,6 +1497,23 @@ const afterTimeline = lobbyScores.all();
 const spread = getScoreSpread(2400, mayhem.participants[0].championId);
 assert.ok(spread.some((row) => row.score === afterTimeline[0]));
 assert.deepEqual(getScoreSpread(2400, -1), []);
+
+// Last Game: the newest game, measured against earlier ones only
+const lastGame = getLastGame("all", undefined);
+assert.ok(lastGame);
+assert.ok(lastGame.current.damagePerMin !== null);
+assert.ok(!lastGame.baseline || lastGame.baseline.games > 0);
+assert.equal(getLastGame("nobody", undefined), null);
+const flat = { score: 50, damagePerMin: 1000, deathsPerMin: 0.5, killShare: 0.5, damage: 9000 };
+for (const [heal, taken, expected] of [
+  [1500, 2000, "healPerMin"],
+  [400, 2000, null],
+  [600, 3000, "takenPerMin"],
+] as const) {
+  const current = { ...flat, healPerMin: heal, takenPerMin: taken };
+  const average = { ...flat, healPerMin: taken === 3000 ? 600 : 200, takenPerMin: 2000 };
+  assert.equal(standoutStat(current, average), expected);
+}
 
 const mayhemRows = db
   .prepare(

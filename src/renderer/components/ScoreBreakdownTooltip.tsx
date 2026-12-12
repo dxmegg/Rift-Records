@@ -314,7 +314,7 @@ function placeTone(place: number, lobby: number) {
 const COLUMNS =
   "grid grid-cols-[minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,1.4fr)_4.5rem] items-center gap-x-3";
 
-function Breakdown({
+export function Breakdown({
   breakdown,
   queueId,
   championId,
