@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-04T19:07:44.590315+00:00",
+  "generatedAt": "2026-12-12T03:10:49.045697+00:00",
   "title": "Design System: Rift Records",
   "extensions": {
     "colorMeta": {
@@ -262,96 +262,6 @@
           "#b26afb",
           "#d1aef4",
           "#ede4f6"
-        ]
-      },
-      "accent-aram": {
-        "role": "primary",
-        "displayName": "Accent ARAM",
-        "canonical": "#38bdf8",
-        "tonalRamp": [
-          "#132e3a",
-          "#115574",
-          "#0680b6",
-          "#08a6ec",
-          "#35bcf8",
-          "#6bcefa",
-          "#afdef3",
-          "#e4f1f6"
-        ]
-      },
-      "accent-aram-light": {
-        "role": "primary",
-        "displayName": "Accent ARAM Light",
-        "canonical": "#22d3ee",
-        "tonalRamp": [
-          "#143438",
-          "#156470",
-          "#0d9aaf",
-          "#11c8e3",
-          "#3dd8f0",
-          "#71e3f4",
-          "#b2e8f1",
-          "#e5f3f6"
-        ]
-      },
-      "accent-sr": {
-        "role": "primary",
-        "displayName": "Accent SR",
-        "canonical": "#14b8a6",
-        "tonalRamp": [
-          "#153733",
-          "#186d64",
-          "#13aa9a",
-          "#18ddc7",
-          "#42ead8",
-          "#75f0e3",
-          "#b4efe8",
-          "#e5f5f3"
-        ]
-      },
-      "accent-sr-light": {
-        "role": "primary",
-        "displayName": "Accent SR Light",
-        "canonical": "#2dd4bf",
-        "tonalRamp": [
-          "#183431",
-          "#1f655d",
-          "#209d8d",
-          "#2acbb7",
-          "#51dbca",
-          "#80e5d8",
-          "#b9e9e3",
-          "#e7f4f2"
-        ]
-      },
-      "accent-arena": {
-        "role": "primary",
-        "displayName": "Accent Arena",
-        "canonical": "#f97316",
-        "tonalRamp": [
-          "#3a2312",
-          "#753910",
-          "#b84e05",
-          "#ef6506",
-          "#fa8533",
-          "#fba56a",
-          "#f4cbae",
-          "#f6ebe4"
-        ]
-      },
-      "accent-arena-light": {
-        "role": "primary",
-        "displayName": "Accent Arena Light",
-        "canonical": "#fb923c",
-        "tonalRamp": [
-          "#3a2412",
-          "#753d0f",
-          "#b95504",
-          "#f06f05",
-          "#fb8c32",
-          "#fcab69",
-          "#f4ceae",
-          "#f7ece4"
         ]
       },
       "victory-green": {
@@ -617,10 +527,10 @@
   ],
   "narrative": {
     "northStar": "The Obsidian Archive",
-    "overview": "Rift Records is an archive cut from obsidian: hard, solid and matte black, with colour that shows only where light catches an edge. It is a dashboard, an archive and a repository at once: every game, score and record kept in one durable store, with the numbers that matter lit like a trophy. There is no parchment, no ornament and no glass.\n\nThe mood is dark and tournament-like. The window is AMOLED black, panels are near-black slabs with square corners and hard hairline edges, and colour is earned: green and red for good and bad, gold for prestige, the mode accent for where you are. Everything else is neutral ink on black stone. It is a desktop tool used between games, so it favours scanning over decoration, with enough breathing room that dense data stays readable.\n\nControls are solid and material, precise and compact, with the bearing of a game client through a technical display face, hard edges and small uppercase labels. It borrows the *genre* of a game client, never Riot's assets, logos or brand marks. Surfaces are matte by default; a glossy look is a user option layered on top.",
+    "overview": "Rift Records is an archive cut from obsidian: hard, solid and matte black, with colour that shows only where light catches an edge. It is a dashboard, an archive and a repository at once: every game, score and record kept in one durable store, with the numbers that matter lit like a trophy. There is no parchment, no ornament and no glass.\n\nThe mood is dark and tournament-like. The window is AMOLED black, panels are near-black slabs with square corners and hard hairline edges, and colour is earned: green and red for good and bad, gold for prestige, the mode accent for where you are. Everything else is neutral ink on black stone. It is a desktop tool used between games, so it favours scanning over decoration, with enough breathing room that dense data stays readable.\n\nControls are solid and material, precise and compact, with the bearing of a game client through a technical display face, hard edges and small uppercase labels. It borrows the _genre_ of a game client, never Riot's assets, logos or brand marks. Surfaces are matte by default; a glossy look is a user option layered on top.",
     "keyCharacteristics": [
       "AMOLED black window (#030303); panels a step lighter, tinted faintly by the mode.",
-      "Square, hard corners: 3–6px, never soft.",
+      "Small 3–6px corner radii on the main surfaces and controls, with round controls in the top bar.",
       "Solid, matte surfaces: no glass, blur, glow or shadow; depth from tone and hairline seams.",
       "Colour as meaning: a rarity-style quality ladder for stats, animated gold for prestige.",
       "IBM Plex Sans for reading, IBM Plex Mono for data, Chakra Petch for headings and hero values."
@@ -647,11 +557,6 @@
         "section": "colors"
       },
       {
-        "name": "The Two Numbers Rule",
-        "body": "Hero values (one or two per screen, 28–34px) are Chakra Petch. Every other number is IBM Plex Mono, right-aligned in columns.",
-        "section": "typography"
-      },
-      {
         "name": "The Neutral Page Heading Rule",
         "body": "Page titles are neutral ink; panel headings take the mode's light step. Values carry meaning colours; headings never do.",
         "section": "typography"
@@ -664,18 +569,18 @@
     ],
     "dos": [
       "**Do** use the AMOLED black window (#030303) and the mode's card tone with a 1px seam for every panel.",
-      "**Do** keep corners square: 3px items, 4px buttons and tiles, 6px panels.",
+      "**Do** use the shared corner sizes for list items, controls, panels and tiles.",
       "**Do** make the primary button white with dark text in every mode.",
       "**Do** colour two to four key values per panel with the quality ladder, and give perfect results animated gold.",
-      "**Do** set numbers in IBM Plex Mono, right-aligned; hero values in Chakra Petch.",
+      "**Do** right-align numeric table columns in IBM Plex Mono and use Chakra Petch for hero values and Rift Rating badges.",
       "**Do** mark sorting, focus and selection with the mode accent.",
-      "**Do** animate only layout changes, the prestige shine and the 80ms hover colour change, and respect the Animations switch.",
+      "**Do** respect the Animations switch and system reduced motion in page transitions, hover effects and status indicators. Keep visible loading spinners moving.",
       "**Do** keep a visible keyboard focus ring on every interactive element."
     ],
     "donts": [
       "**Don't** add shadows, glow, glass or blur to the matte look; glossy is a separate layer.",
-      "**Don't** round corners beyond 6px, and don't use bevelled corners or coloured top edges.",
-      "**Don't** fill buttons with the mode accent.",
+      "**Don't** use bevelled corners or coloured top edges on shared surfaces.",
+      "**Don't** extend the active mode switch's gradient to primary action buttons.",
       "**Don't** use gold for anything but prestige, or red and green for anything but bad and good.",
       "**Don't** use warm or tinted greys for text, or Ink Disabled for anything but disabled controls.",
       "**Don't** show a remake as a win or a loss.",
