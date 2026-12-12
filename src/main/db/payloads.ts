@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import { db } from "../db";
 import { applyEogTelemetry } from "./eog";
+import { mergeTelemetry } from "../../shared/eog";
 import {
   challengeRowsFromRaw,
   type GameDenorm,
@@ -189,9 +190,8 @@ export function writeParticipants(
 
   for (const row of rows) {
     const prior = saved.get(row.puuid);
-    // During repair the saved row can include a fetch newer than the stored payload.
     const telemetry = (key: Exclude<keyof SavedTelemetry, "puuid">) =>
-      rebuilding ? (prior?.[key] ?? row[key]) : (row[key] ?? prior?.[key] ?? null);
+      mergeTelemetry(prior?.[key], row[key], rebuilding);
     stmts.participant.run({
       game_id: gameId,
       participant_id: row.participant_id,

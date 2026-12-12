@@ -36,6 +36,16 @@ export const EOG_COLUMNS: Record<string, string> = {
   total_damage_shielded_on_teammates: "totalDamageShieldedOnTeammates",
 };
 
+// Which value of a participant column survives a rewrite of its row. During repair a saved non-zero
+// can be newer than the stored payload, while a saved 0 may be an older parser's default.
+export function mergeTelemetry(
+  saved: number | null | undefined,
+  parsed: number | null,
+  rebuilding: boolean,
+): number | null {
+  return rebuilding ? saved || (parsed ?? saved ?? null) : (parsed ?? saved ?? null);
+}
+
 const EXTRA_STATS = [
   "totalTimeSpentDead",
   "champExperience",

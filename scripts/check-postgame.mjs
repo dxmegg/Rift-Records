@@ -7,7 +7,13 @@ import {
   MASTERY_UPDATES_URL,
   challengeChanges,
 } from "../src/main/post-game.ts";
-import { eogExtras, findEogPlayer, stripEogSecrets, withGameEnd } from "../src/shared/eog.ts";
+import {
+  eogExtras,
+  findEogPlayer,
+  mergeTelemetry,
+  stripEogSecrets,
+  withGameEnd,
+} from "../src/shared/eog.ts";
 import { mergeAccountData, EMPTY_ACCOUNT_DATA } from "../src/shared/account-data.ts";
 
 // Capture after a game
@@ -156,3 +162,14 @@ assert.equal(withGameEnd([], null).length, 0);
   assert.deepEqual(none.masteryFull, []);
   assert.deepEqual(none.masteryTop, []);
 }
+
+// [saved, parsed, rebuilding, kept]
+for (const [saved, parsed, rebuilding, kept] of [
+  [0, 5000, true, 5000],
+  [7, 5000, true, 7],
+  [0, null, true, 0],
+  [undefined, null, true, null],
+  [7, 0, false, 0],
+  [7, null, false, 7],
+])
+  assert.equal(mergeTelemetry(saved, parsed, rebuilding), kept);

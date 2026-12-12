@@ -196,7 +196,7 @@ export function useDataSettings() {
               : `Imported ${imported} new games (${skipped} already present)`;
         const skippedTimelines = result.skippedTimelines ?? 0;
         const message = skippedTimelines
-          ? `${summary}. Kept the saved timelines for ${skippedTimelines} games because the backup did not contain complete replacements.`
+          ? `${summary}. Kept the saved timelines for ${skippedTimelines} ${skippedTimelines === 1 ? "game" : "games"} because the backup did not contain complete replacements.`
           : summary;
         setImportStatus({ message, error: false });
         notify({ title: "Import finished", description: message });

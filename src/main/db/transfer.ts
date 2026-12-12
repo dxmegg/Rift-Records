@@ -780,9 +780,10 @@ export async function importData(
       const body = statusFor.get(gameId);
       const status = typeof body === "string" ? JSON.parse(body) : undefined;
       const counts = countsFor.get(gameId) as { frames: number; events: number };
+      // A failed download in the file replaces nothing and is not an incomplete timeline
+      if (status && status.fetch_error != null) continue;
       if (
         !status ||
-        status.fetch_error != null ||
         status.frame_count !== counts.frames ||
         status.event_count !== counts.events ||
         (counts.frames === 0 && counts.events === 0 && hasSavedTimelineData.get({ id: gameId }))
