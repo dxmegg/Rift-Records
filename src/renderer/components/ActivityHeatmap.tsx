@@ -275,6 +275,23 @@ function HistoryActivityHeatmap({
       ? "grid flex-1 grid-flow-col grid-cols-[repeat(26,minmax(0,1fr))] grid-rows-[repeat(7,minmax(18px,1fr))] gap-[3px]"
       : "grid grid-flow-col auto-cols-fr grid-rows-[64px] gap-[3px]";
 
+  const grid = (
+    <div className={gridClass}>
+      {cells.map((cell) => (
+        <div
+          key={cell.key}
+          title={
+            cell.games > 0 ? `${cell.games} games · ${cell.label}` : `No games · ${cell.label}`
+          }
+          className={`rounded-item transition-[filter] hover:brightness-[1.15] ${
+            fluid ? "h-full w-full" : "h-3 w-3 shrink-0"
+          } ${unit === "day" && cell.games === maxGames ? "ring-2 ring-inset ring-lol-gold" : ""}`}
+          style={{ backgroundColor: cellColors[levelOf(cell.games)] }}
+        />
+      ))}
+    </div>
+  );
+
   return (
     <section
       className={
@@ -307,20 +324,34 @@ function HistoryActivityHeatmap({
           </p>
         </>
       )}
-      <div className={gridClass}>
-        {cells.map((cell) => (
-          <div
-            key={cell.key}
-            title={
-              cell.games > 0 ? `${cell.games} games · ${cell.label}` : `No games · ${cell.label}`
-            }
-            className={`rounded-item transition-[filter] hover:brightness-[1.15] ${
-              fluid ? "h-full w-full" : "h-3 w-3 shrink-0"
-            }`}
-            style={{ backgroundColor: cellColors[levelOf(cell.games)] }}
-          />
-        ))}
-      </div>
+      {fluid && unit === "day" ? (
+        <div className="grid flex-1 grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_1fr] gap-x-2 gap-y-1 text-caption text-fg-subtle">
+          <span />
+          <div className="grid grid-cols-[repeat(26,minmax(0,1fr))] gap-[3px]" aria-hidden="true">
+            {Array.from({ length: 26 }, (_, week) => {
+              const month = cells[week * 7].key.slice(0, 7);
+              const starts = week === 0 || cells[(week - 1) * 7].key.slice(0, 7) !== month;
+              return (
+                <span key={week} className="whitespace-nowrap">
+                  {starts && week < 25
+                    ? dayDate(`${month}-01`).toLocaleDateString("en-GB", { month: "short" })
+                    : ""}
+                </span>
+              );
+            })}
+          </div>
+          <div className="grid grid-rows-[repeat(7,minmax(18px,1fr))] gap-[3px]" aria-hidden="true">
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name) => (
+              <span key={name} className="flex items-center">
+                {name}
+              </span>
+            ))}
+          </div>
+          {grid}
+        </div>
+      ) : (
+        grid
+      )}
       <div className="mt-3 flex items-center gap-1.5 text-caption text-fg-subtle">
         <span>Less</span>
         {cellColors.map((color, index) => (

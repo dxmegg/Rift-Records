@@ -10,6 +10,7 @@ import { HeroTile, HighlightTile, SplashHero } from "../components/SplashHero";
 import { Title } from "../components/live/shared";
 import { ChampionCombobox } from "../components/ChampionCombobox";
 import { FilterSelect } from "../components/FilterSelect";
+import { Hint } from "../components/Hint";
 import PatchSelect from "../components/PatchSelect";
 import { getAccountsWithData, getChampionName, useChampionData } from "../hooks/useChampions";
 import { useScopedQueue } from "../lib/historyScope";
@@ -222,11 +223,26 @@ export default function Champions() {
     return best == null || championBadges > bestBadges ? champion : best;
   }, null);
 
+  // Ids from 1000 up are other modes' variants of the same champions
+  const roster = Object.keys(champData)
+    .map(Number)
+    .filter((id) => id < 1000);
+  const playedIds = new Set(data?.map((c) => c.champion_id));
+  const unplayed = roster
+    .filter((id) => !playedIds.has(id))
+    .map((id) => getChampionName(champData, id))
+    .sort();
+
   const kpis = [
     {
       label: "Champions shown",
       value: formatNumber(filtered.length),
-      caption: data ? `of ${formatNumber(data.length)} tracked` : undefined,
+      caption:
+        data && roster.length > 0 ? (
+          <Hint text={unplayed.length > 0 ? `Not played: ${unplayed.join(", ")}` : null}>
+            <span>of {roster.length} champions</span>
+          </Hint>
+        ) : undefined,
     },
     {
       label: "Total games",
@@ -529,9 +545,7 @@ export default function Champions() {
                       </div>
                       <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[10].align}`}>
                         <>
-                          <span
-                            className={r.mvps > 0 ? "text-lol-crimson-bright" : "text-fg-subtle"}
-                          >
+                          <span className={r.mvps > 0 ? "text-lol-gold" : "text-fg-subtle"}>
                             {formatNumber(r.mvps)}
                           </span>
                           <span className="text-fg-subtle"> / </span>

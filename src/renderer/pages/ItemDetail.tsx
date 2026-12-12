@@ -39,7 +39,7 @@ export default function ItemDetail() {
   const ids = [id, ...Object.keys(items).map(Number)].filter(
     (other, index) => index === 0 || (other !== id && name && items[other].name === name),
   );
-  const { data, loading } = useIpc<ItemDetailData>(
+  const { data, loading, error } = useIpc<ItemDetailData>(
     () => window.api.getOwnedItemDetail(ids, patch, queue, account),
     [ids.join(), patch, queue, account],
   );
@@ -69,7 +69,7 @@ export default function ItemDetail() {
   if (loading || !data) {
     return (
       <div className="flex min-h-full w-full items-center justify-center rounded-card border border-lol-border p-12 text-body text-lol-text">
-        Loading item details…
+        {error ? `Could not load this item: ${error}` : "Loading item details…"}
       </div>
     );
   }

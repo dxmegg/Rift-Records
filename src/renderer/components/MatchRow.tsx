@@ -81,7 +81,6 @@ const STYLE = `
 .match-row .m-score { grid-area: score; text-align: center; }
 .match-row .m-score b { display: block; font-family: var(--theme-font-display); font-size: 20px; line-height: 1.1; font-weight: 700; }
 .match-row .badge { display: inline-block; margin-top: 3px; font-family: var(--theme-font-display); font-size: 11px; line-height: 1; font-weight: 700; padding: 3px 7px; border-radius: var(--theme-radius-item); letter-spacing: 0.4px; }
-.match-row .badge.mvp { background: var(--theme-crimson); color: var(--theme-on-accent); }
 .match-row .badge.ace { border: 1px solid var(--theme-crimson); color: var(--theme-crimson-bright); }
 .match-row .m-bars { grid-area: bars; display: grid; gap: 5px; }
 .match-row .bar { display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; font-size: 12px; color: var(--theme-foreground-muted); }
@@ -269,7 +268,7 @@ export function MatchRow({
               >
                 {match.score.toFixed(0)}
               </b>
-              {match.score_badge === "MVP" && <span className="badge mvp">MVP</span>}
+              {match.score_badge === "MVP" && <span className="badge prestige-badge">MVP</span>}
               {match.score_badge === "ACE" && <span className="badge ace">ACE</span>}
             </>
           ) : (

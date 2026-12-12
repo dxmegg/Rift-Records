@@ -5,7 +5,7 @@ import { formatDate, formatNumber, formatPlaytime } from "../lib/format";
 function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <span
-      className={`rounded-tile bg-white/[0.05] px-2 py-0.5 font-display text-caption font-semibold tabular-nums ${className}`}
+      className={`rounded-tile bg-white/[0.05] px-2 py-0.5 font-mono text-caption font-semibold tabular-nums ${className}`}
     >
       {children}
     </span>

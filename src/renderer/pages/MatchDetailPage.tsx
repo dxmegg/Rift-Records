@@ -58,7 +58,11 @@ export default function MatchDetailPage() {
   const champData = useChampionData();
   const [tab, setTab] = useState<MatchTab>("overview");
   const [puuids, setPuuids] = useState<string[] | null>(null);
-  const { data: detail, loading } = useIpc<MatchDetail>(
+  const {
+    data: detail,
+    loading,
+    error,
+  } = useIpc<MatchDetail>(
     () =>
       validGameId
         ? window.api.getMatchDetail(parsedGameId, account)
@@ -261,7 +265,9 @@ export default function MatchDetailPage() {
             ? "This match link is invalid."
             : loading
               ? "Loading match…"
-              : "This match is not stored."}
+              : error
+                ? `Could not load this match: ${error}`
+                : "This match is not stored."}
         </p>
       )}
 

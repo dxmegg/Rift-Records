@@ -37,6 +37,7 @@ import { PRESENCE_LABEL } from "./live/ClientState";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatCompact, formatNumber, formatTimeAgo, gameEndedAt } from "../lib/format";
 import { recentScores } from "../lib/trendStats";
+import WinRateBar from "./WinRateBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -386,7 +387,7 @@ function AugmentRarityRows({ stats }: { stats: AugmentStats[] }) {
                             games={aug.picks}
                             className="font-display font-bold"
                           >
-                            {rate.toFixed(0)}%
+                            {rate.toFixed(1)}%
                           </QualityValue>
                         </div>
                       </div>
@@ -459,7 +460,7 @@ function TopItemsList({ rows }: { rows: OwnedItemStats[] }) {
               games={row.picks}
               className="font-display text-title font-bold"
             >
-              {rate.toFixed(0)}%
+              {rate.toFixed(1)}%
             </QualityValue>
           </div>
         );
@@ -477,7 +478,7 @@ function describeLiveStatus(
   game: LiveGameData | null,
 ): { title: string; detail: string; tone: LiveTone } {
   if (!connected) {
-    return { title: "Offline", detail: "Start the League client to see live status.", tone: "off" };
+    return { title: "Offline", detail: "", tone: "off" };
   }
   if (game) {
     const minutes = Math.floor(game.gameTimeSec / 60);
@@ -563,7 +564,9 @@ function HubCard({
         </Button>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col">
-        {scope && <p className="mb-2 text-caption text-fg-subtle">{scope}</p>}
+        {scope && (
+          <p className="mb-2 text-caption text-fg-subtle first-letter:uppercase">{scope}</p>
+        )}
         {children}
       </CardContent>
     </Card>
@@ -574,10 +577,13 @@ function StatRow({
   label,
   value,
   championId,
+  // Records are prestige, so gold; a record nobody wants stays plain
+  tone = "text-lol-gold",
 }: {
   label: string;
   value: string;
   championId?: number;
+  tone?: string;
 }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-lol-border/40 py-1.5 last:border-b-0">
@@ -587,7 +593,11 @@ function StatRow({
         ) : null}
         {label}
       </span>
-      <b className="font-display text-section font-bold text-lol-text-bright">{value}</b>
+      <b
+        className={`font-display text-section font-bold ${value === "—" ? "text-lol-text" : tone}`}
+      >
+        {value}
+      </b>
     </div>
   );
 }
@@ -746,10 +756,6 @@ export function HomeDashboard({
   const topChampions = (dashboard?.topChampions ?? []).slice(0, 5);
   const heroChampionId = topChampions[0]?.championId ?? lastMatch?.champion_id ?? null;
   const heroSplashKey = heroChampionId != null ? champData[heroChampionId]?.key : undefined;
-  const scoredForm = recentForm.filter((g): g is typeof g & { score: number } => g.score != null);
-  const avgOp = scoredForm.length
-    ? scoredForm.reduce((sum, g) => sum + g.score, 0) / scoredForm.length
-    : null;
   const lastFive = (summary?.recentForm ?? []).slice(0, 5);
   // Per-game series for the hero tiles, oldest to newest.
   const kdaSeries = recentForm.map((g) => (g.kills + g.assists) / Math.max(1, g.deaths));
@@ -983,6 +989,26 @@ export function HomeDashboard({
                 </div>
               </div>
             </div>
+            <Tabs
+              value={timePeriod}
+              onValueChange={(period) => onTimePeriodChange(period as HomeTimePeriod)}
+              className="self-start"
+            >
+              <TabsList
+                aria-label="Home statistics period"
+                className="h-auto rounded-tile border border-lol-border bg-lol-card p-[3px]"
+              >
+                {TIME_PERIODS.map((period) => (
+                  <TabsTrigger
+                    key={period}
+                    value={period}
+                    className="rounded-tile px-3 py-1 font-display text-caption font-semibold text-lol-text data-[state=active]:bg-card-active data-[state=active]:text-lol-text-bright"
+                  >
+                    {period === "full" ? "Full" : period}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           </div>
 
           <div
@@ -1005,7 +1031,9 @@ export function HomeDashboard({
         )}
       </section>
       {/* 2. Mode and period filters */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 ${isMayhem && !periodStatus && !failed ? "sr-only" : ""}`}
+      >
         {/* Mayhem mode pins the queue globally, so the per-queue buttons are hidden */}
         {!isMayhem && (
           <Tabs
@@ -1043,26 +1071,6 @@ export function HomeDashboard({
             </Button>
           )}
         </div>
-        <Tabs
-          value={timePeriod}
-          onValueChange={(period) => onTimePeriodChange(period as HomeTimePeriod)}
-          className="ml-auto"
-        >
-          <TabsList
-            aria-label="Home statistics period"
-            className="h-auto rounded-tile border border-lol-border bg-lol-card p-[3px]"
-          >
-            {TIME_PERIODS.map((period) => (
-              <TabsTrigger
-                key={period}
-                value={period}
-                className="rounded-tile px-3 py-1 font-display text-caption font-semibold text-lol-text data-[state=active]:bg-card-active data-[state=active]:text-lol-text-bright"
-              >
-                {period === "full" ? "Full" : period}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
       </div>
 
       {/* 3. Four-column stats and quick access grid; Trends spans both rows in column 4 */}
@@ -1086,7 +1094,7 @@ export function HomeDashboard({
                     <Badge
                       className={`absolute -bottom-1.5 left-1/2 -translate-x-1/2 rounded-full border-0 px-2 py-px text-caption font-extrabold tracking-wider ${
                         lastMatch.score_badge === "MVP"
-                          ? "bg-lol-crimson text-on-accent"
+                          ? "prestige-badge"
                           : "border border-lol-crimson bg-lol-dark text-lol-crimson-bright"
                       }`}
                     >
@@ -1196,9 +1204,9 @@ export function HomeDashboard({
                       champion.games,
                     )}
                     games={champion.games}
-                    className="w-10 text-right font-display text-title font-bold"
+                    className="w-14 text-right font-display text-title font-bold"
                   >
-                    {Math.round(champion.winRate * 100)}%
+                    {(champion.winRate * 100).toFixed(1)}%
                   </QualityValue>
                 </div>
               ))}
@@ -1285,7 +1293,10 @@ export function HomeDashboard({
               tone={winRate >= 50 ? "win" : "loss"}
             />
             <BigStatMini label="Avg KDA" value={games > 0 ? avgKda.toFixed(2) : "—"} />
-            <BigStatMini label="Avg score" value={avgOp != null ? avgOp.toFixed(0) : "—"} />
+            <BigStatMini
+              label="Avg score"
+              value={periodScore != null ? periodScore.toFixed(0) : "—"}
+            />
             <BigStatMini label="Avg damage" value={avgDamage} />
           </div>
         </HubCard>
@@ -1307,13 +1318,13 @@ export function HomeDashboard({
                     <span className="min-w-0 flex-1 truncate text-body font-semibold text-lol-text-bright">
                       {getChampionName(champData, game.champion_id)}
                     </span>
-                    <span className="font-display text-body text-lol-text-bright">
+                    <span className="font-mono tabular-nums text-body text-lol-text-bright">
                       {game.kills}/<span className="text-lol-loss-text">{game.deaths}</span>/
                       {game.assists}
                     </span>
                     <b
                       title="Game score"
-                      className={`w-9 text-right font-display text-body ${game.score != null ? scoreClass(game.score) : "text-lol-text"}`}
+                      className={`w-9 text-right font-mono tabular-nums text-body ${game.score != null ? scoreClass(game.score) : "text-lol-text"}`}
                     >
                       {game.score != null ? game.score.toFixed(0) : "—"}
                     </b>
@@ -1353,6 +1364,7 @@ export function HomeDashboard({
           />
           <StatRow
             label="Most deaths"
+            tone="text-lol-text-bright"
             value={records?.mostDeaths ? String(records.mostDeaths.value) : "—"}
             championId={records?.mostDeaths?.championId}
           />
@@ -1370,11 +1382,31 @@ export function HomeDashboard({
               <div className="text-body text-lol-text">
                 {formatNumber(nextMilestone - allTimeGames)} to go in {modeName}
               </div>
-              <Progress
-                value={milestonePct}
-                className="mt-3 h-1.5 bg-white/[0.06]"
-                indicatorClassName="rounded-full bg-lol-crimson"
-              />
+              <div className="relative mt-3">
+                <Progress
+                  value={milestonePct}
+                  className="h-1.5 bg-white/[0.06]"
+                  indicatorClassName="rounded-full bg-lol-crimson"
+                />
+                {/* Passed thresholds; the ones under a tenth of the bar would pile up at its start */}
+                <div className="relative mt-1 h-4 text-caption text-fg-subtle">
+                  {MILESTONES.filter((m) => m >= nextMilestone / 10 && m <= allTimeGames).map(
+                    (m) => (
+                      <span
+                        key={m}
+                        className="absolute -translate-x-1/2 whitespace-nowrap font-mono tabular-nums"
+                        style={{ left: `${(m / nextMilestone) * 100}%` }}
+                      >
+                        <span
+                          className="absolute -top-2.5 left-1/2 h-2.5 w-0.5 -translate-x-1/2 bg-lol-text-bright"
+                          aria-hidden="true"
+                        />
+                        ✓ {formatNumber(m)}
+                      </span>
+                    ),
+                  )}
+                </div>
+              </div>
               <div className="mt-2 text-caption text-lol-text">
                 {formatNumber(allTimeGames)} / {formatNumber(nextMilestone)}
               </div>
@@ -1402,7 +1434,7 @@ export function HomeDashboard({
           title="Friends & foes"
           to="/friends"
           linkLabel="Open friends"
-          scope="All accounts · all time"
+          scope="All accounts · All time"
         >
           {friends && friends.length > 0 ? (
             <div className="flex flex-col gap-2">
@@ -1418,13 +1450,16 @@ export function HomeDashboard({
                     <span className="min-w-0 flex-1 truncate text-title font-semibold text-lol-text-bright">
                       {friend.name}
                     </span>
+                    <span className="w-28 shrink-0" aria-hidden="true">
+                      <WinRateBar wins={friend.wins} total={friend.games} showPercent={false} />
+                    </span>
                     <span className="text-caption text-lol-text">{friend.games}g</span>
                     <QualityValue
                       tier={qualityTier("winRate", rate, winRateMode, friend.games)}
                       games={friend.games}
-                      className="w-10 text-right font-display text-title font-bold"
+                      className="w-14 text-right font-display text-title font-bold"
                     >
-                      {Math.round(rate)}%
+                      {rate.toFixed(1)}%
                     </QualityValue>
                   </Link>
                 );
@@ -1450,7 +1485,9 @@ export function HomeDashboard({
               >
                 {liveStatus.title}
               </div>
-              <div className="truncate text-body text-lol-text">{liveStatus.detail}</div>
+              {liveStatus.detail && (
+                <div className="truncate text-body text-lol-text">{liveStatus.detail}</div>
+              )}
             </div>
           </div>
 

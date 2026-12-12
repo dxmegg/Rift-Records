@@ -173,7 +173,7 @@ Stat values are coloured by how good they are, like item rarity in games: each s
 | q5       | elite                                          | **Quality Elite** ({colors.quality-elite})                 |
 | prestige | top tier for the stat, or a Rift Rating of 100 | **Prestige Gold** ({colors.prestige-gold}), animated shine |
 
-The thresholds in `lib/quality.ts` use the owner's per-mode distribution for KDA and damage per minute (bottom 20% poor, top 10% elite, top 3% prestige). Mayhem win rate has its own thresholds. Rift Rating runs from 0 to 100 and uses fixed thresholds across modes (50, 70, 85, 95 and 100). A win rate needs at least 10 games. Small samples are weighted toward the mode's middle step, using the equivalent of 10 extra games at that step. The hover names the step and the game count. Mixed-mode win rates use neutral ink. The ladder uses colour alone. Reserve it for two to four key values per panel.
+The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distribution for KDA and damage per minute (bottom 20% poor, top 10% elite, top 3% prestige). Mayhem win rate has its own thresholds. Rift Rating runs from 0 to 100 and uses fixed thresholds across modes (50, 70, 85, 95 and 100). A win rate needs at least 10 games. Small samples are weighted toward the mode's middle step, using the equivalent of 10 extra games at that step. The hover names the step and the game count. Mixed-mode win rates use neutral ink. The ladder uses colour alone. Reserve it for two to four key values per panel.
 
 ### Semantic
 
@@ -188,7 +188,7 @@ The thresholds in `lib/quality.ts` use the owner's per-mode distribution for KDA
 
 **The Meaning Colour Rule.** Red and green mean bad and good: a lost game, a poor stat; a won game, a good stat. Game results use the deeper pair, the quality ladder the brighter pair. Never use them for decoration, buttons or headings.
 
-**The Prestige Rule.** Gold means prestige and nothing else: records and perfect results. Sorting, focus and selection use the mode accent, never gold.
+**The Prestige Rule.** Gold means prestige and nothing else: records, perfect results and MVP (the MVP badge carries the sweep, MVP counts and bars are plain gold; ACE stays in the accent). Damage dealt is shown in red, following the game, and does not mean bad. Sorting, focus and selection use the mode accent, never gold.
 
 **The Chrome Is Ink Rule.** Chart series colours never appear on borders, buttons or navigation.
 

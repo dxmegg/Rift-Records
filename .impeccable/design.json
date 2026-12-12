@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-12T03:10:49.045697+00:00",
+  "generatedAt": "2026-12-12T14:45:08+00:00",
   "title": "Design System: Rift Records",
   "extensions": {
     "colorMeta": {
@@ -548,7 +548,7 @@
       },
       {
         "name": "The Prestige Rule",
-        "body": "Gold means prestige and nothing else: records and perfect results. Sorting, focus and selection use the mode accent, never gold.",
+        "body": "Gold means prestige and nothing else: records, perfect results and MVP (the MVP badge carries the sweep, MVP counts and bars are plain gold; ACE stays in the accent). Damage dealt is shown in red, following the game, and does not mean bad. Sorting, focus and selection use the mode accent, never gold.",
         "section": "colors"
       },
       {

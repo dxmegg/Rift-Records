@@ -154,13 +154,13 @@ export function ProfileAugments({
         label: "Signature pick",
         tone: good,
         row: signature,
-        detail: `${signature.picks} picks · ${rate(signature.wins, signature.picks).toFixed(0)}% win rate`,
+        detail: `${signature.picks} picks · ${rate(signature.wins, signature.picks).toFixed(1)}% win rate`,
       },
       winning && {
         label: "Winning edge",
         tone: good,
         row: winning,
-        detail: `${rate(winning.wins, winning.picks).toFixed(0)}% win rate over ${winning.picks} picks`,
+        detail: `${rate(winning.wins, winning.picks).toFixed(1)}% win rate over ${winning.picks} picks`,
       },
       scorer?.avgScore != null && {
         label: "Top scorer",
@@ -179,7 +179,7 @@ export function ProfileAugments({
         label: "Weakest pick",
         tone: "text-lol-loss-text",
         row: weakest,
-        detail: `${rate(weakest.wins, weakest.picks).toFixed(0)}% win rate over ${weakest.picks} picks`,
+        detail: `${rate(weakest.wins, weakest.picks).toFixed(1)}% win rate over ${weakest.picks} picks`,
       },
     ].filter((h): h is Exclude<typeof h, false | undefined> => Boolean(h));
   }, [stats]);
@@ -263,7 +263,9 @@ export function ProfileAugments({
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="font-display text-body text-lol-text-bright">{s.picks}×</div>
+                      <div className="font-mono tabular-nums text-body text-lol-text-bright">
+                        {s.picks}×
+                      </div>
                       <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.06]">
                         <i
                           className="block h-full rounded-full bg-lol-crimson"
@@ -283,34 +285,36 @@ export function ProfileAugments({
                             size={26}
                             className="rounded-tile"
                           />
-                          <span className="font-display text-caption font-semibold leading-tight text-lol-text-bright">
+                          <span className="text-caption font-semibold leading-tight text-lol-text-bright">
                             {c.picks}
                           </span>
                         </div>
                       ))}
                     </div>
                     <div className="flex items-center gap-2">
-                      <b className={`w-10 font-display text-body ${rateColor(wr)}`}>
-                        {wr.toFixed(0)}%
+                      <b className={`w-14 font-mono tabular-nums text-body ${rateColor(wr)}`}>
+                        {wr.toFixed(1)}%
                       </b>
                       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-lol-loss/40">
                         <i className="block h-full bg-lol-win" style={{ width: `${wr}%` }} />
                       </div>
                     </div>
                     <b
-                      className={`whitespace-nowrap font-display text-body tabular-nums ${wr >= overallRate ? "text-lol-win" : "text-lol-loss-text"}`}
+                      className={`whitespace-nowrap font-mono text-body tabular-nums ${wr - overallRate > -0.05 ? "text-lol-win" : "text-lol-loss-text"}`}
                     >
-                      {wr >= overallRate ? "+" : ""}
-                      {(wr - overallRate).toFixed(1)} pp
+                      {wr - overallRate > -0.05 ? "+" : ""}
+                      {Math.abs(wr - overallRate) < 0.05
+                        ? "0.0"
+                        : (wr - overallRate).toFixed(1)} pp
                     </b>
-                    <div className="whitespace-nowrap font-display text-caption tabular-nums">
+                    <div className="whitespace-nowrap font-mono tabular-nums text-caption">
                       <span className="text-lol-win">{s.wins}W</span>{" "}
                       <span className="text-lol-loss-text">{s.picks - s.wins}L</span>
                     </div>
                     <div className="whitespace-nowrap">
                       {s.kills != null && s.deaths != null && s.assists != null ? (
                         <>
-                          <div className="font-display text-body tabular-nums text-lol-text-bright">
+                          <div className="font-mono text-body tabular-nums text-lol-text-bright">
                             {s.kills.toFixed(1)} /{" "}
                             <span className="text-lol-loss-text">{s.deaths.toFixed(1)}</span> /{" "}
                             {s.assists.toFixed(1)}
@@ -324,7 +328,7 @@ export function ProfileAugments({
                       )}
                     </div>
                     <b
-                      className={`text-right font-display text-body ${s.avgScore != null ? scoreClass(s.avgScore) : "text-lol-text"}`}
+                      className={`text-right font-mono tabular-nums text-body ${s.avgScore != null ? scoreClass(s.avgScore) : "text-lol-text"}`}
                     >
                       {s.avgScore != null ? s.avgScore.toFixed(0) : "—"}
                     </b>
@@ -469,7 +473,7 @@ function SessionRow({ session }: { session: Session }) {
       className={`rounded-tile border-l-[3px] bg-white/[0.03] px-3 py-2 ${wins >= losses ? "border-lol-win" : "border-lol-loss"}`}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-display text-body font-semibold text-lol-text-bright">{day}</span>
+        <span className="text-body font-semibold text-lol-text-bright">{day}</span>
         <span className="text-caption font-mono tabular-nums text-lol-text">
           {fmtTime(session.start)}–{fmtTime(session.end)} ·{" "}
           {fmtDuration(Math.round((session.end - session.start) / 60_000))}
@@ -488,7 +492,7 @@ function SessionRow({ session }: { session: Session }) {
           ))}
         </div>
         <div className="shrink-0 text-right">
-          <div className="font-display text-body text-lol-text-bright">
+          <div className="font-mono tabular-nums text-body text-lol-text-bright">
             <span className="text-lol-win">{wins}W</span>{" "}
             <span className="text-lol-loss-text">{losses}L</span>
           </div>
@@ -628,6 +632,11 @@ export function ProfilePlayInsights({
     .sort((a, b) => rate(b.wins, b.games) - rate(a.wins, a.games))[0];
 
   // Weekday form, Monday first; getDay() counts from Sunday
+  const average = rate(
+    slots.reduce((sum, slot) => sum + slot.wins, 0),
+    slots.reduce((sum, slot) => sum + slot.games, 0),
+  );
+
   const weekdays = useMemo(
     () =>
       WEEKDAYS.map((label, i) => {
@@ -726,7 +735,7 @@ export function ProfilePlayInsights({
                   [
                     "Best session",
                     `${winsOf(records.best.games)}W ${records.best.games.length - winsOf(records.best.games)}L`,
-                    `${shortDay(records.best.start)} · ${rate(winsOf(records.best.games), records.best.games.length).toFixed(0)}%`,
+                    `${shortDay(records.best.start)} · ${rate(winsOf(records.best.games), records.best.games.length).toFixed(1)}%`,
                     "text-lol-win",
                   ],
                 ].map(([label, value, sub, tone]) => (
@@ -857,7 +866,7 @@ export function ProfilePlayInsights({
                       {s.label}
                     </b>
                     <div className="text-caption text-lol-text">
-                      {rate(s.wins, s.games).toFixed(0)}% · {s.games} games
+                      {rate(s.wins, s.games).toFixed(1)}% · {s.games} games
                     </div>
                   </div>
                 );
@@ -878,13 +887,13 @@ export function ProfilePlayInsights({
                 >
                   <div className="flex h-[150px] w-full flex-col items-center justify-end gap-1">
                     <span
-                      className={`font-display text-caption font-bold ${s.games ? rateColor(wr) : "text-fg-subtle"}`}
+                      className={`font-mono tabular-nums text-caption font-bold ${s.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
                     >
-                      {s.games ? `${wr.toFixed(0)}%` : "—"}
+                      {s.games ? `${wr.toFixed(1)}%` : "—"}
                     </span>
                     <div
                       className={`w-full rounded-t-tile transition-[filter] group-hover:brightness-125 ${
-                        wr >= 50
+                        wr >= average
                           ? "bg-gradient-to-t from-lol-win/30 to-lol-win/85"
                           : "bg-gradient-to-t from-lol-loss/30 to-lol-loss/85"
                       } ${best ? "ring-2 ring-lol-gold/70" : ""}`}
@@ -908,23 +917,23 @@ export function ProfilePlayInsights({
             <div className="grid grid-cols-7 gap-1.5">
               {weekdays.map((d) => {
                 const wr = rate(d.wins, d.games);
-                // Colour strength follows distance from 50%, capped at ±15 points
-                const strength = d.games ? Math.min(1, Math.abs(wr - 50) / 15) : 0;
-                const tint = wr >= 50 ? "var(--color-lol-win)" : "var(--color-lol-loss)";
+                // Colour strength follows distance from the average, capped at ±10 points
+                const strength = d.games ? Math.min(1, Math.abs(wr - average) / 10) : 0;
+                const tint = wr >= average ? "var(--color-lol-win)" : "var(--color-lol-loss)";
                 return (
                   <div
                     key={d.label}
                     title={`${d.games} games · ${d.wins}W ${d.games - d.wins}L`}
                     className="rounded-tile border border-lol-border/40 px-1 py-1.5 text-center"
                     style={{
-                      background: `color-mix(in srgb, ${tint} ${Math.round(strength * 28)}%, transparent)`,
+                      background: `color-mix(in srgb, ${tint} ${Math.round(strength * 16)}%, transparent)`,
                     }}
                   >
                     <div className="text-caption font-semibold text-lol-text">{d.label}</div>
                     <b
-                      className={`font-display text-body ${d.games ? rateColor(wr) : "text-fg-subtle"}`}
+                      className={`font-mono tabular-nums text-body ${d.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
                     >
-                      {d.games ? `${wr.toFixed(0)}%` : "—"}
+                      {d.games ? `${wr.toFixed(1)}%` : "—"}
                     </b>
                     <div className="text-caption font-mono tabular-nums text-fg-subtle">
                       {d.games}
@@ -935,7 +944,8 @@ export function ProfilePlayInsights({
             </div>
           </div>
           <p className="mt-3 text-caption text-fg-subtle">
-            Bar height = win rate, gold ring = best slot with 10+ games. Local time.
+            Bar height = win rate; green = above your {average.toFixed(1)}% average, red = below.
+            Gold ring = best slot with 10+ games. Local time.
           </p>{" "}
         </Panel>
       </div>

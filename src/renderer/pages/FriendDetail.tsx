@@ -33,7 +33,7 @@ export default function FriendDetail() {
   const scopedQueue = useHistoryScopeQueue();
   const champData = useChampionData();
   const itemData = useItemData();
-  const { data, loading } = useIpc<TeammateDetail | null>(
+  const { data, loading, error } = useIpc<TeammateDetail | null>(
     () => window.api.getTeammateDetail(key, scopedQueue, enemies ? "enemies" : "friends"),
     [key, scopedQueue, enemies],
   );
@@ -112,7 +112,12 @@ export default function FriendDetail() {
           )}
         </div>
         <Panel>
-          <EmptyState variant="roomy" text="No games found with this player." />
+          <EmptyState
+            variant="roomy"
+            text={
+              error ? `Could not load this player: ${error}` : "No games found with this player."
+            }
+          />
         </Panel>
       </div>
     );

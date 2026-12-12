@@ -48,10 +48,15 @@ export function useChampionData() {
 
   useEffect(() => {
     if (hasData(champCache)) return;
-    window.api.getChampionData().then((d) => {
-      if (Object.keys(d).length > 0) champCache = d;
-      setData(d);
-    });
+    window.api
+      .getChampionData()
+      .then((d) => {
+        if (Object.keys(d).length > 0) champCache = d;
+        setData(d);
+      })
+      .catch(() => {
+        // Placeholders stay on screen; the empty cache makes the next mount retry
+      });
   }, []);
 
   return data;
@@ -80,11 +85,16 @@ export function useAugmentData(patch?: string | null): AugmentData {
       augPromises.set(key, promise);
     }
     let active = true;
-    promise.then((d) => {
-      if (Object.keys(d).length > 0) augCaches.set(key, d);
-      else augPromises.delete(key);
-      if (active) setData(d);
-    });
+    promise
+      .then((d) => {
+        if (Object.keys(d).length > 0) augCaches.set(key, d);
+        else augPromises.delete(key);
+        if (active) setData(d);
+      })
+      .catch(() => {
+        // A rejected promise left in the map would never be asked for again
+        augPromises.delete(key);
+      });
     return () => {
       active = false;
     };
@@ -98,10 +108,15 @@ export function useSummonerSpellData() {
 
   useEffect(() => {
     if (hasData(spellCache)) return;
-    window.api.getSummonerSpellData().then((d) => {
-      if (Object.keys(d).length > 0) spellCache = d;
-      setData(d);
-    });
+    window.api
+      .getSummonerSpellData()
+      .then((d) => {
+        if (Object.keys(d).length > 0) spellCache = d;
+        setData(d);
+      })
+      .catch(() => {
+        // Placeholders stay on screen; the empty cache makes the next mount retry
+      });
   }, []);
 
   return data;
@@ -129,11 +144,16 @@ export function useItemData(patch?: string | null): ItemData {
       itemPromises.set(key, promise);
     }
     let active = true;
-    promise.then((d) => {
-      if (Object.keys(d).length > 0) itemCaches.set(key, d);
-      else itemPromises.delete(key);
-      if (active) setItems(d);
-    });
+    promise
+      .then((d) => {
+        if (Object.keys(d).length > 0) itemCaches.set(key, d);
+        else itemPromises.delete(key);
+        if (active) setItems(d);
+      })
+      .catch(() => {
+        // A rejected promise left in the map would never be asked for again
+        itemPromises.delete(key);
+      });
     return () => {
       active = false;
     };

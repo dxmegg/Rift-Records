@@ -141,7 +141,7 @@ export default function Runes() {
   const [search, setSearch] = useViewState("runes.search", "");
   const [sortMode, setSortMode] = useViewState<SortMode>("runes.sortMode", "most-used");
   const [minGames, setMinGames] = useViewState("runes.minGames", 0);
-  const { data, loading } = useIpc<RuneOverview>(
+  const { data, loading, error } = useIpc<RuneOverview>(
     () => window.api.getOwnedRuneStats(scopedQueue, patch, account),
     [scopedQueue, patch, account],
   );
@@ -208,7 +208,7 @@ export default function Runes() {
 
       {loading || !data ? (
         <div className="rounded-card border border-lol-border p-8 text-center text-body text-lol-text">
-          Loading…
+          {error ? `Could not load rune stats: ${error}` : "Loading…"}
         </div>
       ) : (
         <>

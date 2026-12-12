@@ -86,9 +86,7 @@ function Badge({ badge }: { badge: NonNullable<ScoreBreakdown["badge"]> }) {
   return (
     <span
       className={`rounded-tile px-1.5 py-px font-display text-caption font-bold tracking-wide ${
-        badge === "MVP"
-          ? "bg-lol-crimson text-on-accent"
-          : "border border-lol-crimson text-lol-crimson-bright"
+        badge === "MVP" ? "prestige-badge" : "border border-lol-crimson text-lol-crimson-bright"
       }`}
     >
       {badge}

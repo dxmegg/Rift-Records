@@ -11,7 +11,6 @@ import {
   LayersIcon,
   MedalIcon,
   PanelLeftIcon,
-  SettingsIcon,
   ShieldIcon,
   SparklesIcon,
   TrendingUpIcon,
@@ -19,12 +18,13 @@ import {
   StarIcon,
   UserIcon,
   UsersIcon,
+  ZapIcon,
 } from "./icons";
 
 type NavIcon = (props: SVGProps<SVGSVGElement>) => React.JSX.Element;
 
 const NAV_ICONS: Record<string, NavIcon> = {
-  "/test": SettingsIcon,
+  "/test": ZapIcon,
   "/home": HomeIcon,
   "/profile": UserIcon,
   "/match-history": MedalIcon,

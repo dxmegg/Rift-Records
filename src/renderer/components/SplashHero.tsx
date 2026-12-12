@@ -86,7 +86,7 @@ export function HeroTile({
 }: {
   label: string;
   value: string;
-  sub?: string;
+  sub?: ReactNode;
   valueClass?: string;
 }) {
   return (

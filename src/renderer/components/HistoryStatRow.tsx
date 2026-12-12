@@ -232,12 +232,14 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             </div>
           )}
           <div className="mt-auto grid grid-cols-[44px_40px_1fr_50px] items-center gap-2.5 pt-5 text-body">
-            <span className="rounded-tile bg-lol-crimson px-2 py-0.5 text-caption font-bold tracking-wider text-on-accent">
+            <span className="prestige-badge rounded-tile px-2 py-0.5 text-caption font-bold tracking-wider">
               MVP
             </span>
-            <b className="text-right font-display font-semibold tabular-nums">{props.mvpCount}</b>
+            <b className="text-right font-display font-semibold tabular-nums text-lol-gold">
+              {props.mvpCount}
+            </b>
             <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.05]">
-              <i className="block h-full bg-lol-crimson" style={{ width: `${props.mvpShare}%` }} />
+              <i className="block h-full bg-lol-gold" style={{ width: `${props.mvpShare}%` }} />
             </div>
             <em className="text-right not-italic text-lol-text">{props.mvpShare.toFixed(1)}%</em>
           </div>
@@ -260,7 +262,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             <h2 className="mb-4 flex h-8 items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
               Average K/D/A
             </h2>
-            <div className="flex flex-1 flex-col justify-center py-3">
+            <div className="flex flex-col py-3">
               <div className="font-display text-display font-bold leading-none">
                 <span className="text-lol-text-bright">{props.avgKills.toFixed(1)}</span>
                 <span className="mx-1.5 font-medium text-lol-text">/</span>
@@ -276,151 +278,172 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                 {formatNumber(props.assistsTotal)} in total
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-x-3 gap-y-3.5 border-t border-lol-border/40 pt-4">
+            <div className="flex flex-col gap-4 border-t border-lol-border/40 pt-4">
               <div>
-                <b className="block font-display text-title font-semibold text-lol-loss-text">
-                  {formatNumber(props.avgDamageDealt)}
-                </b>
-                <span className="block text-caption leading-snug text-lol-text">
-                  Damage dealt
-                  <br />
-                  {formatNumber(props.damageDealtTotal)} total
-                </span>
+                <h3 className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
+                  Combat
+                </h3>
+                <div className="grid grid-cols-3 gap-x-3 gap-y-3.5">
+                  <div>
+                    <b className="block font-display text-title font-semibold text-lol-loss-text">
+                      {formatNumber(props.avgDamageDealt)}
+                    </b>
+                    <span className="block text-caption leading-snug text-lol-text">
+                      Damage dealt
+                      <br />
+                      {formatNumber(props.damageDealtTotal)} total
+                    </span>
+                  </div>
+                  {perMin(props.avgDamageDealt) != null && (
+                    <div>
+                      <b className="block font-display text-title font-semibold text-lol-loss-text">
+                        {formatNumber(Math.round(perMin(props.avgDamageDealt) ?? 0))}
+                      </b>
+                      <span className="block text-caption leading-snug text-lol-text">
+                        Damage per minute
+                        <br />
+                        to champions
+                      </span>
+                    </div>
+                  )}
+                  {props.damageShare != null && (
+                    <div>
+                      <b className="block font-display text-title font-semibold text-lol-loss-text">
+                        {(props.damageShare * 100).toFixed(0)}%
+                      </b>
+                      <span className="block text-caption leading-snug text-lol-text">
+                        Damage share
+                        <br />
+                        of team damage
+                      </span>
+                    </div>
+                  )}
+                  <div>
+                    <b className="block font-display text-title font-semibold text-lol-assist">
+                      {formatNumber(props.avgDamageTaken)}
+                    </b>
+                    <span className="block text-caption leading-snug text-lol-text">
+                      Damage taken
+                      <br />
+                      {formatNumber(props.damageTakenTotal)} total
+                    </span>
+                  </div>
+                  <div>
+                    <b className="block font-display text-title font-semibold text-lol-win">
+                      {formatNumber(props.avgHealed)}
+                    </b>
+                    <span className="block text-caption leading-snug text-lol-text">
+                      Healed
+                      <br />
+                      {formatNumber(props.healedTotal)} total
+                    </span>
+                  </div>
+                  {props.killParticipation != null && (
+                    <div>
+                      <b className="block font-display text-title font-semibold text-lol-win">
+                        {(props.killParticipation * 100).toFixed(0)}%
+                      </b>
+                      <span className="block text-caption leading-snug text-lol-text">
+                        Kill participation
+                        <br />
+                        of team kills
+                      </span>
+                    </div>
+                  )}
+                  {props.deathsTrend?.current != null && (
+                    <div>
+                      <b className="block font-display text-title font-semibold text-lol-loss-text">
+                        {props.deathsTrend.current.toFixed(1)}
+                        {deathsDelta != null && (
+                          <small
+                            className={`ml-1.5 text-caption ${
+                              Math.abs(deathsDelta) < 0.05
+                                ? "text-lol-text"
+                                : deathsDelta < 0
+                                  ? "text-lol-win"
+                                  : "text-lol-loss-text"
+                            }`}
+                          >
+                            {Math.abs(deathsDelta) < 0.05 ? "=" : deathsDelta < 0 ? "▼" : "▲"}{" "}
+                            {Math.abs(deathsDelta).toFixed(1)}
+                          </small>
+                        )}
+                      </b>
+                      <span className="block text-caption leading-snug text-lol-text">
+                        Deaths per game
+                        <br />
+                        vs previous period
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
               <div>
-                <b className="block font-display text-title font-semibold text-lol-assist">
-                  {formatNumber(props.avgDamageTaken)}
-                </b>
-                <span className="block text-caption leading-snug text-lol-text">
-                  Damage taken
-                  <br />
-                  {formatNumber(props.damageTakenTotal)} total
-                </span>
+                <h3 className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
+                  Economy
+                </h3>
+                <div className="grid grid-cols-3 gap-x-3 gap-y-3.5">
+                  <div>
+                    <b className="block font-display text-title font-semibold text-lol-text-bright">
+                      {formatNumber(props.avgGold)}
+                    </b>
+                    <span className="block text-caption leading-snug text-lol-text">
+                      Gold per game
+                      <br />
+                      {formatNumber(props.goldTotal)} total
+                    </span>
+                  </div>
+                  {perMin(props.avgGold) != null && (
+                    <div>
+                      <b className="block font-display text-title font-semibold text-lol-text-bright">
+                        {formatNumber(Math.round(perMin(props.avgGold) ?? 0))}
+                      </b>
+                      <span className="block text-caption leading-snug text-lol-text">
+                        Gold per minute
+                        <br />
+                        earned
+                      </span>
+                    </div>
+                  )}
+                  <div>
+                    <b className="block font-display text-title font-semibold text-lol-text-bright">
+                      {props.avgCs.toFixed(1)}
+                    </b>
+                    <span className="block text-caption leading-snug text-lol-text">
+                      CS per game
+                      <br />
+                      {props.csPerMin.toFixed(1)} per minute
+                    </span>
+                  </div>
+                </div>
               </div>
               <div>
-                <b className="block font-display text-title font-semibold text-lol-win">
-                  {formatNumber(props.avgHealed)}
-                </b>
-                <span className="block text-caption leading-snug text-lol-text">
-                  Healed
-                  <br />
-                  {formatNumber(props.healedTotal)} total
-                </span>
+                <h3 className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
+                  Game
+                </h3>
+                <div className="grid grid-cols-3 gap-x-3 gap-y-3.5">
+                  <div>
+                    <b className="block font-display text-title font-semibold text-lol-text-bright">
+                      {fmtSec(props.avgGameLengthSec)}
+                    </b>
+                    <span className="block text-caption leading-snug text-lol-text">
+                      Average length
+                    </span>
+                  </div>
+                  {props.longestGameSeconds != null && (
+                    <div>
+                      <b className="block font-display text-title font-semibold text-lol-text-bright">
+                        {fmtSec(props.longestGameSeconds)}
+                      </b>
+                      <span className="block text-caption leading-snug text-lol-text">
+                        Longest game
+                        <br />
+                        played
+                      </span>
+                    </div>
+                  )}
+                </div>
               </div>
-              <div>
-                <b className="block font-display text-title font-semibold text-lol-text-bright">
-                  {props.avgCs.toFixed(1)}
-                </b>
-                <span className="block text-caption leading-snug text-lol-text">
-                  CS per game
-                  <br />
-                  {props.csPerMin.toFixed(1)} per minute
-                </span>
-              </div>
-              <div>
-                <b className="block font-display text-title font-semibold text-lol-text-bright">
-                  {formatNumber(props.avgGold)}
-                </b>
-                <span className="block text-caption leading-snug text-lol-text">
-                  Gold per game
-                  <br />
-                  {formatNumber(props.goldTotal)} total
-                </span>
-              </div>
-              <div>
-                <b className="block font-display text-title font-semibold text-lol-text-bright">
-                  {fmtSec(props.avgGameLengthSec)}
-                </b>
-                <span className="block text-caption leading-snug text-lol-text">
-                  Average length
-                </span>
-              </div>
-              {perMin(props.avgDamageDealt) != null && (
-                <div>
-                  <b className="block font-display text-title font-semibold text-lol-loss-text">
-                    {formatNumber(Math.round(perMin(props.avgDamageDealt) ?? 0))}
-                  </b>
-                  <span className="block text-caption leading-snug text-lol-text">
-                    Damage per minute
-                    <br />
-                    to champions
-                  </span>
-                </div>
-              )}
-              {perMin(props.avgGold) != null && (
-                <div>
-                  <b className="block font-display text-title font-semibold text-lol-text-bright">
-                    {formatNumber(Math.round(perMin(props.avgGold) ?? 0))}
-                  </b>
-                  <span className="block text-caption leading-snug text-lol-text">
-                    Gold per minute
-                    <br />
-                    earned
-                  </span>
-                </div>
-              )}
-              {props.killParticipation != null && (
-                <div>
-                  <b className="block font-display text-title font-semibold text-lol-win">
-                    {(props.killParticipation * 100).toFixed(0)}%
-                  </b>
-                  <span className="block text-caption leading-snug text-lol-text">
-                    Kill participation
-                    <br />
-                    of team kills
-                  </span>
-                </div>
-              )}
-              {props.damageShare != null && (
-                <div>
-                  <b className="block font-display text-title font-semibold text-lol-loss-text">
-                    {(props.damageShare * 100).toFixed(0)}%
-                  </b>
-                  <span className="block text-caption leading-snug text-lol-text">
-                    Damage share
-                    <br />
-                    of team damage
-                  </span>
-                </div>
-              )}
-              {props.longestGameSeconds != null && (
-                <div>
-                  <b className="block font-display text-title font-semibold text-lol-text-bright">
-                    {fmtSec(props.longestGameSeconds)}
-                  </b>
-                  <span className="block text-caption leading-snug text-lol-text">
-                    Longest game
-                    <br />
-                    played
-                  </span>
-                </div>
-              )}
-              {props.deathsTrend?.current != null && (
-                <div>
-                  <b className="block font-display text-title font-semibold text-lol-loss-text">
-                    {props.deathsTrend.current.toFixed(1)}
-                    {deathsDelta != null && (
-                      <small
-                        className={`ml-1.5 text-caption ${
-                          Math.abs(deathsDelta) < 0.05
-                            ? "text-lol-text"
-                            : deathsDelta < 0
-                              ? "text-lol-win"
-                              : "text-lol-loss-text"
-                        }`}
-                      >
-                        {Math.abs(deathsDelta) < 0.05 ? "=" : deathsDelta < 0 ? "▼" : "▲"}{" "}
-                        {Math.abs(deathsDelta).toFixed(1)}
-                      </small>
-                    )}
-                  </b>
-                  <span className="block text-caption leading-snug text-lol-text">
-                    Deaths per game
-                    <br />
-                    vs previous period
-                  </span>
-                </div>
-              )}
             </div>
           </div>
 
@@ -471,7 +494,9 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                           {row.label}
                         </span>
                         <div>
-                          <b className="mr-1.5 font-display text-title font-semibold text-lol-text-bright">
+                          <b
+                            className={`mr-1.5 font-display text-title font-semibold ${row.key === "penta" ? "text-lol-gold" : "text-lol-text-bright"}`}
+                          >
                             {formatNumber(row.data.count)}
                           </b>
                           {formatNumber(row.data.games)} games
@@ -498,7 +523,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                                 size={30}
                                 className="rounded-tile"
                               />
-                              <b className="font-display text-caption font-semibold text-lol-text-bright">
+                              <b className="font-mono tabular-nums text-caption font-semibold text-lol-text-bright">
                                 {c.count}
                               </b>
                             </div>

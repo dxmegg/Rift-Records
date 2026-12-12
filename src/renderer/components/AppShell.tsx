@@ -6,6 +6,7 @@ import { Rail } from "./Rail";
 import { TopBar } from "./TopBar";
 import { NewGameToasts } from "./NewGameToasts";
 import { ConfirmHost } from "./ConfirmHost";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { startUpdater } from "../hooks/useUpdater";
 
 export function AppShell() {
@@ -27,9 +28,12 @@ export function AppShell() {
           key={pathname}
           className="page-enter flex min-h-0 flex-1 flex-col overflow-y-auto p-6"
         >
-          <Suspense fallback={null}>
-            <Outlet />
-          </Suspense>
+          {/* inside the keyed main: a broken page keeps the navigation, and leaving it recovers */}
+          <ErrorBoundary>
+            <Suspense fallback={null}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
       <NewGameToasts />

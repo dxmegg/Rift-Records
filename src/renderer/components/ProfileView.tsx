@@ -338,7 +338,7 @@ export function ProfileView({
                             <div className="min-w-0 flex-1">
                               <div
                                 title={`${saved.gameName ?? "Unknown"}${saved.tagLine ? ` #${saved.tagLine}` : ""}`}
-                                className="font-display text-body font-semibold text-lol-text-bright [overflow-wrap:anywhere]"
+                                className="text-body font-semibold text-lol-text-bright [overflow-wrap:anywhere]"
                               >
                                 {saved.gameName ?? "Unknown"}
                                 {saved.tagLine && (
@@ -347,7 +347,7 @@ export function ProfileView({
                                   </span>
                                 )}
                               </div>
-                              <div className="whitespace-nowrap font-display text-caption tabular-nums">
+                              <div className="whitespace-nowrap font-mono text-caption tabular-nums">
                                 <span className="text-lol-win">{saved.wins}W</span>{" "}
                                 <span className="text-lol-loss-text">{losses}L</span>
                                 <span className="ml-2 text-lol-text">{saved.gameCount}g</span>
@@ -356,7 +356,7 @@ export function ProfileView({
                             <b
                               className={`font-display text-section tabular-nums ${wr >= 50 ? "text-lol-win" : "text-lol-loss-text"}`}
                             >
-                              {wr.toFixed(0)}%
+                              {wr.toFixed(1)}%
                             </b>
                           </div>
                           <Progress

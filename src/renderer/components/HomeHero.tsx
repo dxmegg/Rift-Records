@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ChampionData, HomeDashboardPayload, HomeTimePeriod } from "../../shared/api";
 import { scoreClass } from "../lib/quality";
 import { Hint } from "./Hint";
@@ -51,12 +52,13 @@ export function HomeHero({
   const wins = dashboard?.summary.wins ?? 0;
   const losses = dashboard?.summary.losses ?? 0;
   const remakes = dashboard?.summary.remakes ?? 0;
-  const winRate = totalGames > 0 ? Math.round((wins / totalGames) * 100) : 0;
+  const winRate = totalGames > 0 ? ((wins / totalGames) * 100).toFixed(1) : "0";
   const recentStreak = dashboard?.summary.recentStreak ?? 0;
   const totalTimeSeconds =
     dashboard?.summary.totalTimeSeconds || dashboard?.summary.totalDuration || 0;
 
   const recentForm = dashboard?.summary.recentForm ?? [];
+  const [hovered, setHovered] = useState<number | null>(null);
   const ribbonData = [...recentForm].reverse();
 
   return (
@@ -121,9 +123,10 @@ export function HomeHero({
             i < 9 ? "left-0" : i > ribbonData.length - 10 ? "right-0" : "left-1/2 -translate-x-1/2";
           const kda = (game.kills + game.assists) / Math.max(1, game.deaths);
           const ratingFraction = (game.score ?? 50) / 100;
-          const tooltip = (
+          // Built for the hovered bar only: 250 hidden cards were most of the Profile page's DOM
+          const tooltip = hovered === i && (
             <span
-              className={`pointer-events-none absolute bottom-full z-50 mb-3 hidden w-[190px] overflow-hidden rounded-card border border-lol-border bg-lol-card text-left group-hover:block ${edge}`}
+              className={`pointer-events-none absolute bottom-full z-50 mb-3 block w-[190px] overflow-hidden rounded-card border border-lol-border bg-lol-card text-left ${edge}`}
             >
               <span className={`block h-[3px] ${game.win ? "bg-lol-win" : "bg-lol-loss"}`} />
               <span className="flex items-center gap-2.5 px-3 pt-2.5">
@@ -133,7 +136,7 @@ export function HomeHero({
                   className={`rounded-tile ring-2 ${game.win ? "ring-lol-win/70" : "ring-lol-loss/70"}`}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-display text-body font-semibold text-lol-text-bright">
+                  <span className="block truncate text-body font-semibold text-lol-text-bright">
                     {getChampionName(champData, game.champion_id)}
                   </span>
                   <span
@@ -150,7 +153,7 @@ export function HomeHero({
                   </b>
                 )}
               </span>
-              <span className="mt-2 flex items-center justify-between border-t border-lol-border/50 bg-black/20 px-3 py-1.5 font-display text-caption">
+              <span className="mt-2 flex items-center justify-between border-t border-lol-border/50 bg-black/20 px-3 py-1.5 font-mono tabular-nums text-caption">
                 <span>
                   <span className="text-lol-text-bright">{game.kills}</span>
                   <span className="mx-1 text-fg-subtle">/</span>
@@ -165,7 +168,9 @@ export function HomeHero({
           return (
             <div
               key={i}
-              className="group relative z-10 grid min-w-px max-w-[5px] flex-1 grid-rows-[60px_36px]"
+              onMouseEnter={() => setHovered(i)}
+              onMouseLeave={() => setHovered(null)}
+              className="relative z-10 grid min-w-px max-w-[14px] flex-1 grid-rows-[60px_36px]"
             >
               {game.win ? (
                 <b

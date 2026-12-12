@@ -52,7 +52,7 @@ export function Rail() {
                 primary ? "h-[74px]" : "h-[58px]"
               } ${
                 active
-                  ? "border-white/15 bg-gradient-to-br from-lol-crimson to-lol-crimson-bright text-on-accent"
+                  ? "border-white/15 bg-gradient-to-br from-lol-crimson to-[color-mix(in_oklab,var(--theme-crimson)_70%,black)] text-on-accent"
                   : "border-lol-border/60 bg-lol-card/50 text-lol-text hover:border-lol-crimson/50 hover:text-lol-text-bright"
               }`}
             >
