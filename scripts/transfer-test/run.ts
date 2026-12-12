@@ -37,7 +37,7 @@ import {
   getTrendsAugments,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
-import { computeMatchScoreBreakdowns, readRating } from "../../src/shared/opScore";
+import { computeMatchScoreBreakdowns, computeMatchScores, readRating } from "../../src/shared/opScore";
 import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
 import { rebuildParticipantsFromPayloads, SCHEMA_VERSION } from "../../src/main/db/schema";
 import {
@@ -48,7 +48,12 @@ import {
   getMatchHistory,
   isDeletedGame,
 } from "../../src/main/db/matches";
-import { SCORE_ROW_COLUMNS, scoreInputsFromRows, type ScoreRow } from "../../src/main/db/scoring";
+import {
+  SCORE_ROW_COLUMNS,
+  ratingJson,
+  scoreInputsFromRows,
+  type ScoreRow,
+} from "../../src/main/db/scoring";
 import { gameTempo } from "../../src/main/db/rating-tempo";
 import { restoreSummonerFull } from "../../src/main/db/summoner";
 import { getChampionClasses } from "../../src/main/dragon";
@@ -1484,6 +1489,12 @@ assert.deepEqual(
 );
 const mayhemBreakdowns = computeMatchScoreBreakdowns(sqliteInputs, getChampionClasses());
 assert.equal(mayhemBreakdowns.get(1)?.cls, "Support");
+// A transitional participant breakdown stays readable (no tags field).
+const transitional = computeMatchScores(
+  sqliteInputs.map((input) => ({ ...input, queueId: 3270 })),
+  getChampionClasses(),
+).get(1);
+assert.equal(readRating(ratingJson(transitional, false))?.variant, "transitional");
 const rendererInputs = scoreInputsFor(detailPlayers, {
   queue_id: 2400,
   game_duration: sqliteInputs[0].gameDuration ?? 0,

@@ -376,7 +376,8 @@ export function runScoreBackfillIfNeeded(onProgress?: (done: number, total: numb
 export function ratingJson(score?: PlayerScore | null, tracked = true): string | null {
   const b = score?.breakdown;
   if (!b) return null;
-  return JSON.stringify(tracked ? b : { ...b, tags: [] });
+  // Transitional breakdowns carry no tags, and readRating rejects them when the field is present.
+  return JSON.stringify(tracked || b.variant === "transitional" ? b : { ...b, tags: [] });
 }
 
 // Without a list, every game; with one, only those (the repair of chosen games)
@@ -417,6 +418,7 @@ export function backfillScores(gameIds?: readonly number[]): number {
   const updateParticipantStmt = db.prepare(
     "UPDATE match_participants SET score = ?, score_breakdown_json = ?, win = COALESCE(?, win) WHERE game_id = ? AND participant_id = ?",
   );
+  const classes = getChampionClasses();
   const tx = db.transaction(() => {
     for (const row of games) {
       const gameParticipants = participants.get(row.game_id) ?? [];
@@ -429,7 +431,7 @@ export function backfillScores(gameIds?: readonly number[]): number {
       };
       const scores = row.is_remake
         ? new Map<number, PlayerScore>()
-        : computeMatchScores(inputs, getChampionClasses());
+        : computeMatchScores(inputs, classes);
       for (const p of inputs) {
         updateParticipantStmt.run(
           scores.get(p.participantId)?.score ?? null,

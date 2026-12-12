@@ -326,7 +326,7 @@ export function participantRowsFromRaw(raw: any): RawParticipantRow[] {
       triple_kills: s.tripleKills ?? 0,
       quadra_kills: s.quadraKills ?? 0,
       penta_kills: s.pentaKills ?? 0,
-      total_damage_dealt: s.totalDamageDealtToChampions ?? s.totalDamageDealt ?? 0,
+      total_damage_dealt: s.totalDamageDealtToChampions ?? 0,
       total_damage_taken: s.totalDamageTaken ?? 0,
       true_damage: s.trueDamageDealtToChampions ?? 0,
       gold_earned: s.goldEarned ?? 0,
@@ -336,7 +336,7 @@ export function participantRowsFromRaw(raw: any): RawParticipantRow[] {
       early_surrender: s.gameEndedInEarlySurrender ? 1 : 0,
       // Riot's "totalDamageDealt" is all damage the participant dealt —
       // champions, minions, jungle, structures — unlike total_damage_dealt
-      // above, which prefers the champions-only figure. Keep both: the
+      // above, which is the champions-only figure. Keep both: the
       // scoreboard/records want champion damage, this new "total" record
       // wants the raw everything-included number.
       total_damage_dealt_all: Number(s.totalDamageDealt ?? 0),
