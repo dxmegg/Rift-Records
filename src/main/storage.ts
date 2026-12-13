@@ -16,6 +16,7 @@ import {
 } from "./paths";
 import { DB_FILE, deleteDataFiles, moveBackupFiles, samePath } from "./storage-files";
 import { confirm } from "./confirm";
+import { writeBlocker } from "./jobs";
 import type { StorageInfo, StorageResult } from "../shared/api";
 
 let busy = false;
@@ -157,6 +158,11 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
       if (response === 0) return { status: "cancelled" };
       copy = response === 2;
     }
+
+    // Whatever a running writer adds after the copy would be left behind in the old folder
+    // shortcut: a job started while the copy runs is not held back, lock the engine if it happens
+    const by = writeBlocker();
+    if (by) throw new Error(`The database cannot be moved while ${by} is running`);
 
     if (copy) {
       const partial = `${dest}.part`;
