@@ -172,7 +172,9 @@ export function normalizeLiveSnapshot(
         rankKnown: isNumber(a.abilityLevel),
       };
     })
-    .filter((a) => a.name || a.rankKnown);
+    .filter((a) => a.name || a.rankKnown)
+    // Some champions (Aphelios) send raw "{{ ... }}" templates; the view fills in the static name
+    .map((a) => (a.name.includes("{{") ? { ...a, name: "" } : a));
   const full = rec(ap.fullRunes);
   const me: LiveActivePlayer | null = raw.activePlayer
     ? {

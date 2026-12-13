@@ -16,7 +16,6 @@ import {
   comparesRecent,
   rarityRates,
   recentFigures,
-  recentScores,
   rate,
   per100,
   sideVerdict,
@@ -35,9 +34,6 @@ import {
 } from "../src/renderer/lib/trendStats.ts";
 
 const HOUR = 3_600_000;
-const scoredGames = [3, null, 8, 5, ...Array(17).fill(4), 10].map((score) => ({ score }));
-assert.deepEqual(recentScores(scoredGames, false).slice(-3), [5, 8, 3]);
-assert.deepEqual(recentScores(scoredGames, true), [8, 5, ...Array(17).fill(4), 3]);
 const game = (hours, win, owner = "a", minutes = 18) => ({
   owner,
   time: hours * HOUR,

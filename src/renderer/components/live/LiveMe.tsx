@@ -1,5 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { LiveActivePlayer, LivePlayer, LiveStatRecord } from "../../../shared/api";
+import type {
+  ChampionAbilities,
+  LiveActivePlayer,
+  LivePlayer,
+  LiveStatRecord,
+} from "../../../shared/api";
+import { useIpc } from "../../hooks/useIpc";
 import { formatNumber } from "../../lib/format";
 import { compact, isZeroRow, kdaRatio, modeScope, newBests, statGroups } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
@@ -225,7 +231,14 @@ function prettyShard(raw: string): string {
   return map[key] ?? key.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
 
-function AbilityTile({ ability }: { ability: LiveActivePlayer["abilities"][number] }) {
+function AbilityTile({
+  ability,
+  staticName,
+}: {
+  ability: LiveActivePlayer["abilities"][number];
+  staticName?: string;
+}) {
+  const name = ability.name || staticName;
   const max = MAX_RANK[ability.key] ?? 5;
   return (
     <div className="flex min-w-0 flex-col gap-1.5 rounded-card border border-lol-border/60 bg-black/25 p-2.5">
@@ -240,10 +253,10 @@ function AbilityTile({ ability }: { ability: LiveActivePlayer["abilities"][numbe
           {ability.key === "Passive" ? "P" : ability.key}
         </span>
         <span
-          className="min-w-0 text-caption font-semibold wrap-break-word text-lol-text-bright"
-          title={ability.name}
+          className="w-full text-caption font-semibold wrap-anywhere text-lol-text-bright"
+          title={name}
         >
-          {ability.name || "—"}
+          {name || "—"}
         </span>
       </div>
       {max > 0 && ability.rankKnown === false ? (
@@ -290,6 +303,11 @@ export function LiveMe({
   const { championId, runeData } = useLiveResolvers();
   const stats = me.stats;
   const champId = player ? championId(player) : null;
+  const { data: abilities } = useIpc<Record<number, ChampionAbilities>>(
+    () => window.api.getChampionAbilities(champId === null ? [] : [champId]),
+    [champId],
+    false,
+  );
   const [showZeros, setShowZeros] = useState(false);
   const bests = useNewBests(stats, peaks, champId, gameId, queueId);
   const groups = statGroups(stats, peaks).filter((group) => group.title !== "Other");
@@ -334,7 +352,13 @@ export function LiveMe({
 
           <div className="grid grid-cols-3 gap-2 @min-[360px]:grid-cols-5">
             {me.abilities.map((ability) => (
-              <AbilityTile key={ability.key} ability={ability} />
+              <AbilityTile
+                key={ability.key}
+                ability={ability}
+                staticName={
+                  champId === null ? undefined : abilities?.[champId]?.[ability.key]?.name
+                }
+              />
             ))}
           </div>
 

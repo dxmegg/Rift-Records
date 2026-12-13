@@ -1,15 +1,26 @@
 import type { ReactNode } from "react";
-import { formatNumber } from "../../lib/format";
-import type { ClientProfile, LiveSessionData } from "../../../shared/api";
+import { Link } from "react-router-dom";
+import type { ChampionStats, ClientProfile, LiveSessionData } from "../../../shared/api";
+import { MAYHEM_QUEUE_IDS, QUEUE_SCOPE_MAYHEM, qualityMode } from "../../../shared/queues";
+import { useActiveAccount } from "../../hooks/useActiveAccount";
+import { useActiveMode } from "../../hooks/useActiveMode";
+import { useChampionData } from "../../hooks/useChampions";
+import { useScopedIpc } from "../../hooks/useIpc";
+import { Button } from "@/components/ui/button";
+import type { LcuStatus } from "../../lib/types";
+import { formatNumber, winRatePercent } from "../../lib/format";
 import { fmtClock, mapLabel, modeLabel } from "../../lib/live";
+import { qualityClass, qualityTier } from "../../lib/quality";
 import ChampionIcon from "../ChampionIcon";
+import { EmptyState } from "../EmptyState";
 import { Panel } from "../Panel";
 import SummonerIcon from "../SummonerIcon";
 import { Pill, Title } from "./shared";
 
-export type ClientTone = "idle" | "active" | "hot";
+type ClientTone = "off" | "idle" | "active" | "hot";
 
 const TONE_COLOR: Record<ClientTone, string> = {
+  off: "var(--theme-text)",
   idle: "var(--color-lol-win)",
   active: "#fbbf24",
   hot: "var(--color-lol-crimson)",
@@ -17,7 +28,7 @@ const TONE_COLOR: Record<ClientTone, string> = {
 
 // What the player is doing, from the gameflow phase. An unknown phase keeps its raw name so a new client
 // state shows up instead of being hidden.
-export function describeClient(session: LiveSessionData): {
+function describeClient(session: LiveSessionData): {
   title: string;
   detail: string;
   tone: ClientTone;
@@ -57,7 +68,7 @@ export function describeClient(session: LiveSessionData): {
   }
 }
 
-export const PRESENCE_LABEL: Record<string, string> = {
+const PRESENCE_LABEL: Record<string, string> = {
   chat: "Online",
   away: "Away",
   dnd: "In game / busy",
@@ -72,224 +83,459 @@ const TIMER_PHASE_LABEL: Record<string, string> = {
   GAME_STARTING: "Game starting",
 };
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
+// The status when there is no session to read: the client is closed or still being reached
+function describeOffline(client: LcuStatus, phase: string | undefined) {
+  if (phase === "InProgress" || phase === "GameStart") {
+    return {
+      title: "Waiting for match data",
+      detail: "The game is starting",
+      tone: "hot" as const,
+    };
+  }
+  if (client === "disconnected") {
+    return {
+      title: "League is closed",
+      detail: "Start League and Rift Records connects on its own",
+      tone: "off" as const,
+    };
+  }
+  if (client === "connecting") {
+    return {
+      title: "Connecting",
+      detail: "Looking for the League client",
+      tone: "active" as const,
+    };
+  }
+  return {
+    title: "Client ready",
+    detail: "Match data appears when a game starts",
+    tone: "idle" as const,
+  };
+}
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-lol-border/25 py-1 last:border-b-0">
-      <span className="text-caption text-lol-text">{label}</span>
-      <b className="text-right font-display text-body font-semibold text-lol-text-bright">
+    <div className="min-w-0">
+      <dt className="text-caption text-lol-text">{label}</dt>
+      <dd className="truncate font-display text-title font-semibold tabular-nums text-lol-text-bright">
         {children}
-      </b>
+      </dd>
     </div>
   );
 }
 
-function Card({ title, children }: { title: string; children: ReactNode }) {
+function WinRate({ wins, games, queue }: { wins: number; games: number; queue?: number }) {
+  const tier = qualityTier("winRate", (wins / games) * 100, qualityMode(queue), games);
   return (
-    <div className="min-w-0 rounded-card border border-lol-border/60 bg-black/25 p-3">
-      <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
-        {title}
+    <span className="whitespace-nowrap font-mono tabular-nums">
+      <b className={qualityClass(tier) || "text-lol-text-bright"}>{winRatePercent(wins, games)}</b>
+      <span className="text-caption text-lol-text">
+        {" "}
+        · {formatNumber(games)} {games === 1 ? "game" : "games"}
+      </span>
+    </span>
+  );
+}
+
+// The one big number of the state: what is counting up or down right now
+function clockOf(s: LiveSessionData): { label: string; value: string } | null {
+  if (s.phase === "ReadyCheck" && s.readyCheck?.timerSec != null) {
+    return { label: "Accept timer", value: `${Math.ceil(s.readyCheck.timerSec)}s` };
+  }
+  if (s.phase === "Matchmaking" && s.search?.elapsedSec != null) {
+    return { label: "Time in queue", value: fmtClock(s.search.elapsedSec) };
+  }
+  if (s.phase === "ChampSelect" && s.champSelect?.timeLeftMs != null) {
+    return {
+      label: "Time left",
+      value: `${Math.max(0, Math.ceil(s.champSelect.timeLeftMs / 1000))}s`,
+    };
+  }
+  return null;
+}
+
+function QueueProgress({ elapsed, estimated }: { elapsed: number; estimated: number }) {
+  const over = elapsed - estimated;
+  return (
+    <div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-card-active" aria-hidden="true">
+        <div
+          className="h-full rounded-full bg-lol-crimson motion-safe:transition-[width] motion-safe:duration-700"
+          style={{ width: `${Math.min(100, (elapsed / estimated) * 100)}%` }}
+        />
       </div>
-      {children}
+      <p className="mt-1 text-caption text-lol-text">
+        {over > 0
+          ? `${fmtClock(over)} over the estimated ${fmtClock(estimated)}`
+          : `Estimated wait ${fmtClock(estimated)}`}
+      </p>
     </div>
   );
 }
 
-function ChampRow({ ids, size = 30 }: { ids: number[]; size?: number }) {
-  if (ids.length === 0) return <span className="text-caption text-lol-text">none yet</span>;
+function StatusBand({
+  info,
+  s,
+}: {
+  info: { title: string; detail: string; tone: ClientTone };
+  s: LiveSessionData | null;
+}) {
+  const clock = s && clockOf(s);
+  const inLobby = s != null && ["Lobby", "Matchmaking", "ReadyCheck"].includes(s.phase);
+  const cs = s?.phase === "ChampSelect" ? s.champSelect : null;
+  const q = s?.search;
+  const bans = cs ? [...cs.bans.mine, ...cs.bans.theirs] : [];
   return (
-    <div className="flex flex-wrap gap-1.5">
-      {ids.map((id, i) => (
-        <ChampionIcon key={`${id}-${i}`} championId={id} size={size} className="rounded-tile" />
-      ))}
-    </div>
-  );
-}
-
-function LobbyCard({ s }: { s: LiveSessionData }) {
-  return (
-    <Card title="Lobby">
-      <Row label="Queue">{s.queueLabel ?? "—"}</Row>
-      {s.gameMode && <Row label="Mode">{modeLabel(s.gameMode)}</Row>}
-      {s.mapId != null && <Row label="Map">{mapLabel(s.mapId, "")}</Row>}
-      {s.isCustom && <Row label="Type">Custom game</Row>}
-      {s.canStart != null && <Row label="You can start">{s.canStart ? "Yes" : "No"}</Row>}
-      {s.members.length > 0 && (
-        <div className="mt-2 flex flex-col gap-1">
-          {s.members.map((m, i) => (
-            <div key={`${m.name}-${i}`} className="flex items-center gap-2 text-body">
-              <span className={m.isMe ? "text-lol-crimson-bright" : "text-lol-text-bright"}>
-                {m.name}
-              </span>
-              {m.isLeader && (
-                <Pill className="border-lol-border bg-card-active text-lol-text-bright">
-                  Leader
-                </Pill>
-              )}
-              {m.ready && (
-                <Pill className="border-lol-win/40 bg-lol-win/10 text-lol-win">Ready</Pill>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </Card>
-  );
-}
-
-function QueueCard({ s }: { s: LiveSessionData }) {
-  const q = s.search;
-  const pct =
-    q?.elapsedSec != null && q.estimatedSec
-      ? Math.min(100, (q.elapsedSec / q.estimatedSec) * 100)
-      : 0;
-  return (
-    <Card title={s.phase === "ReadyCheck" ? "Match found" : "Queue"}>
-      {q?.state && <Row label="State">{q.state}</Row>}
-      {q?.elapsedSec != null && <Row label="Time in queue">{fmtClock(q.elapsedSec)}</Row>}
-      {q?.estimatedSec != null && <Row label="Estimated wait">{fmtClock(q.estimatedSec)}</Row>}
-      {q?.penaltySec != null && <Row label="Queue penalty">{fmtClock(q.penaltySec)}</Row>}
-      {q?.dodgeWarning && <Row label="Dodge warning">{q.dodgeWarning}</Row>}
-      {s.readyCheck && (
-        <>
-          <Row label="Your response">{s.readyCheck.response || "Pending"}</Row>
-          {s.readyCheck.timerSec != null && (
-            <Row label="Accept timer">{Math.ceil(s.readyCheck.timerSec)}s</Row>
-          )}
-        </>
-      )}
-      {q?.estimatedSec ? (
-        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
-          <i
-            className="block h-full rounded-full bg-amber-400 transition-[width] duration-700"
-            style={{ width: `${pct}%` }}
+    <Panel variant="tile">
+      <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4">
+        <div className="flex min-w-0 items-center gap-4" role="status">
+          <span
+            className={`h-3.5 w-3.5 shrink-0 rounded-full ${info.tone === "idle" || info.tone === "off" ? "" : "motion-safe:animate-pulse"}`}
+            style={{ background: TONE_COLOR[info.tone] }}
           />
+          <div className="min-w-0">
+            <h2 className="font-display text-display font-bold leading-tight text-lol-text-bright">
+              {info.title}
+            </h2>
+            <p className="text-body text-lol-text">{info.detail}</p>
+          </div>
+        </div>
+        {clock && (
+          <div className="text-right">
+            <div className="text-caption text-lol-text">{clock.label}</div>
+            <div className="font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
+              {clock.value}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {s?.phase === "Matchmaking" && q?.elapsedSec != null && q.estimatedSec ? (
+        <div className="mt-4">
+          <QueueProgress elapsed={q.elapsedSec} estimated={q.estimatedSec} />
         </div>
       ) : null}
-    </Card>
+
+      {s && (inLobby || cs) && (
+        <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3 border-t border-lol-border/50 pt-3">
+          {s.gameMode && modeLabel(s.gameMode) !== s.queueLabel && (
+            <Fact label="Mode">{modeLabel(s.gameMode)}</Fact>
+          )}
+          {s.mapId != null && <Fact label="Map">{mapLabel(s.mapId, "")}</Fact>}
+          {s.isCustom && <Fact label="Type">Custom game</Fact>}
+          {s.phase === "Lobby" && s.canStart != null && (
+            <Fact label="You can start">{s.canStart ? "Yes" : "No"}</Fact>
+          )}
+          {inLobby && q?.state && <Fact label="Search">{q.state}</Fact>}
+          {inLobby && q?.penaltySec != null && (
+            <Fact label="Queue penalty">{fmtClock(q.penaltySec)}</Fact>
+          )}
+          {inLobby && q?.dodgeWarning && <Fact label="Dodge warning">{q.dodgeWarning}</Fact>}
+          {s.phase === "ReadyCheck" && s.readyCheck && (
+            <Fact label="Your response">{s.readyCheck.response || "Pending"}</Fact>
+          )}
+          {cs?.timerPhase && (
+            <Fact label="Phase">{TIMER_PHASE_LABEL[cs.timerPhase] ?? cs.timerPhase}</Fact>
+          )}
+          {cs && <Fact label="Your turn">{cs.isMyTurn ? "Yes" : "No"}</Fact>}
+          {cs?.rerollsRemaining != null && <Fact label="Rerolls left">{cs.rerollsRemaining}</Fact>}
+          {bans.length > 0 && (
+            <Fact label="Bans">
+              <span className="flex flex-wrap gap-1">
+                {bans.map((id, i) => (
+                  <ChampionIcon key={`${id}-${i}`} championId={id} size={24} />
+                ))}
+              </span>
+            </Fact>
+          )}
+          {inLobby && s.members.length > 0 && (
+            <div className="min-w-0">
+              <dt className="text-caption text-lol-text">Lobby</dt>
+              <dd className="mt-0.5 flex flex-wrap gap-x-4 gap-y-1 text-body">
+                {s.members.map((m, i) => (
+                  <span key={`${m.name}-${i}`} className="inline-flex items-center gap-1.5">
+                    <span className={m.isMe ? "text-lol-crimson-bright" : "text-lol-text-bright"}>
+                      {m.name}
+                    </span>
+                    {m.isLeader && (
+                      <Pill className="border-lol-border bg-card-active text-lol-text-bright">
+                        Leader
+                      </Pill>
+                    )}
+                    {m.ready && (
+                      <Pill className="border-lol-win/40 bg-lol-win/10 text-lol-win">Ready</Pill>
+                    )}
+                  </span>
+                ))}
+              </dd>
+            </div>
+          )}
+        </dl>
+      )}
+    </Panel>
   );
 }
 
-function ChampSelectCard({ s }: { s: LiveSessionData }) {
-  const cs = s.champSelect;
-  if (!cs) return null;
-  const mates = cs.myTeam.map((m) => m.championId).filter((id) => id > 0);
+// Champion select: your record on every champion you can still end up on
+function PickRecords({
+  s,
+  stats,
+  queue,
+}: {
+  s: NonNullable<LiveSessionData["champSelect"]>;
+  stats: ChampionStats[];
+  queue?: number;
+}) {
+  const champData = useChampionData();
+  const byId = new Map(stats.map((c) => [c.champion_id, c]));
+  const mine = s.myChampionId ?? 0;
+  const groups = [
+    { title: "Your pick", ids: mine > 0 ? [mine] : [] },
+    { title: "Bench", ids: s.bench.map((b) => b.championId) },
+    { title: "Your team", ids: s.myTeam.filter((m) => !m.isMe).map((m) => m.championId) },
+  ];
   return (
-    <Card title="Champion select">
-      {cs.timerPhase && (
-        <Row label="Phase">{TIMER_PHASE_LABEL[cs.timerPhase] ?? cs.timerPhase}</Row>
-      )}
-      {cs.timeLeftMs != null && (
-        <Row label="Time left">{Math.max(0, Math.ceil(cs.timeLeftMs / 1000))}s</Row>
-      )}
-      <Row label="Your turn">{cs.isMyTurn ? "Yes" : "No"}</Row>
-      {cs.rerollsRemaining != null && <Row label="Rerolls left">{cs.rerollsRemaining}</Row>}
-      <div className="mt-2 flex flex-col gap-2">
-        <div>
-          <div className="mb-1 text-label uppercase tracking-wider text-lol-text">Your pick</div>
-          <ChampRow ids={cs.myChampionId ? [cs.myChampionId] : []} size={40} />
-        </div>
-        <div>
-          <div className="mb-1 text-label uppercase tracking-wider text-lol-text">Your team</div>
-          <ChampRow ids={mates} />
-        </div>
-        {cs.bench.length > 0 && (
-          <div>
-            <div className="mb-1 text-label uppercase tracking-wider text-lol-text">Bench</div>
-            <ChampRow ids={cs.bench.map((b) => b.championId).filter((id) => id > 0)} />
-          </div>
-        )}
-        {(cs.bans.mine.length > 0 || cs.bans.theirs.length > 0) && (
-          <div>
-            <div className="mb-1 text-label uppercase tracking-wider text-lol-text">Bans</div>
-            <ChampRow ids={[...cs.bans.mine, ...cs.bans.theirs]} size={26} />
-          </div>
-        )}
+    <Panel variant="tile">
+      <Title aside={<span className="text-caption text-lol-text">Your games in this queue</span>}>
+        Your record on these champions
+      </Title>
+      <div className="flex flex-col gap-4">
+        {groups.map(({ title, ids }) => {
+          const known = ids.filter((id) => id > 0);
+          if (known.length === 0) return null;
+          return (
+            <section key={title}>
+              <h3 className="mb-2 text-body font-semibold text-lol-text-bright">{title}</h3>
+              <ul className="grid gap-2 grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
+                {known.map((id, i) => {
+                  const own = byId.get(id);
+                  return (
+                    <li
+                      key={`${id}-${i}`}
+                      className="flex min-w-0 items-center gap-3 rounded-tile border border-lol-border/50 bg-black/25 p-2"
+                    >
+                      <ChampionIcon championId={id} size={44} className="rounded-tile" />
+                      <div className="min-w-0">
+                        <div className="truncate font-display text-title font-semibold text-lol-text-bright">
+                          {champData[id]?.name ?? "Unknown champion"}
+                        </div>
+                        {own ? (
+                          <WinRate wins={own.wins} games={own.games} queue={queue} />
+                        ) : (
+                          <span className="text-caption text-lol-text">No games yet</span>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          );
+        })}
       </div>
-    </Card>
+    </Panel>
   );
 }
 
-function ProfileCard({ p }: { p: ClientProfile }) {
+// Your own history in the queue ahead, or in the app's current mode while there is none
+function Preparation({ s }: { s: LiveSessionData | null }) {
+  const [mode] = useActiveMode();
+  const [activeAccount] = useActiveAccount();
+  const champData = useChampionData();
+  const account = activeAccount || "all";
+  const queue =
+    s?.queueId != null
+      ? MAYHEM_QUEUE_IDS.includes(s.queueId)
+        ? QUEUE_SCOPE_MAYHEM
+        : s.queueId
+      : mode === "mayhem"
+        ? QUEUE_SCOPE_MAYHEM
+        : undefined;
+  const label =
+    queue === QUEUE_SCOPE_MAYHEM
+      ? "ARAM Mayhem"
+      : queue === undefined
+        ? "All modes"
+        : (s?.queueLabel ?? "This queue");
+  const picking = s?.phase === "ChampSelect" ? s.champSelect : null;
+  const dashboard = useScopedIpc(
+    () => window.api.getDashboard({ account, queue }),
+    [account, queue],
+  );
+  const champions = useScopedIpc(
+    async () => (picking ? window.api.getChampionStats(undefined, queue, account) : []),
+    [picking ? "picking" : "", account, queue],
+  );
+
+  if (dashboard.error || champions.error) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-3">
+        <EmptyState text="Could not read your saved games." variant="roomy" />
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void dashboard.refetch();
+            void champions.refetch();
+          }}
+        >
+          Retry
+        </Button>
+      </div>
+    );
+  }
+  if (!dashboard.data) return <EmptyState text="Loading your games…" variant="roomy" />;
+
+  // Champion select waits for a champion; the rest reads your history
+  if (picking && champions.data) {
+    return <PickRecords s={picking} stats={champions.data} queue={queue} />;
+  }
+
+  const d = dashboard.data;
+  if (d.totalGames === 0) {
+    return <EmptyState text={`No saved games for ${label} yet.`} variant="roomy" />;
+  }
+  const afterGame = ["WaitingForStats", "PreEndOfGame", "EndOfGame"].includes(s?.phase ?? "");
+
   return (
-    <Card title="Signed in as">
-      <div className="mb-2 flex items-center gap-3">
-        <SummonerIcon iconId={p.profileIconId} size={44} className="rounded-card" />
+    <div className="grid items-start gap-3 @min-[760px]:grid-cols-2">
+      <Panel variant="tile">
+        <Title aside={<span className="text-caption text-lol-text">{label} · all time</span>}>
+          {afterGame ? "Latest saved games" : "Recent games"}
+        </Title>
+        <p className="mb-3 text-headline">
+          <WinRate wins={d.wins} games={d.totalGames} queue={queue} />
+        </p>
+        <ul className="flex flex-col">
+          {d.recentForm.slice(0, 6).map((g) => (
+            <li key={g.game_id} className="border-b border-lol-border/25 last:border-b-0">
+              <Link
+                to={`/match/${g.game_id}`}
+                className="flex items-center gap-3 py-1.5 hover:bg-card-active"
+              >
+                <ChampionIcon championId={g.champion_id} size={28} className="rounded-tile" />
+                <span
+                  className={`w-10 font-display text-body font-bold ${g.win ? "text-lol-win" : "text-lol-loss-text"}`}
+                >
+                  {g.win ? "Win" : "Loss"}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-body text-lol-text">
+                  {champData[g.champion_id]?.name}
+                </span>
+                <span className="font-mono text-body tabular-nums text-lol-text-bright">
+                  {g.kills}/{g.deaths}/{g.assists}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+      <Panel variant="tile">
+        <Title aside={<span className="text-caption text-lol-text">{label} · all time</span>}>
+          Most played
+        </Title>
+        <ul className="flex flex-col">
+          {d.topChampions.slice(0, 6).map((c) => (
+            <li
+              key={c.champion_id}
+              className="flex items-center gap-3 border-b border-lol-border/25 py-1.5 last:border-b-0"
+            >
+              <ChampionIcon championId={c.champion_id} size={28} className="rounded-tile" />
+              <span className="min-w-0 flex-1 truncate text-body text-lol-text-bright">
+                {champData[c.champion_id]?.name}
+              </span>
+              <WinRate wins={c.wins} games={c.games} queue={queue} />
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </div>
+  );
+}
+
+function AccountCard({ p }: { p: ClientProfile }) {
+  return (
+    <Panel variant="tile">
+      <Title>Signed in as</Title>
+      <div className="mb-4 flex items-center gap-3">
+        <SummonerIcon iconId={p.profileIconId} size={56} className="rounded-card" />
         <div className="min-w-0 flex-1">
           <div className="truncate font-display text-title font-semibold text-lol-text-bright">
             {p.gameName}
             {p.tagLine && <span className="text-fg-subtle">#{p.tagLine}</span>}
           </div>
-          <div className="mt-1 flex items-center gap-2">
-            <span className="text-caption text-lol-text">Lv {p.level}</span>
-            <i className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-              <i
-                className="absolute inset-y-0 left-0 rounded-full bg-lol-assist"
+          <div className="mt-1 flex items-center gap-2 text-caption text-lol-text">
+            Lv {p.level}
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-card-active">
+              <span
+                className="block h-full rounded-full bg-lol-assist"
                 style={{ width: `${p.xpPercent}%` }}
               />
-            </i>
-            <span className="text-caption text-lol-text">{p.xpPercent}%</span>
+            </span>
+            {p.xpPercent}%
           </div>
         </div>
       </div>
-      <Row label="Presence">{PRESENCE_LABEL[p.presence] ?? (p.presence || "—")}</Row>
-      {p.statusMessage && <Row label="Status message">{p.statusMessage}</Row>}
-      <Row label="Region">{p.region || "—"}</Row>
-      <Row label="Client patch">{p.patch || "—"}</Row>
-      {p.honorLevel != null && <Row label="Honor level">{p.honorLevel}</Row>}
-      {p.blueEssence != null && <Row label="Blue Essence">{formatNumber(p.blueEssence)}</Row>}
-      {p.rp != null && <Row label="Riot Points">{formatNumber(p.rp)}</Row>}
-      {p.challengePoints != null && (
-        <Row label="Challenge points">
-          {formatNumber(p.challengePoints)}
-          {p.challengeLevel ? ` · ${p.challengeLevel.toLowerCase()}` : ""}
-        </Row>
-      )}
-      {p.ranked.length === 0 ? (
-        <Row label="Ranked">Unranked</Row>
-      ) : (
-        p.ranked.map((r) => (
-          <Row key={r.queue} label={r.queue}>
-            {r.tier} {r.division} · {r.lp} LP · {r.wins}W {r.losses}L
-          </Row>
-        ))
-      )}
-    </Card>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @min-[560px]:grid-cols-4">
+        <Fact label="Presence">{PRESENCE_LABEL[p.presence] ?? (p.presence || "—")}</Fact>
+        <Fact label="Region">{p.region || "—"}</Fact>
+        <Fact label="Client patch">{p.patch || "—"}</Fact>
+        {p.honorLevel != null && <Fact label="Honor level">{p.honorLevel}</Fact>}
+        {p.blueEssence != null && <Fact label="Blue Essence">{formatNumber(p.blueEssence)}</Fact>}
+        {p.rp != null && <Fact label="Riot Points">{formatNumber(p.rp)}</Fact>}
+        {p.challengePoints != null && (
+          <Fact label="Challenge points">
+            {formatNumber(p.challengePoints)}
+            {p.challengeLevel ? ` · ${p.challengeLevel.toLowerCase()}` : ""}
+          </Fact>
+        )}
+        {p.ranked.length === 0 ? (
+          <Fact label="Ranked">Unranked</Fact>
+        ) : (
+          p.ranked.map((r) => (
+            <div key={r.queue} className="col-span-full">
+              <Fact label={r.queue}>
+                {r.tier} {r.division} · {r.lp} LP · {r.wins}W {r.losses}L
+              </Fact>
+            </div>
+          ))
+        )}
+      </dl>
+      {p.statusMessage && <p className="mt-3 text-body text-lol-text">{p.statusMessage}</p>}
+    </Panel>
   );
 }
 
-// Everything the League client reports while no game is running: lobby, queue, ready check and champion
-// select, plus who is signed in. Rendered on the Live tab in place of the live game.
-export function ClientStatePanel({ session }: { session: LiveSessionData }) {
-  const info = describeClient(session);
-  const showLobby = ["Lobby", "Matchmaking", "ReadyCheck"].includes(session.phase);
-  const showQueue = session.phase === "Matchmaking" || session.phase === "ReadyCheck";
-  const showSelect = session.phase === "ChampSelect" && session.champSelect != null;
-
+// The Live tab while no game is running: what the client is doing, your own history for what comes next,
+// and who is signed in
+export function ClientStatePanel({
+  session,
+  client,
+  phase,
+}: {
+  session: LiveSessionData | null;
+  client: LcuStatus;
+  phase: string | undefined;
+}) {
+  const info = session ? describeClient(session) : describeOffline(client, phase);
+  const picking = session?.phase === "ChampSelect";
+  const profile = session?.profile;
   return (
-    <Panel variant="tile" accent={TONE_COLOR[info.tone]}>
-      <Title aside={<span className="text-body text-lol-text">League client · live</span>}>
-        Client state
-      </Title>
-      <div className="mb-4 flex items-center gap-3">
-        <span
-          className="h-3 w-3 shrink-0 rounded-full motion-safe:animate-pulse"
-          style={{
-            background: TONE_COLOR[info.tone],
-          }}
-        />
-        <div className="min-w-0">
-          <div className="font-display text-headline font-bold leading-tight text-lol-text-bright">
-            {info.title}
-          </div>
-          <div className="text-body text-lol-text">{info.detail}</div>
+    <div className="flex flex-col gap-3">
+      <StatusBand info={info} s={session} />
+      {/* Champion select takes the full width; the account moves below it */}
+      <div
+        className={`grid items-start gap-3 ${profile && !picking ? "@min-[1100px]:grid-cols-[minmax(0,1fr)_420px]" : ""}`}
+      >
+        <div className="@container min-w-0">
+          <Preparation s={session} />
         </div>
+        {profile && (
+          <div className="@container min-w-0">
+            <AccountCard p={profile} />
+          </div>
+        )}
       </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {showLobby && <LobbyCard s={session} />}
-        {showQueue && <QueueCard s={session} />}
-        {showSelect && <ChampSelectCard s={session} />}
-        {session.profile && <ProfileCard p={session.profile} />}
-      </div>
-    </Panel>
+    </div>
   );
 }

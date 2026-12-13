@@ -401,7 +401,7 @@ export function LivePulse({
             )}
             {pulse.tally.length > 0 && (
               <div className="mt-2.5 border-t border-lol-border/40 pt-2">
-                <div className="mb-1 text-label uppercase tracking-wider text-fg-subtle">
+                <div className="mb-1 font-display text-label font-bold uppercase tracking-widest text-lol-text">
                   Most kills
                 </div>
                 {pulse.tally.slice(0, 3).map(({ player, kills, deaths }) => (

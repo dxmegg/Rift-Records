@@ -1008,6 +1008,9 @@ export interface DashboardData {
     kills: number;
     deaths: number;
     assists: number;
+    game_creation: number;
+    game_duration: number;
+    total_damage_dealt: number;
   }[];
   topChampions: ChampionStats[];
   multikills: {
@@ -1061,6 +1064,9 @@ export interface HomeDashboardPayload {
       kills: number;
       deaths: number;
       assists: number;
+      game_creation: number;
+      game_duration: number;
+      total_damage_dealt: number;
     }>;
     avgDamageDealt: number;
     damageDealtTotal: number;
@@ -1735,6 +1741,7 @@ export interface ParsedParticipant extends ParticipantDetailStats {
   challenges?: Record<string, number>;
   win: boolean;
   isSelf: boolean;
+  score_breakdown_json?: string | null;
 }
 
 export type LcuStatus = "disconnected" | "connecting" | "connected" | "ingame";

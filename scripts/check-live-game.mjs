@@ -97,6 +97,23 @@ test("item value uses the full shop price, not the last combine cost", () => {
   assert.ok(value([item(9999, 500)]).missing.includes("itemValue"));
 });
 
+test("unresolved ability name templates are blanked, keeping the ability", () => {
+  const abilities = {
+    Passive: { displayName: "{{ Spell_ApheliosP_Name }}" },
+    Q: { displayName: "{{ Spell_ApheliosQ_Name_@f7@ }}", abilityLevel: 1 },
+    W: { displayName: "Phase", abilityLevel: 1 },
+  };
+  const { me } = snapshot({ ...rawGame(1), activePlayer: { abilities } });
+  assert.deepEqual(
+    me.abilities.map((a) => [a.key, a.name]),
+    [
+      ["Passive", ""],
+      ["Q", ""],
+      ["W", "Phase"],
+    ],
+  );
+});
+
 test("Game Flow leaves holes in the timeline and preserves which team is ahead", () => {
   const sample = (t, allyKills, enemyKills) => ({
     t,

@@ -70,10 +70,9 @@ export function LiveTeamStrip({
       </div>
       <div className="grid gap-x-5 gap-y-1 @min-[520px]:grid-cols-2 @min-[1040px]:grid-cols-4">
         {metrics.map(([label, left, right, format = String]) => {
-          const valueSize =
-            label === "Kills" || label === "Alive" || label === "Item value"
-              ? "text-section"
-              : "text-title";
+          const valueSize = ["Kills", "Alive", "Item value", "CS"].includes(label)
+            ? "text-section"
+            : "text-title";
           return (
             <div
               key={label}

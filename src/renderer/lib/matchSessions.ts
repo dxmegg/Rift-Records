@@ -33,6 +33,26 @@ export interface MatchDay extends GroupStats {
   sessions: MatchSession[];
 }
 
+// Two tracked accounts in one game make two rows; lists of games show it once
+export function uniqueGames<T extends { game_id: number }>(rows: T[]): T[] {
+  return [...new Map(rows.map((row) => [row.game_id, row])).values()];
+}
+
+// The games at the head of a newest-first list with no session break between them
+export function latestSession<T extends { game_creation: number; game_duration: number }>(
+  games: T[],
+): T[] {
+  let end = 1;
+  while (
+    end < games.length &&
+    games[end - 1].game_creation - (games[end].game_creation + games[end].game_duration * 1000) <=
+      SESSION_GAP_MS
+  ) {
+    end++;
+  }
+  return games.slice(0, end);
+}
+
 function dayStart(ms: number): number {
   const d = new Date(ms);
   d.setHours(d.getHours() - DAY_START_HOUR);

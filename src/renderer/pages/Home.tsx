@@ -4,13 +4,11 @@ import { HomeDashboard } from "../components/HomeDashboard";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useScopedIpc } from "../hooks/useIpc";
 import { getAccountsWithData } from "../hooks/useChampions";
-import { useLiveGame } from "../hooks/useLiveGame";
 import { useViewState } from "../hooks/useViewState";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useScopedQueue } from "../lib/historyScope";
 
 export default function Home() {
-  const live = useLiveGame();
   const [activeAccountRaw] = useActiveAccount();
   const account: HomeAccountFilter =
     activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
@@ -45,7 +43,6 @@ export default function Home() {
       loading={loading}
       failed={error !== null && !loading}
       onRetry={() => void refetch()}
-      liveGame={live.game}
       savedAccounts={savedAccounts}
     />
   );

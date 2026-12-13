@@ -18,7 +18,11 @@ import {
   skillOrder,
 } from "../src/shared/match-build.ts";
 import { groupTeammates } from "../src/shared/groups.ts";
-import { groupDaysAndSessions } from "../src/renderer/lib/matchSessions.ts";
+import {
+  groupDaysAndSessions,
+  latestSession,
+  uniqueGames,
+} from "../src/renderer/lib/matchSessions.ts";
 import { parseTimeline } from "../src/main/timeline.ts";
 
 // Match build and premades
@@ -244,3 +248,14 @@ assert.equal(countText("12,400", 0.5), "6,200");
 assert.equal(countText("48.6%", 0.5), "24.3%");
 assert.equal(countText("34.00", 1), "34.00");
 assert.equal(countText("18:25", 0.5), "18:25");
+
+// Home's last session: newest first, cut at the first break over 90 minutes
+{
+  const at = (minutes) => ({ game_creation: minutes * 60_000, game_duration: 1200 });
+  const sizes = [[], [at(0)], [at(200), at(90), at(0)], [at(500), at(200), at(90)]].map(
+    (games) => latestSession(games).length,
+  );
+  assert.deepEqual(sizes, [0, 1, 3, 1]);
+  const ids = uniqueGames([{ game_id: 2 }, { game_id: 2 }, { game_id: 1 }]).map((g) => g.game_id);
+  assert.deepEqual(ids, [2, 1]);
+}

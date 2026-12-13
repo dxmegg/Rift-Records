@@ -190,7 +190,8 @@ export function getDashboardData(
 
   const recentForm = db
     .prepare(`
-    SELECT ps.win, ps.score, g.game_id, g.is_remake, ps.champion_id, ps.kills, ps.deaths, ps.assists
+    SELECT ps.win, ps.score, g.game_id, g.is_remake, ps.champion_id, ps.kills, ps.deaths, ps.assists,
+           g.game_creation, g.game_duration, ps.total_damage_dealt
     FROM games g
     JOIN ${source.table} ${source.alias} ON g.game_id = ${source.alias}.game_id
     ${whereSql}

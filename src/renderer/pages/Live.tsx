@@ -241,23 +241,7 @@ export default function Live() {
       )}
 
       {!snapshot || !game ? (
-        session ? (
-          <ClientStatePanel session={session} />
-        ) : (
-          !ended && (
-            <Panel variant="tile">
-              <p className="text-body text-lol-text">
-                {phase === "InProgress" || phase === "GameStart"
-                  ? "Waiting for match data."
-                  : client === "disconnected"
-                    ? "The League client is not connected. Start League and Rift Records connects on its own."
-                    : client === "connecting"
-                      ? "Connecting to the League client."
-                      : "The League client is ready. Match data appears when a game starts."}
-              </p>
-            </Panel>
-          )
-        )
+        (session || !ended) && <ClientStatePanel session={session} client={client} phase={phase} />
       ) : (
         // Keyed by game, so sections opened in the last one start closed again. Your stats stay in
         // their own column, so nothing about you is below the teams
@@ -310,7 +294,7 @@ export default function Live() {
               ))}
             </div>
             {!teams.length && <Panel variant="tile">Waiting for the player list.</Panel>}
-            <div className="grid gap-3 @min-[1060px]:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+            <div className="grid gap-3 @min-[1150px]:grid-cols-2">
               <div className="min-w-0 *:h-full">
                 {relativeTeam === "ORDER" || relativeTeam === "CHAOS" ? (
                   <LiveTrends history={history} allyTeam={relativeTeam} />
