@@ -860,6 +860,16 @@ for (const arenaId of arenaGameIds) {
   assert.equal(detail.participants.find((p: { puuid: string }) => p.puuid === BOB).win, false);
 }
 assert.equal(getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, result: "win" }).total, 3);
+// A lean list is the same games without what needs the stored payload
+{
+  const lean = getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, lean: true }).matches;
+  const full = getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS }).matches;
+  assert.deepEqual(
+    lean.map((m) => m.game_id),
+    full.map((m) => m.game_id),
+  );
+  assert.ok(lean.every((m) => m.rune_ids === null && m.cs === 0));
+}
 assert.equal(
   getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, account: BOB, result: "loss" }).total,
   3,

@@ -3,23 +3,31 @@ import { useScopedIpc } from "../hooks/useIpc";
 import { scoreClass } from "../lib/quality";
 import { formatNumber } from "../lib/format";
 import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { AugmentStats, HomeTimePeriod, MatchListItem } from "../../shared/api";
-import { getAugmentName, useAugmentData } from "../hooks/useChampions";
+import {
+  getAugmentName,
+  getChampionName,
+  useAugmentData,
+  useChampionData,
+} from "../hooks/useChampions";
 import { useScopedQueue } from "../lib/historyScope";
 import AugmentIcon from "./AugmentIcon";
 import ChampionIcon from "./ChampionIcon";
+import { FilterChip } from "./FilterChip";
 import { Panel } from "./Panel";
+import { SectionTitle } from "./SectionTitle";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 // A pause longer than this ends a session
 const SESSION_GAP_MS = 90 * 60_000;
-const SESSIONS_SHOWN = 11;
-const AUGMENTS_COLLAPSED = 10;
+const SESSIONS_SHOWN = 5;
+const SESSION_ICONS = 14;
+const AUGMENTS_COLLAPSED = 5;
 // Name column is capped so Picks sits right beside it and the champions fill the middle
 const AUGMENT_COLS =
-  "grid-cols-[minmax(130px,1.3fr)_52px_minmax(164px,1fr)_minmax(110px,1.1fr)_64px_76px_minmax(100px,1fr)_44px]";
+  "grid-cols-[minmax(160px,1.3fr)_52px_minmax(164px,1fr)_minmax(110px,1.1fr)_64px_76px_minmax(100px,1fr)_44px]";
 
 const RARITIES = [
   {
@@ -49,43 +57,8 @@ const SORTS: Array<{ id: AugmentSort; label: string }> = [
   { id: "score", label: "Score" },
 ];
 
-function Title({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
-  return (
-    <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-      <h2 className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
-        {children}
-      </h2>
-      {aside}
-    </div>
-  );
-}
-
 const rate = (wins: number, games: number) => (games > 0 ? (wins / games) * 100 : 0);
 const rateColor = (r: number) => (r >= 50 ? "text-lol-win" : "text-lol-loss-text");
-
-function Chip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`rounded-tile border px-2.5 py-1 font-display text-caption font-semibold transition-colors ${
-        active
-          ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
-          : "border-lol-border/60 bg-lol-card/40 text-lol-text hover:text-lol-text-bright"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 export function ProfileAugments({
   account,
@@ -99,7 +72,6 @@ export function ProfileAugments({
   const { data: stats, error } = useScopedIpc<AugmentStats[]>(
     () => window.api.getAugmentStats(undefined, undefined, queue, account, timePeriod),
     [account, timePeriod, queue],
-    false,
   );
   const [rarity, setRarity] = useViewState<string | null>("profile.augRarity", null);
   const [sort, setSort] = useViewState<AugmentSort>("profile.augSort", "picks");
@@ -122,7 +94,7 @@ export function ProfileAugments({
     (stats ?? []).reduce((sum, s) => sum + s.wins, 0),
     (stats ?? []).reduce((sum, s) => sum + s.picks, 0),
   );
-  // Signature pick, best win rate and best score, the last two only over augments with a real sample
+  // Signature pick, best and weakest win rate, the last two only over augments with a real sample
   const highlights = useMemo(() => {
     const all = stats ?? [];
     const sampled = all.filter((s) => s.picks >= 5);
@@ -130,13 +102,7 @@ export function ProfileAugments({
       rows.length ? rows.reduce((a, b) => (key(b) > key(a) ? b : a)) : undefined;
     const signature = top(all, (s) => s.picks);
     const winning = top(sampled, (s) => rate(s.wins, s.picks));
-    const scorer = top(sampled, (s) => s.avgScore ?? -1);
     const weakest = top(sampled, (s) => -rate(s.wins, s.picks));
-    const kdaOf = (s: AugmentStats) =>
-      s.kills != null && s.deaths != null && s.assists != null
-        ? (s.kills + s.assists) / Math.max(s.deaths, 1)
-        : -1;
-    const killer = top(sampled, kdaOf);
     const good = "text-lol-crimson-bright";
     return [
       signature && {
@@ -147,23 +113,10 @@ export function ProfileAugments({
       },
       winning && {
         label: "Winning edge",
-        tone: good,
+        tone: "text-lol-win",
         row: winning,
         detail: `${rate(winning.wins, winning.picks).toFixed(1)}% win rate over ${winning.picks} picks`,
       },
-      scorer?.avgScore != null && {
-        label: "Top scorer",
-        tone: good,
-        row: scorer,
-        detail: `${scorer.avgScore.toFixed(0)} average score over ${scorer.picks} picks`,
-      },
-      killer &&
-        kdaOf(killer) >= 0 && {
-          label: "Best KDA",
-          tone: good,
-          row: killer,
-          detail: `${kdaOf(killer).toFixed(2)} KDA over ${killer.picks} picks`,
-        },
       weakest && {
         label: "Weakest pick",
         tone: "text-lol-loss-text",
@@ -186,24 +139,26 @@ export function ProfileAugments({
   return (
     <div className="grid grid-cols-1 gap-5 min-[1800px]:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)]">
       <Panel variant="tile" className="flex flex-col">
-        <Title aside={<span className="text-body text-lol-text">{stats?.length ?? 0} unique</span>}>
+        <SectionTitle
+          aside={<span className="text-body text-lol-text">{stats?.length ?? 0} unique</span>}
+        >
           Augments
-        </Title>
+        </SectionTitle>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Chip active={rarity === null} onClick={() => setRarity(null)}>
+          <FilterChip active={rarity === null} onClick={() => setRarity(null)}>
             All
-          </Chip>
+          </FilterChip>
           {RARITIES.map((r) => (
-            <Chip key={r.key} active={rarity === r.key} onClick={() => setRarity(r.key)}>
+            <FilterChip key={r.key} active={rarity === r.key} onClick={() => setRarity(r.key)}>
               <span className={`mr-1.5 inline-block h-2 w-2 rounded-full ${r.dot}`} />
               {r.label}
-            </Chip>
+            </FilterChip>
           ))}
           <span className="mx-1 h-4 w-px bg-lol-border/60" />
           {SORTS.map((s) => (
-            <Chip key={s.id} active={sort === s.id} onClick={() => setSort(s.id)}>
+            <FilterChip key={s.id} active={sort === s.id} onClick={() => setSort(s.id)}>
               {s.label}
-            </Chip>
+            </FilterChip>
           ))}
         </div>
 
@@ -218,9 +173,9 @@ export function ProfileAugments({
             No augments for this selection.
           </p>
         ) : (
-          // The columns need 840px: a narrow window scrolls them instead of cutting them off
+          // The columns need 880px: a narrow window scrolls them instead of cutting them off
           <div className="overflow-x-auto">
-            <div className="min-w-[840px]">
+            <div className="min-w-[880px]">
               <div
                 className={`grid ${AUGMENT_COLS} items-center gap-x-3 px-2 pb-1.5 font-display text-label font-bold uppercase tracking-widest text-lol-text`}
               >
@@ -239,8 +194,9 @@ export function ProfileAugments({
                   const meta = augmentData[s.augment_id];
                   const tone = RARITIES.find((r) => r.key === meta?.rarity);
                   return (
-                    <div
+                    <Link
                       key={s.augment_id}
+                      to={`/augments/${s.augment_id}`}
                       title={[
                         getAugmentName(augmentData, s.augment_id),
                         meta?.desc?.replace(/<[^>]+>/g, ""),
@@ -333,7 +289,7 @@ export function ProfileAugments({
                       >
                         {s.avgScore != null ? s.avgScore.toFixed(0) : "—"}
                       </b>
-                    </div>
+                    </Link>
                   );
                 })}
               </div>
@@ -352,12 +308,13 @@ export function ProfileAugments({
       </Panel>
 
       <Panel variant="tile" className="flex flex-col">
-        <Title>Highlights</Title>
+        <SectionTitle>Highlights</SectionTitle>
         <div className="flex flex-1 flex-col gap-3">
           {highlights.map((h) => (
-            <div
+            <Link
               key={h.label}
-              className="flex flex-1 items-center gap-3 rounded-card border border-lol-border/60 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--theme-crimson)_12%,transparent),transparent_70%)] px-3.5 py-3"
+              to={`/augments/${h.row.augment_id}`}
+              className="flex flex-1 items-center gap-3 rounded-card border border-lol-border/60 transition-colors hover:border-lol-crimson/50 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--theme-crimson)_12%,transparent),transparent_70%)] px-3.5 py-3"
             >
               <AugmentIcon augmentId={h.row.augment_id} size={44} />
               <div className="min-w-0">
@@ -371,7 +328,7 @@ export function ProfileAugments({
                 </div>
                 <div className="text-caption text-lol-text">{h.detail}</div>
               </div>
-            </div>
+            </Link>
           ))}
           {rarityPicks.total > 0 && (
             <div className="rounded-card border border-lol-border/50 bg-black/20 px-3.5 py-3">
@@ -465,6 +422,8 @@ function SessionRow({ session }: { session: Session }) {
   const wins = winsOf(session.games);
   const losses = session.games.length - wins;
   const score = avgScore(session.games);
+  const champData = useChampionData();
+  const hidden = session.games.length - SESSION_ICONS;
   const day = new Date(session.start).toLocaleDateString("en-GB", {
     weekday: "short",
     day: "numeric",
@@ -472,7 +431,9 @@ function SessionRow({ session }: { session: Session }) {
   });
   return (
     <div
-      className={`rounded-tile border-l-[3px] bg-white/[0.03] px-3 py-2 ${wins >= losses ? "border-lol-win" : "border-lol-loss"}`}
+      className={`rounded-tile border px-3 py-2 ${
+        wins >= losses ? "border-lol-win/30 bg-lol-win/5" : "border-lol-loss/30 bg-lol-loss/5"
+      }`}
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-body font-semibold text-lol-text-bright">{day}</span>
@@ -483,15 +444,21 @@ function SessionRow({ session }: { session: Session }) {
       </div>
       <div className="mt-1.5 flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap gap-1">
-          {session.games.slice(0, 14).map((g) => (
-            <span
+          {session.games.slice(0, SESSION_ICONS).map((g) => (
+            <Link
               key={g.game_id}
-              className={`rounded-tile p-px ${g.win ? "bg-lol-win/60" : "bg-lol-loss/60"}`}
-              title={g.win ? "Win" : "Loss"}
+              to={`/match/${g.game_id}`}
+              className={`rounded-tile p-px transition-[filter] hover:brightness-150 ${
+                g.win ? "bg-lol-win/60" : "bg-lol-loss/60"
+              }`}
+              title={`${g.win ? "Win" : "Loss"} · ${getChampionName(champData, g.champion_id)} · ${g.kills}/${g.deaths}/${g.assists}`}
             >
               <ChampionIcon championId={g.champion_id} size={22} className="rounded-tile" />
-            </span>
+            </Link>
           ))}
+          {hidden > 0 && (
+            <span className="self-center text-caption font-semibold text-lol-text">+{hidden}</span>
+          )}
         </div>
         <div className="shrink-0 text-right">
           <div className="font-mono tabular-nums text-body text-lol-text-bright">
@@ -563,7 +530,6 @@ const SLOTS = [
 ];
 
 // Sessions, period-over-period comparison and time-of-day form all read the same list of games.
-// shortcut: loads every game of the scope (about 1 s for 2000); add an aggregate query if that gets slow.
 export function ProfilePlayInsights({
   account,
   timePeriod,
@@ -576,10 +542,9 @@ export function ProfilePlayInsights({
     () =>
       window.api
         // A negative limit means no limit in SQLite
-        .getMatchHistory(-1, 0, { account, queue })
+        .getMatchHistory(-1, 0, { account, queue, lean: true })
         .then((res) => loadGames(res.matches)),
     [account, queue],
-    false,
   );
 
   // Sessions and time of day follow the page period; the comparison also needs the games before it
@@ -699,7 +664,7 @@ export function ProfilePlayInsights({
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.3fr_1fr]">
       <Panel variant="tile" accent="var(--color-lol-assist)">
-        <Title
+        <SectionTitle
           aside={
             <span
               title="A pause longer than 90 minutes starts a new session"
@@ -711,7 +676,7 @@ export function ProfilePlayInsights({
           }
         >
           Sessions
-        </Title>
+        </SectionTitle>
         {games === null ? (
           <p className="py-8 text-center text-body text-lol-text">{loadingText}</p>
         ) : sessions.length === 0 ? (
@@ -733,13 +698,19 @@ export function ProfilePlayInsights({
                     "Longest session",
                     fmtDuration(Math.round((records.longest.end - records.longest.start) / 60_000)),
                     shortDay(records.longest.start),
-                    "text-lol-assist",
+                    "text-lol-text-bright",
                   ],
                   [
                     "Best session",
                     `${winsOf(records.best.games)}W ${records.best.games.length - winsOf(records.best.games)}L`,
-                    `${shortDay(records.best.start)} · ${rate(winsOf(records.best.games), records.best.games.length).toFixed(1)}%`,
-                    "text-lol-win",
+                    `${shortDay(records.best.start)} · ${
+                      winsOf(records.best.games) === records.best.games.length
+                        ? "Flawless"
+                        : `${rate(winsOf(records.best.games), records.best.games.length).toFixed(1)}%`
+                    }`,
+                    winsOf(records.best.games) === records.best.games.length
+                      ? "text-lol-gold"
+                      : "text-lol-win",
                   ],
                 ].map(([label, value, sub, tone]) => (
                   <div
@@ -764,206 +735,204 @@ export function ProfilePlayInsights({
         )}
       </Panel>
 
-      <div className="flex flex-col gap-5">
-        <Panel variant="tile" accent="var(--color-lol-win)">
-          <Title
-            aside={
-              <span className="text-body text-lol-text">
-                last {spanLabel} vs previous {spanLabel}
-              </span>
-            }
-          >
-            Period comparison
-          </Title>
-          {compare === null ? (
-            <p className="py-6 text-center text-body text-lol-text">{loadingText}</p>
-          ) : compare.cur.length === 0 ? (
-            <p className="py-6 text-center text-body text-lol-text">
-              No games in the last {spanLabel}.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {metric("Games", compare.cur.length, compare.prev.length, (n) => String(n), {
-                digits: 0,
-                neutral: true,
-              })}
-              {metric("Wins", winsOf(compare.cur), winsOf(compare.prev), (n) => String(n), {
-                digits: 0,
-              })}
-              {metric(
-                "Win rate",
-                rate(winsOf(compare.cur), compare.cur.length),
-                compare.prev.length ? rate(winsOf(compare.prev), compare.prev.length) : null,
-                (n) => `${n.toFixed(1)}%`,
-                { suffix: " pp" },
-              )}
-              {metric(
-                "KDA",
-                kdaOf(compare.cur),
-                compare.prev.length ? kdaOf(compare.prev) : null,
-                (n) => n.toFixed(2),
-                { digits: 2 },
-              )}
-              {metric(
-                "Avg score",
-                avgScore(compare.cur),
-                compare.prev.length ? avgScore(compare.prev) : null,
-                (n) => n.toFixed(1),
-              )}
-              {metric(
-                "Deaths per game",
-                avgOf(compare.cur, "deaths"),
-                avgOf(compare.prev, "deaths"),
-                (n) => n.toFixed(1),
-                {
-                  lowerBetter: true,
-                },
-              )}
-              {metric(
-                "Damage per game",
-                avgOf(compare.cur, "total_damage_dealt"),
-                avgOf(compare.prev, "total_damage_dealt"),
-                (n) => formatNumber(n),
-                { digits: 0 },
-              )}
-              {metric(
-                "Game length",
-                avgLengthMin(compare.cur),
-                avgLengthMin(compare.prev),
-                (n) => `${n.toFixed(1)} min`,
-                { suffix: " min", neutral: true },
-              )}
-            </div>
-          )}
-        </Panel>
+      <Panel variant="tile" accent="var(--color-lol-win)" className="flex flex-col">
+        <SectionTitle
+          aside={
+            <span className="text-body text-lol-text">
+              last {spanLabel} vs previous {spanLabel}
+            </span>
+          }
+        >
+          Period comparison
+        </SectionTitle>
+        {compare === null ? (
+          <p className="py-6 text-center text-body text-lol-text">{loadingText}</p>
+        ) : compare.cur.length === 0 ? (
+          <p className="py-6 text-center text-body text-lol-text">
+            No games in the last {spanLabel}.
+          </p>
+        ) : (
+          <div className="grid flex-1 auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
+            {metric("Games", compare.cur.length, compare.prev.length, (n) => String(n), {
+              digits: 0,
+              neutral: true,
+            })}
+            {metric("Wins", winsOf(compare.cur), winsOf(compare.prev), (n) => String(n), {
+              digits: 0,
+            })}
+            {metric(
+              "Win rate",
+              rate(winsOf(compare.cur), compare.cur.length),
+              compare.prev.length ? rate(winsOf(compare.prev), compare.prev.length) : null,
+              (n) => `${n.toFixed(1)}%`,
+              { suffix: " pp" },
+            )}
+            {metric(
+              "KDA",
+              kdaOf(compare.cur),
+              compare.prev.length ? kdaOf(compare.prev) : null,
+              (n) => n.toFixed(2),
+              { digits: 2 },
+            )}
+            {metric(
+              "Avg score",
+              avgScore(compare.cur),
+              compare.prev.length ? avgScore(compare.prev) : null,
+              (n) => n.toFixed(1),
+            )}
+            {metric(
+              "Deaths per game",
+              avgOf(compare.cur, "deaths"),
+              avgOf(compare.prev, "deaths"),
+              (n) => n.toFixed(1),
+              {
+                lowerBetter: true,
+              },
+            )}
+            {metric(
+              "Damage per game",
+              avgOf(compare.cur, "total_damage_dealt"),
+              avgOf(compare.prev, "total_damage_dealt"),
+              (n) => formatNumber(n),
+              { digits: 0 },
+            )}
+            {metric(
+              "Game length",
+              avgLengthMin(compare.cur),
+              avgLengthMin(compare.prev),
+              (n) => `${n.toFixed(1)} min`,
+              { suffix: " min", neutral: true },
+            )}
+          </div>
+        )}
+      </Panel>
 
-        <Panel variant="tile" accent="var(--color-lol-violet)" className="flex flex-1 flex-col">
-          <Title
-            aside={
-              bestSlot && (
-                <span className="text-body text-lol-text">
-                  best: <b className="text-lol-win">{bestSlot.label}</b>
-                </span>
-              )
-            }
-          >
-            When you play best
-          </Title>
-          {inPeriod.length === 0 ? (
-            <p className="py-6 text-center text-body text-lol-text">
-              {games === null
-                ? loadingText
-                : timePeriod === "full"
-                  ? "No games yet."
-                  : `No games in the last ${timePeriod}.`}
-            </p>
-          ) : (
-            <>
-              {slotStats && (
-                <div className="mb-2 grid grid-cols-3 gap-2">
-                  {[
-                    ["Best hours", slotStats.best, "text-lol-win"],
-                    ["Worst hours", slotStats.worst, "text-lol-loss-text"],
-                    ["Busiest hours", slotStats.busiest, "text-lol-assist"],
-                  ].map(([label, slot, tone]) => {
-                    const s = slot as (typeof slots)[number];
-                    return (
-                      <div
-                        key={label as string}
-                        className="rounded-card border border-lol-border/50 bg-black/20 px-3 py-2"
-                      >
-                        <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
-                          {label as string}
-                        </div>
-                        <b className={`font-display text-section font-bold leading-tight ${tone}`}>
-                          {s.label}
-                        </b>
-                        <div className="text-caption text-lol-text">
-                          {rate(s.wins, s.games).toFixed(1)}% · {s.games} games
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-              {/* Bar height = win rate on a 35–75% scale */}
-              <div className="flex items-stretch gap-2.5 py-2">
-                {slots.map((s) => {
-                  const wr = rate(s.wins, s.games);
-                  const height = s.games ? Math.min(100, Math.max(6, ((wr - 35) / 40) * 100)) : 0;
-                  const best = bestSlot?.label === s.label;
+      <Panel variant="tile" accent="var(--color-lol-violet)" className="xl:col-span-2">
+        <SectionTitle
+          aside={
+            bestSlot && (
+              <span className="text-body text-lol-text">
+                best: <b className="text-lol-win">{bestSlot.label}</b>
+              </span>
+            )
+          }
+        >
+          When you play best
+        </SectionTitle>
+        {inPeriod.length === 0 ? (
+          <p className="py-6 text-center text-body text-lol-text">
+            {games === null
+              ? loadingText
+              : timePeriod === "full"
+                ? "No games yet."
+                : `No games in the last ${timePeriod}.`}
+          </p>
+        ) : (
+          <>
+            {slotStats && (
+              <div className="mb-2 grid grid-cols-3 gap-2">
+                {[
+                  ["Best hours", slotStats.best, "text-lol-win"],
+                  ["Worst hours", slotStats.worst, "text-lol-loss-text"],
+                  ["Busiest hours", slotStats.busiest, "text-lol-text-bright"],
+                ].map(([label, slot, tone]) => {
+                  const s = slot as (typeof slots)[number];
                   return (
                     <div
-                      key={s.label}
-                      title={`${s.games} games · ${s.wins}W ${s.games - s.wins}L`}
-                      className="group relative z-10 flex flex-1 flex-col items-center justify-end gap-1.5"
+                      key={label as string}
+                      className="rounded-card border border-lol-border/50 bg-black/20 px-3 py-2"
                     >
-                      <div className="flex h-[150px] w-full flex-col items-center justify-end gap-1">
-                        <span
-                          className={`font-mono tabular-nums text-caption font-bold ${s.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
-                        >
-                          {s.games ? `${wr.toFixed(1)}%` : "—"}
-                        </span>
-                        <div
-                          className={`grow-y w-full rounded-t-tile transition-[filter] group-hover:brightness-125 ${
-                            wr >= average
-                              ? "bg-gradient-to-t from-lol-win/30 to-lol-win/85"
-                              : "bg-gradient-to-t from-lol-loss/30 to-lol-loss/85"
-                          } ${best ? "ring-2 ring-lol-gold/70" : ""}`}
-                          style={{ height: `${(height / 100) * 120}px` }}
-                        />
-                      </div>{" "}
-                      <span className="text-caption font-semibold font-mono tabular-nums text-lol-text-bright">
+                      <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
+                        {label as string}
+                      </div>
+                      <b className={`font-display text-section font-bold leading-tight ${tone}`}>
                         {s.label}
-                      </span>
-                      <span className="-mt-1 text-caption font-mono tabular-nums text-fg-subtle">
-                        {s.games} games
-                      </span>
+                      </b>
+                      <div className="text-caption text-lol-text">
+                        {rate(s.wins, s.games).toFixed(1)}% · {s.games} games
+                      </div>
                     </div>
                   );
                 })}
               </div>
-              <div className="mt-auto border-t border-lol-border/40 pt-3">
-                <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
-                  By weekday
-                </div>
-                <div className="grid grid-cols-7 gap-1.5">
-                  {weekdays.map((d) => {
-                    const wr = rate(d.wins, d.games);
-                    // Colour strength follows distance from the average, capped at ±10 points
-                    const strength = d.games ? Math.min(1, Math.abs(wr - average) / 10) : 0;
-                    const tint = wr >= average ? "var(--color-lol-win)" : "var(--color-lol-loss)";
-                    return (
-                      <div
-                        key={d.label}
-                        title={`${d.games} games · ${d.wins}W ${d.games - d.wins}L`}
-                        className="rounded-tile border border-lol-border/40 px-1 py-1.5 text-center"
-                        style={{
-                          background: `color-mix(in srgb, ${tint} ${Math.round(strength * 16)}%, transparent)`,
-                        }}
+            )}
+            {/* Bar height = win rate on a 35–75% scale */}
+            <div className="flex items-stretch gap-2.5 py-2">
+              {slots.map((s) => {
+                const wr = rate(s.wins, s.games);
+                const height = s.games ? Math.min(100, Math.max(6, ((wr - 35) / 40) * 100)) : 0;
+                const best = bestSlot?.label === s.label;
+                return (
+                  <div
+                    key={s.label}
+                    title={`${s.games} games · ${s.wins}W ${s.games - s.wins}L`}
+                    className="group relative z-10 flex flex-1 flex-col items-center justify-end gap-1.5"
+                  >
+                    <div className="flex h-[150px] w-full flex-col items-center justify-end gap-1">
+                      <span
+                        className={`font-mono tabular-nums text-caption font-bold ${s.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
                       >
-                        <div className="text-caption font-semibold text-lol-text">{d.label}</div>
-                        <b
-                          className={`font-mono tabular-nums text-body ${d.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
-                        >
-                          {d.games ? `${wr.toFixed(1)}%` : "—"}
-                        </b>
-                        <div className="text-caption font-mono tabular-nums text-fg-subtle">
-                          {d.games}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                        {s.games ? `${wr.toFixed(1)}%` : "—"}
+                      </span>
+                      <div
+                        className={`grow-y w-full rounded-t-tile transition-[filter] group-hover:brightness-125 ${
+                          wr >= average
+                            ? "bg-gradient-to-t from-lol-win/30 to-lol-win/85"
+                            : "bg-gradient-to-t from-lol-loss/30 to-lol-loss/85"
+                        } ${best ? "ring-2 ring-lol-gold/70" : ""}`}
+                        style={{ height: `${(height / 100) * 120}px` }}
+                      />
+                    </div>{" "}
+                    <span className="text-caption font-semibold font-mono tabular-nums text-lol-text-bright">
+                      {s.label}
+                    </span>
+                    <span className="-mt-1 text-caption font-mono tabular-nums text-fg-subtle">
+                      {s.games} {s.games === 1 ? "game" : "games"}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-auto border-t border-lol-border/40 pt-3">
+              <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
+                By weekday
               </div>
-              <p className="mt-3 text-caption text-fg-subtle">
-                Bar height = win rate; green = above your {average.toFixed(1)}% average, red =
-                below. Gold ring = best slot with 10+ games. Local time.
-              </p>
-            </>
-          )}
-        </Panel>
-      </div>
+              <div className="grid grid-cols-7 gap-1.5">
+                {weekdays.map((d) => {
+                  const wr = rate(d.wins, d.games);
+                  // Colour strength follows distance from the average, capped at ±10 points
+                  const strength = d.games ? Math.min(1, Math.abs(wr - average) / 10) : 0;
+                  const tint = wr >= average ? "var(--color-lol-win)" : "var(--color-lol-loss)";
+                  return (
+                    <div
+                      key={d.label}
+                      title={`${d.games} games · ${d.wins}W ${d.games - d.wins}L`}
+                      className="rounded-tile border border-lol-border/40 px-1 py-1.5 text-center"
+                      style={{
+                        background: `color-mix(in srgb, ${tint} ${Math.round(strength * 16)}%, transparent)`,
+                      }}
+                    >
+                      <div className="text-caption font-semibold text-lol-text">{d.label}</div>
+                      <b
+                        className={`font-mono tabular-nums text-body ${d.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
+                      >
+                        {d.games ? `${wr.toFixed(1)}%` : "—"}
+                      </b>
+                      <div className="text-caption font-mono tabular-nums text-fg-subtle">
+                        {d.games}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <p className="mt-3 text-caption text-fg-subtle">
+              Bar height = win rate; green = above your {average.toFixed(1)}% average, red = below.
+              Gold ring = best slot with 10+ games. Local time.
+            </p>
+          </>
+        )}
+      </Panel>
     </div>
   );
 }

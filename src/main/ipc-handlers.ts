@@ -207,6 +207,7 @@ export function registerIpcHandlers() {
         multikills?: string[];
         favorites?: boolean;
         result?: "win" | "loss";
+        lean?: boolean;
         timePeriod?: "24h" | "7d" | "30d" | "full";
       },
     ) => {

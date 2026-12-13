@@ -169,6 +169,8 @@ export interface MatchFilters {
   queue?: number;
   account?: string;
   ignoreHiddenQueues?: boolean;
+  // Skips unpacking the stored payload, so cs and runes come back empty
+  lean?: boolean;
   sort?: MatchSort;
   sortDir?: MatchSortDir;
   multikills?: MultikillType[];

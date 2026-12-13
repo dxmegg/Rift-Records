@@ -81,6 +81,8 @@ export function getMatchHistory(
     favorites?: boolean;
     result?: "win" | "loss";
     ignoreHiddenQueues?: boolean;
+    // Skips unpacking the stored payload, so cs and runes come back empty
+    lean?: boolean;
   },
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): { matches: any[]; total: number } {
@@ -181,7 +183,7 @@ export function getMatchHistory(
            )) as spell2,
            ${statsAlias}.item0, ${statsAlias}.item1, ${statsAlias}.item2, ${statsAlias}.item3, ${statsAlias}.item4, ${statsAlias}.item5, ${statsAlias}.item6,
            ${augmentIdsSql} as augment_ids,
-           g.raw_gz,
+           ${filters?.lean ? "NULL" : "g.raw_gz"} as raw_gz,
            (SELECT mp.team_position FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.puuid = ${matchPuuid}) as team_position,
            (SELECT mp.player_subteam_placement FROM match_participants mp

@@ -17,23 +17,13 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChampionMastery } from "./ChampionMastery";
 import { Panel } from "./Panel";
 import { RankCard } from "./RankCard";
+import { SectionTitle } from "./SectionTitle";
 import { DEFAULT_SPLASH, SplashPicker, splashUrl, useSplashPref } from "./ProfileSplash";
 import SummonerIcon from "./SummonerIcon";
 import { YourProfileSections } from "./YourProfileSections";
 
 const LABEL = "font-display text-label font-bold uppercase tracking-widest text-lol-text";
 const TIME_PERIODS: HomeTimePeriod[] = ["24h", "7d", "30d", "full"];
-
-function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
-  return (
-    <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-      <h2 className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
-        {children}
-      </h2>
-      {aside}
-    </div>
-  );
-}
 
 export function ProfileHeader({
   mode,
@@ -75,13 +65,12 @@ export function ProfileHeader({
   const queue = useScopedQueue(undefined);
   const champData = useChampionData();
 
-  // Splash art of the most played champion for the current scope and mode, and the streak
+  // Splash art of the most played champion for the current scope and mode
   const { data: overview } = useScopedIpc<HomeDashboardPayload>(
     () => window.api.getHomeDashboard(activePuuid ?? "all", "full", queue),
     [activePuuid ?? "all", queue],
   );
   const topChampionId = overview?.topChampions[0]?.championId ?? null;
-  const streak = overview?.summary.recentStreak ?? 0;
 
   const {
     pref: splashPref,
@@ -161,20 +150,9 @@ export function ProfileHeader({
                 )}
               </>
             ) : (
-              <span>{accounts.length} saved accounts</span>
-            )}
-            {streak !== 0 && (
-              <Badge
-                variant="outline"
-                className={`rounded-full px-2 py-px font-display text-caption font-bold ${
-                  streak > 0
-                    ? "border-lol-win/50 bg-lol-win/10 text-lol-win"
-                    : "border-lol-loss/50 bg-lol-loss/10 text-lol-loss-text"
-                }`}
-              >
-                {streak > 0 ? "W" : "L"}
-                {Math.abs(streak)} streak
-              </Badge>
+              <span>
+                {accounts.length} saved {accounts.length === 1 ? "account" : "accounts"}
+              </span>
             )}
           </div>
         </div>
@@ -283,7 +261,8 @@ export function ProfileView({
                   aside={
                     profile?.topMasteryChampions?.length ? (
                       <span className="text-body text-lol-text">
-                        {profile.topMasteryChampions.length} champions
+                        {profile.topMasteryChampions.length}{" "}
+                        {profile.topMasteryChampions.length === 1 ? "champion" : "champions"}
                       </span>
                     ) : undefined
                   }
