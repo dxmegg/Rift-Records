@@ -248,6 +248,7 @@ export function YourProfileSections({
     patchFilter !== undefined ||
     resultFilter !== undefined ||
     sort !== undefined ||
+    sortDir !== "desc" ||
     localQueue !== undefined;
   const clearFilters = () => {
     setChampionFilter(undefined);

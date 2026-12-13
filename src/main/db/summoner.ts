@@ -1,7 +1,8 @@
 import { db } from "../db";
 import { getSetting } from "./settings";
 import { identityFromGame } from "./matches";
-import type { MasteryChampion, RankEntry } from "../../shared/api";
+import type { HomeTimePeriod, MasteryChampion, RankEntry } from "../../shared/api";
+import { applyQueueFilter, applyTimeFilter } from "./filters";
 import {
   EMPTY_ACCOUNT_DATA,
   type AccountData,
@@ -385,7 +386,11 @@ export function getAccountSnapshot(puuid: string): {
   };
 }
 
-export function listAccountsWithData(): Array<{
+// Without a scope every saved game counts; a scope narrows the counts to one view's queue and period
+export function listAccountsWithData(scope?: {
+  queue?: number | number[];
+  timePeriod?: HomeTimePeriod;
+}): Array<{
   puuid: string;
   gameName: string | null;
   tagLine: string | null;
@@ -398,6 +403,14 @@ export function listAccountsWithData(): Array<{
   wins: number;
   decidedGames: number;
 }> {
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (scope) {
+    applyQueueFilter(where, params, scope.queue);
+    // Remakes are not games played: the same count as the rest of the page
+    where.push("g.is_remake = 0");
+  }
+  const time = applyTimeFilter(scope?.timePeriod);
   const rows = db
     .prepare(`
       SELECT
@@ -414,11 +427,12 @@ export function listAccountsWithData(): Array<{
       FROM visible_summoner s
       INNER JOIN tracked_game_stats tgs ON tgs.puuid = s.puuid
       INNER JOIN games g ON g.game_id = tgs.game_id
+      WHERE ${where.join(" AND ") || "1 = 1"} ${time.sql}
       GROUP BY s.puuid
       HAVING COUNT(tgs.game_id) > 0
       ORDER BY s.last_seen DESC
     `)
-    .all() as Array<{
+    .all(...params, ...time.params) as Array<{
     puuid: string;
     game_name: string | null;
     tag_line: string | null;

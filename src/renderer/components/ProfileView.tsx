@@ -1,8 +1,13 @@
-import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import type { AccountListItem, ChampionData, HomeTimePeriod } from "../../shared/api";
+import type {
+  AccountListItem,
+  ChampionData,
+  HomeDashboardPayload,
+  HomeTimePeriod,
+} from "../../shared/api";
 import { shortRegion } from "../../shared/regions";
 import { useChampionData } from "../hooks/useChampions";
+import { useScopedIpc } from "../hooks/useIpc";
 import { formatTimeAgo } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import type { ProfileData, ProfileRankedEntry } from "../lib/types";
@@ -69,28 +74,14 @@ export function ProfileHeader({
 }) {
   const queue = useScopedQueue(undefined);
   const champData = useChampionData();
-  const [topChampionId, setTopChampionId] = useState<number | null>(null);
-  const [streak, setStreak] = useState(0);
 
-  // Splash art of the most played champion for the current scope and mode.
-  useEffect(() => {
-    let cancelled = false;
-    window.api
-      .getHomeDashboard(activePuuid ?? "all", "full", queue)
-      .then((data) => {
-        if (cancelled) return;
-        setTopChampionId(data.topChampions[0]?.championId ?? null);
-        setStreak(data.summary.recentStreak);
-      })
-      .catch(() => {
-        if (cancelled) return;
-        setTopChampionId(null);
-        setStreak(0);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activePuuid, queue]);
+  // Splash art of the most played champion for the current scope and mode, and the streak
+  const { data: overview } = useScopedIpc<HomeDashboardPayload>(
+    () => window.api.getHomeDashboard(activePuuid ?? "all", "full", queue),
+    [activePuuid ?? "all", queue],
+  );
+  const topChampionId = overview?.topChampions[0]?.championId ?? null;
+  const streak = overview?.summary.recentStreak ?? 0;
 
   const {
     pref: splashPref,
@@ -259,6 +250,12 @@ export function ProfileView({
   champData: ChampionData;
 }) {
   const single = account !== null && account !== "all";
+  // The accounts panel follows the page's mode and period, like every other number here
+  const queue = useScopedQueue(undefined);
+  const { data: played, error: playedError } = useScopedIpc<AccountListItem[]>(
+    () => window.api.listAccountsWithData({ queue, timePeriod }),
+    [queue, timePeriod],
+  );
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
@@ -314,7 +311,17 @@ export function ProfileView({
                 </SectionTitle>
                 {/* Rows spread over the panel's full height, each with its share of the top account */}
                 <div className="flex flex-1 flex-col justify-between gap-2">
-                  {[...accounts]
+                  {played === null && playedError && (
+                    <p className="py-6 text-center text-body text-lol-loss-text">
+                      Unable to load accounts: {playedError}
+                    </p>
+                  )}
+                  {played?.length === 0 && (
+                    <p className="py-6 text-center text-body text-lol-text">
+                      No games in this selection.
+                    </p>
+                  )}
+                  {[...(played ?? [])]
                     .sort((a, b) => b.gameCount - a.gameCount)
                     .slice(0, 6)
                     .map((saved, rank, top) => {

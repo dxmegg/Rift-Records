@@ -891,9 +891,12 @@ export function registerIpcHandlers() {
     return db.getAllPuuids();
   });
 
-  ipcMain.handle("db:list-accounts", () => {
-    return db.listAccountsWithData();
-  });
+  ipcMain.handle(
+    "db:list-accounts",
+    (_event, scope?: { queue?: number | number[]; timePeriod?: HomeTimePeriod }) => {
+      return db.listAccountsWithData(scope);
+    },
+  );
 
   ipcMain.handle("db:get-account-snapshot", (_event, puuid: string) => {
     return db.getAccountSnapshot(puuid);

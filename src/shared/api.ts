@@ -2650,7 +2650,10 @@ export interface ElectronAPI {
     timePeriod?: HomeTimePeriod,
   ) => Promise<GlobalChampionDetail>;
   getAllSummonerPuuids: () => Promise<string[]>;
-  listAccountsWithData: () => Promise<AccountListItem[]>;
+  listAccountsWithData: (scope?: {
+    queue?: number | number[];
+    timePeriod?: HomeTimePeriod;
+  }) => Promise<AccountListItem[]>;
 
   getAccountSnapshot: (puuid: string) => Promise<AccountSnapshot | null>;
   getCurrentPuuid: () => Promise<string | null>;

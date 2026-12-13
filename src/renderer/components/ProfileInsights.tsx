@@ -96,9 +96,8 @@ export function ProfileAugments({
 }) {
   const queue = useScopedQueue(undefined);
   const augmentData = useAugmentData(undefined);
-  const { data: stats } = useScopedIpc<AugmentStats[]>(
-    () =>
-      window.api.getAugmentStats(undefined, undefined, queue, account, timePeriod).catch(() => []),
+  const { data: stats, error } = useScopedIpc<AugmentStats[]>(
+    () => window.api.getAugmentStats(undefined, undefined, queue, account, timePeriod),
     [account, timePeriod, queue],
     false,
   );
@@ -208,134 +207,147 @@ export function ProfileAugments({
           ))}
         </div>
 
-        {stats === null ? (
+        {stats === null && error ? (
+          <p className="py-8 text-center text-body text-lol-loss-text">
+            Unable to load augments: {error}
+          </p>
+        ) : stats === null ? (
           <p className="py-8 text-center text-body text-lol-text">Loading…</p>
         ) : rows.length === 0 ? (
           <p className="py-8 text-center text-body text-lol-text">
             No augments for this selection.
           </p>
         ) : (
-          <>
-            <div
-              className={`grid ${AUGMENT_COLS} items-center gap-x-3 px-2 pb-1.5 font-display text-label font-bold uppercase tracking-widest text-lol-text`}
-            >
-              <span>Augment</span>
-              <span className="text-right">Picks</span>
-              <span>Most played on</span>
-              <span>Win rate</span>
-              <span>vs avg</span>
-              <span>Record</span>
-              <span>Avg K / D / A</span>
-              <span className="text-right">Score</span>
-            </div>
-            <div className="flex flex-col gap-1">
-              {visible.map((s) => {
-                const wr = rate(s.wins, s.picks);
-                const meta = augmentData[s.augment_id];
-                const tone = RARITIES.find((r) => r.key === meta?.rarity);
-                return (
-                  <div
-                    key={s.augment_id}
-                    title={meta?.desc?.replace(/<[^>]+>/g, "")}
-                    className={`grid ${AUGMENT_COLS} items-center gap-x-3 rounded-tile bg-white/[0.03] px-2 py-1.5 transition-colors hover:bg-white/[0.07]`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <AugmentIcon augmentId={s.augment_id} size={32} />
-                      <div className="min-w-0">
-                        <div className="truncate text-body font-semibold text-lol-text-bright">
-                          {getAugmentName(augmentData, s.augment_id)}
-                        </div>
-                        {tone && (
-                          <div className={`text-caption font-semibold ${tone.text}`}>
-                            {tone.label}
+          // The columns need 840px: a narrow window scrolls them instead of cutting them off
+          <div className="overflow-x-auto">
+            <div className="min-w-[840px]">
+              <div
+                className={`grid ${AUGMENT_COLS} items-center gap-x-3 px-2 pb-1.5 font-display text-label font-bold uppercase tracking-widest text-lol-text`}
+              >
+                <span>Augment</span>
+                <span className="text-right">Picks</span>
+                <span>Most played on</span>
+                <span>Win rate</span>
+                <span>vs avg</span>
+                <span>Record</span>
+                <span>Avg K / D / A</span>
+                <span className="text-right">Score</span>
+              </div>
+              <div className="flex flex-col gap-1">
+                {visible.map((s) => {
+                  const wr = rate(s.wins, s.picks);
+                  const meta = augmentData[s.augment_id];
+                  const tone = RARITIES.find((r) => r.key === meta?.rarity);
+                  return (
+                    <div
+                      key={s.augment_id}
+                      title={[
+                        getAugmentName(augmentData, s.augment_id),
+                        meta?.desc?.replace(/<[^>]+>/g, ""),
+                      ]
+                        .filter(Boolean)
+                        .join("\n")}
+                      className={`grid ${AUGMENT_COLS} items-center gap-x-3 rounded-tile bg-white/[0.03] px-2 py-1.5 transition-colors hover:bg-white/[0.07]`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <AugmentIcon augmentId={s.augment_id} size={32} />
+                        <div className="min-w-0">
+                          <div className="truncate text-body font-semibold text-lol-text-bright">
+                            {getAugmentName(augmentData, s.augment_id)}
                           </div>
+                          {tone && (
+                            <div className={`text-caption font-semibold ${tone.text}`}>
+                              {tone.label}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="font-mono tabular-nums text-body text-lol-text-bright">
+                          {s.picks}×
+                        </div>
+                        <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.06]">
+                          <i
+                            className="block h-full rounded-full bg-lol-crimson"
+                            style={{ width: `${(s.picks / maxPicks) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {(s.champions ?? []).map((c) => (
+                          <div
+                            key={c.champion_id}
+                            title={`${c.picks}× picked`}
+                            className="flex flex-col items-center"
+                          >
+                            <ChampionIcon
+                              championId={c.champion_id}
+                              size={26}
+                              className="rounded-tile"
+                            />
+                            <span className="text-caption font-semibold leading-tight text-lol-text-bright">
+                              {c.picks}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <b className={`w-14 font-mono tabular-nums text-body ${rateColor(wr)}`}>
+                          {wr.toFixed(1)}%
+                        </b>
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-lol-loss/40">
+                          <i className="block h-full bg-lol-win" style={{ width: `${wr}%` }} />
+                        </div>
+                      </div>
+                      <b
+                        className={`whitespace-nowrap font-mono text-body tabular-nums ${wr - overallRate > -0.05 ? "text-lol-win" : "text-lol-loss-text"}`}
+                      >
+                        {wr - overallRate > -0.05 ? "+" : ""}
+                        {Math.abs(wr - overallRate) < 0.05
+                          ? "0.0"
+                          : (wr - overallRate).toFixed(1)}{" "}
+                        pp
+                      </b>
+                      <div className="whitespace-nowrap font-mono tabular-nums text-caption">
+                        <span className="text-lol-win">{s.wins}W</span>{" "}
+                        <span className="text-lol-loss-text">{s.picks - s.wins}L</span>
+                      </div>
+                      <div className="whitespace-nowrap">
+                        {s.kills != null && s.deaths != null && s.assists != null ? (
+                          <>
+                            <div className="font-mono text-body tabular-nums text-lol-text-bright">
+                              {s.kills.toFixed(1)} /{" "}
+                              <span className="text-lol-loss-text">{s.deaths.toFixed(1)}</span> /{" "}
+                              {s.assists.toFixed(1)}
+                            </div>
+                            <div className="text-caption text-lol-text">
+                              {((s.kills + s.assists) / Math.max(s.deaths, 1)).toFixed(2)} KDA
+                            </div>
+                          </>
+                        ) : (
+                          <span className="text-lol-text">—</span>
                         )}
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="font-mono tabular-nums text-body text-lol-text-bright">
-                        {s.picks}×
-                      </div>
-                      <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.06]">
-                        <i
-                          className="block h-full rounded-full bg-lol-crimson"
-                          style={{ width: `${(s.picks / maxPicks) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {(s.champions ?? []).map((c) => (
-                        <div
-                          key={c.champion_id}
-                          title={`${c.picks}× picked`}
-                          className="flex flex-col items-center"
-                        >
-                          <ChampionIcon
-                            championId={c.champion_id}
-                            size={26}
-                            className="rounded-tile"
-                          />
-                          <span className="text-caption font-semibold leading-tight text-lol-text-bright">
-                            {c.picks}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <b className={`w-14 font-mono tabular-nums text-body ${rateColor(wr)}`}>
-                        {wr.toFixed(1)}%
+                      <b
+                        className={`text-right font-mono tabular-nums text-body ${s.avgScore != null ? scoreClass(s.avgScore) : "text-lol-text"}`}
+                      >
+                        {s.avgScore != null ? s.avgScore.toFixed(0) : "—"}
                       </b>
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-lol-loss/40">
-                        <i className="block h-full bg-lol-win" style={{ width: `${wr}%` }} />
-                      </div>
                     </div>
-                    <b
-                      className={`whitespace-nowrap font-mono text-body tabular-nums ${wr - overallRate > -0.05 ? "text-lol-win" : "text-lol-loss-text"}`}
-                    >
-                      {wr - overallRate > -0.05 ? "+" : ""}
-                      {Math.abs(wr - overallRate) < 0.05
-                        ? "0.0"
-                        : (wr - overallRate).toFixed(1)} pp
-                    </b>
-                    <div className="whitespace-nowrap font-mono tabular-nums text-caption">
-                      <span className="text-lol-win">{s.wins}W</span>{" "}
-                      <span className="text-lol-loss-text">{s.picks - s.wins}L</span>
-                    </div>
-                    <div className="whitespace-nowrap">
-                      {s.kills != null && s.deaths != null && s.assists != null ? (
-                        <>
-                          <div className="font-mono text-body tabular-nums text-lol-text-bright">
-                            {s.kills.toFixed(1)} /{" "}
-                            <span className="text-lol-loss-text">{s.deaths.toFixed(1)}</span> /{" "}
-                            {s.assists.toFixed(1)}
-                          </div>
-                          <div className="text-caption text-lol-text">
-                            {((s.kills + s.assists) / Math.max(s.deaths, 1)).toFixed(2)} KDA
-                          </div>
-                        </>
-                      ) : (
-                        <span className="text-lol-text">—</span>
-                      )}
-                    </div>
-                    <b
-                      className={`text-right font-mono tabular-nums text-body ${s.avgScore != null ? scoreClass(s.avgScore) : "text-lol-text"}`}
-                    >
-                      {s.avgScore != null ? s.avgScore.toFixed(0) : "—"}
-                    </b>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+              {rows.length > AUGMENTS_COLLAPSED && (
+                <button
+                  type="button"
+                  onClick={() => setShowAll((v) => !v)}
+                  className="mx-auto mt-3 rounded-tile border border-lol-border bg-lol-card px-4 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson"
+                >
+                  {showAll ? "Show less" : `Show all ${rows.length}`}
+                </button>
+              )}
             </div>
-            {rows.length > AUGMENTS_COLLAPSED && (
-              <button
-                type="button"
-                onClick={() => setShowAll((v) => !v)}
-                className="mx-auto mt-3 rounded-tile border border-lol-border bg-lol-card px-4 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson"
-              >
-                {showAll ? "Show less" : `Show all ${rows.length}`}
-              </button>
-            )}
-          </>
+          </div>
         )}
       </Panel>
 
@@ -519,7 +531,8 @@ function Delta({
   lowerBetter?: boolean;
   neutral?: boolean;
 }) {
-  if (value == null || Math.abs(value) < 0.05)
+  // "No change" is what rounds to zero at the shown precision
+  if (value == null || Math.abs(value) < 0.5 / 10 ** digits)
     return <span className="text-caption text-lol-text">no change</span>;
   const up = value > 0;
   const good = lowerBetter ? !up : up;
@@ -532,7 +545,7 @@ function Delta({
     <span
       className={`whitespace-nowrap rounded-tile px-2 py-1 font-display text-body font-semibold ${tone}`}
     >
-      {up ? "▲" : "▼"} {Math.abs(value).toFixed(digits)}
+      {up ? "▲" : "▼"} {digits ? Math.abs(value).toFixed(digits) : formatNumber(Math.abs(value))}
       {suffix}
     </span>
   );
@@ -550,7 +563,7 @@ const SLOTS = [
 ];
 
 // Sessions, period-over-period comparison and time-of-day form all read the same list of games.
-// shortcut: reads the newest 1500 games of the scope, enough for the 30d comparison; raise it for heavier accounts.
+// shortcut: loads every game of the scope (about 1 s for 2000); add an aggregate query if that gets slow.
 export function ProfilePlayInsights({
   account,
   timePeriod,
@@ -559,17 +572,24 @@ export function ProfilePlayInsights({
   timePeriod: HomeTimePeriod;
 }) {
   const queue = useScopedQueue(undefined);
-  const { data: games } = useScopedIpc<MatchListItem[]>(
+  const { data: games, error } = useScopedIpc<MatchListItem[]>(
     () =>
       window.api
-        .getMatchHistory(1500, 0, { account, queue })
-        .then((res) => loadGames(res.matches))
-        .catch(() => []),
+        // A negative limit means no limit in SQLite
+        .getMatchHistory(-1, 0, { account, queue })
+        .then((res) => loadGames(res.matches)),
     [account, queue],
     false,
   );
 
-  const sessions = useMemo(() => (games ? buildSessions(games).reverse() : []), [games]);
+  // Sessions and time of day follow the page period; the comparison also needs the games before it
+  const inPeriod = useMemo(() => {
+    const length = PERIOD_MS[timePeriod];
+    const all = games ?? [];
+    return length ? all.filter((g) => g.game_creation >= Date.now() - length) : all;
+  }, [games, timePeriod]);
+  const sessions = useMemo(() => buildSessions(inPeriod).reverse(), [inPeriod]);
+  const loadingText = error ? `Unable to load matches: ${error}` : "Loading…";
   // Best session needs a few games, or a lone 1-0 would always win
   const records = useMemo(() => {
     if (sessions.length === 0) return null;
@@ -601,13 +621,13 @@ export function ProfilePlayInsights({
   const slots = useMemo(
     () =>
       SLOTS.map((slot) => {
-        const inSlot = (games ?? []).filter((g) => {
+        const inSlot = inPeriod.filter((g) => {
           const h = new Date(g.game_creation).getHours();
           return h >= slot.from && h < slot.to;
         });
         return { ...slot, games: inSlot.length, wins: winsOf(inSlot) };
       }),
-    [games],
+    [inPeriod],
   );
   const bestSlot = [...slots]
     .filter((s) => s.games >= 10)
@@ -622,16 +642,15 @@ export function ProfilePlayInsights({
   const weekdays = useMemo(
     () =>
       WEEKDAYS.map((label, i) => {
-        const inDay = (games ?? []).filter(
-          (g) => (new Date(g.game_creation).getDay() + 6) % 7 === i,
-        );
+        const inDay = inPeriod.filter((g) => (new Date(g.game_creation).getDay() + 6) % 7 === i);
         return { label, games: inDay.length, wins: winsOf(inDay) };
       }),
-    [games],
+    [inPeriod],
   );
   const slotStats = (() => {
     const played = slots.filter((s) => s.games >= 10);
-    if (played.length === 0) return null;
+    // One slot alone would be both the best and the worst
+    if (played.length < 2) return null;
     const byRate = [...played].sort((a, b) => rate(b.wins, b.games) - rate(a.wins, a.games));
     const busiest = [...slots].sort((a, b) => b.games - a.games)[0];
     return { best: byRate[0], worst: byRate[byRate.length - 1], busiest };
@@ -687,16 +706,18 @@ export function ProfilePlayInsights({
               className="text-body text-lol-text"
             >
               {sessions.length} total · avg{" "}
-              {games && sessions.length ? (games.length / sessions.length).toFixed(1) : "0"} games
+              {sessions.length ? (inPeriod.length / sessions.length).toFixed(1) : "0"} games
             </span>
           }
         >
           Sessions
         </Title>
         {games === null ? (
-          <p className="py-8 text-center text-body text-lol-text">Loading…</p>
+          <p className="py-8 text-center text-body text-lol-text">{loadingText}</p>
         ) : sessions.length === 0 ? (
-          <p className="py-8 text-center text-body text-lol-text">No games yet.</p>
+          <p className="py-8 text-center text-body text-lol-text">
+            {timePeriod === "full" ? "No games yet." : `No games in the last ${timePeriod}.`}
+          </p>
         ) : (
           <div className="flex flex-col gap-2">
             {records && (
@@ -755,7 +776,7 @@ export function ProfilePlayInsights({
             Period comparison
           </Title>
           {compare === null ? (
-            <p className="py-6 text-center text-body text-lol-text">Loading…</p>
+            <p className="py-6 text-center text-body text-lol-text">{loadingText}</p>
           ) : compare.cur.length === 0 ? (
             <p className="py-6 text-center text-body text-lol-text">
               No games in the last {spanLabel}.
@@ -828,107 +849,119 @@ export function ProfilePlayInsights({
           >
             When you play best
           </Title>
-          {slotStats && (
-            <div className="mb-2 grid grid-cols-3 gap-2">
-              {[
-                ["Best hours", slotStats.best, "text-lol-win"],
-                ["Worst hours", slotStats.worst, "text-lol-loss-text"],
-                ["Busiest hours", slotStats.busiest, "text-lol-assist"],
-              ].map(([label, slot, tone]) => {
-                const s = slot as (typeof slots)[number];
-                return (
-                  <div
-                    key={label as string}
-                    className="rounded-card border border-lol-border/50 bg-black/20 px-3 py-2"
-                  >
-                    <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
-                      {label as string}
-                    </div>
-                    <b className={`font-display text-section font-bold leading-tight ${tone}`}>
-                      {s.label}
-                    </b>
-                    <div className="text-caption text-lol-text">
-                      {rate(s.wins, s.games).toFixed(1)}% · {s.games} games
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          {/* Bar height = win rate on a 35–75% scale */}
-          <div className="flex items-stretch gap-2.5 py-2">
-            {slots.map((s) => {
-              const wr = rate(s.wins, s.games);
-              const height = s.games ? Math.min(100, Math.max(6, ((wr - 35) / 40) * 100)) : 0;
-              const best = bestSlot?.label === s.label;
-              return (
-                <div
-                  key={s.label}
-                  title={`${s.games} games · ${s.wins}W ${s.games - s.wins}L`}
-                  className="group relative z-10 flex flex-1 flex-col items-center justify-end gap-1.5"
-                >
-                  <div className="flex h-[150px] w-full flex-col items-center justify-end gap-1">
-                    <span
-                      className={`font-mono tabular-nums text-caption font-bold ${s.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
-                    >
-                      {s.games ? `${wr.toFixed(1)}%` : "—"}
-                    </span>
-                    <div
-                      className={`grow-y w-full rounded-t-tile transition-[filter] group-hover:brightness-125 ${
-                        wr >= average
-                          ? "bg-gradient-to-t from-lol-win/30 to-lol-win/85"
-                          : "bg-gradient-to-t from-lol-loss/30 to-lol-loss/85"
-                      } ${best ? "ring-2 ring-lol-gold/70" : ""}`}
-                      style={{ height: `${(height / 100) * 120}px` }}
-                    />
-                  </div>{" "}
-                  <span className="text-caption font-semibold font-mono tabular-nums text-lol-text-bright">
-                    {s.label}
-                  </span>
-                  <span className="-mt-1 text-caption font-mono tabular-nums text-fg-subtle">
-                    {s.games} games
-                  </span>
+          {inPeriod.length === 0 ? (
+            <p className="py-6 text-center text-body text-lol-text">
+              {games === null
+                ? loadingText
+                : timePeriod === "full"
+                  ? "No games yet."
+                  : `No games in the last ${timePeriod}.`}
+            </p>
+          ) : (
+            <>
+              {slotStats && (
+                <div className="mb-2 grid grid-cols-3 gap-2">
+                  {[
+                    ["Best hours", slotStats.best, "text-lol-win"],
+                    ["Worst hours", slotStats.worst, "text-lol-loss-text"],
+                    ["Busiest hours", slotStats.busiest, "text-lol-assist"],
+                  ].map(([label, slot, tone]) => {
+                    const s = slot as (typeof slots)[number];
+                    return (
+                      <div
+                        key={label as string}
+                        className="rounded-card border border-lol-border/50 bg-black/20 px-3 py-2"
+                      >
+                        <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
+                          {label as string}
+                        </div>
+                        <b className={`font-display text-section font-bold leading-tight ${tone}`}>
+                          {s.label}
+                        </b>
+                        <div className="text-caption text-lol-text">
+                          {rate(s.wins, s.games).toFixed(1)}% · {s.games} games
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
-          </div>
-          <div className="mt-auto border-t border-lol-border/40 pt-3">
-            <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
-              By weekday
-            </div>
-            <div className="grid grid-cols-7 gap-1.5">
-              {weekdays.map((d) => {
-                const wr = rate(d.wins, d.games);
-                // Colour strength follows distance from the average, capped at ±10 points
-                const strength = d.games ? Math.min(1, Math.abs(wr - average) / 10) : 0;
-                const tint = wr >= average ? "var(--color-lol-win)" : "var(--color-lol-loss)";
-                return (
-                  <div
-                    key={d.label}
-                    title={`${d.games} games · ${d.wins}W ${d.games - d.wins}L`}
-                    className="rounded-tile border border-lol-border/40 px-1 py-1.5 text-center"
-                    style={{
-                      background: `color-mix(in srgb, ${tint} ${Math.round(strength * 16)}%, transparent)`,
-                    }}
-                  >
-                    <div className="text-caption font-semibold text-lol-text">{d.label}</div>
-                    <b
-                      className={`font-mono tabular-nums text-body ${d.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
+              )}
+              {/* Bar height = win rate on a 35–75% scale */}
+              <div className="flex items-stretch gap-2.5 py-2">
+                {slots.map((s) => {
+                  const wr = rate(s.wins, s.games);
+                  const height = s.games ? Math.min(100, Math.max(6, ((wr - 35) / 40) * 100)) : 0;
+                  const best = bestSlot?.label === s.label;
+                  return (
+                    <div
+                      key={s.label}
+                      title={`${s.games} games · ${s.wins}W ${s.games - s.wins}L`}
+                      className="group relative z-10 flex flex-1 flex-col items-center justify-end gap-1.5"
                     >
-                      {d.games ? `${wr.toFixed(1)}%` : "—"}
-                    </b>
-                    <div className="text-caption font-mono tabular-nums text-fg-subtle">
-                      {d.games}
+                      <div className="flex h-[150px] w-full flex-col items-center justify-end gap-1">
+                        <span
+                          className={`font-mono tabular-nums text-caption font-bold ${s.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
+                        >
+                          {s.games ? `${wr.toFixed(1)}%` : "—"}
+                        </span>
+                        <div
+                          className={`grow-y w-full rounded-t-tile transition-[filter] group-hover:brightness-125 ${
+                            wr >= average
+                              ? "bg-gradient-to-t from-lol-win/30 to-lol-win/85"
+                              : "bg-gradient-to-t from-lol-loss/30 to-lol-loss/85"
+                          } ${best ? "ring-2 ring-lol-gold/70" : ""}`}
+                          style={{ height: `${(height / 100) * 120}px` }}
+                        />
+                      </div>{" "}
+                      <span className="text-caption font-semibold font-mono tabular-nums text-lol-text-bright">
+                        {s.label}
+                      </span>
+                      <span className="-mt-1 text-caption font-mono tabular-nums text-fg-subtle">
+                        {s.games} games
+                      </span>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-          <p className="mt-3 text-caption text-fg-subtle">
-            Bar height = win rate; green = above your {average.toFixed(1)}% average, red = below.
-            Gold ring = best slot with 10+ games. Local time.
-          </p>{" "}
+                  );
+                })}
+              </div>
+              <div className="mt-auto border-t border-lol-border/40 pt-3">
+                <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
+                  By weekday
+                </div>
+                <div className="grid grid-cols-7 gap-1.5">
+                  {weekdays.map((d) => {
+                    const wr = rate(d.wins, d.games);
+                    // Colour strength follows distance from the average, capped at ±10 points
+                    const strength = d.games ? Math.min(1, Math.abs(wr - average) / 10) : 0;
+                    const tint = wr >= average ? "var(--color-lol-win)" : "var(--color-lol-loss)";
+                    return (
+                      <div
+                        key={d.label}
+                        title={`${d.games} games · ${d.wins}W ${d.games - d.wins}L`}
+                        className="rounded-tile border border-lol-border/40 px-1 py-1.5 text-center"
+                        style={{
+                          background: `color-mix(in srgb, ${tint} ${Math.round(strength * 16)}%, transparent)`,
+                        }}
+                      >
+                        <div className="text-caption font-semibold text-lol-text">{d.label}</div>
+                        <b
+                          className={`font-mono tabular-nums text-body ${d.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
+                        >
+                          {d.games ? `${wr.toFixed(1)}%` : "—"}
+                        </b>
+                        <div className="text-caption font-mono tabular-nums text-fg-subtle">
+                          {d.games}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+              <p className="mt-3 text-caption text-fg-subtle">
+                Bar height = win rate; green = above your {average.toFixed(1)}% average, red =
+                below. Gold ring = best slot with 10+ games. Local time.
+              </p>
+            </>
+          )}
         </Panel>
       </div>
     </div>

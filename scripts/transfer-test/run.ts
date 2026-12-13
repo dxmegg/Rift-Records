@@ -63,7 +63,7 @@ import {
   scoreInputsFromRows,
   type ScoreRow,
 } from "../../src/main/db/scoring";
-import { restoreSummonerFull } from "../../src/main/db/summoner";
+import { listAccountsWithData, restoreSummonerFull } from "../../src/main/db/summoner";
 import { getChampionData } from "../../src/main/dragon";
 import { getTimeline, insertTimeline } from "../../src/main/db/timeline";
 import { fillTimelineDeaths, getDeathSummary } from "../../src/main/db/deaths";
@@ -189,6 +189,13 @@ async function seed(): Promise<void> {
   // What the app does at startup: owner rows moved to the account's id, scores from full rows
   reconcileOwnerPuuids();
   await recalculateAllScores();
+  // A scope narrows the account list to one queue; without one every saved game counts
+  const aliceGames = (scope?: { queue: number; timePeriod?: "24h" }) =>
+    listAccountsWithData(scope).find((a) => a.puuid === ALICE)?.gameCount ?? 0;
+  assert.equal(aliceGames({ queue: 450 }), aliceGames());
+  assert.equal(aliceGames({ queue: 2400 }), 0);
+  // The seeded games are months old, so a short period leaves none
+  assert.equal(aliceGames({ queue: 450, timePeriod: "24h" }), 0);
   db.prepare(
     "INSERT INTO riot_sync_state (puuid, platform, last_sync_at, last_match_id, complete) VALUES (?, 'eun1', 5, 'EUN1_1002', 1)",
   ).run(ALICE);

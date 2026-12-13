@@ -404,7 +404,8 @@ const api: ElectronAPI = {
     ipcRenderer.invoke("db:global-champion-detail", championId, patch, queue, account, timePeriod),
 
   getAllSummonerPuuids: () => ipcRenderer.invoke("db:all-summoner-puuids"),
-  listAccountsWithData: () => ipcRenderer.invoke("db:list-accounts"),
+  listAccountsWithData: (scope?: { queue?: number | number[]; timePeriod?: HomeTimePeriod }) =>
+    ipcRenderer.invoke("db:list-accounts", scope),
   getAccountSnapshot: (puuid: string) => ipcRenderer.invoke("db:get-account-snapshot", puuid),
   getCurrentPuuid: () => ipcRenderer.invoke("lcu:current-puuid"),
 
