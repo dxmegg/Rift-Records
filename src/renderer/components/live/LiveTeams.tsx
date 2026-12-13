@@ -161,13 +161,30 @@ function PlayerRow({
             className="size-3 shrink-0 text-lol-text group-open:rotate-90"
             aria-hidden="true"
           />
-          {id !== null && (
-            <ChampionIcon
-              championId={id}
-              size={30}
-              className={p.isDead ? "shrink-0 rounded-tile opacity-50" : "shrink-0 rounded-tile"}
-            />
-          )}
+          {/* The countdown sits on the portrait, so a death does not make the row taller */}
+          <span
+            className="relative inline-flex shrink-0"
+            title={
+              !p.isDead
+                ? undefined
+                : missing("respawnTimer")
+                  ? "Dead"
+                  : `Respawns in ${Math.ceil(p.respawnTimer)}s`
+            }
+          >
+            {id !== null && (
+              <ChampionIcon
+                championId={id}
+                size={30}
+                className={p.isDead ? "rounded-tile opacity-40 grayscale" : "rounded-tile"}
+              />
+            )}
+            {p.isDead && (
+              <b className="absolute inset-0 flex items-center justify-center font-display text-caption text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
+                {missing("respawnTimer") ? "Dead" : Math.ceil(p.respawnTimer)}
+              </b>
+            )}
+          </span>
           {(p.spellOne.name || p.spellTwo.name || p.keystone) && (
             <span className="flex shrink-0 items-center gap-0.5">
               {(p.spellOne.name || p.spellTwo.name) && <SpellPair player={p} stacked />}
@@ -185,11 +202,6 @@ function PlayerRow({
               {p.championName || "Unknown"} · Lv {score("level")}
               {p.isMe && " · You"}
             </span>
-            {p.isDead && (
-              <span className="block text-caption text-lol-loss-text">
-                {missing("respawnTimer") ? "Dead" : `Respawns in ${Math.ceil(p.respawnTimer)}s`}
-              </span>
-            )}
           </span>
         </span>
         <span className="text-right font-mono text-body font-semibold text-lol-text-bright">

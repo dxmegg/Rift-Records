@@ -44,37 +44,6 @@ const FoldBody = memo(
 );
 
 // Secondary detail: built on first opening, then kept so its filters survive being switched off
-function Sections({
-  sections,
-}: {
-  sections: Array<{ name: string; body: (open: boolean) => ReactNode }>;
-}) {
-  const [open, setOpen] = useState<string[]>([]);
-  const [seen, setSeen] = useState<string[]>([]);
-  const toggle = (name: string) => {
-    setOpen((now) => (now.includes(name) ? now.filter((n) => n !== name) : [...now, name]));
-    setSeen((now) => (now.includes(name) ? now : [...now, name]));
-  };
-  return (
-    <>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="More details">
-        {sections.map(({ name }) => (
-          <FilterChip key={name} active={open.includes(name)} onClick={() => toggle(name)}>
-            {name}
-          </FilterChip>
-        ))}
-      </div>
-      {sections
-        .filter(({ name }) => seen.includes(name))
-        .map(({ name, body }) => (
-          <div key={name} hidden={!open.includes(name)} className="space-y-4">
-            <FoldBody open={open.includes(name)}>{body(open.includes(name))}</FoldBody>
-          </div>
-        ))}
-    </>
-  );
-}
-
 function GameClock({
   snapshot,
   running,
@@ -98,6 +67,8 @@ export default function Live() {
   const [paused, setPaused] = useState(false);
   const [demo, setDemo] = useState(false);
   const [devMode] = useDevMode();
+  // The picked view, and the ones opened so far: they stay mounted, and a new game starts over
+  const [picked, setPicked] = useState({ key: "", view: "Overview", seen: [] as string[] });
   const live = useLiveFull({ paused, demo });
   const { snapshot, status, history, peaks, generation } = live;
   const game = snapshot?.game;
@@ -153,6 +124,50 @@ export default function Live() {
     queue === QUEUE_ID_MAYHEM_CUSTOM ||
     game?.mode.startsWith("KIWI") ||
     game?.mode === "CHERRY";
+
+  const sections: Array<{ name: string; body: (open: boolean) => ReactNode }> = snapshot
+    ? [
+        {
+          name: "Event feed",
+          body: () => (
+            <LiveEvents
+              events={snapshot.events}
+              eventsAvailable={snapshot.eventsAvailable}
+              players={snapshot.players}
+              allyTeam={relativeTeam}
+            />
+          ),
+        },
+        {
+          name: "Scouting",
+          body: (open) => (
+            <LiveScouting
+              players={snapshot.players}
+              allyTeam={relativeTeam}
+              queue={queue ?? undefined}
+              active={open}
+              demo={demo}
+            />
+          ),
+        },
+        ...(devMode
+          ? [
+              {
+                name: "Raw data",
+                body: (open: boolean) => <LiveData snapshot={snapshot} active={open} demo={demo} />,
+              },
+            ]
+          : []),
+      ]
+    : [];
+  const current = picked.key === String(viewKey) ? picked : { view: "Overview", seen: [] };
+  const view = sections.some(({ name }) => name === current.view) ? current.view : "Overview";
+  const seen: string[] = current.seen;
+  const show = (name: string) =>
+    setPicked({ key: String(viewKey), view: name, seen: [...new Set([...seen, name])] });
+  const augmentNote = augmentsUnconfirmed
+    ? "Live augment selections are unconfirmed for this mode."
+    : undefined;
 
   return (
     <div className="@container mx-auto flex w-full max-w-[2200px] min-w-0 flex-col gap-4">
@@ -243,116 +258,109 @@ export default function Live() {
       {!snapshot || !game ? (
         (session || !ended) && <ClientStatePanel session={session} client={client} phase={phase} />
       ) : (
-        // Keyed by game, so sections opened in the last one start closed again. Your stats stay in
-        // their own column, so nothing about you is below the teams
+        // Keyed by game. Your stats stay in their own column on a wide window; on a narrow one
+        // both columns dissolve so the teams come right after your summary
         <div
           key={viewKey}
-          className="grid items-start gap-3 @min-[1000px]:grid-cols-[400px_minmax(0,1fr)] @min-[1500px]:grid-cols-[500px_minmax(0,1fr)] @min-[2000px]:grid-cols-[540px_minmax(0,1fr)]"
+          className="flex flex-col gap-3 @min-[1000px]:grid @min-[1000px]:grid-cols-[400px_minmax(0,1fr)] @min-[1000px]:grid-rows-[auto_1fr] @min-[1000px]:items-start @min-[1500px]:grid-cols-[500px_minmax(0,1fr)] @min-[2000px]:grid-cols-[540px_minmax(0,1fr)]"
         >
-          <div className="@container flex min-w-0 flex-col gap-3">
-            <LiveMeSummary
-              me={snapshot.me}
-              player={me}
-              clockSec={game.timeSec}
-              teamKills={ally?.kills ?? null}
-            />
-            {snapshot.me && (
-              <LiveMe
+          <div className="contents min-w-0 @min-[1000px]:row-span-2 @min-[1000px]:flex @min-[1000px]:flex-col @min-[1000px]:gap-3 @min-[1000px]:self-stretch">
+            <div className="@container order-1 min-w-0">
+              <LiveMeSummary
                 me={snapshot.me}
                 player={me}
                 clockSec={game.timeSec}
-                peaks={peaks}
-                gameId={game.gameId}
-                queueId={game.queueId}
-                vision={game.mapNumber === 11}
+                teamKills={ally?.kills ?? null}
               />
-            )}
-            {augmentsUnconfirmed && (
-              <p className="text-body text-lol-text">
-                Live augment selections are unconfirmed for this mode.
-              </p>
-            )}
-          </div>
-          <div className="@container flex min-w-0 flex-col gap-3">
-            {ally && enemy && (
-              <LiveTeamStrip
-                ally={ally}
-                enemy={enemy}
-                map={game.mapNumber}
-                eventsReported={snapshot.eventsAvailable ?? snapshot.events.length > 0}
-              />
-            )}
-            <div className="grid gap-3 @min-[1150px]:grid-cols-2">
-              {orderedTeams.map((team) => (
-                <LiveTeamTable
-                  key={team.team}
-                  team={team}
-                  ally={relativeTeam ? team === ally : null}
+            </div>
+            <div className="@container order-3 min-w-0 empty:hidden">
+              {snapshot.me ? (
+                <LiveMe
+                  me={snapshot.me}
+                  player={me}
                   clockSec={game.timeSec}
+                  peaks={peaks}
+                  gameId={game.gameId}
+                  queueId={game.queueId}
                   vision={game.mapNumber === 11}
+                  note={augmentNote}
                 />
+              ) : (
+                augmentNote && <p className="text-body text-lol-text">{augmentNote}</p>
+              )}
+            </div>
+            <div className="order-5 flex flex-col *:flex *:flex-1 *:flex-col [&>*>*]:flex-1 min-w-0 @min-[1000px]:flex-1">
+              <LivePulse
+                part="highlights"
+                events={snapshot.events}
+                eventsAvailable={snapshot.eventsAvailable}
+                players={snapshot.players}
+                allyTeam={relativeTeam}
+                clockSec={game.timeSec}
+                finished={ended}
+              />
+            </div>
+          </div>
+          <div className="@container order-2 flex min-w-0 flex-col gap-3 @min-[1000px]:col-start-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Live game view">
+              {["Overview", ...sections.map((section) => section.name)].map((name) => (
+                <FilterChip key={name} active={view === name} onClick={() => show(name)}>
+                  {name}
+                </FilterChip>
               ))}
             </div>
-            {!teams.length && <Panel variant="tile">Waiting for the player list.</Panel>}
-            <div className="grid gap-3 @min-[1150px]:grid-cols-2">
-              <div className="min-w-0 *:h-full">
-                {relativeTeam === "ORDER" || relativeTeam === "CHAOS" ? (
-                  <LiveTrends history={history} allyTeam={relativeTeam} />
-                ) : (
-                  <Panel variant="tile">
-                    Team comparison charts become available when both sides and your team are
-                    identified.
-                  </Panel>
-                )}
-              </div>
-              <div className="min-w-0 *:h-full [&>*>*]:h-full">
-                <LivePulse
-                  events={snapshot.events}
-                  eventsAvailable={snapshot.eventsAvailable}
-                  players={snapshot.players}
-                  allyTeam={relativeTeam}
-                  clockSec={game.timeSec}
-                  finished={ended}
+            <div className="flex flex-col gap-3" hidden={view !== "Overview"}>
+              {ally && enemy && (
+                <LiveTeamStrip
+                  ally={ally}
+                  enemy={enemy}
+                  map={game.mapNumber}
+                  eventsReported={snapshot.eventsAvailable ?? snapshot.events.length > 0}
                 />
+              )}
+              <div className="grid gap-3 @min-[1150px]:grid-cols-2">
+                {orderedTeams.map((team) => (
+                  <LiveTeamTable
+                    key={team.team}
+                    team={team}
+                    ally={relativeTeam ? team === ally : null}
+                    clockSec={game.timeSec}
+                    vision={game.mapNumber === 11}
+                  />
+                ))}
               </div>
+              {!teams.length && <Panel variant="tile">Waiting for the player list.</Panel>}
             </div>
-            <Sections
-              sections={[
-                {
-                  name: "Event feed",
-                  body: () => (
-                    <LiveEvents
-                      events={snapshot.events}
-                      eventsAvailable={snapshot.eventsAvailable}
-                      players={snapshot.players}
-                      allyTeam={relativeTeam}
-                    />
-                  ),
-                },
-                {
-                  name: "Scouting",
-                  body: (open) => (
-                    <LiveScouting
-                      players={snapshot.players}
-                      allyTeam={relativeTeam}
-                      queue={queue ?? undefined}
-                      active={open}
-                      demo={demo}
-                    />
-                  ),
-                },
-                ...(devMode
-                  ? [
-                      {
-                        name: "Raw data",
-                        body: (open: boolean) => (
-                          <LiveData snapshot={snapshot} active={open} demo={demo} />
-                        ),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
+            {sections
+              .filter(({ name }) => seen.includes(name))
+              .map(({ name, body }) => (
+                <div key={name} hidden={view !== name} className="space-y-4">
+                  <FoldBody open={view === name}>{body(view === name)}</FoldBody>
+                </div>
+              ))}
+          </div>
+          <div
+            className="@container order-4 flex min-w-0 flex-col gap-3 @min-[1000px]:col-start-2 @min-[1000px]:self-stretch"
+            hidden={view !== "Overview"}
+          >
+            {relativeTeam === "ORDER" || relativeTeam === "CHAOS" ? (
+              <LiveTrends history={history} allyTeam={relativeTeam} active={view === "Overview"} />
+            ) : (
+              <Panel variant="tile">
+                Team comparison charts become available when both sides and your team are
+                identified.
+              </Panel>
+            )}
+            <div className="flex flex-col *:flex *:flex-1 *:flex-col [&>*>*]:flex-1 flex-1">
+              <LivePulse
+                events={snapshot.events}
+                eventsAvailable={snapshot.eventsAvailable}
+                players={snapshot.players}
+                allyTeam={relativeTeam}
+                clockSec={game.timeSec}
+                finished={ended}
+              />
+            </div>
           </div>
         </div>
       )}

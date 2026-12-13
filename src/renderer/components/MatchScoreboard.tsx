@@ -538,101 +538,61 @@ function TeamScoreboard({
       className="app-tile app-tile-featured overflow-hidden p-0"
       style={{ "--tile-accent": isWin ? "var(--theme-win)" : "var(--theme-loss)" } as CSSProperties}
     >
-      {/* Team header: name on the left, team totals filling the rest of the bar */}
-      <div
-        className={`px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2 ${isWin ? "bg-gradient-to-r from-lol-win/30 via-lol-win/10 to-transparent" : "bg-gradient-to-r from-lol-loss/30 via-lol-loss/10 to-transparent"}`}
+      <h3
+        className={`px-4 py-2 text-title font-display font-bold uppercase tracking-wider bg-gradient-to-r to-transparent ${isWin ? "from-lol-win/30 via-lol-win/10 text-lol-win" : "from-lol-loss/30 via-lol-loss/10 text-lol-loss-text"}`}
       >
-        <span
-          className={`text-title font-display font-bold uppercase tracking-wider ${isWin ? "text-lol-win" : "text-lol-loss-text"}`}
-        >
-          Team {teamId === 100 ? "1" : "2"} — {remake ? "Remake" : isWin ? "Victory" : "Defeat"}
-        </span>
-        <div className="ml-auto flex flex-wrap items-baseline gap-x-5 gap-y-1">
-          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
-            <TeamStat label="Avg score">
-              <span
-                className={totals.avgScore != null ? scoreClass(totals.avgScore) : "text-lol-text"}
-              >
-                {totals.avgScore != null ? totals.avgScore.toFixed(0) : "-"}
-              </span>
-            </TeamStat>
-          </div>
-          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
-            <TeamStat label="KDA">
-              <span className="text-lol-text-bright">
-                {formatKDA(totals.kills, totals.deaths, totals.assists)}
-              </span>
-            </TeamStat>
-          </div>
-          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
-            <TeamStat label="Damage">
-              <span className="text-red-400">{compact(totals.dmg)}</span>
-            </TeamStat>
-          </div>
-          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
-            <TeamStat label="Taken">
-              <span className="text-sky-400">{compact(totals.taken)}</span>
-            </TeamStat>
-          </div>
-          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
-            <TeamStat label="CS">
-              <span className="text-lol-text-bright">{formatNumber(totals.cs)}</span>
-            </TeamStat>
-          </div>
-          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
-            <TeamStat label="Gold">
-              <span className="text-lol-text-bright">{compact(totals.gold)}</span>
-            </TeamStat>
-          </div>
-          <div className="flex items-baseline rounded-tile bg-black/25 px-2.5 py-1">
-            <TeamStat label="Heal">
-              <span className="text-emerald-400">{compact(totals.heal)}</span>
-            </TeamStat>
-          </div>
-        </div>
+        Team {teamId === 100 ? "1" : "2"} — {remake ? "Remake" : isWin ? "Victory" : "Defeat"}
+      </h3>
+
+      {/* Column headers, then the team totals under the columns they add up */}
+      <div
+        className={`grid ${GRID_COLS} items-center gap-x-3 px-3 pt-2 text-label font-bold uppercase tracking-widest text-lol-text`}
+      >
+        <span>Player</span>
+        <span className="text-center">Score</span>
+        <span>KDA</span>
+        <span>Damage</span>
+        <span>Healed</span>
+        <span>Tanked</span>
+        <span>Gold</span>
+        <span>CS</span>
+        <span>Build</span>
+        <span>{showAugments ? "Augments" : "Runes"}</span>
       </div>
       <div
-        className={`h-0.5 bg-gradient-to-r ${
-          isWin
-            ? "from-lol-win/40 via-lol-win/15 to-transparent"
-            : "from-lol-loss/40 via-lol-loss/15 to-transparent"
-        }`}
-      />
-
-      {/* Column headers */}
-      <div className="p-3 pt-2">
-        <div
-          className={`mb-2 grid ${GRID_COLS} items-center gap-x-3 px-3 text-label font-bold uppercase tracking-widest text-lol-text`}
+        className={`grid ${GRID_COLS} items-baseline gap-x-3 px-3 py-1.5 font-display text-body font-semibold tabular-nums text-lol-text-bright`}
+      >
+        <span className="text-label font-bold uppercase tracking-widest text-lol-text">
+          Team total
+        </span>
+        <span
+          className={`text-center ${totals.avgScore != null ? scoreClass(totals.avgScore) : "text-lol-text"}`}
+          title="Average score"
         >
-          <span>Player</span>
-          <span className="text-center">Score</span>
-          <span>KDA</span>
-          <span>Damage</span>
-          <span>Healed</span>
-          <span>Tanked</span>
-          <span>Gold</span>
-          <span>CS</span>
-          <span>Build</span>
-          <span>{showAugments ? "Augments" : "Runes"}</span>
-        </div>
-
-        <div className="flex flex-col gap-2">
-          {players.map((p) => (
-            <PlayerRow
-              key={p.participantId}
-              player={p}
-              maxStats={maxStats}
-              champData={champData}
-              score={scores.get(p.participantId)}
-              patch={patch}
-              gameDuration={gameDuration}
-              showAugments={showAugments}
-              mode={qualityMode(queueId)}
-              onPlayerClick={onPlayerClick}
-            />
-          ))}
-        </div>
+          {totals.avgScore != null ? totals.avgScore.toFixed(0) : "-"}
+        </span>
+        <span>{formatKDA(totals.kills, totals.deaths, totals.assists)}</span>
+        <span className="text-red-400">{formatNumber(totals.dmg)}</span>
+        <span className="text-emerald-400">{formatNumber(totals.heal)}</span>
+        <span className="text-sky-400">{formatNumber(totals.taken)}</span>
+        <span>{formatNumber(totals.gold)}</span>
+        <span>{formatNumber(totals.cs)}</span>
       </div>
+
+      {players.map((p) => (
+        <PlayerRow
+          key={p.participantId}
+          player={p}
+          maxStats={maxStats}
+          champData={champData}
+          score={scores.get(p.participantId)}
+          patch={patch}
+          gameDuration={gameDuration}
+          showAugments={showAugments}
+          mode={qualityMode(queueId)}
+          onPlayerClick={onPlayerClick}
+        />
+      ))}
     </div>
   );
 }
@@ -695,11 +655,6 @@ function ScoreboardBar({ value, max, color }: { value: number; max: number; colo
   );
 }
 
-// Same card look as the Match History list: dark card, value on top, a coloured line scaled to the
-// best player in the game, per-minute rate underneath.
-const CARD_CLASS =
-  "grid items-center gap-x-3 rounded-card border border-lol-border bg-lol-card px-3 py-2.5 transition-colors hover:border-lol-border-hover";
-
 function BarStat({
   total,
   max,
@@ -719,7 +674,7 @@ function BarStat({
       <div className="font-display text-title font-bold tabular-nums text-lol-text-bright">
         {formatNumber(total)}
       </div>
-      <div className="my-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
+      <div className="my-1 h-1 overflow-hidden rounded-full bg-white/[0.08]">
         <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
       </div>
       <div className="text-caption font-mono tabular-nums text-lol-text">
@@ -761,18 +716,20 @@ function PlayerRow({
   const perMin = (v: number) => formatNumber(Math.round(v / minutes));
 
   return (
-    <div className={`${CARD_CLASS} ${GRID_COLS} ${p.isSelf ? "bg-card-active" : ""}`}>
+    <div
+      className={`grid ${GRID_COLS} items-center gap-x-3 border-t border-lol-border/40 px-3 py-1.5 transition-colors hover:bg-white/[0.03] ${p.isSelf ? "bg-card-active" : ""}`}
+    >
       {/* Champion, summoner spells and names */}
       <div className="flex min-w-0 items-center gap-3">
         <ChampionIcon
           championId={p.championId}
-          size={56}
-          className="h-14 w-14 shrink-0 rounded-tile border border-lol-border-hover object-cover"
+          size={44}
+          className="h-11 w-11 shrink-0 rounded-tile border border-lol-border-hover object-cover"
         />
         <div className="flex shrink-0 flex-col gap-1">
           {[p.spell1Id, p.spell2Id].map((spell, i) => (
             <div key={i} className="rounded-tile border border-lol-border/50 bg-black/30 p-0.5">
-              <SummonerSpellIcon spellId={spell} size={22} />
+              <SummonerSpellIcon spellId={spell} size={18} />
             </div>
           ))}
         </div>
@@ -865,10 +822,10 @@ function PlayerRow({
       <div className="flex items-center gap-2">
         <div className="grid grid-cols-3 gap-1">
           {p.items.slice(0, 6).map((itemId, i) => (
-            <ItemIcon key={i} itemId={itemId} size={30} patch={patch} />
+            <ItemIcon key={i} itemId={itemId} size={26} patch={patch} />
           ))}
         </div>
-        <ItemIcon itemId={p.items[6] ?? 0} size={30} patch={patch} />
+        <ItemIcon itemId={p.items[6] ?? 0} size={26} patch={patch} />
       </div>
 
       {/* Runes for standard queues; Arena/Mayhem show Augments instead — those
@@ -876,13 +833,16 @@ function PlayerRow({
           per player would silently show an empty grid for the whole lobby. */}
       <div className="flex items-center gap-1">
         {showAugments ? (
-          <div className="grid grid-cols-[repeat(3,36px)] gap-1">
+          // Two by two for the usual four, three across once there are more
+          <div
+            className={`grid gap-1 ${p.augments.length > 4 ? "grid-cols-[repeat(3,26px)]" : "grid-cols-[repeat(2,26px)]"}`}
+          >
             {p.augments.map((augId, i) => (
               <div
                 key={i}
-                className="h-9 w-9 overflow-hidden rounded-tile border border-lol-border"
+                className="h-[26px] w-[26px] overflow-hidden rounded-tile border border-lol-border"
               >
-                <AugmentIcon augmentId={augId} size={36} patch={patch} />
+                <AugmentIcon augmentId={augId} size={26} patch={patch} />
               </div>
             ))}
           </div>

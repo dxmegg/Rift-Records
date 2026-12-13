@@ -241,7 +241,7 @@ function AbilityTile({
   const name = ability.name || staticName;
   const max = MAX_RANK[ability.key] ?? 5;
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-card border border-lol-border/60 bg-black/25 p-2.5">
+    <div className="flex min-w-0 flex-col gap-1.5 rounded-card border border-lol-border/60 bg-black/25 px-1.5 py-2.5">
       <div className="flex flex-col items-start gap-1.5">
         <span
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-tile font-display text-caption font-bold ${
@@ -291,9 +291,11 @@ export function LiveMe({
   vision,
   gameId,
   queueId,
+  note,
 }: {
   gameId: number | null;
   queueId: number | null;
+  note?: string;
   me: LiveActivePlayer;
   player: LivePlayer | undefined;
   clockSec: number;
@@ -405,10 +407,13 @@ export function LiveMe({
         </div>
 
         <div className="grid min-w-0 grid-cols-1 content-start gap-2 @min-[480px]:grid-cols-2">
-          {shown.map((group) => (
+          {shown.map((group, i) => (
+            // A lone last group takes the whole row instead of leaving a hole beside it
             <div
               key={group.title}
-              className="rounded-card border border-lol-border/60 bg-black/25 p-3"
+              className={`rounded-card border border-lol-border/60 bg-black/25 p-3${
+                i === shown.length - 1 && shown.length % 2 ? " @min-[480px]:col-span-2" : ""
+              }`}
             >
               <div className="mb-2 font-display text-title font-semibold text-lol-text-bright">
                 {group.title}
@@ -464,6 +469,7 @@ export function LiveMe({
             </Button>
           )}
         </div>
+        {note && <p className="text-body text-lol-text">{note}</p>}
       </div>
     </Panel>
   );

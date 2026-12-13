@@ -56,7 +56,7 @@ function LeadChart({
   return (
     <LineChart
       responsive
-      style={{ width: "100%", minHeight: 260, flex: "1 0 260px" }}
+      style={{ width: "100%", height: 220 }}
       data={points}
       title={label + " over game time"}
       margin={{ top: 10, right: 16, bottom: 0, left: 0 }}
@@ -167,19 +167,10 @@ export function LiveTrends({
 
   return (
     <Panel variant="tile" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className={PANEL_HEADING}>Team leads</h2>
-        {first !== undefined && last !== undefined && (
-          <span className="font-mono text-caption text-lol-text">
-            {first === last ? fmtClock(first) : fmtClock(first) + "–" + fmtClock(last)}
-          </span>
-        )}
-      </div>
-      {history.length === 0 ? (
-        <p className="text-body text-lol-text">Waiting for scoreboard samples.</p>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Team lead metric">
+        {history.length > 0 && (
+          <div className="mr-auto flex flex-wrap gap-2" role="group" aria-label="Team lead metric">
             {series.map((entry) => {
               const value = entry.latest?.value;
               return (
@@ -197,6 +188,17 @@ export function LiveTrends({
               );
             })}
           </div>
+        )}
+        {first !== undefined && last !== undefined && (
+          <span className="font-mono text-caption text-lol-text">
+            {first === last ? fmtClock(first) : fmtClock(first) + "–" + fmtClock(last)}
+          </span>
+        )}
+      </div>
+      {history.length === 0 ? (
+        <p className="text-body text-lol-text">Waiting for scoreboard samples.</p>
+      ) : (
+        <>
           {latest ? (
             <>
               <p className="text-body text-lol-text">
