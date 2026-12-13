@@ -1,5 +1,16 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 
+// Last answer to each query, so a page opened again draws at once and refreshes behind it.
+// The key is the fetcher's source plus the deps: a value missing from deps would be shared.
+export const lastAnswers = new Map<string, unknown>();
+const MAX_ANSWERS = 100;
+
+export function remember(key: string, data: unknown) {
+  lastAnswers.delete(key);
+  lastAnswers.set(key, data);
+  if (lastAnswers.size > MAX_ANSWERS) lastAnswers.delete(lastAnswers.keys().next().value ?? "");
+}
+
 // `followGames` false: a heavy fetch that must not rerun on every new game
 export function useIpc<T>(
   fetcher: () => Promise<T>,
@@ -7,7 +18,8 @@ export function useIpc<T>(
   followGames = true,
   scope?: string,
 ) {
-  const [response, setResponse] = useState<{ data: T; scope?: string } | null>(null);
+  const key = `${fetcher}|${JSON.stringify(deps)}`;
+  const [response, setResponse] = useState<{ data: T; key: string; scope?: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<{ error: string; scope?: string } | null>(null);
 
@@ -15,8 +27,10 @@ export function useIpc<T>(
   // it through a ref keeps refetch tied to the caller's deps instead — those
   // are the caller's statement of what actually changes the result.
   const fetcherRef = useRef(fetcher);
+  const keyRef = useRef(key);
   useEffect(() => {
     fetcherRef.current = fetcher;
+    keyRef.current = key;
   });
 
   // Only the newest request may write state. Two can be in flight at once
@@ -29,12 +43,14 @@ export function useIpc<T>(
   const load = useCallback(
     async (quiet: boolean) => {
       const id = ++requestId.current;
+      const asked = keyRef.current;
       if (!quiet) setLoading(true);
       setFailure(null);
       try {
         const result = await fetcherRef.current();
         if (id !== requestId.current) return;
-        setResponse({ data: result, scope });
+        remember(asked, result);
+        setResponse({ data: result, key: asked, scope });
       } catch (err: any) {
         if (id !== requestId.current) return;
         setFailure({ error: err?.message || "Unknown error", scope });
@@ -57,11 +73,22 @@ export function useIpc<T>(
     return followGames ? window.api.onGamesUpdated(() => void load(true)) : undefined;
   }, [load, followGames]);
 
-  const currentResponse = response?.scope === scope ? response : null;
+  // This query's own answer, else the remembered one. With no scope, the previous answer
+  // stays up while a new filter loads, as before.
+  const remembered = lastAnswers.has(key) ? { data: lastAnswers.get(key) as T, key, scope } : null;
+  const fresh = response?.key === key ? response : null;
+  const currentResponse =
+    fresh ??
+    remembered ??
+    (scope === undefined ? response : response?.scope === scope ? response : null);
   const currentFailure = failure?.scope === scope ? failure : null;
   return {
     data: currentResponse ? currentResponse.data : null,
-    loading: loading || (scope !== undefined && !currentResponse && !currentFailure),
+    // Nothing to wait for on screen once this query has an answer
+    loading:
+      !fresh &&
+      !remembered &&
+      (loading || (scope !== undefined && !currentResponse && !currentFailure)),
     error: currentFailure?.error ?? null,
     refetch,
   };

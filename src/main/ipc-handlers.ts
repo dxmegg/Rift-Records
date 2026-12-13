@@ -1,4 +1,5 @@
 import { ipcMain, BrowserWindow, dialog, app, shell, clipboard } from "electron";
+import { read } from "./read-client";
 import fs from "fs";
 import * as db from "./db";
 import * as lcu from "./lcu";
@@ -39,25 +40,15 @@ import { openExternalUrl } from "./security";
 import { applyAutoStart, isAutoStartSupported } from "./autostart";
 import { dbg } from "../shared/debug";
 import type { BrowseQuery } from "../shared/table-browser";
-import {
-  getCachedDashboard,
-  invalidateDashboardCache,
-  invalidateDashboardCacheForAccount,
-  setCachedDashboard,
-} from "./db/dashboard-cache";
+import { invalidateDashboardCache, invalidateDashboardCacheForAccount } from "./db/dashboard-cache";
 import { invalidateAllCaches } from "./db/cache";
 import type {
   DeathSummaryFilter,
   GameDeleteResult,
   RepairRunResult,
   AccountRefreshResult,
-  DashboardData,
   HomeAccountFilter,
-  HomeDashboardPayload,
   HomeTimePeriod,
-  OwnedItemStats,
-  OwnedItemStatsResult,
-  RecordsData,
   TrendsRange,
 } from "../shared/api";
 
@@ -219,7 +210,7 @@ export function registerIpcHandlers() {
         timePeriod?: "24h" | "7d" | "30d" | "full";
       },
     ) => {
-      return db.getMatchHistory(limit, offset, filters, filters?.timePeriod);
+      return read("getMatchHistory", limit, offset, filters, filters?.timePeriod);
     },
   );
 
@@ -229,14 +220,14 @@ export function registerIpcHandlers() {
       _event,
       filters?: { championId?: number; patch?: string; queue?: number; account?: string },
     ) => {
-      return db.getMatchFilterOptions(filters);
+      return read("getMatchFilterOptions", filters);
     },
   );
 
   // Unlike the queue list in db:match-filters, this one ignores the hidden
   // queues — it backs the switches that decide which queues are hidden.
   ipcMain.handle("db:stored-queues", () => {
-    return db.getStoredQueues();
+    return read("getStoredQueues");
   });
 
   ipcMain.handle("db:match-detail", (_event, gameId: number, account?: string) => {
@@ -254,14 +245,14 @@ export function registerIpcHandlers() {
   ipcMain.handle(
     "db:champion-stats",
     (_event, patch?: string, queue?: number, account?: string, timePeriod?: HomeTimePeriod) => {
-      return db.getChampionStatsAll(patch, queue, account, timePeriod);
+      return read("getChampionStatsAll", patch, queue, account, timePeriod);
     },
   );
 
   ipcMain.handle(
     "db:activity-heatmap",
     (_event, account?: string, timePeriod?: "24h" | "7d" | "30d" | "full", queue?: number) => {
-      return db.getActivityHeatmap(account, timePeriod, queue);
+      return read("getActivityHeatmap", account, timePeriod, queue);
     },
   );
 
@@ -275,7 +266,7 @@ export function registerIpcHandlers() {
       account?: string,
       timePeriod?: HomeTimePeriod,
     ) => {
-      return db.getChampionDetailStats(championId, patch, queue, account, timePeriod);
+      return read("getChampionDetailStats", championId, patch, queue, account, timePeriod);
     },
   );
 
@@ -285,7 +276,7 @@ export function registerIpcHandlers() {
       if (typeof puuid !== "string" || !Number.isInteger(championId) || championId <= 0) {
         throw new TypeError("puuid and championId are required");
       }
-      return db.getChampionChallengeAggregates(puuid, championId);
+      return read("getChampionChallengeAggregates", puuid, championId);
     },
   );
 
@@ -293,7 +284,7 @@ export function registerIpcHandlers() {
     if (typeof puuid !== "string" || !Number.isInteger(championId) || championId <= 0) {
       throw new TypeError("puuid and championId are required");
     }
-    return db.getChampionTeamObjectives(puuid, championId);
+    return read("getChampionTeamObjectives", puuid, championId);
   });
 
   ipcMain.handle(
@@ -302,7 +293,8 @@ export function registerIpcHandlers() {
       if (!Number.isInteger(championId) || championId <= 0) {
         throw new TypeError("championId must be a positive integer");
       }
-      return db.getChampionStatBaseline(
+      return read(
+        "getChampionStatBaseline",
         championId,
         patch,
         queue == null ? undefined : String(queue),
@@ -314,7 +306,7 @@ export function registerIpcHandlers() {
   ipcMain.handle(
     "db:champion-skill-orders",
     (_event, championId: number, patch?: string, queue?: number, account?: string) => {
-      return db.getChampionSkillOrders(championId, patch, queue, account);
+      return read("getChampionSkillOrders", championId, patch, queue, account);
     },
   );
 
@@ -328,7 +320,7 @@ export function registerIpcHandlers() {
       account?: string,
       timePeriod?: HomeTimePeriod,
     ) => {
-      return db.getChampionRecords(championId, patch, queue, account, timePeriod);
+      return read("getChampionRecords", championId, patch, queue, account, timePeriod);
     },
   );
 
@@ -338,7 +330,7 @@ export function registerIpcHandlers() {
       if (championId !== null && (!Number.isInteger(championId) || championId <= 0)) {
         throw new TypeError("championId must be a positive integer");
       }
-      return db.getChampionTimelineAverages(championId, patch, queue, account);
+      return read("getChampionTimelineAverages", championId, patch, queue, account);
     },
   );
 
@@ -348,14 +340,14 @@ export function registerIpcHandlers() {
       if (!Number.isInteger(championId) || championId <= 0) {
         throw new TypeError("championId must be a positive integer");
       }
-      return db.getChampionKillDeathPositions(championId, limit, account);
+      return read("getChampionKillDeathPositions", championId, limit, account);
     },
   );
 
   ipcMain.handle(
     "db:champion-queue-stats",
     (_event, championId: number | null, account?: string, queue?: number) => {
-      return db.getChampionQueueStats(championId, account, queue);
+      return read("getChampionQueueStats", championId, account, queue);
     },
   );
 
@@ -369,7 +361,7 @@ export function registerIpcHandlers() {
       account?: string,
       timePeriod?: HomeTimePeriod,
     ) => {
-      return db.getChampionRoleStats(championId, patch, queue, account, timePeriod);
+      return read("getChampionRoleStats", championId, patch, queue, account, timePeriod);
     },
   );
 
@@ -382,28 +374,28 @@ export function registerIpcHandlers() {
       timePeriod?: HomeTimePeriod,
       queue?: number,
     ) => {
-      return db.getChampionKeystones(championId, account, timePeriod, queue);
+      return read("getChampionKeystones", championId, account, timePeriod, queue);
     },
   );
 
   ipcMain.handle(
     "db:champion-rune-stats",
     (_event, championId: number | null, patch?: string, queue?: number, account?: string) => {
-      return db.getChampionRuneStats(championId, patch, queue, account);
+      return read("getChampionRuneStats", championId, patch, queue, account);
     },
   );
 
   ipcMain.handle(
     "db:champion-weekly-winrate",
     (_event, championId: number | null, account?: string, queue?: number) => {
-      return db.getChampionWeeklyWinRate(championId, account, queue);
+      return read("getChampionWeeklyWinRate", championId, account, queue);
     },
   );
 
   ipcMain.handle(
     "db:champion-weekly-metrics",
     async (_event, championId: number, patch?: string, queue?: string, account?: string) => {
-      return db.getChampionWeeklyMetrics(championId, patch, queue, account);
+      return read("getChampionWeeklyMetrics", championId, patch, queue, account);
     },
   );
 
@@ -418,7 +410,7 @@ export function registerIpcHandlers() {
       timePeriod?: HomeTimePeriod,
       days?: number,
     ) => {
-      return db.getChampionMatchupList(championId, patch, queue, account, timePeriod, days);
+      return read("getChampionMatchupList", championId, patch, queue, account, timePeriod, days);
     },
   );
 
@@ -432,12 +424,12 @@ export function registerIpcHandlers() {
       account?: string,
       timePeriod?: HomeTimePeriod,
     ) => {
-      return db.getChampionAllyStats(championId, patch, queue, account, timePeriod);
+      return read("getChampionAllyStats", championId, patch, queue, account, timePeriod);
     },
   );
 
   ipcMain.handle("db:other-players-stats", (_event, queue?: number) =>
-    db.getOtherPlayersStats(queue),
+    read("getOtherPlayersStats", queue),
   );
 
   ipcMain.handle(
@@ -450,21 +442,21 @@ export function registerIpcHandlers() {
       account?: string,
       timePeriod?: HomeTimePeriod,
     ) => {
-      return db.getAugmentStatsAll(championId, patch, queue, account, timePeriod);
+      return read("getAugmentStatsAll", championId, patch, queue, account, timePeriod);
     },
   );
 
   ipcMain.handle(
     "db:augment-detail",
     (_event, augmentId: number, patch?: string, queue?: number, account?: string) => {
-      return db.getAugmentDetail(augmentId, patch, queue, account);
+      return read("getAugmentDetail", augmentId, patch, queue, account);
     },
   );
 
   ipcMain.handle(
     "db:augment-stats-detailed",
     (_event, patch?: string, queue?: number, account?: string) => {
-      return db.getAugmentStatsWithChampions(patch, queue, account);
+      return read("getAugmentStatsWithChampions", patch, queue, account);
     },
   );
 
@@ -480,7 +472,7 @@ export function registerIpcHandlers() {
         timePeriod?: "24h" | "7d" | "30d" | "full";
       },
     ) => {
-      return db.getDashboardData(filters, filters?.timePeriod);
+      return read("getDashboardData", filters, filters?.timePeriod);
     },
   );
 
@@ -491,11 +483,7 @@ export function registerIpcHandlers() {
       account: HomeAccountFilter,
       timePeriod: HomeTimePeriod,
       queue: number | number[] | undefined,
-    ): HomeDashboardPayload => {
-      // No account and "all" read different tables, so they need different keys
-      const cacheKey = `${account ?? ""}|${timePeriod}|${queue ?? "all"}`;
-      const cached = getCachedDashboard(cacheKey);
-      if (cached) return cached;
+    ) => {
       if (account !== undefined && typeof account !== "string") {
         throw new TypeError("account must be a string or undefined");
       }
@@ -503,117 +491,9 @@ export function registerIpcHandlers() {
         throw new TypeError("timePeriod must be 24h, 7d, 30d, or full");
       }
       assertQueueFilter(queue);
-      const startedAt = Date.now();
-      const dashboard = db.getDashboardData({ account, queue }, timePeriod) as DashboardData & {
-        avgDamageDealt: number;
-        avgDamageTaken: number;
-        avgDamageHealed: number;
-        avgCs: number;
-        csTotal: number;
-        statsEligibleGames: number;
-        statsEligibleDuration: number;
-        totalTimeSeconds: number;
-        recentStreak: number;
-        avgGold: number;
-        goldTotal: number;
-        avgScore: number | null;
-        teamAvgScore: number;
-      };
-      const records = db.getRecords(queue, account, timePeriod) as RecordsData;
-      const championStats = db.getChampionStatsAll(undefined, queue, account, timePeriod) as Array<{
-        champion_id: number;
-        games: number;
-        wins: number;
-      }>;
-      const toHomeRecord = (record: RecordsData["bests"]["kills"] | null | undefined) =>
-        record
-          ? {
-              value: record.value,
-              championId: record.match.champion_id,
-              gameId: record.match.game_id,
-              gameCreation: record.match.game_creation,
-              win: record.match.win,
-            }
-          : null;
-      const result: HomeDashboardPayload = {
-        summary: {
-          totalGames: dashboard.totalGames,
-          remakes: (dashboard as { remakes?: number }).remakes ?? 0,
-          wins: dashboard.wins,
-          losses: dashboard.totalGames - dashboard.wins,
-          totalKills: dashboard.totalKills,
-          totalDeaths: dashboard.totalDeaths,
-          totalAssists: dashboard.totalAssists,
-          avgKills:
-            dashboard.statsEligibleGames > 0
-              ? dashboard.totalKills / dashboard.statsEligibleGames
-              : 0,
-          avgDeaths:
-            dashboard.statsEligibleGames > 0
-              ? dashboard.totalDeaths / dashboard.statsEligibleGames
-              : 0,
-          avgAssists:
-            dashboard.statsEligibleGames > 0
-              ? dashboard.totalAssists / dashboard.statsEligibleGames
-              : 0,
-          avgKda:
-            dashboard.totalGames > 0
-              ? (dashboard.totalKills + dashboard.totalAssists) / Math.max(dashboard.totalDeaths, 1)
-              : 0,
-          totalDuration: dashboard.totalDuration,
-          totalTimeSeconds: dashboard.totalTimeSeconds,
-          recentStreak: dashboard.recentStreak,
-          statsEligibleDuration: dashboard.statsEligibleDuration,
-          statsEligibleGames: dashboard.statsEligibleGames,
-          accounts: dashboard.accounts,
-          recentForm: dashboard.recentForm,
-          avgDamageDealt: dashboard.avgDamageDealt,
-          damageDealtTotal: dashboard.damageDealtTotal,
-          avgDamageTaken: dashboard.avgDamageTaken,
-          damageTakenTotal: dashboard.damageTakenTotal,
-          avgDamageHealed: dashboard.avgDamageHealed,
-          damageHealedTotal: dashboard.damageHealedTotal,
-          avgCs: dashboard.avgCs,
-          csTotal: dashboard.csTotal,
-          csPerMin: dashboard.csPerMin ?? 0,
-          avgGameLength:
-            dashboard.statsEligibleGames > 0
-              ? dashboard.statsEligibleDuration / dashboard.statsEligibleGames
-              : 0,
-          avgGold: dashboard.avgGold,
-          goldTotal: dashboard.goldTotal,
-          avgScore: dashboard.avgScore,
-          teamAvgScore: dashboard.teamAvgScore,
-          multikills: dashboard.multikills,
-        },
-        records: {
-          mostKills: toHomeRecord(records.bests.kills),
-          mostDeaths: toHomeRecord(records.bests.deaths),
-          mostAssists: toHomeRecord(records.bests.assists),
-          mostDamage: toHomeRecord(records.bests.damage),
-          biggestCrit: toHomeRecord(records.bests.criticalStrike),
-          mostCs: toHomeRecord(records.bests.cs),
-          mostGold: toHomeRecord(records.bests.gold),
-          wardsPlaced: toHomeRecord(records.wardsPlaced ?? null),
-          damageTaken: toHomeRecord(records.bests.damageTaken),
-          longestGame: toHomeRecord(records.bests.longestGame),
-          visionScore: toHomeRecord(records.visionScore),
-          turretDamage: toHomeRecord(records.turretDamage),
-        },
-        topChampions: championStats.map((champion) => ({
-          championId: champion.champion_id,
-          games: champion.games,
-          wins: champion.wins,
-          winRate: champion.games > 0 ? champion.wins / champion.games : 0,
-        })),
-      };
-
-      setCachedDashboard(cacheKey, result);
-      console.log("[db] home-dashboard computed:", { cacheKey, ms: Date.now() - startedAt });
-      return result;
+      return read("getHomeDashboard", account, timePeriod, queue);
     },
   );
-
   ipcMain.handle(
     "db:home-match-list",
     (_event, account: HomeAccountFilter, queue: number | number[] | undefined, limit: number) => {
@@ -624,14 +504,14 @@ export function registerIpcHandlers() {
       if (!Number.isInteger(limit) || limit < 1) {
         throw new RangeError("limit must be a positive integer");
       }
-      return db.getMatchHistory(limit, 0, { account, queue });
+      return read("getMatchHistory", limit, 0, { account, queue });
     },
   );
 
   ipcMain.handle("db:last-game", (_event, account: string, queue?: number) => {
     if (typeof account !== "string") throw new TypeError("account must be a string");
     assertQueueFilter(queue);
-    return db.getLastGame(account, queue);
+    return read("getLastGame", account, queue);
   });
 
   ipcMain.handle(
@@ -646,7 +526,8 @@ export function registerIpcHandlers() {
       account?: string,
       timePeriod?: HomeTimePeriod,
     ) => {
-      return db.getChampionMatchHistory(
+      return read(
+        "getChampionMatchHistory",
         championId,
         limit,
         offset,
@@ -920,31 +801,33 @@ export function registerIpcHandlers() {
   ipcMain.handle(
     "db:champion-item-stats",
     (_event, championId: number | null, patch?: string, queue?: number, account?: string) => {
-      return db.getChampionItemStats(championId, patch, queue, account);
+      return read("getChampionItemStats", championId, patch, queue, account);
     },
   );
 
   ipcMain.handle(
     "db:teammate-stats",
     (_event, queue?: number, relation?: "friends" | "enemies") => {
-      return db.getTeammateStats(queue, relation);
+      return read("getTeammateStats", queue, relation);
     },
   );
 
-  ipcMain.handle("db:teammate-groups", (_event, queue?: number) => db.getTeammateGroups(queue));
+  ipcMain.handle("db:teammate-groups", (_event, queue?: number) =>
+    read("getTeammateGroups", queue),
+  );
 
   ipcMain.handle("db:score-spread", (_event, queue: number, champion: number) =>
-    db.getScoreSpread(queue, champion),
+    read("getScoreSpread", queue, champion),
   );
 
   ipcMain.handle("db:match-insights", (_event, queue?: number, account?: string, days?: number) =>
-    db.getMatchInsights(queue, account, days),
+    read("getMatchInsights", queue, account, days),
   );
 
   ipcMain.handle(
     "db:get-teammate-champions",
     (_event, queue?: number, relation?: "friends" | "enemies") => {
-      return db.getTeammateChampions(queue, relation);
+      return read("getTeammateChampions", queue, relation);
     },
   );
 
@@ -959,43 +842,38 @@ export function registerIpcHandlers() {
   ipcMain.handle(
     "db:owned-item-stats",
     (_event, patch?: string, queue?: number, account?: string) => {
-      const result: OwnedItemStatsResult & OwnedItemStats[] = db.getOwnedItemStats(
-        patch,
-        queue,
-        account,
-      );
-      return result;
+      return read("getOwnedItemStats", patch, queue, account);
     },
   );
   ipcMain.handle(
     "db:owned-rune-stats",
     (_event, queue?: number, patch?: string, account?: string) => {
-      return db.getOwnedRuneStats(queue, patch, account);
+      return read("getOwnedRuneStats", queue, patch, account);
     },
   );
   ipcMain.handle(
     "db:owned-item-detail",
     (_event, itemIds: number[], patch?: string, queue?: number, account?: string) => {
-      return db.getOwnedItemDetail(itemIds, patch, queue, account);
+      return read("getOwnedItemDetail", itemIds, patch, queue, account);
     },
   );
 
   ipcMain.handle(
     "db:trends",
     (_event, queue?: number, account?: string, timePeriod?: TrendsRange, patch?: string) => {
-      return db.getTrendsData(queue, account, timePeriod, patch);
+      return read("getTrendsData", queue, account, timePeriod, patch);
     },
   );
 
   ipcMain.handle(
     "db:trends-augments",
     (_event, queue?: number, account?: string, timePeriod?: TrendsRange) => {
-      return db.getTrendsAugments(queue, account, timePeriod);
+      return read("getTrendsAugments", queue, account, timePeriod);
     },
   );
 
   ipcMain.handle("db:records", (_event, queue?: number, account?: string) => {
-    return db.getRecords(queue, account);
+    return read("getRecords", queue, account);
   });
 
   ipcMain.handle(
@@ -1008,7 +886,7 @@ export function registerIpcHandlers() {
       account?: string,
       timePeriod?: HomeTimePeriod,
     ) => {
-      return db.getGlobalChampionDetail(championId, patch, queue, account, timePeriod);
+      return read("getGlobalChampionDetail", championId, patch, queue, account, timePeriod);
     },
   );
 
@@ -1168,7 +1046,7 @@ export function registerIpcHandlers() {
   ipcMain.handle("data:get-db-stats", () => db.getDbStats());
 
   ipcMain.handle("db:achievement-totals", (_event, queue?: number, account?: string) =>
-    db.getAchievementTotals(queue, account),
+    read("getAchievementTotals", queue, account),
   );
 
   ipcMain.handle("lcu:challenges", () => lcu.getChallenges());

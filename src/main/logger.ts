@@ -2,6 +2,7 @@ import { app, ipcMain } from "electron";
 import fs from "fs";
 import path from "path";
 import { format } from "util";
+import { workerData } from "worker_threads";
 import { ignoreStreamErrors, logFileFor, logLine, type LogFile } from "../shared/log-format";
 
 // Log files next to the program data. Imported right after ./identity, so that whatever the other
@@ -12,7 +13,9 @@ const OLDER_COPIES = 2;
 // Longer than this and the window visibly stalls
 const SLOW_MS = 200;
 
-export const getLogsDir = () => path.join(app.getPath("userData"), "logs");
+// A worker thread has no app, so the thread that starts it hands the folder over
+export const getLogsDir = (): string =>
+  app ? path.join(app.getPath("userData"), "logs") : workerData?.logsDir;
 
 function append(file: LogFile, line: string): void {
   try {
@@ -62,27 +65,30 @@ for (const [method, level] of [
 // Only watches: the error window still appears, and the log keeps what it said
 process.on("uncaughtExceptionMonitor", (err) => write("ERROR", `[app] uncaught: ${format(err)}`));
 
-// Errors the page prints
-app.on("web-contents-created", (_event, contents) => {
-  contents.on("console-message", (details) => {
-    if (details.level === "error") write("ERROR", `[window] ${details.message}`, "app");
+// The reader thread loads this module too, and Electron has no app or ipcMain there
+if (app) {
+  // Errors the page prints
+  app.on("web-contents-created", (_event, contents) => {
+    contents.on("console-message", (details) => {
+      if (details.level === "error") write("ERROR", `[window] ${details.message}`, "app");
+    });
   });
-});
 
-app.on("ready", () => write("INFO", `[app] started, version ${app.getVersion()}`));
-app.on("quit", () => write("INFO", "[app] closed"));
+  app.on("ready", () => write("INFO", `[app] started, version ${app.getVersion()}`));
+  app.on("quit", () => write("INFO", "[app] closed"));
 
-// Only the part of a request handler that blocks the program counts: waiting does not freeze it
-const handle = ipcMain.handle.bind(ipcMain);
-ipcMain.handle = (channel, listener) =>
-  handle(channel, (event, ...args) => {
-    const startedAt = performance.now();
-    try {
-      return listener(event, ...args);
-    } finally {
-      const ms = Math.round(performance.now() - startedAt);
-      if (ms >= SLOW_MS) {
-        append("performance", logLine("WARN", `${channel} blocked for ${ms} ms`, new Date()));
+  // Only the part of a request handler that blocks the program counts: waiting does not freeze it
+  const handle = ipcMain.handle.bind(ipcMain);
+  ipcMain.handle = (channel, listener) =>
+    handle(channel, (event, ...args) => {
+      const startedAt = performance.now();
+      try {
+        return listener(event, ...args);
+      } finally {
+        const ms = Math.round(performance.now() - startedAt);
+        if (ms >= SLOW_MS) {
+          append("performance", logLine("WARN", `${channel} blocked for ${ms} ms`, new Date()));
+        }
       }
-    }
-  });
+    });
+}

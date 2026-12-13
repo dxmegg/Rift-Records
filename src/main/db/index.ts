@@ -295,17 +295,7 @@ export async function initDatabase({
   // After migrations: on a database from before a column existed, the index
   // covering it can only be built once that column has been added.
   createIndexes();
-  // The accounts whose games are shown: all saved ones except those switched off in Settings.
-  // A view, so every query follows the setting without passing a list around.
-  db.exec(`
-    CREATE TEMP VIEW IF NOT EXISTS visible_summoner AS
-    SELECT * FROM summoner WHERE puuid NOT IN (
-      SELECT j.value FROM settings, json_each(
-        CASE WHEN json_valid(settings.value) THEN settings.value ELSE '[]' END
-      ) j
-      WHERE settings.key = 'hidden_accounts'
-    )
-  `);
+  createViews();
 
   // Backfill bonus augment slots (5+) for games stored when only 4 slots
   // were captured.
@@ -335,7 +325,39 @@ export function optimizeDatabase() {
   }
 }
 
+// Temp views live in the connection, so the reader thread creates its own
+function createViews(): void {
+  // The accounts whose games are shown: all saved ones except those switched off in Settings.
+  // A view, so every query follows the setting without passing a list around.
+  db.exec(`
+    CREATE TEMP VIEW IF NOT EXISTS visible_summoner AS
+    SELECT * FROM summoner WHERE puuid NOT IN (
+      SELECT j.value FROM settings, json_each(
+        CASE WHEN json_valid(settings.value) THEN settings.value ELSE '[]' END
+      ) j
+      WHERE settings.key = 'hidden_accounts'
+    )
+  `);
+}
+
+let beforeClose: (() => void) | undefined;
+
+// The reader thread has to let go of the file before it can be replaced or moved
+export function setBeforeClose(listener: () => void): void {
+  beforeClose = listener;
+}
+
+// The reader thread's connection: no migrations, no writes
+export function openReadOnly(dbPath: string): void {
+  db = new Database(dbPath, { readonly: true });
+  db.pragma("cache_size = -131072");
+  db.pragma("temp_store = MEMORY");
+  db.pragma("mmap_size = 536870912");
+  createViews();
+}
+
 export function closeDatabase() {
+  beforeClose?.();
   if (!db || !db.open) return;
   resetParticipantStatements();
   try {

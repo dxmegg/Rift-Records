@@ -109,7 +109,8 @@
 }
 
 /* The app's colours and fonts (DESIGN.md). Everything reads these variables, so a mode or a later
-   colour theme only has to override them. :root is the ALL look; html[data-mode] overrides the mode tones. */
+   colour theme only has to override them. Every mode shares the violet look for now; a per-mode theme
+   goes in an html[data-mode] block. */
 :root {
   --theme-radius-item: 3px;
   --theme-radius-tile: 4px;
@@ -123,14 +124,14 @@
   --theme-bg-deep: #030303;
   --theme-bg-base: #030303;
   --theme-sidebar: #070607;
-  --theme-card: #111111;
-  --theme-card-hover: #161616;
-  --theme-card-active: #1c1c1c;
-  --theme-bg-elevated: #111111;
-  --theme-border: #262626;
-  --theme-border-hover: #454545;
-  --theme-surface: #111111;
-  --theme-surface-hover: #161616;
+  --theme-card: #100e14;
+  --theme-card-hover: #15121a;
+  --theme-card-active: #1b1721;
+  --theme-bg-elevated: #100e14;
+  --theme-border: #262428;
+  --theme-border-hover: #444248;
+  --theme-surface: #100e14;
+  --theme-surface-hover: #15121a;
   --theme-text-bright: #f4f4f5;
   --theme-text: #a1a1aa;
   --theme-foreground: #f4f4f5;
@@ -139,10 +140,10 @@
   --theme-flint: #85858b;
   --theme-text-disabled: #71717a;
   /* Mode accent and its light step; the "crimson" names stay until the components are renamed */
-  --theme-crimson: #d4d4d8;
-  --theme-crimson-bright: #f4f4f5;
+  --theme-crimson: #8b5cf6;
+  --theme-crimson-bright: #c084fc;
   --theme-crimson-glow: transparent;
-  --theme-on-accent: #0a0a0a;
+  --theme-on-accent: #ffffff;
   --theme-button: rgba(255, 255, 255, 0.92);
   --theme-on-button: #0f1219;
   --theme-gold: #e6bc63;
@@ -175,21 +176,6 @@
   --theme-brown: #a98262;
   --theme-font-display: "Chakra Petch", "Rajdhani", "Segoe UI", system-ui, sans-serif;
   --theme-font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-}
-
-/* Mayhem: violet accent, card tones faintly tinted by it (DESIGN.md, Neutral) */
-html[data-mode="mayhem"] {
-  --theme-crimson: #8b5cf6;
-  --theme-crimson-bright: #c084fc;
-  --theme-on-accent: #ffffff;
-  --theme-card: #100e14;
-  --theme-card-hover: #15121a;
-  --theme-card-active: #1b1721;
-  --theme-bg-elevated: #100e14;
-  --theme-surface: #100e14;
-  --theme-surface-hover: #15121a;
-  --theme-border: #262428;
-  --theme-border-hover: #444248;
 }
 
 /* Settings switch "AMOLED background" off: graphite black instead of AMOLED black */

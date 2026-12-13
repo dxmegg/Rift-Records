@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { MatchFilters, MatchListItem, MultikillType } from "../lib/types";
+import { lastAnswers, remember } from "./useIpc";
+
+type FirstPage = { matches: MatchListItem[]; total: number };
 
 const PAGE_SIZE = 20;
 
@@ -33,6 +36,8 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
   // Only the newest request may write state: a slow response for an old filter
   // must not replace, or be appended to, the list for the current one
   const requestId = useRef(0);
+  // A first page is on its way: a next page asked for now would cancel it and keep the old list
+  const resetting = useRef(false);
 
   const load = useCallback(
     // `quiet`: a new game reloads the list without the loading line
@@ -40,6 +45,17 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
       const id = ++requestId.current;
       // A filter change invalidates the offset even if its response never lands
       if (reset) offsetRef.current = 0;
+      resetting.current = reset;
+      // The first page seen for these filters draws at once and refreshes behind it
+      const key = `matches|${JSON.stringify([championId, patch, queue, account, sort, sortDir, multikillsKey, favorites, resultFilter, timePeriod, pageSize])}`;
+      const known = reset && !quiet ? (lastAnswers.get(key) as FirstPage | undefined) : undefined;
+      if (known) {
+        setMatches(known.matches);
+        setTotal(known.total);
+        setHasMore(known.matches.length < known.total);
+        offsetRef.current = known.matches.length;
+      }
+      // Stays on with a remembered page drawn: the list shows, and no next page is asked yet
       if (!quiet) setLoading(true);
       setError(null);
       const offset = reset ? 0 : offsetRef.current;
@@ -59,6 +75,7 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
         });
         if (id !== requestId.current) return;
         if (reset) {
+          remember(key, result);
           setMatches(result.matches);
         } else {
           setMatches((prev) => [...prev, ...result.matches]);
@@ -70,7 +87,10 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
         if (id !== requestId.current) return;
         setError(err instanceof Error ? err : new Error(String(err)));
       } finally {
-        if (id === requestId.current) setLoading(false);
+        if (id === requestId.current) {
+          resetting.current = false;
+          setLoading(false);
+        }
       }
     },
     [
@@ -98,10 +118,11 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
   }, [load]);
 
   const loadMore = useCallback(() => {
-    if (!loading && hasMore) load(false);
+    if (!loading && !resetting.current && hasMore) load(false);
   }, [loading, hasMore, load]);
 
-  const reload = useCallback(() => load(true), [load]);
+  // After a change to the data: the list on screen stays until the new one is in
+  const reload = useCallback(() => load(true, true), [load]);
 
   return { matches, total, loading, error, hasMore, loadMore, reload };
 }

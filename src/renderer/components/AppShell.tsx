@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import RecoveryBanner from "./RecoveryBanner";
@@ -69,9 +69,7 @@ export function AppShell() {
         >
           {/* inside the keyed main: a broken page keeps the navigation, and leaving it recovers */}
           <ErrorBoundary>
-            <Suspense fallback={null}>
-              <Outlet />
-            </Suspense>
+            <Outlet />
           </ErrorBoundary>
         </main>
       </div>

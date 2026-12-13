@@ -48,7 +48,7 @@ export function Rail() {
               title={title}
               aria-pressed={active}
               onClick={() => setMode(id)}
-              className={`group relative flex w-[58px] flex-col items-center justify-center gap-1.5 rounded-card border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+              className={`group flex w-[58px] flex-col items-center justify-center gap-1.5 rounded-card border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
                 primary ? "h-[74px]" : "h-[58px]"
               } ${
                 active
@@ -57,20 +57,7 @@ export function Rail() {
               }`}
             >
               <Icon className={primary ? "h-[22px] w-[22px]" : "h-[17px] w-[17px]"} />
-              <span className="text-caption font-extrabold leading-none tracking-tight">
-                {label}
-              </span>
-              {primary && (
-                <span
-                  className={`absolute -right-1 -top-1 rounded-item border px-1.5 py-px text-caption font-extrabold tracking-wider ${
-                    active
-                      ? "border-transparent bg-lol-text-bright text-on-button"
-                      : "border-lol-crimson/50 bg-lol-card text-lol-crimson-bright"
-                  }`}
-                >
-                  MAIN
-                </span>
-              )}
+              <span className="text-caption font-extrabold leading-none tracking-tight">{label}</span>
             </button>
           );
         },

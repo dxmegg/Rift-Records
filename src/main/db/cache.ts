@@ -42,8 +42,16 @@ export function cachedQuery<T>(
   return value;
 }
 
+let onInvalidate: (() => void) | undefined;
+
+// The reader thread holds its own copy of these caches and has to hear about writes
+export function setOnInvalidate(listener: () => void): void {
+  onInvalidate = listener;
+}
+
 export function invalidateAllCaches(): void {
   store.clear();
+  onInvalidate?.();
 }
 
 // Keep backward-compat exports for existing callers, backed by the same store.

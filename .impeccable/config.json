@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/renderer/global.css"
+        ],
+        "createdAt": "2026-12-13T04:49:03.141Z",
+        "reason": "DESIGN.md documents the 2px accent mark on hovered table rows as intentional; predates this session"
+      }
+    ]
+  }
+}

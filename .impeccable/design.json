@@ -52,7 +52,7 @@
       "card": {
         "role": "neutral",
         "displayName": "Card",
-        "canonical": "#111111",
+        "canonical": "#100e14",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -67,7 +67,7 @@
       "card-hover": {
         "role": "neutral",
         "displayName": "Card Hover",
-        "canonical": "#161616",
+        "canonical": "#15121a",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -82,7 +82,7 @@
       "card-active": {
         "role": "neutral",
         "displayName": "Card Active",
-        "canonical": "#1c1c1c",
+        "canonical": "#1b1721",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -97,7 +97,7 @@
       "seam": {
         "role": "neutral",
         "displayName": "Seam",
-        "canonical": "#262626",
+        "canonical": "#262428",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -112,7 +112,7 @@
       "seam-hover": {
         "role": "neutral",
         "displayName": "Seam Hover",
-        "canonical": "#454545",
+        "canonical": "#444248",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -202,36 +202,6 @@
           "#9fabc6",
           "#c8cdda",
           "#ebecf0"
-        ]
-      },
-      "accent-all": {
-        "role": "primary",
-        "displayName": "Accent All",
-        "canonical": "#d4d4d8",
-        "tonalRamp": [
-          "#252527",
-          "#404045",
-          "#5a5a63",
-          "#747480",
-          "#91919c",
-          "#afafb6",
-          "#cfcfd3",
-          "#ededee"
-        ]
-      },
-      "accent-all-light": {
-        "role": "primary",
-        "displayName": "Accent All Light",
-        "canonical": "#f4f4f5",
-        "tonalRamp": [
-          "#252527",
-          "#404045",
-          "#5a5a63",
-          "#757580",
-          "#91919b",
-          "#afafb6",
-          "#cfcfd3",
-          "#ededee"
         ]
       },
       "accent-mayhem": {
@@ -534,7 +504,7 @@
     "northStar": "The Obsidian Archive",
     "overview": "Rift Records is an archive cut from obsidian: hard, solid and matte black, with colour that shows only where light catches an edge. It is a dashboard, an archive and a repository at once: every game, score and record kept in one durable store, with the numbers that matter lit like a trophy. There is no parchment, no ornament and no glass.\n\nThe mood is dark and tournament-like. The window is AMOLED black, panels are near-black slabs with square corners and hard hairline edges, and colour is earned: green and red for good and bad, gold for prestige, the mode accent for where you are. Everything else is neutral ink on black stone. It is a desktop tool used between games, so it favours scanning over decoration, with enough breathing room that dense data stays readable.\n\nControls are solid and material, precise and compact, with the bearing of a game client through a technical display face, hard edges and small uppercase labels. It borrows the _genre_ of a game client, never Riot's assets, logos or brand marks. Surfaces are matte by default; a glossy look is a user option layered on top.",
     "keyCharacteristics": [
-      "AMOLED black window (#030303); panels a step lighter, tinted faintly by the mode.",
+      "AMOLED black window (#030303); panels a step lighter, tinted faintly by the accent.",
       "Small 3–6px corner radii on the main surfaces and controls, with round controls in the top bar.",
       "Solid, matte surfaces: no glass or blur; depth from tone and hairline seams, with a gradient card border, a light hover glow and a pointer light.",
       "Colour as meaning: a rarity-style quality ladder for stats, animated gold for prestige.",

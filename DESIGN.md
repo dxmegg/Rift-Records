@@ -5,19 +5,17 @@ colors:
   amoled-black: "#030303"
   sidebar-black: "#070607"
   graphite-black: "#0a0a0a"
-  card: "#111111"
-  card-hover: "#161616"
-  card-active: "#1c1c1c"
-  seam: "#262626"
-  seam-hover: "#454545"
+  card: "#100e14"
+  card-hover: "#15121a"
+  card-active: "#1b1721"
+  seam: "#262428"
+  seam-hover: "#444248"
   ink-bright: "#f4f4f5"
   ink: "#a1a1aa"
   ink-muted: "#85858b"
   ink-disabled: "#71717a"
   button-white: "rgba(255, 255, 255, 0.92)"
   on-button-white: "#0f1219"
-  accent-all: "#d4d4d8"
-  accent-all-light: "#f4f4f5"
   accent-mayhem: "#8b5cf6"
   accent-mayhem-light: "#c084fc"
   victory-green: "#2f9e6a"
@@ -129,7 +127,7 @@ Controls are solid and material, precise and compact, with the bearing of a game
 
 **Key Characteristics:**
 
-- AMOLED black window (#030303); panels a step lighter, tinted faintly by the mode.
+- AMOLED black window (#030303); panels a step lighter, tinted faintly by the accent.
 - Small 3–6px corner radii on the main surfaces and controls, with round controls in the top bar.
 - Solid, matte surfaces: no glass or blur; depth from tone and hairline seams, with a gradient card border, a light hover glow and a pointer light.
 - Colour as meaning: a rarity-style quality ladder for stats, animated gold for prestige.
@@ -137,26 +135,18 @@ Controls are solid and material, precise and compact, with the bearing of a game
 
 ## Colors
 
-Black stone, one accent per mode, and a small, fixed set of meaning colours.
+Black stone, one accent, and a small, fixed set of meaning colours.
 
 ### Primary
 
 The **mode accent** marks the active mode, active navigation, panel headings, the sorted table column, focus rings and active filters. The global switch offers Mayhem by default and All when **All matches mode** is enabled in Settings. Panel headings and the active sidebar item use the light step.
 
-| Mode   | Accent                 | Light step                   |
-| ------ | ---------------------- | ---------------------------- |
-| Mayhem | {colors.accent-mayhem} | {colors.accent-mayhem-light} |
-| All    | {colors.accent-all}    | {colors.accent-all-light}    |
+Every mode uses the same violet ({colors.accent-mayhem}, light step {colors.accent-mayhem-light}) until modes get their own themes.
 
 ### Neutral
 
 - **AMOLED Black** ({colors.amoled-black}): the window. **Sidebar Black** ({colors.sidebar-black}): the sidebar, a hair lighter. With the Settings switch "AMOLED background" off, both become **Graphite Black** ({colors.graphite-black}).
-- **Card tones** cover the default, hover and active states. The frontmatter holds the All values. Mayhem uses the tinted values below.
-
-| Mode   | Card          | Hover               | Active               | Seam          | Seam hover          |
-| ------ | ------------- | ------------------- | -------------------- | ------------- | ------------------- |
-| ALL    | {colors.card} | {colors.card-hover} | {colors.card-active} | {colors.seam} | {colors.seam-hover} |
-| Mayhem | #100e14       | #15121a             | #1b1721              | #262428       | #444248             |
+- **Card tones** ({colors.card}, {colors.card-hover}, {colors.card-active}) cover the default, hover and active states; seams are {colors.seam} and {colors.seam-hover}. All carry a faint violet tint.
 
 - **Ink:** **Ink Bright** ({colors.ink-bright}) for values and headings of pages, **Ink** ({colors.ink}) for body text, **Ink Muted** ({colors.ink-muted}) for captions and table headers, **Ink Disabled** ({colors.ink-disabled}), for disabled controls only: it sits near 4:1 on a card, below the 4.5:1 that readable text needs. All neutral; no warm or tinted greys.
 - **Button White** ({colors.button-white}) with **On Button White** ({colors.on-button-white}): the primary button in every mode.

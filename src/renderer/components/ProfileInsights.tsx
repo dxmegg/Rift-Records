@@ -1,7 +1,8 @@
 import { useViewState } from "../hooks/useViewState";
+import { useScopedIpc } from "../hooks/useIpc";
 import { scoreClass } from "../lib/quality";
 import { formatNumber } from "../lib/format";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type { AugmentStats, HomeTimePeriod, MatchListItem } from "../../shared/api";
 import { getAugmentName, useAugmentData } from "../hooks/useChampions";
@@ -95,26 +96,15 @@ export function ProfileAugments({
 }) {
   const queue = useScopedQueue(undefined);
   const augmentData = useAugmentData(undefined);
-  const [stats, setStats] = useState<AugmentStats[] | null>(null);
+  const { data: stats } = useScopedIpc<AugmentStats[]>(
+    () =>
+      window.api.getAugmentStats(undefined, undefined, queue, account, timePeriod).catch(() => []),
+    [account, timePeriod, queue],
+    false,
+  );
   const [rarity, setRarity] = useViewState<string | null>("profile.augRarity", null);
   const [sort, setSort] = useViewState<AugmentSort>("profile.augSort", "picks");
   const [showAll, setShowAll] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    setStats(null);
-    window.api
-      .getAugmentStats(undefined, undefined, queue, account, timePeriod)
-      .then((rows) => {
-        if (!cancelled) setStats(rows);
-      })
-      .catch(() => {
-        if (!cancelled) setStats([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [account, timePeriod, queue]);
 
   const rows = useMemo(() => {
     const filtered = (stats ?? []).filter(
@@ -569,23 +559,15 @@ export function ProfilePlayInsights({
   timePeriod: HomeTimePeriod;
 }) {
   const queue = useScopedQueue(undefined);
-  const [games, setGames] = useState<MatchListItem[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setGames(null);
-    window.api
-      .getMatchHistory(1500, 0, { account, queue })
-      .then((res) => {
-        if (!cancelled) setGames(loadGames(res.matches));
-      })
-      .catch(() => {
-        if (!cancelled) setGames([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [account, queue]);
+  const { data: games } = useScopedIpc<MatchListItem[]>(
+    () =>
+      window.api
+        .getMatchHistory(1500, 0, { account, queue })
+        .then((res) => loadGames(res.matches))
+        .catch(() => []),
+    [account, queue],
+    false,
+  );
 
   const sessions = useMemo(() => (games ? buildSessions(games).reverse() : []), [games]);
   // Best session needs a few games, or a lone 1-0 would always win

@@ -123,7 +123,7 @@ function HubCard({
   return (
     <Card className="app-tile min-w-0 rounded-[var(--tile-radius)] p-[var(--tile-padding)]">
       <CardHeader className="mb-3 flex-wrap gap-2">
-        <CardTitle className="flex items-baseline gap-2 whitespace-nowrap font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
+        <CardTitle className="flex items-baseline gap-2 whitespace-nowrap font-display text-body font-bold uppercase tracking-widest text-lol-crimson-bright">
           {title}
           {scope && (
             <span className="font-sans font-normal normal-case tracking-normal text-fg-subtle">
@@ -136,7 +136,7 @@ function HubCard({
           <Button
             asChild
             variant="ghost"
-            className="h-auto p-0 text-body font-semibold text-lol-text hover:bg-transparent hover:text-lol-crimson"
+            className="h-auto p-0 text-title font-semibold text-lol-text hover:bg-transparent hover:text-lol-crimson"
           >
             <Link to={to}>{linkLabel} →</Link>
           </Button>
@@ -350,7 +350,7 @@ function ChampionRows({
   if (rows.length === 0) return null;
   return (
     <div className="mb-3 last:mb-0">
-      <h3 className="mb-2 text-label font-semibold uppercase tracking-wider text-fg-subtle">
+      <h3 className="mb-2 text-body font-semibold uppercase tracking-wider text-fg-subtle">
         {title}
       </h3>
       <div className="flex flex-col gap-2">
@@ -361,17 +361,17 @@ function ChampionRows({
               <ChampionIcon championId={champion.championId} size={32} className="rounded-tile" />
               <span
                 title={name}
-                className="min-w-0 flex-1 truncate text-body font-semibold text-lol-text-bright"
+                className="min-w-0 flex-1 truncate text-title font-semibold text-lol-text-bright"
               >
                 {name}
               </span>
-              <span className="w-[4.5rem] whitespace-nowrap text-right font-mono text-caption tabular-nums text-lol-text">
+              <span className="w-[4.5rem] whitespace-nowrap text-right font-mono text-body tabular-nums text-lol-text">
                 {champion.games} games
               </span>
               <QualityValue
                 tier={qualityTier("winRate", champion.winRate * 100, mode, champion.games)}
                 games={champion.games}
-                className="w-16 text-right font-mono text-body font-semibold tabular-nums"
+                className="w-16 text-right font-mono text-title font-semibold tabular-nums"
               >
                 {(champion.winRate * 100).toFixed(1)}%
               </QualityValue>
@@ -934,12 +934,12 @@ export function HomeDashboard({
                 return (
                   <div key={rarity.key} className="mb-3 last:mb-0">
                     <h3
-                      className={`mb-2 text-label font-semibold uppercase tracking-wider ${rarity.text}`}
+                      className={`mb-2 text-body font-semibold uppercase tracking-wider ${rarity.text}`}
                     >
                       {rarity.label}
                     </h3>
                     {rows.length === 0 && (
-                      <p className="text-caption text-fg-subtle">
+                      <p className="text-body text-fg-subtle">
                         None with {MIN_AUGMENT_PICKS}+ picks.
                       </p>
                     )}
@@ -953,17 +953,17 @@ export function HomeDashboard({
                             <AugmentIcon augmentId={aug.augment_id} size={28} />
                             <span
                               title={name}
-                              className="min-w-0 flex-1 text-body font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
+                              className="min-w-0 flex-1 text-title font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
                             >
                               {name}
                             </span>
-                            <span className="w-[4.5rem] whitespace-nowrap text-right font-mono text-caption tabular-nums text-lol-text">
+                            <span className="w-[4.5rem] whitespace-nowrap text-right font-mono text-body tabular-nums text-lol-text">
                               {aug.picks} picks
                             </span>
                             <QualityValue
                               tier={qualityTier("winRate", rate, winRateMode, aug.picks)}
                               games={aug.picks}
-                              className="w-16 text-right font-mono text-body font-semibold tabular-nums"
+                              className="w-16 text-right font-mono text-title font-semibold tabular-nums"
                             >
                               {rate.toFixed(1)}%
                             </QualityValue>
@@ -995,17 +995,17 @@ export function HomeDashboard({
                     <ItemIcon itemId={row.item_id} size={32} />
                     <span
                       title={name}
-                      className="min-w-0 flex-1 text-body font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
+                      className="min-w-0 flex-1 text-title font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
                     >
                       {name}
                     </span>
-                    <span className="w-[4.5rem] whitespace-nowrap text-right font-mono text-caption tabular-nums text-lol-text">
+                    <span className="w-[4.5rem] whitespace-nowrap text-right font-mono text-body tabular-nums text-lol-text">
                       {row.picks} games
                     </span>
                     <QualityValue
                       tier={qualityTier("winRate", rate, winRateMode, row.picks)}
                       games={row.picks}
-                      className="w-16 text-right font-mono text-body font-semibold tabular-nums"
+                      className="w-16 text-right font-mono text-title font-semibold tabular-nums"
                     >
                       {rate.toFixed(1)}%
                     </QualityValue>
@@ -1043,17 +1043,17 @@ export function HomeDashboard({
                   <SummonerIcon iconId={friend.profileIcon} size={32} className="rounded-tile" />
                   <span
                     title={friend.name}
-                    className="min-w-0 flex-1 text-body font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
+                    className="min-w-0 flex-1 text-title font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
                   >
                     {friend.name}
                   </span>
-                  <span className="whitespace-nowrap text-right font-mono text-caption tabular-nums text-lol-text">
+                  <span className="whitespace-nowrap text-right font-mono text-body tabular-nums text-lol-text">
                     {friend.games} games
                   </span>
                   <QualityValue
                     tier={qualityTier("winRate", rate, winRateMode, friend.games)}
                     games={friend.games}
-                    className="w-12 text-right font-mono text-body font-semibold tabular-nums"
+                    className="w-16 text-right font-mono text-title font-semibold tabular-nums"
                   >
                     {rate.toFixed(1)}%
                   </QualityValue>

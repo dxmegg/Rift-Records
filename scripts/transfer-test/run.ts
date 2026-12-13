@@ -13,6 +13,8 @@ import { changeDbFolder, ensureDbFolderAvailable } from "../../src/main/storage"
 import {
   initDatabase,
   closeDatabase,
+  openReadOnly,
+  getDbPath,
   db,
   insertGameFull,
   refreshParticipantTelemetry,
@@ -82,6 +84,7 @@ import {
   getLocations,
   setLocations,
 } from "../../src/main/paths";
+import { reads } from "../../src/main/db/reads";
 import { getCachedDashboard, setCachedDashboard } from "../../src/main/db/dashboard-cache";
 
 const base = process.env.RR_TEST_DIR as string;
@@ -1574,5 +1577,41 @@ assert.equal(
   0,
 );
 
+closeDatabase();
+
+// The reader thread's connection: every query in its list exists, and it can run one
+openReadOnly(getDbPath());
+// Arguments for the queries that need them; the rest run with none
+const readArgs: Partial<Record<keyof typeof reads, unknown[]>> = {
+  getMatchHistory: [1, 0],
+  getChampionDetailStats: [1],
+  getChampionChallengeAggregates: ["x", 1],
+  getChampionTeamObjectives: ["x", 1],
+  getChampionStatBaseline: [1],
+  getChampionSkillOrders: [1],
+  getChampionRecords: [1],
+  getChampionTimelineAverages: [1],
+  getChampionKillDeathPositions: [1],
+  getChampionQueueStats: [1],
+  getChampionRoleStats: [1],
+  getChampionKeystones: [1],
+  getChampionRuneStats: [1],
+  getChampionWeeklyWinRate: [1],
+  getChampionWeeklyMetrics: [1],
+  getChampionMatchupList: [1],
+  getChampionAllyStats: [1],
+  getAugmentDetail: [1],
+  getLastGame: ["all"],
+  getChampionMatchHistory: [1, 1, 0],
+  getChampionItemStats: [1],
+  getScoreSpread: [2400, 1],
+  getOwnedItemDetail: [[1001]],
+  getGlobalChampionDetail: [1],
+  getHomeDashboard: [undefined, "full", undefined],
+};
+for (const [name, query] of Object.entries(reads)) {
+  const run = query as (...args: unknown[]) => unknown;
+  assert.doesNotThrow(() => run(...(readArgs[name as keyof typeof reads] ?? [])), name);
+}
 closeDatabase();
 console.log("transfer checks passed");

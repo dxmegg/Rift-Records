@@ -56,15 +56,22 @@ function profileDataFromSnapshot(
   };
 }
 
+// What the page last showed, so opening it again draws at once and refreshes behind it
+const lastSeen: {
+  profile: ProfileData | null;
+  accounts: AccountListItem[];
+  livePuuid: string | null;
+} = { profile: null, accounts: [], livePuuid: null };
+
 // "Your Profile": one page for both the single-account and combined views
 export default function Profile() {
   const log = dbg.scope("profile");
   const championData = useChampionData();
-  const [profile, setProfile] = useState<ProfileData | null>(null);
+  const [profile, setProfile] = useState<ProfileData | null>(lastSeen.profile);
   const [error, setError] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
-  const [accounts, setAccounts] = useState<AccountListItem[]>([]);
-  const [livePuuid, setLivePuuid] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<AccountListItem[]>(lastSeen.accounts);
+  const [livePuuid, setLivePuuid] = useState<string | null>(lastSeen.livePuuid);
   const [activeAccountRaw] = useActiveAccount();
   const selectedPuuid = useMemo<string | null>(() => {
     if (activeAccountRaw && activeAccountRaw !== ALL_ACCOUNTS_SENTINEL) {
@@ -82,6 +89,10 @@ export default function Profile() {
     selectedPuuidRef.current = selectedPuuid;
   }, [selectedPuuid]);
   profileRef.current = profile;
+
+  useEffect(() => {
+    Object.assign(lastSeen, { profile, accounts, livePuuid });
+  }, [profile, accounts, livePuuid]);
 
   useEffect(() => {
     let mounted = true;
