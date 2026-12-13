@@ -57,7 +57,9 @@ export function Rail() {
               }`}
             >
               <Icon className={primary ? "h-[22px] w-[22px]" : "h-[17px] w-[17px]"} />
-              <span className="text-caption font-extrabold leading-none tracking-tight">{label}</span>
+              <span className="text-caption font-extrabold leading-none tracking-tight">
+                {label}
+              </span>
             </button>
           );
         },
