@@ -1,5 +1,5 @@
 import { BrowserWindow } from "electron";
-import { setStatus, connect, fetchGameflowPhase } from "./connection";
+import { setStatus, connect, fetchGameflowPhase, friendlyErrorMessage } from "./connection";
 import { backfillRunning, syncGames } from "./backfill";
 import { eogSocket, attachEogListener, stopEogListener } from "./capture";
 import { persistRecording, recordTick } from "./live";
@@ -39,8 +39,9 @@ let syncing = false;
 
 // Everything the poll does on a tick, also used for the first pass right after
 // connecting. Errors are handled here rather than by the caller, so a failure
-// costs a reconnect instead of the timers that drive the app.
-export async function pollTick(win: BrowserWindow) {
+// costs a reconnect instead of the timers that drive the app. The message goes back for the
+// Check button.
+export async function pollTick(win: BrowserWindow): Promise<string | undefined> {
   // A socket that dropped on its own doesn't fail the poll, so without this the
   // instant capture would stay down for the rest of the session
   if (!eogSocket) {
@@ -60,6 +61,7 @@ export async function pollTick(win: BrowserWindow) {
     // Only a client that stops answering is a lost connection; a failure in our own
     // code (e.g. a SQL error) must not flip the status to "disconnected" every tick
     if ((await fetchGameflowPhase()) === null) restartConnectLoop(win);
+    return friendlyErrorMessage(err);
   } finally {
     syncing = false;
   }

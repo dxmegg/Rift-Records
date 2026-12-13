@@ -543,14 +543,11 @@ export function registerIpcHandlers() {
     // Return errors as data instead of throwing, so the renderer gets a clean
     // message rather than Electron's "Error invoking remote method" wrapper
     const win = senderWindow(event);
-    try {
-      await lcu.pollTick(win!);
-      invalidateDashboardCache();
-      win?.webContents.send("lcu:games-updated");
-      return { newGames: 0, totalGames: 0 };
-    } catch (err) {
-      return { error: lcu.friendlyErrorMessage(err) };
-    }
+    const error = await lcu.pollTick(win!);
+    if (error) return { error };
+    invalidateDashboardCache();
+    win?.webContents.send("lcu:games-updated");
+    return { newGames: 0, totalGames: 0 };
   });
 
   ipcMain.handle(

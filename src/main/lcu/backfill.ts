@@ -162,6 +162,7 @@ async function runBackfillForAccount(
 
   let added = 0;
   let announced = 0;
+  let failed = 0;
   for (let i = 0; i < pending.length; i++) {
     if (backfillCancelled) break;
     const gameId = pending[i];
@@ -171,6 +172,7 @@ async function runBackfillForAccount(
       game = await fetchGameDetails(gameId);
     } catch {
       // Leave it unrecorded so a later run retries it
+      failed++;
       progress(i + 1, added);
       continue;
     }
@@ -180,14 +182,20 @@ async function runBackfillForAccount(
       progress(i + 1, added);
       continue;
     }
-    if (
-      db.insertGameFull(game, account.puuid, "lcu", false, {
-        gameName: account.gameName,
-        tagLine: account.tagLine,
-      })
-    ) {
-      added++;
-      console.log(`Backfilled League game ${gameId}`);
+    // One game that cannot be stored must not stop the ones after it
+    try {
+      if (
+        db.insertGameFull(game, account.puuid, "lcu", false, {
+          gameName: account.gameName,
+          tagLine: account.tagLine,
+        })
+      ) {
+        added++;
+        console.log(`Backfilled League game ${gameId}`);
+      }
+    } catch (err) {
+      failed++;
+      console.warn(`[backfill] could not store game ${gameId}:`, err);
     }
 
     // Let the app fill in as it goes rather than staying empty for minutes
@@ -205,7 +213,7 @@ async function runBackfillForAccount(
   // resolved. Marking it earlier would let a later run early-exit on the first
   // fully-known page and never reach the older games we skipped.
   if (!truncated && !cancelled) {
-    db.setSetting(completedKey, "1");
+    if (failed === 0) db.setSetting(completedKey, "1");
   } else {
     // Neither outcome sets the completion flag, so without this the poll would
     // relaunch the whole walk a minute later — including right after the user
@@ -316,11 +324,7 @@ export async function fetchNewGames(
   try {
     historyResponse = await fetchMatchHistoryByPuuid(trackedSummoner.puuid, 0, 19);
   } catch {
-    try {
-      historyResponse = await fetchMatchHistory(0, 19);
-    } catch {
-      return { newGames: 0, totalGames: 0 };
-    }
+    historyResponse = await fetchMatchHistory(0, 19);
   }
 
   const games = historyResponse.games?.games || historyResponse.games || [];
@@ -332,17 +336,22 @@ export async function fetchNewGames(
     try {
       fullGame = await fetchGameDetails(game.gameId);
     } catch {
-      fullGame = game;
+      // The list entry holds only the owner's line: stored, it would never be completed.
+      // The next poll asks again.
+      continue;
     }
 
     // Deleted while its details were fetched
     if (isDeletedGame(game.gameId)) continue;
-    const inserted = db.insertGameFull(fullGame, trackedSummoner.puuid, "lcu");
-    if (inserted) {
-      newGamesCount++;
-      added.push(fullGame.gameId);
-      console.log(`Stored League game ${fullGame.gameId}`);
-      autoFetchTimelineQuiet(fullGame.gameId, fullGame.queueId, () => notifyGamesUpdated(win));
+    try {
+      if (db.insertGameFull(fullGame, trackedSummoner.puuid, "lcu")) {
+        newGamesCount++;
+        added.push(fullGame.gameId);
+        console.log(`Stored League game ${fullGame.gameId}`);
+        autoFetchTimelineQuiet(fullGame.gameId, fullGame.queueId, () => notifyGamesUpdated(win));
+      }
+    } catch (err) {
+      console.warn(`Could not store game ${fullGame.gameId}:`, err);
     }
   }
 
