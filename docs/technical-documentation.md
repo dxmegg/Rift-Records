@@ -110,6 +110,12 @@ A match shared by two saved accounts can have a single `games` row and two `trac
 
 `search-import` remains a compatibility value for older searched-player history. Local views exclude those rows. The foreign ingest path stores an empty owner key. If a legacy row is present when a saved account’s match is ingested, `insertGameFull` can adopt the row for that account. On database initialization, `purgeForeignOwnedGames` removes rows still marked `search-import`. [Portable import](../src/main/db/transfer.ts) · [local filters](../src/main/db/filters.ts) · [adoption](../src/main/db/ingest.ts) · [startup cleanup](../src/main/db/index.ts) · [purge transaction](../src/main/db/schema.ts) · [synthetic ownership and adoption cases](../scripts/transfer-test/run.ts)
 
+### Reader thread
+
+Heavy screen queries run on a worker thread, so a slow one does not stall the main process. An IPC handler calls `read(name, ...args)`, and the worker runs that function from the `reads` list on its own read-only connection. A new heavy query for a screen goes into that list. A listed function must not write, and must not depend on champion data or other state of the main thread.
+
+Cache invalidation on the main thread is forwarded to the worker, which drops its dashboard cache. Before the database closes, the main thread waits up to 30 seconds for the reader to release the file, and `read` rejects while the database is closed. A worker that exits fails its pending calls, and the next call starts a new one. [Allowed queries](../src/main/db/reads.ts) · [client](../src/main/read-client.ts) · [worker](../src/main/read-worker.ts) · [read-only connection](../src/main/db/index.ts) · [IPC handlers](../src/main/ipc-handlers.ts)
+
 ## Match capture and enrichment
 
 ### Capture a finished match and catch up on history
