@@ -1011,6 +1011,7 @@ export interface DashboardData {
     game_creation: number;
     game_duration: number;
     total_damage_dealt: number;
+    queue_id: number;
   }[];
   topChampions: ChampionStats[];
   multikills: {
@@ -1067,6 +1068,7 @@ export interface HomeDashboardPayload {
       game_creation: number;
       game_duration: number;
       total_damage_dealt: number;
+      queue_id: number;
     }>;
     avgDamageDealt: number;
     damageDealtTotal: number;

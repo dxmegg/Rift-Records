@@ -9,6 +9,7 @@ import type {
   HomeTimePeriod,
 } from "../../shared/api";
 import {
+  modeLabel,
   QUEUE_SCOPE_ARAM,
   QUEUE_SCOPE_ARENA,
   QUEUE_SCOPE_MAYHEM,
@@ -34,7 +35,7 @@ import {
   gameEndedAt,
   kdaRatio,
 } from "../lib/format";
-import { latestSession, uniqueGames } from "../lib/matchSessions";
+import { breakdown, latestSession, uniqueGames } from "../lib/matchSessions";
 import { type QualityTier, qualityTier } from "../lib/quality";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -171,6 +172,7 @@ function StatTile({
   value,
   quality,
   note,
+  hover,
   action,
   children,
 }: {
@@ -178,11 +180,15 @@ function StatTile({
   value: string;
   quality?: QualityTier | null;
   note?: string;
+  hover?: string;
   action?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <Card className="app-tile min-w-0 rounded-[var(--tile-radius)] px-4 py-3 text-center">
+    <Card
+      title={hover}
+      className="app-tile min-w-0 rounded-[var(--tile-radius)] px-4 py-3 text-center"
+    >
       {/* The help button floats, so the title stays centred */}
       <div className="relative flex items-center justify-center">
         <CardTitle className="font-display text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
@@ -198,7 +204,7 @@ function StatTile({
           {value === "—" ? value : <CountUp value={value} />}
         </QualityValue>
         <div className="mt-1 text-caption leading-tight empty:hidden">{children}</div>
-        {note && <div className="mt-1 text-caption leading-tight text-fg-subtle">{note}</div>}
+        {note && <div className="mt-1 text-body leading-tight text-lol-text">{note}</div>}
       </CardContent>
     </Card>
   );
@@ -248,10 +254,11 @@ function FormTrack({
   const [metric, setMetric] = useState<keyof typeof TRACK_METRICS>("Rating");
   const { value, floor, format } = TRACK_METRICS[metric];
   const max = Math.max(floor, ...games.map((g) => value(g) ?? 0));
+  const shaded = games.some((g) => !sessionIds.has(g.game_id));
   return (
     <HubCard
       title="Form"
-      scope={`Last ${games.length} games, newest right`}
+      scope={`Last ${games.length} games`}
       to="/match-history"
       linkLabel="Full history"
       aside={
@@ -274,11 +281,11 @@ function FormTrack({
                 <Link
                   to={`/match/${game.game_id}`}
                   aria-label={label}
-                  className={`group flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-tile px-0.5 py-1 transition-colors hover:bg-white/[0.12] ${sessionIds.has(game.game_id) ? "bg-white/[0.06]" : ""}`}
+                  className={`group flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-tile px-0.5 py-1 transition-colors hover:bg-white/[0.12] ${shaded && sessionIds.has(game.game_id) ? "bg-white/[0.06]" : ""}`}
                 >
                   <span className="flex h-32 w-full items-end justify-center">
                     <i
-                      className={`grow-y block w-full max-w-7 rounded-t-tile ${
+                      className={`grow-y block w-full max-w-4 rounded-t-tile ${
                         v == null
                           ? "border border-dashed border-lol-border"
                           : game.win
@@ -300,10 +307,6 @@ function FormTrack({
           );
         })}
       </div>
-      <p className="mt-2 text-caption text-fg-subtle">
-        Green is a win, red a loss. Shaded games are your last session, a gold ring marks a new
-        record.
-      </p>
     </HubCard>
   );
 }
@@ -330,7 +333,7 @@ function Highlight({
       <ChampionIcon championId={championId} size={20} className="rounded-tile" />
       {label}
       <b
-        className={`font-mono font-semibold tabular-nums ${record ? "text-lol-gold" : "text-lol-text-bright"}`}
+        className={`font-semibold tabular-nums ${record ? "text-lol-gold" : "text-lol-text-bright"}`}
       >
         {value}
       </b>
@@ -365,13 +368,13 @@ function ChampionRows({
               >
                 {name}
               </span>
-              <span className="w-[4.5rem] whitespace-nowrap text-right font-mono text-body tabular-nums text-lol-text">
+              <span className="w-[4.5rem] whitespace-nowrap text-right text-body tabular-nums text-lol-text">
                 {champion.games} games
               </span>
               <QualityValue
                 tier={qualityTier("winRate", champion.winRate * 100, mode, champion.games)}
                 games={champion.games}
-                className="w-16 text-right font-mono text-title font-semibold tabular-nums"
+                className="w-16 text-right text-title font-semibold tabular-nums"
               >
                 {(champion.winRate * 100).toFixed(1)}%
               </QualityValue>
@@ -524,6 +527,14 @@ export function HomeDashboard({
     bestRun = Math.max(bestRun, winRun);
   }
   const recordIds = new Set(broken.map((record) => record.gameId));
+  // All queues split by mode, one queue by day; a single row would only repeat the record above
+  const byMode = queue === undefined;
+  const split = breakdown(session, (g) =>
+    byMode
+      ? modeLabel(g.queue_id)
+      : new Date(g.game_creation).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+  );
+  if (byMode) split.sort((a, b) => b.wins + b.losses - (a.wins + a.losses));
   const heroKey = heroGame ? champData[heroGame.champion_id]?.key : undefined;
 
   const ranked = (dashboard?.topChampions ?? [])
@@ -620,7 +631,7 @@ export function HomeDashboard({
             />
           )}
           <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--theme-bg-deep)_20%,transparent_90%)]" />
-          <div className="relative flex h-full min-h-64 flex-col justify-between gap-5 p-6">
+          <div className="relative flex h-full min-h-64 flex-col justify-center gap-5 p-6">
             {session.length > 0 ? (
               <>
                 <div>
@@ -661,19 +672,41 @@ export function HomeDashboard({
                     <div className="mt-1 text-caption text-lol-text">Average Rift Rating</div>
                   </div>
                 </div>
-                {/* Every game of the session in order, so a run of wins reads at a glance */}
-                <div
-                  role="img"
-                  aria-label={`Results in order: ${sessionWins} wins, ${session.length - sessionWins} losses`}
-                  className="flex h-3 gap-px"
-                >
-                  {[...session].reverse().map((g) => (
-                    <i
-                      key={g.game_id}
-                      className={`grow-y block min-w-0 max-w-4 flex-1 ${g.win ? "bg-lol-win" : "bg-lol-loss"}`}
-                    />
-                  ))}
-                </div>
+                {split.length > 1 && (
+                  <ul
+                    className="grid max-w-md grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-2 text-caption text-lol-text"
+                    aria-label={byMode ? "Session by mode" : "Session by day"}
+                  >
+                    {split.map((row) => (
+                      <li
+                        key={row.label}
+                        className="col-span-4 grid grid-cols-subgrid items-center"
+                      >
+                        <span className="whitespace-nowrap text-lol-text-bright">{row.label}</span>
+                        <span
+                          aria-hidden="true"
+                          className="flex h-1.5 overflow-hidden rounded-full bg-lol-loss"
+                        >
+                          <i
+                            className="grow-x block bg-lol-win"
+                            style={{ width: `${(row.wins / (row.wins + row.losses)) * 100}%` }}
+                          />
+                        </span>
+                        <span className="whitespace-nowrap text-right tabular-nums">
+                          {row.wins}W {row.losses}L
+                        </span>
+                        <QualityValue
+                          tier={qualityTier("score", row.avgScore, null)}
+                          className="min-w-6 text-right font-semibold tabular-nums"
+                        >
+                          <span title="Average Rift Rating">
+                            {row.avgScore === null ? "—" : row.avgScore.toFixed(0)}
+                          </span>
+                        </QualityValue>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <ul className="flex flex-wrap items-center gap-2" aria-label="Session highlights">
                   {broken.map((record) => (
                     <li key={record.label}>
@@ -698,8 +731,8 @@ export function HomeDashboard({
                   )}
                   {bestRun >= 3 && (
                     <li className="px-1 text-caption text-lol-text">
-                      <b className="font-mono font-semibold tabular-nums text-lol-win">{bestRun}</b>{" "}
-                      wins in a row
+                      <b className="font-semibold tabular-nums text-lol-win">{bestRun}</b> wins in a
+                      row
                     </li>
                   )}
                 </ul>
@@ -733,7 +766,7 @@ export function HomeDashboard({
           linkLabel="Open match"
         >
           {lastMatch ? (
-            <div className="flex flex-1 flex-col justify-between gap-4">
+            <div className="flex flex-1 flex-col justify-center gap-6">
               <div className="flex items-center gap-4">
                 <ChampionIcon
                   championId={lastMatch.champion_id}
@@ -766,14 +799,14 @@ export function HomeDashboard({
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
                 <div className="whitespace-nowrap font-display text-headline font-bold leading-none tabular-nums text-lol-text-bright">
                   {lastMatch.kills}
                   <span className="text-fg-subtle"> / </span>
                   <span className="text-lol-loss-text">{lastMatch.deaths}</span>
                   <span className="text-fg-subtle"> / </span>
                   {lastMatch.assists}
-                  <span className="ml-3 font-mono text-caption font-normal text-lol-text">
+                  <span className="ml-3 text-caption font-normal text-lol-text">
                     {kdaRatio(lastMatch.kills, lastMatch.deaths, lastMatch.assists)} KDA
                   </span>
                 </div>
@@ -813,31 +846,38 @@ export function HomeDashboard({
         role="group"
         aria-label={`Statistics, ${periodText}`}
         aria-busy={loading}
-        className={`grid grid-cols-2 gap-3 transition-opacity duration-150 ease-out md:grid-cols-3 xl:grid-cols-6 ${loading ? "opacity-75" : ""}`}
+        className={`grid grid-cols-2 gap-3 transition-opacity duration-150 ease-out md:grid-cols-3 xl:grid-cols-5 ${loading ? "opacity-75" : ""}`}
       >
         <StatTile
           label="Matches"
           value={dashboard ? formatNumber(games) : "—"}
-          note={
+          hover={
             remakes > 0
               ? `+${formatNumber(remakes)} ${remakes === 1 ? "remake" : "remakes"} not counted`
               : undefined
           }
         >
-          <span className="text-caption text-fg-subtle">
-            {base ? `of ${formatNumber(base.totalGames)} all time` : periodText}
-          </span>
+          {base && (
+            <span className="text-body text-lol-text">
+              of {formatNumber(base.totalGames)} all time
+            </span>
+          )}
         </StatTile>
         <StatTile
           label="Win rate"
           value={games > 0 ? `${winRate.toFixed(1)}%` : "—"}
           quality={games > 0 ? qualityTier("winRate", winRate, winRateMode, games) : null}
-          note={games > 0 ? `${formatNumber(games)} games` : undefined}
+          note={games > 0 ? `${formatNumber(wins)}W ${formatNumber(losses)}L` : undefined}
         >
           <Delta
             diff={base ? winRate - (base.wins / base.totalGames) * 100 : null}
             format={(v) => `${v.toFixed(1)} pts`}
           />
+          {Math.abs(streak) >= 2 && (
+            <span className={`text-caption ${streak > 0 ? "text-lol-win" : "text-lol-loss-text"}`}>
+              Now on a {Math.abs(streak)}-game {streak > 0 ? "win" : "loss"} streak
+            </span>
+          )}
         </StatTile>
         <StatTile
           label="Avg KDA"
@@ -845,7 +885,7 @@ export function HomeDashboard({
           quality={games > 0 ? qualityTier("kda", avgKda, isMayhem ? "mayhem" : null) : null}
           note={
             summary && games > 0
-              ? `${summary.avgKills.toFixed(1)} / ${summary.avgDeaths.toFixed(1)} / ${summary.avgAssists.toFixed(1)} a game`
+              ? `${summary.avgKills.toFixed(1)} / ${summary.avgDeaths.toFixed(1)} / ${summary.avgAssists.toFixed(1)}`
               : undefined
           }
         >
@@ -856,7 +896,6 @@ export function HomeDashboard({
           value={score === null ? "—" : score.toFixed(0)}
           quality={qualityTier("score", score, null)}
           action={<RatingHelp />}
-          note={score === null ? undefined : "0–100 per match"}
         >
           <Delta
             diff={score !== null && base?.avgScore != null ? score - base.avgScore : null}
@@ -876,16 +915,6 @@ export function HomeDashboard({
             diff={damage !== null && base ? damage - base.avgDamageDealt : null}
             format={formatCompact}
           />
-        </StatTile>
-        <StatTile
-          label="Record"
-          value={dashboard ? `${formatNumber(wins)}W ${formatNumber(losses)}L` : "—"}
-        >
-          {Math.abs(streak) >= 2 && (
-            <span className={`text-caption ${streak > 0 ? "text-lol-win" : "text-lol-loss-text"}`}>
-              Now on a {Math.abs(streak)}-game {streak > 0 ? "win" : "loss"} streak
-            </span>
-          )}
         </StatTile>
       </div>
 
@@ -957,13 +986,13 @@ export function HomeDashboard({
                             >
                               {name}
                             </span>
-                            <span className="w-[4.5rem] whitespace-nowrap text-right font-mono text-body tabular-nums text-lol-text">
+                            <span className="w-[4.5rem] whitespace-nowrap text-right text-body tabular-nums text-lol-text">
                               {aug.picks} picks
                             </span>
                             <QualityValue
                               tier={qualityTier("winRate", rate, winRateMode, aug.picks)}
                               games={aug.picks}
-                              className="w-16 text-right font-mono text-title font-semibold tabular-nums"
+                              className="w-16 text-right text-title font-semibold tabular-nums"
                             >
                               {rate.toFixed(1)}%
                             </QualityValue>
@@ -999,13 +1028,13 @@ export function HomeDashboard({
                     >
                       {name}
                     </span>
-                    <span className="w-[4.5rem] whitespace-nowrap text-right font-mono text-body tabular-nums text-lol-text">
+                    <span className="w-[4.5rem] whitespace-nowrap text-right text-body tabular-nums text-lol-text">
                       {row.picks} games
                     </span>
                     <QualityValue
                       tier={qualityTier("winRate", rate, winRateMode, row.picks)}
                       games={row.picks}
-                      className="w-16 text-right font-mono text-title font-semibold tabular-nums"
+                      className="w-16 text-right text-title font-semibold tabular-nums"
                     >
                       {rate.toFixed(1)}%
                     </QualityValue>
@@ -1047,13 +1076,13 @@ export function HomeDashboard({
                   >
                     {friend.name}
                   </span>
-                  <span className="whitespace-nowrap text-right font-mono text-body tabular-nums text-lol-text">
+                  <span className="whitespace-nowrap text-right text-body tabular-nums text-lol-text">
                     {friend.games} games
                   </span>
                   <QualityValue
                     tier={qualityTier("winRate", rate, winRateMode, friend.games)}
                     games={friend.games}
-                    className="w-16 text-right font-mono text-title font-semibold tabular-nums"
+                    className="w-16 text-right text-title font-semibold tabular-nums"
                   >
                     {rate.toFixed(1)}%
                   </QualityValue>

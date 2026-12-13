@@ -1,10 +1,12 @@
 import { db } from "../db";
 import { getSetting } from "./settings";
 import {
+  ARAM_QUEUE_IDS,
   ARENA_QUEUE_IDS,
   MAYHEM_QUEUE_IDS,
   NO_CS_QUEUE_IDS,
   NO_STATS_QUEUE_IDS,
+  NORMAL_QUEUE_IDS,
   QUEUE_GROUP_ARENA,
   QUEUE_SCOPE_NORMAL,
   QUEUE_SCOPE_ARAM,
@@ -12,6 +14,7 @@ import {
   QUEUE_SCOPE_MAYHEM,
   QUEUE_SCOPE_RANKED,
   QUEUE_SCOPE_REST,
+  RANKED_QUEUE_IDS,
 } from "../../shared/queues";
 
 // Poro-Snax (base and upgraded) is handed out for free, so it skews item stats
@@ -71,24 +74,19 @@ export function applyQueueFilter(
     params.push(...MAYHEM_QUEUE_IDS);
     return;
   }
-  if (queue === QUEUE_SCOPE_RANKED) {
-    where.push(`${alias}.queue_id IN (?,?)`);
-    params.push(420, 440);
-    return;
-  }
-  if (queue === QUEUE_SCOPE_NORMAL) {
-    where.push(`${alias}.queue_id IN (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
-    params.push(400, 480, 830, 840, 850, 870, 880, 890, 900, 2000, 2010, 2020, 3140, 4310);
-    return;
-  }
-  if (queue === QUEUE_SCOPE_ARAM) {
-    where.push(`${alias}.queue_id IN (?,?,?,?)`);
-    params.push(65, 67, 100, 450);
-    return;
-  }
-  if (queue === QUEUE_SCOPE_ARENA) {
-    where.push(`${alias}.queue_id IN (?,?,?)`);
-    params.push(1700, 1740, 1750);
+  const scope =
+    queue === QUEUE_SCOPE_RANKED
+      ? RANKED_QUEUE_IDS
+      : queue === QUEUE_SCOPE_NORMAL
+        ? NORMAL_QUEUE_IDS
+        : queue === QUEUE_SCOPE_ARAM
+          ? ARAM_QUEUE_IDS
+          : queue === QUEUE_SCOPE_ARENA
+            ? ARENA_QUEUE_IDS
+            : null;
+  if (scope) {
+    where.push(`${alias}.queue_id IN (${scope.map(() => "?").join(", ")})`);
+    params.push(...scope);
     return;
   }
   if (queue != null) {

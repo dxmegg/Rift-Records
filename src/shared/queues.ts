@@ -74,6 +74,22 @@ export const QUEUE_SCOPE_ARAM = -6;
 export const QUEUE_SCOPE_ARENA = -7;
 export const QUEUE_GROUP_ARENA = -3;
 
+export const RANKED_QUEUE_IDS = [420, 440];
+export const NORMAL_QUEUE_IDS = [
+  400, 480, 830, 840, 850, 870, 880, 890, 900, 2000, 2010, 2020, 3140, 4310,
+];
+export const ARAM_QUEUE_IDS = [65, 67, 100, QUEUE_ID_ARAM];
+
+// The history tab a queue belongs to; "Other" covers the queues no tab lists
+export function modeLabel(queueId: number): string {
+  if (MAYHEM_QUEUE_IDS.includes(queueId) || queueId === QUEUE_ID_MAYHEM_CUSTOM) return "Mayhem";
+  if (RANKED_QUEUE_IDS.includes(queueId)) return "Ranked";
+  if (NORMAL_QUEUE_IDS.includes(queueId)) return "Normal";
+  if (ARAM_QUEUE_IDS.includes(queueId)) return "ARAM";
+  if (ARENA_QUEUE_IDS.includes(queueId)) return "Arena";
+  return "Other";
+}
+
 // Queues and scopes with no real vision game: wards and vision score are (almost) always 0 there.
 // queue: a queue id or a QUEUE_SCOPE_*; undefined = all queues, which has vision.
 const NO_VISION = new Set<number>([

@@ -187,3 +187,32 @@ export function groupDaysAndSessions(
     return { ...stats(dayMatches), key, ...groupLabels(grouping, id), sessions };
   });
 }
+
+export interface BreakdownRow {
+  label: string;
+  wins: number;
+  losses: number;
+  avgScore: number | null;
+}
+
+// A newest-first list split by `key`: the groups come back oldest first
+export function breakdown<T extends { win: number; score: number | null }>(
+  games: T[],
+  key: (game: T) => string,
+): BreakdownRow[] {
+  const groups = new Map<string, T[]>();
+  for (const game of [...games].reverse()) {
+    const label = key(game);
+    groups.set(label, [...(groups.get(label) ?? []), game]);
+  }
+  return [...groups].map(([label, rows]) => {
+    const wins = rows.filter((g) => g.win).length;
+    const scores = rows.flatMap((g) => (g.score == null ? [] : [g.score]));
+    return {
+      label,
+      wins,
+      losses: rows.length - wins,
+      avgScore: scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null,
+    };
+  });
+}

@@ -19,11 +19,13 @@ import {
 } from "../src/shared/match-build.ts";
 import { groupTeammates } from "../src/shared/groups.ts";
 import {
+  breakdown,
   groupDaysAndSessions,
   latestSession,
   uniqueGames,
 } from "../src/renderer/lib/matchSessions.ts";
 import { parseTimeline } from "../src/main/timeline.ts";
+import { modeLabel } from "../src/shared/queues.ts";
 
 // Match build and premades
 const e = (event_type, ms, more) => ({
@@ -258,4 +260,17 @@ assert.equal(countText("18:25", 0.5), "18:25");
   assert.deepEqual(sizes, [0, 1, 3, 1]);
   const ids = uniqueGames([{ game_id: 2 }, { game_id: 2 }, { game_id: 1 }]).map((g) => g.game_id);
   assert.deepEqual(ids, [2, 1]);
+  const rows = breakdown(
+    [
+      { win: 1, score: 80, queue_id: 420 },
+      { win: 0, score: null, queue_id: 2400 },
+      { win: 1, score: 60, queue_id: 420 },
+    ],
+    (g) => modeLabel(g.queue_id),
+  );
+  assert.deepEqual(rows, [
+    { label: "Ranked", wins: 2, losses: 0, avgScore: 70 },
+    { label: "Mayhem", wins: 0, losses: 1, avgScore: null },
+  ]);
+  assert.equal(modeLabel(3270), "Mayhem");
 }
