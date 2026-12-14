@@ -36,7 +36,6 @@ ARAM Mayhem comes first. Every other queue is tracked too.
 ## Brand Commitments
 
 - Name: Rift Records.
-- Do not use Riot's logos, artwork or brand marks as decoration.
 - The visual system is documented in `DESIGN.md`.
 
 ## Product Principles
