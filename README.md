@@ -46,15 +46,6 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 - **(CHANGED)** Backups in Settings keeps export, import, folders and automatic backups; the rest moved to the Database Manager
 - Various small fixes
 
-## Screenshots
-
-![Home dashboard](docs/screenshots/home.png)
-
-|                                                  |                                            |
-| ------------------------------------------------ | ------------------------------------------ |
-| ![Match history](docs/screenshots/match-history.png) | ![Champions](docs/screenshots/champions.png) |
-| ![Augments](docs/screenshots/augments.png)       | ![Trends](docs/screenshots/trends.png)     |
-
 ## Features
 
 - **Automatic tracking**: detects the League client and stores games as you play, also from the system tray
