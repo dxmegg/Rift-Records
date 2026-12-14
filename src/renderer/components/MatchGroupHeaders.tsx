@@ -30,20 +30,24 @@ function StatPills({ s }: { s: GroupStats }) {
   );
 }
 
-export function DayHeader({ day }: { day: MatchDay }) {
+export function DayHeader({ day, partial }: { day: MatchDay; partial?: boolean }) {
   return (
     <div className="mb-3 mt-2">
       <div className="flex flex-wrap items-center gap-3">
         <span className="h-2 w-2 rotate-45 bg-lol-crimson" aria-hidden="true" />
         <h2 className="font-display text-section font-bold text-lol-text-bright">{day.label}</h2>
         {day.dateLabel && <span className="text-body text-lol-text">{day.dateLabel}</span>}
-        <span className="text-body text-lol-text">
-          {formatNumber(day.games)} {day.games === 1 ? "game" : "games"} ·{" "}
-          {formatPlaytime(day.playedSec)} played
-        </span>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <StatPills s={day} />
-        </div>
+        {!partial && (
+          <>
+            <span className="text-body text-lol-text">
+              {formatNumber(day.games)} {day.games === 1 ? "game" : "games"} ·{" "}
+              {formatPlaytime(day.playedSec)} played
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <StatPills s={day} />
+            </div>
+          </>
+        )}
       </div>
       <div className="mt-2 h-[2px] bg-gradient-to-r from-lol-crimson/50 via-lol-crimson/15 to-transparent" />
     </div>
@@ -54,23 +58,43 @@ function clock(ms: number) {
   return new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 }
 
-export function SessionHeader({ session, total }: { session: MatchSession; total: number }) {
+export function SessionHeader({
+  session,
+  total,
+  partialDay,
+  cut,
+}: {
+  session: MatchSession;
+  total: number;
+  // Numbers count from the start of the day, unknown until all of it is loaded
+  partialDay?: boolean;
+  // Some of this session's games are not loaded yet
+  cut?: boolean;
+}) {
+  const title = partialDay
+    ? "Session"
+    : `Session ${session.index}${total > 1 ? ` of ${total}` : ""}`;
   return (
     <div className="mb-2 flex flex-wrap items-center gap-3">
       <span className="font-display text-body font-bold uppercase tracking-wider text-lol-crimson-bright">
-        Session {session.index}
-        {total > 1 ? ` of ${total}` : ""}
+        {title}
       </span>
-      <span className="text-body font-mono tabular-nums text-lol-text">
-        {session.dated && `${formatDate(session.startMs)} · `}
-        {clock(session.startMs)} – {clock(session.endMs)}
-      </span>
-      <span className="text-body text-lol-text">
-        {formatNumber(session.games)} {session.games === 1 ? "game" : "games"}
-      </span>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <StatPills s={session} />
-      </div>
+      {cut ? (
+        <span className="text-body text-lol-text">More games load as you scroll</span>
+      ) : (
+        <>
+          <span className="text-body font-mono tabular-nums text-lol-text">
+            {session.dated && `${formatDate(session.startMs)} · `}
+            {clock(session.startMs)} – {clock(session.endMs)}
+          </span>
+          <span className="text-body text-lol-text">
+            {formatNumber(session.games)} {session.games === 1 ? "game" : "games"}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <StatPills s={session} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

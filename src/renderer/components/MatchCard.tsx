@@ -1,4 +1,4 @@
-import { type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { memo, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { kdaValue, qualityTier } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
 import { useNavigate } from "react-router-dom";
@@ -97,14 +97,19 @@ function BarStat({
   );
 }
 
-export function MatchCard({
+export const MatchCard = memo(function MatchCard({
   match,
   championName,
   onContextMenu,
+  onOpen,
+  returned,
 }: {
   match: MatchListItem;
   championName: string;
-  onContextMenu?: (e: MouseEvent) => void;
+  onContextMenu?: (e: MouseEvent, match: MatchListItem) => void;
+  onOpen?: (match: MatchListItem) => void;
+  // The card the user just came back from
+  returned?: boolean;
 }) {
   const navigate = useNavigate();
   const runeData = useRuneData();
@@ -123,7 +128,10 @@ export function MatchCard({
   const runeSetup = splitRuneSelections(runeIds, match.primary_style, match.secondary_style);
   const items = [match.item0, match.item1, match.item2, match.item3, match.item4, match.item5];
 
-  const open = () => navigate(`/match/${match.game_id}`, { state: { account: match.puuid } });
+  const open = () => {
+    onOpen?.(match);
+    navigate(`/match/${match.game_id}`, { state: { account: match.puuid } });
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -154,8 +162,8 @@ export function MatchCard({
       tabIndex={0}
       onClick={open}
       onKeyDown={onKeyDown}
-      onContextMenu={onContextMenu}
-      className={`grid cursor-pointer items-center gap-x-3 gap-y-3 overflow-hidden rounded-card py-3 @min-[1520px]:min-h-[116px] @min-[1520px]:gap-y-0 @min-[1520px]:py-0 border ${wash}${match.score === 100 ? " record-frame" : ""} pr-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
+      onContextMenu={onContextMenu && ((e) => onContextMenu(e, match))}
+      className={`grid cursor-pointer items-center gap-x-3 gap-y-3 overflow-hidden rounded-card py-3 @min-[1520px]:min-h-[116px] @min-[1520px]:gap-y-0 @min-[1520px]:py-0 border ${wash}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-4 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
     >
       {/* Result band: the one strong colour block, full card height */}
       <div
@@ -336,4 +344,4 @@ export function MatchCard({
       </div>
     </article>
   );
-}
+});

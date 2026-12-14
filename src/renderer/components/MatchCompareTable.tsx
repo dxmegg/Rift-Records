@@ -243,7 +243,23 @@ function show(v: number | null, fmt?: "k") {
 
 // One column per player; the best value in each row is bright, the viewer's own column is gold,
 // the rest are dimmed. Rows are grouped in their own boxed sections.
-export function MatchCompareTable({ players }: { players: ParsedParticipant[] }) {
+// A row nobody recorded is left out. On the Howling Abyss so is one that is zero for everyone:
+// barons, wards and the rest of Summoner's Rift do not exist there.
+export function hasData(
+  value: (p: ParsedParticipant) => number | null,
+  players: ParsedParticipant[],
+  abyss: boolean,
+) {
+  return players.some((p) => (abyss ? !!value(p) : value(p) != null));
+}
+
+export function MatchCompareTable({
+  players,
+  abyss,
+}: {
+  players: ParsedParticipant[];
+  abyss: boolean;
+}) {
   const ordered = useMemo(
     () => [...players].sort((a, b) => a.teamId - b.teamId || a.participantId - b.participantId),
     [players],
@@ -255,7 +271,7 @@ export function MatchCompareTable({ players }: { players: ParsedParticipant[] })
       key={p.participantId}
       className={`px-2 py-1.5 text-center font-mono tabular-nums ${
         p.isSelf
-          ? "font-bold text-lol-gold"
+          ? "font-bold text-lol-crimson-bright"
           : best
             ? "font-bold text-lol-text-bright"
             : "text-fg-subtle"
@@ -274,7 +290,7 @@ export function MatchCompareTable({ players }: { players: ParsedParticipant[] })
               <span className="flex items-center gap-2">Comparison</span>
             </th>
             {ordered.map((p) => (
-              <th key={p.participantId} className="px-2 pb-1">
+              <th key={p.participantId} className="px-2 pb-1" title={p.summonerName}>
                 <div
                   className={`mx-auto w-fit border-b-2 pb-1 ${
                     p.win ? "border-lol-win" : "border-lol-loss"
@@ -307,7 +323,7 @@ export function MatchCompareTable({ players }: { players: ParsedParticipant[] })
         </tbody>
         {GROUPS.map((group) => ({
           title: group.title,
-          rows: group.rows.filter((row) => ordered.some((p) => row.value(p) != null)),
+          rows: group.rows.filter((row) => hasData(row.value, ordered, abyss)),
         }))
           .filter((group) => group.rows.length > 0)
           .map((group) => (

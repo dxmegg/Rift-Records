@@ -1,7 +1,16 @@
 import { ACTIVE_ACCOUNT_EVENT } from "../lib/accountsEvent";
 import { useViewState } from "../hooks/useViewState";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { useNavigate, useNavigationType } from "react-router-dom";
 import { toast } from "sonner";
 import type { MatchListItem } from "../../shared/api";
 import { DayHeader, SessionHeader } from "../components/MatchGroupHeaders";
@@ -26,6 +35,14 @@ import { useScopedQueue } from "../lib/historyScope";
 import type { MatchFilterOptions, MatchSort, MatchSortDir } from "../lib/types";
 
 const PAGE_SIZE = 25;
+
+// Where the list was left, so Back from a match returns to the same card
+let leftAt = 0;
+let leftGame = "";
+const gameKey = (match: MatchListItem) => `${match.game_id}:${match.puuid}`;
+const markLeft = (match: MatchListItem) => {
+  leftGame = gameKey(match);
+};
 
 function MenuItem({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
@@ -187,6 +204,40 @@ export default function MatchHistoryTab() {
     return () => observer.disconnect();
   }, [loadMore]);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const goingBack = useNavigationType() === "POP";
+  const restored = useRef(false);
+  useLayoutEffect(() => {
+    const scroller = rootRef.current?.closest(".overflow-y-auto");
+    if (!scroller || matches.length === 0) return;
+    if (!restored.current) {
+      restored.current = true;
+      if (goingBack) scroller.scrollTop = leftAt;
+    }
+    const save = () => {
+      leftAt = scroller.scrollTop;
+    };
+    scroller.addEventListener("scroll", save, { passive: true });
+    return () => scroller.removeEventListener("scroll", save);
+  }, [matches.length, goingBack]);
+
+  const filtered =
+    championFilter !== undefined ||
+    patchFilter !== undefined ||
+    localQueue !== undefined ||
+    resultFilter !== undefined ||
+    favoritesOnly;
+  const clearFilters = () => {
+    setChampionFilter(undefined);
+    setPatchFilter(undefined);
+    setQueueFilter(undefined);
+    setResultFilter(undefined);
+    setFavoritesOnly(false);
+  };
+  const failed = (what: string) => (err: unknown) => {
+    toast(what, { description: err instanceof Error ? err.message : String(err) });
+  };
+
   // Days and sessions only read right when the list is in time order
   const [grouping] = useSessionGrouping();
   const days = useMemo(
@@ -196,21 +247,25 @@ export default function MatchHistoryTab() {
         : null,
     [sort, matches, grouping],
   );
+  // Stable, so opening the menu does not redraw every card
+  const openMenu = useCallback((e: MouseEvent, match: MatchListItem) => {
+    e.preventDefault();
+    setContextMenu({ x: e.clientX, y: e.clientY, match });
+  }, []);
   const renderCard = (match: MatchListItem, index: number) => (
     <MatchCard
       // The combined view can list one game once per tracked account
       key={`${match.game_id}-${index}`}
       match={match}
       championName={getChampionName(champData, match.champion_id)}
-      onContextMenu={(e) => {
-        e.preventDefault();
-        setContextMenu({ x: e.clientX, y: e.clientY, match });
-      }}
+      onContextMenu={openMenu}
+      onOpen={markLeft}
+      returned={goingBack && gameKey(match) === leftGame}
     />
   );
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-5 pr-4">
+    <div ref={rootRef} className="flex min-h-full w-full flex-col gap-5 pr-4">
       <Panel variant="featured">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
           <h1 className="font-display text-section font-bold text-lol-text-bright">
@@ -294,49 +349,51 @@ export default function MatchHistoryTab() {
           </div>
         </div>
 
-        {matches.length > 0 && (
-          <p className="mb-2 text-caption text-lol-text">
-            Damage, healing and damage taken bars are scaled to the highest value in that game, so
-            their lengths do not compare between games.
-          </p>
-        )}
-
         {loading && matches.length === 0 && (
           <p className="py-8 text-center text-body text-lol-text">Loading matches...</p>
         )}
-        {!loading && error && matches.length === 0 && (
-          <p className="py-8 text-center text-body text-lol-loss-text">
-            Unable to load matches: {error.message}
-          </p>
-        )}
         {!loading && !error && matches.length === 0 && (
-          <p className="py-8 text-center text-body text-lol-text">
-            No games match the current filters.
-          </p>
+          <div className="flex flex-col items-center gap-3 py-8 text-body text-lol-text">
+            <p>{filtered ? "No games match the current filters." : "No games here yet."}</p>
+            {filtered && <FilterChip onClick={clearFilters}>Clear filters</FilterChip>}
+          </div>
         )}
 
-        <div className="overflow-x-auto pb-1">
+        {/* No sideways scroller: the window is never narrower than the list, and one would
+            stop the column labels from sticking */}
+        <div className="pb-1">
           <div className={MATCH_LIST_CLASS}>
-            {/* Grouped lists repeat the column labels under every session header */}
-            {!days && matches.length > 0 && <MatchCardHeader />}
+            {matches.length > 0 && (
+              <div className="sticky -top-6 z-10 bg-[var(--theme-card)] pt-2">
+                <MatchCardHeader />
+              </div>
+            )}
             {days ? (
               <div className="flex flex-col gap-6">
-                {days.map((day) => (
-                  <section key={day.key}>
-                    <DayHeader day={day} />
-                    <div className="flex flex-col gap-4">
-                      {day.sessions.map((session) => (
-                        <div key={session.key}>
-                          <SessionHeader session={session} total={day.sessions.length} />
-                          <MatchCardHeader />
-                          <div className="flex flex-col gap-2">
-                            {session.matches.map(renderCard)}
+                {days.map((day, dayIndex) => {
+                  // The oldest day on screen may still have games to load: no totals yet
+                  const partial = hasMore && dayIndex === days.length - 1;
+                  return (
+                    <section key={day.key}>
+                      <DayHeader day={day} partial={partial} />
+                      <div className="flex flex-col gap-4">
+                        {day.sessions.map((session, i) => (
+                          <div key={session.key}>
+                            <SessionHeader
+                              session={session}
+                              total={day.sessions.length}
+                              partialDay={partial}
+                              cut={partial && i === day.sessions.length - 1}
+                            />
+                            <div className="flex flex-col gap-2">
+                              {session.matches.map(renderCard)}
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                ))}
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })}
               </div>
             ) : (
               <div className="flex flex-col gap-2">{matches.map(renderCard)}</div>
@@ -348,23 +405,43 @@ export default function MatchHistoryTab() {
         {loading && matches.length > 0 && (
           <div className="py-3 text-center text-body text-lol-text">Loading...</div>
         )}
+        {!loading && error && (
+          <div role="alert" className="flex flex-col items-center gap-3 py-6 text-body">
+            <p className="text-lol-loss-text">Unable to load matches: {error.message}</p>
+            <FilterChip onClick={() => void reload()}>Try again</FilterChip>
+          </div>
+        )}
       </Panel>
 
       {contextMenu && (
         <ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={() => setContextMenu(null)}>
-          <MenuItem onClick={() => toggleFavorite(contextMenu.match)}>
+          <MenuItem
+            onClick={() =>
+              void toggleFavorite(contextMenu.match).catch(failed("Favorite not saved"))
+            }
+          >
             <span className={contextMenu.match.favorite ? "text-amber-400" : "text-lol-text"}>
               {contextMenu.match.favorite ? "★" : "☆"}
             </span>
             {contextMenu.match.favorite ? "Remove from Favorites" : "Add to Favorites"}
           </MenuItem>
-          <MenuItem onClick={() => void copyId(contextMenu.match.game_id)}>Copy match ID</MenuItem>
+          <MenuItem
+            onClick={() =>
+              void copyId(contextMenu.match.game_id).catch(failed("Match ID not copied"))
+            }
+          >
+            Copy match ID
+          </MenuItem>
           <MenuItem
             onClick={() => navigate(`/wip/database-manager/game/${contextMenu.match.game_id}`)}
           >
             Open in Game Inspector
           </MenuItem>
-          <MenuItem onClick={() => void redownload(contextMenu.match.game_id)}>
+          <MenuItem
+            onClick={() =>
+              void redownload(contextMenu.match.game_id).catch(failed("The download did not start"))
+            }
+          >
             Download this game again
           </MenuItem>
         </ContextMenu>

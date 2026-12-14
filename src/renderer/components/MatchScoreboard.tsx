@@ -541,7 +541,8 @@ function TeamScoreboard({
       <h3
         className={`px-4 py-2 text-title font-display font-bold uppercase tracking-wider bg-gradient-to-r to-transparent ${isWin ? "from-lol-win/30 via-lol-win/10 text-lol-win" : "from-lol-loss/30 via-lol-loss/10 text-lol-loss-text"}`}
       >
-        Team {teamId === 100 ? "1" : "2"} — {remake ? "Remake" : isWin ? "Victory" : "Defeat"}
+        {teamId === 100 ? "Blue team" : teamId === 200 ? "Red team" : `Team ${teamId}`} —{" "}
+        {remake ? "Remake" : isWin ? "Victory" : "Defeat"}
       </h3>
 
       {/* Column headers, then the team totals under the columns they add up */}

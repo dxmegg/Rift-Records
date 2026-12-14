@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useIpc } from "../hooks/useIpc";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
+import { FilterChip } from "../components/FilterChip";
 import { LiveGameData } from "../components/live/LiveGameData";
 import { PeakStats } from "../components/live/PeakStats";
 import { Title } from "../components/live/shared";
@@ -15,6 +16,9 @@ import { MatchPostGame, MatchTeams } from "../components/MatchPostGame";
 import MatchScoreboard from "../components/MatchScoreboard";
 import { MatchTimeline } from "../components/MatchTimeline";
 import { queueLabel } from "../components/QueueSelect";
+import { QualityValue } from "../components/QualityValue";
+import { kdaValue, qualityTier } from "../lib/quality";
+import { minimapForGameMode, qualityMode } from "../../shared/queues";
 import { readRating } from "../../shared/opScore";
 import {
   formatDuration,
@@ -62,6 +66,7 @@ export default function MatchDetailPage() {
     data: detail,
     loading,
     error,
+    refetch,
   } = useIpc<MatchDetail>(
     () =>
       validGameId
@@ -71,7 +76,8 @@ export default function MatchDetailPage() {
   );
 
   useEffect(() => {
-    window.api.getAllSummonerPuuids().then(setPuuids);
+    // Without the list nobody is marked as you; the match itself still shows
+    window.api.getAllSummonerPuuids().then(setPuuids, () => setPuuids(null));
   }, []);
 
   const players = useMemo(
@@ -82,6 +88,8 @@ export default function MatchDetailPage() {
     players.find((p) => p.puuid && p.puuid === (detail?.viewPuuid ?? detail?.game.puuid)) ??
     players.find((p) => p.isSelf);
   const win = !!detail?.stats?.win;
+  const remake = !!detail?.game.is_remake;
+  const abyss = minimapForGameMode(detail?.game.game_mode) === minimapForGameMode("ARAM");
   const score = readRating(detail?.stats?.score_breakdown_json);
   const rating = score?.score ?? detail?.stats?.score;
   const badge = score ? score.badge : detail?.stats?.score_badge;
@@ -120,7 +128,13 @@ export default function MatchDetailPage() {
           <header
             className="app-tile app-tile-featured flex shrink-0 flex-wrap items-stretch overflow-hidden p-0"
             style={
-              { "--tile-accent": win ? "var(--theme-win)" : "var(--theme-loss)" } as CSSProperties
+              {
+                "--tile-accent": remake
+                  ? "var(--theme-border)"
+                  : win
+                    ? "var(--theme-win)"
+                    : "var(--theme-loss)",
+              } as CSSProperties
             }
           >
             <div
@@ -142,9 +156,11 @@ export default function MatchDetailPage() {
 
             <div
               className={`flex flex-1 flex-wrap items-center gap-x-8 gap-y-4 p-5 ${
-                win
-                  ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-win)_18%,transparent),transparent_45%)]"
-                  : "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-loss)_18%,transparent),transparent_45%)]"
+                remake
+                  ? ""
+                  : win
+                    ? "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-win)_18%,transparent),transparent_45%)]"
+                    : "bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-loss)_18%,transparent),transparent_45%)]"
               }`}
             >
               <div className="flex items-center gap-4">
@@ -174,8 +190,17 @@ export default function MatchDetailPage() {
                     {self.kills} / <span className="text-lol-loss-text">{self.deaths}</span> /{" "}
                     {self.assists}
                   </div>
-                  <div className="mt-1.5 text-body font-semibold text-lol-gold">
-                    {kdaRatio(self.kills, self.deaths, self.assists)} KDA
+                  <div className="mt-1.5 text-body font-semibold text-lol-text">
+                    <QualityValue
+                      tier={qualityTier(
+                        "kda",
+                        kdaValue(self.kills, self.deaths, self.assists),
+                        qualityMode(detail.game.queue_id),
+                      )}
+                    >
+                      {kdaRatio(self.kills, self.deaths, self.assists)}
+                    </QualityValue>{" "}
+                    KDA
                   </div>
                 </div>
               )}
@@ -198,7 +223,7 @@ export default function MatchDetailPage() {
               )}
 
               {self && (
-                <div className="ml-auto flex flex-wrap gap-2">
+                <div className="flex min-w-[720px] flex-1 flex-wrap justify-end gap-2 *:flex-1 2xl:*:max-w-[150px]">
                   {!detail.game.is_remake && rating != null && (
                     <Tile label="Rift Rating" sub={score?.cls ?? badge ?? undefined}>
                       <ScoreBreakdownTrigger
@@ -235,9 +260,13 @@ export default function MatchDetailPage() {
             <MatchScoreboard detail={detail} champData={champData} puuids={puuids} />
           )}
           {tab === "overview" && <MatchPostGame data={detail.postGame} players={players} />}
-          {tab === "table" && <MatchTeams teams={detail.teams} />}
-          {tab === "table" && players.length > 0 && <MatchCompareTable players={players} />}
-          {tab === "graphs" && players.length > 0 && <MatchGraphs players={players} />}
+          {tab === "table" && <MatchTeams teams={detail.teams} abyss={abyss} />}
+          {tab === "table" && players.length > 0 && (
+            <MatchCompareTable players={players} abyss={abyss} />
+          )}
+          {tab === "graphs" && players.length > 0 && (
+            <MatchGraphs players={players} abyss={abyss} />
+          )}
           {tab === "timeline" && players.length > 0 && (
             <MatchTimeline
               gameId={parsedGameId}
@@ -268,6 +297,11 @@ export default function MatchDetailPage() {
               : error
                 ? `Could not load this match: ${error}`
                 : "This match is not stored."}
+          {validGameId && !loading && error && (
+            <FilterChip className="ml-3" onClick={() => void refetch()}>
+              Try again
+            </FilterChip>
+          )}
         </p>
       )}
 

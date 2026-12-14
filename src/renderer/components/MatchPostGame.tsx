@@ -1,4 +1,6 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
+import { FilterChip } from "./FilterChip";
 import type { MatchTeamRecord, ParsedParticipant } from "../../shared/api";
 import { formatNumber } from "../lib/format";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
@@ -18,6 +20,8 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+const CHALLENGES_SHOWN = 5;
+
 // What the client only offers after a game: grades, mastery, honor, challenges
 export function MatchPostGame({
   data,
@@ -27,6 +31,7 @@ export function MatchPostGame({
   players: ParsedParticipant[];
 }) {
   const champData = useChampionData();
+  const [showAll, setShowAll] = useState(false);
   const post = (data ?? {}) as Data;
   const mastery = post.mastery_updates;
   const honor: Data[] = post.honor ?? [];
@@ -71,7 +76,7 @@ export function MatchPostGame({
         )}
         {challenges.length > 0 && (
           <Block title="Challenges">
-            {challenges.map((c) => (
+            {(showAll ? challenges : challenges.slice(0, CHALLENGES_SHOWN)).map((c) => (
               <div key={c.id}>
                 {c.name}: +{formatNumber(c.after - c.before)}
                 {c.level !== c.levelBefore ? ` (now ${c.level})` : ""}
@@ -79,7 +84,7 @@ export function MatchPostGame({
             ))}
           </Block>
         )}
-        {statstones.length > 0 && (
+        {showAll && statstones.length > 0 && (
           <Block title="Statstones">
             {statstones.map(([key, value]) => (
               <div key={key}>
@@ -88,7 +93,7 @@ export function MatchPostGame({
             ))}
           </Block>
         )}
-        {counters.length > 0 && (
+        {showAll && counters.length > 0 && (
           <Block title="Mayhem counters after the game">
             {counters.map((c) => (
               <div key={c.name}>
@@ -98,6 +103,11 @@ export function MatchPostGame({
           </Block>
         )}
       </div>
+      {(challenges.length > CHALLENGES_SHOWN || statstones.length > 0 || counters.length > 0) && (
+        <FilterChip className="mt-3" onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "Show less" : "Show all"}
+        </FilterChip>
+      )}
     </Panel>
   );
 }
@@ -117,15 +127,24 @@ const TEAM_ROWS: Array<[string, keyof MatchTeamRecord, boolean?]> = [
   ["First herald", "first_herald", true],
 ];
 
-export function MatchTeams({ teams }: { teams: MatchTeamRecord[] | undefined }) {
+const RIFT_ONLY = /baron|dragon|herald|horde|atakhan/;
+
+export function MatchTeams({
+  teams,
+  abyss,
+}: {
+  teams: MatchTeamRecord[] | undefined;
+  abyss: boolean;
+}) {
   if (!teams?.length) return null;
+  const rows = TEAM_ROWS.filter(([, key]) => !(abyss && RIFT_ONLY.test(key)));
   return (
     <div className="app-tile shrink-0 overflow-x-auto p-3">
       <table className="w-full text-body font-mono tabular-nums">
         <thead>
           <tr className="text-lol-gold">
             <th className="px-3 text-left">Team</th>
-            {TEAM_ROWS.map(([label]) => (
+            {rows.map(([label]) => (
               <th key={label} className="px-2 text-center font-semibold">
                 {label}
               </th>
@@ -138,7 +157,7 @@ export function MatchTeams({ teams }: { teams: MatchTeamRecord[] | undefined }) 
               <td className={`px-3 py-1 ${team.win ? "text-lol-win" : "text-lol-loss-text"}`}>
                 {team.team_id === 100 ? "Blue" : team.team_id === 200 ? "Red" : team.team_id}
               </td>
-              {TEAM_ROWS.map(([label, key, flag]) => (
+              {rows.map(([label, key, flag]) => (
                 <td key={label} className="px-2 text-center">
                   {flag ? (team[key] ? "✓" : "—") : team[key]}
                 </td>

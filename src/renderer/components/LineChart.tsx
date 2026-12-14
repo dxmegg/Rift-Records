@@ -78,7 +78,9 @@ export function LineChart({
   const H = height;
   const P = 16;
   const hasYAxis = yTicks != null && yTicks.length > 0;
-  const plotLeft = hasYAxis ? 36 : 0;
+  // Room for the longest label: a signed five-digit lead is wider than the default
+  const labelChars = Math.max(0, ...(yTicks ?? []).map((t) => String(yFormat?.(t) ?? t).length));
+  const plotLeft = hasYAxis ? Math.max(36, labelChars * 7 + 10) : 0;
   const plotRight = W - 4;
   const lo = min ?? Math.min(...chartValues) - 1;
   const hi = max ?? Math.max(...chartValues) + 1;

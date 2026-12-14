@@ -66,7 +66,7 @@ export function MatchTimeline({
   gameMode?: string | null;
 }) {
   const minimap = minimapForGameMode(gameMode);
-  const { data, loading } = useIpc<TimelineData | null>(
+  const { data, loading, error } = useIpc<TimelineData | null>(
     () => window.api.getTimeline(gameId),
     [gameId],
   );
@@ -76,7 +76,9 @@ export function MatchTimeline({
       <p className="text-body text-lol-text">
         {loading
           ? "Loading timeline…"
-          : "No timeline saved for this game yet. The app downloads it while the League client is open."}
+          : error
+            ? `Could not load the timeline: ${error}`
+            : "No timeline saved for this game yet. The app downloads it while the League client is open."}
       </p>
     );
   }

@@ -117,12 +117,14 @@ export function ProfileAugments({
         row: winning,
         detail: `${rate(winning.wins, winning.picks).toFixed(1)}% win rate over ${winning.picks} picks`,
       },
-      weakest && {
-        label: "Weakest pick",
-        tone: "text-lol-loss-text",
-        row: weakest,
-        detail: `${rate(weakest.wins, weakest.picks).toFixed(1)}% win rate over ${weakest.picks} picks`,
-      },
+      // With one sampled augment, or all level, the best and the weakest are the same one
+      weakest !== winning &&
+        weakest && {
+          label: "Weakest pick",
+          tone: "text-lol-loss-text",
+          row: weakest,
+          detail: `${rate(weakest.wins, weakest.picks).toFixed(1)}% win rate over ${weakest.picks} picks`,
+        },
     ].filter((h): h is Exclude<typeof h, false | undefined> => Boolean(h));
   }, [stats]);
   const rarityPicks = useMemo(() => {
@@ -670,8 +672,8 @@ export function ProfilePlayInsights({
               title="A pause longer than 90 minutes starts a new session"
               className="text-body text-lol-text"
             >
-              {sessions.length} total · avg{" "}
-              {sessions.length ? (inPeriod.length / sessions.length).toFixed(1) : "0"} games
+              {sessions.length > 0 &&
+                `${sessions.length} total · avg ${(inPeriod.length / sessions.length).toFixed(1)} games`}
             </span>
           }
         >

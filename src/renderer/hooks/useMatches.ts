@@ -43,8 +43,10 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
     // `quiet`: a new game reloads the list without the loading line
     async (reset = false, quiet = false) => {
       const id = ++requestId.current;
+      const shown = offsetRef.current;
       // A filter change invalidates the offset even if its response never lands
-      if (reset) offsetRef.current = 0;
+      // A quiet reload keeps it: if that fails, the rows on screen are still the loaded ones
+      if (reset && !quiet) offsetRef.current = 0;
       resetting.current = reset;
       // The first page seen for these filters draws at once and refreshes behind it
       const key = `matches|${JSON.stringify([championId, patch, queue, account, sort, sortDir, multikillsKey, favorites, resultFilter, timePeriod, pageSize])}`;
@@ -59,8 +61,12 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
       if (!quiet) setLoading(true);
       setError(null);
       const offset = reset ? 0 : offsetRef.current;
+      // A reload or a return to the list asks again for every row that was already on screen
+      const limit = reset
+        ? Math.max(pageSize, quiet ? shown : (known?.matches.length ?? 0))
+        : pageSize;
       try {
-        const result = await window.api.getMatchHistory(pageSize, offset, {
+        const result = await window.api.getMatchHistory(limit, offset, {
           championId,
           patch,
           queue,
@@ -78,7 +84,11 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
           remember(key, result);
           setMatches(result.matches);
         } else {
-          setMatches((prev) => [...prev, ...result.matches]);
+          setMatches((prev) => {
+            const all = [...prev, ...result.matches];
+            remember(key, { matches: all, total: result.total });
+            return all;
+          });
         }
         offsetRef.current = offset + result.matches.length;
         setTotal(result.total);
@@ -118,8 +128,9 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
   }, [load]);
 
   const loadMore = useCallback(() => {
-    if (!loading && !resetting.current && hasMore) load(false);
-  }, [loading, hasMore, load]);
+    // Not after a failure: the list's observer would ask again at once, forever
+    if (!loading && !error && !resetting.current && hasMore) load(false);
+  }, [loading, error, hasMore, load]);
 
   // After a change to the data: the list on screen stays until the new one is in
   const reload = useCallback(() => load(true, true), [load]);
