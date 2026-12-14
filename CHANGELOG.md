@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.3 (2026-12-14)
+
+- New Last Game tab: the finished match in tabs, compared with your average; Live Game can switch to it when a match ends and opens by itself when one starts.
+- See what killed you, in a single match and across your games.
+- Faster: the database is read in the background, so the window no longer stalls, and pages you open again appear at once.
+- Home shows your last session by mode or by day, with larger, easier to read text. Every mode now uses the violet accent.
+- Your Profile is simpler and faster, and its panels follow the selected period and mode.
+- Champions, Items and Augments: lists keep your place when you go back, filters can be cleared in one click, and load errors offer a retry.
+- Champion pages follow the selected patch and period in the weekly chart, queues and keystones; items and augments in their lists open their own pages.
+- Match History returns you to the match you opened and says when something could not be loaded; match details leave out Summoner's Rift statistics on the Howling Abyss.
+- Sync carries on past a broken game and never stores a partial one; storage cannot be moved while the database is being written to.
+- Repairing data can replace old zeroes with real values.
+
 ## 1.1.2 (2026-12-12)
 
 - Rift Rating now scores how you played, without a win bonus and without performance tags; crowd control is weighed against what the champion usually does. Stored matches are scored again after the update.

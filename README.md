@@ -6,6 +6,14 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 
 ## Recent Changes
 
+**1.1.3**
+
+- **(NEW)** Last Game tab, and what killed you per match and across games
+- **(IMPROVED)** Faster pages: the database is read in the background
+- **(IMPROVED)** Champions, Items, Augments, Match History and Your Profile: keep your place, clear filters, visible load errors
+- **(CHANGED)** Home shows your last session by mode or day; one violet accent in every mode
+- Various small fixes
+
 **1.1.2**
 
 - **(CHANGED)** Rift Rating scores play style, without a win bonus or performance tags; redesigned score window
@@ -38,15 +46,6 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 - **(CHANGED)** Backups in Settings keeps export, import, folders and automatic backups; the rest moved to the Database Manager
 - Various small fixes
 
-**1.0.4**
-
-- **(NEW)** Database Manager in Settings: scan for missing data, repair, download, check backups and table sizes
-- **(NEW)** Accounts and Static data panels: rank, mastery, challenges and honor for every saved account
-- **(NEW)** Full match data for every queue, and new games appear in every view on their own
-- **(IMPROVED)** Trends: Augments tab, CC time, multikills, map sides, summoner spells and richer charts
-- **(CHANGED)** Check button in the title bar replaces Sync; questions open inside the app instead of Windows dialogs
-- Various small fixes
-
 ## Screenshots
 
 ![Home dashboard](docs/screenshots/home.png)
@@ -60,6 +59,7 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 
 - **Automatic tracking**: detects the League client and stores games as you play, also from the system tray
 - **Live Game**: your stats, both teams, lead charts, events and peak stats while a match is running
+- **Last Game**: the finished match compared with your average, and what killed you
 - **Match history**: grouped by day and session, with a detailed page per match (items, runes, augments, per-player stats)
 - **Champions, Items, Augments**: win rates, KDA, damage, gold, multikills and detailed breakdowns
 - **Match timeline**: gold and XP lead and a kill map for ARAM Mayhem games
