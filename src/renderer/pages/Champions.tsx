@@ -1,20 +1,22 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { qualityMode } from "../../shared/queues";
 import { kdaValue, qualityTier, scoreClass } from "../lib/quality";
 import { QualityValue } from "../components/QualityValue";
 import { useNavigate } from "react-router-dom";
 import type { ChampionStats, HomeTimePeriod } from "../../shared/api";
 import ChampionIcon from "../components/ChampionIcon";
-import ScrollMore, { SCROLL_PAGE } from "../components/ScrollMore";
+import ScrollMore from "../components/ScrollMore";
+import { useListPlace } from "../hooks/useListPlace";
 import { HeroTile, HighlightTile, SplashHero } from "../components/SplashHero";
 import { Title } from "../components/live/shared";
 import { ChampionCombobox } from "../components/ChampionCombobox";
-import { FilterSelect } from "../components/FilterSelect";
+import { PeriodButtons } from "../components/PeriodButtons";
+import QueueSelect from "../components/QueueSelect";
 import { Hint } from "../components/Hint";
 import PatchSelect from "../components/PatchSelect";
+import { Button } from "../components/ui/button";
 import { getAccountsWithData, getChampionName, useChampionData } from "../hooks/useChampions";
 import { useScopedQueue } from "../lib/historyScope";
-import { useActiveMode } from "../hooks/useActiveMode";
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useViewState } from "../hooks/useViewState";
@@ -59,9 +61,7 @@ const COLUMNS: Array<{
 
 // Wide columns for the larger type; win rate holds pill + bar on one line
 const CHAMP_GRID =
-  "grid min-w-[1166px] grid-cols-[36px_minmax(160px,1fr)_56px_44px_44px_150px_132px_58px_62px_58px_84px_80px_80px_120px] items-center";
-
-// Top three ranks get a medal colour, the rest stay muted
+  "grid min-w-[1174px] grid-cols-[36px_minmax(160px,1fr)_56px_44px_44px_150px_132px_58px_62px_58px_84px_80px_80px_128px] items-center";
 
 function HighlightCard({
   title,
@@ -91,14 +91,11 @@ function HighlightCard({
 }
 
 export default function Champions() {
-  const grid = CHAMP_GRID;
-  const cellY = "py-4";
   const champData = useChampionData();
   const navigate = useNavigate();
   const [patch, setPatch] = useViewState<string | undefined>("champions.patch", undefined);
   const [queue, setQueue] = useViewState<number | undefined>("champions.queue", undefined);
   const scopedQueue = useScopedQueue(queue);
-  const [dataMode] = useActiveMode();
   const [activeAccountRaw] = useActiveAccount();
   const account = activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
   const { data: accounts } = useIpc(getAccountsWithData, [], false);
@@ -113,7 +110,7 @@ export default function Champions() {
   const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("champions.timePeriod", "full");
   const periodLabel = timePeriod === "full" ? "All time" : `Last ${timePeriod}`;
 
-  const { data, loading, error } = useScopedIpc(
+  const { data, loading, error, refetch } = useScopedIpc(
     () => window.api.getChampionStats(patch, scopedQueue, account, timePeriod),
     [patch, scopedQueue, account, timePeriod],
   );
@@ -123,13 +120,23 @@ export default function Champions() {
     null,
   );
   const [searchText, setSearchText] = useViewState("champions.query", "");
+  const [searchReset, setSearchReset] = useState(0);
   const [sortKey, setSortKey] = useViewState<ColumnKey>("champions.tableSortKey", "games");
   const [sortDir, setSortDir] = useViewState<"asc" | "desc">("champions.tableSortDir", "desc");
 
-  const [visible, setVisible] = useState(SCROLL_PAGE);
-  useEffect(
-    () => setVisible(SCROLL_PAGE),
-    [championFilter, searchText, sortKey, sortDir, patch, scopedQueue, account, timePeriod],
+  const place = useListPlace(
+    "champions",
+    JSON.stringify([
+      championFilter,
+      searchText,
+      sortKey,
+      sortDir,
+      patch,
+      scopedQueue,
+      account,
+      timePeriod,
+    ]),
+    data != null,
   );
 
   const filtered = useMemo(() => {
@@ -159,7 +166,7 @@ export default function Champions() {
         case "wr":
           return r.games > 0 ? r.wins / r.games : 0;
         case "kda_detail":
-          return r.wins * 10000 + r.kills + r.assists;
+          return r.avg_kills + r.avg_assists;
         case "kda":
           return r.deaths > 0 ? (r.kills + r.assists) / r.deaths : r.kills + r.assists;
         case "csmin":
@@ -254,22 +261,15 @@ export default function Champions() {
       value: totalGames > 0 ? `${((totalWins / totalGames) * 100).toFixed(1)}%` : "—",
       caption: "among shown champions",
     },
-    {
-      label: "Games per champion",
-      value: filtered.length > 0 ? (totalGames / filtered.length).toFixed(1) : "—",
-      caption: "average sample",
-    },
   ];
   const emptyTableMessage = loading
     ? "Updating champion statistics…"
-    : error && !data
-      ? "Could not load champion statistics."
-      : data?.length === 0
-        ? "No champion games recorded for this selection."
-        : "No champions match your filters";
+    : data?.length === 0
+      ? "No champion games recorded for this selection."
+      : "No champions match your filters";
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-5">
+    <div ref={place.ref} className="flex min-h-full w-full flex-col gap-5">
       <SplashHero championId={mostPlayed?.champion_id}>
         <div>
           <h1 className="font-display text-display font-bold leading-none text-lol-text-bright">
@@ -280,7 +280,7 @@ export default function Champions() {
           </p>
         </div>
         <div
-          className="grid grid-cols-2 gap-3 xl:grid-cols-4"
+          className="grid grid-cols-3 gap-3"
           role="group"
           aria-label="Champion statistics"
           aria-busy={loading}
@@ -299,40 +299,11 @@ export default function Champions() {
           >
             All champions summary
           </button>
-          {dataMode !== "mayhem" && (
-            <FilterSelect
-              value={queue != null ? String(queue) : undefined}
-              onChange={(v) => setQueue(v === undefined ? undefined : Number(v))}
-              placeholder="All queues"
-              allowClear
-              title="Queue"
-              options={[
-                { value: "420", label: "Ranked Solo" },
-                { value: "440", label: "Ranked Flex" },
-                { value: "450", label: "ARAM" },
-                { value: "400", label: "Normal" },
-                { value: "1700", label: "Arena" },
-              ]}
-            />
-          )}
+          <QueueSelect value={queue} onChange={setQueue} />
           <PatchSelect value={patch} onChange={setPatch} />
-          <div className="inline-flex h-9 items-center rounded-tile border border-lol-border/60 bg-lol-card/40 p-[3px]">
-            {(["24h", "7d", "30d", "full"] as const).map((period) => (
-              <button
-                key={period}
-                type="button"
-                onClick={() => setTimePeriod(period)}
-                className={`h-full rounded-tile px-2.5 text-caption font-semibold transition-colors ${
-                  period === timePeriod
-                    ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
-                    : "text-lol-text hover:text-lol-text-bright"
-                }`}
-              >
-                {period === "full" ? "Full" : period}
-              </button>
-            ))}
-          </div>
+          <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
           <ChampionCombobox
+            key={searchReset}
             value={championFilter}
             onChange={setChampionFilter}
             onQueryChange={setSearchText}
@@ -378,7 +349,7 @@ export default function Champions() {
           value={highestScore?.avg_score != null ? highestScore.avg_score.toFixed(0) : "—"}
           caption={
             highestScore
-              ? `across ${formatNumber(highestScore.games)} games`
+              ? `minimum 10 games · ${formatNumber(highestScore.games)} games`
               : "No champion meets the minimum"
           }
           champData={champData}
@@ -401,14 +372,30 @@ export default function Champions() {
         >
           All champions
         </Title>
-        <div className="scroll @container">
+        {error && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-body text-lol-text">
+            <p role="status">
+              {data
+                ? "Could not refresh champions. Showing last loaded results."
+                : "Could not load champion statistics."}
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </div>
+        )}
+        <div className="@container">
           <div
             role="table"
             // Scales the table down in narrow windows instead of cutting columns off
-            className="tbl ct !text-title @max-[1150px]:[zoom:0.88] @max-[1010px]:[zoom:0.78]"
+            className="tbl ct !text-title @max-[1175px]:[zoom:0.88] @max-[1035px]:[zoom:0.78] @max-[1175px]:overflow-x-auto"
           >
-            <div role="rowgroup">
-              <div role="row" className={grid}>
+            {/* Stays in view while the rows scroll; only possible when nothing scrolls sideways */}
+            <div
+              role="rowgroup"
+              className="sticky -top-6 z-10 bg-[var(--theme-bg-elevated)] pt-3 @max-[1175px]:static"
+            >
+              <div role="row" className={CHAMP_GRID}>
                 {COLUMNS.map(({ key, label, align }) => (
                   <div
                     key={label}
@@ -440,21 +427,37 @@ export default function Champions() {
               </div>
             </div>
             <div role="rowgroup" className="flex flex-col gap-1.5">
-              {sorted.length === 0 ? (
-                <div role="row" className={grid}>
+              {error && !data ? null : sorted.length === 0 ? (
+                <div role="row" className={CHAMP_GRID}>
                   <div role="cell" className="col-span-full px-2.5 py-2 text-left">
                     <p role="status">{emptyTableMessage}</p>
+                    {!loading && !!data?.length && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="mt-2"
+                        onClick={() => {
+                          setChampionFilter(null);
+                          setSearchText("");
+                          // The search box keeps its own text, so it is redrawn
+                          setSearchReset((n) => n + 1);
+                        }}
+                      >
+                        Clear search
+                      </Button>
+                    )}
                   </div>
                 </div>
               ) : (
-                sorted.slice(0, visible).map((r, i) => {
+                sorted.slice(0, place.shown).map((r, i) => {
                   const wr = r.games > 0 ? (r.wins / r.games) * 100 : 0;
                   const kda = r.deaths > 0 ? (r.kills + r.assists) / r.deaths : null;
                   return (
                     <div
                       key={r.champion_id}
                       role="row"
-                      className={`${grid} cursor-pointer transition-colors rounded-card border border-lol-border/50 bg-black/25 hover:border-lol-border-hover hover:bg-white/[0.04]`}
+                      className={`${CHAMP_GRID} cursor-pointer transition-colors rounded-card border border-lol-border/50 bg-black/25 hover:border-lol-border-hover hover:bg-white/[0.04]`}
                       tabIndex={0}
                       data-champion-id={r.champion_id}
                       onClick={() => navigate(`/champions/${r.champion_id}`)}
@@ -464,13 +467,13 @@ export default function Champions() {
                     >
                       <div
                         role="cell"
-                        className={`px-2.5 ${cellY} ${COLUMNS[0].align} ${
+                        className={`px-2.5 py-4 ${COLUMNS[0].align} ${
                           i < 3 ? "font-bold text-lol-text-bright" : "text-fg-subtle"
                         }`}
                       >
                         {i + 1}
                       </div>
-                      <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[1].align}`}>
+                      <div role="cell" className={`px-2.5 py-4 ${COLUMNS[1].align}`}>
                         <div className="nm">
                           <ChampionIcon
                             championId={r.champion_id}
@@ -480,18 +483,18 @@ export default function Champions() {
                           <span>{getChampionName(champData, r.champion_id)}</span>
                         </div>
                       </div>
-                      <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[2].align}`}>
+                      <div role="cell" className={`px-2.5 py-4 ${COLUMNS[2].align}`}>
                         {formatNumber(r.games)}
                       </div>
-                      <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[3].align}`}>
+                      <div role="cell" className={`px-2.5 py-4 ${COLUMNS[3].align}`}>
                         <span className="text-lol-win">{formatNumber(r.wins)}</span>
                       </div>
-                      <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[4].align}`}>
+                      <div role="cell" className={`px-2.5 py-4 ${COLUMNS[4].align}`}>
                         <span className="text-lol-loss-text">{formatNumber(r.games - r.wins)}</span>
                       </div>
                       <div
                         role="cell"
-                        className={`flex items-center justify-end gap-2 px-2.5 ${cellY} ${COLUMNS[5].align}`}
+                        className={`flex items-center justify-end gap-2 px-2.5 py-4 ${COLUMNS[5].align}`}
                       >
                         <QualityValue
                           tier={qualityTier("winRate", wr, qualityMode(scopedQueue), r.games)}
@@ -509,7 +512,7 @@ export default function Champions() {
                       </div>
                       <div
                         role="cell"
-                        className={`px-2.5 ${cellY} ${COLUMNS[6].align} text-fg-subtle whitespace-nowrap`}
+                        className={`px-2.5 py-4 ${COLUMNS[6].align} text-fg-subtle whitespace-nowrap`}
                       >
                         <>
                           <span className="text-lol-text-bright">{r.avg_kills.toFixed(1)}</span>
@@ -519,7 +522,7 @@ export default function Champions() {
                           <span className="text-lol-assist">{r.avg_assists.toFixed(1)}</span>
                         </>
                       </div>
-                      <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[7].align}`}>
+                      <div role="cell" className={`px-2.5 py-4 ${COLUMNS[7].align}`}>
                         <QualityValue
                           tier={qualityTier(
                             "kda",
@@ -530,12 +533,12 @@ export default function Champions() {
                           {kda != null ? kda.toFixed(2) : "Perfect"}
                         </QualityValue>
                       </div>
-                      <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[8].align}`}>
+                      <div role="cell" className={`px-2.5 py-4 ${COLUMNS[8].align}`}>
                         {r.avg_cs_per_min?.toFixed(1) ?? "—"}
                       </div>
                       <div
                         role="cell"
-                        className={`px-2.5 ${cellY} ${COLUMNS[9].align} ${
+                        className={`px-2.5 py-4 ${COLUMNS[9].align} ${
                           r.avg_score != null
                             ? `${scoreClass(r.avg_score)} font-semibold`
                             : "text-lol-text"
@@ -543,7 +546,7 @@ export default function Champions() {
                       >
                         {r.avg_score?.toFixed(0) ?? "—"}
                       </div>
-                      <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[10].align}`}>
+                      <div role="cell" className={`px-2.5 py-4 ${COLUMNS[10].align}`}>
                         <>
                           <span className={r.mvps > 0 ? "text-lol-gold" : "text-fg-subtle"}>
                             {formatNumber(r.mvps)}
@@ -554,13 +557,13 @@ export default function Champions() {
                           </span>
                         </>
                       </div>
-                      <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[11].align}`}>
+                      <div role="cell" className={`px-2.5 py-4 ${COLUMNS[11].align}`}>
                         {formatNumber(r.avg_damage)}
                       </div>
-                      <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[12].align}`}>
+                      <div role="cell" className={`px-2.5 py-4 ${COLUMNS[12].align}`}>
                         <span className="text-lol-text-bright">{formatNumber(r.avg_gold)}</span>
                       </div>
-                      <div role="cell" className={`px-2.5 ${cellY} ${COLUMNS[13].align}`}>
+                      <div role="cell" className={`px-2.5 py-4 ${COLUMNS[13].align}`}>
                         <div className="ml-auto grid w-max grid-cols-2 gap-x-2 gap-y-0.5 text-caption font-mono tabular-nums">
                           <span className="mk0 whitespace-nowrap" title="Double kills">
                             D {formatNumber(r.double_kills)}
@@ -581,9 +584,7 @@ export default function Champions() {
                 })
               )}
             </div>
-            {sorted.length > visible && (
-              <ScrollMore onMore={() => setVisible((n) => n + SCROLL_PAGE)} />
-            )}
+            {sorted.length > place.shown && <ScrollMore onMore={place.showMore} />}
           </div>
         </div>
       </div>

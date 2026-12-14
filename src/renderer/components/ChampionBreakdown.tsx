@@ -5,12 +5,18 @@ import type { ItemDetail } from "../lib/types";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { formatDate, formatNumber, kdaRatio } from "../lib/format";
 import ChampionIcon from "./ChampionIcon";
+import { FilterChip } from "./FilterChip";
 import { SearchInput } from "./SearchInput";
 import WinRateBar from "./WinRateBar";
 import { Title } from "./live/shared";
 
 type ChampionSort = "games" | "winRate" | "name";
 const CHAMPIONS_PAGE_SIZE = 15;
+const SORTS: Array<{ key: ChampionSort; label: string }> = [
+  { key: "games", label: "Games" },
+  { key: "winRate", label: "Win rate" },
+  { key: "name", label: "Name" },
+];
 function ChampionColumn({ label, value }: { label: string; value: string }) {
   return (
     <span className="hidden w-24 shrink-0 text-right md:block">
@@ -39,7 +45,6 @@ export function ChampionBreakdown({
   const [championSortDesc, setChampionSortDesc] = useViewState("breakdown.sortDesc", true);
   const [championPage, setChampionPage] = useState(1);
   const filteredChampions = useMemo(() => {
-    if (!data) return [];
     const search = championSearch.trim().toLowerCase();
     const filtered = data.champions.filter((row) =>
       getChampionName(champions, row.champion_id).toLowerCase().includes(search),
@@ -92,24 +97,22 @@ export function ChampionBreakdown({
             value={championSearch}
             onChange={(event) => setChampionSearch(event.target.value)}
           />
-          <select
-            value={championSort}
-            onChange={(event) => setChampionSort(event.target.value as ChampionSort)}
-            className="h-9 rounded-tile border border-lol-border/60 bg-lol-card/40 px-2 text-caption text-lol-text-bright"
-            aria-label="Sort champions by"
-          >
-            <option value="games">Games</option>
-            <option value="winRate">Win rate</option>
-            <option value="name">Name</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => setChampionSortDesc((value) => !value)}
-            className="h-9 rounded-tile border border-lol-border/60 px-2 text-caption font-semibold text-lol-text-bright transition-colors hover:border-lol-crimson/40 hover:bg-white/[0.025]"
-            aria-label={`Sort ${championSortDesc ? "ascending" : "descending"}`}
-          >
-            {championSortDesc ? "↓" : "↑"}
-          </button>
+          {SORTS.map(({ key, label }) => (
+            <FilterChip
+              key={key}
+              active={championSort === key}
+              onClick={() => {
+                if (championSort === key) setChampionSortDesc((desc) => !desc);
+                else {
+                  setChampionSort(key);
+                  setChampionSortDesc(key !== "name");
+                }
+              }}
+            >
+              {label}
+              {championSort === key && (championSortDesc ? " ▾" : " ▴")}
+            </FilterChip>
+          ))}
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
@@ -138,7 +141,10 @@ export function ChampionBreakdown({
                 <span className="min-w-0 flex-1 truncate text-body font-semibold text-lol-text-bright">
                   {getChampionName(champions, row.champion_id)}
                 </span>
-                <ChampionColumn label="Taken" value={`${row.games} / ${row.championGames}`} />
+                <ChampionColumn
+                  label={noun === "item" ? "Built" : "Taken"}
+                  value={`${row.games} / ${row.championGames}`}
+                />
                 <ChampionColumn
                   label="KDA"
                   value={kdaRatio(
@@ -167,7 +173,7 @@ export function ChampionBreakdown({
               </button>
               {expandedChampion === row.champion_id && (
                 <div className="mt-1 rounded-card bg-black/25 px-6 py-2">
-                  {(row.matches ?? []).length > 0 ? (
+                  {row.matches.length > 0 ? (
                     row.matches.map((match) => (
                       <Link
                         to={`/match/${match.game_id}`}

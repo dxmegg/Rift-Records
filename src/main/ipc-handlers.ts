@@ -347,8 +347,15 @@ export function registerIpcHandlers() {
 
   ipcMain.handle(
     "db:champion-queue-stats",
-    (_event, championId: number | null, account?: string, queue?: number) => {
-      return read("getChampionQueueStats", championId, account, queue);
+    (
+      _event,
+      championId: number | null,
+      account?: string,
+      queue?: number,
+      patch?: string,
+      timePeriod?: HomeTimePeriod,
+    ) => {
+      return read("getChampionQueueStats", championId, account, queue, patch, timePeriod);
     },
   );
 
@@ -374,8 +381,9 @@ export function registerIpcHandlers() {
       account?: string,
       timePeriod?: HomeTimePeriod,
       queue?: number,
+      patch?: string,
     ) => {
-      return read("getChampionKeystones", championId, account, timePeriod, queue);
+      return read("getChampionKeystones", championId, account, timePeriod, queue, patch);
     },
   );
 
@@ -388,8 +396,15 @@ export function registerIpcHandlers() {
 
   ipcMain.handle(
     "db:champion-weekly-winrate",
-    (_event, championId: number | null, account?: string, queue?: number) => {
-      return read("getChampionWeeklyWinRate", championId, account, queue);
+    (
+      _event,
+      championId: number | null,
+      account?: string,
+      queue?: number,
+      patch?: string,
+      timePeriod?: HomeTimePeriod,
+    ) => {
+      return read("getChampionWeeklyWinRate", championId, account, queue, patch, timePeriod);
     },
   );
 

@@ -2486,6 +2486,8 @@ export interface ElectronAPI {
     championId: number | null,
     account?: string,
     queue?: number,
+    patch?: string,
+    timePeriod?: HomeTimePeriod,
   ) => Promise<ChampionQueueStat[]>;
   getChampionRoleStats: (
     championId: number | null,
@@ -2499,6 +2501,7 @@ export interface ElectronAPI {
     account?: string,
     timePeriod?: HomeTimePeriod,
     queue?: number,
+    patch?: string,
   ) => Promise<ChampionKeystoneStat[]>;
   getChampionRuneStats: (
     championId: number | null,
@@ -2510,6 +2513,8 @@ export interface ElectronAPI {
     championId: number | null,
     account?: string,
     queue?: number,
+    patch?: string,
+    timePeriod?: HomeTimePeriod,
   ) => Promise<ChampionWeeklyWinRate[]>;
   getChampionWeeklyMetrics: (
     championId: number,

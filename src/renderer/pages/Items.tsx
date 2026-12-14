@@ -51,7 +51,6 @@ const COMMON_ITEM_CLASSES: Record<string, Exclude<ItemClass, "All">> = {
 function itemBranch(data: ItemData, id: number): ItemClass {
   const item = data[id];
   const isBoots = (other: number) => data[other]?.categories?.includes("Boots");
-  // Neutral label: red, green and gold mean results and prestige, not item classes
   // Upgraded boots (Gunmetal Greaves) carry no Boots tag, only the boots they come from
   if (isBoots(id) || item?.from?.some(isBoots)) return "Boots";
   const name = item?.name ?? "";

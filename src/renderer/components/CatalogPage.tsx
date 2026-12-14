@@ -1,13 +1,14 @@
 import { useViewState } from "../hooks/useViewState";
 // Shared layout of the Items and Augments tabs: headline numbers, a few highlights and one dense,
 // sortable list that fits on the first screen
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
+import { useListPlace } from "../hooks/useListPlace";
 import { formatNumber } from "../lib/format";
 import { qualityColor, qualityTier, type QualityMode } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
 import { FilterChip } from "./FilterChip";
 import { SearchInput } from "./SearchInput";
-import ScrollMore, { SCROLL_PAGE } from "./ScrollMore";
+import ScrollMore from "./ScrollMore";
 import { Button } from "./ui/button";
 
 export type CatalogRow = {
@@ -46,7 +47,7 @@ const signed = (value: number) => `${value >= 0 ? "+" : ""}${value.toFixed(1)}`;
 const tone = (value: number) => (value >= 0 ? "text-lol-win" : "text-lol-loss-text");
 
 const COLUMNS =
-  "grid grid-cols-[2.5rem_minmax(11rem,2fr)_minmax(7rem,1fr)_minmax(9rem,1.3fr)_4.5rem_4.5rem_minmax(9rem,1.1fr)] items-center gap-3 px-3";
+  "grid grid-cols-[2.5rem_minmax(9rem,2fr)_minmax(5rem,1fr)_minmax(8rem,1.3fr)_4rem_4rem_minmax(8rem,1.1fr)] items-center gap-3 px-3";
 
 export function CatalogPage({
   title,
@@ -84,8 +85,7 @@ export function CatalogPage({
     desc: true,
   });
 
-  const [shownCount, setShownCount] = useState(SCROLL_PAGE);
-  useEffect(() => setShownCount(SCROLL_PAGE), [group, minGames, search, sort]);
+  const place = useListPlace(noun, JSON.stringify([group, minGames, search, sort]), !loading);
 
   const totals = useMemo(() => {
     const games = rows.reduce((sum, r) => sum + r.games, 0);
@@ -130,6 +130,11 @@ export function CatalogPage({
       });
   }, [rows, group, minGames, search, sort]);
 
+  const clear = () => {
+    setGroup("All");
+    setMinGames(0);
+    setSearch("");
+  };
   const hasRows = rows.length > 0;
   const average = totals.games > 0 ? `${totals.average.toFixed(1)}%` : "—";
 
@@ -146,11 +151,16 @@ export function CatalogPage({
     </button>
   );
 
+  const rated = (r: CatalogRow) => (
+    <QualityValue tier={qualityTier("winRate", winRate(r), mode, r.games)} games={r.games}>
+      {winRate(r).toFixed(1)}%
+    </QualityValue>
+  );
   const tooFew = `No ${noun} with ${HIGHLIGHT_MIN_PICKS}+ picks`;
   const highlight = (
     label: string,
     row: CatalogRow | null,
-    value: (r: CatalogRow) => string,
+    value: (r: CatalogRow) => ReactNode,
     empty = tooFew,
   ) => (
     <button
@@ -177,7 +187,7 @@ export function CatalogPage({
   );
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-4">
+    <div ref={place.ref} className="flex min-h-full w-full flex-col gap-4">
       <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
@@ -196,12 +206,14 @@ export function CatalogPage({
       {!loading && totals.games > 0 && (
         <div className="grid shrink-0 grid-cols-2 gap-3 min-[85rem]:grid-cols-4">
           {highlight("Most popular", totals.popular, (r) => formatNumber(r.games))}
-          {highlight("Best win rate", totals.strongest, (r) => `${winRate(r).toFixed(1)}%`)}
-          {highlight("Worst win rate", totals.weakest, (r) => `${winRate(r).toFixed(1)}%`)}
+          {highlight("Best win rate", totals.strongest, rated)}
+          {highlight("Worst win rate", totals.weakest, rated)}
           {highlight(
             "Rising since last patch",
             totals.rising,
-            (r) => `${signed(r.trend!)}`,
+            (r) => (
+              <span className={tone(r.trend!)}>{signed(r.trend!)}</span>
+            ),
             totals.enough === 0 ? tooFew : "No patch comparison",
           )}
           <p className="col-span-full text-caption text-lol-text">
@@ -275,9 +287,20 @@ export function CatalogPage({
                   : hasRows
                     ? `No ${noun} match these filters.`
                     : `No ${noun} recorded for this selection.`}
+                {!loading && hasRows && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="ml-3"
+                    onClick={clear}
+                  >
+                    Clear filters
+                  </Button>
+                )}
               </div>
             )
-          : visible.slice(0, shownCount).map((row, index) => {
+          : visible.slice(0, place.shown).map((row, index) => {
               const wr = winRate(row);
               const tier = qualityTier("winRate", wr, mode, row.games);
               return (
@@ -357,9 +380,7 @@ export function CatalogPage({
                 </button>
               );
             })}
-        {!loading && visible.length > shownCount && (
-          <ScrollMore onMore={() => setShownCount((n) => n + SCROLL_PAGE)} />
-        )}
+        {!loading && visible.length > place.shown && <ScrollMore onMore={place.showMore} />}
       </div>
     </div>
   );

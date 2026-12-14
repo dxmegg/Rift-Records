@@ -13,6 +13,7 @@ import WinRateBar from "./WinRateBar";
 import { Title } from "./live/shared";
 
 const ROW = "rounded-card border border-lol-border/40 bg-black/25";
+const COMPARE = "grid grid-cols-[110px_minmax(0,1fr)_76px_76px_64px] items-center gap-3";
 
 type Insights = Pick<ItemDetail, "picks" | "wins" | "baseline" | "champions" | "patchBreakdown">;
 type Games = ItemDetail["champions"][number]["matches"];
@@ -83,6 +84,20 @@ function Comparison({ data, games, noun }: { data: Insights; games: Games; noun:
         With and without this {noun}
       </Title>
       <div className="flex flex-col gap-1.5">
+        {/* The dots are the colours of the two bars */}
+        <div className={`${COMPARE} px-3 text-label font-bold uppercase text-fg-subtle`}>
+          <span />
+          <span />
+          <span className="flex items-center justify-end gap-1">
+            <i className="h-1.5 w-1.5 rounded-full bg-lol-crimson" />
+            With
+          </span>
+          <span className="flex items-center justify-end gap-1">
+            <i className="h-1.5 w-1.5 rounded-full bg-white/20" />
+            Without
+          </span>
+          <span className="text-right">Diff</span>
+        </div>
         {rows.map(({ label, mine, other, show }) => {
           // A rate differs in points, everything else relative to the value without the item
           const points = label === "Win rate";
@@ -90,10 +105,7 @@ function Comparison({ data, games, noun }: { data: Insights; games: Games; noun:
             mine != null && other ? (points ? mine - other : ((mine - other) / other) * 100) : null;
           const max = Math.max(mine ?? 0, other ?? 0) || 1;
           return (
-            <div
-              key={label}
-              className={`grid grid-cols-[110px_minmax(0,1fr)_76px_76px_64px] items-center gap-3 px-3 py-2 text-body ${ROW}`}
-            >
+            <div key={label} className={`${COMPARE} px-3 py-2 text-body ${ROW}`}>
               <span className="text-lol-text">{label}</span>
               <div className="flex flex-col gap-1">
                 <i
@@ -138,7 +150,10 @@ function BucketList({ title, rows }: { title: string; rows: Bucket[] }) {
               key={row.label}
               className={`flex h-10 shrink-0 items-center gap-3 px-3 text-body ${ROW}`}
             >
-              <span className="min-w-0 flex-1 truncate font-semibold text-lol-text-bright">
+              <span
+                title={row.label}
+                className="min-w-0 flex-1 truncate font-semibold text-lol-text-bright"
+              >
                 {row.label}
               </span>
               <span className="text-caption font-mono tabular-nums text-lol-text">
@@ -324,7 +339,7 @@ export function ItemInsights({ data, noun = "item" }: { data: Insights; noun?: s
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Comparison data={data} games={games} noun={noun} />
         <Panel variant="tile">
-          <Title aside={hint("last 12 months played")}>Win rate over time</Title>
+          <Title aside={hint("last 12 months played · dashed line: 50%")}>Win rate over time</Title>
           {months.length >= 2 ? (
             <LineChart
               values={rates}
@@ -341,12 +356,12 @@ export function ItemInsights({ data, noun = "item" }: { data: Insights; noun?: s
               height={260}
             />
           ) : (
-            <Empty text="Build it in at least two different months to see a trend" />
+            <Empty text={`Play with this ${noun} in two different months to see a trend`} />
           )}
         </Panel>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <BucketList title="By game length" rows={byGameLength(games)} />
         <BucketList title="By mode" rows={byQueue(games, queueLabel)} />
         <BucketList
@@ -359,7 +374,7 @@ export function ItemInsights({ data, noun = "item" }: { data: Insights; noun?: s
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
         <ChampionRanking
           title="Best with it"
           note="min 5 games"

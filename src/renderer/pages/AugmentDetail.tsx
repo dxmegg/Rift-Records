@@ -4,16 +4,19 @@ import { useActiveAccount } from "../hooks/useActiveAccount";
 import { getAugmentName, getItemName, useAugmentData, useItemData } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
 import { useViewState } from "../hooks/useViewState";
+import { useListPlace } from "../hooks/useListPlace";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatDuration, formatNumber, kdaRatio } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import AugmentIcon from "../components/AugmentIcon";
+import { BackLink } from "../components/BackLink";
 import { rarityOf } from "./Augments";
 import { ChampionBreakdown } from "../components/ChampionBreakdown";
 import { ItemInsights } from "../components/ItemInsights";
 import ItemIcon from "../components/ItemIcon";
 import { Panel } from "../components/Panel";
 import RiotText from "../components/RiotText";
+import { Button } from "../components/ui/button";
 import { HeroTile, SplashHero } from "../components/SplashHero";
 import WinRateBar from "../components/WinRateBar";
 import { Title } from "../components/live/shared";
@@ -58,19 +61,15 @@ export default function AugmentDetail() {
   const account = accountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : accountRaw;
   const augments = useAugmentData(patch);
   const items = useItemData(patch);
-  const { data, loading, error } = useIpc<AugmentDetail>(
+  const { data, loading, error, refetch } = useIpc<AugmentDetail>(
     () => window.api.getAugmentDetail(id, patch, scopedQueue, account),
     [id, patch, scopedQueue, account],
   );
 
-  const back = (
-    <Link
-      to="/augments"
-      className="w-fit rounded-tile border border-lol-border bg-[var(--theme-card)] px-3 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson/70"
-    >
-      ← All augments
-    </Link>
-  );
+  // Back from a match returns to the same place on this page
+  const place = useListPlace(`augment:${id}`, "", data != null);
+
+  const back = <BackLink to="/augments" label="All augments" />;
 
   if (loading || !data || data.picks === 0) {
     return (
@@ -83,6 +82,17 @@ export default function AugmentDetail() {
               ? "Loading augment details…"
               : "No games with this augment for the selected filters."}
         </p>
+        {error && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="self-center"
+            onClick={() => void refetch()}
+          >
+            Retry
+          </Button>
+        )}
       </div>
     );
   }
@@ -96,7 +106,7 @@ export default function AugmentDetail() {
   const winRate = (data.wins / data.picks) * 100;
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-5">
+    <div ref={place.ref} className="flex min-h-full w-full flex-col gap-5">
       {back}
 
       <SplashHero championId={data.champions[0]?.champion_id}>
@@ -129,7 +139,7 @@ export default function AugmentDetail() {
           <HeroTile
             label="Pick rate"
             value={`${((data.picks / Math.max(data.totalGames, 1)) * 100).toFixed(1)}%`}
-            sub={`${data.picks} of ${data.totalGames} games`}
+            sub={`${formatNumber(data.picks)} of ${formatNumber(data.totalGames)} games`}
           />
           <HeroTile
             label="Avg KDA"

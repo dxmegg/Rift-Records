@@ -125,8 +125,13 @@ const api: ElectronAPI = {
   ): Promise<ChampionStatBaseline> =>
     ipcRenderer.invoke("db:champion-stat-baseline", championId, patch, queue, account),
 
-  getChampionQueueStats: (championId: number | null, account?: string, queue?: number) =>
-    ipcRenderer.invoke("db:champion-queue-stats", championId, account, queue),
+  getChampionQueueStats: (
+    championId: number | null,
+    account?: string,
+    queue?: number,
+    patch?: string,
+    timePeriod?: HomeTimePeriod,
+  ) => ipcRenderer.invoke("db:champion-queue-stats", championId, account, queue, patch, timePeriod),
 
   getChampionRoleStats: (
     championId: number | null,
@@ -142,7 +147,8 @@ const api: ElectronAPI = {
     account?: string,
     timePeriod?: HomeTimePeriod,
     queue?: number,
-  ) => ipcRenderer.invoke("db:champion-keystones", championId, account, timePeriod, queue),
+    patch?: string,
+  ) => ipcRenderer.invoke("db:champion-keystones", championId, account, timePeriod, queue, patch),
 
   getChampionRuneStats: (
     championId: number | null,
@@ -151,8 +157,14 @@ const api: ElectronAPI = {
     account?: string,
   ) => ipcRenderer.invoke("db:champion-rune-stats", championId, patch, queue, account),
 
-  getChampionWeeklyWinRate: (championId: number | null, account?: string, queue?: number) =>
-    ipcRenderer.invoke("db:champion-weekly-winrate", championId, account, queue),
+  getChampionWeeklyWinRate: (
+    championId: number | null,
+    account?: string,
+    queue?: number,
+    patch?: string,
+    timePeriod?: HomeTimePeriod,
+  ) =>
+    ipcRenderer.invoke("db:champion-weekly-winrate", championId, account, queue, patch, timePeriod),
 
   getChampionWeeklyMetrics: (
     championId: number,

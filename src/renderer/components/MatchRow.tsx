@@ -21,6 +21,7 @@ import {
 import { parseRuneIds, splitRuneSelections } from "../lib/runes";
 
 const STYLE = `
+.match-row-box { container-type: inline-size; }
 .match-row {
   display: grid;
   align-items: center;
@@ -28,9 +29,8 @@ const STYLE = `
   padding: 12px 16px 12px 18px;
   border: 1px solid var(--theme-border);
   border-radius: var(--theme-radius-card);
-    transition: background-color 80ms, border-color 80ms;
+  transition: background-color 80ms, border-color 80ms;
   --edge: var(--theme-win);
-  container-type: inline-size;
   grid-template-columns: 76px minmax(170px, 1.1fr) 106px 58px 62px 172px 172px minmax(0, 1fr) 68px;
   grid-template-areas: "res champ kda cs score bars items multi time";
   background: var(--theme-card);
@@ -112,7 +112,7 @@ const STYLE = `
 .match-row .m-time b { display: block; font-family: var(--theme-font-display); font-size: 15px; font-weight: 600; }
 .match-row .m-time span { color: var(--theme-foreground-muted); font-size: 13px; }
 
-@container (max-width: 1100px) {
+@container (max-width: 1180px) {
   /* Two compact rows with the same column widths as the full layout, so nothing
      stretches edge to edge; the spare width goes to the last column */
   .match-row {
@@ -180,7 +180,7 @@ export function MatchRow({
   const runeSetup = splitRuneSelections(runeIds, match.primary_style, match.secondary_style);
 
   return (
-    <div>
+    <div className="match-row-box">
       <style>{STYLE}</style>
       <article
         className={`match-row${onToggle ? " cursor-pointer" : ""}${match.score === 100 ? " record-frame" : ""}`}

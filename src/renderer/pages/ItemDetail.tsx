@@ -1,21 +1,24 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { ItemDetail as ItemDetailData } from "../lib/types";
 import { useIpc } from "../hooks/useIpc";
 import { useScopedQueue } from "../lib/historyScope";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useViewState } from "../hooks/useViewState";
+import { useListPlace } from "../hooks/useListPlace";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { getItemName, useItemData } from "../hooks/useChampions";
 import ItemIcon from "../components/ItemIcon";
+import { BackLink } from "../components/BackLink";
 import { ChampionBreakdown } from "../components/ChampionBreakdown";
 import { EmptyState } from "../components/EmptyState";
 import { ItemInsights } from "../components/ItemInsights";
 import RiotText from "../components/RiotText";
+import { Button } from "../components/ui/button";
 import { Panel } from "../components/Panel";
 import { HeroTile, SplashHero } from "../components/SplashHero";
 import { Title } from "../components/live/shared";
-import { formatDuration, formatNumber } from "../lib/format";
+import { formatDuration, formatNumber, kdaRatio } from "../lib/format";
 import { QUEUE_LABELS } from "../../shared/queues";
 
 export default function ItemDetail() {
@@ -39,56 +42,58 @@ export default function ItemDetail() {
   const ids = [id, ...Object.keys(items).map(Number)].filter(
     (other, index) => index === 0 || (other !== id && name && items[other].name === name),
   );
-  const { data, loading, error } = useIpc<ItemDetailData>(
+  const { data, loading, error, refetch } = useIpc<ItemDetailData>(
     () => window.api.getOwnedItemDetail(ids, patch, queue, account),
     [ids.join(), patch, queue, account],
   );
-  const averageGameDuration = useMemo(() => {
-    const matches = data?.champions.flatMap((row) => row.matches) ?? [];
-    return matches.length > 0
-      ? matches.reduce((total, match) => total + match.game_duration, 0) / matches.length
-      : null;
-  }, [data]);
+  const games = data?.champions.flatMap((row) => row.matches) ?? [];
+  const total = (pick: (g: (typeof games)[number]) => number) =>
+    games.reduce((sum, g) => sum + pick(g), 0);
+  const averageKda = games.length
+    ? kdaRatio(
+        total((g) => g.kills),
+        total((g) => g.deaths),
+        total((g) => g.assists),
+      )
+    : "—";
+  const averageGameDuration = games.length ? total((g) => g.game_duration) / games.length : null;
 
-  const averageKda = useMemo(() => {
-    const matches = data?.champions.flatMap((row) => row.matches) ?? [];
-    if (matches.length === 0) return "—";
+  // Back from a match returns to the same place on this page
+  const place = useListPlace(`item:${id}`, "", data != null);
 
-    const totals = matches.reduce(
-      (total, match) => ({
-        kills: total.kills + match.kills,
-        deaths: total.deaths + match.deaths,
-        assists: total.assists + match.assists,
-      }),
-      { kills: 0, deaths: 0, assists: 0 },
-    );
-    if (totals.deaths === 0 && totals.kills + totals.assists > 0) return "Perfect";
-    return ((totals.kills + totals.assists) / Math.max(totals.deaths, 1)).toFixed(2);
-  }, [data]);
+  const back = <BackLink to="/items" label="All items" />;
 
-  if (loading || !data) {
+  if (loading || !data || data.picks === 0) {
     return (
-      <div className="flex min-h-full w-full items-center justify-center rounded-card border border-lol-border p-12 text-body text-lol-text">
-        {error ? `Could not load this item: ${error}` : "Loading item details…"}
+      <div className="flex w-full flex-col gap-5">
+        {back}
+        <div className="flex flex-col items-center gap-3 py-10 text-center text-body text-lol-text">
+          <p role="status">
+            {error
+              ? "Could not load this item."
+              : loading || !data
+                ? "Loading item details…"
+                : "No games with this item for the selected filters."}
+          </p>
+          {error && (
+            <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
 
   const item = items[id];
-  const back = "/items";
   const winRate = data.picks ? (data.wins / data.picks) * 100 : 0;
   const buildRate = data.totalGames ? (data.picks / data.totalGames) * 100 : 0;
   // Banner art: whoever builds this item the most
   const topBuilder = [...data.champions].sort((a, b) => b.games - a.games)[0]?.champion_id;
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-5">
-      <Link
-        to={back}
-        className="w-fit rounded-tile border border-lol-border bg-[var(--theme-card)] px-3 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson/70"
-      >
-        ← All items
-      </Link>
+    <div ref={place.ref} className="flex min-h-full w-full flex-col gap-5">
+      {back}
 
       <SplashHero championId={topBuilder}>
         <div className="flex items-center gap-5">
@@ -217,11 +222,8 @@ export default function ItemDetail() {
             >
               ×
             </button>
-            <img
-              src={`https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/items/icons2d/${id}.png`}
-              alt={getItemName(items, id)}
-              className="h-64 w-64 object-contain"
-            />
+            {/* The same cached art as the small icon, so it also works offline */}
+            <ItemIcon itemId={id} size={128} patch={patch} />
           </div>
         </div>
       )}

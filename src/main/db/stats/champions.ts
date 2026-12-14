@@ -99,6 +99,8 @@ export function getChampionQueueStats(
   championId: number | null,
   account?: string,
   queue?: number,
+  patch?: string,
+  timePeriod?: "24h" | "7d" | "30d" | "full",
 ): ChampionQueueStat[] {
   const source = statsSource(account);
   const where = ["g.is_remake = 0"];
@@ -107,6 +109,11 @@ export function getChampionQueueStats(
   where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
   const params: any[] = account && account !== "all" ? [account] : [];
   if (championId !== null) params.push(championId);
+  if (patch) {
+    where.push("g.game_version = ?");
+    params.push(patch);
+  }
+  pushTimeFilter(where, params, timePeriod);
   applyQueueFilter(where, params, queue);
   return db
     .prepare(`
@@ -190,6 +197,7 @@ export function getChampionKeystones(
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
   queue?: number,
+  patch?: string,
 ): Array<{
   runeId: number;
   picks: number;
@@ -207,6 +215,10 @@ export function getChampionKeystones(
   where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
   const params: any[] = account && account !== "all" ? [account] : [];
   if (championId !== null) params.push(championId);
+  if (patch) {
+    where.push("g.game_version = ?");
+    params.push(patch);
+  }
   pushTimeFilter(where, params, timePeriod);
   applyQueueFilter(where, params, queue);
 
@@ -397,6 +409,8 @@ export function getChampionWeeklyWinRate(
   championId: number | null,
   account?: string,
   queue?: number,
+  patch?: string,
+  timePeriod?: "24h" | "7d" | "30d" | "full",
 ): Array<{ weekStart: number; games: number; wins: number }> {
   // Groups by Monday 00:00 of each ISO week. Timestamps are epoch ms.
   const source = statsSource(account);
@@ -406,6 +420,11 @@ export function getChampionWeeklyWinRate(
   where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
   const params: any[] = account && account !== "all" ? [account] : [];
   if (championId !== null) params.push(championId);
+  if (patch) {
+    where.push("g.game_version = ?");
+    params.push(patch);
+  }
+  pushTimeFilter(where, params, timePeriod);
   applyQueueFilter(where, params, queue);
   return db
     .prepare(`

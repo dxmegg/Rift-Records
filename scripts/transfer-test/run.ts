@@ -1630,5 +1630,15 @@ for (const [name, query] of Object.entries(reads)) {
   const run = query as (...args: unknown[]) => unknown;
   assert.doesNotThrow(() => run(...(readArgs[name as keyof typeof reads] ?? [])), name);
 }
+// The champion page's patch reaches every panel: one nobody played leaves them empty
+assert.ok(reads.getChampionWeeklyWinRate(null).length > 0);
+assert.ok(reads.getChampionQueueStats(null).length > 0);
+for (const empty of [
+  reads.getChampionWeeklyWinRate(null, undefined, undefined, "0.0.0"),
+  reads.getChampionQueueStats(null, undefined, undefined, "0.0.0"),
+  reads.getChampionKeystones(null, undefined, undefined, undefined, "0.0.0"),
+]) {
+  assert.deepEqual(empty, []);
+}
 closeDatabase();
 console.log("transfer checks passed");

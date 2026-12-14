@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { scoreClass } from "../lib/quality";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
   AugmentStats,
   ChampionAllyRow,
@@ -29,6 +29,8 @@ import {
 } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
 import { useViewState } from "../hooks/useViewState";
+import { useListPlace } from "../hooks/useListPlace";
+import { BackLink } from "../components/BackLink";
 import { DeathSummaryView } from "../components/DeathSummaryView";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatDuration, formatNumber, formatPlain, formatPlaytime } from "../lib/format";
@@ -40,8 +42,10 @@ import ItemIcon from "../components/ItemIcon";
 import { LineChart } from "../components/LineChart";
 import { MatchRow } from "../components/MatchRow";
 import RuneIcon from "../components/RuneIcon";
-import { FilterSelect } from "../components/FilterSelect";
+import { PeriodButtons } from "../components/PeriodButtons";
+import QueueSelect from "../components/QueueSelect";
 import PatchSelect from "../components/PatchSelect";
+import { Button } from "../components/ui/button";
 import WinRateBar from "../components/WinRateBar";
 import { HeroTile, SplashHero } from "../components/SplashHero";
 import { Title } from "../components/live/shared";
@@ -97,21 +101,33 @@ function RateRow({
   name,
   games,
   wins,
+  to,
 }: {
   icon: ReactNode;
   name: string;
   games: number;
   wins: number;
+  // The page of the item or augment the row names
+  to?: string;
 }) {
-  return (
-    <div className="mb-1.5 flex h-10 items-center gap-2.5 rounded-tile border border-lol-border/40 bg-black/25 px-2.5 last:mb-0">
+  const className =
+    "mb-1.5 flex h-10 items-center gap-2.5 rounded-tile border border-lol-border/40 bg-black/25 px-2.5 last:mb-0";
+  const body = (
+    <>
       <div className="shrink-0">{icon}</div>
       <span className="min-w-0 flex-1 truncate text-body text-lol-text-bright">{name}</span>
       <span className="shrink-0 text-caption font-mono tabular-nums text-lol-text">{games}x</span>
       <div className="shrink-0">
         <WinRateBar wins={wins} total={games} />
       </div>
-    </div>
+    </>
+  );
+  return to ? (
+    <Link to={to} className={`${className} transition-colors hover:border-lol-crimson/60`}>
+      {body}
+    </Link>
+  ) : (
+    <div className={className}>{body}</div>
   );
 }
 
@@ -261,53 +277,84 @@ export default function ChampionDetail() {
   const itemData = useItemData(patch);
   const runeData = useRuneData();
 
-  const { data: allStats, loading: allStatsLoading } = useIpc<ChampionStats[]>(
-    () => window.api.getChampionStats(patch, scopedQueue, account, timePeriod),
-    [patch, scopedQueue, account, timePeriod],
+  // Queries that failed, so the page can say so instead of showing empty panels
+  const failed: Array<() => Promise<void>> = [];
+  const tracked = <Q extends { error: string | null; refetch: () => Promise<void> }>(query: Q) => {
+    if (query.error) failed.push(query.refetch);
+    return query;
+  };
+
+  const { data: allStats, loading: allStatsLoading } = tracked(
+    useIpc<ChampionStats[]>(
+      () => window.api.getChampionStats(patch, scopedQueue, account, timePeriod),
+      [patch, scopedQueue, account, timePeriod],
+    ),
   );
-  const { data: detail } = useIpc<ChampionDetailStats>(
-    () => window.api.getChampionDetailStats(id, patch, scopedQueue, account, timePeriod),
-    [id, patch, scopedQueue, account, timePeriod],
+  const { data: detail } = tracked(
+    useIpc<ChampionDetailStats>(
+      () => window.api.getChampionDetailStats(id, patch, scopedQueue, account, timePeriod),
+      [id, patch, scopedQueue, account, timePeriod],
+    ),
   );
-  const { data: globalDetail } = useIpc<GlobalChampionDetail | null>(
-    () => window.api.getGlobalChampionDetail(id, patch, scopedQueue, account, timePeriod),
-    [id, patch, scopedQueue, account, timePeriod],
+  const { data: globalDetail } = tracked(
+    useIpc<GlobalChampionDetail | null>(
+      () => window.api.getGlobalChampionDetail(id, patch, scopedQueue, account, timePeriod),
+      [id, patch, scopedQueue, account, timePeriod],
+    ),
   );
-  const { data: weekly } = useIpc<ChampionWeeklyWinRate[]>(
-    () => window.api.getChampionWeeklyWinRate(id, account, scopedQueue),
-    [id, account, scopedQueue],
+  const { data: weekly } = tracked(
+    useIpc<ChampionWeeklyWinRate[]>(
+      () => window.api.getChampionWeeklyWinRate(id, account, scopedQueue, patch, timePeriod),
+      [id, account, scopedQueue, patch, timePeriod],
+    ),
   );
-  const { data: roles } = useIpc<ChampionRoleStat[]>(
-    () => window.api.getChampionRoleStats(id, patch, scopedQueue, account, timePeriod),
-    [id, patch, scopedQueue, account, timePeriod],
+  const { data: roles } = tracked(
+    useIpc<ChampionRoleStat[]>(
+      () => window.api.getChampionRoleStats(id, patch, scopedQueue, account, timePeriod),
+      [id, patch, scopedQueue, account, timePeriod],
+    ),
   );
-  const { data: queues } = useIpc<ChampionQueueStat[]>(
-    () => window.api.getChampionQueueStats(id, account, scopedQueue),
-    [id, account, scopedQueue],
+  const { data: queues } = tracked(
+    useIpc<ChampionQueueStat[]>(
+      () => window.api.getChampionQueueStats(id, account, scopedQueue, patch, timePeriod),
+      [id, account, scopedQueue, patch, timePeriod],
+    ),
   );
-  const { data: keystones } = useIpc<ChampionKeystoneStat[]>(
-    () => window.api.getChampionKeystones(id, account, timePeriod, scopedQueue),
-    [id, account, timePeriod, scopedQueue],
+  const { data: keystones } = tracked(
+    useIpc<ChampionKeystoneStat[]>(
+      () => window.api.getChampionKeystones(id, account, timePeriod, scopedQueue, patch),
+      [id, account, timePeriod, scopedQueue, patch],
+    ),
   );
-  const { data: augments } = useIpc<AugmentStats[]>(
-    () => window.api.getAugmentStats(id ?? undefined, patch, scopedQueue, account, timePeriod),
-    [id, patch, scopedQueue, account, timePeriod],
+  const { data: augments } = tracked(
+    useIpc<AugmentStats[]>(
+      () => window.api.getAugmentStats(id ?? undefined, patch, scopedQueue, account, timePeriod),
+      [id, patch, scopedQueue, account, timePeriod],
+    ),
   );
-  const { data: matchups } = useIpc<ChampionMatchupRow[] | null>(
-    () => window.api.getChampionMatchupList(id, patch, scopedQueue, account, timePeriod),
-    [id, patch, scopedQueue, account, timePeriod],
+  const { data: matchups } = tracked(
+    useIpc<ChampionMatchupRow[] | null>(
+      () => window.api.getChampionMatchupList(id, patch, scopedQueue, account, timePeriod),
+      [id, patch, scopedQueue, account, timePeriod],
+    ),
   );
-  const { data: allies } = useIpc<ChampionAllyRow[] | null>(
-    () => window.api.getChampionAllyStats(id, patch, scopedQueue, account, timePeriod),
-    [id, patch, scopedQueue, account, timePeriod],
+  const { data: allies } = tracked(
+    useIpc<ChampionAllyRow[] | null>(
+      () => window.api.getChampionAllyStats(id, patch, scopedQueue, account, timePeriod),
+      [id, patch, scopedQueue, account, timePeriod],
+    ),
   );
-  const { data: records } = useIpc<ChampionRecordsResult | null>(
-    () => window.api.getChampionRecords(id, patch, scopedQueue, account, timePeriod),
-    [id, patch, scopedQueue, account, timePeriod],
+  const { data: records } = tracked(
+    useIpc<ChampionRecordsResult | null>(
+      () => window.api.getChampionRecords(id, patch, scopedQueue, account, timePeriod),
+      [id, patch, scopedQueue, account, timePeriod],
+    ),
   );
-  const { data: history } = useIpc<{ matches: MatchListItem[]; total: number }>(
-    () => window.api.getChampionMatchHistory(id, 8, 0, patch, scopedQueue, account, timePeriod),
-    [id, patch, scopedQueue, account, timePeriod],
+  const { data: history } = tracked(
+    useIpc<{ matches: MatchListItem[]; total: number }>(
+      () => window.api.getChampionMatchHistory(id, 8, 0, patch, scopedQueue, account, timePeriod),
+      [id, patch, scopedQueue, account, timePeriod],
+    ),
   );
 
   const stats = useMemo(() => {
@@ -317,12 +364,17 @@ export default function ChampionDetail() {
   const name = id === null ? "All champions" : getChampionName(champData, id);
   const mostPlayedId = allStats?.[0]?.champion_id;
 
+  // Back from a match returns to the same place on this page
+  const place = useListPlace(`champion:${championId}`, "", allStats != null);
+
   const streak = useMemo(() => {
     const matches = history?.matches ?? [];
     if (matches.length === 0) return null;
     const type = matches[0].win === 1 ? "W" : "L";
     const idx = matches.findIndex((m) => (m.win === 1 ? "W" : "L") !== type);
-    return { type, count: idx === -1 ? matches.length : idx };
+    // Only the latest few games are loaded, so a run through all of them may be longer
+    const more = idx === -1 && (history?.total ?? 0) > matches.length;
+    return { type, count: idx === -1 ? matches.length : idx, more };
   }, [history]);
 
   const series = useMemo(() => {
@@ -344,20 +396,17 @@ export default function ChampionDetail() {
   }, [weekly]);
 
   // Best / worst opponents and allies need a minimum sample or a 1-0 looks like a trend
-  const rated = (rows: Array<{ games: number; wins: number }> | null | undefined) =>
+  const rated = <T extends { games: number }>(rows: T[] | null | undefined) =>
     (rows ?? []).filter((r) => r.games >= MIN_MATCHUP_GAMES);
   const bestMatchups = rated(matchups)
-    .slice()
     .sort((a, b) => rateOf(b) - rateOf(a))
-    .slice(0, 5) as ChampionMatchupRow[];
+    .slice(0, 5);
   const worstMatchups = rated(matchups)
-    .slice()
     .sort((a, b) => rateOf(a) - rateOf(b))
-    .slice(0, 5) as ChampionMatchupRow[];
+    .slice(0, 5);
   const bestAllies = rated(allies)
-    .slice()
     .sort((a, b) => rateOf(b) - rateOf(a))
-    .slice(0, 5) as ChampionAllyRow[];
+    .slice(0, 5);
 
   const topItems = mergeItemsByName(
     (globalDetail?.items ?? []).filter((item) => !item.isTrinket),
@@ -376,15 +425,7 @@ export default function ChampionDetail() {
     (r): r is NonNullable<typeof r> => r != null && r.value > 0,
   );
 
-  const backButton = (
-    <button
-      type="button"
-      onClick={() => navigate("/champions")}
-      className="self-start rounded-tile border border-lol-border bg-[var(--theme-card)] px-3 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson/70"
-    >
-      ← All champions
-    </button>
-  );
+  const backButton = <BackLink to="/champions" label="All champions" />;
 
   if (allStatsLoading && !allStats) {
     return (
@@ -394,13 +435,24 @@ export default function ChampionDetail() {
       </div>
     );
   }
+  const retry = () => failed.forEach((refetch) => void refetch());
+  const failedNotice = failed.length > 0 && (
+    <div className="flex flex-wrap items-center justify-center gap-2 text-body text-lol-text">
+      <p role="status">Some champion statistics could not be loaded.</p>
+      <Button type="button" size="sm" variant="outline" onClick={retry}>
+        Retry
+      </Button>
+    </div>
+  );
   if (!stats || stats.games === 0) {
     return (
       <div className="flex w-full flex-col gap-5">
         {backButton}
-        <p className="py-10 text-center text-body text-lol-text">
-          {id === null ? "No games" : "No games with this champion"} for the selected filters.
-        </p>
+        {failedNotice || (
+          <p className="py-10 text-center text-body text-lol-text">
+            {id === null ? "No games" : "No games with this champion"} for the selected filters.
+          </p>
+        )}
       </div>
     );
   }
@@ -412,8 +464,9 @@ export default function ChampionDetail() {
   const pct = (v: number | null | undefined) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
 
   return (
-    <div className="flex w-full flex-col gap-5">
+    <div ref={place.ref} className="flex w-full flex-col gap-5">
       {backButton}
+      {failedNotice}
 
       <SplashHero championId={id ?? mostPlayedId}>
         <div className="flex items-center gap-5">
@@ -441,7 +494,8 @@ export default function ChampionDetail() {
                   }`}
                 >
                   {streak.type}
-                  {streak.count} streak
+                  {streak.count}
+                  {streak.more && "+"} streak
                 </span>
               )}
             </p>
@@ -492,43 +546,17 @@ export default function ChampionDetail() {
       </SplashHero>
 
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {dataMode !== "mayhem" && (
-          <FilterSelect
-            value={queue != null ? String(queue) : undefined}
-            onChange={(v) => setQueue(v === undefined ? undefined : Number(v))}
-            placeholder="All queues"
-            allowClear
-            title="Queue"
-            options={[
-              { value: "420", label: "Ranked Solo" },
-              { value: "440", label: "Ranked Flex" },
-              { value: "450", label: "ARAM" },
-              { value: "400", label: "Normal" },
-              { value: "1700", label: "Arena" },
-            ]}
-          />
-        )}
+        <QueueSelect value={queue} onChange={setQueue} />
         <PatchSelect value={patch} onChange={setPatch} />
-        <div className="inline-flex h-9 items-center rounded-tile border border-lol-border/60 bg-lol-card/40 p-[3px]">
-          {(["24h", "7d", "30d", "full"] as const).map((period) => (
-            <button
-              key={period}
-              type="button"
-              onClick={() => setTimePeriod(period)}
-              className={`h-full rounded-tile px-2.5 text-caption font-semibold transition-colors ${
-                period === timePeriod
-                  ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
-                  : "text-lol-text hover:text-lol-text-bright"
-              }`}
-            >
-              {period === "full" ? "Full" : period}
-            </button>
-          ))}
-        </div>
+        <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
       </div>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <Section title="Win rate over time" hint="weekly" className="xl:col-span-2">
+        <Section
+          title="Win rate over time"
+          hint="last 24 weeks played · dashed line: average"
+          className="xl:col-span-2"
+        >
           {series.values.length >= 2 ? (
             <LineChart
               values={series.values}
@@ -547,7 +575,7 @@ export default function ChampionDetail() {
               height={200}
             />
           ) : (
-            <Empty text="Play across at least two weeks to see a trend" />
+            <Empty text="Needs games in at least two weeks to show a trend" />
           )}
         </Section>
 
@@ -579,28 +607,29 @@ export default function ChampionDetail() {
 
       {id === null && detail && <SummaryPanels detail={detail} />}
 
-      {id !== null && (
-        <div
-          className={`grid grid-cols-1 gap-5 ${dataMode === "mayhem" ? "xl:grid-cols-2" : "xl:grid-cols-3"}`}
-        >
-          <Section title="Roles">
-            {(roles ?? []).length > 0 ? (
-              (roles ?? [])
-                .slice()
-                .sort((a, b) => b.games - a.games)
-                .map((r) => (
-                  <RateRow
-                    key={r.role}
-                    icon={<span className="block w-0" />}
-                    name={ROLE_LABELS[r.role] ?? r.role}
-                    games={r.games}
-                    wins={r.wins}
-                  />
-                ))
-            ) : (
-              <Empty />
-            )}
-          </Section>
+      {/* ARAM Mayhem has no positions or runes, and one queue would only repeat the header */}
+      {id !== null && (dataMode !== "mayhem" || (queues?.length ?? 0) > 1) && (
+        <div className={`grid grid-cols-1 gap-5 ${dataMode === "mayhem" ? "" : "xl:grid-cols-3"}`}>
+          {dataMode !== "mayhem" && (
+            <Section title="Roles">
+              {(roles ?? []).length > 0 ? (
+                (roles ?? [])
+                  .slice()
+                  .sort((a, b) => b.games - a.games)
+                  .map((r) => (
+                    <RateRow
+                      key={r.role}
+                      icon={<span className="block w-0" />}
+                      name={ROLE_LABELS[r.role] ?? r.role}
+                      games={r.games}
+                      wins={r.wins}
+                    />
+                  ))
+              ) : (
+                <Empty />
+              )}
+            </Section>
+          )}
           <Section title="Queues">
             {(queues ?? []).length > 0 ? (
               (queues ?? [])
@@ -619,7 +648,6 @@ export default function ChampionDetail() {
               <Empty />
             )}
           </Section>
-          {/* ARAM Mayhem has no runes */}
           {dataMode !== "mayhem" && (
             <Section title="Keystones">
               {topKeystones.length > 0 ? (
@@ -646,6 +674,7 @@ export default function ChampionDetail() {
             topItems.map((item) => (
               <RateRow
                 key={item.item_id}
+                to={`/items/${item.item_id}`}
                 icon={<ItemIcon itemId={item.item_id} size={26} patch={patch} />}
                 name={getItemName(itemData, item.item_id)}
                 games={item.picks}
@@ -661,6 +690,7 @@ export default function ChampionDetail() {
             topAugments.map((a) => (
               <RateRow
                 key={a.augment_id}
+                to={`/augments/${a.augment_id}`}
                 icon={<AugmentIcon augmentId={a.augment_id} size={26} />}
                 name={getAugmentName(augmentData, a.augment_id)}
                 games={a.picks}
@@ -736,7 +766,11 @@ export default function ChampionDetail() {
         </Section>
       )}
 
-      <Section title="Recent games" hint={`${history?.total ?? 0} total`}>
+      <Section
+        title="Recent games"
+        // The list keeps remakes and practice games, the numbers above leave them out
+        hint={`${history?.total ?? 0} total${(history?.total ?? 0) > games ? " · incl. games not counted above" : ""}`}
+      >
         {(history?.matches ?? []).length > 0 ? (
           <div className="flex flex-col gap-1.5">
             {history?.matches.map((match) => (
