@@ -202,12 +202,27 @@ async function seed(): Promise<void> {
   const insertFrame = db.prepare(
     "INSERT INTO match_timeline_frames (game_id, frame_index, timestamp_ms, participant_id, gold) VALUES (?, ?, ?, 1, ?)",
   );
-  for (const gameId of [1001, 1003]) {
+  // Game 1001 keeps its raw timeline, so an export leaves its frames and events out and an import
+  // parses them again; 1003 has none, so its rows travel in the file
+  const rawTimeline = {
+    info: {
+      frames: [0, 1].map((frame) => ({
+        timestamp: frame * 60000,
+        participantFrames: { 1: { participantId: 1, totalGold: 500 + frame } },
+        events:
+          frame === 1
+            ? [{ type: "CHAMPION_KILL", timestamp: 90000, killerId: 1, victimId: 6 }]
+            : [],
+      })),
+    },
+  };
+  insertTimeline(1001, parseTimeline(rawTimeline), rawTimeline, 1);
+  for (const gameId of [1003]) {
     // More than one import batch of frames (5000), so the batches meet the timeline status
-    const frameCount = gameId === 1003 ? 5001 : 2;
+    const frameCount = 5001;
     db.prepare(
-      "INSERT INTO match_timeline_status (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz) VALUES (?, 1, ?, 1, NULL, ?)",
-    ).run(gameId, frameCount, zlib.gzipSync("{}"));
+      "INSERT INTO match_timeline_status (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz) VALUES (?, 1, ?, 1, NULL, NULL)",
+    ).run(gameId, frameCount);
     db.transaction(() => {
       for (let frame = 0; frame < frameCount; frame++) {
         insertFrame.run(gameId, frame, frame * 60000, 500 + frame);
@@ -451,6 +466,14 @@ const savedTimeline = () => ({
 });
 const oldTimeline = savedTimeline();
 const backupLines = zlib.gunzipSync(fs.readFileSync(exportFile)).toString().trimEnd().split("\n");
+// A raw timeline is written once: 1001's frames come back from it, 1003 has none and sends its rows
+const framesOf = (gameId: number) =>
+  backupLines.filter(
+    (line) => line.startsWith('{"type":"timelineFrame"') && line.includes(`"game_id":${gameId},`),
+  ).length;
+assert.equal(JSON.parse(backupLines[0]).version, 9);
+assert.equal(framesOf(1001), 0);
+assert.equal(framesOf(1003), 5001);
 const firstEvent = backupLines.findIndex((line) => JSON.parse(line).type === "timelineEvent");
 assert.ok(firstEvent > 5000);
 const brokenTimelineFile = path.join(base, "broken-timeline.json.gz");
@@ -495,6 +518,19 @@ assert.deepEqual(savedTimeline().events, [
   { ...oldTimeline.events[0], event_type: "CHAMPION_KILL" },
 ]);
 
+// ---- a repeated import scores only what the file changed ----
+db.prepare("UPDATE player_stats SET score = 12.34 WHERE game_id = 1001").run();
+await importData(exportFile);
+const storedScore = () =>
+  db.prepare("SELECT score FROM player_stats WHERE game_id = 1001").pluck().get();
+assert.equal(storedScore(), 12.34);
+// a counter that differs from the file's does bring the game back to the formula
+db.prepare(
+  "INSERT OR REPLACE INTO match_participant_challenges VALUES (1001, 1, 'kda', 999)",
+).run();
+await importData(exportFile);
+assert.notEqual(storedScore(), 12.34);
+
 // ---- a Mayhem-only export counts only what it writes ----
 db.prepare("UPDATE games SET queue_id = ? WHERE game_id = 1001").run(MAYHEM_QUEUE_IDS[0]);
 const mayhemFile = path.join(base, "export-mayhem.json.gz");
@@ -505,8 +541,8 @@ assert.deepEqual(JSON.parse(header).totals, {
   challenges: 10,
   telemetry: 10,
   timelineStatus: 1,
-  timelineFrame: 2,
-  timelineEvent: 1,
+  timelineFrame: 0,
+  timelineEvent: 0,
 });
 db.prepare("UPDATE games SET queue_id = 450 WHERE game_id = 1001").run();
 
@@ -678,6 +714,10 @@ assert.equal(getSetting("auto_backup"), "true");
 // ---- a v33 database comes up to v34 with every row ----
 await openDb("v33");
 await seed();
+// v34 drops an event's raw_json only where raw_gz holds the same timeline
+db.prepare("UPDATE match_timeline_status SET raw_gz = ? WHERE raw_gz IS NULL").run(
+  zlib.gzipSync("{}"),
+);
 // A v33 summoner has no account data columns: the upgrade adds them empty
 const ACCOUNT_DATA = [
   "mastery_full_json",

@@ -541,14 +541,19 @@ export function getChampionKillDeathPositions(
   });
 }
 
-export function insertTimeline(gameId: number, parsed: ParsedTimeline, rawPayload: any): void {
+export function insertTimeline(
+  gameId: number,
+  parsed: ParsedTimeline,
+  rawPayload: any,
+  fetchedAt = Date.now(),
+): void {
   const rawGz = zlib.gzipSync(JSON.stringify(rawPayload));
   const tx = db.transaction(() => {
     db.prepare(`
       INSERT OR REPLACE INTO match_timeline_status
         (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz)
       VALUES (?, ?, ?, ?, NULL, ?)
-    `).run(gameId, Date.now(), parsed.frames.length, parsed.events.length, rawGz);
+    `).run(gameId, fetchedAt, parsed.frames.length, parsed.events.length, rawGz);
 
     db.prepare("DELETE FROM match_timeline_frames WHERE game_id = ?").run(gameId);
     db.prepare("DELETE FROM match_timeline_events WHERE game_id = ?").run(gameId);

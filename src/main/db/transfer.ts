@@ -11,7 +11,15 @@ import { insertGameFull, insertTrackedStatsOnly } from "./ingest";
 import { TELEMETRY_COLUMNS } from "./payload-parse";
 import { upsertSummoner, restoreSummonerFull, getAllPuuids, handOverOwnedGames } from "./summoner";
 import { getSetting, setSetting } from "./settings";
-import { rebuildDerivedStats, recalculateAllScores, repairDerivedScores } from "./scoring";
+import {
+  backfillScores,
+  rebuildDerivedStats,
+  recalculateAllScores,
+  repairDerivedScores,
+  scoreFormulaKey,
+} from "./scoring";
+import { insertTimeline } from "./timeline";
+import { parseTimeline } from "../timeline";
 import { rebuildParticipantsFromPayloads } from "./schema";
 import type { ExportProgress, ImportProgress } from "../../shared/api";
 import { MAYHEM_QUEUE_IDS } from "../../shared/queues";
@@ -88,15 +96,22 @@ export async function writeExportTo(
         .prepare(`SELECT COUNT(*) AS count FROM games WHERE raw_gz IS NOT NULL${gamesWhere}`)
         .get() as { count: number }
     ).count;
-    const countTimeline = (table: string) =>
+    const countTimeline = (table: string, extra = "") =>
       (
-        db.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE 1=1${timelineWhere}`).get() as {
+        db
+          .prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE 1=1${timelineWhere}${extra}`)
+          .get() as {
           count: number;
         }
       ).count;
+    // Frames and events of a game whose raw timeline is kept are not written: the import
+    // parses them again from that payload
+    const withoutRaw = (table: string) =>
+      ` AND NOT EXISTS (SELECT 1 FROM match_timeline_status s
+        WHERE s.game_id = ${table}.game_id AND s.raw_gz IS NOT NULL)`;
     const totalStatuses = countTimeline("match_timeline_status");
-    const totalFrames = countTimeline("match_timeline_frames");
-    const totalEvents = countTimeline("match_timeline_events");
+    const totalFrames = countTimeline("match_timeline_frames", withoutRaw("match_timeline_frames"));
+    const totalEvents = countTimeline("match_timeline_events", withoutRaw("match_timeline_events"));
     const summoners = db.prepare("SELECT * FROM summoner").all();
     const settings = (
       db.prepare("SELECT key, value FROM settings").all() as { key: string; value: string }[]
@@ -118,9 +133,9 @@ export async function writeExportTo(
       timelineFrame: totalFrames,
       timelineEvent: totalEvents,
     };
-    // v7 added trackedAccount, challenges and telemetry records, v8 deletedGame; v6 files still
-    // import
-    await write({ type: "header", version: 8, exportedAt: Date.now(), totals });
+    // v7 added trackedAccount, challenges and telemetry records, v8 deletedGame, v9 left the frames
+    // and events of a game with a raw timeline out; v6 files still import
+    await write({ type: "header", version: 9, exportedAt: Date.now(), totals });
     for (const summoner of summoners) await write({ type: "summoner", data: summoner });
     for (const setting of settings) await write({ type: "setting", data: setting });
     for (const ignoredGame of ignoredGames) {
@@ -292,7 +307,7 @@ export async function writeExportTo(
     const framePage = db.prepare(`
       SELECT *
       FROM match_timeline_frames
-      WHERE (game_id, frame_index, participant_id) > (?, ?, ?)${timelineWhere}
+      WHERE (game_id, frame_index, participant_id) > (?, ?, ?)${timelineWhere}${withoutRaw("match_timeline_frames")}
       ORDER BY game_id, frame_index, participant_id
       LIMIT ?
     `);
@@ -328,7 +343,7 @@ export async function writeExportTo(
     const eventPage = db.prepare(`
       SELECT *
       FROM match_timeline_events
-      WHERE (game_id, event_index) > (?, ?)${timelineWhere}
+      WHERE (game_id, event_index) > (?, ?)${timelineWhere}${withoutRaw("match_timeline_events")}
       ORDER BY game_id, event_index
       LIMIT ?
     `);
@@ -591,6 +606,12 @@ export async function importData(
   const restoreTrackedRow = rowRestorer("tracked_game_stats");
   // A game the import skipped must not take the rest of the file down with a foreign key error
   const gameIsStored = db.prepare("SELECT 1 FROM games WHERE game_id = ?");
+  const storedChallenges = db.prepare(
+    "SELECT challenge_key, value FROM match_participant_challenges WHERE game_id = ? AND participant_id = ?",
+  );
+  // Games whose stored data changed, so the only ones that need a new score
+  const rescore = new Set<number>();
+  let fileVersion = 0;
   const restoreFavorite = db.prepare("UPDATE games SET favorite = ? WHERE game_id = ?");
   const ownerIdentity = db.prepare(
     "SELECT game_name AS gameName, tag_line AS tagLine FROM summoner WHERE puuid = ?",
@@ -672,6 +693,25 @@ export async function importData(
     }
     stageInsert.run(row.game_id, kind, index, participant, JSON.stringify(row));
   };
+  // A v9 file keeps no frames or events for a game with a raw timeline; they are parsed from it
+  const rebuildTimeline = (status: Record<string, any>) => {
+    timelineRoutes.set(status.game_id, "keep");
+    const raw = unpackRaw(Buffer.from(status.raw_gz, "base64"));
+    if (!raw || !gameIsStored.get(status.game_id)) {
+      skippedTimelines++;
+      return;
+    }
+    const parsed = parseTimeline(raw);
+    if (
+      parsed.frames.length === 0 &&
+      parsed.events.length === 0 &&
+      hasSavedTimelineData.get({ id: status.game_id })
+    ) {
+      skippedTimelines++;
+      return;
+    }
+    insertTimeline(status.game_id, parsed, raw, status.fetched_at);
+  };
   const writeTimelineStatus = (status: Record<string, unknown>) => {
     const raw = typeof status.raw_gz === "string" ? Buffer.from(status.raw_gz, "base64") : null;
     restoreStatus.run(
@@ -699,7 +739,10 @@ export async function importData(
         const identity = ownerIdentity.get(puuid) as
           | { gameName: string | null; tagLine: string | null }
           | undefined;
-        if (insertGameFull(game, puuid, source, source === "search-import", identity)) imported++;
+        if (insertGameFull(game, puuid, source, source === "search-import", identity)) {
+          imported++;
+          rescore.add(game.gameId);
+        }
         restoreFavorite.run(game._favorite ?? 0, game.gameId);
       } catch (err: unknown) {
         console.warn("[db] game restore failed:", {
@@ -716,6 +759,10 @@ export async function importData(
         const failed = status.fetch_error != null ? 1 : 0;
         if (storedTimeline.get(status.game_id, failed, status.fetched_at)) {
           timelineRoutes.set(status.game_id, "keep");
+          continue;
+        }
+        if (fileVersion >= 9 && typeof status.raw_gz === "string") {
+          rebuildTimeline(status);
           continue;
         }
         const route = timelineRoute(status.game_id);
@@ -800,7 +847,16 @@ export async function importData(
     const tx = db.transaction(() => {
       for (const player of challenges.splice(0)) {
         if (!gameIsStored.get(player.game_id)) continue;
+        const stored = new Map(
+          (
+            storedChallenges.all(player.game_id, player.participant_id) as {
+              challenge_key: string;
+              value: number;
+            }[]
+          ).map((row) => [row.challenge_key, row.value]),
+        );
         for (const [key, value] of Object.entries(player.values)) {
+          if (stored.get(key) !== value) rescore.add(player.game_id);
           restoreChallenge.run(player.game_id, player.participant_id, key, value);
         }
       }
@@ -858,6 +914,7 @@ export async function importData(
         throw new Error("That file isn't a supported Rift Records backup (v6 or newer)");
       }
       headerSeen = true;
+      fileVersion = record.version;
       totalWeight = Object.entries(IMPORT_WEIGHTS).reduce(
         (sum, [type, weight]) => sum + (record.totals?.[type] ?? 0) * weight,
         0,
@@ -981,11 +1038,21 @@ export async function importData(
       // The file's settings say both passes already ran, but that was on the source database: the
       // rows here were just rebuilt from payloads, before telemetry and ids were put back
       setSetting("puuid_reconciled_v1", "0");
-      reconcileOwnerPuuids();
-      handOverOwnedGames();
-      await recalculateAllScores((done, total) =>
-        reportProgress("finishing", `Recalculating ratings: ${done} / ${total}`, true),
-      );
+      const reassigned = reconcileOwnerPuuids() + handOverOwnedGames();
+      const rescoreProgress = (done: number, total: number) =>
+        reportProgress("finishing", `Recalculating ratings: ${done} / ${total}`, true);
+      // Games already here keep their scores unless the formula moved on, an owner changed or a
+      // counter differs; only the games the file added or changed are scored again
+      if (reassigned > 0 || getSetting("score_formula_version") !== scoreFormulaKey()) {
+        await recalculateAllScores(rescoreProgress);
+      } else {
+        const ids = [...rescore];
+        for (let from = 0; from < ids.length; from += 64) {
+          backfillScores(ids.slice(from, from + 64));
+          rescoreProgress(Math.min(ids.length, from + 64), ids.length);
+          await new Promise<void>((resolve) => setImmediate(resolve));
+        }
+      }
     }
   }
   const { repaired: repairedScores } = await repairDerivedScores();
