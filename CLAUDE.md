@@ -23,6 +23,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 ## Oszczędność tokenów i testy
 
 - Czytaj tylko fragment wokół szukanego symbolu (`offset`/`limit`); cały plik tylko, gdy to konieczne.
+- Plan: najpierw jego stan, potem tylko sekcja o bieżącym etapie; cały plan tylko na moją prośbę albo gdy bez niego nie da się zdecydować.
 - Zapytania do SQLite: konkretne kolumny i zawsze `LIMIT`; nigdy `SELECT *` ani zrzut `raw_gz`.
 - Pomijaj szum: `data/*.db`, `dist/`, `node_modules/`, lockfile, zrzuty ekranu, makiety HTML i obrazy, chyba że wskażę plik.
 - Testy: tylko niezbędne asercje (logika i przypadki brzegowe) dopisane do istniejącego `scripts/check-*.mjs`, najlepiej zwartymi przypadkami tabelarycznymi. Nowego pliku testowego nie twórz bez mojej decyzji.
