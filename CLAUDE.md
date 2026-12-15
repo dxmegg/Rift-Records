@@ -32,10 +32,12 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 - `npm run format`: formatowanie (oxfmt, nie Prettier).
 - Kod bazy poza aplikacją (testy, pomiary): `better-sqlite3` jest pod Electrona, więc buduj Vite'em i uruchamiaj w Node Electrona (`ELECTRON_RUN_AS_NODE=1`), wzór: `scripts/check-transfer.mjs`.
 - Zmiana w `src/main` wymaga restartu dev (ubij procesy na portach 9222 i 5173/5174, odpal `npm run dev -- --remoteDebuggingPort 9222`); drugi start przy żyjącej instancji kończy się sam.
+- Po uruchomieniu dev potwierdź, że aplikacja naprawdę działa (odpowiada na porcie 9222). Gdy padnie albo nie wstanie, pokaż ostatnie linie logu.
 
 # Zasady pracy
 
-- Zacznij od plików bezpośrednio związanych z zadaniem. Zbierz niezależne odczyty
+- Zacznij od plików bezpośrednio związanych z zadaniem, wskazanych przez mapę programu,
+  zamiast szerokiego przeszukiwania. Niezależne odczyty i polecenia uruchamiaj
   w jednym przebiegu. Poszerz zakres, gdy wynik może zmienić decyzję. Po zmianie
   sprawdź zmienione zachowanie i miejsca, które od niego zależą.
 
@@ -55,6 +57,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 - Zapytaj przed zmianą zakresu, architektury, schematu danych, źródła danych, przypisania kolejki, gałęzi, merge, publikacji, instalacją zależności albo wyborem nowego pluginu. Nie zgaduj decyzji, która może zmienić dane lub publiczne repozytorium.
 - `brainstorming` stosuj przed nową funkcją albo zmianą zachowania, gdy wymagania nie są domknięte. `writing-plans` stosuj przy planie wieloetapowym, ale zapisz plan w biurze zgodnie z poleceniem użytkownika.
+- Przy większej funkcji najpierw przepytaj użytkownika (jedno pytanie naraz), a po akceptacji zaproponuj wykonanie w nowej sesji z promptem przekazania (`/przekazanie`).
 - `executing-plans` stosuj dopiero po akceptacji planu, gdy implementację wykonujesz w bieżącej sesji.
 - `codebase-design` stosuj przy projektowaniu interfejsu modułu, seamów i testowalnej odpowiedzialności.
 - `riot-api-lcu-data-specialist` stosuj przy danych LCU, Riot API, mapowaniu payloadów, schemacie i score.
@@ -111,6 +114,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 # Interfejs
 
+- Zmiany wyglądu (czcionka, kolory, odstępy) stosuj tylko do wskazanego panelu lub komponentu, w całej aplikacji tylko na polecenie. Gdy zakres jest niejasny, zapytaj. Po zmianie układu sprawdź wąskie i szerokie okno: kolumny równe, nic się nie rozsypuje.
 - Mayhem to tryb główny i domyślny; nowe widoki projektuj przede wszystkim pod niego. Inne tryby mogą mieć inną kolorystykę.
 - Widok pokazuje tylko dane, które mają sens w danym trybie (np. w Mayhem nie ma smoków ani baronów).
 - Zmiana nie może zepsuć żadnego trybu, obecnego ani przyszłego. Kolory akcentów pozostają bez zmian do osobnej rewizji.

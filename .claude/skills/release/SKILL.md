@@ -64,3 +64,8 @@ Attach exactly one `.exe`: the app's updater takes the first one. Do not wait fo
 - `gh release view vX.Y.Z --json name,assets,url` shows one asset, `Rift.Records.Setup.exe`.
 - Delete the notes file.
 - Report the release link and what was not tried (installing, updating from the previous version).
+
+## Gotchas
+
+- A rejected push means someone pushed meanwhile: `git pull --rebase`, then check whether the incoming commit makes the notes or docs stale before pushing again.
+- A launched app can die silently in the background: confirm it is actually running, and show the last log lines if not.
