@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.4 (2026-12-15)
+
+- Fixed the installed app showing "The database reader stopped" with empty Home, Your Profile, Match History and statistics pages in 1.1.3. Your saved matches were not affected.
+- Tiles without a tier now use the violet accent.
+
 ## 1.1.3 (2026-12-14)
 
 - New Last Game tab: the finished match in tabs, compared with your average; Live Game can switch to it when a match ends and opens by itself when one starts.

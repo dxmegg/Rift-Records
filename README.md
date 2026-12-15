@@ -6,6 +6,11 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 
 ## Recent Changes
 
+**1.1.4**
+
+- **(IMPROVED)** Fixed empty statistics pages ("database reader stopped") in the installed app
+- Various small fixes
+
 **1.1.3**
 
 - **(NEW)** Last Game tab, and what killed you per match and across games
@@ -38,12 +43,6 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 - **(NEW)** Collapsible sidebar in groups, a back button and a notification center
 - **(IMPROVED)** Calmer Trends, Match History, Records and Home; Data Downloader and Storage easier to read
 - **(CHANGED)** Dates and numbers in one English format; remakes show as "Remake"
-- Various small fixes
-
-**1.0.4-b**
-
-- **(REMOVED)** Sync & repair tab in Settings: downloads and repairs are in the Database Manager
-- **(CHANGED)** Backups in Settings keeps export, import, folders and automatic backups; the rest moved to the Database Manager
 - Various small fixes
 
 ## Features
