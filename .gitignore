@@ -21,3 +21,15 @@ HANDOFF*
 /.codex/config.local.toml
 /.codex/memory
 /.codex/migrate-to-codex-report.txt
+
+# Local agent notes and design tool output
+AGENTS.md
+.impeccable/critique/
+.impeccable/hook.pending.json
+.impeccable/config.local.json
+
+# Local secrets and database copies
+.env.*
+*.db
+*.db-wal
+*.db-shm

@@ -609,7 +609,7 @@ html[data-finish="glossy"] body {
   }
 
   .tile {
-    --tile-accent: #e5483f;
+    --tile-accent: var(--theme-crimson);
     position: relative;
     overflow: hidden;
     border: 1px solid var(--theme-border);

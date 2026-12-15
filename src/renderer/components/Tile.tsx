@@ -19,7 +19,13 @@ export function Tile({
 }) {
   const tileAccent =
     accent ??
-    (tier === "S" ? "#B8B8C4" : tier === "G" ? "#C9A45C" : tier === "P" ? "#A855F7" : "#E5483F");
+    (tier === "S"
+      ? "#B8B8C4"
+      : tier === "G"
+        ? "#C9A45C"
+        : tier === "P"
+          ? "#A855F7"
+          : "var(--theme-crimson)");
   const content = (
     <>
       {tier && (
