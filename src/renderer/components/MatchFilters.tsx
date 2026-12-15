@@ -74,7 +74,7 @@ const RESULT_OPTIONS = [
   {
     label: "Wins",
     value: "win",
-    active: "data-[state=active]:bg-lol-win data-[state=active]:text-[#04271b]",
+    active: "data-[state=active]:bg-lol-win data-[state=active]:text-on-win",
   },
   {
     label: "Losses",

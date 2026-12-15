@@ -100,7 +100,7 @@ export function Delta({
               ? "var(--theme-text-bright)"
               : up
                 ? "var(--theme-win)"
-                : "var(--theme-loss)",
+                : "var(--theme-loss-text)",
         }}
       >
         {up ? "▲" : "▼"} {Math.abs(value - to).toFixed(digits)}

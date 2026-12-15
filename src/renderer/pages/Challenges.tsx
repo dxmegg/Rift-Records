@@ -127,13 +127,13 @@ export default function Challenges() {
               const complete = c.nextThreshold == null;
               // A one-tier challenge wears that tier's colour, earned or not
               const shownTier = single ? tierIndex(c.tiers[0].level) : tier;
-              const color = shownTier < 0 ? "#64748b" : TIERS[shownTier].color;
+              const color = shownTier < 0 ? "var(--theme-slate)" : TIERS[shownTier].color;
               return (
                 <div
                   key={c.id}
                   className="app-tile flex min-w-0 flex-col gap-2 !p-4"
                   style={{
-                    borderLeft: `3px solid ${tier < 0 ? "#64748b" : TIERS[tier].color}`,
+                    borderLeft: `3px solid ${tier < 0 ? "var(--theme-slate)" : TIERS[tier].color}`,
                   }}
                 >
                   <div className="flex items-baseline justify-between gap-2">
@@ -180,7 +180,7 @@ export default function Challenges() {
                             title={`${title(step.level)}: ${formatNumber(step.value)}`}
                             className="h-1.5 flex-1 rounded-item"
                             style={{
-                              backgroundColor: TIERS[index]?.color ?? "#64748b",
+                              backgroundColor: TIERS[index]?.color ?? "var(--theme-slate)",
                               opacity: index <= tier ? 1 : 0.2,
                             }}
                           />

@@ -48,6 +48,9 @@
   --color-button: var(--theme-button);
   --color-on-button: var(--theme-on-button);
   --color-ink-disabled: var(--theme-text-disabled);
+  --color-on-win: var(--theme-on-win);
+  --color-on-loss: var(--theme-on-loss);
+  --color-on-violet: var(--theme-on-violet);
 }
 
 @theme {
@@ -144,6 +147,12 @@
   --theme-crimson-bright: #c084fc;
   --theme-crimson-glow: transparent;
   --theme-on-accent: #ffffff;
+  /* Dark text on a solid win, loss or violet (ACE) fill */
+  --theme-on-win: #0b1a14;
+  --theme-on-loss: #2a0710;
+  --theme-on-violet: #150c33;
+  /* Neutral slate for a mark with no tier or rarity */
+  --theme-slate: #64748b;
   --theme-button: rgba(255, 255, 255, 0.92);
   --theme-on-button: #0f1219;
   --theme-gold: #e6bc63;
@@ -167,6 +176,8 @@
   --theme-defeat: #cc4a55;
   --theme-assist: #4db8ff;
   --theme-violet: #a98bff;
+  /* Augment rank Silver: no theme colour of its own */
+  --theme-rank-silver: #b8b8c4;
   --theme-orange: #e08a3c;
   --theme-yellow: #d9b53c;
   --theme-sky: #74c7ff;
@@ -526,8 +537,10 @@ html[data-finish="glossy"] body {
 
   .tbl th {
     font-family: var(--theme-font-body, inherit);
-    font-size: 12px;
-    font-weight: 500;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
     color: var(--theme-foreground-subtle);
     text-align: right;
     padding: 0 10px 10px;
@@ -669,7 +682,7 @@ html[data-finish="glossy"] body {
   }
 
   .tier.S {
-    background: #b8b8c4;
+    background: var(--theme-rank-silver);
     color: #1b1b22;
   }
 

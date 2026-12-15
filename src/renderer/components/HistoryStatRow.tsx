@@ -249,7 +249,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             <em className="text-right not-italic text-lol-text">{props.mvpShare.toFixed(1)}%</em>
           </div>
           <div className="mt-2 grid grid-cols-[44px_40px_1fr_50px] items-center gap-2.5 text-body">
-            <span className="rounded-tile bg-lol-violet px-2 py-0.5 text-caption font-bold tracking-wider text-[#150c33]">
+            <span className="rounded-tile bg-lol-violet px-2 py-0.5 text-caption font-bold tracking-wider text-on-violet">
               ACE
             </span>
             <b className="text-right font-display font-semibold tabular-nums">{props.aceCount}</b>

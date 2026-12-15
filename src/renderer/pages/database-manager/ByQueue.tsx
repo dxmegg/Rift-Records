@@ -25,7 +25,7 @@ const tone = (cell: NonNullable<CoverageCell>) =>
   cell.have === cell.of
     ? "text-lol-win"
     : cell.percent >= 50
-      ? "text-lol-gold"
+      ? "text-warning"
       : "text-lol-loss-text";
 
 export function ByQueue({

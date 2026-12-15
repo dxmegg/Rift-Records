@@ -58,7 +58,7 @@ const GROUPS: { id: ScanGroup; title: string; hint: string }[] = [
 
 const SEVERITY: Record<ScanSeverity, { label: string; className: string; rank: number }> = {
   high: { label: "High", className: "text-lol-loss-text", rank: 0 },
-  medium: { label: "Medium", className: "text-lol-gold", rank: 1 },
+  medium: { label: "Medium", className: "text-warning", rank: 1 },
   low: { label: "Low", className: "text-lol-text", rank: 2 },
 };
 

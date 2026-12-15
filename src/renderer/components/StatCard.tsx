@@ -16,12 +16,12 @@ export const ACCENTS: Record<StatAccent, { glow: string; chip: string }> = {
     chip: "bg-lol-win/10 text-lol-win",
   },
   sky: {
-    glow: "bg-sky-400/[0.07]",
-    chip: "bg-sky-400/10 text-sky-400",
+    glow: "bg-lol-assist/[0.07]",
+    chip: "bg-lol-assist/10 text-lol-assist",
   },
   purple: {
-    glow: "bg-purple-400/[0.07]",
-    chip: "bg-purple-400/10 text-purple-400",
+    glow: "bg-lol-crimson-bright/[0.07]",
+    chip: "bg-lol-crimson-bright/10 text-lol-crimson-bright",
   },
 };
 
@@ -48,7 +48,7 @@ export default function StatCard({
   const a = accent ? ACCENTS[accent] : null;
 
   return (
-    <HomeCard className={`flex flex-col p-5 xl:p-6 2xl:p-7 ${className}`}>
+    <HomeCard className={`flex flex-col p-4 ${className}`}>
       <div className="flex flex-col h-full justify-center gap-2 min-h-0">
         <div className="relative flex items-center gap-1.5 mb-1">
           {icon && a && (

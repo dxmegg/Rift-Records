@@ -24,6 +24,10 @@ colors:
   prestige-gold: "#e6bc63"
   assist-blue: "#4db8ff"
   warning-yellow: "#facc15"
+  on-win: "#0b1a14"
+  on-loss: "#2a0710"
+  on-violet: "#150c33"
+  slate: "#64748b"
   quality-poor: "#f05252"
   quality-fair: "#cdbdfa"
   quality-good: "#4ade80"
@@ -50,6 +54,11 @@ typography:
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.45
+  panel-heading:
+    fontFamily: "Chakra Petch, Rajdhani, Segoe UI, system-ui, sans-serif"
+    fontSize: "12px"
+    fontWeight: 700
+    letterSpacing: "0.1em"
   numeric:
     fontFamily: "IBM Plex Mono, Consolas, monospace"
     fontSize: "13px"
@@ -63,7 +72,6 @@ rounded:
   item: "3px"
   pill: "3px"
   button: "4px"
-  tile: "4px"
   card: "6px"
 spacing:
   xs: "4px"
@@ -170,8 +178,10 @@ The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distrib
 
 - **Victory Green** ({colors.victory-green}) and **Defeat Red** ({colors.defeat-red}): game results. Also the faint row tint and the champion icon frame by result. A remake is neither and stays in neutral ink. Small text in the loss colour uses **Defeat Red Text** ({colors.defeat-red-text}): Defeat Red is 4.2:1 on a card, below 4.5:1, so it stays for fills, bars and frames only.
 - **Assist Blue** ({colors.assist-blue}): assists and team figures.
-- **Warning Yellow** ({colors.warning-yellow}): warnings that need the owner's attention (a paused download, a link that failed). Lemon yellow, kept apart from the sand Prestige Gold and the orange q5; never for values.
+- **On Win, On Loss, On Violet** ({colors.on-win}, {colors.on-loss}, {colors.on-violet}): dark text on solid win, loss and ACE fills (result badges, the Wins filter, the ACE tag). **Slate** ({colors.slate}) marks something with no tier or rarity yet.
+- **Warning Yellow** ({colors.warning-yellow}): warnings that need the owner's attention (a paused download, a link that failed). Lemon yellow, kept apart from the sand Prestige Gold and the orange q5; never for values. It is the only warning colour: gold, red and the accent never mark a warning.
 - Chart series colours (`--theme-violet`, `--theme-orange`, `--theme-yellow`, `--theme-sky`, `--theme-blue`, `--theme-teal`, `--theme-orange-dark`, `--theme-brown` in `global.css`) are for chart series only.
+- **Game palettes** are colours the game itself defines and are kept as written, in one place per feature: achievement tiers (`lib/achievements.ts`), augment rarities, rune trees, damage and stat colours in ability text (`RiotText.tsx`, `lib/live.ts`) and the record categories on Records. They never reach chrome (borders, buttons, navigation), and nothing else may use a hex outside `global.css`.
 
 ### Named Rules
 
@@ -179,7 +189,7 @@ The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distrib
 
 **The Meaning Colour Rule.** Red and green mean bad and good: a lost game, a poor stat; a won game, a good stat. Game results use the deeper pair, the quality ladder the brighter pair. Never use them for decoration, buttons or headings.
 
-**The Prestige Rule.** Gold means prestige and nothing else: records, perfect results and MVP (the MVP badge carries the sweep, MVP counts and bars are plain gold; ACE stays in the accent). Damage dealt is shown in red, following the game, and does not mean bad. Sorting, focus and selection use the mode accent, never gold.
+**The Prestige Rule.** Gold means prestige and nothing else: records, perfect results and MVP (the MVP badge carries the sweep, MVP counts and bars are plain gold; ACE stays in the accent). Damage dealt is shown in red, following the game, and does not mean bad. Sorting, focus and selection use the mode accent, never gold. Warnings, prompts and retry links never use gold either.
 
 **The Chrome Is Ink Rule.** Chart series colours never appear on borders, buttons or navigation.
 
@@ -197,10 +207,11 @@ Seven sizes only: 11, 12, 13, 15, 20, 28, 34px.
 
 - **Display** (700, 34px, line-height 1): the hero value of a screen (score, win rate on Home). Chakra Petch.
 - **Headline** (700, 28px, line-height 1): page titles. Chakra Petch.
-- **Title** (600, 15px): panel and tile headings, in the mode's light step. 20px for section headings inside a page.
+- **Title** (600, 15px): row and shortcut-tile titles, Chakra Petch in bright ink. 20px for section headings inside a page.
+- **Panel heading** (700, 11–13px, uppercase, 0.1em tracking): panel and section titles in Chakra Petch and the mode's light step (`SectionTitle`, Home cards). Stat tile titles (`StatCard`) are the same size in Plex Sans bold uppercase, in Ink.
 - **Body** (400, 13px, line-height 1.45): running text, list rows. 12px for secondary text.
 - **Numeric** (500, 13px): numbers in tables, tiles and lists. Plex Mono.
-- **Label** (600, 11px, uppercase, 0.08em tracking): group headings and table headers.
+- **Label** (600, 11px, uppercase, 0.08em tracking): group headings and table headers, in the plain `.tbl` too.
 
 ### Named Rules
 
@@ -240,7 +251,7 @@ The **Glossy surfaces** switch in Settings is off by default. Glossy applies tra
 
 ## Shapes
 
-Use 3px corners on compact list items and stat pills, 4px on standard buttons, inputs and filter chips, and 6px on shared panels, tiles and sidebar links. The top bar uses circular action buttons and pill-shaped status controls. Avatars and dots may be round. Shared surface borders are 1px hairlines in the seam colour.
+Use 3px corners on compact list items and stat pills, 4px on standard buttons, inputs and filter chips, and 6px on shared panels, tiles and sidebar links. The top bar uses circular action buttons and pill-shaped status controls. Avatars and dots may be round. Shared surface borders are 1px hairlines in the seam colour. In code `rounded-tile` is the 4px control radius (buttons, chips, inputs, segmented controls) and `rounded-card` the 6px panel radius; shared `.app-tile` cards take 6px from `--tile-radius`, while the small shortcut `.tile` keeps 4px.
 
 No angular cuts (bevelled corners) and no coloured 3px top edges; both were rejected on the mock-up.
 
@@ -259,15 +270,20 @@ Solid, precise and compact: small controls, hard edges, uppercase labels, no orn
 
 - **Style:** 4px corners, 4px × 10px padding, a card fill at 40% opacity, a 1px seam at 50% opacity and a 12px bold uppercase label in Ink.
 - **State:** active uses the mode accent at 20% opacity for the fill and 60% for the border, with bright ink for the label.
-- **Home date tabs:** 4px corners, 4px × 12px padding and 12px semibold Chakra Petch. The selected tab uses the active card tone and bright ink.
+- **Home date tabs:** 4px corners in a 36px-high frame (1px seam, 3px inner padding), 10px side padding and 12px semibold Plex Sans. The selected tab uses the active card tone, bright ink and a 1px inset ring in the hover seam.
 
 ### Panels and tiles
 
 - **Corners:** 6px on shared panels and tiles.
 - **Background:** the mode's card tone on the black window.
 - **Border:** 1px accent gradient over the seam, with the hover glow (see Elevation & Depth). Glossy keeps its own border.
-- **Heading:** Chakra Petch 15px in the mode's light step, no bar or line beside it.
+- **Heading:** the panel heading style (Chakra Petch 11–13px uppercase in the mode's light step); stat tiles use Ink. No bar or line beside it.
 - **Padding:** 16px on shared panels and tiles.
+
+### Shortcut tiles
+
+- **Shape:** 4px corners, 12px padding, a 1px seam; hover takes the hover card tone and the hover seam.
+- **Signature:** the icon sits in a 1px frame in the tile accent at 42%, and a 5px diamond in the tile accent leads the title. Title in Chakra Petch 15px semibold, caption in Ink Muted 12px. A `.tier` badge (3px corners, Chakra Petch 12px bold) may sit at the top.
 
 ### Inputs / Fields
 
@@ -276,7 +292,7 @@ Solid, precise and compact: small controls, hard edges, uppercase labels, no orn
 
 ### Navigation
 
-- **Mode switcher:** the active button uses a gradient from the mode accent to its light step and the mode’s on-accent text colour.
+- **Mode switcher:** the active button uses a gradient from the mode accent to a darker step (the accent mixed 30% with black), a 1px white border at 15% and the mode’s on-accent text colour.
 - **Sidebar:** Sidebar Black background, 13px medium items with 15px icons, 6px corners, grouped under 11px uppercase labels.
 - **Default:** Ink text, icon at 70%. **Hover:** hover card tone, bright ink.
 - **Active:** the active card tone, a 1px inset ring in the hover seam, text and icon in the mode's light step.
@@ -285,7 +301,7 @@ Solid, precise and compact: small controls, hard edges, uppercase labels, no orn
 
 ### Tables
 
-Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppercase headers in Ink Muted, the sorted header in the mode accent, 1px row seams, hover row in the hover card tone. Match rows take a gradient by result.
+Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppercase headers in Ink Muted (the plain `.tbl` and custom tables alike), the sorted header in the mode accent, 1px row seams, hover row in the hover card tone. Match rows take a gradient by result.
 
 ### Data marks
 
@@ -312,6 +328,8 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 - **Do** mark sorting, focus and selection with the mode accent.
 - **Do** respect the Animations switch and system reduced motion in page transitions, hover effects and status indicators. Keep visible loading spinners moving.
 - **Do** keep a visible keyboard focus ring on every interactive element.
+- **Do** mark every warning in Warning Yellow; use the mode accent for a neutral prompt or retry link.
+- **Do** set dark On Win / On Loss / On Violet text on solid result and ACE fills instead of a hex in the component.
 
 ### Don't:
 
@@ -324,3 +342,6 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 - **Don't** show a remake as a win or a loss.
 - **Don't** use Riot's logos, artwork or brand marks as decoration; borrow the game-client genre, not its assets.
 - **Don't** put chart series colours on chrome.
+- **Don't** use gold for a warning, prompt or retry link.
+- **Don't** add a hex colour outside `global.css` unless it is a game palette (see Colors).
+- **Don't** copy the styling of the Dev tab (blur, a violet-to-cyan gradient, its own hex): that page of unfinished tools sits outside the system.

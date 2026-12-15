@@ -103,7 +103,7 @@ function ComparePanel({ compare, created }: { compare: BackupCompare; created: n
                   {row.current === null ? "–" : formatNumber(row.current)}
                 </td>
                 <td
-                  className={`px-2 py-1 text-right ${row.diff === null ? "text-lol-gold" : row.diff < 0 ? "text-lol-loss-text" : row.diff > 0 ? "text-lol-win" : "text-lol-text"}`}
+                  className={`px-2 py-1 text-right ${row.diff === null ? "text-warning" : row.diff < 0 ? "text-lol-loss-text" : row.diff > 0 ? "text-lol-win" : "text-lol-text"}`}
                 >
                   {row.diff === null
                     ? row.backup === null

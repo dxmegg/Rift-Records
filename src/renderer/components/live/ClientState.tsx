@@ -22,7 +22,7 @@ type ClientTone = "off" | "idle" | "active" | "hot";
 const TONE_COLOR: Record<ClientTone, string> = {
   off: "var(--theme-text)",
   idle: "var(--color-lol-win)",
-  active: "#fbbf24",
+  active: "var(--theme-warning)",
   hot: "var(--color-lol-crimson)",
 };
 

@@ -15,7 +15,7 @@ import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { isAugmentQueue, qualityMode } from "../../shared/queues";
 
 const RARITIES = [
-  { key: "kSilver", label: "Silver", color: "#B8B8C4" },
+  { key: "kSilver", label: "Silver", color: "var(--theme-rank-silver)" },
   { key: "kGold", label: "Gold", color: "#E0B65C" },
   { key: "kPrismatic", label: "Prismatic", color: "#B07CFF" },
 ] as const;
@@ -78,7 +78,7 @@ export default function Augments() {
         id: row.augment_id,
         name: getAugmentName(augmentData, row.augment_id),
         group: rarity?.label ?? "Unknown",
-        color: rarity?.color ?? "#64748B",
+        color: rarity?.color ?? "var(--theme-slate)",
         games: row.picks,
         wins: row.wins,
         trend: patchTrend(newest.get(row.augment_id), previous.get(row.augment_id)),
