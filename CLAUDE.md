@@ -15,8 +15,8 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 ## Szczegółowe zasady (czytaj przed pracą w danym obszarze)
 
-- `.claude/rules/dane-baza.md`: baza, migracje, eksport/import, Riot API, LCU (`src/main`, `scripts`).
-- `.claude/rules/interfejs.md`: widoki i komponenty (`src/renderer`).
+- `.claude/rules/dane-baza.md`: baza, migracje, eksport/import, zapytania SQLite, testy bazy poza aplikacją, restart dev po zmianie `src/main`, Riot API, LCU (`src/main`, `scripts`).
+- `.claude/rules/interfejs.md`: widoki i komponenty, dodawanie elementów shadcn/Tremor (`src/renderer`).
 - `.claude/rules/kod.md`: TypeScript, IPC, bezpieczeństwo, zakazane wzorce (`src`).
 - Claude ładuje te pliki sam po ścieżkach edytowanych plików; w innych narzędziach (Codex) przeczytaj właściwy plik na to wskazanie.
 
@@ -24,7 +24,6 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 - Czytaj tylko fragment wokół szukanego symbolu (`offset`/`limit`); cały plik tylko, gdy to konieczne.
 - Plan: najpierw jego stan, potem tylko sekcja o bieżącym etapie; cały plan tylko na moją prośbę albo gdy bez niego nie da się zdecydować.
-- Zapytania do SQLite: konkretne kolumny i zawsze `LIMIT`; nigdy `SELECT *` ani zrzut `raw_gz`.
 - Pomijaj szum: `data/*.db`, `dist/`, `node_modules/`, lockfile, zrzuty ekranu, makiety HTML i obrazy, chyba że wskażę plik.
 - Testy: tylko niezbędne asercje (logika i przypadki brzegowe) dopisane do istniejącego `scripts/check-*.mjs`, najlepiej zwartymi przypadkami tabelarycznymi. Nowego pliku testowego nie twórz bez mojej decyzji.
 - Sprawdzenie robisz raz na końcu, w zakresie z sekcji Komendy; wynik wykorzystaj ponownie przy commicie tej samej wersji.
@@ -38,8 +37,6 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
   - logika: jeden celowany test, np. `node --no-warnings --test scripts/check-<obszar>.mjs`;
   - pełny zestaw (`npm test`, `npm run typecheck`, `npm run lint`, `npm run format:check`) tylko na moje polecenie.
 - `npm run format`: formatowanie (oxfmt, nie Prettier).
-- Kod bazy poza aplikacją (testy, pomiary): `better-sqlite3` jest pod Electrona, więc buduj Vite'em i uruchamiaj w Node Electrona (`ELECTRON_RUN_AS_NODE=1`), wzór: `scripts/check-transfer.mjs`.
-- Zmiana w `src/main` wymaga restartu dev (ubij procesy na portach 9222 i 5173/5174, odpal dev ponownie); drugi start przy żyjącej instancji kończy się sam.
 - Po uruchomieniu dev potwierdź, że aplikacja odpowiada na porcie 9222. Gdy padnie albo nie wstanie, pokaż ostatnie linie logu.
 
 ## Zasady pracy
@@ -68,7 +65,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 - Nie dodawaj sprawdzeń na wszelki wypadek; sprawdzaj dane z zewnątrz i to, co chroni przed utratą danych.
 - Wspólną funkcję wydziel przy trzecim użyciu, a od razu, gdy logika musi działać wszędzie tak samo. Najpierw użyj istniejących funkcji i komponentów (np. `src/renderer/lib/format.ts`).
 - Nowe ustawienie domyślnie zachowuje dotychczasowe działanie.
-- Nie dodawaj nowych bibliotek bez pytania. Wyjątek: elementy shadcn i Tremor są mile widziane; gdy pasuje gotowy komponent (przełącznik, suwak, dialog, tabela, wykres), użyj go zamiast własnego. Dodawaj przez `npx shadcn@latest add <nazwa>` do `src/renderer/components/ui` i dostosuj do motywu.
+- Nie dodawaj nowych bibliotek bez pytania. Wyjątek: elementy shadcn i Tremor są mile widziane (zasady dodawania: `.claude/rules/interfejs.md`).
 
 ## Ostrożnie
 
