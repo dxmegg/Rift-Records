@@ -167,6 +167,8 @@
   --theme-defeat: #cc4a55;
   --theme-assist: #4db8ff;
   --theme-violet: #a98bff;
+  /* Augment rank Silver: no theme colour of its own */
+  --theme-rank-silver: #b8b8c4;
   --theme-orange: #e08a3c;
   --theme-yellow: #d9b53c;
   --theme-sky: #74c7ff;
@@ -669,7 +671,7 @@ html[data-finish="glossy"] body {
   }
 
   .tier.S {
-    background: #b8b8c4;
+    background: var(--theme-rank-silver);
     color: #1b1b22;
   }
 
