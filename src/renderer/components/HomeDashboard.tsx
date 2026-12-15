@@ -509,7 +509,8 @@ export function HomeDashboard({
   const streak = allTime?.recentStreak ?? 0;
 
   const form = uniqueGames(allTime?.recentForm ?? []);
-  // shortcut: a session longer than the 250 games the query returns is cut there
+  // shortcut: a session longer than the 250 games the query returns is cut there, raise the
+  // limit if a real session ever gets that long
   const session = latestSession(form);
   const sessionIds = new Set(session.map((g) => g.game_id));
   const sessionWins = session.filter((g) => g.win).length;

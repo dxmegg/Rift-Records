@@ -47,7 +47,8 @@ export function lastTakedownMs(events: TimelineEvent[], participantId: number): 
 
 // Premade groups as the client's lobby numbers them: teammates sharing teamParticipantId.
 // Keyed "teamId:championId"; groups are numbered from 1 across both teams.
-// shortcut: the meaning of the field is not confirmed against a known premade yet
+// shortcut: the meaning of the field is not confirmed against a known premade yet, compare it
+// after a game with a known premade and drop this note or fix the grouping
 export function premadeGroups(session: any): Map<string, number> {
   const out = new Map<string, number>();
   let next = 1;

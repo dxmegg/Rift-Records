@@ -3,7 +3,8 @@
 type Counted = { item_id: number; picks: number; wins: number; avgBuyTimeMs?: number | null };
 
 // Keeps the most picked id of each name and adds the others to it.
-// shortcut: a player holding two ids of one item counts twice; they come from different modes
+// shortcut: a player holding two ids of one item counts twice; they come from different modes,
+// count distinct players in the query if one mode ever gives both
 export function mergeItemsByName<T extends Counted>(
   rows: T[],
   nameOf: (id: number) => string,
