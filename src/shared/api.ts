@@ -2875,7 +2875,14 @@ export interface ElectronAPI {
 }
 
 export interface ExportProgress {
-  phase: "games" | "timeline-status" | "timeline-frames" | "timeline-events" | "done";
+  phase:
+    | "games"
+    | "challenges"
+    | "telemetry"
+    | "timeline-status"
+    | "timeline-frames"
+    | "timeline-events"
+    | "done";
   current: number;
   total: number;
   label: string;

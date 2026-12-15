@@ -552,95 +552,124 @@ export function insertTimeline(gameId: number, parsed: ParsedTimeline, rawPayloa
 }
 
 // The write alone, for a caller that already holds the compressed payload and does its own
-// bookkeeping (an import writes thousands of timelines)
+// bookkeeping. The statements are prepared once, so an import of thousands of timelines
+// builds one writer and reuses it.
+export function createTimelineWriter(): (
+  gameId: number,
+  parsed: ParsedTimeline,
+  rawGz: Buffer,
+  fetchedAt: number,
+) => void {
+  const insertStatus = db.prepare(`
+    INSERT OR REPLACE INTO match_timeline_status
+      (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz)
+    VALUES (?, ?, ?, ?, NULL, ?)
+  `);
+  const deleteFrames = db.prepare("DELETE FROM match_timeline_frames WHERE game_id = ?");
+  const deleteEvents = db.prepare("DELETE FROM match_timeline_events WHERE game_id = ?");
+  // Counted again from the new timeline the next time the death summary is opened
+  const deleteDeaths = db.prepare("DELETE FROM timeline_deaths WHERE game_id = ?");
+  // A game with no timeline yet has nothing to clear
+  const hasTimeline = db
+    .prepare(`
+      SELECT EXISTS(SELECT 1 FROM match_timeline_status WHERE game_id = @id)
+          OR EXISTS(SELECT 1 FROM match_timeline_frames WHERE game_id = @id)
+          OR EXISTS(SELECT 1 FROM match_timeline_events WHERE game_id = @id)
+    `)
+    .pluck();
+  // Rows go in 40 per statement (about 900 parameters, far under SQLite's limit); the tail of
+  // fewer rows uses the single-row statement
+  const BATCH = 40;
+  const batchWriter = <T>(sql: string, columns: string[], values: (row: T) => unknown[]) => {
+    const group = `(${columns.map(() => "?").join(", ")})`;
+    const single = db.prepare(`${sql} VALUES ${group}`);
+    const many = db.prepare(`${sql} VALUES ${Array(BATCH).fill(group).join(", ")}`);
+    return (gameId: number, rows: T[]) => {
+      let i = 0;
+      for (; i + BATCH <= rows.length; i += BATCH) {
+        many.run(...rows.slice(i, i + BATCH).flatMap((row) => [gameId, ...values(row)]));
+      }
+      for (; i < rows.length; i++) single.run(gameId, ...values(rows[i]));
+    };
+  };
+  const frameColumns = [
+    "frame_index",
+    "timestamp_ms",
+    "participant_id",
+    "puuid",
+    "level",
+    "xp",
+    "gold",
+    "cs",
+    "position_x",
+    "position_y",
+    "jungle_minions_killed",
+    "time_enemy_spent_controlled",
+    "attack_damage",
+    "ability_power",
+    "armor",
+    "magic_resist",
+    "attack_speed",
+    "ability_haste",
+    "move_speed",
+    "max_health",
+    "current_health",
+  ] as const;
+  const eventColumns = [
+    "event_index",
+    "timestamp_ms",
+    "event_type",
+    "participant_id",
+    "killer_id",
+    "victim_id",
+    "team_id",
+    "item_id",
+    "skill_slot",
+    "level_up_type",
+    "ward_type",
+    "building_type",
+    "monster_type",
+    "monster_subtype",
+    "bounty_gold",
+    "shutdown_bounty",
+    "kill_streak_length",
+    "assisting_participant_ids",
+    "position_x",
+    "position_y",
+  ] as const;
+  const writeFrames = batchWriter<ParsedTimeline["frames"][number]>(
+    `INSERT INTO match_timeline_frames (game_id, ${frameColumns.join(", ")})`,
+    ["game_id", ...frameColumns],
+    (frame) => frameColumns.map((column) => frame[column]),
+  );
+  const writeEvents = batchWriter<ParsedTimeline["events"][number]>(
+    `INSERT INTO match_timeline_events (game_id, ${eventColumns.join(", ")})`,
+    ["game_id", ...eventColumns],
+    (event) => eventColumns.map((column) => event[column]),
+  );
+
+  const write = db.transaction(
+    (gameId: number, parsed: ParsedTimeline, rawGz: Buffer, fetchedAt: number) => {
+      if (hasTimeline.get({ id: gameId })) {
+        deleteFrames.run(gameId);
+        deleteEvents.run(gameId);
+        deleteDeaths.run(gameId);
+      }
+      insertStatus.run(gameId, fetchedAt, parsed.frames.length, parsed.events.length, rawGz);
+      writeFrames(gameId, parsed.frames);
+      writeEvents(gameId, parsed.events);
+    },
+  );
+  return write;
+}
+
 export function writeTimeline(
   gameId: number,
   parsed: ParsedTimeline,
   rawGz: Buffer,
   fetchedAt: number,
 ): void {
-  const tx = db.transaction(() => {
-    db.prepare(`
-      INSERT OR REPLACE INTO match_timeline_status
-        (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz)
-      VALUES (?, ?, ?, ?, NULL, ?)
-    `).run(gameId, fetchedAt, parsed.frames.length, parsed.events.length, rawGz);
-
-    db.prepare("DELETE FROM match_timeline_frames WHERE game_id = ?").run(gameId);
-    db.prepare("DELETE FROM match_timeline_events WHERE game_id = ?").run(gameId);
-    // Counted again from the new timeline the next time the death summary is opened
-    db.prepare("DELETE FROM timeline_deaths WHERE game_id = ?").run(gameId);
-
-    const insertFrame = db.prepare(`
-      INSERT INTO match_timeline_frames (
-        game_id, frame_index, timestamp_ms, participant_id, puuid, level, xp, gold, cs,
-        position_x, position_y, jungle_minions_killed, time_enemy_spent_controlled,
-        attack_damage, ability_power, armor, magic_resist, attack_speed, ability_haste,
-        move_speed, max_health, current_health
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const frame of parsed.frames) {
-      insertFrame.run(
-        gameId,
-        frame.frame_index,
-        frame.timestamp_ms,
-        frame.participant_id,
-        frame.puuid,
-        frame.level,
-        frame.xp,
-        frame.gold,
-        frame.cs,
-        frame.position_x,
-        frame.position_y,
-        frame.jungle_minions_killed,
-        frame.time_enemy_spent_controlled,
-        frame.attack_damage,
-        frame.ability_power,
-        frame.armor,
-        frame.magic_resist,
-        frame.attack_speed,
-        frame.ability_haste,
-        frame.move_speed,
-        frame.max_health,
-        frame.current_health,
-      );
-    }
-
-    const insertEvent = db.prepare(`
-      INSERT INTO match_timeline_events (
-        game_id, event_index, timestamp_ms, event_type, participant_id, killer_id,
-        victim_id, team_id, item_id, skill_slot, level_up_type, ward_type,
-        building_type, monster_type, monster_subtype, bounty_gold, shutdown_bounty,
-        kill_streak_length, assisting_participant_ids, position_x, position_y
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    for (const event of parsed.events) {
-      insertEvent.run(
-        gameId,
-        event.event_index,
-        event.timestamp_ms,
-        event.event_type,
-        event.participant_id,
-        event.killer_id,
-        event.victim_id,
-        event.team_id,
-        event.item_id,
-        event.skill_slot,
-        event.level_up_type,
-        event.ward_type,
-        event.building_type,
-        event.monster_type,
-        event.monster_subtype,
-        event.bounty_gold,
-        event.shutdown_bounty,
-        event.kill_streak_length,
-        event.assisting_participant_ids,
-        event.position_x,
-        event.position_y,
-      );
-    }
-  });
-  tx();
+  createTimelineWriter()(gameId, parsed, rawGz, fetchedAt);
 }
 
 export function markTimelineFetchError(gameId: number, error: string): void {

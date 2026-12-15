@@ -18,7 +18,7 @@ import {
   repairDerivedScores,
   scoreFormulaKey,
 } from "./scoring";
-import { writeTimeline } from "./timeline";
+import { createTimelineWriter } from "./timeline";
 import { invalidateDashboardCache } from "./dashboard-cache";
 import { parseTimeline } from "../timeline";
 import { rebuildParticipantsFromPayloads } from "./schema";
@@ -41,6 +41,8 @@ const LOCAL_SETTINGS = new Set([
   "update_attempted",
   "last_quick_check",
   "vacuum_pending",
+  // Set by the repairs on this database; the file's value says nothing about the one here
+  "puuid_reconciled_v1",
 ]);
 // Rough cost of importing one record, for the progress bar: a game costs far more than an event
 const IMPORT_WEIGHTS: Record<string, number> = {
@@ -109,7 +111,7 @@ export async function writeExportTo(
     // parses them again from that payload
     const withoutRaw = (table: string) =>
       ` AND NOT EXISTS (SELECT 1 FROM match_timeline_status s
-        WHERE s.game_id = ${table}.game_id AND s.raw_gz IS NOT NULL)`;
+        WHERE s.game_id = ${table}.game_id AND s.raw_gz IS NOT NULL AND length(s.raw_gz) > 0)`;
     const totalStatuses = countTimeline("match_timeline_status");
     const totalFrames = countTimeline("match_timeline_frames", withoutRaw("match_timeline_frames"));
     const totalEvents = countTimeline("match_timeline_events", withoutRaw("match_timeline_events"));
@@ -189,7 +191,7 @@ export async function writeExportTo(
         current: count,
         total: totalGames,
         label: "Writing games",
-        percent: percent(0, 35, count, totalGames),
+        percent: percent(0, 30, count, totalGames),
       });
     }
 
@@ -214,6 +216,9 @@ export async function writeExportTo(
       LIMIT ?
     `);
     let lastChallenge = { game_id: 0, participant_id: -1, name_id: -1 };
+    // A player can span two pages, so count each one once to keep current within total
+    let challengeCount = 0;
+    let lastCounted = "";
     for (;;) {
       const rows = challengePage.all(
         lastChallenge.game_id,
@@ -242,6 +247,18 @@ export async function writeExportTo(
         player.values[row.challenge_key] = row.value;
       }
       for (const player of players.values()) await write({ type: "challenges", data: player });
+      for (const key of players.keys()) {
+        if (key === lastCounted) continue;
+        lastCounted = key;
+        challengeCount++;
+      }
+      onProgress?.({
+        phase: "challenges",
+        current: challengeCount,
+        total: totals.challenges,
+        label: "Writing challenge counters",
+        percent: percent(30, 75, challengeCount, totals.challenges),
+      });
       lastChallenge = rows[rows.length - 1];
     }
 
@@ -255,6 +272,7 @@ export async function writeExportTo(
       LIMIT ?
     `);
     let lastTelemetry = { game_id: 0, participant_id: -1 };
+    let telemetryCount = 0;
     for (;;) {
       const rows = telemetryPage.all(
         lastTelemetry.game_id,
@@ -263,6 +281,14 @@ export async function writeExportTo(
       ) as Array<{ game_id: number; participant_id: number }>;
       if (rows.length === 0) break;
       for (const row of rows) await write({ type: "telemetry", data: row });
+      telemetryCount += rows.length;
+      onProgress?.({
+        phase: "telemetry",
+        current: telemetryCount,
+        total: totals.telemetry,
+        label: "Writing telemetry",
+        percent: percent(75, 80, telemetryCount, totals.telemetry),
+      });
       lastTelemetry = rows[rows.length - 1];
     }
 
@@ -290,7 +316,7 @@ export async function writeExportTo(
           type: "timelineStatus",
           data: {
             ...row,
-            raw_gz: row.raw_gz?.toString("base64") ?? null,
+            raw_gz: row.raw_gz?.length ? row.raw_gz.toString("base64") : null,
           },
         });
         statusCount++;
@@ -301,7 +327,7 @@ export async function writeExportTo(
         current: statusCount,
         total: totalStatuses,
         label: "Writing timeline status",
-        percent: percent(35, 36, statusCount, totalStatuses),
+        percent: percent(80, 81, statusCount, totalStatuses),
       });
     }
 
@@ -331,7 +357,7 @@ export async function writeExportTo(
         current: frameCount,
         total: totalFrames,
         label: "Writing timeline frames",
-        percent: percent(36, 53, frameCount, totalFrames),
+        percent: percent(81, 89, frameCount, totalFrames),
       });
       const last = rows[rows.length - 1];
       lastFrame = {
@@ -364,7 +390,7 @@ export async function writeExportTo(
         current: eventCount,
         total: totalEvents,
         label: "Writing timeline events",
-        percent: percent(53, 99, eventCount, totalEvents),
+        percent: percent(89, 99, eventCount, totalEvents),
       });
       const last = rows[rows.length - 1];
       lastEvent = { game_id: last.game_id, event_index: last.event_index };
@@ -592,6 +618,7 @@ export async function importData(
         (puuid, platform, last_sync_at, last_match_id, complete)
       VALUES (?, ?, ?, ?, ?)
     `);
+  const writeTimeline = createTimelineWriter();
   const restoreStatus = db.prepare(`
       INSERT OR REPLACE INTO match_timeline_status
         (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz)
@@ -607,19 +634,58 @@ export async function importData(
   const restoreTrackedRow = rowRestorer("tracked_game_stats");
   // A game the import skipped must not take the rest of the file down with a foreign key error
   const gameIsStored = db.prepare("SELECT 1 FROM games WHERE game_id = ?");
-  const storedChallenges = db.prepare(
-    "SELECT challenge_key, value FROM match_participant_challenges WHERE game_id = ? AND participant_id = ?",
+  const trackedRowStored = db.prepare(
+    "SELECT 1 FROM tracked_game_stats WHERE game_id = ? AND puuid = ?",
   );
+  let trackedAdded = false;
+  const storedChallenges = db.prepare(
+    "SELECT name_id, value FROM match_challenge_values WHERE game_id = ? AND participant_id = ?",
+  );
+  // Counter names are looked up once; writing through the view runs its trigger for every value
+  const challengeNameIds = new Map(
+    (
+      db.prepare("SELECT id, name FROM match_challenge_names").all() as {
+        id: number;
+        name: string;
+      }[]
+    ).map((row) => [row.name, row.id]),
+  );
+  const addChallengeName = db.prepare(
+    "INSERT OR IGNORE INTO match_challenge_names (name) VALUES (?)",
+  );
+  const findChallengeName = db
+    .prepare("SELECT id FROM match_challenge_names WHERE name = ?")
+    .pluck();
+  const challengeNameId = (name: string) => {
+    let id = challengeNameIds.get(name);
+    if (id === undefined) {
+      addChallengeName.run(name);
+      id = findChallengeName.get(name) as number;
+      challengeNameIds.set(name, id);
+    }
+    return id;
+  };
   // Games whose stored data changed, so the only ones that need a new score
   const rescore = new Set<number>();
+  // Fingerprint of account identities (not just their count): an import can rename an existing account
+  const summonerFingerprint = () =>
+    (
+      db
+        .prepare(
+          "SELECT COALESCE(group_concat(puuid || '|' || COALESCE(game_name, '') || '#' || COALESCE(tag_line, '')), '') AS fp FROM (SELECT puuid, game_name, tag_line FROM summoner ORDER BY puuid)",
+        )
+        .get() as { fp: string }
+    ).fp;
+  const summonersBefore = summonerFingerprint();
   let fileVersion = 0;
-  const restoreFavorite = db.prepare("UPDATE games SET favorite = ? WHERE game_id = ?");
+  const restoreFavorite = db.prepare(
+    "UPDATE games SET favorite = ? WHERE game_id = ? AND favorite IS NOT ?",
+  );
   const ownerIdentity = db.prepare(
     "SELECT game_name AS gameName, tag_line AS tagLine FROM summoner WHERE puuid = ?",
   );
   const restoreChallenge = db.prepare(`
-      INSERT OR REPLACE INTO match_participant_challenges
-        (game_id, participant_id, challenge_key, value)
+      INSERT OR REPLACE INTO match_challenge_values (game_id, participant_id, name_id, value)
       VALUES (?, ?, ?, ?)
     `);
   // The source database's final values; a zero there never wipes one already here
@@ -628,6 +694,9 @@ export async function importData(
       SET ${TELEMETRY_COLUMNS.map((c) => `${c} = COALESCE(NULLIF(?, 0), ${c})`).join(", ")}
       WHERE game_id = ? AND participant_id = ?
     `);
+  const storedTelemetry = db.prepare(
+    `SELECT ${TELEMETRY_COLUMNS.join(", ")} FROM match_participants WHERE game_id = ? AND participant_id = ?`,
+  );
 
   const games: Array<{ data: any }> = [];
   const statuses: Array<{ data: any }> = [];
@@ -728,7 +797,7 @@ export async function importData(
   let imported = 0;
   let total = 0;
 
-  const flushGames = () => {
+  const flushGames = db.transaction(() => {
     for (const record of games.splice(0)) {
       total++;
       const game = record.data;
@@ -741,11 +810,16 @@ export async function importData(
         const identity = ownerIdentity.get(puuid) as
           | { gameName: string | null; tagLine: string | null }
           | undefined;
-        if (insertGameFull(game, puuid, source, source === "search-import", identity)) {
+        if (
+          insertGameFull(game, puuid, source, source === "search-import", identity, {
+            batch: true,
+          })
+        ) {
           imported++;
           rescore.add(game.gameId);
         }
-        restoreFavorite.run(game._favorite ?? 0, game.gameId);
+        const favorite = game._favorite ?? 0;
+        restoreFavorite.run(favorite, game.gameId, favorite);
       } catch (err: unknown) {
         console.warn("[db] game restore failed:", {
           gameId: game?.gameId,
@@ -753,7 +827,7 @@ export async function importData(
         });
       }
     }
-  };
+  });
   const flushStatuses = () => {
     const tx = db.transaction(() => {
       for (const record of statuses.splice(0)) {
@@ -852,19 +926,27 @@ export async function importData(
         const stored = new Map(
           (
             storedChallenges.all(player.game_id, player.participant_id) as {
-              challenge_key: string;
+              name_id: number;
               value: number;
             }[]
-          ).map((row) => [row.challenge_key, row.value]),
+          ).map((row) => [row.name_id, row.value]),
         );
         for (const [key, value] of Object.entries(player.values)) {
           // Writing a value that is already there costs far more than reading it
-          if (stored.get(key) === value) continue;
+          const nameId = challengeNameId(key);
+          if (stored.get(nameId) === value) continue;
           rescore.add(player.game_id);
-          restoreChallenge.run(player.game_id, player.participant_id, key, value);
+          restoreChallenge.run(player.game_id, player.participant_id, nameId, value);
         }
       }
       for (const row of telemetry.splice(0)) {
+        // Only a non-zero value that differs from the stored one changes anything (see the UPDATE)
+        const stored = storedTelemetry.get(row.game_id, row.participant_id) as
+          | Record<string, number | null>
+          | undefined;
+        if (!stored || !TELEMETRY_COLUMNS.some((c) => (row[c] ?? 0) !== 0 && row[c] !== stored[c]))
+          continue;
+        rescore.add(row.game_id);
         restoreTelemetry.run(
           ...TELEMETRY_COLUMNS.map((c) => row[c] ?? 0),
           row.game_id,
@@ -981,7 +1063,11 @@ export async function importData(
         progressLabel = "Reading timeline events";
         break;
       case "trackedAccount":
-        if (gameIsStored.get(record.data.game_id)) restoreTrackedRow(record.data);
+        if (gameIsStored.get(record.data.game_id)) {
+          // A new row can hand a game to its owner; the same row again changes nothing
+          if (!trackedRowStored.get(record.data.game_id, record.data.puuid)) trackedAdded = true;
+          restoreTrackedRow(record.data);
+        }
         break;
       case "challenges":
         challenges.push(record.data);
@@ -1009,6 +1095,7 @@ export async function importData(
 
   // The repairs after the last line also run when the file breaks off halfway: the games
   // already written need them as much as a whole import does
+  let changed = false;
   try {
     for await (const chunk of input) {
       pending = Buffer.concat([pending, chunk as Buffer]);
@@ -1041,8 +1128,15 @@ export async function importData(
       reportProgress("finishing", "Recalculating scores", true);
       // The file's settings say both passes already ran, but that was on the source database: the
       // rows here were just rebuilt from payloads, before telemetry and ids were put back
-      setSetting("puuid_reconciled_v1", "0");
-      const reassigned = reconcileOwnerPuuids() + handOverOwnedGames();
+      // An import that added nothing leaves owners as they were
+      changed =
+        imported > 0 ||
+        rescore.size > 0 ||
+        trackedAdded ||
+        summonerFingerprint() !== summonersBefore;
+      if (imported > 0) setSetting("last_game_added_at", String(Date.now()));
+      if (changed) setSetting("puuid_reconciled_v1", "0");
+      const reassigned = changed ? reconcileOwnerPuuids() + handOverOwnedGames() : 0;
       const rescoreProgress = (done: number, total: number) =>
         reportProgress("finishing", `Recalculating ratings: ${done} / ${total}`, true);
       // Games already here keep their scores unless the formula moved on, an owner changed or a
@@ -1060,7 +1154,8 @@ export async function importData(
     }
   }
   invalidateDashboardCache();
-  const { repaired: repairedScores } = await repairDerivedScores();
+  // The same repair also runs at startup, so an import that changed nothing can skip the scan
+  const { repaired: repairedScores } = changed ? await repairDerivedScores() : { repaired: 0 };
   console.log(`[db] post-import repaired ${repairedScores} derived scores`);
   const done = "Import complete";
   onProgress?.({ phase: "done", current: lineNumber, total: 0, label: done, percent: 100 });
