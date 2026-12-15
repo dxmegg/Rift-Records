@@ -50,9 +50,22 @@ function cspPlugin(policy: string, apply: "serve" | "build"): Plugin {
   };
 }
 
+// The installed app has no "electron" module on a worker thread (dev resolves it from node_modules),
+// and the threads load chunks shared with the main process
+const noElectronInWorkers: Plugin = {
+  name: "no-electron-in-workers",
+  renderChunk: (code) => ({
+    code: code.replace(
+      /require\(["']electron["']\)/g,
+      '(require("node:worker_threads").isMainThread ? require("electron") : {})',
+    ),
+    map: null,
+  }),
+};
+
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    plugins: [externalizeDepsPlugin(), noElectronInWorkers],
     build: {
       rollupOptions: {
         external: ["better-sqlite3"],
