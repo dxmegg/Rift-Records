@@ -23,6 +23,7 @@ import type { ConfirmOptions } from "../shared/confirm";
 import { cacheDragonAsset } from "./dragon-assets";
 import { getBackupDir, getDbDir } from "./paths";
 import { databaseFacts, getDiagnostics } from "./diagnostics";
+import { sendReport } from "./report";
 import { lastCoverage, runCoverageJob, runScanJob } from "./scan-job";
 import { compactState, lastMeasure, measureDatabase, setCompactPending } from "./maintenance";
 import { browseTable, countTableRows, tableSchema } from "./db/table-browser";
@@ -58,6 +59,7 @@ import type {
 // Settings page are exposed.
 const RENDERER_SETTINGS = new Set([
   "auto_start",
+  "report_enabled",
   "minimize_to_tray",
   "hidden_queues",
   "hidden_accounts",
@@ -1319,6 +1321,7 @@ export function registerIpcHandlers() {
       : null,
   );
   ipcMain.handle("app:diagnostics", (_event, probe: unknown) => getDiagnostics(probe === true));
+  ipcMain.handle("app:send-report", () => sendReport("manual"));
   ipcMain.handle("db:facts", () => databaseFacts());
   // The page itself is refused the clipboard (security.ts denies every permission)
   ipcMain.handle("app:copy-text", (_event, text: unknown) => {

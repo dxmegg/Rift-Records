@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.5 (2026-12-15)
+
+- Last Game can compare you with all players on the same champion, with an "Only you" switch that covers all your visible accounts. It also shows a rating percentile tile and the score on hover.
+- Importing a backup is much faster: unchanged data is skipped, timelines are written in batches, and only changed games are scored again. No repairs run after an import that changes nothing.
+- Exports that keep the raw timeline are smaller, because they leave out the timeline frames and events.
+- Colours now follow the theme across the app, including stat tiles, loss text, the rune bar and the ACE accent.
+- Diagnostic reports: the app sends the author its versions, error logs, database size, the champion, mode, result and length of your last 10 games, and a random installation ID. No Riot IDs or player names. They are sent at start, after an error and with a button in Settings → Diagnostics, and are on by default; turn them off in Settings → Diagnostics.
+
 ## 1.1.4 (2026-12-15)
 
 - Fixed the installed app showing "The database reader stopped" with empty Home, Your Profile, Match History and statistics pages in 1.1.3. Your saved matches were not affected.

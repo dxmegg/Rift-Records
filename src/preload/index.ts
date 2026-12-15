@@ -518,6 +518,7 @@ const api: ElectronAPI = {
   runRepairTool: (id: RepairToolId) => ipcRenderer.invoke("repair:tool", id),
   inspectGame: (gameId: number) => ipcRenderer.invoke("db:inspect-game", gameId),
   getDiagnostics: (probe: boolean) => ipcRenderer.invoke("app:diagnostics", probe),
+  sendReport: () => ipcRenderer.invoke("app:send-report"),
   getDatabaseFacts: () => ipcRenderer.invoke("db:facts"),
   copyText: (text: string) => ipcRenderer.invoke("app:copy-text", text),
   saveReport: (text: string, data: unknown) => ipcRenderer.invoke("app:save-report", text, data),

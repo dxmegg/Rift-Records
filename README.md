@@ -1,10 +1,31 @@
+<div align="center">
+
 # Rift Records
 
-A Windows desktop app that keeps your League of Legends match history on your own computer and turns it into dashboards: champions, items, augments, trends, records and live game data. ARAM Mayhem comes first, every other queue is tracked too.
+**Your League of Legends match history, kept on your own computer.**
+
+Dashboards for champions, items, augments, trends, records, Rift Rating scores, a Last Game comparison and live game data. ARAM Mayhem comes first, every other queue is tracked too.
+
+[![Latest release](https://img.shields.io/github/v/release/dxmegg/Rift-Records?style=for-the-badge)](https://github.com/dxmegg/Rift-Records/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/dxmegg/Rift-Records/total?style=for-the-badge)](https://github.com/dxmegg/Rift-Records/releases)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11-0078D4?style=for-the-badge)
+[![License](https://img.shields.io/github/license/dxmegg/Rift-Records?style=for-the-badge)](LICENSE)
 
 **[Download the latest release](https://github.com/dxmegg/Rift-Records/releases/latest)** · [Changelog](CHANGELOG.md)
 
+</div>
+
+---
+
 ## Recent Changes
+
+**1.1.5**
+
+- **(NEW)** Last Game: compare with all players on your champion, "Only you" switch, rating percentile tile
+- **(IMPROVED)** Much faster import; smaller exports that keep the raw timeline
+- **(IMPROVED)** Colours follow the theme across the app
+- **(NEW)** Optional diagnostic reports to the author (on by default, switch in Settings → Diagnostics)
+- Various small fixes
 
 **1.1.4**
 
@@ -36,35 +57,28 @@ A Windows desktop app that keeps your League of Legends match history on your ow
 - Various small fixes
 
 
-**1.1.0**
-
-- **(NEW)** New look: AMOLED black, matte square panels, IBM Plex fonts, and an Appearance tab in Settings
-- **(NEW)** Stats coloured by how good they are against your own games in each mode; gold only for top results and records
-- **(NEW)** Collapsible sidebar in groups, a back button and a notification center
-- **(IMPROVED)** Calmer Trends, Match History, Records and Home; Data Downloader and Storage easier to read
-- **(CHANGED)** Dates and numbers in one English format; remakes show as "Remake"
-- Various small fixes
-
 ## Features
 
-- **Automatic tracking**: detects the League client and stores games as you play, also from the system tray
-- **Live Game**: your stats, both teams, lead charts, events and peak stats while a match is running
-- **Last Game**: the finished match compared with your average, and what killed you
-- **Match history**: grouped by day and session, with a detailed page per match (items, runes, augments, per-player stats)
-- **Champions, Items, Augments**: win rates, KDA, damage, gold, multikills and detailed breakdowns
-- **Match timeline**: gold and XP lead and a kill map for ARAM Mayhem games
-- **Others' Picks**: what the other players in your games picked and built
-- **Rift Rating**: 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, and MVP/ACE badges
-- **Your Profile, Friends & Foes, Trends, Records**: habits, time-of-day patterns, who you play with and your best games
-- **Achievements**: tiers from Iron to Challenger
-- **Multiple accounts**: show, hide or merge them
-- **Your data stays yours**: local database, automatic backups, export and import
-- **Diagnostics**: versions, connection states, database size and folders, with a report you can copy or export
-- **Updates**: checks GitHub Releases on start, can install automatically, with download progress
+| | |
+|---|---|
+| **Automatic tracking** | detects the League client and stores games as you play, also from the system tray |
+| **Live Game** | your stats, both teams, lead charts, events and peak stats while a match is running |
+| **Last Game** | the finished match compared with your average or with all players on the same champion, an "Only you" switch, a rating percentile tile, and what killed you |
+| **Match history** | grouped by day and session, with a detailed page per match (items, runes, augments, per-player stats) |
+| **Champions, Items, Augments** | win rates, KDA, damage, gold, multikills and detailed breakdowns |
+| **Match timeline** | gold and XP lead and a kill map for ARAM Mayhem games |
+| **Others' Picks** | what the other players in your games picked and built |
+| **Rift Rating** | 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, rating percentile and MVP/ACE badges |
+| **Your Profile, Friends & Foes, Trends, Records** | habits, time-of-day patterns, who you play with and your best games |
+| **Achievements** | tiers from Iron to Challenger |
+| **Multiple accounts** | show, hide or merge them |
+| **Your data stays yours** | local database, automatic backups, export and import |
+| **Diagnostics** | versions, connection states, database size and folders, with a report you can copy or export |
+| **Updates** | checks GitHub Releases on start, can install automatically, with download progress |
 
 ## Install
 
-Windows 10/11 (64-bit). Download `Rift.Records.Setup.exe` from [Releases](https://github.com/dxmegg/Rift-Records/releases) and run it. It installs for the current user, no administrator rights needed. Coming from the portable version, your history is picked up automatically.
+Windows 10/11 (64-bit). Download `Rift.Records.Setup.exe` from [Releases](https://github.com/dxmegg/Rift-Records/releases) and run it. It installs for the current user, no administrator rights needed. Coming from the portable version, your history is picked up automatically. After the first install the app updates itself from GitHub Releases.
 
 ### If the app does not start
 
@@ -78,6 +92,10 @@ The executable is not signed by a trusted certificate authority, so Windows may 
 ## Data and network
 
 Match history is stored in `%APPDATA%\rift-records`; the database and backup folders can be changed in Settings. Uninstalling keeps your data unless you choose to delete it. There is no Rift Records account. The app talks to the League client, the Riot Games API (through a small proxy that holds the API key), Data Dragon and CommunityDragon (game art) and GitHub (update checks).
+
+### Diagnostic reports
+
+Rift Records sends a diagnostic report to its author, through the same proxy, at start, after an error and when you press the button in Settings → Diagnostics. A report holds the app and Windows versions, error logs, the database size, the champion, mode, result and length of your last 10 games, and a random installation ID. It never holds Riot IDs or player names. Reports are on by default; turn them off in Settings → Diagnostics.
 
 ## Development
 
