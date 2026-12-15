@@ -7,11 +7,12 @@ import { formatCompact, formatNumber } from "../lib/format";
 import { FilterChip } from "../components/FilterChip";
 import { Button } from "../components/ui/button";
 import { ACHIEVEMENTS, TIERS, UNITS, progressOf } from "../lib/achievements";
+import { achievementTiers } from "../lib/gamePalettes";
 
 const CATEGORIES = ["All", ...new Set(ACHIEVEMENTS.map((a) => a.category))];
 
 function Emblem({ tier, size = 52 }: { tier: number; size?: number }) {
-  const color = tier < 0 ? "#3a4152" : TIERS[tier].color;
+  const color = tier < 0 ? achievementTiers.none : TIERS[tier].color;
   return (
     <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="shrink-0">
       <path

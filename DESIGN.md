@@ -26,7 +26,8 @@ colors:
   warning-yellow: "#facc15"
   on-win: "#0b1a14"
   on-loss: "#2a0710"
-  on-violet: "#150c33"
+  ace: "#a98bff"
+  on-ace: "#150c33"
   slate: "#64748b"
   quality-poor: "#f05252"
   quality-fair: "#cdbdfa"
@@ -178,10 +179,10 @@ The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distrib
 
 - **Victory Green** ({colors.victory-green}) and **Defeat Red** ({colors.defeat-red}): game results. Also the faint row tint and the champion icon frame by result. A remake is neither and stays in neutral ink. Small text in the loss colour uses **Defeat Red Text** ({colors.defeat-red-text}): Defeat Red is 4.2:1 on a card, below 4.5:1, so it stays for fills, bars and frames only.
 - **Assist Blue** ({colors.assist-blue}): assists and team figures.
-- **On Win, On Loss, On Violet** ({colors.on-win}, {colors.on-loss}, {colors.on-violet}): dark text on solid win, loss and ACE fills (result badges, the Wins filter, the ACE tag). **Slate** ({colors.slate}) marks something with no tier or rarity yet.
+- **ACE** ({colors.ace}): the ACE tag and its share bar have their own token (`--theme-ace`), apart from chart series and the mode accent; it does not follow the mode. **On Win, On Loss, On Ace** ({colors.on-win}, {colors.on-loss}, {colors.on-ace}): dark text on solid win, loss and ACE fills (result badges, the Wins filter, the ACE tag). **Slate** ({colors.slate}) marks something with no tier or rarity yet.
 - **Warning Yellow** ({colors.warning-yellow}): warnings that need the owner's attention (a paused download, a link that failed). Lemon yellow, kept apart from the sand Prestige Gold and the orange q5; never for values. It is the only warning colour: gold, red and the accent never mark a warning.
 - Chart series colours (`--theme-violet`, `--theme-orange`, `--theme-yellow`, `--theme-sky`, `--theme-blue`, `--theme-teal`, `--theme-orange-dark`, `--theme-brown` in `global.css`) are for chart series only.
-- **Game palettes** are colours the game itself defines and are kept as written, in one place per feature: achievement tiers (`lib/achievements.ts`), augment rarities, rune trees, damage and stat colours in ability text (`RiotText.tsx`, `lib/live.ts`) and the record categories on Records. They never reach chrome (borders, buttons, navigation), and nothing else may use a hex outside `global.css`.
+- **Game palettes** are colours the game itself defines and are kept as written, in one place: `src/renderer/lib/gamePalettes.ts` (achievement tiers, augment rarities, rune trees, ability text colours, live stat accents, record categories). They never reach chrome (borders, buttons, navigation). The test `scripts/check-colors.mjs` (part of `npm test`) keeps hexes out of every file except `gamePalettes.ts` and `global.css`.
 
 ### Named Rules
 
@@ -189,7 +190,7 @@ The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distrib
 
 **The Meaning Colour Rule.** Red and green mean bad and good: a lost game, a poor stat; a won game, a good stat. Game results use the deeper pair, the quality ladder the brighter pair. Never use them for decoration, buttons or headings.
 
-**The Prestige Rule.** Gold means prestige and nothing else: records, perfect results and MVP (the MVP badge carries the sweep, MVP counts and bars are plain gold; ACE stays in the accent). Damage dealt is shown in red, following the game, and does not mean bad. Sorting, focus and selection use the mode accent, never gold. Warnings, prompts and retry links never use gold either.
+**The Prestige Rule.** Gold means prestige and nothing else: records, perfect results and MVP (the MVP badge carries the sweep, MVP counts and bars are plain gold; ACE has its own token, {colors.ace}). Damage dealt is shown in red, following the game, and does not mean bad. Sorting, focus and selection use the mode accent, never gold. Warnings, prompts and retry links never use gold either.
 
 **The Chrome Is Ink Rule.** Chart series colours never appear on borders, buttons or navigation.
 
@@ -329,7 +330,7 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 - **Do** respect the Animations switch and system reduced motion in page transitions, hover effects and status indicators. Keep visible loading spinners moving.
 - **Do** keep a visible keyboard focus ring on every interactive element.
 - **Do** mark every warning in Warning Yellow; use the mode accent for a neutral prompt or retry link.
-- **Do** set dark On Win / On Loss / On Violet text on solid result and ACE fills instead of a hex in the component.
+- **Do** set dark On Win / On Loss / On Ace text on solid result and ACE fills instead of a hex in the component.
 
 ### Don't:
 

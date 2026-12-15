@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { abilityText } from "../lib/gamePalettes";
 
 // Renders Riot's tooltip markup — the <mainText>/<passive>/<magicDamage> soup
 // that items.json ships in its `description`. Like Markdown, the output is
@@ -13,21 +14,12 @@ import { Fragment, type ReactNode } from "react";
 // Inline coloring. Damage types and scalings follow the in-client palette,
 // pulled toward this app's theme so a tooltip doesn't glow next to the cards.
 const INLINE_COLOR: Record<string, string> = {
+  ...abilityText,
   attention: "text-lol-gold-light",
   buffedstat: "text-lol-gold-light",
   ornnbonus: "text-lol-gold",
   gold: "text-lol-gold",
   spellname: "text-lol-gold",
-  magicdamage: "text-[#4ab3f5]",
-  magic: "text-[#4ab3f5]",
-  scaleap: "text-[#4ab3f5]",
-  magicpen: "text-[#4ab3f5]",
-  physicaldamage: "text-[#ff8c66]",
-  physical: "text-[#ff8c66]",
-  scalead: "text-[#ff8c66]",
-  armorpen: "text-[#ff8c66]",
-  scalelethality: "text-[#ff8c66]",
-  truedamage: "text-[#f0e6d2]",
   healing: "text-lol-win",
   heal: "text-lol-win",
   scalehealing: "text-lol-win",
@@ -35,29 +27,11 @@ const INLINE_COLOR: Record<string, string> = {
   omnivamp: "text-lol-win",
   health: "text-lol-win",
   scalehealth: "text-lol-win",
-  shield: "text-[#a0c4e0]",
-  speed: "text-[#78d6b0]",
-  ms: "text-[#78d6b0]",
-  scalemana: "text-[#5b8dd6]",
-  scalearmor: "text-[#f5d76e]",
-  scalemr: "text-[#b0a0f0]",
-  scaleabilityhaste: "text-[#7fd4c1]",
   scalelevel: "text-lol-text",
-  scalecrit: "text-[#ff6b6b]",
   scalebonus: "text-lol-gold-light",
-  scaleaf: "text-[#4ab3f5]",
-  crit: "text-[#ff6b6b]",
-  attackspeed: "text-[#f5a623]",
-  onhit: "text-[#f5a623]",
-  status: "text-[#d4a0ff]",
-  keywordstealth: "text-[#b39ddb]",
-  stealth: "text-[#b39ddb]",
   keyword: "text-lol-text-bright",
   keywordmajor: "text-lol-text-bright",
-  prismatic: "text-[#e879f9]",
   danger: "text-lol-loss-text",
-  raritylegendary: "text-[#ff9b52]",
-  raritymythic: "text-[#ff6b9d]",
   raritygeneric: "text-lol-text",
 };
 

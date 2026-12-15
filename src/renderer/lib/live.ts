@@ -10,6 +10,7 @@ import {
   QUEUE_SCOPE_MAYHEM,
 } from "../../shared/queues";
 import { formatCompact, formatPlain } from "./format";
+import { liveAccents } from "./gamePalettes";
 
 export const MODE_LABELS: Record<string, string> = {
   CLASSIC: "Summoner's Rift",
@@ -233,14 +234,14 @@ export function statGroups(
     {
       label: "Attack damage",
       value: f0(ad),
-      accent: "text-[#ff8c66]",
+      accent: liveAccents.attackDamage,
       icon: "attackDamage",
       peak: pk("attackDamage", f0),
     },
     {
       label: "Ability power",
       value: f0(n(stats, "abilityPower")),
-      accent: "text-[#4ab3f5]",
+      accent: liveAccents.abilityPower,
       icon: "abilityPower",
       peak: pk("abilityPower", f0),
     },
@@ -255,7 +256,7 @@ export function statGroups(
     {
       label: "Ability haste",
       value: f0(n(stats, "abilityHaste")),
-      accent: "text-[#7fd4c1]",
+      accent: liveAccents.abilityHaste,
       icon: "abilityHaste",
       peak: pk("abilityHaste", f0),
     },
@@ -300,14 +301,14 @@ export function statGroups(
     {
       label: "Armor",
       value: f0(armor),
-      accent: "text-[#f5d76e]",
+      accent: liveAccents.armor,
       icon: "armor",
       peak: pk("armor", f0),
     },
     {
       label: "Magic resist",
       value: f0(mr),
-      accent: "text-[#b0a0f0]",
+      accent: liveAccents.magicResist,
       icon: "magicResist",
       peak: pk("magicResist", f0),
     },
@@ -345,7 +346,7 @@ export function statGroups(
     {
       label: "Move speed",
       value: f0(n(stats, "moveSpeed")),
-      accent: "text-[#78d6b0]",
+      accent: liveAccents.moveSpeed,
       icon: "moveSpeed",
       peak: pk("moveSpeed", f0),
     },
