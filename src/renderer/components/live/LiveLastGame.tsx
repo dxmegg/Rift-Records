@@ -206,10 +206,12 @@ const VERSUS_OPTIONS = [
 function Game({
   game,
   detail,
+  account,
   versus,
   onVersus,
 }: {
   game: LastGame;
+  account: string;
   detail: MatchDetail;
   versus: Versus;
   onVersus: (versus: Versus) => void;
@@ -355,7 +357,7 @@ function Game({
                   championId={game.championId}
                   championName={champion}
                   lobby={players.length}
-                  onlyPuuid={versus === "mine" ? game.puuid : undefined}
+                  onlyPuuid={versus === "mine" ? account : undefined}
                 />
               </div>
             ) : (
@@ -409,6 +411,7 @@ export function LiveLastGame() {
         key={game.gameId}
         game={game}
         detail={match.data}
+        account={account}
         versus={versus}
         onVersus={setVersus}
       />

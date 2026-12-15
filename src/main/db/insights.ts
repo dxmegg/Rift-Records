@@ -12,11 +12,13 @@ import { applyQueueFilter, localGamesFilter, statsSource, EXCLUDED_STATS_SQL } f
 
 // The games one champion is compared over: in the mode of the given queue, or, with under
 // MIN_BASELINE_GAMES there, in the mode where the champion has the most games. Every player's
-// games in the visible accounts' matches, or only `puuid`'s. `except` leaves one game out.
+// games in the visible accounts' matches, or only `puuid`'s ("all" = every visible account of
+// yours). `except` leaves one game out.
 function baselineSample(champion: number, queue: number, puuid: string | null, except?: number) {
   const base = ["g.is_remake = 0", localGamesFilter("g"), "mp.champion_id = ?"];
   const baseParams: unknown[] = [champion];
-  if (puuid) {
+  if (puuid === "all") base.push("mp.puuid IN (SELECT puuid FROM visible_summoner)");
+  else if (puuid) {
     base.push("mp.puuid = ?");
     baseParams.push(puuid);
   }
@@ -116,16 +118,12 @@ export function getLastGame(
   const sample = baselineSample(
     last.championId,
     last.queueId,
-    versus === "mine" ? last.puuid : null,
+    versus === "mine" ? account : null,
     last.gameId,
   );
   const average = gameMetrics(sample.where, sample.params);
   // The standing counts this game too, as the score window's does, so both show the same percent
-  const whole = baselineSample(
-    last.championId,
-    last.queueId,
-    versus === "mine" ? last.puuid : null,
-  );
+  const whole = baselineSample(last.championId, last.queueId, versus === "mine" ? account : null);
   const standing =
     current.score === null
       ? { scores: 0, scoresBelow: 0 }
