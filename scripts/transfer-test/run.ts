@@ -65,7 +65,7 @@ import {
 } from "../../src/main/db/scoring";
 import { listAccountsWithData, restoreSummonerFull } from "../../src/main/db/summoner";
 import { getChampionData } from "../../src/main/dragon";
-import { getTimeline, insertTimeline } from "../../src/main/db/timeline";
+import { getTimeline, insertTimeline, writeTimeline } from "../../src/main/db/timeline";
 import { fillTimelineDeaths, getDeathSummary } from "../../src/main/db/deaths";
 import { savePostGameData } from "../../src/main/db/live-stats";
 import { participantRowsFromRaw } from "../../src/main/db/payload-parse";
@@ -202,12 +202,33 @@ async function seed(): Promise<void> {
   const insertFrame = db.prepare(
     "INSERT INTO match_timeline_frames (game_id, frame_index, timestamp_ms, participant_id, gold) VALUES (?, ?, ?, 1, ?)",
   );
-  for (const gameId of [1001, 1003]) {
+  // Game 1001 keeps its raw timeline, so an export leaves its frames and events out and an import
+  // parses them again; 1003 has none, so its rows travel in the file
+  const rawTimeline = {
+    info: {
+      frames: [0, 1].map((frame) => ({
+        timestamp: frame * 60000,
+        participantFrames: { 1: { participantId: 1, totalGold: 500 + frame } },
+        events:
+          frame === 1
+            ? [{ type: "CHAMPION_KILL", timestamp: 90000, killerId: 1, victimId: 6 }]
+            : [],
+      })),
+    },
+  };
+  writeTimeline(1001, parseTimeline(rawTimeline), zlib.gzipSync(JSON.stringify(rawTimeline)), 1);
+  writeTimeline(1001, parseTimeline(rawTimeline), zlib.gzipSync(JSON.stringify(rawTimeline)), 1);
+  // A second write replaces the first one instead of adding to it
+  assert.deepEqual(
+    db.prepare("SELECT COUNT(*) AS n FROM match_timeline_frames WHERE game_id = 1001").get(),
+    { n: 2 },
+  );
+  for (const gameId of [1003]) {
     // More than one import batch of frames (5000), so the batches meet the timeline status
-    const frameCount = gameId === 1003 ? 5001 : 2;
+    const frameCount = 5001;
     db.prepare(
-      "INSERT INTO match_timeline_status (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz) VALUES (?, 1, ?, 1, NULL, ?)",
-    ).run(gameId, frameCount, zlib.gzipSync("{}"));
+      "INSERT INTO match_timeline_status (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz) VALUES (?, 1, ?, 1, NULL, NULL)",
+    ).run(gameId, frameCount);
     db.transaction(() => {
       for (let frame = 0; frame < frameCount; frame++) {
         insertFrame.run(gameId, frame, frame * 60000, 500 + frame);
@@ -451,6 +472,14 @@ const savedTimeline = () => ({
 });
 const oldTimeline = savedTimeline();
 const backupLines = zlib.gunzipSync(fs.readFileSync(exportFile)).toString().trimEnd().split("\n");
+// A raw timeline is written once: 1001's frames come back from it, 1003 has none and sends its rows
+const framesOf = (gameId: number) =>
+  backupLines.filter(
+    (line) => line.startsWith('{"type":"timelineFrame"') && line.includes(`"game_id":${gameId},`),
+  ).length;
+assert.equal(JSON.parse(backupLines[0]).version, 9);
+assert.equal(framesOf(1001), 0);
+assert.equal(framesOf(1003), 5001);
 const firstEvent = backupLines.findIndex((line) => JSON.parse(line).type === "timelineEvent");
 assert.ok(firstEvent > 5000);
 const brokenTimelineFile = path.join(base, "broken-timeline.json.gz");
@@ -489,11 +518,53 @@ const emptyTimeline = backupLines.flatMap((line) => {
 fs.writeFileSync(emptyTimelineFile, zlib.gzipSync(emptyTimeline.join("\n")));
 assert.equal((await importData(emptyTimelineFile)).skippedTimelines, 1);
 assert.deepEqual(savedTimeline(), oldTimeline);
+// A raw timeline that does not unpack builds nothing and leaves the saved one alone
+const brokenRawFile = path.join(base, "broken-raw-timeline.json.gz");
+const brokenRaw = backupLines.flatMap((line) => {
+  const row = JSON.parse(line);
+  if (row.data?.game_id !== 1003) return [line];
+  if (row.type === "timelineFrame" || row.type === "timelineEvent") return [];
+  if (row.type === "timelineStatus") {
+    Object.assign(row.data, { frame_count: 0, event_count: 0, raw_gz: "AAAA" });
+    return [JSON.stringify(row)];
+  }
+  return [line];
+});
+fs.writeFileSync(brokenRawFile, zlib.gzipSync(brokenRaw.join("\n")));
+assert.equal((await importData(brokenRawFile)).skippedTimelines, 1);
+assert.deepEqual(savedTimeline(), oldTimeline);
 assert.equal((await importData(exportFile)).skippedTimelines, 0);
 assert.equal(gold(1003), 500);
 assert.deepEqual(savedTimeline().events, [
   { ...oldTimeline.events[0], event_type: "CHAMPION_KILL" },
 ]);
+
+// ---- a repeated import scores only what the file changed ----
+db.prepare("UPDATE player_stats SET score = 12.34 WHERE game_id = 1001").run();
+await importData(exportFile);
+const storedScore = () =>
+  db.prepare("SELECT score FROM player_stats WHERE game_id = 1001").pluck().get();
+assert.equal(storedScore(), 12.34);
+// a counter that differs from the file's does bring the game back to the formula
+db.prepare(
+  "INSERT OR REPLACE INTO match_participant_challenges VALUES (1001, 1, 'kda', 999)",
+).run();
+await importData(exportFile);
+assert.notEqual(storedScore(), 12.34);
+// the same for telemetry the score reads: a stored value the file corrects brings the game back
+const healed = db
+  .prepare(
+    "SELECT participant_id FROM match_participants WHERE game_id = 1001 AND total_heal_on_teammates > 0 LIMIT 1",
+  )
+  .pluck()
+  .get();
+assert.ok(healed, "seed has a healer to test with");
+db.prepare("UPDATE player_stats SET score = 12.34 WHERE game_id = 1001").run();
+db.prepare(
+  "UPDATE match_participants SET total_heal_on_teammates = 0 WHERE game_id = 1001 AND participant_id = ?",
+).run(healed);
+await importData(exportFile);
+assert.notEqual(storedScore(), 12.34);
 
 // ---- a Mayhem-only export counts only what it writes ----
 db.prepare("UPDATE games SET queue_id = ? WHERE game_id = 1001").run(MAYHEM_QUEUE_IDS[0]);
@@ -505,8 +576,8 @@ assert.deepEqual(JSON.parse(header).totals, {
   challenges: 10,
   telemetry: 10,
   timelineStatus: 1,
-  timelineFrame: 2,
-  timelineEvent: 1,
+  timelineFrame: 0,
+  timelineEvent: 0,
 });
 db.prepare("UPDATE games SET queue_id = 450 WHERE game_id = 1001").run();
 
@@ -678,6 +749,10 @@ assert.equal(getSetting("auto_backup"), "true");
 // ---- a v33 database comes up to v34 with every row ----
 await openDb("v33");
 await seed();
+// v34 drops an event's raw_json only where raw_gz holds the same timeline
+db.prepare("UPDATE match_timeline_status SET raw_gz = ? WHERE raw_gz IS NULL").run(
+  zlib.gzipSync("{}"),
+);
 // A v33 summoner has no account data columns: the upgrade adds them empty
 const ACCOUNT_DATA = [
   "mastery_full_json",
@@ -1042,6 +1117,114 @@ setSetting("puuid_reconciled_v1", "0");
 await assert.rejects(importData(cutFile));
 // Set again by reconcileOwnerPuuids, which only the repairs after the import run
 assert.equal(getSetting("puuid_reconciled_v1"), "1");
+
+// ---- an import that only renames an existing account still matches owners ----
+await openDb("rename");
+await importData(exportFile);
+const renamedLines = zlib.gunzipSync(fs.readFileSync(exportFile)).toString("utf8").split("\n");
+const renamedFile = path.join(base, "export-renamed.json.gz");
+const renamedAt = renamedLines.findIndex(
+  (line) => line.startsWith('{"type":"summoner"') && line.includes(ALICE),
+);
+assert.ok(renamedAt >= 0);
+renamedLines[renamedAt] = renamedLines[renamedAt].replace(
+  /"game_name":"[^"]*"/,
+  '"game_name":"Renamed"',
+);
+fs.writeFileSync(renamedFile, zlib.gzipSync(renamedLines.join("\n")));
+// A stale row that only matches the new name: owner matching has to run to rewrite it
+const aliceTag = (
+  db.prepare("SELECT tag_line FROM summoner WHERE puuid = ?").get(ALICE) as {
+    tag_line: string | null;
+  }
+).tag_line;
+const staleRow = db
+  .prepare("SELECT rowid AS id FROM match_participants WHERE puuid = ? LIMIT 1")
+  .get(BOB) as { id: number };
+db.prepare("UPDATE match_participants SET game_name = 'Renamed', tag_line = ? WHERE rowid = ?").run(
+  aliceTag,
+  staleRow.id,
+);
+setSetting("puuid_reconciled_v1", "1");
+assert.equal((await importData(renamedFile)).imported, 0);
+assert.equal(
+  (
+    db.prepare("SELECT puuid FROM match_participants WHERE rowid = ?").get(staleRow.id) as {
+      puuid: string;
+    }
+  ).puuid,
+  ALICE,
+);
+
+// ---- a file with only a new tracked row for a stored game hands the game to its owner ----
+await openDb("tracked-only");
+await importData(exportFile);
+const exportLines = zlib.gunzipSync(fs.readFileSync(exportFile)).toString("utf8").split("\n");
+// The export keeps a second account's row only for a game another account owns
+const trackedLine = exportLines.find((line) => line.startsWith('{"type":"trackedAccount"'));
+assert.ok(trackedLine);
+const trackedRow = JSON.parse(trackedLine).data as { game_id: number; puuid: string };
+const trackedFile = path.join(base, "export-tracked.json.gz");
+fs.writeFileSync(trackedFile, zlib.gzipSync([exportLines[0], trackedLine].join("\n")));
+db.prepare("DELETE FROM tracked_game_stats WHERE game_id = ? AND puuid = ?").run(
+  trackedRow.game_id,
+  trackedRow.puuid,
+);
+db.prepare("UPDATE games SET puuid = 'unsaved-owner' WHERE game_id = ?").run(trackedRow.game_id);
+assert.equal((await importData(trackedFile)).imported, 0);
+assert.equal(
+  (
+    db.prepare("SELECT puuid FROM games WHERE game_id = ?").get(trackedRow.game_id) as {
+      puuid: string;
+    }
+  ).puuid,
+  trackedRow.puuid,
+);
+
+// ---- timelines go in 40 rows per statement, with the tail one by one ----
+const timelineOf = (frames: number, events: number) => ({
+  info: {
+    frames: Array.from({ length: frames }, (_, frame) => ({
+      timestamp: frame * 60000,
+      participantFrames: { 1: { participantId: 1, totalGold: 500 + frame } },
+      events:
+        frame === 0
+          ? Array.from({ length: events }, (_, n) => ({
+              type: "CHAMPION_KILL",
+              timestamp: 1000 + n,
+              killerId: 1,
+              victimId: 6,
+            }))
+          : [],
+    })),
+  },
+});
+const rowCounts = () =>
+  db
+    .prepare(
+      `SELECT (SELECT COUNT(*) FROM match_timeline_frames WHERE game_id = 1001) AS frames,
+              (SELECT COUNT(*) FROM match_timeline_events WHERE game_id = 1001) AS events`,
+    )
+    .get();
+for (const [frames, events] of [
+  [41, 80],
+  [80, 41],
+  [3, 0],
+]) {
+  const raw = timelineOf(frames, events);
+  writeTimeline(1001, parseTimeline(raw), zlib.gzipSync(JSON.stringify(raw)), 1);
+  assert.deepEqual(rowCounts(), { frames, events });
+  // Written again, the rows replace the earlier ones
+  writeTimeline(1001, parseTimeline(raw), zlib.gzipSync(JSON.stringify(raw)), 1);
+  assert.deepEqual(rowCounts(), { frames, events });
+}
+
+// ---- favorites survive a second import of the same file ----
+const favorites = () => db.prepare("SELECT game_id, favorite FROM games ORDER BY 1").all();
+const favoritesBefore = favorites();
+assert.ok(favoritesBefore.some((game) => (game as { favorite: number }).favorite === 1));
+await importData(exportFile);
+assert.deepEqual(favorites(), favoritesBefore);
 
 // ---- Folder replacement preserves commits present only in the old destination's WAL ----
 for (const outcome of ["success", "backup-error", "rename-error", "interrupted"]) {
@@ -1515,14 +1698,21 @@ insertTimeline(2001, parseTimeline(timeline), timeline);
 const afterTimeline = lobbyScores.all();
 // The score window compares one champion's scores within one queue
 const spread = getScoreSpread(2400, mayhem.participants[0].championId);
-assert.ok(spread.some((row) => row.score === afterTimeline[0]));
-assert.deepEqual(getScoreSpread(2400, -1), []);
+// Under 20 games in the queue, the spread comes from the queue where the champion has most games
+assert.ok(spread.queue !== -1 || spread.rows.some((row) => row.score === afterTimeline[0]));
+assert.deepEqual(getScoreSpread(2400, -1).rows, []);
 
-// Last Game: the newest game, measured against earlier ones only
+// Last Game: the newest game, measured against other games on its champion
 const lastGame = getLastGame("all", undefined);
 assert.ok(lastGame);
 assert.ok(lastGame.current.damagePerMin !== null);
 assert.ok(!lastGame.baseline || lastGame.baseline.games > 0);
+// Every player's games are a superset of one account's, and the game itself is left out
+const mineOnly = getLastGame("all", undefined, "mine");
+assert.ok(mineOnly);
+if (lastGame.baseline && mineOnly.baseline && lastGame.baseline.queue === mineOnly.baseline.queue)
+  assert.ok(lastGame.baseline.games >= mineOnly.baseline.games);
+assert.ok(!lastGame.baseline || lastGame.baseline.scoresBelow <= lastGame.baseline.scores);
 assert.equal(getLastGame("nobody", undefined), null);
 const flat = { score: 50, damagePerMin: 1000, deathsPerMin: 0.5, killShare: 0.5, damage: 9000 };
 for (const [heal, taken, expected] of [

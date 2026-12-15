@@ -524,10 +524,12 @@ export function registerIpcHandlers() {
     },
   );
 
-  ipcMain.handle("db:last-game", (_event, account: string, queue?: number) => {
+  ipcMain.handle("db:last-game", (_event, account: string, queue?: number, versus?: string) => {
     if (typeof account !== "string") throw new TypeError("account must be a string");
     assertQueueFilter(queue);
-    return read("getLastGame", account, queue);
+    if (versus !== undefined && versus !== "everyone" && versus !== "mine")
+      throw new TypeError("versus must be everyone or mine");
+    return read("getLastGame", account, queue, versus);
   });
 
   ipcMain.handle(
@@ -829,9 +831,11 @@ export function registerIpcHandlers() {
     read("getTeammateGroups", queue),
   );
 
-  ipcMain.handle("db:score-spread", (_event, queue: number, champion: number) =>
-    read("getScoreSpread", queue, champion),
-  );
+  ipcMain.handle("db:score-spread", (_event, queue: number, champion: number, puuid?: string) => {
+    if (puuid !== undefined && typeof puuid !== "string")
+      throw new TypeError("puuid must be a string");
+    return read("getScoreSpread", queue, champion, puuid);
+  });
 
   ipcMain.handle("db:match-insights", (_event, queue?: number, account?: string, days?: number) =>
     read("getMatchInsights", queue, account, days),

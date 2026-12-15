@@ -1,9 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { MatchDetail } from "../../../shared/api";
-import { MIN_CHAMPION_GAMES, standoutStat, type LastGame } from "../../../shared/lastGame";
+import {
+  MIN_BASELINE_GAMES,
+  standoutStat,
+  type LastGame,
+  type Versus,
+} from "../../../shared/lastGame";
 import { readRating } from "../../../shared/opScore";
-import { QUEUE_SCOPE_MAYHEM } from "../../../shared/queues";
+import { MAYHEM_QUEUE_IDS, QUEUE_SCOPE_MAYHEM } from "../../../shared/queues";
 import { useActiveAccount } from "../../hooks/useActiveAccount";
 import { useActiveMode } from "../../hooks/useActiveMode";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
@@ -23,7 +28,7 @@ import { MatchDeaths } from "../MatchDeaths";
 import { MatchPostGame } from "../MatchPostGame";
 import MatchScoreboard from "../MatchScoreboard";
 import { Panel } from "../Panel";
-import { queueLabel } from "../QueueSelect";
+import { queueLabel, scopeLabel } from "../QueueSelect";
 import { Breakdown } from "../ScoreBreakdownTooltip";
 import { SegmentedControl } from "../SegmentedControl";
 import { PeakStats } from "./PeakStats";
@@ -48,6 +53,13 @@ function Message({ children }: { children: ReactNode }) {
   );
 }
 
+type Tone = "good" | "bad" | "even";
+const TONE = {
+  good: { text: "text-lol-win", bar: "bg-lol-win", edge: "before:bg-lol-win" },
+  bad: { text: "text-lol-loss-text", bar: "bg-lol-loss", edge: "before:bg-lol-loss" },
+  even: { text: "text-lol-text", bar: "bg-lol-text", edge: "before:bg-lol-border" },
+} as const;
+
 // `delta` is this game minus the average, already in the unit shown; `lowerIsBetter` flips the colour
 function Metric({
   label,
@@ -56,6 +68,7 @@ function Metric({
   delta,
   unit = "%",
   lowerIsBetter = false,
+  standing,
 }: {
   label: string;
   value: string;
@@ -63,25 +76,46 @@ function Metric({
   delta?: number | null;
   unit?: string;
   lowerIsBetter?: boolean;
+  // Share of the compared games this one beats, instead of a difference from their average
+  standing?: { percent: number; games: number } | null;
 }) {
   const rounded = delta == null ? null : Math.round(delta);
-  const tone = !rounded
-    ? "text-lol-text"
-    : rounded > 0 !== lowerIsBetter
-      ? "text-lol-win"
-      : "text-lol-loss-text";
+  const tone: Tone = standing
+    ? standing.percent >= 50
+      ? "good"
+      : "bad"
+    : !rounded
+      ? "even"
+      : rounded > 0 !== lowerIsBetter
+        ? "good"
+        : "bad";
+  const colour = TONE[tone];
   return (
-    <div className="rounded-card border border-lol-border/60 bg-black/25 px-4 py-2.5">
+    <div
+      className={`relative overflow-hidden rounded-card border border-lol-border/60 bg-black/25 px-4 py-3 pl-5 transition-colors before:absolute before:inset-y-0 before:left-0 before:w-[3px] hover:border-lol-border ${colour.edge}`}
+    >
       <div className="text-label font-bold uppercase tracking-widest text-lol-text">{label}</div>
-      <div className="mt-0.5 font-display text-headline font-bold tabular-nums text-lol-text-bright">
+      <div className="mt-1 font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
         {value}
       </div>
-      {rounded !== null && (
-        <div className="text-caption tabular-nums text-lol-text">
-          <span className={`font-semibold ${tone}`}>
-            {rounded > 0 ? "+" : ""}
-            {rounded}
-            {unit}
+      {standing && (
+        <div className="mt-2.5">
+          <div className="h-1 overflow-hidden rounded-full bg-lol-border/60">
+            <div
+              className={`h-full rounded-full ${colour.bar}`}
+              style={{ width: `${standing.percent}%` }}
+            />
+          </div>
+          <div className="mt-1.5 text-caption tabular-nums text-lol-text">
+            Better than <span className={`font-semibold ${colour.text}`}>{standing.percent}%</span>{" "}
+            of {formatNumber(standing.games)} games
+          </div>
+        </div>
+      )}
+      {!standing && rounded !== null && (
+        <div className="mt-2.5 text-caption tabular-nums text-lol-text">
+          <span className={`font-semibold ${colour.text}`}>
+            {rounded === 0 ? "On par" : `${rounded > 0 ? "▲ +" : "▼ "}${rounded}${unit}`}
           </span>{" "}
           vs {average}
         </div>
@@ -103,11 +137,14 @@ function HeaderTiles({ game }: { game: LastGame }) {
       <Metric
         label="Rift Rating"
         value={whole(current.score)}
-        average={whole(baseline?.score ?? null)}
-        delta={
-          current.score === null || baseline?.score == null ? null : current.score - baseline.score
+        standing={
+          baseline && baseline.scores > 0
+            ? {
+                percent: Math.round((baseline.scoresBelow / baseline.scores) * 100),
+                games: baseline.scores,
+              }
+            : null
         }
-        unit=""
       />
       <Metric
         label="Damage / min"
@@ -161,7 +198,24 @@ function Deaths({ gameId, players, self }: { gameId: number; players: Player[]; 
   return <MatchDeaths data={data} players={players} player={self} />;
 }
 
-function Game({ game, detail }: { game: LastGame; detail: MatchDetail }) {
+const VERSUS_OPTIONS = [
+  { value: "everyone", label: "All players" },
+  { value: "mine", label: "Only you" },
+] as const;
+
+function Game({
+  game,
+  detail,
+  account,
+  versus,
+  onVersus,
+}: {
+  game: LastGame;
+  account: string;
+  detail: MatchDetail;
+  versus: Versus;
+  onVersus: (versus: Versus) => void;
+}) {
   const champData = useChampionData();
   const [tab, setTab] = useState<Tab>("overview");
   const [puuids, setPuuids] = useState<string[] | null>(null);
@@ -177,6 +231,9 @@ function Game({ game, detail }: { game: LastGame; detail: MatchDetail }) {
   const self = players.find((p) => p.puuid === game.puuid);
   const champion = getChampionName(champData, game.championId);
   const mode = queueLabel(detail.game.queue_id);
+  const ownScope = MAYHEM_QUEUE_IDS.includes(detail.game.queue_id)
+    ? QUEUE_SCOPE_MAYHEM
+    : detail.game.queue_id;
   if (!self) return <Message>Your row is missing from this match.</Message>;
 
   const win = !!self.win;
@@ -259,13 +316,25 @@ function Game({ game, detail }: { game: LastGame; detail: MatchDetail }) {
 
         <div className="mt-4">
           <HeaderTiles game={game} />
-          <p className="mt-2 text-caption text-lol-text">
-            {!baseline
-              ? `No earlier ${mode} games to compare with yet.`
-              : baseline.scope === "champion"
-                ? `Compared with your ${champion} average in ${mode}, ${formatNumber(baseline.games)} earlier games.`
-                : `Compared with your ${mode} average, ${formatNumber(baseline.games)} earlier games (under ${MIN_CHAMPION_GAMES} on ${champion}).`}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <SegmentedControl
+              label="Compare with"
+              value={versus}
+              onChange={(v) => v && onVersus(v)}
+              options={VERSUS_OPTIONS}
+            />
+            <p className="text-caption text-lol-text">
+              {!baseline
+                ? `No other ${champion} games ${versus === "mine" ? "of yours " : ""}to compare with yet.`
+                : `Compared with ${formatNumber(baseline.games)} other ${champion} games ${
+                    versus === "mine" ? "of yours" : "from all players"
+                  } in ${scopeLabel(baseline.queue)}${
+                    baseline.queue === ownScope
+                      ? ""
+                      : ` (under ${MIN_BASELINE_GAMES} in ${scopeLabel(ownScope)}, so the mode with most ${champion} games is used)`
+                  }.`}
+            </p>
+          </div>
         </div>
       </Panel>
 
@@ -288,6 +357,7 @@ function Game({ game, detail }: { game: LastGame; detail: MatchDetail }) {
                   championId={game.championId}
                   championName={champion}
                   lobby={players.length}
+                  onlyPuuid={versus === "mine" ? account : undefined}
                 />
               </div>
             ) : (
@@ -319,14 +389,32 @@ export function LiveLastGame() {
   const [activeAccount] = useActiveAccount();
   const account = activeAccount || "all";
   const queue = mode === "mayhem" ? QUEUE_SCOPE_MAYHEM : undefined;
-  const last = useScopedIpc(() => window.api.getLastGame(account, queue), [account, queue]);
-  const game = last.data;
+  const [versus, setVersus] = useState<Versus>("everyone");
+  const last = useScopedIpc(
+    () => window.api.getLastGame(account, queue, versus),
+    [account, queue, versus],
+  );
+  // Switching the comparison reloads the game: keep the old one up so the open tab stays
+  const kept = useRef<{ scope: string; game: LastGame } | null>(null);
+  const scope = `${account}|${queue}`;
+  if (last.data) kept.current = { scope, game: last.data };
+  const game = last.data ?? (kept.current?.scope === scope ? kept.current.game : null);
   const match = useScopedIpc(
     async () => (game ? window.api.getMatchDetail(game.gameId, game.puuid) : null),
     [game?.gameId, game?.puuid],
   );
 
   if (last.error || match.error) return <Message>Could not load the last game.</Message>;
-  if (game && match.data) return <Game key={game.gameId} game={game} detail={match.data} />;
+  if (game && match.data)
+    return (
+      <Game
+        key={game.gameId}
+        game={game}
+        detail={match.data}
+        account={account}
+        versus={versus}
+        onVersus={setVersus}
+      />
+    );
   return <Message>{last.loading || game ? "Loading…" : "No games stored yet."}</Message>;
 }

@@ -14,6 +14,8 @@ import { notify } from "../../lib/notifications";
 
 const EXPORT_PROGRESS_LABELS: Record<ExportProgress["phase"], string> = {
   games: "games scanned",
+  challenges: "players' challenge counters written",
+  telemetry: "players' telemetry rows written",
   "timeline-status": "timeline statuses written",
   "timeline-frames": "timeline frames written",
   "timeline-events": "timeline events written",

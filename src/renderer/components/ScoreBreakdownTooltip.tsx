@@ -5,7 +5,7 @@ import { formatDuration, formatNumber } from "../lib/format";
 import { useIpc } from "../hooks/useIpc";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import ChampionIcon from "./ChampionIcon";
-import { queueLabel } from "./QueueSelect";
+import { queueLabel, scopeLabel } from "./QueueSelect";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import type { MatchDetail, MatchParticipantRecord } from "../../shared/api";
@@ -58,13 +58,14 @@ export function ScoreBreakdownTrigger({
       <Dialog open={open} onOpenChange={setOpen}>
         <button
           type="button"
-          className="flex cursor-pointer flex-col items-center gap-1 rounded-tile focus-visible:outline-2 focus-visible:outline-lol-crimson"
+          className="group flex cursor-pointer flex-col items-center gap-1 rounded-tile focus-visible:outline-2 focus-visible:outline-lol-crimson"
+          title="Show score breakdown"
           aria-label={`Score ${score.toFixed(0)}${badge ? ` ${badge}` : ""}, show breakdown`}
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
         >
           <span
-            className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ${scorePillClass(score)}`}
+            className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ring-1 ring-transparent transition group-hover:-translate-y-px group-hover:ring-lol-text-bright/70 group-hover:brightness-125 group-active:translate-y-0 ${scorePillClass(score)}`}
           >
             {score.toFixed(0)}
           </span>
@@ -272,32 +273,37 @@ function ScoreStanding({
   championId,
   championName,
   score,
+  puuid,
 }: {
   queueId: number;
   championId: number;
   championName: string;
   score: number;
+  // Only this account's games, instead of every player's
+  puuid?: string;
 }) {
   const { data, error } = useIpc(
-    () => window.api.getScoreSpread(queueId, championId),
-    [queueId, championId],
+    () => window.api.getScoreSpread(queueId, championId, puuid),
+    [queueId, championId, puuid],
   );
   // The line keeps its height while loading, so the table below does not jump
   if (!data)
     return <p className="mt-1 min-h-7 text-caption">{error && "Comparison unavailable."}</p>;
-  const scores = data.reduce((sum, row) => sum + row.n, 0);
+  const scores = data.rows.reduce((sum, row) => sum + row.n, 0);
+  const mode = scopeLabel(data.queue);
   if (scores < MIN_SCORES) {
     return (
       <p className="mt-1 min-h-7 text-caption">
-        Not enough {championName} scores in this mode to compare ({scores} of {MIN_SCORES})
+        Not enough {championName} scores in {mode} to compare ({scores} of {MIN_SCORES})
       </p>
     );
   }
-  const below = data.reduce((sum, row) => sum + (row.score < score ? row.n : 0), 0);
+  const below = data.rows.reduce((sum, row) => sum + (row.score < score ? row.n : 0), 0);
   return (
     <p className="mt-1 min-h-7 text-caption">
       Better than <b className="text-lol-text-bright">{Math.round((below / scores) * 100)}%</b> of{" "}
-      {formatNumber(scores)} {championName} scores in your {queueLabel(queueId)} matches
+      {puuid ? "your " : ""}
+      {formatNumber(scores)} {championName} scores {puuid ? "" : "from all players "}in {mode}
     </p>
   );
 }
@@ -320,12 +326,15 @@ export function Breakdown({
   championId,
   championName,
   lobby,
+  onlyPuuid,
 }: {
   breakdown: ScoreBreakdown;
   queueId: number;
   championId: number;
   championName: string;
   lobby: number;
+  // Compare with this account's games only
+  onlyPuuid?: string;
 }) {
   // The 10 floor, the 100 cap or the idle limit: the rows then do not add up to the score
   const clamped = Math.round(breakdown.raw) !== breakdown.score;
@@ -387,6 +396,7 @@ export function Breakdown({
             championId={championId}
             championName={championName}
             score={breakdown.score}
+            puuid={onlyPuuid}
           />
         </div>
       </div>

@@ -219,6 +219,9 @@ export function insertGameFull(
   source: GameSource,
   foreign = false,
   ownerIdentity?: { gameName: string | null; tagLine: string | null },
+  // A batch caller scores the games it added itself, once the rest of their data is in, and
+  // records when games last arrived once for the whole batch
+  options: { batch?: boolean } = {},
 ): boolean {
   // 'search-import' and foreign=true are two views of the same fact: this
   // game was pulled from a searched player's history and must never be
@@ -299,7 +302,7 @@ export function insertGameFull(
       packRaw(gameData),
     );
     // Shown in Diagnostics: when a match last arrived, not when it was played
-    if (result.changes > 0) setSetting("last_game_added_at", String(Date.now()));
+    if (result.changes > 0 && !options.batch) setSetting("last_game_added_at", String(Date.now()));
 
     if (result.changes === 0) {
       // The game payload is shared, but its owner line is not. A second
@@ -309,14 +312,14 @@ export function insertGameFull(
       writeParticipants(gameData.gameId, participants, rows, gameData);
       const adopted = adopting && adoptGameStmt.run(puuid, source, gameData.gameId).changes > 0;
       if (adopted) {
-        setSetting("last_game_added_at", String(Date.now()));
+        if (!options.batch) setSetting("last_game_added_at", String(Date.now()));
         // The augments stored so far were the searched player's
         db.prepare("DELETE FROM game_augments WHERE game_id = ?").run(gameData.gameId);
         insertStatsStmt.run({ game_id: gameData.gameId, ...ownerStats });
         writeAugments();
       }
       const added = insertTrackedStatsStmt.run({ game_id: gameData.gameId, puuid, ...ownerStats });
-      backfillScores([gameData.gameId]);
+      if (!options.batch || !(adopted || added.changes > 0)) backfillScores([gameData.gameId]);
       return adopted || added.changes > 0;
     }
 
@@ -324,7 +327,7 @@ export function insertGameFull(
     insertTrackedStatsStmt.run({ game_id: gameData.gameId, puuid, ...ownerStats });
     if (!foreign) insertStatsStmt.run({ game_id: gameData.gameId, ...ownerStats });
     writeAugments();
-    backfillScores([gameData.gameId]);
+    if (!options.batch) backfillScores([gameData.gameId]);
 
     return true;
   });

@@ -4,6 +4,7 @@ import {
   isArenaQueue,
   QUEUE_GROUP_ARENA,
   QUEUE_LABELS,
+  QUEUE_SCOPE_MAYHEM,
 } from "../../shared/queues";
 import { FilterSelect } from "./FilterSelect";
 import { useActiveMode } from "../hooks/useActiveMode";
@@ -13,6 +14,10 @@ export function queueLabel(queueId: number): string {
   if (isArenaQueue(queueId)) return "Arena";
   return QUEUE_LABELS[queueId] ?? `Queue ${queueId}`;
 }
+
+// A queue id, or QUEUE_SCOPE_MAYHEM for every Mayhem queue together
+export const scopeLabel = (queue: number) =>
+  queue === QUEUE_SCOPE_MAYHEM ? "ARAM Mayhem" : queueLabel(queue);
 
 export default function QueueSelect({
   value,

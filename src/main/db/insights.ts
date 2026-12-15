@@ -1,30 +1,72 @@
 import { db } from "../db";
 import type { MatchInsights } from "../../shared/api";
-import { MIN_CHAMPION_GAMES, type GameMetrics, type LastGame } from "../../shared/lastGame";
+import {
+  MIN_BASELINE_GAMES,
+  type GameMetrics,
+  type LastGame,
+  type Versus,
+} from "../../shared/lastGame";
 import { MAYHEM_QUEUE_IDS, QUEUE_SCOPE_MAYHEM } from "../../shared/queues";
 import { cachedQuery } from "./cache";
 import { applyQueueFilter, localGamesFilter, statsSource, EXCLUDED_STATS_SQL } from "./filters";
 
-// How many scores of one champion in a queue, every player's in the visible accounts' own games,
-// sit at each value
-export function getScoreSpread(queue: number, champion: number): { score: number; n: number }[] {
-  return cachedQuery("getScoreSpread", [queue, champion], 60_000, () => {
-    const where = [
-      "g.is_remake = 0",
-      localGamesFilter("g"),
-      "mp.score IS NOT NULL",
-      "mp.champion_id = ?",
-    ];
-    const params: any[] = [champion];
-    applyQueueFilter(where, params, queue);
-    return db
+// The games one champion is compared over: in the mode of the given queue, or, with under
+// MIN_BASELINE_GAMES there, in the mode where the champion has the most games. Every player's
+// games in the visible accounts' matches, or only `puuid`'s ("all" = every visible account of
+// yours). `except` leaves one game out.
+function baselineSample(champion: number, queue: number, puuid: string | null, except?: number) {
+  const base = ["g.is_remake = 0", localGamesFilter("g"), "mp.champion_id = ?"];
+  const baseParams: unknown[] = [champion];
+  if (puuid === "all") base.push("mp.puuid IN (SELECT puuid FROM visible_summoner)");
+  else if (puuid) {
+    base.push("mp.puuid = ?");
+    baseParams.push(puuid);
+  }
+  if (except != null) {
+    base.push("g.game_id != ?");
+    baseParams.push(except);
+  }
+  const scopeOf = (id: number) => (MAYHEM_QUEUE_IDS.includes(id) ? QUEUE_SCOPE_MAYHEM : id);
+  const own = scopeOf(queue);
+  const all = [...base];
+  const allParams = [...baseParams];
+  applyQueueFilter(all, allParams);
+  const counts = new Map<number, number>();
+  for (const row of db
+    .prepare(
+      `SELECT g.queue_id AS queue, COUNT(*) AS n
+       FROM games g JOIN match_participants mp ON mp.game_id = g.game_id
+       WHERE ${all.join(" AND ")} GROUP BY g.queue_id`,
+    )
+    .all(...allParams) as { queue: number; n: number }[])
+    counts.set(scopeOf(row.queue), (counts.get(scopeOf(row.queue)) ?? 0) + row.n);
+  let picked = own;
+  if ((counts.get(own) ?? 0) < MIN_BASELINE_GAMES)
+    for (const [scope, n] of counts) if (n > (counts.get(picked) ?? 0)) picked = scope;
+  const where = [...base];
+  const params = [...baseParams];
+  applyQueueFilter(where, params, picked);
+  return { where, params, queue: picked, games: counts.get(picked) ?? 0 };
+}
+
+// How many scores of one champion sit at each value: in one mode (see baselineSample) and in
+// every player's games, or only `puuid`'s. `queue` is the mode actually used.
+export function getScoreSpread(
+  queue: number,
+  champion: number,
+  puuid?: string,
+): { queue: number; rows: { score: number; n: number }[] } {
+  return cachedQuery("getScoreSpread", [queue, champion, puuid], 60_000, () => {
+    const sample = baselineSample(champion, queue, puuid ?? null);
+    const rows = db
       .prepare(
         `SELECT mp.score AS score, COUNT(*) AS n
          FROM games g JOIN match_participants mp ON mp.game_id = g.game_id
-         WHERE ${where.join(" AND ")}
+         WHERE ${[...sample.where, "mp.score IS NOT NULL"].join(" AND ")}
          GROUP BY mp.score`,
       )
-      .all(...params) as { score: number; n: number }[];
+      .all(...sample.params) as { score: number; n: number }[];
+    return { queue: sample.queue, rows };
   });
 }
 
@@ -49,51 +91,57 @@ function gameMetrics(where: string[], params: unknown[]): GameMetrics & { games:
     .get(...params) as GameMetrics & { games: number };
 }
 
-// The newest game in the mode and account picked, next to that player's earlier games: on the
-// same champion, or in the whole mode while there are too few of those
-export function getLastGame(account: string, queue?: number): LastGame | null {
+// The newest game in the mode and account picked, next to other games on the same champion:
+// every player's, or only that account's
+export function getLastGame(
+  account: string,
+  queue?: number,
+  versus: Versus = "everyone",
+): LastGame | null {
   const source = statsSource(account);
   const where = ["g.is_remake = 0", source.accountFilter];
   const params: unknown[] = account === "all" ? [] : [account];
   applyQueueFilter(where, params, queue);
   const last = db
     .prepare(
-      `SELECT g.game_id AS gameId, g.game_creation AS created, g.queue_id AS queueId,
+      `SELECT g.game_id AS gameId, g.queue_id AS queueId,
               ps.puuid AS puuid, ps.champion_id AS championId
        FROM games g JOIN ${source.table} ps ON ps.game_id = g.game_id
        WHERE ${where.join(" AND ")}
        ORDER BY g.game_creation DESC LIMIT 1`,
     )
     .get(...params) as
-    | { gameId: number; created: number; queueId: number; puuid: string; championId: number }
+    | { gameId: number; queueId: number; puuid: string; championId: number }
     | undefined;
   if (!last) return null;
-
   const current = gameMetrics(["mp.game_id = ?", "mp.puuid = ?"], [last.gameId, last.puuid]);
-
-  const earlier = ["mp.puuid = ?", "g.is_remake = 0", "g.game_creation < ?", localGamesFilter("g")];
-  const earlierParams: unknown[] = [last.puuid, last.created];
-  applyQueueFilter(
-    earlier,
-    earlierParams,
-    MAYHEM_QUEUE_IDS.includes(last.queueId) ? QUEUE_SCOPE_MAYHEM : last.queueId,
+  const sample = baselineSample(
+    last.championId,
+    last.queueId,
+    versus === "mine" ? account : null,
+    last.gameId,
   );
-  const champion = gameMetrics(
-    [...earlier, "mp.champion_id = ?"],
-    [...earlierParams, last.championId],
-  );
-  const onChampion = champion.games >= MIN_CHAMPION_GAMES;
-  const average = onChampion ? champion : gameMetrics(earlier, earlierParams);
-
+  const average = gameMetrics(sample.where, sample.params);
+  // The standing counts this game too, as the score window's does, so both show the same percent
+  const whole = baselineSample(last.championId, last.queueId, versus === "mine" ? account : null);
+  const standing =
+    current.score === null
+      ? { scores: 0, scoresBelow: 0 }
+      : (db
+          .prepare(
+            `SELECT COUNT(mp.score) AS scores, COALESCE(SUM(mp.score < ?), 0) AS scoresBelow
+             FROM games g JOIN match_participants mp ON mp.game_id = g.game_id
+             WHERE ${whole.where.join(" AND ")}`,
+          )
+          .get(current.score, ...whole.params) as { scores: number; scoresBelow: number });
   return {
     gameId: last.gameId,
     puuid: last.puuid,
     championId: last.championId,
     current,
-    baseline: average.games ? { ...average, scope: onChampion ? "champion" : "mode" } : null,
+    baseline: average.games ? { ...average, versus, queue: sample.queue, ...standing } : null,
   };
 }
-
 // Timeline frames come one a minute, so the frame index is the minute
 const MINUTES = [5, 10, 15];
 

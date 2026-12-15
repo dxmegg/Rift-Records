@@ -232,8 +232,8 @@ const api: ElectronAPI = {
     limit: number,
   ) => ipcRenderer.invoke("db:home-match-list", account, queue, limit),
 
-  getLastGame: (account: string, queue: number | undefined) =>
-    ipcRenderer.invoke("db:last-game", account, queue),
+  getLastGame: (account: string, queue: number | undefined, versus?: "everyone" | "mine") =>
+    ipcRenderer.invoke("db:last-game", account, queue, versus),
 
   getChampionMatchHistory: (
     championId: number | null,
@@ -374,8 +374,8 @@ const api: ElectronAPI = {
   getTeammateStats: (queue?: number, relation?: "friends" | "enemies") =>
     ipcRenderer.invoke("db:teammate-stats", queue, relation),
   getTeammateGroups: (queue?: number) => ipcRenderer.invoke("db:teammate-groups", queue),
-  getScoreSpread: (queue: number, champion: number) =>
-    ipcRenderer.invoke("db:score-spread", queue, champion),
+  getScoreSpread: (queue: number, champion: number, puuid?: string) =>
+    ipcRenderer.invoke("db:score-spread", queue, champion, puuid),
   getMatchInsights: (queue?: number, account?: string, days?: number) =>
     ipcRenderer.invoke("db:match-insights", queue, account, days),
 
