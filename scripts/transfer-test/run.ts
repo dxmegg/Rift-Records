@@ -1515,14 +1515,21 @@ insertTimeline(2001, parseTimeline(timeline), timeline);
 const afterTimeline = lobbyScores.all();
 // The score window compares one champion's scores within one queue
 const spread = getScoreSpread(2400, mayhem.participants[0].championId);
-assert.ok(spread.some((row) => row.score === afterTimeline[0]));
-assert.deepEqual(getScoreSpread(2400, -1), []);
+// Under 20 games in the queue, the spread comes from the queue where the champion has most games
+assert.ok(spread.queue !== -1 || spread.rows.some((row) => row.score === afterTimeline[0]));
+assert.deepEqual(getScoreSpread(2400, -1).rows, []);
 
-// Last Game: the newest game, measured against earlier ones only
+// Last Game: the newest game, measured against other games on its champion
 const lastGame = getLastGame("all", undefined);
 assert.ok(lastGame);
 assert.ok(lastGame.current.damagePerMin !== null);
 assert.ok(!lastGame.baseline || lastGame.baseline.games > 0);
+// Every player's games are a superset of one account's, and the game itself is left out
+const mineOnly = getLastGame("all", undefined, "mine");
+assert.ok(mineOnly);
+if (lastGame.baseline && mineOnly.baseline && lastGame.baseline.queue === mineOnly.baseline.queue)
+  assert.ok(lastGame.baseline.games >= mineOnly.baseline.games);
+assert.ok(!lastGame.baseline || lastGame.baseline.scoresBelow <= lastGame.baseline.scores);
 assert.equal(getLastGame("nobody", undefined), null);
 const flat = { score: 50, damagePerMin: 1000, deathsPerMin: 0.5, killShare: 0.5, damage: 9000 };
 for (const [heal, taken, expected] of [

@@ -1,7 +1,9 @@
-// The Last Game tab compares one game with the player's earlier ones
+// The Last Game tab compares one game with other games on the same champion
 
-// Below this many earlier games on the champion, the whole mode is the baseline
-export const MIN_CHAMPION_GAMES = 5;
+// Below this many games in the game's own mode, the mode where the champion has most games is used
+export const MIN_BASELINE_GAMES = 20;
+// Whose games the comparison draws on: every player's in the database, or only this account's
+export type Versus = "everyone" | "mine";
 
 // One game, or the average of several. null: not measured in any of them
 export interface GameMetrics {
@@ -20,7 +22,17 @@ export interface LastGame {
   puuid: string;
   championId: number;
   current: GameMetrics;
-  baseline: (GameMetrics & { scope: "champion" | "mode"; games: number }) | null;
+  baseline:
+    | (GameMetrics & {
+        versus: Versus;
+        games: number;
+        // The mode the games come from: a queue id, or QUEUE_SCOPE_MAYHEM for all Mayhem queues
+        queue: number;
+        // Of the games above with a score, how many scored under this game
+        scores: number;
+        scoresBelow: number;
+      })
+    | null;
 }
 
 // Healing or damage taken under this a minute is too small for its percentage to mean anything
