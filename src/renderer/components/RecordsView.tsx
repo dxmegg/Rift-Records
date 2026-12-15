@@ -20,6 +20,7 @@ import { HeroTile, PageHero } from "./SplashHero";
 import { Title } from "./live/shared";
 import { PEAK_ROWS, formatPeak } from "../lib/liveStats";
 import { hasVision } from "../../shared/queues";
+import { recordCategories } from "../lib/gamePalettes";
 
 const ROW = "rounded-card border border-lol-border/40 bg-black/25";
 const DURATION_KEYS = new Set([
@@ -139,7 +140,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
       id: "combat",
       title: "Combat",
       note: "Fighting in a single game",
-      color: "#ff6b57",
+      color: recordCategories.combat,
       entries: [
         stat("kills", "Most kills", "in one game", bests.kills),
         stat("assists", "Most assists", "in one game", bests.assists),
@@ -159,7 +160,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
       id: "damage",
       title: "Damage & durability",
       note: "Dealt, soaked and healed",
-      color: "#b07cff",
+      color: recordCategories.damage,
       entries: [
         stat("damage", "Most damage", "to champions", bests.damage),
         stat("totalDamage", "Most total damage", "everything you hit", bests.totalDamage),
@@ -176,7 +177,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
       id: "economy",
       title: "Economy & farming",
       note: "Gold and creeps",
-      color: "#e0b65c",
+      color: recordCategories.economy,
       entries: [
         stat("gold", "Most gold", "earned in one game", bests.gold),
         stat("cs", "Most CS", "creeps killed", bests.cs),
@@ -189,7 +190,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
       id: "objectives",
       title: "Vision & objectives",
       note: "Map play",
-      color: "#4db8ff",
+      color: recordCategories.objectives,
       entries: [
         stat("turretDamage", "Most turret damage", "to towers", data.turretDamage),
         stat("objectiveDamage", "Most objective damage", "all objectives", data.objectiveDamage),
@@ -204,7 +205,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
       id: "time",
       title: "Streaks & game length",
       note: "Runs, marathons and stomps",
-      color: "#3ddc97",
+      color: recordCategories.time,
       entries: [
         streak("winStreak", "Longest win streak", "wins in a row", data.winStreak),
         streak("lossStreak", "Longest loss streak", "losses in a row", data.lossStreak),
@@ -219,7 +220,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
       id: "raw",
       title: "Raw Numbers",
       note: "Highest champion stats, from games played with the app open",
-      color: "#ff7ac3",
+      color: recordCategories.raw,
       entries: raw,
     },
   ];

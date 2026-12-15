@@ -1,17 +1,18 @@
 // Achievement definitions. Each has one threshold per League tier, Iron to Challenger.
 import type { AchievementTotals } from "../../shared/api";
+import { achievementTiers } from "./gamePalettes";
 
 export const TIERS = [
-  { name: "Iron", color: "#8a807c", points: 5 },
-  { name: "Bronze", color: "#b07a4f", points: 10 },
-  { name: "Silver", color: "#a9bac6", points: 15 },
-  { name: "Gold", color: "#e0b65c", points: 25 },
-  { name: "Platinum", color: "#4fc3b8", points: 35 },
-  { name: "Emerald", color: "#38c172", points: 50 },
-  { name: "Diamond", color: "#6f8cff", points: 70 },
-  { name: "Master", color: "#b86bff", points: 100 },
-  { name: "Grandmaster", color: "#ef5262", points: 140 },
-  { name: "Challenger", color: "#f6d77a", points: 200 },
+  { name: "Iron", color: achievementTiers.iron, points: 5 },
+  { name: "Bronze", color: achievementTiers.bronze, points: 10 },
+  { name: "Silver", color: achievementTiers.silver, points: 15 },
+  { name: "Gold", color: achievementTiers.gold, points: 25 },
+  { name: "Platinum", color: achievementTiers.platinum, points: 35 },
+  { name: "Emerald", color: achievementTiers.emerald, points: 50 },
+  { name: "Diamond", color: achievementTiers.diamond, points: 70 },
+  { name: "Master", color: achievementTiers.master, points: 100 },
+  { name: "Grandmaster", color: achievementTiers.grandmaster, points: 140 },
+  { name: "Challenger", color: achievementTiers.challenger, points: 200 },
 ] as const;
 
 export type Achievement = {

@@ -16,21 +16,11 @@ import { SearchInput } from "../components/SearchInput";
 import { formatNumber } from "../lib/format";
 import { isAugmentQueue, qualityMode } from "../../shared/queues";
 import { qualityColor, qualityTier } from "../lib/quality";
+import { runeTrees } from "../lib/gamePalettes";
 
-const RUNE_TREE_COLORS: Record<string, string> = {
-  Precision: "#D6A84F",
-  Domination: "#E04F5F",
-  Sorcery: "#4AA3F5",
-  Resolve: "#52A675",
-  Inspiration: "#A783E8",
-};
+const RUNE_TREE_COLORS: Record<string, string> = runeTrees.colors;
 
-const ACCENTS = [
-  { color: "#E5483F", tint: "rgba(229,72,63,0.08)" },
-  { color: "#C9A45C", tint: "rgba(201,164,92,0.08)" },
-  { color: "#22C55E", tint: "rgba(34,197,94,0.08)" },
-  { color: "#3B82F6", tint: "rgba(59,130,246,0.08)" },
-];
+const ACCENTS = runeTrees.accents;
 
 type SortMode = "most-used" | "best-wr";
 
@@ -42,10 +32,7 @@ function getRuneTreeName(
   return iconPath?.match(/(?:^|\/)Styles\/([^/]+)/i)?.[1];
 }
 
-function runeName(
-  runeData: ReturnType<typeof useRuneData>,
-  runeId: number,
-): string {
+function runeName(runeData: ReturnType<typeof useRuneData>, runeId: number): string {
   return runeData[runeId]?.name ?? `Rune ${runeId}`;
 }
 
@@ -77,12 +64,8 @@ function KpiTile({
         className="absolute inset-x-0 top-0 h-[3px]"
         style={{ backgroundColor: accent.color }}
       />
-      <div className="text-label font-bold uppercase tracking-wider text-lol-text">
-        {label}
-      </div>
-      <div className="mt-2 text-headline font-bold leading-none text-lol-text-bright">
-        {value}
-      </div>
+      <div className="text-label font-bold uppercase tracking-wider text-lol-text">{label}</div>
+      <div className="mt-2 text-headline font-bold leading-none text-lol-text-bright">{value}</div>
       <div className="mt-1 text-caption text-lol-text">{caption}</div>
     </div>
   );
@@ -122,19 +105,14 @@ function HighlightCard({
       />
       <div className="flex items-start gap-3">
         {rune ? (
-          <div
-            className="shrink-0 rounded-tile border p-1"
-            style={{ borderColor: accent.color }}
-          >
+          <div className="shrink-0 rounded-tile border p-1" style={{ borderColor: accent.color }}>
             <RuneIcon runeId={iconId} path={runeData[iconId]?.icon} size={40} />
           </div>
         ) : (
           <div className="h-[50px] w-[50px] shrink-0 rounded-tile border border-lol-border bg-black/10" />
         )}
         <div className="min-w-0">
-          <div className="text-label font-bold uppercase tracking-wider text-lol-text">
-            {title}
-          </div>
+          <div className="text-label font-bold uppercase tracking-wider text-lol-text">{title}</div>
           <div className="mt-1 truncate text-body font-bold text-lol-text-bright">
             {rune ? (treeName ?? runeName(runeData, rune.rune_id)) : "—"}
           </div>
@@ -150,23 +128,13 @@ function HighlightCard({
 
 export default function Runes() {
   const runeData = useRuneData();
-  const [patch, setPatch] = useViewState<string | undefined>(
-    "runes.patch",
-    undefined,
-  );
-  const [queue, setQueue] = useViewState<number | undefined>(
-    "runes.queue",
-    undefined,
-  );
+  const [patch, setPatch] = useViewState<string | undefined>("runes.patch", undefined);
+  const [queue, setQueue] = useViewState<number | undefined>("runes.queue", undefined);
   const scopedQueue = useScopedQueue(queue);
   const [activeAccountRaw] = useActiveAccount();
-  const account =
-    activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
+  const account = activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
   const [search, setSearch] = useViewState("runes.search", "");
-  const [sortMode, setSortMode] = useViewState<SortMode>(
-    "runes.sortMode",
-    "most-used",
-  );
+  const [sortMode, setSortMode] = useViewState<SortMode>("runes.sortMode", "most-used");
   const [minGames, setMinGames] = useViewState("runes.minGames", 0);
   const { data, loading, error } = useIpc<RuneOverview>(
     () => window.api.getOwnedRuneStats(scopedQueue, patch, account),
@@ -180,8 +148,7 @@ export default function Runes() {
       .filter(
         (rune) =>
           rune.picks >= minGames &&
-          (!query ||
-            runeName(runeData, rune.rune_id).toLowerCase().includes(query)),
+          (!query || runeName(runeData, rune.rune_id).toLowerCase().includes(query)),
       );
   }, [data, minGames, runeData, search]);
 
@@ -196,11 +163,7 @@ export default function Runes() {
   }, [filteredRows, sortMode]);
 
   const totalGames = useMemo(
-    () =>
-      (data?.champions ?? []).reduce(
-        (sum, champion) => sum + champion.games,
-        0,
-      ),
+    () => (data?.champions ?? []).reduce((sum, champion) => sum + champion.games, 0),
     [data],
   );
   const totalPicks = filteredRows.reduce((sum, rune) => sum + rune.picks, 0);
@@ -212,9 +175,7 @@ export default function Runes() {
   const bestWinRate =
     filteredRows
       .filter((rune) => rune.picks >= 25)
-      .sort(
-        (a, b) => runeWinRate(b) - runeWinRate(a) || b.picks - a.picks,
-      )[0] ?? null;
+      .sort((a, b) => runeWinRate(b) - runeWinRate(a) || b.picks - a.picks)[0] ?? null;
   const treeTotals = useMemo(() => {
     const totals = new Map<string, number>();
     for (const rune of filteredRows) {
@@ -223,8 +184,7 @@ export default function Runes() {
     }
     return totals;
   }, [filteredRows, runeData]);
-  const mostUsedTree =
-    [...treeTotals.entries()].sort((a, b) => b[1] - a[1])[0] ?? null;
+  const mostUsedTree = [...treeTotals.entries()].sort((a, b) => b[1] - a[1])[0] ?? null;
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
@@ -233,16 +193,10 @@ export default function Runes() {
           <h1 className="relative pl-4 font-display text-headline font-bold leading-tight tracking-[0.2px] text-lol-text-bright before:absolute before:left-1 before:top-1/2 before:h-2 before:w-2 before:-translate-y-1/2 before:rotate-45 before:bg-lol-crimson after:absolute after:bottom-[-8px] after:left-4 after:h-px after:w-28 after:bg-gradient-to-r after:from-lol-crimson/70 after:to-transparent">
             Runes
           </h1>
-          <p className="mt-1.5 text-lol-text">
-            Keystones and rune pages you actually play
-          </p>
+          <p className="mt-1.5 text-lol-text">Keystones and rune pages you actually play</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <QueueSelect
-            value={queue}
-            onChange={setQueue}
-            filter={(id) => !isAugmentQueue(id)}
-          />
+          <QueueSelect value={queue} onChange={setQueue} filter={(id) => !isAugmentQueue(id)} />
           <PatchSelect value={patch} onChange={setPatch} />
         </div>
       </div>
@@ -268,11 +222,7 @@ export default function Runes() {
             />
             <KpiTile
               label="Average win rate"
-              value={
-                totalPicks > 0
-                  ? `${((totalWins / totalPicks) * 100).toFixed(1)}%`
-                  : "—"
-              }
+              value={totalPicks > 0 ? `${((totalWins / totalPicks) * 100).toFixed(1)}%` : "—"}
               caption="across all runes"
               accent={ACCENTS[2]}
             />
@@ -301,9 +251,7 @@ export default function Runes() {
               title="Best win-rate keystone"
               rune={bestWinRate}
               runeData={runeData}
-              value={
-                bestWinRate ? `${runeWinRate(bestWinRate).toFixed(1)}%` : "—"
-              }
+              value={bestWinRate ? `${runeWinRate(bestWinRate).toFixed(1)}%` : "—"}
               caption={
                 bestWinRate
                   ? `minimum 25 picks · ${formatNumber(bestWinRate.picks)} picks`
@@ -317,17 +265,13 @@ export default function Runes() {
               rune={
                 mostUsedTree
                   ? (filteredRows.find(
-                      (rune) =>
-                        getRuneTreeName(rune.rune_id, runeData) ===
-                        mostUsedTree[0],
+                      (rune) => getRuneTreeName(rune.rune_id, runeData) === mostUsedTree[0],
                     ) ?? null)
                   : null
               }
               runeData={runeData}
               treeName={mostUsedTree?.[0]}
-              value={
-                mostUsedTree ? `${formatNumber(mostUsedTree[1])} picks` : "—"
-              }
+              value={mostUsedTree ? `${formatNumber(mostUsedTree[1])} picks` : "—"}
               caption={
                 mostUsedTree
                   ? `${formatNumber(mostUsedTree[1])} picks across the tree`
@@ -402,9 +346,7 @@ export default function Runes() {
                 </span>
               </div>
               {sorted.length === 0 ? (
-                <div className="py-8 text-center text-body text-lol-text">
-                  No runes played yet.
-                </div>
+                <div className="py-8 text-center text-body text-lol-text">No runes played yet.</div>
               ) : (
                 <TileGrid>
                   {sorted.map((rune) => {
@@ -430,7 +372,7 @@ export default function Runes() {
                             rune.picks,
                           ),
                         )}
-                        accent={RUNE_TREE_COLORS[treeName ?? ""] ?? "#94A3B8"}
+                        accent={RUNE_TREE_COLORS[treeName ?? ""] ?? runeTrees.fallback}
                       />
                     );
                   })}

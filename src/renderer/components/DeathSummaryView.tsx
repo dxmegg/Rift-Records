@@ -38,7 +38,11 @@ export function DeathSummaryView({
     return (
       <Panel variant="tile">
         <p className="text-body text-lol-text">Could not load your deaths.</p>
-        <button type="button" onClick={refetch} className="text-body text-lol-crimson-bright underline">
+        <button
+          type="button"
+          onClick={refetch}
+          className="text-body text-lol-crimson-bright underline"
+        >
           Try again
         </button>
       </Panel>

@@ -50,7 +50,7 @@
   --color-ink-disabled: var(--theme-text-disabled);
   --color-on-win: var(--theme-on-win);
   --color-on-loss: var(--theme-on-loss);
-  --color-on-violet: var(--theme-on-violet);
+  --color-on-ace: var(--theme-on-ace);
 }
 
 @theme {
@@ -92,6 +92,7 @@
   --color-lol-crimson-bright: var(--theme-crimson-bright, #c41e28);
   --color-lol-assist: var(--theme-assist, #4db8ff);
   --color-lol-violet: var(--theme-violet, #a98bff);
+  --color-ace: var(--theme-ace, #a98bff);
   --color-bg-deep: var(--theme-bg-deep, #08070a);
   --color-bg-base: var(--theme-bg-base, #0e0c11);
   --color-bg-elevated: var(--theme-bg-elevated, #17141c);
@@ -147,10 +148,10 @@
   --theme-crimson-bright: #c084fc;
   --theme-crimson-glow: transparent;
   --theme-on-accent: #ffffff;
-  /* Dark text on a solid win, loss or violet (ACE) fill */
+  /* Dark text on a solid win, loss or ACE fill */
   --theme-on-win: #0b1a14;
   --theme-on-loss: #2a0710;
-  --theme-on-violet: #150c33;
+  --theme-on-ace: #150c33;
   /* Neutral slate for a mark with no tier or rarity */
   --theme-slate: #64748b;
   --theme-button: rgba(255, 255, 255, 0.92);
@@ -176,6 +177,8 @@
   --theme-defeat: #cc4a55;
   --theme-assist: #4db8ff;
   --theme-violet: #a98bff;
+  /* ACE tag and share bar: its own token, apart from chart series and the accent */
+  --theme-ace: #a98bff;
   /* Augment rank Silver: no theme colour of its own */
   --theme-rank-silver: #b8b8c4;
   --theme-orange: #e08a3c;

@@ -12,12 +12,13 @@ import QueueSelect from "../components/QueueSelect";
 import PatchSelect from "../components/PatchSelect";
 import { CatalogPage, patchTrend, type CatalogRow } from "../components/CatalogPage";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
+import { augmentRarities } from "../lib/gamePalettes";
 import { isAugmentQueue, qualityMode } from "../../shared/queues";
 
 const RARITIES = [
   { key: "kSilver", label: "Silver", color: "var(--theme-rank-silver)" },
-  { key: "kGold", label: "Gold", color: "#E0B65C" },
-  { key: "kPrismatic", label: "Prismatic", color: "#B07CFF" },
+  { key: "kGold", label: "Gold", color: augmentRarities.gold },
+  { key: "kPrismatic", label: "Prismatic", color: augmentRarities.prismatic },
 ] as const;
 
 export function rarityOf(rarity: string | undefined) {

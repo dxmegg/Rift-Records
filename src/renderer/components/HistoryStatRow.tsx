@@ -106,7 +106,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
   scoreExtras.push([
     "MVP or ACE games",
     `${(props.mvpShare + props.aceShare).toFixed(0)}%`,
-    "text-lol-violet",
+    "text-ace",
   ]);
   const vsTeam =
     props.avgScore != null && props.teamAvgScore != null
@@ -249,12 +249,12 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             <em className="text-right not-italic text-lol-text">{props.mvpShare.toFixed(1)}%</em>
           </div>
           <div className="mt-2 grid grid-cols-[44px_40px_1fr_50px] items-center gap-2.5 text-body">
-            <span className="rounded-tile bg-lol-violet px-2 py-0.5 text-caption font-bold tracking-wider text-on-violet">
+            <span className="rounded-tile bg-ace px-2 py-0.5 text-caption font-bold tracking-wider text-on-ace">
               ACE
             </span>
             <b className="text-right font-display font-semibold tabular-nums">{props.aceCount}</b>
             <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.05]">
-              <i className="block h-full bg-lol-violet" style={{ width: `${props.aceShare}%` }} />
+              <i className="block h-full bg-ace" style={{ width: `${props.aceShare}%` }} />
             </div>
             <em className="text-right not-italic text-lol-text">{props.aceShare.toFixed(1)}%</em>
           </div>
