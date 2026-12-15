@@ -1,6 +1,6 @@
 ---
 name: recenzja-kodu-rift-records
-description: Recenzuje zmiany w Rift Records pod kątem CLAUDE.md projektu (dane, baza, IPC, interfejs, bezpieczeństwo, commity). Tylko czyta i raportuje; niczego nie zmienia. Użyj po większej zmianie, przed commitem.
+description: Recenzuje zmiany w Rift Records pod kątem CLAUDE.md projektu (dane, baza, IPC, interfejs, bezpieczeństwo, commity). Tylko czyta i raportuje; niczego nie zmienia. Uruchamiaj tylko na polecenie użytkownika; po większej zmianie przed commitem zaproponuj jego uruchomienie.
 tools: Read, Grep, Glob, Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git show:*)
 ---
 

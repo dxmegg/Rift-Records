@@ -59,6 +59,21 @@ gh release create vX.Y.Z "dist/Rift Records Setup.exe" --title "vX.Y.Z" --notes-
 
 Attach exactly one `.exe`: the app's updater takes the first one. Do not wait for GitHub Actions.
 
+Then merge `redesign` into `main`, so `main` does not stay behind the release. Ask first unless the user already ordered the merge. No branch switch, no PR:
+
+```powershell
+git fetch origin
+git merge-base --is-ancestor origin/main origin/redesign
+```
+
+If the second command fails (exit code 1), `main` has its own commits: stop and ask. Otherwise:
+
+```powershell
+$c = git commit-tree "origin/redesign^{tree}" -p origin/main -p origin/redesign -m "chore — merge redesign into main"
+git push origin "${c}:refs/heads/main"
+git fetch origin main:main
+```
+
 ## 5. Verify and report
 
 - `gh release view vX.Y.Z --json name,assets,url` shows one asset, `Rift.Records.Setup.exe`.
