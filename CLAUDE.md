@@ -57,6 +57,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 - Zapytaj przed zmianą zakresu, architektury, schematu danych, źródła danych, przypisania kolejki, gałęzi, merge, publikacji, instalacją zależności albo wyborem nowego pluginu. Nie zgaduj decyzji, która może zmienić dane lub publiczne repozytorium.
 - `brainstorming` stosuj przed nową funkcją albo zmianą zachowania, gdy wymagania nie są domknięte. `writing-plans` stosuj przy planie wieloetapowym, ale zapisz plan w biurze zgodnie z poleceniem użytkownika.
+- Przy większej funkcji najpierw przepytaj użytkownika (jedno pytanie naraz), a po akceptacji zaproponuj wykonanie w nowej sesji z promptem przekazania (`/przekazanie`).
 - `executing-plans` stosuj dopiero po akceptacji planu, gdy implementację wykonujesz w bieżącej sesji.
 - `codebase-design` stosuj przy projektowaniu interfejsu modułu, seamów i testowalnej odpowiedzialności.
 - `riot-api-lcu-data-specialist` stosuj przy danych LCU, Riot API, mapowaniu payloadów, schemacie i score.
