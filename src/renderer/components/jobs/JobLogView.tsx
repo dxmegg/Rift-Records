@@ -16,7 +16,7 @@ const LEVELS: Array<{ id: LogLevel | "all"; label: string }> = [
 
 const LEVEL_CLASS: Record<LogLevel, string> = {
   info: "text-lol-text",
-  warn: "text-lol-gold",
+  warn: "text-warning",
   error: "text-lol-loss-text",
 };
 

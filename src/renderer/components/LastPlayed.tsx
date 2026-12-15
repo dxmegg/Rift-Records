@@ -56,7 +56,7 @@ export function LastPlayed({
           <span
             key={match.game_id}
             className={`grid h-6 w-6 place-items-center rounded-tile font-display text-caption font-bold ${
-              match.win ? "bg-lol-win text-[#0b1a14]" : "bg-lol-loss text-[#2a0710]"
+              match.win ? "bg-lol-win text-on-win" : "bg-lol-loss text-on-loss"
             }`}
           >
             {match.win ? "W" : "L"}

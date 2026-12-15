@@ -140,7 +140,7 @@ export default function Achievements() {
       {data && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3">
           {shown.map((a) => {
-            const color = a.tier < 0 ? "#64748b" : TIERS[a.tier].color;
+            const color = a.tier < 0 ? "var(--theme-slate)" : TIERS[a.tier].color;
             return (
               <div key={a.key} className="app-tile flex min-w-0 gap-3 !p-4">
                 <Emblem tier={a.tier} />

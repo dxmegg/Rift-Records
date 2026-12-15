@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-15T02:38:08Z",
+  "generatedAt": "2026-12-15T08:53:56Z",
   "title": "Design System: Rift Records",
   "extensions": {
     "colorMeta": {
@@ -379,6 +379,66 @@
         "role": "semantic",
         "displayName": "Quality Fair",
         "canonical": "#cdbdfa"
+      },
+      "on-win": {
+        "role": "neutral",
+        "displayName": "On Win",
+        "canonical": "#0b1a14",
+        "tonalRamp": [
+          "#030605",
+          "#050c09",
+          "#07120e",
+          "#0a1712",
+          "#293631",
+          "#646d6a",
+          "#9fa5a3",
+          "#dadddc"
+        ]
+      },
+      "on-loss": {
+        "role": "neutral",
+        "displayName": "On Loss",
+        "canonical": "#2a0710",
+        "tonalRamp": [
+          "#0a0204",
+          "#140307",
+          "#1c050b",
+          "#26060e",
+          "#44252d",
+          "#786167",
+          "#ab9ea1",
+          "#dfdadb"
+        ]
+      },
+      "on-violet": {
+        "role": "neutral",
+        "displayName": "On Violet",
+        "canonical": "#150c33",
+        "tonalRamp": [
+          "#05030d",
+          "#0a0618",
+          "#0e0823",
+          "#130b2e",
+          "#312a4c",
+          "#6a657d",
+          "#a3a0af",
+          "#dcdbe0"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#64748b",
+        "tonalRamp": [
+          "#191d23",
+          "#2e3641",
+          "#444f5e",
+          "#59687c",
+          "#778599",
+          "#9ca7b5",
+          "#c2c8d1",
+          "#e8eaee"
+        ]
       }
     },
     "typographyMeta": {
@@ -405,6 +465,10 @@
       "label": {
         "displayName": "Label",
         "purpose": "Uppercase group headings, chips, table headers."
+      },
+      "panel-heading": {
+        "displayName": "Panel heading",
+        "purpose": "Panel and section titles in Chakra Petch, uppercase, in the mode light step."
       }
     },
     "shadows": [
@@ -523,7 +587,7 @@
       },
       {
         "name": "The Prestige Rule",
-        "body": "Gold means prestige and nothing else: records, perfect results and MVP (the MVP badge carries the sweep, MVP counts and bars are plain gold; ACE stays in the accent). Damage dealt is shown in red, following the game, and does not mean bad. Sorting, focus and selection use the mode accent, never gold.",
+        "body": "Gold means prestige and nothing else: records, perfect results and MVP (the MVP badge carries the sweep, MVP counts and bars are plain gold; ACE stays in the accent). Damage dealt is shown in red, following the game, and does not mean bad. Sorting, focus and selection use the mode accent, never gold. Warnings, prompts and retry links never use gold either.",
         "section": "colors"
       },
       {
@@ -552,7 +616,9 @@
       "**Do** right-align numeric table columns in IBM Plex Mono and use Chakra Petch for hero values and Rift Rating badges.",
       "**Do** mark sorting, focus and selection with the mode accent.",
       "**Do** respect the Animations switch and system reduced motion in page transitions, hover effects and status indicators. Keep visible loading spinners moving.",
-      "**Do** keep a visible keyboard focus ring on every interactive element."
+      "**Do** keep a visible keyboard focus ring on every interactive element.",
+      "**Do** mark every warning in Warning Yellow; use the mode accent for a neutral prompt or retry link.",
+      "**Do** set dark On Win / On Loss / On Violet text on solid result and ACE fills instead of a hex in the component."
     ],
     "donts": [
       "**Don't** add other shadows or glow, or any glass or blur, to the matte look; glossy is a separate layer.",
@@ -563,7 +629,10 @@
       "**Don't** use warm or tinted greys for text, or Ink Disabled for anything but disabled controls.",
       "**Don't** show a remake as a win or a loss.",
       "**Don't** use Riot's logos, artwork or brand marks as decoration; borrow the game-client genre, not its assets.",
-      "**Don't** put chart series colours on chrome."
+      "**Don't** put chart series colours on chrome.",
+      "**Don't** use gold for a warning, prompt or retry link.",
+      "**Don't** add a hex colour outside `global.css` unless it is a game palette (see Colors).",
+      "**Don't** copy the styling of the Dev tab (blur, a violet-to-cyan gradient, its own hex): that page of unfinished tools sits outside the system."
     ]
   }
 }

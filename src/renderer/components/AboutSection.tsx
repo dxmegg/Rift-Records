@@ -352,7 +352,7 @@ export function AboutSection() {
                   </span>
                   <span className="block text-caption text-lol-text">{group.description}</span>
                 </span>
-                <span className="shrink-0 text-caption font-mono tabular-nums text-lol-gold">
+                <span className="shrink-0 text-caption font-mono tabular-nums text-lol-text">
                   {group.fields.length} fields
                 </span>
                 <span
@@ -383,7 +383,7 @@ export function AboutSection() {
           <p className="text-body text-lol-text">
             Adds a Dev tab with things that are unfinished or broken, and sample data on Live Game.
           </p>
-          <p className="mt-1 text-body text-lol-gold">
+          <p className="mt-1 text-body text-warning">
             Warning: some of these tools change your database. Backing it up first is recommended;
             switching this on does not make a backup.
           </p>

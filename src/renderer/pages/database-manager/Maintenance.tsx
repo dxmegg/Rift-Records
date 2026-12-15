@@ -186,7 +186,7 @@ export default function Maintenance() {
       {size && (
         <Panel className="overflow-x-auto p-0">
           {noBytes && (
-            <p className="px-3 pt-3 text-body text-lol-gold">
+            <p className="px-3 pt-3 text-body text-warning">
               This build cannot read sizes per table (dbstat), so only rows are shown.
             </p>
           )}

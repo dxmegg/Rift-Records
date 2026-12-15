@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } f
 import { Button } from "./settings/parts";
 
 const TONE_ICON: Record<ConfirmTone, { Icon: typeof Info; className: string }> = {
-  question: { Icon: CircleHelp, className: "text-lol-gold" },
+  question: { Icon: CircleHelp, className: "text-lol-crimson-bright" },
   warning: { Icon: TriangleAlert, className: "text-lol-loss-text" },
   info: { Icon: Info, className: "text-lol-assist" },
 };
