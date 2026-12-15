@@ -32,10 +32,12 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 - `npm run format`: formatowanie (oxfmt, nie Prettier).
 - Kod bazy poza aplikacją (testy, pomiary): `better-sqlite3` jest pod Electrona, więc buduj Vite'em i uruchamiaj w Node Electrona (`ELECTRON_RUN_AS_NODE=1`), wzór: `scripts/check-transfer.mjs`.
 - Zmiana w `src/main` wymaga restartu dev (ubij procesy na portach 9222 i 5173/5174, odpal `npm run dev -- --remoteDebuggingPort 9222`); drugi start przy żyjącej instancji kończy się sam.
+- Po uruchomieniu dev potwierdź, że aplikacja naprawdę działa (odpowiada na porcie 9222). Gdy padnie albo nie wstanie, pokaż ostatnie linie logu.
 
 # Zasady pracy
 
-- Zacznij od plików bezpośrednio związanych z zadaniem. Zbierz niezależne odczyty
+- Zacznij od plików bezpośrednio związanych z zadaniem, wskazanych przez mapę programu,
+  zamiast szerokiego przeszukiwania. Niezależne odczyty i polecenia uruchamiaj
   w jednym przebiegu. Poszerz zakres, gdy wynik może zmienić decyzję. Po zmianie
   sprawdź zmienione zachowanie i miejsca, które od niego zależą.
 
@@ -111,6 +113,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 # Interfejs
 
+- Zmiany wyglądu (czcionka, kolory, odstępy) stosuj tylko do wskazanego panelu lub komponentu, w całej aplikacji tylko na polecenie. Gdy zakres jest niejasny, zapytaj. Po zmianie układu sprawdź wąskie i szerokie okno: kolumny równe, nic się nie rozsypuje.
 - Mayhem to tryb główny i domyślny; nowe widoki projektuj przede wszystkim pod niego. Inne tryby mogą mieć inną kolorystykę.
 - Widok pokazuje tylko dane, które mają sens w danym trybie (np. w Mayhem nie ma smoków ani baronów).
 - Zmiana nie może zepsuć żadnego trybu, obecnego ani przyszłego. Kolory akcentów pozostają bez zmian do osobnej rewizji.
