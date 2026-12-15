@@ -102,7 +102,7 @@ function trimTrailingBreaks(tokens: Token[]): Token[] {
   return tokens;
 }
 
-// <font color='#ffd700'> carries its color inline rather than by tag name.
+// <font color='...'> carries its color inline rather than by tag name.
 function fontColor(attrs: string): string | undefined {
   return attrs.match(/color\s*=\s*['"]?(#[0-9a-fA-F]{3,8})/)?.[1];
 }

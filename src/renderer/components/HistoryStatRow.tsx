@@ -106,7 +106,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
   scoreExtras.push([
     "MVP or ACE games",
     `${(props.mvpShare + props.aceShare).toFixed(0)}%`,
-    "text-lol-violet",
+    "text-ace",
   ]);
   const vsTeam =
     props.avgScore != null && props.teamAvgScore != null

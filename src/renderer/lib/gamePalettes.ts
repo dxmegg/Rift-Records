@@ -1,6 +1,6 @@
 // Colours the game itself defines (see DESIGN.md "Game palettes"). Values are kept exactly as
 // the game writes them, one section per feature. Tailwind classes are stored as full literals
-// (full class names, not a prefix plus a hex) so the scanner sees them. Sections are filled in step by step;
+// (full class names, not a prefix plus a hex) so the scanner sees them.
 // scripts/check-colors.mjs guards that no other file adds a raw hex.
 
 export const achievementTiers = {
