@@ -41,23 +41,21 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
   w jednym przebiegu. Poszerz zakres, gdy wynik może zmienić decyzję. Po zmianie
   sprawdź zmienione zachowanie i miejsca, które od niego zależą.
 
-- **Główna sesja Kodowanie** pracuje w głównym checkoutcie na gałęzi `redesign`.
-- **Codex** pracuje wyłącznie w worktree `%USERPROFILE%\.codex\worktrees\codex\MayhemRecords` na gałęzi `codex`. Nie zmieniaj gałęzi ani worktree samodzielnie. Jeśli bieżący checkout nie pasuje do roli sesji, zatrzymaj pracę i zapytaj.
-- `main` służy wyłącznie do wydań i merge wymaga osobnego polecenia. Commit wykonuj tylko po osobnym poleceniu. Push wykonuj wyłącznie po osobnym poleceniu, po commicie. Nigdy nie łącz commita i pusha w jedną domyślną czynność.
+- Jedna sesja pisząca na folder, gałąź `redesign`.
+- `main` służy wyłącznie do wydań i merge wymaga osobnego polecenia. Commit wykonuj tylko po osobnym poleceniu; o commit nigdy nie pytaj, także na „Koniec”. Push wykonuj wyłącznie po osobnym poleceniu, po commicie. Nigdy nie łącz commita i pusha w jedną domyślną czynność.
 - Nie dopisuj żadnego agenta jako współautora.
 - Nowa logika dostaje małe asercje w istniejącym odpowiednim `scripts/check-*.mjs`. Nowego pliku testowego nie twórz bez decyzji użytkownika.
-- Na czas pracy nad logiką w `queues.ts` i `filters.ts` wyłącz serwery MCP `shadcn` i `opgg` w `~/.codex/config.toml`, jeśli są tam aktywne. Przywróć ich poprzednie ustawienia przy etapie UI.
 - Instalator buduj tylko do wydania.
 - Plany prowadź poza publicznym repozytorium, w biurze użytkownika. Nie twórz ani nie aktualizuj planu w `data\Baza Planów\`, `docs/superpowers/` ani innym folderze repo. Jeśli planu nie ma w przekazanym kontekście, zapytaj o jego lokalizację lub przekaż potrzebę do biura.
-- Pliki tymczasowe usuwaj od razu, gdy nie są potrzebne.
+- Pliki tymczasowe utworzone przez siebie usuwaj bez pytania, gdy przestają być potrzebne; wszystkie inne usuwaj tylko za moją zgodą.
 - Nie uruchamiaj podagentów ani dodatkowych sesji bez prośby.
-- Mów wprost, czego nie sprawdziłeś i co się nie udało.
+- Gdy coś z polecenia się nie udało, napisz wprost co i dlaczego.
 
 ## Decyzje i skille
 
 - Zapytaj przed zmianą zakresu, architektury, schematu danych, źródła danych, przypisania kolejki, gałęzi, merge, publikacji, instalacją zależności albo wyborem nowego pluginu. Nie zgaduj decyzji, która może zmienić dane lub publiczne repozytorium.
 - `brainstorming` stosuj przed nową funkcją albo zmianą zachowania, gdy wymagania nie są domknięte. `writing-plans` stosuj przy planie wieloetapowym, ale zapisz plan w biurze zgodnie z poleceniem użytkownika.
-- Przy większej funkcji najpierw przepytaj użytkownika (jedno pytanie naraz), a po akceptacji zaproponuj wykonanie w nowej sesji z promptem przekazania (`/przekazanie`).
+- Przy większej funkcji najpierw przepytaj użytkownika (okienka wyboru: A, B, C i „Inne”, pytania zgrupowane), a po akceptacji zaproponuj wykonanie w nowej sesji z promptem przekazania (`/przekazanie`).
 - `executing-plans` stosuj dopiero po akceptacji planu, gdy implementację wykonujesz w bieżącej sesji.
 - `codebase-design` stosuj przy projektowaniu interfejsu modułu, seamów i testowalnej odpowiedzialności.
 - `riot-api-lcu-data-specialist` stosuj przy danych LCU, Riot API, mapowaniu payloadów, schemacie i score.
@@ -68,7 +66,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 # Filozofia
 
 - Rozwiązuj zgłoszony problem. Bez refaktorów przy okazji; istniejący kod niezgodny z tymi zasadami zostaje, dopóki nie poproszę.
-- Błąd zauważony po drodze napraw i napisz, co naprawiłeś; poprawka nie może zepsuć programu. Gdy poprawka rusza dane w bazie lub więcej niż 3 pliki, najpierw zapytaj.
+- Błąd zauważony po drodze: mały i w zakresie zadania napraw i napisz o tym; resztę tylko zgłoś. Poprawka nie może zepsuć programu.
 - Przy błędzie napraw przyczynę we wspólnym kodzie, najmniejszym diffem, który załatwia ją w pełni,
   i sprawdź wszystkie miejsca, które go wołają. Bez zakomentowanego kodu.
 - Przed usunięciem "martwego" kodu sprawdź wszystkie użycia, też w `scripts/` i kanałach IPC. Wydane migracje i obsługa starych formatów importu to nie martwy kod.
@@ -151,7 +149,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
   się pobrać ponownie. Testy, które coś zmieniają, rób na kopii.
 - Zainstalowany program (z releases) ma własną bazę w `%APPDATA%\rift-records\data`. Nie używaj
   jej; wolno ją tylko czytać, gdy trzeba porównać bazy.
-- Hook Codex blokuje zapisy poleceniami powłoki w `data\`, ale nie przechwytuje bezpośrednich edycji plików. Nie edytuj ani nie kopiuj danych z `data\`; kopię `matches.db` do testu (np. `%TEMP%\rr-bench\data\`) robi użytkownik i usuwa ją po teście.
+- Hook `.claude/hooks/guard-data.mjs` blokuje zapisy w `data\` (poza `archiwum`), ale nie wyłapie każdego sposobu. Nie edytuj ani nie kopiuj danych z `data\`; kopię `matches.db` do testu (np. `%TEMP%\rr-bench\data\`) robi użytkownik i usuwa ją po teście.
 - Jeśli lokalnie skonfigurowano MCP SQLite dla `data\matches.db`, używaj go tylko do odczytu.
 - Migracje startują same przy uruchomieniu; nowej nie odpalaj na prawdziwej bazie bez zgody.
 - Przed usunięciem danych, publikacją na zewnątrz lub nadpisaniem historii gita zapytaj.
