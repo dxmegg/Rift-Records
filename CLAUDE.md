@@ -34,7 +34,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 - `npm run dev -- --remoteDebuggingPort 9222`: aplikacja deweloperska; zawsze z tą flagą.
 - Dobierz jedno sprawdzenie do rodzaju zmiany (ta sama zasada przed commitem):
   - wygląd: wystarczy sprawdzenie w devce przez port 9222;
-  - logika: jeden celowany test, np. `node --no-warnings --test scripts/check-<obszar>.mjs`;
+  - logika: jeden celowany test, np. `node --no-warnings --test --test-reporter=dot scripts/check-<obszar>.mjs` (reporter `dot` zostawia kropki zamiast długiego logu; przy błędzie pokazuje szczegóły);
   - pełny zestaw (`npm test`, `npm run typecheck`, `npm run lint`, `npm run format:check`) tylko na moje polecenie.
 - `npm run format`: formatowanie (oxfmt, nie Prettier).
 - Po uruchomieniu dev potwierdź, że aplikacja odpowiada na porcie 9222. Gdy padnie albo nie wstanie, pokaż ostatnie linie logu.
@@ -42,6 +42,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 ## Zasady pracy
 
 - Zacznij od plików wskazanych przez mapę programu zamiast szerokiego przeszukiwania; niezależne odczyty i polecenia uruchamiaj w jednym przebiegu; poszerz zakres, gdy wynik może zmienić decyzję. Po zmianie sprawdź zmienione zachowanie i miejsca, które od niego zależą.
+- Subagenta do szerokiego przeszukiwania repo (Explore) uruchamiaj z `model: haiku`; recenzję kodu zostaw na modelu sesji.
 - Jedna sesja pisząca na folder, gałąź `redesign`. `main` służy wyłącznie do wydań; merge wymaga osobnego polecenia.
 - Commit i push to dwa osobne polecenia (push po commicie); nigdy nie łącz ich w jedną domyślną czynność.
 - Plany prowadź poza repozytorium; nie twórz ani nie aktualizuj ich w żadnym folderze repo (też w `docs/superpowers/`). Jeśli planu nie ma w kontekście, zapytaj o jego lokalizację.
