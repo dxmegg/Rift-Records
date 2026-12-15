@@ -4,6 +4,7 @@ import type { Diagnostics, ServiceName } from "../../../shared/api";
 import { lastCheck } from "../../../shared/diagnostics-rules";
 import { checkForUpdates } from "../../hooks/useUpdater";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { Checkbox } from "../ui/checkbox";
 import { Button, Section } from "./parts";
 
 const CLIENT: Record<Diagnostics["clientStatus"], string> = {
@@ -190,6 +191,18 @@ export function DiagnosticsSections() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  const [sharing, setSharing] = useState(true);
+  useEffect(() => {
+    void window.api.getSetting("report_enabled").then((value) => setSharing(value !== "false"));
+  }, []);
+  const toggleSharing = (on: boolean) => {
+    setSharing(on);
+    void window.api.setSetting("report_enabled", String(on));
+  };
+  const sendNow = async () => {
+    setToast((await window.api.sendReport()) ? "Report sent" : "Could not send the report");
+  };
+
   const save = async () => {
     if (!data) return;
     try {
@@ -229,6 +242,21 @@ export function DiagnosticsSections() {
         <Button variant="subtle" onClick={() => void load()} disabled={checking}>
           {checking ? "Checking…" : "Check again"}
         </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex cursor-pointer items-center gap-2.5 text-body text-lol-text-bright">
+          <Checkbox checked={sharing} onCheckedChange={(state) => toggleSharing(state === true)} />
+          Send diagnostic reports to the author
+        </label>
+        <Button variant="subtle" onClick={() => void sendNow()}>
+          Send report now
+        </Button>
+        <p className="text-body text-lol-text">
+          App and Windows versions, error logs, database size and champion, mode, result and length
+          of your last 10 games. No Riot IDs, player names or Windows user name. Sent at start and
+          after an error.
+        </p>
       </div>
 
       <div

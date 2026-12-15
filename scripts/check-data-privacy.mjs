@@ -262,3 +262,19 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
   assert.equal(cellText(null), "NULL");
   assert.equal(cellText(5), "5");
 }
+
+// Diagnostic reports: what is cleaned before it leaves, and when an error report is due
+{
+  const { sanitizeLog, tailLines, errorReportDue, ERROR_REPORT_GAP_MS } =
+    await import("../src/shared/report-format.ts");
+  const cases = [
+    ["Saved C:\\Users\\Jan Kowalski\\AppData\\Roaming\\x", "Saved %USER%\\AppData\\Roaming\\x"],
+    ["Opened c:/Users/jan/x.db", "Opened %USER%/x.db"],
+    ["Lookup Zażółć#EUNE failed", "Lookup <riot-id> failed"],
+    ["Added 3 games #1", "Added 3 games #1"],
+  ];
+  for (const [input, expected] of cases) assert.equal(sanitizeLog(input), expected);
+  assert.equal(tailLines("a\nbb\nccc", 7), "bb\nccc");
+  assert.equal(errorReportDue(0, ERROR_REPORT_GAP_MS), true);
+  assert.equal(errorReportDue(1, ERROR_REPORT_GAP_MS), false);
+}

@@ -38,6 +38,7 @@ import { applySecurityPolicy } from "./security";
 import { removeOldShortcut } from "./shortcut";
 import { syncAutoStart, takeStartHiddenNote, HIDDEN_FLAG } from "./autostart";
 import { removeUpdateLeftovers } from "./updater";
+import { startReports } from "./report";
 import { PROXY_BASE_URL } from "../shared/proxy";
 import { registerDragonAssetProtocol, registerDragonAssetScheme } from "./dragon-assets";
 import { invalidateDashboardCache } from "./db/dashboard-cache";
@@ -407,6 +408,7 @@ app
     startPolling(win);
     startAccountWatcher();
     startBackupSchedule();
+    void startReports();
     setTimeout(() => {
       try {
         const result = reconcileAllParticipantNames();

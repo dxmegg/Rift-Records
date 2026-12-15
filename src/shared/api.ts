@@ -2857,6 +2857,7 @@ export interface ElectronAPI {
   openBackupFolder: () => Promise<void>;
   getVersion: () => Promise<string>;
   getDiagnostics: (probe: boolean) => Promise<Diagnostics>;
+  sendReport: () => Promise<boolean>;
   getDatabaseFacts: () => Promise<DatabaseFacts>;
   openProgramFolder: () => Promise<void>;
   openLogsFolder: () => Promise<void>;
