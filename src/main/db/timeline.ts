@@ -541,13 +541,24 @@ export function getChampionKillDeathPositions(
   });
 }
 
-export function insertTimeline(
+export function insertTimeline(gameId: number, parsed: ParsedTimeline, rawPayload: any): void {
+  writeTimeline(gameId, parsed, zlib.gzipSync(JSON.stringify(rawPayload)), Date.now());
+  invalidateDashboardCache();
+  console.log("[db] insertTimeline done:", {
+    gameId,
+    frameCount: parsed.frames.length,
+    eventCount: parsed.events.length,
+  });
+}
+
+// The write alone, for a caller that already holds the compressed payload and does its own
+// bookkeeping (an import writes thousands of timelines)
+export function writeTimeline(
   gameId: number,
   parsed: ParsedTimeline,
-  rawPayload: any,
-  fetchedAt = Date.now(),
+  rawGz: Buffer,
+  fetchedAt: number,
 ): void {
-  const rawGz = zlib.gzipSync(JSON.stringify(rawPayload));
   const tx = db.transaction(() => {
     db.prepare(`
       INSERT OR REPLACE INTO match_timeline_status
@@ -630,12 +641,6 @@ export function insertTimeline(
     }
   });
   tx();
-  invalidateDashboardCache();
-  console.log("[db] insertTimeline done:", {
-    gameId,
-    frameCount: parsed.frames.length,
-    eventCount: parsed.events.length,
-  });
 }
 
 export function markTimelineFetchError(gameId: number, error: string): void {

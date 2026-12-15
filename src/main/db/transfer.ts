@@ -18,7 +18,8 @@ import {
   repairDerivedScores,
   scoreFormulaKey,
 } from "./scoring";
-import { insertTimeline } from "./timeline";
+import { writeTimeline } from "./timeline";
+import { invalidateDashboardCache } from "./dashboard-cache";
 import { parseTimeline } from "../timeline";
 import { rebuildParticipantsFromPayloads } from "./schema";
 import type { ExportProgress, ImportProgress } from "../../shared/api";
@@ -696,7 +697,8 @@ export async function importData(
   // A v9 file keeps no frames or events for a game with a raw timeline; they are parsed from it
   const rebuildTimeline = (status: Record<string, any>) => {
     timelineRoutes.set(status.game_id, "keep");
-    const raw = unpackRaw(Buffer.from(status.raw_gz, "base64"));
+    const rawGz = Buffer.from(status.raw_gz, "base64");
+    const raw = unpackRaw(rawGz);
     if (!raw || !gameIsStored.get(status.game_id)) {
       skippedTimelines++;
       return;
@@ -710,7 +712,7 @@ export async function importData(
       skippedTimelines++;
       return;
     }
-    insertTimeline(status.game_id, parsed, raw, status.fetched_at);
+    writeTimeline(status.game_id, parsed, rawGz, status.fetched_at);
   };
   const writeTimelineStatus = (status: Record<string, unknown>) => {
     const raw = typeof status.raw_gz === "string" ? Buffer.from(status.raw_gz, "base64") : null;
@@ -856,7 +858,9 @@ export async function importData(
           ).map((row) => [row.challenge_key, row.value]),
         );
         for (const [key, value] of Object.entries(player.values)) {
-          if (stored.get(key) !== value) rescore.add(player.game_id);
+          // Writing a value that is already there costs far more than reading it
+          if (stored.get(key) === value) continue;
+          rescore.add(player.game_id);
           restoreChallenge.run(player.game_id, player.participant_id, key, value);
         }
       }
@@ -1055,6 +1059,7 @@ export async function importData(
       }
     }
   }
+  invalidateDashboardCache();
   const { repaired: repairedScores } = await repairDerivedScores();
   console.log(`[db] post-import repaired ${repairedScores} derived scores`);
   const done = "Import complete";

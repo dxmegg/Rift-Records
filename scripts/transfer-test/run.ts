@@ -65,7 +65,7 @@ import {
 } from "../../src/main/db/scoring";
 import { listAccountsWithData, restoreSummonerFull } from "../../src/main/db/summoner";
 import { getChampionData } from "../../src/main/dragon";
-import { getTimeline, insertTimeline } from "../../src/main/db/timeline";
+import { getTimeline, insertTimeline, writeTimeline } from "../../src/main/db/timeline";
 import { fillTimelineDeaths, getDeathSummary } from "../../src/main/db/deaths";
 import { savePostGameData } from "../../src/main/db/live-stats";
 import { participantRowsFromRaw } from "../../src/main/db/payload-parse";
@@ -216,7 +216,7 @@ async function seed(): Promise<void> {
       })),
     },
   };
-  insertTimeline(1001, parseTimeline(rawTimeline), rawTimeline, 1);
+  writeTimeline(1001, parseTimeline(rawTimeline), zlib.gzipSync(JSON.stringify(rawTimeline)), 1);
   for (const gameId of [1003]) {
     // More than one import batch of frames (5000), so the batches meet the timeline status
     const frameCount = 5001;
