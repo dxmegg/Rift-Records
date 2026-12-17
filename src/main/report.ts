@@ -9,6 +9,7 @@ import { getLogsDir, logNetwork, onErrorLogged } from "./logger";
 import { redact } from "../shared/log-format";
 import { PROXY_BASE_URL } from "../shared/proxy";
 import {
+  compactLog,
   dropNoise,
   errorReportDue,
   isNoise,
@@ -75,16 +76,17 @@ function recentGames(): RecentGame[] {
 async function buildReport(reason: string): Promise<string> {
   const d = await getDiagnostics(false);
   const share = REPORT_MAX_BYTES / (LOG_FILES.length + 2);
-  const logs: Record<string, string> = {};
+  const logs: Record<string, string[]> = {};
   for (const name of LOG_FILES) {
     try {
       const text = fs.readFileSync(path.join(getLogsDir(), `${name}.log`), "utf8");
-      logs[name] = sanitizeLog(redact(tailLines(dropNoise(text), share)));
+      const clean = compactLog(sanitizeLog(redact(dropNoise(text))));
+      logs[name] = tailLines(clean, share).split("\n");
     } catch {
       // No such log yet: nothing happened worth reporting
     }
   }
-  return JSON.stringify({
+  const report = {
     reason,
     installId: installId(),
     app: d.appVersion,
@@ -95,10 +97,11 @@ async function buildReport(reason: string): Promise<string> {
     schema: d.schemaVersion,
     games: d.games,
     dbBytes: d.dbBytes,
-    freeBytes: d.freeBytes,
     recentGames: recentGames(),
     logs,
-  });
+  };
+  // Indented, one log line per row: the author reads it as it is
+  return JSON.stringify(report, null, 2);
 }
 
 let lastSentAt = 0;
@@ -133,7 +136,7 @@ async function tellOnce(win: BrowserWindow): Promise<boolean> {
     tone: "info",
     message: "Rift Records sends diagnostic reports to its author",
     detail:
-      "A report holds app and Windows versions, error logs, database size and the champion, mode, result and length of your last 10 games. It never holds Riot IDs, player names or your Windows user name. You can turn this off in Settings → Diagnostics.",
+      "A report holds app, Windows, Electron and League client versions, recent error, app, network and performance logs, database size, game count, the champion, mode, result and length of your last 10 games, and a random installation ID. It never holds Riot IDs, player names or your Windows user name. You can turn this off in Settings → Diagnostics.",
     buttons: ["OK", "Turn off"],
     defaultId: 0,
     // Not a button: Escape, the X, a reload or a closed app are not an answer

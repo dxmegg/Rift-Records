@@ -63,10 +63,10 @@ Then merge `redesign` into `main`, so `main` does not stay behind the release. A
 
 ```powershell
 git fetch origin
-git merge-base --is-ancestor origin/main origin/redesign
+git diff --quiet (git merge-base origin/main origin/redesign) origin/main
 ```
 
-If the second command fails (exit code 1), `main` has its own commits: stop and ask. Otherwise:
+Earlier merge commits live only on `main`, so compare files, not commits. If the second command fails (exit code 1), `main` has its own changes: stop and ask. Otherwise:
 
 ```powershell
 $c = git commit-tree "origin/redesign^{tree}" -p origin/main -p origin/redesign -m "chore — merge redesign into main"

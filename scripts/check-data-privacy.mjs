@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { ignoreStreamErrors, logFileFor, logLine, redact } from "../src/shared/log-format.ts";
+import {
+  fillPlaceholders,
+  ignoreStreamErrors,
+  logFileFor,
+  logLine,
+  redact,
+} from "../src/shared/log-format.ts";
 import { redactRiotPath } from "../src/shared/redact-riot-path.ts";
 import { anonymizeRaw } from "../src/shared/anonymize-raw.ts";
 import { browseSql, maskPlayerIds, cellText } from "../src/shared/table-browser.ts";
@@ -17,6 +23,18 @@ const secret = "Bearer abc.def-123 puuid=759d5397-2900-5db2-b7f8-41b90c4a3706 " 
 assert.equal(redact(secret), "Bearer <token> puuid=<id> <id>");
 assert.equal(redact("resolved KFsHjYayHkgf... (len=78)"), "resolved <id> (len=78)");
 assert.equal(redact("Added 3 games"), "Added 3 games");
+for (const [args, expected] of [
+  [
+    ["key `%s` in %s", "a", "List", "more"],
+    ["key `a` in List", "more"],
+  ],
+  [["%o %c%s", { puuid: "x" }, "color: red"], ["[object Object] %s"]],
+  [
+    ["100% done", 1],
+    ["100% done", 1],
+  ],
+])
+  assert.deepEqual(fillPlaceholders(args), expected);
 
 assert.equal(
   logLine("WARN", "[sync] x", new Date(2026, 0, 5, 7, 8, 9)),
@@ -265,7 +283,7 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
 
 // Diagnostic reports: what is cleaned before it leaves, and when an error report is due
 {
-  const { sanitizeLog, dropNoise, tailLines, errorReportDue, ERROR_REPORT_GAP_MS } =
+  const { sanitizeLog, compactLog, dropNoise, tailLines, errorReportDue, ERROR_REPORT_GAP_MS } =
     await import("../src/shared/report-format.ts");
   const cases = [
     ["Saved C:\\Users\\Jan Kowalski\\AppData\\Roaming\\x", "Saved %USER%\\AppData\\Roaming\\x"],
@@ -281,6 +299,8 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
     ["Backfilled League game 8078105890", "Backfilled League game <game>"],
     ["No timeline EUN1_4030158133.", "No timeline EUN1_<game>."],
     ["2026-12-17 16:32:30 took 1234 ms", "2026-12-17 16:32:30 took 1234 ms"],
+    ["same key, `Jan Kowalski`. Keys `a`", "same key, `<key>`. Keys `a`"],
+    ["same key, `42`. Keys", "same key, `42`. Keys"],
   ];
   for (const [input, expected] of cases) assert.equal(sanitizeLog(input), expected);
   const at = "2026-12-17 16:00:00 ERROR ";
@@ -294,6 +314,28 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
   const fault = `${at}[dragon-assets] unexpected asset error:`;
   assert.equal(dropNoise(fault), fault);
   assert.equal(tailLines("a\nbb\nccc", 7), "bb\nccc");
+  const stack = [
+    `${at}boom`,
+    "    at a",
+    "    at b",
+    "    at c",
+    "    at d",
+    "    at e",
+    "  code: 1",
+  ];
+  assert.equal(
+    compactLog([...stack, ""].join("\n")),
+    [...stack.slice(0, 4), "  code: 1", "    ... 2 more frames"].join("\n"),
+  );
+  assert.equal(
+    compactLog("    at x (%USER%\\AppData\\Rift Records\\resources\\app.asar\\out\\index.js:1:2)"),
+    "    at x (app/out\\index.js:1:2)",
+  );
+  const again = "2026-12-17 16:05:00 ERROR real";
+  assert.equal(
+    compactLog(`${at}real\n${again}`),
+    `${at}real\n    (repeated 1 more times, last at 2026-12-17 16:05:00)`,
+  );
   assert.equal(errorReportDue(0, ERROR_REPORT_GAP_MS), true);
   assert.equal(errorReportDue(1, ERROR_REPORT_GAP_MS), false);
 }

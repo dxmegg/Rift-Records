@@ -253,9 +253,10 @@ export function DiagnosticsSections() {
           Send report now
         </Button>
         <p className="text-body text-lol-text">
-          App and Windows versions, error logs, database size and champion, mode, result and length
-          of your last 10 games. No Riot IDs, player names or Windows user name. Sent at start and
-          after an error.
+          App, Windows, Electron and League client versions, recent error, app, network and
+          performance logs, database size, game count, champion, mode, result and length of your
+          last 10 games, and a random installation ID. No Riot IDs, player names or Windows user
+          name. Sent at start and after an error.
         </p>
       </div>
 

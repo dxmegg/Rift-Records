@@ -42,7 +42,7 @@ async function clientVersion(): Promise<string | null> {
   }
 }
 
-// Not getDbStats(): that counts every table on the main thread and froze the window
+// Not getDbStats(): it counts every table, too slow for a page that asks every few seconds
 export function databaseFacts(): DatabaseFacts {
   const database = db.getDatabase();
   const pragma = (name: string) => database.pragma(name, { simple: true }) as number;
