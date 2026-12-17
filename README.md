@@ -6,10 +6,10 @@
 
 Dashboards for champions, items, augments, trends, records, Rift Rating scores, a Last Game comparison and live game data. ARAM Mayhem comes first, every other queue is tracked too.
 
-[![Latest release](https://img.shields.io/github/v/release/dxmegg/Rift-Records?style=for-the-badge)](https://github.com/dxmegg/Rift-Records/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/dxmegg/Rift-Records/total?style=for-the-badge)](https://github.com/dxmegg/Rift-Records/releases)
-![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11-0078D4?style=for-the-badge)
-[![License](https://img.shields.io/github/license/dxmegg/Rift-Records?style=for-the-badge)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/dxmegg/Rift-Records?style=for-the-badge&labelColor=2E1065&color=7C3AED)](https://github.com/dxmegg/Rift-Records/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/dxmegg/Rift-Records/total?style=for-the-badge&labelColor=2E1065&color=9333EA)](https://github.com/dxmegg/Rift-Records/releases)
+![Windows 10/11](https://img.shields.io/badge/Windows-10%2F11-6366F1?style=for-the-badge&labelColor=2E1065)
+[![License](https://img.shields.io/github/license/dxmegg/Rift-Records?style=for-the-badge&labelColor=2E1065&color=C026D3)](LICENSE)
 
 **[Download the latest release](https://github.com/dxmegg/Rift-Records/releases/latest)** · [Changelog](CHANGELOG.md)
 
