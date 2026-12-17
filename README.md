@@ -19,6 +19,11 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.1.6**
+
+- **(IMPROVED)** Diagnostic reports: the notice appears inside the app, and reports hold less data
+- Various small fixes
+
 **1.1.5**
 
 - **(NEW)** Last Game: compare with all players on your champion, "Only you" switch, rating percentile tile
@@ -47,15 +52,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(IMPROVED)** Item value at full shop price; recordings survive an app restart
 - **(IMPROVED)** Easier to read Home and Profile; safer import and storage changes
 - Various small fixes
-
-**1.1.1**
-
-- **(NEW)** Rift Rating with 0–100 scores, a five-part breakdown, and performance tags.
-- **(IMPROVED)** Arena ratings account for placement and combat contribution, with consistent results and badges across views.
-- **(IMPROVED)** Redesigned Live Game views, with visible gaps when Game Flow samples are missing.
-- **(IMPROVED)** Database backup before migration, progress during rating recalculation, and clearer Database Manager panels.
-- Various small fixes
-
 
 ## Features
 

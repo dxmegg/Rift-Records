@@ -1732,7 +1732,7 @@ export function mergeDuplicateAccounts(): MergeDuplicateAccountsResult {
       if (deletedSummoner.changes !== 1) {
         throw new Error(`Expected one stale summoner row for ${stalePuuid}`);
       }
-      console.log(`[migrate] merged ${stalePuuid} into ${canonicalPuuid} (${gameName}#${tagLine})`);
+      console.log(`[migrate] merged ${stalePuuid} into ${canonicalPuuid}`);
       console.log("[migrate] moved rows:", {
         games: gamesMoved,
         tracked: tracked.inserted,

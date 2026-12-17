@@ -1,13 +1,21 @@
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import { dialog } from "electron";
+import type { BrowserWindow } from "electron";
+import { confirm, whenConfirmReady } from "./confirm";
 import * as db from "./db";
 import { getDiagnostics } from "./diagnostics";
 import { getLogsDir, logNetwork, onErrorLogged } from "./logger";
 import { redact } from "../shared/log-format";
 import { PROXY_BASE_URL } from "../shared/proxy";
-import { errorReportDue, REPORT_MAX_BYTES, sanitizeLog, tailLines } from "../shared/report-format";
+import {
+  dropNoise,
+  errorReportDue,
+  isNoise,
+  REPORT_MAX_BYTES,
+  sanitizeLog,
+  tailLines,
+} from "../shared/report-format";
 
 // Diagnostic reports for the author. Never in a report: Riot IDs, puuids, game ids, tokens, the
 // Windows user name. On by default; the first start tells the user and offers to turn it off.
@@ -71,7 +79,7 @@ async function buildReport(reason: string): Promise<string> {
   for (const name of LOG_FILES) {
     try {
       const text = fs.readFileSync(path.join(getLogsDir(), `${name}.log`), "utf8");
-      logs[name] = sanitizeLog(redact(tailLines(text, share)));
+      logs[name] = sanitizeLog(redact(tailLines(dropNoise(text), share)));
     } catch {
       // No such log yet: nothing happened worth reporting
     }
@@ -116,28 +124,35 @@ export async function sendReport(reason: "start" | "error" | "manual"): Promise<
   }
 }
 
-// First start of a version that sends reports: say so once, and let the user turn it off
-async function tellOnce(): Promise<void> {
-  if (db.getSetting("report_notice_seen") === "true") return;
-  db.setSetting("report_notice_seen", "true");
-  const { response } = await dialog.showMessageBox({
-    type: "info",
-    title: "Diagnostic reports",
+// First start of a version that sends reports: say so once, and let the user turn it off.
+// False when the notice was closed without a button: ask again next start.
+async function tellOnce(win: BrowserWindow): Promise<boolean> {
+  if (db.getSetting("report_notice_seen") === "true") return true;
+  await whenConfirmReady(win);
+  const response = await confirm(win, {
+    tone: "info",
     message: "Rift Records sends diagnostic reports to its author",
     detail:
       "A report holds app and Windows versions, error logs, database size and the champion, mode, result and length of your last 10 games. It never holds Riot IDs, player names or your Windows user name. You can turn this off in Settings → Diagnostics.",
     buttons: ["OK", "Turn off"],
     defaultId: 0,
-    cancelId: 0,
+    // Not a button: Escape, the X, a reload or a closed app are not an answer
+    cancelId: -1,
   });
+  if (response < 0) return false;
   if (response === 1) db.setSetting("report_enabled", "false");
+  db.setSetting("report_notice_seen", "true");
+  return true;
 }
 
-export async function startReports(): Promise<void> {
-  onErrorLogged(() => {
-    if (!errorReportDue(lastSentAt, Date.now())) return;
+export async function startReports(win: BrowserWindow): Promise<void> {
+  // Nothing goes out before the user has answered the notice
+  let answered = false;
+  onErrorLogged((message) => {
+    if (!answered || isNoise(message) || !errorReportDue(lastSentAt, Date.now())) return;
     void sendReport("error");
   });
-  await tellOnce();
+  answered = await tellOnce(win);
+  if (!answered) return;
   await sendReport("start");
 }

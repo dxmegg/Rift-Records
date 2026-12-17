@@ -265,15 +265,34 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
 
 // Diagnostic reports: what is cleaned before it leaves, and when an error report is due
 {
-  const { sanitizeLog, tailLines, errorReportDue, ERROR_REPORT_GAP_MS } =
+  const { sanitizeLog, dropNoise, tailLines, errorReportDue, ERROR_REPORT_GAP_MS } =
     await import("../src/shared/report-format.ts");
   const cases = [
     ["Saved C:\\Users\\Jan Kowalski\\AppData\\Roaming\\x", "Saved %USER%\\AppData\\Roaming\\x"],
     ["Opened c:/Users/jan/x.db", "Opened %USER%/x.db"],
     ["Lookup Zażółć#EUNE failed", "Lookup <riot-id> failed"],
     ["Added 3 games #1", "Added 3 games #1"],
+    ["Cannot open D:\\Jan Kowalski\\gry\\x.db: busy", "Cannot open %DIR%/x.db: busy"],
+    ["at E:/Gry/rr/index.js:12:3", "at %DIR%/index.js:12:3"],
+    ["Folder D:\\Jan", "Folder %DIR%"],
+    ["See https://example.com/a.png", "See https://example.com/a.png"],
+    ["merged a into b (Jan Kowalski#EUW)", "merged a into b (<riot-id>)"],
+    ["Lookup Jan#ŻÓŁ failed", "Lookup <riot-id> failed"],
+    ["Backfilled League game 8078105890", "Backfilled League game <game>"],
+    ["No timeline EUN1_4030158133.", "No timeline EUN1_<game>."],
+    ["2026-12-17 16:32:30 took 1234 ms", "2026-12-17 16:32:30 took 1234 ms"],
   ];
   for (const [input, expected] of cases) assert.equal(sanitizeLog(input), expected);
+  const at = "2026-12-17 16:00:00 ERROR ";
+  const log = [
+    `${at}[dragon-assets] 404 after 1 attempts`,
+    "    at x",
+    `${at}(node:1) DeprecationWarning`,
+    `${at}real`,
+  ];
+  assert.equal(dropNoise([...log, "    at y"].join("\n")), `${at}real\n    at y`);
+  const fault = `${at}[dragon-assets] unexpected asset error:`;
+  assert.equal(dropNoise(fault), fault);
   assert.equal(tailLines("a\nbb\nccc", 7), "bb\nccc");
   assert.equal(errorReportDue(0, ERROR_REPORT_GAP_MS), true);
   assert.equal(errorReportDue(1, ERROR_REPORT_GAP_MS), false);

@@ -1,6 +1,6 @@
 import { formatNumber } from "./format";
 
-export type PeakFormat = "int" | "pct" | "dec";
+export type PeakFormat = "int" | "pct" | "ratio" | "dec";
 
 export type PeakGroup = "offense" | "defense" | "sustain" | "utility";
 
@@ -22,14 +22,13 @@ export type PeakRow = {
 };
 
 // Stats worth showing for a recorded game or a record, grouped and in this order, with how to print
-// them. Values the API reports as fractions (crit chance, tenacity) are shown as percentages. Every
-// group is a multiple of six so the tile grid fills its rows.
+// them. Ratios can exceed 1 in Mayhem. "pct" values are already in percentage points.
 export const PEAK_ROWS: PeakRow[] = [
   { key: "attackDamage", label: "Attack damage", fmt: "int", group: "offense" },
   { key: "abilityPower", label: "Ability power", fmt: "int", group: "offense" },
   { key: "attackSpeed", label: "Attack speed", fmt: "dec", group: "offense" },
   { key: "abilityHaste", label: "Ability haste", fmt: "int", group: "offense" },
-  { key: "critChance", label: "Crit chance", fmt: "pct", group: "offense" },
+  { key: "critChance", label: "Crit chance", fmt: "ratio", group: "offense" },
   { key: "critDamage", label: "Crit damage", fmt: "pct", group: "offense" },
   { key: "physicalLethality", label: "Lethality", fmt: "int", group: "offense" },
   { key: "magicLethality", label: "Magic lethality", fmt: "int", group: "offense" },
@@ -61,11 +60,11 @@ export const PEAK_ROWS: PeakRow[] = [
   { key: "effectiveHpPhysical", label: "Effective HP (phys)", fmt: "int", group: "defense" },
   { key: "effectiveHpMagic", label: "Effective HP (magic)", fmt: "int", group: "defense" },
   { key: "tenacity", label: "Tenacity", fmt: "pct", group: "defense" },
-  { key: "lifeSteal", label: "Life steal", fmt: "pct", group: "sustain" },
-  { key: "omnivamp", label: "Omnivamp", fmt: "pct", group: "sustain" },
-  { key: "physicalVamp", label: "Physical vamp", fmt: "pct", group: "sustain" },
-  { key: "spellVamp", label: "Spell vamp", fmt: "pct", group: "sustain" },
-  { key: "healShieldPower", label: "Heal and shield power", fmt: "pct", group: "sustain" },
+  { key: "lifeSteal", label: "Life steal", fmt: "ratio", group: "sustain" },
+  { key: "omnivamp", label: "Omnivamp", fmt: "ratio", group: "sustain" },
+  { key: "physicalVamp", label: "Physical vamp", fmt: "ratio", group: "sustain" },
+  { key: "spellVamp", label: "Spell vamp", fmt: "ratio", group: "sustain" },
+  { key: "healShieldPower", label: "Heal and shield power", fmt: "ratio", group: "sustain" },
   { key: "healthRegenRate", label: "Health regen", fmt: "dec", group: "sustain" },
   { key: "moveSpeed", label: "Move speed", fmt: "int", group: "utility" },
   { key: "attackRange", label: "Attack range", fmt: "int", group: "utility" },
@@ -81,8 +80,11 @@ export const PEAK_ROWS: PeakRow[] = [
   { key: "gold", label: "Gold held", fmt: "int", group: "utility" },
 ];
 
+export const ratioToPercent = (ratio: number): number => ratio * 100;
+
 export function formatPeak(value: number, fmt: PeakFormat): string {
-  if (fmt === "pct") return `${Math.round(value <= 1 ? value * 100 : value)}%`;
+  if (fmt === "ratio") return `${Math.round(ratioToPercent(value))}%`;
+  if (fmt === "pct") return `${Math.round(value)}%`;
   if (fmt === "dec") return (Math.round(value * 100) / 100).toString();
   return formatNumber(value);
 }

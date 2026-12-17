@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.6 (2026-12-17)
+
+- Live Game shows percentages above 100% correctly.
+- The notice about diagnostic reports now appears inside the app, and nothing is sent automatically until you answer it.
+- Diagnostic reports no longer contain game IDs, folder paths, Riot IDs with spaces, icon download failures or Node deprecation warnings.
+
 ## 1.1.5 (2026-12-15)
 
 - Last Game can compare you with all players on the same champion, with an "Only you" switch that covers all your visible accounts. It also shows a rating percentile tile and the score on hover.

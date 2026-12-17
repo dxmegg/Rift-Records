@@ -408,7 +408,7 @@ app
     startPolling(win);
     startAccountWatcher();
     startBackupSchedule();
-    void startReports();
+    void startReports(win);
     setTimeout(() => {
       try {
         const result = reconcileAllParticipantNames();

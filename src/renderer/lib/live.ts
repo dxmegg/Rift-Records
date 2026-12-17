@@ -11,6 +11,7 @@ import {
 } from "../../shared/queues";
 import { formatCompact, formatPlain } from "./format";
 import { liveAccents } from "./gamePalettes";
+import { ratioToPercent } from "./liveStats";
 
 export const MODE_LABELS: Record<string, string> = {
   CLASSIC: "Summoner's Rift",
@@ -60,10 +61,6 @@ export const compact = formatCompact;
 export const kdaRatio = (k: number, d: number, a: number): number => (k + a) / Math.max(1, d);
 
 // ---- Stat formatting ----------------------------------------------------------------------------
-// The Live Client API reports ratios (critChance, lifeSteal, tenacity...) as fractions and the
-// penetration multipliers as "what is left", so each is turned into what the in-game panel shows.
-
-const asPercent = (v: number): number => (v <= 1 ? v * 100 : v);
 const penFromMultiplier = (v: number): number => (v >= 0 && v <= 1 ? (1 - v) * 100 : NaN);
 
 // `icon` is a key of STAT_ICON_FILES; rows without one get a lettered badge instead
@@ -217,7 +214,7 @@ export function statGroups(
       ? fmt(p)
       : undefined;
   };
-  const crit = asPercent(n(stats, "critChance"));
+  const crit = ratioToPercent(n(stats, "critChance"));
   const critDmg = n(stats, "critDamage");
   const as = n(stats, "attackSpeed");
   const ad = n(stats, "attackDamage");
@@ -250,7 +247,7 @@ export function statGroups(
       label: "Crit chance",
       value: pct(crit),
       icon: "critChance",
-      peak: pk("critChance", (v) => pct(asPercent(v))),
+      peak: pk("critChance", (v) => pct(ratioToPercent(v))),
     },
     { label: "Crit damage", value: pct(critMult * 100), icon: "critDamage" },
     {
@@ -286,7 +283,7 @@ export function statGroups(
     ["Omnivamp", "omnivamp"],
   ];
   for (const [label, icon] of sustain) {
-    const v = asPercent(n(stats, icon));
+    const v = ratioToPercent(n(stats, icon));
     if (Number.isFinite(v)) offense.push({ label, value: pct(v), accent: "text-lol-win", icon });
   }
 
@@ -330,10 +327,10 @@ export function statGroups(
       icon: "effectiveHpMagic",
     },
   ];
-  const tenacity = asPercent(n(stats, "tenacity"));
+  const tenacity = n(stats, "tenacity");
   if (Number.isFinite(tenacity))
     defense.push({ label: "Tenacity", value: pct(tenacity), icon: "tenacity" });
-  const hsp = asPercent(n(stats, "healShieldPower"));
+  const hsp = ratioToPercent(n(stats, "healShieldPower"));
   if (Number.isFinite(hsp))
     defense.push({
       label: "Heal & shield power",
