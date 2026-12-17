@@ -36,6 +36,44 @@ export function dropNoise(text: string): string {
     .join("\n");
 }
 
+// Keeps a report readable: a stack shows its first frames, an entry said again in a row is counted
+export function compactLog(text: string): string {
+  const entries: string[][] = [];
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    if (/^\d{4}-\d\d-\d\d /.test(line) || entries.length === 0) entries.push([line]);
+    else entries[entries.length - 1].push(line);
+  }
+  const out: string[] = [];
+  let previous = "";
+  let repeats = 0;
+  let lastAt = "";
+  const flush = () => {
+    if (repeats) out.push(`    (repeated ${repeats} more times, last at ${lastAt})`);
+    repeats = 0;
+  };
+  for (const entry of entries) {
+    // Without the 20 characters of date and time
+    const said = entry.join("\n").slice(20);
+    if (said && said === previous) {
+      repeats++;
+      lastAt = entry[0].slice(0, 19);
+      continue;
+    }
+    flush();
+    previous = said;
+    let frames = 0;
+    for (const line of entry) {
+      if (/^\s+at /.test(line) && ++frames > 3) continue;
+      // Where the app is installed says nothing; the path inside it does
+      out.push(line.replace(/(%USER%|%DIR%)[^()"']*?app\.asar[\\/]/g, "app/"));
+    }
+    if (frames > 3) out.push(`    ... ${frames - 3} more frames`);
+  }
+  flush();
+  return out.join("\n");
+}
+
 // Keeps the newest lines that fit, whole
 export function tailLines(text: string, maxBytes: number): string {
   const lines = text.split("\n");

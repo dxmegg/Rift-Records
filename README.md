@@ -55,22 +55,22 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Features
 
-| | |
-|---|---|
-| **Automatic tracking** | detects the League client and stores games as you play, also from the system tray |
-| **Live Game** | your stats, both teams, lead charts, events and peak stats while a match is running |
-| **Last Game** | the finished match compared with your average or with all players on the same champion, an "Only you" switch, a rating percentile tile, and what killed you |
-| **Match history** | grouped by day and session, with a detailed page per match (items, runes, augments, per-player stats) |
-| **Champions, Items, Augments** | win rates, KDA, damage, gold, multikills and detailed breakdowns |
-| **Match timeline** | gold and XP lead and a kill map for ARAM Mayhem games |
-| **Others' Picks** | what the other players in your games picked and built |
-| **Rift Rating** | 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, rating percentile and MVP/ACE badges |
-| **Your Profile, Friends & Foes, Trends, Records** | habits, time-of-day patterns, who you play with and your best games |
-| **Achievements** | tiers from Iron to Challenger |
-| **Multiple accounts** | show, hide or merge them |
-| **Your data stays yours** | local database, automatic backups, export and import |
-| **Diagnostics** | versions, connection states, database size and folders, with a report you can copy or export |
-| **Updates** | checks GitHub Releases on start, can install automatically, with download progress |
+|                                                   |                                                                                                                                                             |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Automatic tracking**                            | detects the League client and stores games as you play, also from the system tray                                                                           |
+| **Live Game**                                     | your stats, both teams, lead charts, events and peak stats while a match is running                                                                         |
+| **Last Game**                                     | the finished match compared with your average or with all players on the same champion, an "Only you" switch, a rating percentile tile, and what killed you |
+| **Match history**                                 | grouped by day and session, with a detailed page per match (items, runes, augments, per-player stats)                                                       |
+| **Champions, Items, Augments**                    | win rates, KDA, damage, gold, multikills and detailed breakdowns                                                                                            |
+| **Match timeline**                                | gold and XP lead and a kill map for ARAM Mayhem games                                                                                                       |
+| **Others' Picks**                                 | what the other players in your games picked and built                                                                                                       |
+| **Rift Rating**                                   | 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, rating percentile and MVP/ACE badges                             |
+| **Your Profile, Friends & Foes, Trends, Records** | habits, time-of-day patterns, who you play with and your best games                                                                                         |
+| **Achievements**                                  | tiers from Iron to Challenger                                                                                                                               |
+| **Multiple accounts**                             | show, hide or merge them                                                                                                                                    |
+| **Your data stays yours**                         | local database, automatic backups, export and import                                                                                                        |
+| **Diagnostics**                                   | versions, connection states, database size and folders, with a report you can copy or export                                                                |
+| **Updates**                                       | checks GitHub Releases on start, can install automatically, with download progress                                                                          |
 
 ## Install
 
@@ -91,7 +91,7 @@ Match history is stored in `%APPDATA%\rift-records`; the database and backup fol
 
 ### Diagnostic reports
 
-Rift Records sends a diagnostic report to its author, through the same proxy, at start, after an error and when you press the button in Settings → Diagnostics. A report holds the app and Windows versions, error logs, the database size, the champion, mode, result and length of your last 10 games, and a random installation ID. It never holds Riot IDs or player names. Reports are on by default; turn them off in Settings → Diagnostics.
+Rift Records sends a diagnostic report to its author, through the same proxy, at start, after an error and when you press the button in Settings → Diagnostics. A report holds the app, Windows, Electron and League client versions, recent error, app, network and performance logs, the database size, the number of games, the champion, mode, result and length of your last 10 games, and a random installation ID. It never holds Riot IDs or player names. Reports are on by default, but nothing is sent automatically until you answer the notice the app shows about them; turn them off in that notice or in Settings → Diagnostics.
 
 ## Development
 

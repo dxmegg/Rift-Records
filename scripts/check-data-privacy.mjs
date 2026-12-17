@@ -265,7 +265,7 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
 
 // Diagnostic reports: what is cleaned before it leaves, and when an error report is due
 {
-  const { sanitizeLog, dropNoise, tailLines, errorReportDue, ERROR_REPORT_GAP_MS } =
+  const { sanitizeLog, compactLog, dropNoise, tailLines, errorReportDue, ERROR_REPORT_GAP_MS } =
     await import("../src/shared/report-format.ts");
   const cases = [
     ["Saved C:\\Users\\Jan Kowalski\\AppData\\Roaming\\x", "Saved %USER%\\AppData\\Roaming\\x"],
@@ -294,6 +294,28 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
   const fault = `${at}[dragon-assets] unexpected asset error:`;
   assert.equal(dropNoise(fault), fault);
   assert.equal(tailLines("a\nbb\nccc", 7), "bb\nccc");
+  const stack = [
+    `${at}boom`,
+    "    at a",
+    "    at b",
+    "    at c",
+    "    at d",
+    "    at e",
+    "  code: 1",
+  ];
+  assert.equal(
+    compactLog([...stack, ""].join("\n")),
+    [...stack.slice(0, 4), "  code: 1", "    ... 2 more frames"].join("\n"),
+  );
+  assert.equal(
+    compactLog("    at x (%USER%\\AppData\\Rift Records\\resources\\app.asar\\out\\index.js:1:2)"),
+    "    at x (app/out\\index.js:1:2)",
+  );
+  const again = "2026-12-17 16:05:00 ERROR real";
+  assert.equal(
+    compactLog(`${at}real\n${again}`),
+    `${at}real\n    (repeated 1 more times, last at 2026-12-17 16:05:00)`,
+  );
   assert.equal(errorReportDue(0, ERROR_REPORT_GAP_MS), true);
   assert.equal(errorReportDue(1, ERROR_REPORT_GAP_MS), false);
 }
