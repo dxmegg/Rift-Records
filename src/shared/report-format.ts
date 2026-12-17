@@ -7,6 +7,8 @@ export const ERROR_REPORT_GAP_MS = 2 * 60 * 60 * 1000;
 export function sanitizeLog(text: string): string {
   return (
     text
+      // A duplicate React key can be a player's name; one without letters is kept
+      .replace(/(same key, `)[^`]*\p{L}[^`]*`/gu, "$1<key>`")
       .replace(/[A-Za-z]:[\\/]+Users[\\/]+[^\\/"'\r\n]+/gi, "%USER%")
       // Folders outside Users can carry a name too; only a file name is kept
       .replace(

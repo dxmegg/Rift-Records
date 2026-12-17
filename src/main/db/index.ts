@@ -4,7 +4,6 @@ import Database from "better-sqlite3";
 import fs from "fs";
 import { AUGMENT_SLOTS } from "../../shared/queues";
 import { getDbPath } from "./connection";
-import { getBackupDir, getDataDir } from "../paths";
 import type { DbStats } from "../../shared/api";
 import { getSetting, setSetting } from "./settings";
 import { resetParticipantStatements } from "./payloads";
@@ -383,8 +382,9 @@ function folderBytes(dir: string): number {
 }
 
 // What the Storage page shows. Row counts rather than per-table bytes: measuring bytes means
-// reading every page of the database on the main thread.
-export function getDbStats(): DbStats {
+// reading every page of the database. The paths come from the caller: the reader thread, which runs
+// this, cannot ask Electron for them.
+export function getDbStats(dbPath: string, backupDir: string, imageDir: string): DbStats {
   const count = (table: string) =>
     (db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n;
   const pragma = (name: string) => db.pragma(name, { simple: true }) as number;
@@ -397,10 +397,10 @@ export function getDbStats(): DbStats {
 
   return {
     games: count("games"),
-    sizeBytes: databaseBytes(),
+    sizeBytes: databaseBytes(dbPath),
     freeBytes: pragma("freelist_count") * pragma("page_size"),
-    backupBytes: folderBytes(getBackupDir()),
-    imageBytes: folderBytes(path.join(getDataDir(), "dragon-images")),
+    backupBytes: folderBytes(backupDir),
+    imageBytes: folderBytes(imageDir),
     oldestGame: range.oldest,
     newestGame: range.newest,
     tables: tables.map(({ name }) => ({ name, rows: count(name) })).sort((a, b) => b.rows - a.rows),
@@ -408,8 +408,8 @@ export function getDbStats(): DbStats {
 }
 
 // The database as it sits on disk now: the file plus its write-ahead log
-export function databaseBytes(): number {
-  return fileBytes(getDbPath()) + fileBytes(`${getDbPath()}-wal`);
+export function databaseBytes(dbPath = getDbPath()): number {
+  return fileBytes(dbPath) + fileBytes(`${dbPath}-wal`);
 }
 
 function fileBytes(file: string): number {

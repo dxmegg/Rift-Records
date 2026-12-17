@@ -44,6 +44,7 @@ import {
   getRecords,
   getGlobalChampionDetail,
   getAchievementTotals,
+  getDbStats,
 } from "./index";
 import { getHomeDashboard } from "./home-dashboard";
 
@@ -91,6 +92,7 @@ export const reads = {
   getGlobalChampionDetail,
   getAchievementTotals,
   getHomeDashboard,
+  getDbStats,
 };
 
 export type Reads = typeof reads;

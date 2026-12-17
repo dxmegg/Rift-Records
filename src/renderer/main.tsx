@@ -6,6 +6,7 @@ import "@fontsource/ibm-plex-sans/500.css";
 import "@fontsource/ibm-plex-sans/600.css";
 import "@fontsource/ibm-plex-mono/500.css";
 import "@fontsource/ibm-plex-mono/600.css";
+import * as React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -15,6 +16,7 @@ import { APPEARANCE_KEYS } from "./lib/appearance";
 import { initViewState } from "./lib/viewState";
 import { dbg } from "../shared/debug";
 import { addQueueLabels } from "../shared/queues";
+import { fillPlaceholders } from "../shared/log-format";
 import "./global.css";
 
 // Pointer position for the card light in global.css
@@ -25,6 +27,14 @@ document.addEventListener("pointermove", (event) => {
   card.style.setProperty("--mx", `${event.clientX - box.left}px`);
   card.style.setProperty("--my", `${event.clientY - box.top}px`);
 });
+
+// So the log names what React complained about, not "%s", and which components rendered it
+// (React has the component list in development only)
+const printError = console.error.bind(console);
+console.error = (...args: unknown[]) => {
+  const owners = React.captureOwnerStack?.();
+  printError(...fillPlaceholders(args), ...(owners ? [owners] : []));
+};
 
 const root = createRoot(document.getElementById("root")!);
 

@@ -1,6 +1,7 @@
 import { ipcMain, BrowserWindow, dialog, app, shell, clipboard } from "electron";
 import { read } from "./read-client";
 import fs from "fs";
+import path from "path";
 import * as db from "./db";
 import * as lcu from "./lcu";
 import * as riot from "./riot-api";
@@ -21,7 +22,7 @@ import { backupFirst } from "./backup-choice";
 import { confirm, registerConfirmIpc } from "./confirm";
 import type { ConfirmOptions } from "../shared/confirm";
 import { cacheDragonAsset } from "./dragon-assets";
-import { getBackupDir, getDbDir } from "./paths";
+import { getBackupDir, getDataDir, getDbDir } from "./paths";
 import { databaseFacts, getDiagnostics } from "./diagnostics";
 import { sendReport } from "./report";
 import { lastCoverage, runCoverageJob, runScanJob } from "./scan-job";
@@ -1065,7 +1066,9 @@ export function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle("data:get-db-stats", () => db.getDbStats());
+  ipcMain.handle("data:get-db-stats", () =>
+    read("getDbStats", db.getDbPath(), getBackupDir(), path.join(getDataDir(), "dragon-images")),
+  );
 
   ipcMain.handle("db:achievement-totals", (_event, queue?: number, account?: string) =>
     read("getAchievementTotals", queue, account),

@@ -29,6 +29,20 @@ export function redact(message: string): string {
     .replace(/[\w-]{60,}/g, "<id>");
 }
 
+// The main process is handed only the text of a console call, so its %s and %o are filled in by the
+// page. Objects are not expanded: what they hold must not end up in a log.
+export function fillPlaceholders(args: unknown[]): unknown[] {
+  const [first, ...rest] = args;
+  if (typeof first !== "string" || !/%[sdifoOc]/.test(first)) return args;
+  const text = first.replace(/%[sdifoOc]/g, (token) => {
+    if (!rest.length) return token;
+    const value = rest.shift();
+    if (token === "%c") return "";
+    return value instanceof Error ? (value.stack ?? String(value)) : String(value);
+  });
+  return [text, ...rest];
+}
+
 const two = (value: number) => String(value).padStart(2, "0");
 
 export function logLine(level: "INFO" | "WARN" | "ERROR", message: string, at: Date): string {

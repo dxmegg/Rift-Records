@@ -32,6 +32,8 @@ const PROD_CSP = [...BASE_CSP, "script-src 'self' file:", "connect-src 'self'"].
 const DEV_CSP = [
   ...BASE_CSP,
   "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+  // Vite waits for a restarted dev server in a worker built from a blob
+  "worker-src 'self' blob:",
   "connect-src 'self' ws://localhost:* ws://127.0.0.1:* http://localhost:* http://127.0.0.1:*",
 ].join("; ");
 
