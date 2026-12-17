@@ -35,9 +35,9 @@ function append(file: LogFile, line: string): void {
 
 type Level = "INFO" | "WARN" | "ERROR";
 
-let errorListener: (() => void) | null = null;
+let errorListener: ((message: string) => void) | null = null;
 // Only the main thread listens; it must not log an ERROR of its own, or it would hear itself
-export const onErrorLogged = (listener: () => void): void => {
+export const onErrorLogged = (listener: (message: string) => void): void => {
   errorListener = listener;
 };
 
@@ -46,7 +46,7 @@ export function write(level: Level, message: string, file = logFileFor(message))
   append(file, line);
   if (level === "ERROR") {
     append("errors", line);
-    errorListener?.();
+    errorListener?.(message);
   }
 }
 

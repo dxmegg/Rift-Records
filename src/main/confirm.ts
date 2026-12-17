@@ -7,6 +7,26 @@ const registry = createConfirmRegistry();
 // webContents ids whose ConfirmHost is mounted and listening
 const ready = new Set<number>();
 
+// Resolves once the window can show a question itself; a question asked earlier would get the Windows
+// box. A window that never loads gets that box after a minute, so the question is still asked.
+export function whenConfirmReady(win: BrowserWindow): Promise<void> {
+  const id = win.webContents.id;
+  if (ready.has(id)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const giveUp = setTimeout(() => {
+      ipcMain.off("confirm:ready", listen);
+      resolve();
+    }, 60_000);
+    const listen = (event: Electron.IpcMainEvent) => {
+      if (event.sender.id !== id) return;
+      clearTimeout(giveUp);
+      ipcMain.off("confirm:ready", listen);
+      resolve();
+    };
+    ipcMain.on("confirm:ready", listen);
+  });
+}
+
 export async function confirm(win: BrowserWindow | null, options: ConfirmOptions): Promise<number> {
   if (win && !win.isDestroyed() && ready.has(win.webContents.id)) {
     // Never pulls the window over a game: a window in the tray comes back minimized, and the

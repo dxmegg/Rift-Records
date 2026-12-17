@@ -358,4 +358,9 @@ const untilStopped = (ctx) =>
   reg.answer(b.request.id, 0);
   assert.equal(await b.answer, 0);
   assert.equal(reg.pending(), 0);
+
+  // cancelId -1 lets a caller tell a dismissed question from an answered one (report notice)
+  const dismissed = reg.ask(1, { ...options, cancelId: -1 });
+  reg.cancelAll(1);
+  assert.equal(await dismissed.answer, -1);
 }

@@ -30,6 +30,8 @@ const {
   turretLabel,
   inhibLabel,
 } = await import("../src/renderer/lib/live.ts");
+const { PEAK_ROWS, formatPeak, penetrationPercent } =
+  await import("../src/renderer/lib/liveStats.ts");
 const { makeDemoHistory, makeDemoSnapshot } = await import("../src/renderer/lib/liveDemo.ts");
 loader.deregister();
 
@@ -68,6 +70,28 @@ test("zero stats fold away and a new best needs an earlier game to beat", () => 
   );
   assert.deepEqual([...bests], ["abilityPower"]);
   assert.equal(newBests({ abilityPower: 450 }, {}, []).size, 0, "a first game beats nothing");
+});
+
+test("live and recorded percentages use the stat's unit across the 100% mark", () => {
+  for (const [key, raw, recorded, live = recorded] of [
+    ["omnivamp", 0.8, "80%"],
+    ["omnivamp", 1, "100%"],
+    ["omnivamp", 1.219, "122%", "121.9%"],
+    ["lifeSteal", 1.1, "110%"],
+    ["physicalVamp", 1.2, "120%"],
+    ["spellVamp", 1.2, "120%"],
+    ["healShieldPower", 1.25, "125%"],
+    ["critChance", 0.25, "25%"],
+    ["critDamage", 200, "200%"],
+    ["tenacity", 5, "5%"],
+    ["armorPenetrationPercent", 0.992, "1%", "0.8%"],
+  ]) {
+    const row = PEAK_ROWS.find((r) => r.key === key);
+    const value = row.penetration ? penetrationPercent(raw) : raw;
+    assert.equal(formatPeak(value, row.fmt), recorded, key);
+    const rows = statGroups({ [key]: raw }).flatMap((group) => group.rows);
+    assert.equal(rows.find((r) => r.icon === key)?.value, live, key);
+  }
 });
 
 test("recorded points fill in only what came before the screen's own", () => {
