@@ -43,6 +43,13 @@ const TOOLS: Record<RepairToolId, (ctx: JobContext) => Promise<string>> = {
     await dragon.waitForChampionData();
     return `${(await db.recalculateAllScores((done, total) => ctx.progress({ done, total }))).games} games rescored`;
   },
+  "rebuild-thresholds": async (ctx) => {
+    await dragon.waitForChampionData();
+    const progress = (done: number, total: number) => ctx.progress({ done, total });
+    const built = await db.rebuildScoreThresholds(progress);
+    const rescored = await db.recalculateAllScores(progress);
+    return `${built.entries} thresholds built from ${built.games} games, ${rescored.games} games rescored`;
+  },
   "teams-and-bans": async () => {
     const result = backfillTeamsLocal();
     return `${result.inserted} games got teams, ${result.skipped} already had them, ${result.errors} failed`;

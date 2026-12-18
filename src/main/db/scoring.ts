@@ -10,20 +10,85 @@ import {
   computeMatchScores,
   scoreConfigHash,
   readRating,
+  styleListsHash,
+  thresholdSamples,
   type PlayerScore,
   type ScoreInput,
 } from "../../shared/opScore";
 import { AUGMENT_SLOTS, isArenaQueue } from "../../shared/queues";
+import {
+  buildThresholds,
+  THRESHOLD_FIELDS,
+  type ThresholdSample,
+  type ThresholdTable,
+} from "../../shared/score-thresholds";
+import { BUILT_IN_THRESHOLDS } from "../../shared/score-thresholds-data";
 import { getChampionData, getChampionDataVersion } from "../dragon";
 
 export let scoreBackfillInFlight = false;
+
+// The table built here (Repair Center) lives in the settings, so a full export carries it. It is
+// used only while it comes from the current item and champion lists; else the built-in one stands.
+const THRESHOLDS_SETTING = "score_thresholds";
+let parsedThresholds: { raw: string; table: ThresholdTable | null } | undefined;
+
+function parseThresholds(raw: string): ThresholdTable | null {
+  try {
+    const table = JSON.parse(raw) as ThresholdTable;
+    const entries = Object.values(table?.entries ?? {});
+    return table.lists === styleListsHash() &&
+      entries.every(
+        (e) => Array.isArray(e) && e.length === THRESHOLD_FIELDS.length && e.every(Number.isFinite),
+      )
+      ? table
+      : null;
+  } catch {
+    // A damaged setting (an old or edited file) falls back to the built-in table
+    return null;
+  }
+}
+
+export function activeThresholds(): ThresholdTable {
+  const raw = getSetting(THRESHOLDS_SETTING);
+  if (!raw) return BUILT_IN_THRESHOLDS;
+  if (parsedThresholds?.raw !== raw) parsedThresholds = { raw, table: parseThresholds(raw) };
+  return parsedThresholds.table ?? BUILT_IN_THRESHOLDS;
+}
+
+// Repair Center: builds the table from every stored game and keeps it in the settings. The caller
+// rescores afterwards.
+export async function rebuildScoreThresholds(
+  onProgress?: (done: number, total: number) => void,
+): Promise<{ games: number; entries: number }> {
+  const champions = getChampionData();
+  const ids = (
+    db
+      .prepare("SELECT game_id FROM games WHERE is_remake = 0 ORDER BY game_id LIMIT 5000000")
+      .all() as { game_id: number }[]
+  ).map((row) => row.game_id);
+  const samples: ThresholdSample[] = [];
+  for (let from = 0; from < ids.length; from += 64) {
+    const rows = db
+      .prepare(
+        `SELECT game_id, ${SCORE_ROW_COLUMNS} FROM match_participants WHERE game_id IN (SELECT value FROM json_each(?))`,
+      )
+      .all(JSON.stringify(ids.slice(from, from + 64))) as (ScoreRow & { game_id: number })[];
+    for (const game of groupByGame(rows).values())
+      samples.push(...thresholdSamples(scoreInputsFromRows(game), champions));
+    onProgress?.(Math.min(ids.length, from + 64), ids.length);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  const table = buildThresholds(samples, styleListsHash());
+  setSetting(THRESHOLDS_SETTING, JSON.stringify(table));
+  return { games: ids.length, entries: Object.keys(table.entries).length };
+}
 
 // Score backfills are keyed on formula version + champion data version, so
 // stored scores recompute when either changes (new formula, new patch,
 // re-tagged champion).
 export function scoreFormulaKey() {
   // The hash covers tuning. Bump the input revision when the way score inputs are read changes.
-  return `${SCORE_FORMULA_VERSION}.${scoreConfigHash()}.7@${getChampionDataVersion()}`;
+  return `${SCORE_FORMULA_VERSION}.${scoreConfigHash(activeThresholds())}.8@${getChampionDataVersion()}`;
 }
 
 // Recompute stored scores from the participant rows. Runs whenever the formula version or
@@ -79,6 +144,11 @@ export interface ScoreRow {
   item5?: number | null;
   item6?: number | null;
   damage_self_mitigated?: number | null;
+  // Damage to champions by type, and snowballs hit (challenge snowballsHit)
+  magic_damage_dealt?: number | null;
+  physical_damage_dealt?: number | null;
+  true_damage_dealt?: number | null;
+  snowballs_hit?: number | null;
 }
 
 // Game-level facts a participant row doesn't hold when it comes from a raw payload
@@ -92,6 +162,7 @@ export interface ScoreContext {
 const SCORE_CHALLENGES = {
   dragonTakedowns: "dragon_takedowns",
   baronTakedowns: "baron_takedowns",
+  snowballsHit: "snowballs_hit",
 };
 
 export function affectsScoreChallenge(key: string) {
@@ -102,6 +173,7 @@ export const SCORE_EXTRA_COLUMNS = `(SELECT queue_id FROM games WHERE games.game
        cs, vision_score, time_cc_others, total_heal_on_teammates,
        total_damage_shielded_on_teammates, damage_to_objectives,
        item0, item1, item2, item3, item4, item5, item6, damage_self_mitigated,
+       magic_damage_dealt, physical_damage_dealt, true_damage_dealt,
        ${Object.entries(SCORE_CHALLENGES)
          .map(
            ([key, column]) => `(SELECT value FROM match_participant_challenges c
@@ -159,6 +231,11 @@ export function scoreInputsFromRows(
     damageToObjectives: r.damage_to_objectives,
     dragonTakedowns: r.dragon_takedowns,
     baronTakedowns: r.baron_takedowns,
+    totalHeal: r.total_heal,
+    magicDamage: r.magic_damage_dealt,
+    physicalDamage: r.physical_damage_dealt,
+    trueDamage: r.true_damage_dealt,
+    snowballsHit: r.snowballs_hit,
     subteamId: r.player_subteam_id,
     placement: r.player_subteam_placement,
   }));
@@ -207,7 +284,10 @@ export function computeOwnerScore(
     );
   }
   if (!owner) return null;
-  return computeMatchScores(inputs, getChampionData()).get(owner.participantId) ?? null;
+  return (
+    computeMatchScores(inputs, getChampionData(), activeThresholds()).get(owner.participantId) ??
+    null
+  );
 }
 
 export function getMissingScoreCount(): number {
@@ -339,7 +419,7 @@ export function backfillScores(gameIds?: readonly number[]): number {
       };
       const scores = row.is_remake
         ? new Map<number, PlayerScore>()
-        : computeMatchScores(inputs, champions);
+        : computeMatchScores(inputs, champions, activeThresholds());
       for (const p of inputs) {
         updateParticipantStmt.run(
           scores.get(p.participantId)?.score ?? null,

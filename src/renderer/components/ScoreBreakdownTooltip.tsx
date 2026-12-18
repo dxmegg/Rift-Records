@@ -17,7 +17,7 @@ import {
 } from "../../shared/opScore";
 
 const COMPONENT_LABELS: Record<ScoreComponentKey, string> = {
-  kda: "KDA",
+  takedowns: "Kills and assists",
   kp: "Kill participation",
   dmg: "Damage dealt",
   taken: "Damage taken",
