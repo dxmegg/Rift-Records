@@ -36,7 +36,7 @@ export const REPAIR_TOOLS: RepairTool[] = [
   {
     id: "rebuild-thresholds",
     title: "Rebuild score thresholds",
-    what: "Learns what each champion usually reaches with each build from your stored games, keeps the table in the app (a full export carries it), then rescores every game with it.",
+    what: "Learns what each champion usually reaches with each build from your stored games (where you have fewer games than the built-in table, its values stay), keeps the table in the app (a full export carries it), then rescores every game with it.",
     risk: "Rewrites every score and badge, and replaces the table the scores used before. Only a backup brings them back.",
     needsBackup: true,
   },

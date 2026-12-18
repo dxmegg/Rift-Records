@@ -55,8 +55,8 @@ export function activeThresholds(): ThresholdTable {
   return parsedThresholds.table ?? BUILT_IN_THRESHOLDS;
 }
 
-// Repair Center: builds the table from every stored game and keeps it in the settings. The caller
-// rescores afterwards.
+// Repair Center: builds the table from every stored game, fills the gaps from the built-in one and
+// keeps it in the settings. The caller rescores afterwards.
 export async function rebuildScoreThresholds(
   onProgress?: (done: number, total: number) => void,
 ): Promise<{ games: number; entries: number }> {
@@ -79,6 +79,12 @@ export async function rebuildScoreThresholds(
     await new Promise<void>((resolve) => setImmediate(resolve));
   }
   const table = buildThresholds(samples, styleListsHash());
+  // A champion with few local games keeps the built-in entry; the one learned from more games wins
+  if (BUILT_IN_THRESHOLDS.lists === table.lists) {
+    for (const [key, entry] of Object.entries(BUILT_IN_THRESHOLDS.entries)) {
+      if (entry && (table.entries[key]?.[0] ?? 0) < entry[0]) table.entries[key] = entry;
+    }
+  }
   setSetting(THRESHOLDS_SETTING, JSON.stringify(table));
   return { games: ids.length, entries: Object.keys(table.entries).length };
 }
@@ -407,6 +413,7 @@ export function backfillScores(gameIds?: readonly number[]): number {
     "UPDATE match_participants SET score = ?, score_breakdown_json = ?, win = COALESCE(?, win) WHERE game_id = ? AND participant_id = ?",
   );
   const champions = getChampionData();
+  const thresholds = activeThresholds();
   const tx = db.transaction(() => {
     for (const row of games) {
       const gameParticipants = participants.get(row.game_id) ?? [];
@@ -419,7 +426,7 @@ export function backfillScores(gameIds?: readonly number[]): number {
       };
       const scores = row.is_remake
         ? new Map<number, PlayerScore>()
-        : computeMatchScores(inputs, champions, activeThresholds());
+        : computeMatchScores(inputs, champions, thresholds);
       for (const p of inputs) {
         updateParticipantStmt.run(
           scores.get(p.participantId)?.score ?? null,

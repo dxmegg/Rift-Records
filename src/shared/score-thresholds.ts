@@ -64,7 +64,9 @@ export function buildThresholds(samples: ThresholdSample[], lists: string): Thre
   for (const s of samples) {
     for (const build of s.builds) {
       const key = thresholdKey(s.group, s.championId, build);
-      groups.set(key, [...(groups.get(key) ?? []), s]);
+      const list = groups.get(key);
+      if (list) list.push(s);
+      else groups.set(key, [s]);
     }
   }
   const entries: Record<string, number[]> = {};

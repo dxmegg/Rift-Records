@@ -352,7 +352,7 @@ function PointsBar({
 function sourceOf(c: ScoreComponent, b: ScoreBreakdown, championName: string): string {
   if (c.key === "vision" || c.key === "cs") return "Compared with the lobby average per minute.";
   if (c.key === "obj") return "Compared with the team's objective damage and epic takedowns.";
-  const build = b.style?.build.filter((x) => x !== "Standard").join(" / ");
+  const build = b.style.build.filter((x) => x !== "Standard").join(" / ");
   const rows = b.cls ?? "";
   if (b.basis && b.basis.weight > 0) {
     return `Compared with ${championName}${build ? ` (${build} build)` : ""}: ${formatNumber(b.basis.games)} games, ${b.basis.weight >= 1 ? "all of the threshold." : `${Math.round(b.basis.weight * 100)}% of the threshold; the rest from the ${rows} class.`}`;
@@ -399,7 +399,7 @@ export function Breakdown({
   const strongest = best?.rank != null && best.rank <= Math.ceil(size * 0.3) ? best : undefined;
   const { deaths, lowStats } = breakdown;
   const rules = SCORE_RULES;
-  const tank = breakdown.style?.rows.includes("Tank");
+  const tank = breakdown.style.rows.includes("Tank");
   // Points taken off, as red rows
   const penalties: { label: string; value: string; points: number; note: string }[] = [
     ...(deaths && deaths.points >= 0.5
@@ -460,7 +460,7 @@ export function Breakdown({
           <ScoreRing score={breakdown.score} />
           <ScoreHint
             className={`${LABEL} underline decoration-fg-subtle decoration-dotted underline-offset-4`}
-            text="Grades how you played, not whether you won. From 10 to 100."
+            text="Grades how you played, not whether you won. From 0 to 100."
           >
             Rift Rating
           </ScoreHint>
@@ -632,8 +632,8 @@ export function Breakdown({
       </div>
 
       <WeightCard
-        key={breakdown.style?.rows[0]}
-        initial={breakdown.style?.rows[0]}
+        key={breakdown.style.rows[0]}
+        initial={breakdown.style.rows[0]}
         rift={isRiftQueue(breakdown.queueId)}
       />
 

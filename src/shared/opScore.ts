@@ -77,7 +77,7 @@ export interface ScoreInput {
   magicDamage?: number | null;
   physicalDamage?: number | null;
   trueDamage?: number | null;
-  // Snowballs that hit (ARAM and Mayhem); read as data until a score uses them
+  // Snowballs that hit (ARAM and Mayhem)
   snowballsHit?: number | null;
   // Arena: the duo/trio this player belongs to, and where that team finished (1 = best)
   subteamId?: number | null;
@@ -155,6 +155,8 @@ export function readRating(json?: string | null): ScoreBreakdown | null {
       ![null, "MVP", "ACE"].includes(value.badge) ||
       typeof value.flags?.afk !== "boolean" ||
       !Array.isArray(value.components) ||
+      !Array.isArray(value.style?.build) ||
+      !Array.isArray(value.style?.rows) ||
       !value.components.every(
         (c: ScoreComponent) =>
           c &&

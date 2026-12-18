@@ -90,7 +90,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     `import type { ThresholdTable } from "./score-thresholds.ts";
 
 // Built by scripts/build-score-thresholds.mjs from stored ARAM, Mayhem and Summoner's Rift games.
-// Entry: [games, dmg, taken, heal, gold, takedowns, kp, cc] per group|champion|build subclass.
+// Entry: [games, dmg, taken, heal, gold, takedowns, kp, cc, heal90] per group|champion|build subclass.
 export const BUILT_IN_THRESHOLDS: ThresholdTable = ${JSON.stringify(table)};
 `,
   );

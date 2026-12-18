@@ -347,6 +347,7 @@ ${GAME_MAX_STATS_SQL}
       lastPlayed: first.ended_at,
     };
 
+    const thresholds = activeThresholds();
     for (const row of ourMatches) {
       const friend = byGame.get(row.game_id);
       if (!friend) continue;
@@ -373,7 +374,7 @@ ${GAME_MAX_STATS_SQL}
       const friendScore = computeMatchScores(
         scoreInputsFromRows(gameRows),
         getChampionData(),
-        activeThresholds(),
+        thresholds,
       ).get(friend.participant_id);
       const friendStats = gameRows.find((p) => p.participant_id === friend.participant_id);
 

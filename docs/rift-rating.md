@@ -41,7 +41,7 @@ Summoner's Rift adds objectives, vision and CS (CS is left out for Supports). A 
 
 With a complete lobby each part shows its place among all players, also against players whose row gives that part no weight or whose team recorded nothing. The breakdown also shows the share of stored scores of the same champion in the same queue that are lower. It draws on every player in the visible accounts' own games, so games of hidden accounts and search imports are left out.
 
-**Threshold table.** `scripts/build-score-thresholds.mjs` builds it from a database and writes `score-thresholds-data.ts`; run it again after the item or champion lists change (a test fails when the stored list hash is stale). **Database Manager → Repair Center → Rebuild score thresholds** builds the same table from the games in the database, keeps it in the `score_thresholds` setting (a full export carries it) and rescores every game. The scores use that table while its list hash matches the current lists; otherwise the built-in one stands.
+**Threshold table.** `scripts/build-score-thresholds.mjs` builds it from a database and writes `score-thresholds-data.ts`; run it again after the item or champion lists change (a test fails when the stored list hash is stale). **Database Manager → Repair Center → Rebuild score thresholds** builds the same table from the games in the database (an entry the built-in table rests on more games for is kept), keeps it in the `score_thresholds` setting (a full export carries it) and rescores every game. The scores use that table while its list hash matches the current lists; otherwise the built-in one stands.
 
 ## Lobby completeness and ranking
 
