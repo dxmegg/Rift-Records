@@ -830,6 +830,18 @@ export function registerIpcHandlers() {
     },
   );
 
+  ipcMain.handle(
+    "db:score-parts",
+    (_event, gameId: number, participantId?: number, account?: string) => {
+      if (!Number.isInteger(gameId)) throw new TypeError("gameId must be an integer");
+      if (participantId !== undefined && !Number.isInteger(participantId))
+        throw new TypeError("participantId must be an integer");
+      if (account !== undefined && typeof account !== "string")
+        throw new TypeError("account must be a string");
+      return read("getScoreParts", gameId, participantId, account);
+    },
+  );
+
   ipcMain.handle("db:teammate-groups", (_event, queue?: number) =>
     read("getTeammateGroups", queue),
   );

@@ -379,6 +379,8 @@ const api: ElectronAPI = {
   getTeammateGroups: (queue?: number) => ipcRenderer.invoke("db:teammate-groups", queue),
   getScoreSpread: (queue: number, champion: number, puuid?: string) =>
     ipcRenderer.invoke("db:score-spread", queue, champion, puuid),
+  getScoreParts: (gameId: number, participantId?: number, account?: string) =>
+    ipcRenderer.invoke("db:score-parts", gameId, participantId, account),
   getMatchInsights: (queue?: number, account?: string, days?: number) =>
     ipcRenderer.invoke("db:match-insights", queue, account, days),
 

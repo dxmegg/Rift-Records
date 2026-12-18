@@ -1,6 +1,6 @@
 # Rift Records program map
 
-Source revision `ca156b3e` on `redesign`, after release `v1.1.6` (`e3805694`; package version `1.1.6`); the last full review was at `v1.1.2`. This map is a starting point for the Windows desktop application at that revision. See the [technical documentation](technical-documentation.md) for data flows and operational limits, [Rift Rating](rift-rating.md) for the score pipeline, and [Live Game sources](live-game-data.md) for the Live Client Data field inventory.
+Source revision `a943a8bc` on `redesign`, after release `v1.1.6` (`e3805694`; package version `1.1.6`); the last full review was at `v1.1.2`. This map is a starting point for the Windows desktop application at that revision. See the [technical documentation](technical-documentation.md) for data flows and operational limits, [Rift Rating](rift-rating.md) for the score pipeline, and [Live Game sources](live-game-data.md) for the Live Client Data field inventory.
 
 ## Find the code from a screen
 

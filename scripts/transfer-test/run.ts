@@ -39,6 +39,7 @@ import {
   getTrendsData,
   getTrendsAugments,
   getScoreSpread,
+  getScoreParts,
   getLastGame,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
@@ -1703,6 +1704,9 @@ const spread = getScoreSpread(2400, mayhem.participants[0].championId);
 // Under 20 games in the queue, the spread comes from the queue where the champion has most games
 assert.ok(spread.queue !== -1 || spread.rows.some((row) => row.score === afterTimeline[0]));
 assert.deepEqual(getScoreSpread(2400, -1).rows, []);
+// The hover card needs 20 other games of the champion per part; the seeded game has fewer
+assert.deepEqual(getScoreParts(2001, mayhem.participants[0].participantId)?.parts, []);
+assert.equal(getScoreParts(999999, 1), null);
 
 // Last Game: the newest game, measured against other games on its champion
 const lastGame = getLastGame("all", undefined);

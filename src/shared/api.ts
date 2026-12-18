@@ -2625,6 +2625,11 @@ export interface ElectronAPI {
     champion: number,
     puuid?: string,
   ) => Promise<{ queue: number; rows: { score: number; n: number }[] }>;
+  getScoreParts: (
+    gameId: number,
+    participantId?: number,
+    account?: string,
+  ) => Promise<ScoreParts | null>;
   getMatchInsights: (queue?: number, account?: string, days?: number) => Promise<MatchInsights>;
   getTeammateChampions: (
     queue?: number,
@@ -3014,6 +3019,15 @@ export interface DeathSummary {
   threats: Array<{ championId: number; damage: number; games: number; kills: number }>;
   // Every champion of yours in the range, whatever champion is picked
   yourChampions: Array<{ championId: number; games: number; deaths: number; split: DamageSplit }>;
+}
+
+export interface ScoreParts {
+  champion: number;
+  queue: number;
+  // Other games of that champion the parts were weighed against
+  games: number;
+  // Heaviest part first; totals are per minute. `below` is the share of those games it beat.
+  parts: { key: string; value: number; below: number }[];
 }
 
 export interface MatchInsights {
