@@ -1757,6 +1757,8 @@ export interface ParsedParticipant extends ParticipantDetailStats {
   challenges?: Record<string, number>;
   win: boolean;
   isSelf: boolean;
+  score?: number | null;
+  score_badge?: "MVP" | "ACE" | null;
   score_breakdown_json?: string | null;
 }
 

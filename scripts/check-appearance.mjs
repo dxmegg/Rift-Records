@@ -2,28 +2,15 @@ import assert from "node:assert/strict";
 import { parseAppearance, toStored } from "../src/renderer/lib/appearance.ts";
 import { cn } from "../src/renderer/lib/utils.ts";
 import { usesAltPortrait } from "../src/renderer/lib/portraits.ts";
-import { formatDate, formatPlain } from "../src/renderer/lib/format.ts";
+import { formatAxis, formatDate, formatPlain } from "../src/renderer/lib/format.ts";
 
 // Saved appearance
-// Nothing stored: AMOLED on, matte, animations on
-assert.deepEqual(parseAppearance([null, null, null]), {
-  amoled: true,
-  glossy: false,
-  motion: true,
-});
-
-// Junk keeps the defaults
-assert.deepEqual(parseAppearance(["no", "shiny", 0]), {
-  amoled: true,
-  glossy: false,
-  motion: true,
-});
+// Nothing stored, or junk: animations on
+assert.deepEqual(parseAppearance([null]), { motion: true });
+assert.deepEqual(parseAppearance([0]), { motion: true });
 
 // Round trip through the stored form
-for (const a of [
-  { amoled: true, glossy: false, motion: true },
-  { amoled: false, glossy: true, motion: false },
-]) {
+for (const a of [{ motion: true }, { motion: false }]) {
   assert.deepEqual(parseAppearance(toStored(a)), a);
 }
 
@@ -65,4 +52,14 @@ for (const a of [
 
   // Thousands keep a no-break space so a number never splits across lines
   assert.equal(formatPlain(1237), "1 237");
+
+  // Chart axis labels stay short: whole under 1000, then k, then M, sign kept
+  assert.deepEqual([0, 950, 6821, 94536, -6821, 2_500_000].map(formatAxis), [
+    "0",
+    "950",
+    "6.8k",
+    "95k",
+    "-6.8k",
+    "2.5M",
+  ]);
 }

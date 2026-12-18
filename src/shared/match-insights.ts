@@ -44,3 +44,49 @@ export function deathInsights(
   }
   return out;
 }
+
+// Who is on which side, and the one sentence under the team score of the match page
+export interface SidePlayer {
+  teamId: number;
+  playerSubteamId: number | null;
+  kills: number;
+  assists: number;
+  totalDamageDealtToChampions: number;
+}
+
+// Arena puts players in subteams; every other mode uses the plain team
+export const teamOf = (p: SidePlayer) => p.playerSubteamId || p.teamId;
+
+// Team ids with the home team first
+export function sidesOf<T extends SidePlayer>(players: T[], home: T | undefined) {
+  const homeTeam = home ? teamOf(home) : undefined;
+  return [...new Set(players.map(teamOf))].sort((a, b) =>
+    a === homeTeam ? -1 : b === homeTeam ? 1 : a - b,
+  );
+}
+
+export const sum = <T>(players: T[], get: (p: T) => number) =>
+  players.reduce((n, p) => n + get(p), 0);
+
+// Who dealt more damage and how many of the kills the picked player was in
+export function heroSentence<T extends SidePlayer>(
+  players: T[],
+  home: T | undefined,
+  focus: T,
+  championName: string,
+): string | null {
+  const sides = sidesOf(players, home);
+  if (sides.length !== 2) return null;
+  const [mine, other] = sides.map((side) => players.filter((p) => teamOf(p) === side));
+  const dmg = (list: T[]) => sum(list, (p) => p.totalDamageDealtToChampions);
+  const [a, b] = [dmg(mine), dmg(other)];
+  const edge = Math.round((Math.max(a, b) / Math.max(1, Math.min(a, b)) - 1) * 100);
+  const lead = a >= b ? "Your team" : "The other team";
+  const first =
+    edge >= 5 ? `${lead} dealt ${edge}% more damage.` : "Damage was even between the teams.";
+  const own = teamOf(focus) === sides[0] ? mine : other;
+  const kills = sum(own, (p) => p.kills);
+  return kills > 0
+    ? `${first} ${championName} had a hand in ${focus.kills + focus.assists} of the ${kills} kills.`
+    : first;
+}

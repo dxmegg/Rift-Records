@@ -192,14 +192,6 @@
   --theme-font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
 }
 
-/* Settings switch "AMOLED background" off: graphite black instead of AMOLED black */
-html[data-amoled="off"] {
-  --theme-bg: #0a0a0a;
-  --theme-bg-deep: #0a0a0a;
-  --theme-bg-base: #0a0a0a;
-  --theme-sidebar: #0a0a0a;
-}
-
 /* Settings switch "Animations" off, or the system's reduced-motion setting: nothing moves.
    Loading spinners keep turning, because a frozen one reads as a hung program. */
 html[data-motion="off"] *:not(.animate-spin),
@@ -215,11 +207,6 @@ html[data-motion="off"] *::after {
     transition: none !important;
     animation: none !important;
   }
-}
-
-/* Glossy finish (Settings switch): the old glass look, layered on top of the matte one */
-html[data-finish="glossy"] {
-  --theme-crimson-glow: color-mix(in oklab, var(--theme-crimson) 45%, transparent);
 }
 
 body {
@@ -246,20 +233,13 @@ h3 {
   );
 }
 
-html[data-finish="glossy"] body {
-  background-image:
-    radial-gradient(900px 500px at 85% -8%, var(--theme-crimson-glow), transparent 70%),
-    linear-gradient(to bottom, var(--theme-bg-deep), var(--theme-bg-base));
-}
-
 #root {
   height: 100vh;
   display: flex;
 }
 
 @layer components {
-  /* Shared card surface: matte by default (card tone, 1px seam); the glossy finish below adds the
-     glass. Lives in the components layer so any utility class on the element still wins. */
+  /* Shared card surface: card tone, 1px seam. Lives in the components layer so any utility class on the element still wins. */
   /* .app-tile is THE tile style: edit it (and --tile-radius / --tile-padding in :root) and every tile follows.
      .app-tile-featured adds the coloured top edge and corner glow for the one tile that should stand out. */
   .glass-card,
@@ -271,21 +251,6 @@ html[data-finish="glossy"] body {
     transition:
       border-color 80ms ease,
       background-color 80ms ease;
-  }
-
-  html[data-finish="glossy"] :is(.glass-card, .glass-surface, .app-tile) {
-    border-color: color-mix(in oklab, var(--theme-crimson) 16%, var(--theme-border));
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent 42%),
-      linear-gradient(
-        160deg,
-        color-mix(in oklab, var(--theme-card-hover) 90%, transparent),
-        color-mix(in oklab, var(--theme-card) 96%, transparent)
-      );
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 14px 34px -18px rgba(0, 0, 0, 0.8);
-    backdrop-filter: blur(10px);
   }
 
   /* backdrop-filter traps children in their own stacking context, so an open dropdown would sit under the next card */
@@ -306,33 +271,15 @@ html[data-finish="glossy"] body {
     backdrop-filter: none;
   }
 
-  html[data-finish="glossy"] .app-tile-featured {
-    border-color: var(--theme-border);
-    background: radial-gradient(
-      circle at top right,
-      color-mix(in oklab, var(--tile-accent, var(--theme-gold)) 12%, transparent),
-      transparent 55%
-    );
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-
   .glass-card:hover,
   .app-tile:hover {
     border-color: var(--theme-border-hover);
   }
 
-  html[data-finish="glossy"] :is(.glass-card, .app-tile):hover {
-    border-color: color-mix(in oklab, var(--theme-crimson) 48%, var(--theme-border));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.09),
-      0 18px 40px -16px var(--theme-crimson-glow);
-  }
-
   /* Matte eye candy (DESIGN.md, Elevation): gradient border, light hover glow, and a light that
      follows the pointer (--mx / --my are set in main.tsx). Backgrounds, not pseudo-elements, so
      scrolling and overflow-hidden cards keep it. */
-  html:not([data-finish="glossy"]) :is(.glass-card, .app-tile) {
+  html :is(.glass-card, .app-tile) {
     --card-light-x: -999px;
     --card-light-y: -999px;
     border-color: transparent;
@@ -361,7 +308,7 @@ html[data-finish="glossy"] body {
     transition: box-shadow 160ms ease-out;
   }
 
-  html:not([data-finish="glossy"]) :is(.glass-card, .app-tile):hover {
+  html :is(.glass-card, .app-tile):hover {
     --card-light-x: var(--mx, -999px);
     --card-light-y: var(--my, -999px);
     border-color: transparent;
@@ -369,12 +316,12 @@ html[data-finish="glossy"] body {
   }
 
   /* The pointer light is motion: off with the Animations switch and system reduced motion */
-  html[data-motion="off"]:not([data-finish="glossy"]) :is(.glass-card, .app-tile):hover {
+  html[data-motion="off"] :is(.glass-card, .app-tile):hover {
     --card-light-x: -999px;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html:not([data-finish="glossy"]) :is(.glass-card, .app-tile):hover {
+    html :is(.glass-card, .app-tile):hover {
       --card-light-x: -999px;
     }
   }

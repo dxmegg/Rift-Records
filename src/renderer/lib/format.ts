@@ -92,6 +92,14 @@ export function formatCompact(value: number): string {
   return formatNumber(value);
 }
 
+// Narrow axis labels: 6 821 becomes 6.8k, so a 42px value axis does not cut it
+export function formatAxis(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${formatPlain(value / 1_000_000, 1)}M`;
+  if (abs >= 1000) return `${formatPlain(value / 1000, abs >= 10_000 ? 0 : 1)}k`;
+  return formatNumber(Math.round(value));
+}
+
 export function formatNumber(n: number): string {
   return formatPlain(n, 0);
 }

@@ -17,19 +17,18 @@ import icon from "../../../assets/icon.png";
 export const RAIL_WIDTH = 88;
 
 const BUTTON =
-  "group relative flex h-[62px] w-[72px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-card border px-1 transition-[background,border-color,box-shadow,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar";
-// Resting: a tinted slab with bright ink, so the tiles read against the black
+  "group relative flex h-[62px] w-[72px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-tile border px-1 transition-[background-color,color] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar";
+// Flat, Windows style: no fill at rest, a soft fill on hover
 const IDLE =
-  "border-lol-crimson/30 bg-[linear-gradient(160deg,color-mix(in_srgb,var(--theme-crimson)_18%,var(--theme-card)),var(--theme-card))] text-lol-text-bright hover:border-lol-crimson/70 hover:bg-[linear-gradient(160deg,color-mix(in_srgb,var(--theme-crimson)_34%,var(--theme-card)),color-mix(in_srgb,var(--theme-crimson)_10%,var(--theme-card)))] hover:shadow-[0_8px_24px_-14px_color-mix(in_srgb,var(--theme-crimson)_70%,transparent)]";
-// Menu open: the active card tone with a full accent ring
-const OPEN =
-  "border-lol-crimson bg-card-active text-lol-text-bright ring-1 ring-inset ring-lol-crimson/60";
-// The page you are on lives here: the one solid accent block, like the old mode switch
+  "border-transparent bg-transparent text-lol-text-bright hover:bg-white/[0.07] active:bg-white/[0.04]";
+// Menu open: a stronger flat fill
+const OPEN = "border-transparent bg-white/[0.12] text-lol-text-bright";
+// The page you are on: one flat accent block
 const CURRENT =
-  "border-white/15 bg-gradient-to-br from-[color-mix(in_oklab,var(--theme-crimson)_80%,black)] to-[color-mix(in_oklab,var(--theme-crimson)_50%,black)] text-on-accent hover:brightness-110";
+  "border-transparent bg-[color-mix(in_oklab,var(--theme-crimson)_72%,black)] text-on-accent hover:bg-[color-mix(in_oklab,var(--theme-crimson)_82%,black)]";
 
 const tileClass = (current: boolean, open: boolean) =>
-  `${BUTTON} ${current ? CURRENT : open ? OPEN : IDLE}${current && open ? " ring-2 ring-white/40" : ""}`;
+  `${BUTTON} ${current ? CURRENT : open ? OPEN : IDLE}`;
 
 function Label({ children }: { children: ReactNode }) {
   return <span className="text-label font-extrabold leading-none tracking-tight">{children}</span>;
@@ -120,7 +119,11 @@ export function Rail({
           <Label>STORAGE</Label>
         </NavLink>
         {devMode && (
-          <NavLink to="/wip" title="Dev tab" className={`${tileClass(onDev, false)} border-dashed`}>
+          <NavLink
+            to="/wip"
+            title="Dev tab"
+            className={`${tileClass(onDev, false)} !border-lol-border/70 border-dashed`}
+          >
             <HourglassIcon className={iconClass(onDev)} />
             <Label>DEV TAB</Label>
           </NavLink>

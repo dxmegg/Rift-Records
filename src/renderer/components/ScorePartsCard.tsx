@@ -1,6 +1,8 @@
 import { useIpc } from "../hooks/useIpc";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { formatNumber } from "../lib/format";
+import { EmptyState } from "./EmptyState";
+import { MatchHeading } from "./MatchHeading";
 import { scopeLabel } from "./QueueSelect";
 import type { ScoreParts } from "../../shared/api";
 
@@ -53,17 +55,26 @@ export default function ScorePartsCard({
   gameId,
   participantId,
   account,
+  page,
+  compact,
 }: {
   gameId: number;
   participantId?: number;
   account?: string;
+  // The match page's layout: heading, verdict tiles and the sliders in columns
+  page?: boolean;
+  // Page layout in a narrow column: two small cards a row, no big heading
+  compact?: boolean;
 }) {
   const { data, error } = useIpc<ScoreParts | null>(
     () => window.api.getScoreParts(gameId, participantId, account),
     [gameId, participantId, account],
   );
   const champions = useChampionData();
-  if (!data) return <p className="p-1">{error ? "Comparison unavailable." : "Loading…"}</p>;
+  if (!data) {
+    const text = error ? "Comparison unavailable." : "Loading...";
+    return page ? <EmptyState text={text} /> : <p className="p-1">{text}</p>;
+  }
   const champion = getChampionName(champions, data.champion);
   // Named only when clearly better or worse than the usual game; the middle stays unjudged
   const byBelow = [...data.parts].sort((a, b) => b.below - a.below);
@@ -71,9 +82,96 @@ export default function ScorePartsCard({
   const last = byBelow[byBelow.length - 1];
   const strongest = first && first.below >= 0.65 ? first : undefined;
   const weakest = last && last !== first && last.below <= 0.35 ? last : undefined;
-  if (data.parts.length === 0)
-    return <p className="p-1">Not enough {champion} games to compare yet.</p>;
-
+  if (data.parts.length === 0) {
+    const text = `Not enough ${champion} games to compare yet.`;
+    return page ? <EmptyState text={text} /> : <p className="p-1">{text}</p>;
+  }
+  if (page) {
+    // Best placing first, so the strong and the weak ends read at a glance
+    const sorted = [...data.parts].sort((x, y) => y.below - x.below);
+    return (
+      <section className="flex flex-col gap-3">
+        {compact ? (
+          <h3 className="font-display text-title font-semibold text-lol-text-bright">
+            Next to {formatNumber(data.games)} {champion} games
+            <span className="ml-2 text-body font-medium text-lol-text/70">
+              {scopeLabel(data.queue)}
+            </span>
+          </h3>
+        ) : (
+          <MatchHeading
+            title={`Next to your ${champion} games.`}
+            note={`${formatNumber(data.games)} games, ${scopeLabel(data.queue)}`}
+          />
+        )}
+        {(strongest || weakest) && (
+          <div
+            className={`grid gap-3 ${compact ? "grid-cols-2" : "grid-cols-1 @min-[700px]:grid-cols-2"}`}
+          >
+            {strongest && (
+              <p
+                className={`rounded-card border border-lol-win/40 bg-lol-win/10 ${compact ? "px-3 py-2 text-body" : "px-5 py-4 text-title"} text-lol-text-bright`}
+              >
+                <b className="text-lol-win">Strongest:</b> {LABELS[strongest.key] ?? strongest.key}
+              </p>
+            )}
+            {weakest && (
+              <p
+                className={`rounded-card border border-lol-loss/40 bg-lol-loss/10 ${compact ? "px-3 py-2 text-body" : "px-5 py-4 text-title"} text-lol-text-bright`}
+              >
+                <b className="text-lol-loss-text">Weakest:</b> {LABELS[weakest.key] ?? weakest.key}
+              </p>
+            )}
+          </div>
+        )}
+        <ul
+          className={`grid gap-3 ${compact ? "grid-cols-2" : "grid-cols-1 @min-[700px]:grid-cols-2 @min-[1400px]:grid-cols-3"}`}
+        >
+          {sorted.map((part) => {
+            const percent = Math.round(part.below * 100);
+            const text =
+              percent >= 65
+                ? "text-lol-win"
+                : percent <= 35
+                  ? "text-lol-loss-text"
+                  : "text-lol-text-bright";
+            return (
+              <li
+                key={part.key}
+                className={`rounded-card border border-lol-border bg-lol-card ${compact ? "px-3 py-2.5" : "px-5 py-4"}`}
+              >
+                <div className="flex items-baseline justify-between gap-3">
+                  <span
+                    className={`${compact ? "text-body" : "text-title"} font-medium text-lol-text-bright`}
+                  >
+                    {LABELS[part.key] ?? part.key}
+                  </span>
+                  <span className={`font-display text-section font-bold tabular-nums ${text}`}>
+                    {percent}%
+                  </span>
+                </div>
+                <Slider percent={percent} />
+                <div className="mt-2 flex items-baseline justify-between gap-3 text-caption text-lol-text">
+                  <span>
+                    This game{" "}
+                    <b className="font-semibold tabular-nums text-lol-text-bright">
+                      {valueText(part.key, part.value)}
+                    </b>
+                  </span>
+                  <span className="tabular-nums">
+                    better than {percent}%{compact ? "" : ` of ${formatNumber(data.games)} games`}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="text-caption text-lol-text">
+          The line is the usual game. Measured per minute, so game length does not matter.
+        </p>
+      </section>
+    );
+  }
   return (
     <div className="p-1 text-[14px]">
       <p className="text-[13px] font-semibold uppercase tracking-wide text-lol-text">

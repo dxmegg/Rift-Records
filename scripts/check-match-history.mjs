@@ -17,7 +17,7 @@ import {
   purchaseOrder,
   skillOrder,
 } from "../src/shared/match-build.ts";
-import { deathInsights } from "../src/shared/match-insights.ts";
+import { deathInsights, heroSentence } from "../src/shared/match-insights.ts";
 import { groupTeammates } from "../src/shared/groups.ts";
 import {
   breakdown,
@@ -292,4 +292,33 @@ assert.equal(countText("18:25", 0.5), "18:25");
   assert.ok(lines.includes("First death came early, at 2:00."));
   assert.ok(lines.includes("1 of 4 deaths came within 45 s of the one before."));
   assert.ok(lines.some((l) => l.startsWith("4 of 4 deaths fell in the first third")));
+}
+
+{
+  const p = (id, team, kills, assists, damage) => ({
+    participantId: id,
+    teamId: team,
+    playerSubteamId: null,
+    puuid: `p${id}`,
+    isSelf: id === 1,
+    kills,
+    assists,
+    totalDamageDealtToChampions: damage,
+  });
+  const players = [
+    p(1, 100, 4, 6, 600),
+    p(2, 100, 6, 2, 400),
+    p(3, 200, 2, 3, 500),
+    p(4, 200, 3, 0, 0),
+  ];
+  // Team 100: 10 kills, 1000 damage; team 200: 5 kills, 500 damage
+  const home = players[0];
+  assert.equal(
+    heroSentence(players, home, home, "Ahri"),
+    "Your team dealt 100% more damage. Ahri had a hand in 10 of the 10 kills.",
+  );
+  assert.equal(
+    heroSentence(players, players[2], players[2], "Zed"),
+    "The other team dealt 100% more damage. Zed had a hand in 5 of the 5 kills.",
+  );
 }

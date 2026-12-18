@@ -132,7 +132,7 @@ Rift Records is an archive cut from obsidian: hard, solid and matte black, with 
 
 The mood is dark and tournament-like. The window is AMOLED black, panels are near-black slabs with square corners and hard hairline edges, and colour is earned: green and red for good and bad, gold for prestige, the mode accent for where you are. Everything else is neutral ink on black stone. It is a desktop tool used between games, so it favours scanning over decoration, with enough breathing room that dense data stays readable.
 
-Controls are solid and material, precise and compact, with the bearing of a game client through a technical display face, hard edges and small uppercase labels. It borrows the _genre_ of a game client, never Riot's assets, logos or brand marks. Surfaces are matte by default; a glossy look is a user option layered on top.
+Controls are solid and material, precise and compact, with the bearing of a game client through a technical display face, hard edges and small uppercase labels. It borrows the _genre_ of a game client, never Riot's assets, logos or brand marks. Surfaces are matte; there is no glossy variant.
 
 **Key Characteristics:**
 
@@ -154,7 +154,7 @@ Every mode uses the same violet ({colors.accent-mayhem}, light step {colors.acce
 
 ### Neutral
 
-- **AMOLED Black** ({colors.amoled-black}): the window. **Sidebar Black** ({colors.sidebar-black}): the sidebar, a hair lighter. With the Settings switch "AMOLED background" off, both become **Graphite Black** ({colors.graphite-black}).
+- **AMOLED Black** ({colors.amoled-black}): the window. **Sidebar Black** ({colors.sidebar-black}): the sidebar, a hair lighter.
 - **Card tones** ({colors.card}, {colors.card-hover}, {colors.card-active}) cover the default, hover and active states; seams are {colors.seam} and {colors.seam-hover}. All carry a faint violet tint.
 
 - **Ink:** **Ink Bright** ({colors.ink-bright}) for values and headings of pages, **Ink** ({colors.ink}) for body text, **Ink Muted** ({colors.ink-muted}) for captions and table headers, **Ink Disabled** ({colors.ink-disabled}), for disabled controls only: it sits near 4:1 on a card, below the 4.5:1 that readable text needs. All neutral; no warm or tinted greys.
@@ -244,7 +244,7 @@ The **Animations** switch in Settings is on by default. Turning it off disables 
 
 A hovered table row takes a 10% accent tint with a 2px accent mark in its first cell, and a hovered chart bar brightens.
 
-The **Glossy surfaces** switch in Settings is off by default. Glossy applies translucent gradients, a 10px backdrop blur and an inset highlight (`inset 0 1px 0 rgba(255, 255, 255, 0.06)`) to shared surfaces, with a deeper shadow (`0 14px 34px -18px rgba(0, 0, 0, 0.8)`). On hover, cards and tiles use a tinted border and a larger accent shadow. Featured tiles use a radial accent tint in their resting state, with no blur or shadow.
+There is no glossy variant: no translucent gradients, no backdrop blur and no inset highlight on surfaces.
 
 ### Named Rules
 
@@ -277,7 +277,7 @@ Solid, precise and compact: small controls, hard edges, uppercase labels, no orn
 
 - **Corners:** 6px on shared panels and tiles.
 - **Background:** the mode's card tone on the black window.
-- **Border:** 1px accent gradient over the seam, with the hover glow (see Elevation & Depth). Glossy keeps its own border.
+- **Border:** 1px accent gradient over the seam, with the hover glow (see Elevation & Depth).
 - **Heading:** the panel heading style (Chakra Petch 11–13px uppercase in the mode's light step); stat tiles use Ink. No bar or line beside it.
 - **Padding:** 16px on shared panels and tiles.
 
@@ -332,7 +332,7 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 
 ### Don't:
 
-- **Don't** add other shadows or glow, or any glass or blur, to the matte look; glossy is a separate layer.
+- **Don't** add other shadows or glow, or any glass or blur, to the matte look;
 - **Don't** lift or move a card on hover, tint card fills per section, or give sections their own colour.
 - **Don't** use bevelled corners or coloured top edges on shared surfaces.
 - **Don't** extend the active mode switch's gradient to primary action buttons.

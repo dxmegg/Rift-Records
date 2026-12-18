@@ -168,38 +168,12 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
   );
 }
 
-// Look of the program: background, panel surfaces and motion
+// Look of the program: motion
 export function AppearanceSections() {
   const [appearance, setAppearance] = useAppearance();
   return (
     <Section title="Appearance">
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
-          <div>
-            <p className="text-body text-lol-text-bright">AMOLED background</p>
-            <p className="text-body text-lol-text">
-              Pure black behind the panels, made for OLED screens. When off, the background is a
-              softer graphite black.
-            </p>
-          </div>
-          <Switch
-            checked={appearance.amoled}
-            onChange={() => setAppearance({ amoled: !appearance.amoled })}
-          />
-        </div>
-        <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
-          <div>
-            <p className="text-body text-lol-text-bright">Glossy surfaces</p>
-            <p className="text-body text-lol-text">
-              Glass panels with a lit top edge, soft shadows and a glow on hover. When off, panels
-              are matte.
-            </p>
-          </div>
-          <Switch
-            checked={appearance.glossy}
-            onChange={() => setAppearance({ glossy: !appearance.glossy })}
-          />
-        </div>
         <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
           <div>
             <p className="text-body text-lol-text-bright">Animations</p>

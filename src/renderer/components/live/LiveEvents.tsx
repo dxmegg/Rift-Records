@@ -13,9 +13,9 @@ import {
   type EventCategory,
 } from "../../lib/live";
 import { FilterChip } from "../FilterChip";
-import { Panel } from "../Panel";
+import { MatchHeading } from "../MatchHeading";
 import { Button } from "../ui/button";
-import { Title, Who } from "./shared";
+import { Who } from "./shared";
 
 const FILTERS: Array<{ id: EventCategory | "all"; label: string }> = [
   { id: "all", label: "All" },
@@ -207,57 +207,54 @@ export function LiveEvents({
   };
 
   return (
-    <Panel variant="tile" accent="var(--color-lol-loss)">
-      <Title
-        aside={
-          <span className="text-body text-lol-text">
-            {eventsAvailable ? `${events.length} reported events` : "Event feed unavailable"}
-          </span>
-        }
-      >
-        Event feed
-      </Title>
-      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Event filters">
-        {FILTERS.map((f) => (
-          <FilterChip key={f.id} active={filter === f.id} onClick={() => setFilter(f.id)}>
-            {f.label} <span className="font-mono">{counts[f.id] ?? 0}</span>
-          </FilterChip>
-        ))}
-        <Button
-          size="sm"
-          variant="outline"
-          className="ml-auto"
-          disabled={shown.length === 0}
-          onClick={() => {
-            const node = list.current;
-            if (node) node.scrollTop = node.scrollHeight;
-          }}
-        >
-          Jump to latest
-        </Button>
-      </div>
+    <section className="flex flex-col gap-3">
+      <MatchHeading
+        title="Event feed."
+        note={eventsAvailable ? `${events.length} reported events` : "Event feed unavailable"}
+      />
+      <div className="rounded-card border border-lol-border bg-lol-card p-5">
+        <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Event filters">
+          {FILTERS.map((f) => (
+            <FilterChip key={f.id} active={filter === f.id} onClick={() => setFilter(f.id)}>
+              {f.label} <span className="font-mono">{counts[f.id] ?? 0}</span>
+            </FilterChip>
+          ))}
+          <Button
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            disabled={shown.length === 0}
+            onClick={() => {
+              const node = list.current;
+              if (node) node.scrollTop = node.scrollHeight;
+            }}
+          >
+            Jump to latest
+          </Button>
+        </div>
 
-      <div
-        ref={list}
-        data-live-event-list
-        tabIndex={0}
-        aria-label="Match events, oldest to newest"
-        className="scroll-themed max-h-[460px] overflow-y-auto [overflow-anchor:none]"
-      >
-        {shown.map((e) => (
-          <EventRow key={`${e.id}-${e.name}`} event={e} edge={edgeOf(e)}>
-            {describe(e)}
-          </EventRow>
-        ))}
-        {shown.length === 0 && (
-          <p className="py-5 text-body text-lol-text">
-            {eventsAvailable
-              ? "No reported events in this category."
-              : "This sample did not include events."}
-          </p>
-        )}
+        <div
+          ref={list}
+          data-live-event-list
+          tabIndex={0}
+          aria-label="Match events, oldest to newest"
+          className="scroll-themed max-h-[460px] overflow-y-auto [overflow-anchor:none]"
+        >
+          {shown.map((e) => (
+            <EventRow key={`${e.id}-${e.name}`} event={e} edge={edgeOf(e)}>
+              {describe(e)}
+            </EventRow>
+          ))}
+          {shown.length === 0 && (
+            <p className="py-5 text-body text-lol-text">
+              {eventsAvailable
+                ? "No reported events in this category."
+                : "This sample did not include events."}
+            </p>
+          )}
+        </div>
       </div>
-    </Panel>
+    </section>
   );
 }
 

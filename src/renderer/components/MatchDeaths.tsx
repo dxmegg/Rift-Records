@@ -149,7 +149,9 @@ function DeathRow({
             <span className="flex min-w-0 items-center gap-1.5 text-body">
               {icon(biggest.attackerId, 20)}
               <SourceIcon source={biggest} name={top.label} url={top.url} />
-              <span className="truncate">{top.label}</span>
+              <span className="truncate" title={top.label}>
+                {top.label}
+              </span>
               <span className="tabular-nums text-lol-text">
                 {percent(totalDamage(biggest), total)}%
               </span>
@@ -198,10 +200,13 @@ export function MatchDeaths({
   data,
   players,
   player,
+  bare,
 }: {
   data: TimelineData;
   players: Player[];
   player: Player;
+  // Without the panel and title, for a page that draws its own heading
+  bare?: boolean;
 }) {
   const champions = useChampionData();
   const ids = players.map((p) => p.championId);
@@ -223,43 +228,48 @@ export function MatchDeaths({
     })
     .slice(0, 3);
 
+  const body = (
+    <div className="flex flex-col gap-4">
+      {whole && <SplitRow label="Damage taken, whole match" split={whole} />}
+      {totalDamage(beforeDeaths) > 0 && (
+        <SplitRow label="Damage before deaths" split={beforeDeaths} />
+      )}
+      {attackers.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-body">
+          <span className="text-lol-text">Most damage before deaths</span>
+          {attackers.map(({ attackerId, total }) => {
+            const p = byId.get(attackerId);
+            return p ? (
+              <span key={attackerId} className="flex items-center gap-1.5">
+                <ChampionIcon championId={p.championId} size={28} className="rounded-tile" />
+                <span className="text-lol-text-bright">
+                  {getChampionName(champions, p.championId)}
+                </span>
+                <span className="tabular-nums">{formatNumber(total)}</span>
+              </span>
+            ) : null;
+          })}
+        </div>
+      )}
+      {deaths.length === 0 ? (
+        <p className="text-body text-lol-text">No deaths.</p>
+      ) : (
+        <ol className="flex flex-col gap-1.5">
+          {deaths.map((death) => (
+            <DeathRow key={death.ms} death={death} byId={byId} abilities={abilities ?? {}} />
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+  if (bare)
+    return <div className="rounded-card border border-lol-border bg-lol-card p-4">{body}</div>;
   return (
     <Panel variant="tile">
       <Title aside={<span className="text-body text-lol-text">Click a death for details</span>}>
         Deaths ({deaths.length})
       </Title>
-      <div className="flex flex-col gap-4">
-        {whole && <SplitRow label="Damage taken, whole match" split={whole} />}
-        {totalDamage(beforeDeaths) > 0 && (
-          <SplitRow label="Damage before deaths" split={beforeDeaths} />
-        )}
-        {attackers.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-body">
-            <span className="text-lol-text">Most damage before deaths</span>
-            {attackers.map(({ attackerId, total }) => {
-              const p = byId.get(attackerId);
-              return p ? (
-                <span key={attackerId} className="flex items-center gap-1.5">
-                  <ChampionIcon championId={p.championId} size={28} className="rounded-tile" />
-                  <span className="text-lol-text-bright">
-                    {getChampionName(champions, p.championId)}
-                  </span>
-                  <span className="tabular-nums">{formatNumber(total)}</span>
-                </span>
-              ) : null;
-            })}
-          </div>
-        )}
-        {deaths.length === 0 ? (
-          <p className="text-body text-lol-text">No deaths.</p>
-        ) : (
-          <ol className="flex flex-col gap-1.5">
-            {deaths.map((death) => (
-              <DeathRow key={death.ms} death={death} byId={byId} abilities={abilities ?? {}} />
-            ))}
-          </ol>
-        )}
-      </div>
+      {body}
     </Panel>
   );
 }

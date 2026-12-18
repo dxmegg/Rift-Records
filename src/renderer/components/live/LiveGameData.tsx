@@ -5,20 +5,17 @@ import { cleanSkillLog } from "../../../shared/skills";
 import { fmtClock } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import ItemIcon from "../ItemIcon";
-import { Panel } from "../Panel";
+import { MatchHeading } from "../MatchHeading";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { LiveEvents } from "./LiveEvents";
 import { LivePulse } from "./LivePulse";
 import { LiveTrends } from "./LiveTrends";
-import { SIDE, Title } from "./shared";
 
 const playerKey = (p: LivePlayer) => p.riotId || `${p.summonerName}|${p.championName}`;
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
-      {children}
-    </div>
+    <div className="mb-2 font-display text-body font-semibold text-lol-text-bright">{children}</div>
   );
 }
 
@@ -178,7 +175,7 @@ export function LiveGameData({ gameId }: { gameId: number }) {
   const late = (data.firstSampleSec ?? 0) > 60;
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-8">
       <LivePulse
         events={data.snapshot.events}
         eventsAvailable={data.snapshot.eventsAvailable}
@@ -187,25 +184,22 @@ export function LiveGameData({ gameId }: { gameId: number }) {
         clockSec={data.durationSec}
         finished
       />
-      <Panel variant="tile" accent={SIDE.ally.var}>
-        <Title
-          aside={
-            <span className="text-body text-lol-text">
-              {late
-                ? `Recorded from ${fmtClock(data.firstSampleSec ?? 0)}, earlier items are missing`
-                : "Recorded live"}
-            </span>
+      <section className="flex flex-col gap-3">
+        <MatchHeading
+          title="Live game data."
+          note={
+            late
+              ? `Recorded from ${fmtClock(data.firstSampleSec ?? 0)}, earlier items are missing`
+              : "Recorded live"
           }
-        >
-          Live game data
-        </Title>
-        <div className="flex flex-col gap-6">
+        />
+        <div className="flex flex-col gap-6 rounded-card border border-lol-border bg-lol-card p-5">
           {allyTeam && <LiveTrends history={data.series} allyTeam={allyTeam} />}
           {data.skillLog && data.skillLog.length > 0 && <SkillOrder log={data.skillLog} />}
           {data.itemLog && <BuildOrder data={data} players={players} />}
           {data.champSelect && <DraftInfo cs={data.champSelect} />}
         </div>
-      </Panel>
+      </section>
       <LiveEvents
         events={data.snapshot.events}
         eventsAvailable={data.snapshot.eventsAvailable}

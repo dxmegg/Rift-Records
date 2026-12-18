@@ -6,31 +6,25 @@ import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
 import { LiveGameData } from "../components/live/LiveGameData";
 import { PeakStats } from "../components/live/PeakStats";
-import { Title } from "../components/live/shared";
 import { MatchBuild } from "../components/MatchBuild";
 import { MatchCompareMine } from "../components/MatchCompareMine";
-import { MatchCompareTable } from "../components/MatchCompareTable";
 import { MatchGraphs } from "../components/MatchGraphs";
+import { MatchHeading } from "../components/MatchHeading";
 import { MatchHero } from "../components/MatchHero";
-import { MatchPostGame, MatchTeams } from "../components/MatchPostGame";
+import { MatchPostGame } from "../components/MatchPostGame";
 import MatchScoreboard from "../components/MatchScoreboard";
-import { MatchSummary } from "../components/MatchSummary";
+import { MatchOverview } from "../components/MatchOverview";
+import { MatchPlayerCards } from "../components/MatchPlayerCards";
+import { MatchTable } from "../components/MatchTable";
 import { MatchTimeline } from "../components/MatchTimeline";
-import { Panel } from "../components/Panel";
 import { useChampionData } from "../hooks/useChampions";
+import { useDevMode } from "../hooks/useDevMode";
 import { useIpc } from "../hooks/useIpc";
+import { homeOf, teamOf } from "../lib/matchPlayers";
 import { parseParticipants } from "../lib/participants";
 import type { MatchDetail } from "../lib/types";
 
-type MatchView =
-  | "summary"
-  | "players"
-  | "graphs"
-  | "timeline"
-  | "build"
-  | "postgame"
-  | "live"
-  | "compare";
+type MatchView = "overview" | "graphs" | "timeline" | "build" | "live" | "compare";
 
 export default function MatchDetailPage() {
   const navigate = useNavigate();
@@ -40,9 +34,9 @@ export default function MatchDetailPage() {
   const parsedGameId = Number(gameId);
   const validGameId = Number.isInteger(parsedGameId) && parsedGameId > 0;
   const champData = useChampionData();
-  const [view, setView] = useState<MatchView>("summary");
+  const [devMode] = useDevMode();
+  const [view, setView] = useState<MatchView>("overview");
   const [focusId, setFocusId] = useState<number | null>(null);
-  const [fullTable, setFullTable] = useState(false);
   const [puuids, setPuuids] = useState<string[] | null>(null);
   const {
     data: detail,
@@ -88,26 +82,26 @@ export default function MatchDetailPage() {
     players.find((p) => p.isSelf) ??
     players[0];
 
-  const hasPostGame = !!detail?.postGame && Object.keys(detail.postGame).length > 0;
+  const home = homeOf(players, viewer);
   const hasLive = !!liveQuery.data || (peaksQuery.data?.length ?? 0) > 0;
   const hasTimeline = !!timelineQuery.data && timelineQuery.data.frames.length > 0;
+  // A view with nothing to show is left out of the buttons
   const tab = (value: MatchView, label: string) => ({ value, label });
   const views = [
-    tab("summary", "Summary"),
-    tab("players", "Players"),
+    tab("overview", "Overview"),
     tab("graphs", "Graphs"),
-    tab("timeline", "Timeline and deaths"),
+    ...(hasTimeline ? [tab("timeline", "Timeline and deaths")] : []),
     tab("build", "Build and augments"),
-    ...(hasPostGame ? [tab("postgame", "Post-game")] : []),
     ...(hasLive ? [tab("live", "Live game")] : []),
     tab("compare", "Vs my games"),
   ];
-  const active = views.some((v) => v.value === view) ? view : "summary";
+  const active = views.some((v) => v.value === view) ? view : "overview";
   const abyss = minimapForGameMode(detail?.game.game_mode) === minimapForGameMode("ARAM");
   const showAugments = players.some((p) => p.augments.length > 0);
+  const arena = new Set(players.map(teamOf)).size > 2;
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-5 pr-4">
+    <div className="mx-auto flex min-h-full w-full max-w-[2000px] flex-col gap-5 pr-4">
       <button
         type="button"
         onClick={() => navigate(-1)}
@@ -121,99 +115,119 @@ export default function MatchDetailPage() {
           <MatchHero
             detail={detail}
             players={players}
+            home={home}
             focus={focus}
-            onFocus={setFocusId}
             account={account}
           />
-          <div role="tablist" aria-label="Match view" className="flex flex-wrap gap-2">
-            {views.map((v) => (
-              <FilterChip
-                key={v.value}
-                active={v.value === active}
-                onClick={() => setView(v.value)}
-              >
-                {v.label}
-              </FilterChip>
-            ))}
-          </div>
-          <div key={active} className="view-enter flex flex-col gap-5">
-            {active === "summary" && (
-              <MatchSummary
-                players={players}
-                focus={focus}
-                durationSeconds={detail.game.game_duration}
-                remake={!!detail.game.is_remake}
-                timeline={timelineQuery.data}
-                timelineLoading={timelineQuery.loading}
-              />
-            )}
-            {active === "players" && (
-              <>
+          <MatchPlayerCards players={players} home={home} focus={focus} onFocus={setFocusId} />
+          <div
+            className={`grid grid-cols-1 items-start gap-5 ${
+              arena ? "" : "min-[1800px]:grid-cols-[minmax(940px,5fr)_minmax(0,4fr)]"
+            }`}
+          >
+            <section className="flex min-w-0 flex-col gap-3">
+              <h2 className="font-display text-[20px] font-semibold text-lol-text-bright">
+                Scoreboard.
+                <span className="ml-2.5 text-[16px] font-medium text-lol-text/70">
+                  {arena ? "Arena teams" : "The best of each column is lit"}
+                </span>
+              </h2>
+              {arena ? (
                 <MatchScoreboard detail={detail} champData={champData} puuids={puuids} />
-                <div>
-                  <FilterChip active={fullTable} onClick={() => setFullTable((v) => !v)}>
-                    {fullTable ? "Hide full stat table" : "Full stat table"}
-                  </FilterChip>
-                </div>
-                {fullTable && (
+              ) : (
+                <MatchTable
+                  players={players}
+                  home={home}
+                  focus={focus}
+                  onFocus={setFocusId}
+                  patch={detail.game.game_version}
+                  showAugments={showAugments}
+                  labels={["Your team", "Opponents"]}
+                  sideBySide
+                />
+              )}
+            </section>
+            <div className="flex min-w-0 flex-col gap-5">
+              <div
+                role="tablist"
+                aria-label="Match view"
+                className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-card border border-lol-border bg-lol-card p-[3px]"
+              >
+                {views.map((v) => (
+                  <button
+                    key={v.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={v.value === active}
+                    onClick={() => setView(v.value)}
+                    className={`relative rounded-tile px-3.5 py-2 text-body transition-colors ${
+                      v.value === active
+                        ? "bg-lol-card-hover text-lol-text-bright after:absolute after:inset-x-3.5 after:bottom-0.5 after:h-0.5 after:rounded-full after:bg-lol-crimson"
+                        : "text-lol-text hover:bg-white/[0.05] hover:text-lol-text-bright"
+                    }`}
+                  >
+                    {v.label}
+                  </button>
+                ))}
+              </div>
+              <div key={active} className="view-enter @container flex flex-col gap-8">
+                {active === "overview" && (
+                  <MatchOverview
+                    players={players}
+                    home={home}
+                    focus={focus}
+                    durationSeconds={detail.game.game_duration}
+                    timeline={timelineQuery.data}
+                    timelineLoading={timelineQuery.loading}
+                  >
+                    {devMode && <MatchPostGame data={detail.postGame} players={players} />}
+                  </MatchOverview>
+                )}
+                {active === "graphs" && (
+                  <MatchGraphs players={players} home={home} focus={focus} abyss={abyss} />
+                )}
+                {active === "timeline" && (
+                  <MatchTimeline
+                    gameId={parsedGameId}
+                    players={players}
+                    gameMode={detail.game.game_mode}
+                    playerId={focus.participantId}
+                  />
+                )}
+                {active === "build" && (
+                  <MatchBuild
+                    focus={focus}
+                    patch={detail.game.game_version}
+                    timeline={timelineQuery.data}
+                    timelineLoading={timelineQuery.loading}
+                    showAugments={showAugments}
+                  />
+                )}
+                {active === "live" && (
                   <>
-                    <MatchTeams teams={detail.teams} abyss={abyss} />
-                    <MatchCompareTable players={players} abyss={abyss} />
+                    <LiveGameData gameId={parsedGameId} />
+                    <section className="flex flex-col gap-3">
+                      <MatchHeading
+                        title="Your stats at the end of this game."
+                        note="Recorded live while you played"
+                      />
+                      <div className="rounded-card border border-lol-border bg-lol-card p-5">
+                        <PeakStats gameId={parsedGameId} championId={detail.stats.champion_id} />
+                      </div>
+                    </section>
                   </>
                 )}
-              </>
-            )}
-            {active === "graphs" && <MatchGraphs players={players} abyss={abyss} />}
-            {active === "timeline" &&
-              (timelineQuery.error ? (
-                <EmptyState text="The timeline could not be loaded." />
-              ) : timelineQuery.loading && !timelineQuery.data ? (
-                <EmptyState text="Loading timeline..." />
-              ) : !hasTimeline ? (
-                <EmptyState text="No timeline saved for this game yet. The app downloads it while the League client is open." />
-              ) : (
-                <MatchTimeline
-                  gameId={parsedGameId}
-                  players={players}
-                  patch={detail.game.game_version}
-                  gameMode={detail.game.game_mode}
-                  playerId={focus.participantId}
-                />
-              ))}
-            {active === "build" && (
-              <MatchBuild
-                focus={focus}
-                patch={detail.game.game_version}
-                timeline={timelineQuery.data}
-                showAugments={showAugments}
-              />
-            )}
-            {active === "postgame" && <MatchPostGame data={detail.postGame} players={players} />}
-            {active === "live" && (
-              <>
-                <LiveGameData gameId={parsedGameId} />
-                <Panel variant="tile">
-                  <Title
-                    aside={
-                      <span className="text-body text-lol-text">
-                        Recorded live while you played
-                      </span>
-                    }
-                  >
-                    Your stats at the end of this game
-                  </Title>
-                  <PeakStats gameId={parsedGameId} championId={detail.stats.champion_id} />
-                </Panel>
-              </>
-            )}
-            {active === "compare" && (
-              <MatchCompareMine
-                gameId={parsedGameId}
-                participantId={focus.participantId}
-                account={account}
-                remake={!!detail.game.is_remake}
-              />
-            )}
+                {active === "compare" && (
+                  <MatchCompareMine
+                    gameId={parsedGameId}
+                    focus={focus}
+                    lobby={players.length}
+                    account={account}
+                    remake={!!detail.game.is_remake}
+                  />
+                )}
+              </div>
+            </div>
           </div>
         </>
       ) : (
