@@ -825,8 +825,20 @@ export function registerIpcHandlers() {
 
   ipcMain.handle(
     "db:teammate-stats",
-    (_event, queue?: number, relation?: "friends" | "enemies") => {
-      return read("getTeammateStats", queue, relation);
+    (_event, queue?: number, relation?: "friends" | "enemies", timePeriod?: HomeTimePeriod) => {
+      return read("getTeammateStats", queue, relation, timePeriod);
+    },
+  );
+
+  ipcMain.handle(
+    "db:score-parts",
+    (_event, gameId: number, participantId?: number, account?: string) => {
+      if (!Number.isInteger(gameId)) throw new TypeError("gameId must be an integer");
+      if (participantId !== undefined && !Number.isInteger(participantId))
+        throw new TypeError("participantId must be an integer");
+      if (account !== undefined && typeof account !== "string")
+        throw new TypeError("account must be a string");
+      return read("getScoreParts", gameId, participantId, account);
     },
   );
 
@@ -861,8 +873,8 @@ export function registerIpcHandlers() {
   );
   ipcMain.handle(
     "db:owned-item-stats",
-    (_event, patch?: string, queue?: number, account?: string) => {
-      return read("getOwnedItemStats", patch, queue, account);
+    (_event, patch?: string, queue?: number, account?: string, timePeriod?: HomeTimePeriod) => {
+      return read("getOwnedItemStats", patch, queue, account, timePeriod);
     },
   );
   ipcMain.handle(
@@ -1042,10 +1054,13 @@ export function registerIpcHandlers() {
       ? await dialog.showSaveDialog(win, options)
       : await dialog.showSaveDialog(options);
     if (result.canceled || !result.filePath) return { success: false };
+    // Written beside the target and moved over it at the end, so a failed export
+    // never replaces or deletes the backup the user chose to overwrite
+    const partial = `${result.filePath}.part`;
     try {
       const exportResult = await tracked(
         db.writeExportTo(
-          result.filePath,
+          partial,
           (progress) => {
             if (win && !win.isDestroyed()) {
               win.webContents.send("data:export-progress", progress);
@@ -1054,11 +1069,12 @@ export function registerIpcHandlers() {
           mayhemOnly,
         ),
       );
+      fs.renameSync(partial, result.filePath);
       return { success: true, path: result.filePath, games: exportResult.games };
     } catch (err: any) {
       // A partial file would still look like a backup, so don't leave one
       try {
-        fs.rmSync(result.filePath, { force: true });
+        fs.rmSync(partial, { force: true });
       } catch {
         /* nothing more we can do */
       }

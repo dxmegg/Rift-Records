@@ -65,7 +65,7 @@ export function AppShell() {
         {/* keyed by path so every page change replays the entrance and starts scrolled to the top */}
         <main
           key={pathname}
-          className="page-enter flex min-h-0 flex-1 flex-col overflow-y-auto p-6"
+          className="page-enter flex min-h-0 flex-1 flex-col overflow-y-auto p-6 [scrollbar-gutter:stable]"
         >
           {/* inside the keyed main: a broken page keeps the navigation, and leaving it recovers */}
           <ErrorBoundary>

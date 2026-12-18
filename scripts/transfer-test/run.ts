@@ -39,6 +39,7 @@ import {
   getTrendsData,
   getTrendsAugments,
   getScoreSpread,
+  getScoreParts,
   getLastGame,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
@@ -47,6 +48,7 @@ import {
   computeMatchScores,
   readRating,
 } from "../../src/shared/opScore";
+import { checkForUpdate, downloadAndInstall } from "../../src/main/updater";
 import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
 import { rebuildParticipantsFromPayloads, SCHEMA_VERSION } from "../../src/main/db/schema";
 import {
@@ -70,6 +72,7 @@ import { fillTimelineDeaths, getDeathSummary } from "../../src/main/db/deaths";
 import { savePostGameData } from "../../src/main/db/live-stats";
 import { participantRowsFromRaw } from "../../src/main/db/payload-parse";
 import { parseTimeline } from "../../src/main/timeline";
+import { cacheDragonAsset } from "../../src/main/dragon-assets";
 import {
   createBackup,
   getRecoveryReport,
@@ -1701,6 +1704,9 @@ const spread = getScoreSpread(2400, mayhem.participants[0].championId);
 // Under 20 games in the queue, the spread comes from the queue where the champion has most games
 assert.ok(spread.queue !== -1 || spread.rows.some((row) => row.score === afterTimeline[0]));
 assert.deepEqual(getScoreSpread(2400, -1).rows, []);
+// The hover card needs 20 other games of the champion per part; the seeded game has fewer
+assert.deepEqual(getScoreParts(2001, mayhem.participants[0].participantId)?.parts, []);
+assert.equal(getScoreParts(999999, 1), null);
 
 // Last Game: the newest game, measured against other games on its champion
 const lastGame = getLastGame("all", undefined);
@@ -1829,6 +1835,64 @@ for (const empty of [
   reads.getChampionKeystones(null, undefined, undefined, undefined, "0.0.0"),
 ]) {
   assert.deepEqual(empty, []);
+}
+// ---- icon downloads follow redirects only between the allowed hosts ----
+const realFetch = globalThis.fetch;
+const requested: string[] = [];
+const serve = (routes: Record<string, () => Response>) => {
+  requested.length = 0;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    requested.push(url);
+    return routes[url]?.() ?? new Response(null, { status: 404 });
+  }) as typeof fetch;
+};
+const redirectTo = (location: string) => () =>
+  new Response(null, { status: 302, headers: { location } });
+const CDN = "https://raw.communitydragon.org";
+try {
+  serve({ [`${CDN}/latest/a.png`]: redirectTo("https://evil.example/a.png") });
+  assert.equal(await cacheDragonAsset(`${CDN}/latest/a.png`), null);
+  assert.deepEqual(requested, [`${CDN}/latest/a.png`]);
+  serve({
+    [`${CDN}/latest/b.png`]: redirectTo("/15.1/b.png"),
+    [`${CDN}/15.1/b.png`]: () => new Response(Buffer.from("png")),
+  });
+  assert.match((await cacheDragonAsset(`${CDN}/latest/b.png`)) ?? "", /^dragon-asset:\/\//);
+  assert.equal(requested.length, 2);
+} finally {
+  globalThis.fetch = realFetch;
+}
+// ---- the updater refuses anything it cannot verify, before running the installer ----
+const releaseUrl = "https://github.com/dxmegg/Rift-Records/releases/download/v99.0.0/setup.exe";
+const releases = (digest?: string) => () =>
+  Response.json([
+    {
+      tag_name: "v99.0.0",
+      published_at: "2099-01-01T00:00:00Z",
+      html_url: "https://github.com/dxmegg/Rift-Records/releases/tag/v99.0.0",
+      assets: [{ name: "setup.exe", browser_download_url: releaseUrl, size: 3, digest }],
+    },
+  ]);
+const apiUrl = "https://api.github.com/repos/dxmegg/Rift-Records/releases?per_page=20";
+const updaterWindow = new BrowserWindow() as never;
+try {
+  serve({});
+  const foreign = await downloadAndInstall(updaterWindow, "https://evil.example/setup.exe");
+  assert.deepEqual([foreign.success, requested.length], [false, 0]);
+
+  serve({ [apiUrl]: releases() });
+  const unsigned = await downloadAndInstall(updaterWindow, releaseUrl);
+  assert.match(unsigned.error ?? "", /no checksum/);
+  assert.deepEqual(requested, [apiUrl]);
+
+  const wrongDigest = `sha256:${"0".repeat(64)}`;
+  serve({ [apiUrl]: releases(wrongDigest), [releaseUrl]: () => new Response(Buffer.from("abc")) });
+  await checkForUpdate();
+  const tampered = await downloadAndInstall(updaterWindow, releaseUrl);
+  assert.match(tampered.error ?? "", /integrity check/);
+} finally {
+  globalThis.fetch = realFetch;
 }
 closeDatabase();
 console.log("transfer checks passed");

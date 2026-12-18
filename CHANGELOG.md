@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.7 (2026-12-18)
+
+- Hover a score to see each rating part (damage, KDA, gold and so on) against your other games on the same champion, per minute, heaviest part first.
+- Vision and CS are now graded against your own team, so the rating is fairer in lopsided games.
+- Exports are written to a temporary file first, so a failed export never leaves a half-written backup.
+- The updater refuses a release that has no checksum, checks downloads after redirects and tells you where to download when it cannot update.
+- Icon downloads follow redirects only between trusted hosts.
+- Diagnostic reports are shorter and easier to read, and keep player names out.
+- Fixed champion names missing on first load, table sorting, the Home period for item and friend stats, and win rate tile spacing.
+- Page content keeps the same width when a page is too short to scroll, and Live Game ability names no longer split in the middle of a word.
+
 ## 1.1.6 (2026-12-17)
 
 - Live Game shows percentages above 100% correctly.

@@ -203,7 +203,9 @@ function StatTile({
         >
           {value === "—" ? value : <CountUp value={value} />}
         </QualityValue>
-        <div className="mt-1 text-caption leading-tight empty:hidden">{children}</div>
+        <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 text-caption leading-tight empty:hidden">
+          {children}
+        </div>
         {note && <div className="mt-1 text-body leading-tight text-lol-text">{note}</div>}
       </CardContent>
     </Card>
@@ -476,19 +478,19 @@ export function HomeDashboard({
     error: itemsError,
     refetch: refetchItems,
   } = useScopedIpc(async () => {
-    const result = await window.api.getOwnedItemStats(undefined, queue, account);
+    const result = await window.api.getOwnedItemStats(undefined, queue, account, timePeriod);
     return (result.rows ?? result).filter((row) => !row.isTrinket);
-  }, [account, queue]);
+  }, [account, queue, timePeriod]);
   const {
     data: friends,
     error: friendsError,
     refetch: refetchFriends,
   } = useScopedIpc(
     async () =>
-      [...(await window.api.getTeammateStats(queue, "friends"))]
+      [...(await window.api.getTeammateStats(queue, "friends", timePeriod))]
         .sort((a, b) => b.games - a.games)
         .slice(0, 6),
-    [queue],
+    [queue, timePeriod],
   );
 
   const selectedAccount = savedAccounts.find((item) => item.puuid === account);
@@ -1014,7 +1016,7 @@ export function HomeDashboard({
           </HubCard>
         )}
 
-        <HubCard title="Items" scope="All time" to="/items" linkLabel="All items">
+        <HubCard title="Items" scope={periodText} to="/items" linkLabel="All items">
           {topItems.length > 0 ? (
             <div className="flex flex-col gap-2">
               {topItems.map((row) => {
@@ -1056,7 +1058,7 @@ export function HomeDashboard({
 
       <HubCard
         title="Friends"
-        scope="All accounts · All time"
+        scope={`All accounts · ${periodText}`}
         to="/friends"
         linkLabel="All friends"
       >

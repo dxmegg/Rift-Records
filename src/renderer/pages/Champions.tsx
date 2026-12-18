@@ -166,7 +166,7 @@ export default function Champions() {
         case "wr":
           return r.games > 0 ? r.wins / r.games : 0;
         case "kda_detail":
-          return r.avg_kills + r.avg_assists;
+          return r.avg_kills; // the first number in the cell, so the order can be read off
         case "kda":
           return r.deaths > 0 ? (r.kills + r.assists) / r.deaths : r.kills + r.assists;
         case "csmin":

@@ -371,11 +371,16 @@ const api: ElectronAPI = {
   getChampionSkillOrders: (championId: number, patch?: string, queue?: number, account?: string) =>
     ipcRenderer.invoke("db:champion-skill-orders", championId, patch, queue, account),
 
-  getTeammateStats: (queue?: number, relation?: "friends" | "enemies") =>
-    ipcRenderer.invoke("db:teammate-stats", queue, relation),
+  getTeammateStats: (
+    queue?: number,
+    relation?: "friends" | "enemies",
+    timePeriod?: HomeTimePeriod,
+  ) => ipcRenderer.invoke("db:teammate-stats", queue, relation, timePeriod),
   getTeammateGroups: (queue?: number) => ipcRenderer.invoke("db:teammate-groups", queue),
   getScoreSpread: (queue: number, champion: number, puuid?: string) =>
     ipcRenderer.invoke("db:score-spread", queue, champion, puuid),
+  getScoreParts: (gameId: number, participantId?: number, account?: string) =>
+    ipcRenderer.invoke("db:score-parts", gameId, participantId, account),
   getMatchInsights: (queue?: number, account?: string, days?: number) =>
     ipcRenderer.invoke("db:match-insights", queue, account, days),
 
@@ -388,8 +393,9 @@ const api: ElectronAPI = {
     patch?: string,
     queue?: number,
     account?: string,
+    timePeriod?: HomeTimePeriod,
   ): Promise<OwnedItemStatsResult & OwnedItemStats[]> =>
-    ipcRenderer.invoke("db:owned-item-stats", patch, queue, account),
+    ipcRenderer.invoke("db:owned-item-stats", patch, queue, account, timePeriod),
   getOwnedRuneStats: (queue?: number, patch?: string, account?: string) =>
     ipcRenderer.invoke("db:owned-rune-stats", queue, patch, account),
   getRuneData: () => ipcRenderer.invoke("dragon:runes"),

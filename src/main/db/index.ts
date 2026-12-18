@@ -419,5 +419,5 @@ function fileBytes(file: string): number {
     return 0;
   }
 }
-export { getLastGame, getMatchInsights, getScoreSpread } from "./insights";
+export { getLastGame, getMatchInsights, getScoreParts, getScoreSpread } from "./insights";
 export { checkLabel, countMissing, inspectGame, scanMissingData } from "./scanner";

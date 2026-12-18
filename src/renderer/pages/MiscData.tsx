@@ -33,23 +33,26 @@ const GRID = "grid grid-cols-[minmax(0,1fr)_64px_72px] items-center gap-2 px-2.5
 function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; rows: Row[] }) {
   const [sort, setSort] = useViewState<"count" | "winRate">(`misc.${viewKey}.sort`, "count");
   const rate = (r: Row) => r.wins / r.count;
+  const [asc, setAsc] = useViewState(`misc.${viewKey}.asc`, false);
   const [visible, setVisible] = useState(SCROLL_PAGE);
-  useEffect(() => setVisible(SCROLL_PAGE), [sort]);
-  const sorted = rows
-    .slice()
-    .sort((a, b) =>
-      sort === "count" ? b.count - a.count : rate(b) - rate(a) || b.count - a.count,
-    );
+  useEffect(() => setVisible(SCROLL_PAGE), [sort, asc]);
+  const sorted = rows.slice().sort((a, b) => {
+    const diff = sort === "count" ? b.count - a.count : rate(b) - rate(a) || b.count - a.count;
+    return asc ? -diff : diff;
+  });
 
   const header = (key: "count" | "winRate", label: string) => (
     <button
       type="button"
-      onClick={() => setSort(key)}
+      onClick={() => {
+        setAsc(sort === key && !asc);
+        setSort(key);
+      }}
       aria-pressed={sort === key}
       className={`text-right uppercase ${sort === key ? "text-lol-text-bright" : "hover:text-lol-text-bright"}`}
     >
       {label}
-      {sort === key ? " ▾" : ""}
+      {sort === key ? (asc ? " ▴" : " ▾") : ""}
     </button>
   );
 

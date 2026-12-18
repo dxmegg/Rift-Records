@@ -58,7 +58,10 @@ for (const [teams, size] of [
   const bs = computeActive(arenaLobby(teams, size), classMap);
   assert.equal(bs.size, teams * size);
   for (const b of bs.values()) {
-    assert.ok(Math.abs(weightSum(b) - 96) < 1e-9, `arena ${teams}x${size} weights ${weightSum(b)}`);
+    assert.ok(
+      Math.abs(weightSum(b) - 107.5) < 1e-9,
+      `arena ${teams}x${size} weights ${weightSum(b)}`,
+    );
     assert.ok(Number.isInteger(b.score) && b.score >= 10 && b.score <= 100);
   }
   // One MVP among the winning teams and one ACE among the losing ones, lobby-wide
@@ -77,7 +80,7 @@ for (const queueId of [2400, 450, 420, 480, 9999]) {
     lobby(queueId, 10, (id) => ({ ...(id === 1 && { pentaKills: 1 }) })),
     classMap,
   ).get(1);
-  assert.deepEqual([b.version > 0, b.multikill.points], [true, 6.24]);
+  assert.deepEqual([b.version > 0, b.multikill.points], [true, 7]);
   assert.equal(readRating(JSON.stringify(b)).score, b.score);
 }
 const flipped = computeActive(
@@ -118,8 +121,14 @@ const bare = computeActive(
 ).get(1);
 assert.equal(stat(bare, "heal"), undefined);
 assert.equal(stat(bare, "taken"), undefined);
-assert.ok(Math.abs(weightSum(bare) - 96) < 1e-9);
+assert.ok(Math.abs(weightSum(bare) - 107.5) < 1e-9);
 assert.ok(stat(computeActive(lobby(420), profiles).get(1), "cs"), "Rift counts farm");
+// Vision and farm are graded against the own team, so an enemy outlier changes nothing
+const farmOutlier = lobby(420, 10, (id) => (id === 6 ? { cs: 900, visionScore: 300 } : {}));
+assert.equal(
+  computeActive(farmOutlier, profiles).get(1).raw,
+  computeActive(lobby(420), profiles).get(1).raw,
+);
 assert.equal(stat(bare, "cs"), undefined);
 // Crowd control weighs by what the champion can do: Master Yi (11) has none, Nautilus (111) a lot.
 const ccOf = (championId, seconds) =>

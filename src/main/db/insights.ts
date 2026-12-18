@@ -1,5 +1,6 @@
 import { db } from "../db";
-import type { MatchInsights } from "../../shared/api";
+import type { MatchInsights, ScoreParts } from "../../shared/api";
+import { readRating, type ScoreComponent } from "../../shared/opScore";
 import {
   MIN_BASELINE_GAMES,
   type GameMetrics,
@@ -71,6 +72,75 @@ export function getScoreSpread(
 }
 
 // The same expressions measure the one game and the average it is held against
+// What a game's rating parts weigh against the same champion's other games (everyone's, newest
+// first). Totals are turned into per minute so a short game is not judged against a long one.
+const PER_MINUTE_PARTS = new Set(["dmg", "taken", "heal", "gold"]);
+const MIN_PART_GAMES = 20;
+const PART_SAMPLE = 1000;
+// Parts under this weight are not shown in the score window either
+const MIN_PART_WEIGHT = 0.5;
+
+export function getScoreParts(
+  gameId: number,
+  participantId?: number,
+  puuid?: string,
+): ScoreParts | null {
+  if (participantId == null && !puuid) return null;
+  return cachedQuery("getScoreParts", [gameId, participantId, puuid], 60_000, () => {
+    const own = db
+      .prepare(
+        `SELECT mp.champion_id AS champion, mp.score_breakdown_json AS json,
+                g.queue_id AS queue, g.game_duration AS duration
+         FROM games g JOIN match_participants mp ON mp.game_id = g.game_id
+         WHERE g.game_id = ? AND ${participantId != null ? "mp.participant_id = ?" : "mp.puuid = ?"}
+         LIMIT 1`,
+      )
+      .get(gameId, participantId ?? puuid) as
+      | { champion: number; json: string | null; queue: number; duration: number }
+      | undefined;
+    const rating = readRating(own?.json);
+    if (!own || !rating || !(own.duration > 0)) return null;
+
+    const sample = baselineSample(own.champion, own.queue, null, gameId);
+    const peers = db
+      .prepare(
+        `SELECT mp.score_breakdown_json AS json, g.game_duration AS duration
+         FROM games g JOIN match_participants mp ON mp.game_id = g.game_id
+         WHERE ${[...sample.where, "mp.score_breakdown_json IS NOT NULL", "g.game_duration > 0"].join(" AND ")}
+         ORDER BY g.game_id DESC LIMIT ?`,
+      )
+      .all(...sample.params, PART_SAMPLE) as { json: string; duration: number }[];
+
+    const perMinute = (c: ScoreComponent, duration: number) =>
+      PER_MINUTE_PARTS.has(c.key) ? (c.value * 60) / duration : c.value;
+    const values = new Map<string, number[]>();
+    let games = 0;
+    for (const peer of peers) {
+      const rated = readRating(peer.json);
+      if (!rated) continue;
+      games++;
+      for (const c of rated.components) {
+        const list = values.get(c.key) ?? [];
+        list.push(perMinute(c, peer.duration));
+        values.set(c.key, list);
+      }
+    }
+
+    const parts = rating.components
+      .filter((c) => c.weight >= MIN_PART_WEIGHT)
+      .sort((a, b) => b.weight - a.weight)
+      .flatMap((c) => {
+        const others = values.get(c.key) ?? [];
+        if (others.length < MIN_PART_GAMES) return [];
+        const value = perMinute(c, own.duration);
+        // A tie counts half, so a value everyone shares lands in the middle
+        const beaten = others.reduce((sum, v) => sum + (v < value ? 1 : v === value ? 0.5 : 0), 0);
+        return [{ key: c.key, value, below: beaten / others.length }];
+      });
+    return { champion: own.champion, queue: sample.queue, games, parts };
+  });
+}
+
 function gameMetrics(where: string[], params: unknown[]): GameMetrics & { games: number } {
   return db
     .prepare(

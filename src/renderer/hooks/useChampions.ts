@@ -47,7 +47,11 @@ export function useChampionData() {
   const [data, setData] = useState<ChampionData>(champCache || {});
 
   useEffect(() => {
-    if (hasData(champCache)) return;
+    // Another instance may have filled the cache between this render and its effect
+    if (hasData(champCache)) {
+      setData(champCache);
+      return;
+    }
     window.api
       .getChampionData()
       .then((d) => {
@@ -107,7 +111,11 @@ export function useSummonerSpellData() {
   const [data, setData] = useState<SummonerSpellData>(spellCache || {});
 
   useEffect(() => {
-    if (hasData(spellCache)) return;
+    // Another instance may have filled the cache between this render and its effect
+    if (hasData(spellCache)) {
+      setData(spellCache);
+      return;
+    }
     window.api
       .getSummonerSpellData()
       .then((d) => {
@@ -166,7 +174,11 @@ export function useRuneData(): RuneData {
   const [data, setData] = useState<RuneData>(runeCache || {});
 
   useEffect(() => {
-    if (hasData(runeCache)) return;
+    // Another instance may have filled the cache between this render and its effect
+    if (hasData(runeCache)) {
+      setData(runeCache);
+      return;
+    }
     window.api
       .getRuneData()
       .then((d) => {
@@ -189,7 +201,11 @@ export function useRuneTreeData(): RuneTreeLayout {
   const [data, setData] = useState<RuneTreeLayout>(runeTreeCache || {});
 
   useEffect(() => {
-    if (hasData(runeTreeCache)) return;
+    // Another instance may have filled the cache between this render and its effect
+    if (hasData(runeTreeCache)) {
+      setData(runeTreeCache);
+      return;
+    }
     window.api
       .getRuneTrees()
       .then((d) => {

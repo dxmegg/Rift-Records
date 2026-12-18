@@ -5,6 +5,8 @@ import { formatDuration, formatNumber } from "../lib/format";
 import { useIpc } from "../hooks/useIpc";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import ChampionIcon from "./ChampionIcon";
+import HoverCard from "./HoverCard";
+import ScorePartsCard from "./ScorePartsCard";
 import { queueLabel, scopeLabel } from "./QueueSelect";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
@@ -56,21 +58,31 @@ export function ScoreBreakdownTrigger({
   return (
     <span className="contents" onClick={stop} onKeyDown={stop} onContextMenu={stop}>
       <Dialog open={open} onOpenChange={setOpen}>
-        <button
-          type="button"
-          className="group flex cursor-pointer flex-col items-center gap-1 rounded-tile focus-visible:outline-2 focus-visible:outline-lol-crimson"
-          title="Show score breakdown"
-          aria-label={`Score ${score.toFixed(0)}${badge ? ` ${badge}` : ""}, show breakdown`}
-          aria-haspopup="dialog"
-          onClick={() => setOpen(true)}
+        <HoverCard
+          width={340}
+          content={
+            <ScorePartsCard
+              gameId={target.gameId}
+              participantId={target.participantId}
+              account={target.account}
+            />
+          }
         >
-          <span
-            className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ring-1 ring-transparent transition group-hover:-translate-y-px group-hover:ring-lol-text-bright/70 group-hover:brightness-125 group-active:translate-y-0 ${scorePillClass(score)}`}
+          <button
+            type="button"
+            className="group flex cursor-pointer flex-col items-center gap-1 rounded-tile focus-visible:outline-2 focus-visible:outline-lol-crimson"
+            aria-label={`Score ${score.toFixed(0)}${badge ? ` ${badge}` : ""}, show breakdown`}
+            aria-haspopup="dialog"
+            onClick={() => setOpen(true)}
           >
-            {score.toFixed(0)}
-          </span>
-          {badge && <Badge badge={badge} />}
-        </button>
+            <span
+              className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ring-1 ring-transparent transition group-hover:-translate-y-px group-hover:ring-lol-text-bright/70 group-hover:brightness-125 group-active:translate-y-0 ${scorePillClass(score)}`}
+            >
+              {score.toFixed(0)}
+            </span>
+            {badge && <Badge badge={badge} />}
+          </button>
+        </HoverCard>
         {open && (
           <DialogContent
             aria-describedby={undefined}

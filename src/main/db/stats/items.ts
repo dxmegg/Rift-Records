@@ -1,8 +1,19 @@
 import { db } from "../../db";
 import { cachedQuery, getCachedOwnedItemStats, setCachedOwnedItemStats } from "../cache";
 import zlib from "zlib";
-import type { ItemDetail, OwnedItemStats, OwnedItemStatsResult } from "../../../shared/api";
-import { applyQueueFilter, statsSource, EXCLUDED_ITEM_IDS, EXCLUDED_STATS_SQL } from "../filters";
+import type {
+  HomeTimePeriod,
+  ItemDetail,
+  OwnedItemStats,
+  OwnedItemStatsResult,
+} from "../../../shared/api";
+import {
+  applyQueueFilter,
+  pushTimeFilter,
+  statsSource,
+  EXCLUDED_ITEM_IDS,
+  EXCLUDED_STATS_SQL,
+} from "../filters";
 
 export const TRINKET_ITEM_IDS = [3340, 3363, 3364, 3348] as const;
 
@@ -10,8 +21,9 @@ export function getOwnedItemStats(
   patch?: string,
   queue?: number,
   account?: string,
+  timePeriod?: HomeTimePeriod,
 ): OwnedItemStatsResult & OwnedItemStats[] {
-  const cacheKey = `owned-item-stats:${patch ?? "all"}:${queue ?? "all"}:${account ?? "own"}`;
+  const cacheKey = `owned-item-stats:${patch ?? "all"}:${queue ?? "all"}:${account ?? "own"}:${timePeriod ?? "full"}`;
   const cached = getCachedOwnedItemStats(cacheKey);
   if (cached) return cached as OwnedItemStatsResult & OwnedItemStats[];
 
@@ -25,6 +37,7 @@ export function getOwnedItemStats(
   }
 
   applyQueueFilter(where, params, queue);
+  pushTimeFilter(where, params, timePeriod);
   where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
   const columns = [0, 1, 2, 3, 4, 5, 6];
   const excluded = EXCLUDED_ITEM_IDS.join(", ");

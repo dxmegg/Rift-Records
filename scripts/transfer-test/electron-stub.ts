@@ -2,6 +2,7 @@
 export const app = {
   isPackaged: true,
   getPath: () => process.env.RR_TEST_DIR as string,
+  getVersion: () => "0.0.0-test",
   on: () => {},
   relaunch: () => {},
   quit: () => {},
@@ -17,3 +18,4 @@ export const dialog = {
   }),
 };
 export const ipcMain = { handle: () => {} };
+export const protocol = { registerSchemesAsPrivileged: () => {}, handle: () => {} };
