@@ -121,7 +121,7 @@ export function CatalogPage({
           (!query || r.name.toLowerCase().includes(query)),
       )
       .sort((a, b) => {
-        const diff = sort.key === "name" ? b.name.localeCompare(a.name) : value(a) - value(b) || 0;
+        const diff = sort.key === "name" ? a.name.localeCompare(b.name) : value(a) - value(b) || 0;
         return (
           Number(a.minor ?? false) - Number(b.minor ?? false) ||
           (sort.desc ? -diff : diff) ||
@@ -141,7 +141,7 @@ export function CatalogPage({
   const header = (key: SortKey, label: string, align = "text-right") => (
     <button
       type="button"
-      onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : true }))}
+      onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : key !== "name" }))}
       className={`${align} text-label font-bold uppercase tracking-wider transition-colors hover:text-lol-text-bright ${
         sort.key === key ? "text-fg-subtle" : "text-lol-text"
       }`}

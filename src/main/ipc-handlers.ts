@@ -825,8 +825,8 @@ export function registerIpcHandlers() {
 
   ipcMain.handle(
     "db:teammate-stats",
-    (_event, queue?: number, relation?: "friends" | "enemies") => {
-      return read("getTeammateStats", queue, relation);
+    (_event, queue?: number, relation?: "friends" | "enemies", timePeriod?: HomeTimePeriod) => {
+      return read("getTeammateStats", queue, relation, timePeriod);
     },
   );
 
@@ -861,8 +861,8 @@ export function registerIpcHandlers() {
   );
   ipcMain.handle(
     "db:owned-item-stats",
-    (_event, patch?: string, queue?: number, account?: string) => {
-      return read("getOwnedItemStats", patch, queue, account);
+    (_event, patch?: string, queue?: number, account?: string, timePeriod?: HomeTimePeriod) => {
+      return read("getOwnedItemStats", patch, queue, account, timePeriod);
     },
   );
   ipcMain.handle(

@@ -3,9 +3,14 @@ import { getVisiblePuuids } from "../summoner";
 import { cachedQuery } from "../cache";
 import { computeMatchScores } from "../../../shared/opScore";
 import { groupTeammates, type TeammateGroup } from "../../../shared/groups";
-import type { TeammateChampionStats } from "../../../shared/api";
+import type { HomeTimePeriod, TeammateChampionStats } from "../../../shared/api";
 import { getChampionData } from "../../dragon";
-import { applyQueueFilter, EXCLUDED_STATS_SQL, GAME_MAX_STATS_SQL } from "../filters";
+import {
+  applyQueueFilter,
+  pushTimeFilter,
+  EXCLUDED_STATS_SQL,
+  GAME_MAX_STATS_SQL,
+} from "../filters";
 import { displayName } from "../payloads";
 import { groupByGame, scoreInputsFromRows, SCORE_ROW_COLUMNS, type ScoreRow } from "../scoring";
 
@@ -54,6 +59,7 @@ export function teammateRows(
   puuids: string[],
   queue?: number,
   relation: "friends" | "enemies" = "friends",
+  timePeriod?: HomeTimePeriod,
 ): TeammateRow[] {
   const ours = puuids.map(() => "?").join(", ");
   const where = [
@@ -64,6 +70,7 @@ export function teammateRows(
   ];
   const params: any[] = [...puuids];
   applyQueueFilter(where, params, queue, "o");
+  pushTimeFilter(where, params, timePeriod);
   where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
 
   return db
@@ -92,8 +99,9 @@ export function teammateRows(
 export function getTeammateStats(
   queue?: number,
   relation: "friends" | "enemies" = "friends",
+  timePeriod?: HomeTimePeriod,
 ): any[] {
-  return cachedQuery("getTeammateStats", [queue, relation], 60_000, () => {
+  return cachedQuery("getTeammateStats", [queue, relation, timePeriod], 60_000, () => {
     const puuids = getVisiblePuuids();
     if (puuids.length === 0) return [];
 
@@ -113,7 +121,7 @@ export function getTeammateStats(
       }
     >();
 
-    const rows = teammateRows(puuids, queue, relation);
+    const rows = teammateRows(puuids, queue, relation, timePeriod);
     const totalGames = rows[0]?.total_games ?? 0;
     for (const row of rows) {
       const name = teammateName(row.game_name, row.tag_line, row.participant_id);

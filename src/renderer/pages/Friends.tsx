@@ -114,7 +114,7 @@ export default function Friends() {
     return rows
       .filter((r) => r.games >= minGames && r.name.toLocaleLowerCase().includes(query))
       .sort((a, b) => {
-        const diff = sort.key === "name" ? b.name.localeCompare(a.name) : value(a) - value(b);
+        const diff = sort.key === "name" ? a.name.localeCompare(b.name) : value(a) - value(b);
         return (sort.desc ? -diff : diff) || b.games - a.games;
       });
   }, [rows, search, minGames, sort]);
@@ -173,7 +173,7 @@ export default function Friends() {
   const header = (key: SortKey, label: string, align = "text-right") => (
     <button
       type="button"
-      onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : true }))}
+      onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : key !== "name" }))}
       className={`${align} text-label font-bold uppercase tracking-wider hover:text-lol-text-bright ${
         sort.key === key ? "text-fg-subtle" : "text-lol-text"
       }`}
