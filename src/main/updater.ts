@@ -189,6 +189,11 @@ async function runUpdate(
     }
   }
   const expectedSha256 = lastCheckedAsset.sha256;
+  // The installer is run silently, so a file nothing can be checked against is not even downloaded
+  if (!expectedSha256) {
+    console.error("Release asset has no digest; refusing to install it");
+    return { success: false, error: "This release has no checksum, so it was not installed" };
+  }
 
   let tmpDir: string;
   try {
@@ -267,12 +272,6 @@ async function runUpdate(
       return { success: false, error: "Download incomplete, please try again" };
     }
 
-    // The installer is run silently, so a file nothing was checked against is never run
-    if (!expectedSha256) {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-      console.error("Release asset has no digest; refusing to install it");
-      return { success: false, error: "This release has no checksum, so it was not installed" };
-    }
     const actual = hash.digest("hex");
     if (actual !== expectedSha256) {
       fs.rmSync(tmpDir, { recursive: true, force: true });

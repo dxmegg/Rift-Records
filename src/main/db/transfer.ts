@@ -669,6 +669,7 @@ export async function importData(
     fileVersion: () => fileVersion,
     restoreFrame,
     restoreEvent,
+    gameIsStored,
   });
   const restoreFavorite = db.prepare(
     "UPDATE games SET favorite = ? WHERE game_id = ? AND favorite IS NOT ?",

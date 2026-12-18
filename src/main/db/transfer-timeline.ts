@@ -18,10 +18,9 @@ export function createTimelineImporter(deps: {
   fileVersion: () => number;
   restoreFrame: RowWriter;
   restoreEvent: RowWriter;
+  gameIsStored: Database.Statement;
 }) {
-  const { fileVersion, restoreFrame, restoreEvent } = deps;
-  // A game the import skipped must not take the rest of the file down with a foreign key error
-  const gameIsStored = db.prepare("SELECT 1 FROM games WHERE game_id = ?");
+  const { fileVersion, restoreFrame, restoreEvent, gameIsStored } = deps;
   const statuses: Array<{ data: any }> = [];
   const frames: Array<{ data: any }> = [];
   const events: Array<{ data: any }> = [];
