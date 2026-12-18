@@ -71,7 +71,7 @@ export function ScoreBreakdownTrigger({
           <button
             type="button"
             className="group flex cursor-pointer flex-col items-center gap-1 rounded-tile focus-visible:outline-2 focus-visible:outline-lol-crimson"
-              aria-label={`Score ${score.toFixed(0)}${badge ? ` ${badge}` : ""}, show breakdown`}
+            aria-label={`Score ${score.toFixed(0)}${badge ? ` ${badge}` : ""}, show breakdown`}
             aria-haspopup="dialog"
             onClick={() => setOpen(true)}
           >
