@@ -8,6 +8,8 @@ import {
   styleListsHash,
   thresholdSamples,
   toShown,
+  weightCard,
+  CARD_STYLES,
 } from "../src/shared/opScore.ts";
 import { buildThresholds } from "../src/shared/score-thresholds.ts";
 import { BUILT_IN_THRESHOLDS } from "../src/shared/score-thresholds-data.ts";
@@ -435,4 +437,15 @@ const [marksmanDmg, mageDmg, tankDmg] = [222, 103, 516].map(dmgOf);
 assert.ok(Math.abs(marksmanDmg.reference / mageDmg.reference - 1.1) < 1e-9);
 assert.ok(Math.abs(tankDmg.reference / mageDmg.reference - 0.95) < 1e-9);
 assert.ok(marksmanDmg.ratio < mageDmg.ratio && mageDmg.ratio < tankDmg.ratio);
+// The weight card reads the formula's own tables: every row sums to the 96 base points, and its
+// damage full-credit value is the reference a scored game of that row gets (team average × multiple)
+for (const { row } of CARD_STYLES) {
+  for (const rift of [false, true]) {
+    const sum = weightCard(row, rift).parts.reduce((a, p) => a + p.points, 0);
+    assert.ok(Math.abs(sum - 96) < 1e-9, `${row} ${rift}`);
+  }
+}
+const dmgFull = (row) => weightCard(row, false).parts.find((p) => p.key === "dmg").full.value;
+assert.ok(Math.abs(dmgFull("Marksman") / dmgFull("Mage") - 1.1) < 1e-9);
+assert.ok(weightCard("Tank", false).deathLimit < weightCard("Mage", false).deathLimit);
 console.log("score checks passed");

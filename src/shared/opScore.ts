@@ -455,6 +455,71 @@ const CLASS_ROW: Record<AppClass, WeightRow> = {
   Support: "Healer",
 };
 
+// Players who do two jobs need more damage and more taken damage for full marks
+const hybridOf = (row: WeightRow) =>
+  row === "Bruiser" || row === "Battlemage" ? PROFILE_TUNING.hybrid : 1;
+
+export const isRiftQueue = (queueId?: number | null) => SR_QUEUES.has(queueId ?? 0);
+
+// Numbers the breakdown window quotes in its hints
+export const SCORE_RULES = {
+  perDeath: DEATHS.perDeath,
+  deathLimit: DEATHS.limit,
+  tankDeathLimit: DEATHS.tankLimit,
+  lowBelow: LOW_STATS.below,
+  lowCap: LOW_STATS.cap,
+  snowballCap: SNOWBALLS.cap,
+  minGames: DATA.minGames,
+};
+
+// The choices of the "what is worth how much" card: every class and build subclass with its row
+export const CARD_STYLES: { label: string; row: WeightRow }[] = [
+  ...Object.entries(CLASS_ROW).map(([name, row]) => ({ label: `${name} (class)`, row })),
+  ...Object.entries(BUILD_ROW).flatMap(([name, row]) =>
+    row ? [{ label: `${name} (subclass)`, row }] : [],
+  ),
+];
+
+export interface CardPart {
+  key: ProfileKey;
+  // Points of 96 the part is worth
+  points: number;
+  // The value that earns it in full, from the class threshold: a multiple of the team average, a
+  // share or per minute; null when the lobby average decides
+  full: { value: number; unit: "×" | "%" | "/min" } | null;
+}
+
+// Weights and full-credit values of one weight row, read from the same tables as the formula
+// (before the champion's own thresholds blend in)
+export function weightCard(
+  row: WeightRow,
+  rift: boolean,
+): { parts: CardPart[]; deathLimit: number } {
+  const t = PROFILE_TUNING;
+  const scale = ROW_THRESHOLD[row];
+  const hybrid = hybridOf(row);
+  const weights = ROW_WEIGHTS[row].map((w, i) => (i >= 7 && !rift ? 0 : w));
+  const total = weights.reduce((a, b) => a + b, 0);
+  const full: Record<ProfileKey, CardPart["full"]> = {
+    takedowns: { value: t.full.takedowns * scale, unit: "×" },
+    kp: { value: KP_CAP * scale * 100, unit: "%" },
+    dmg: { value: t.full.dmg * hybrid * scale, unit: "×" },
+    taken: { value: t.full.taken * hybrid * scale, unit: "×" },
+    heal: { value: t.full.heal * scale, unit: "×" },
+    cc: { value: t.cc * (rift ? t.riftCc : 1) * scale, unit: "/min" },
+    gold: { value: t.full.gold * scale, unit: "×" },
+    obj: null,
+    vision: null,
+    cs: null,
+  };
+  return {
+    parts: PROFILE_KEYS.flatMap((key, i) =>
+      weights[i] > 0 ? [{ key, points: (weights[i] / total) * t.base, full: full[key] }] : [],
+    ),
+    deathLimit: row === "Tank" ? DEATHS.tankLimit : DEATHS.limit,
+  };
+}
+
 // The part that takes the weight another part gives up
 const mainKeyOf = (row: WeightRow): ProfileKey =>
   row === "Tank" ? "taken" : row === "Healer" ? "heal" : "dmg";
@@ -612,7 +677,7 @@ function planFor(
   const blend = (classValue: number, name: ThresholdField) =>
     (known ? classValue * (1 - share) + (known[field(name)] ?? classValue) * share : classValue) *
     ROW_THRESHOLD[row];
-  const hybrid = row === "Bruiser" || row === "Battlemage" ? t.hybrid : 1;
+  const hybrid = hybridOf(row);
   const thresholds: Thresholds = {
     dmg: blend(t.full.dmg * hybrid, "dmg"),
     taken: blend(t.full.taken * hybrid, "taken"),
