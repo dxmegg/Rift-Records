@@ -290,7 +290,9 @@ export function ratingJson(score?: PlayerScore | null): string | null {
 
 // Without a list, every game; with one, only those (the repair of chosen games)
 export function backfillScores(gameIds?: readonly number[]): number {
-  const only = gameIds ? "WHERE game_id IN (SELECT value FROM json_each(?))" : "";
+  const inList = "IN (SELECT value FROM json_each(?))";
+  const only = gameIds ? `WHERE game_id ${inList}` : "";
+  const onlyGames = gameIds ? `WHERE g.game_id ${inList}` : "";
   const list = gameIds ? [JSON.stringify(gameIds)] : [];
   const games = db
     .prepare(`
@@ -298,7 +300,7 @@ export function backfillScores(gameIds?: readonly number[]): number {
              ps.champion_id, ps.kills, ps.deaths, ps.assists
       FROM games g
       LEFT JOIN player_stats ps ON g.game_id = ps.game_id
-      ${only.replace("game_id", "g.game_id")}
+      ${onlyGames}
     `)
     .all(...list) as {
     game_id: number;

@@ -301,7 +301,7 @@ const PROFILE_TUNING = {
   multikill: 7,
   carry: 7,
   // Multiple of the team average that earns a part in full
-  full: { dmg: 1.6, gold: 1.6, taken: 1.7, heal: 3 },
+  full: { dmg: 1.6, gold: 1.6, taken: 1.7, heal: 3, vision: 2.3, cs: 1.5 },
   // Full crowd control marks: this multiple of what the champion usually applies
   ccFull: 1.5,
   // Summoner's Rift has about half the crowd control per minute of ARAM Mayhem
@@ -429,7 +429,7 @@ function playStyle(
 function profileBreakdown(
   p: ScoreInput,
   mates: ScoreInput[],
-  lobby: { vision: number; cs: number; dmg: number; runnerUpDmg: number },
+  lobby: { dmg: number; runnerUpDmg: number },
   champion: ChampionProfile | undefined,
   rift: boolean,
   complete: boolean,
@@ -455,11 +455,10 @@ function profileBreakdown(
     value == null
       ? null
       : { value, reference, ratio: reference > 0 ? clamp01(value / reference) : 0 };
-  const fromTeam = (pick: (m: ScoreInput) => number | null | undefined, full: number): Part => {
-    const own = pick(p);
-    const average = mates.reduce((sum, m) => sum + n(pick(m)), 0) / mates.length;
-    return part(own, average * full);
-  };
+  const teamAverage = (pick: (m: ScoreInput) => number | null | undefined) =>
+    mates.reduce((sum, m) => sum + n(pick(m)), 0) / mates.length;
+  const fromTeam = (pick: (m: ScoreInput) => number | null | undefined, full: number): Part =>
+    part(pick(p), teamAverage(pick) * full);
   const perMinute = (value: number | null | undefined, best: number): Part =>
     part(value == null ? null : value / minutesOf(p), best / minutesOf(p));
   const teamKills = mates.reduce((sum, m) => sum + m.kills, 0);
@@ -478,8 +477,8 @@ function profileBreakdown(
     obj: objectives.length
       ? part(objectives.reduce((a, b) => a + b, 0) / objectives.length, 1)
       : null,
-    vision: perMinute(p.visionScore, lobby.vision),
-    cs: perMinute(p.cs, lobby.cs),
+    vision: perMinute(p.visionScore, teamAverage((m) => m.visionScore) * t.full.vision),
+    cs: perMinute(p.cs, teamAverage((m) => m.cs) * t.full.cs),
   };
 
   // A part without data or a benchmark drops out and the others share its weight. It stays in
@@ -544,8 +543,6 @@ function profileBreakdowns(
   }
   const { top, second } = topTwo(participants.map((p) => p.totalDamageDealtToChampions));
   const lobby = {
-    vision: Math.max(0, ...participants.map((p) => n(p.visionScore))),
-    cs: Math.max(0, ...participants.map((p) => n(p.cs))),
     dmg: top,
     runnerUpDmg: second,
   };

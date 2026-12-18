@@ -47,6 +47,7 @@ import {
   computeMatchScores,
   readRating,
 } from "../../src/shared/opScore";
+import { checkForUpdate, downloadAndInstall } from "../../src/main/updater";
 import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
 import { rebuildParticipantsFromPayloads, SCHEMA_VERSION } from "../../src/main/db/schema";
 import {
@@ -1855,6 +1856,37 @@ try {
   });
   assert.match((await cacheDragonAsset(`${CDN}/latest/b.png`)) ?? "", /^dragon-asset:\/\//);
   assert.equal(requested.length, 2);
+} finally {
+  globalThis.fetch = realFetch;
+}
+// ---- the updater refuses anything it cannot verify, before running the installer ----
+const releaseUrl = "https://github.com/dxmegg/Rift-Records/releases/download/v99.0.0/setup.exe";
+const releases = (digest?: string) => () =>
+  Response.json([
+    {
+      tag_name: "v99.0.0",
+      published_at: "2099-01-01T00:00:00Z",
+      html_url: "https://github.com/dxmegg/Rift-Records/releases/tag/v99.0.0",
+      assets: [{ name: "setup.exe", browser_download_url: releaseUrl, size: 3, digest }],
+    },
+  ]);
+const apiUrl = "https://api.github.com/repos/dxmegg/Rift-Records/releases?per_page=20";
+const updaterWindow = new BrowserWindow() as never;
+try {
+  serve({});
+  const foreign = await downloadAndInstall(updaterWindow, "https://evil.example/setup.exe");
+  assert.deepEqual([foreign.success, requested.length], [false, 0]);
+
+  serve({ [apiUrl]: releases() });
+  const unsigned = await downloadAndInstall(updaterWindow, releaseUrl);
+  assert.match(unsigned.error ?? "", /no checksum/);
+  assert.deepEqual(requested, [apiUrl]);
+
+  const wrongDigest = `sha256:${"0".repeat(64)}`;
+  serve({ [apiUrl]: releases(wrongDigest), [releaseUrl]: () => new Response(Buffer.from("abc")) });
+  await checkForUpdate();
+  const tampered = await downloadAndInstall(updaterWindow, releaseUrl);
+  assert.match(tampered.error ?? "", /integrity check/);
 } finally {
   globalThis.fetch = realFetch;
 }

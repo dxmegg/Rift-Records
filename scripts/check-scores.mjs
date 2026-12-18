@@ -123,6 +123,12 @@ assert.equal(stat(bare, "heal"), undefined);
 assert.equal(stat(bare, "taken"), undefined);
 assert.ok(Math.abs(weightSum(bare) - 107.5) < 1e-9);
 assert.ok(stat(computeActive(lobby(420), profiles).get(1), "cs"), "Rift counts farm");
+// Vision and farm are graded against the own team, so an enemy outlier changes nothing
+const farmOutlier = lobby(420, 10, (id) => (id === 6 ? { cs: 900, visionScore: 300 } : {}));
+assert.equal(
+  computeActive(farmOutlier, profiles).get(1).raw,
+  computeActive(lobby(420), profiles).get(1).raw,
+);
 assert.equal(stat(bare, "cs"), undefined);
 // Crowd control weighs by what the champion can do: Master Yi (11) has none, Nautilus (111) a lot.
 const ccOf = (championId, seconds) =>

@@ -1042,10 +1042,13 @@ export function registerIpcHandlers() {
       ? await dialog.showSaveDialog(win, options)
       : await dialog.showSaveDialog(options);
     if (result.canceled || !result.filePath) return { success: false };
+    // Written beside the target and moved over it at the end, so a failed export
+    // never replaces or deletes the backup the user chose to overwrite
+    const partial = `${result.filePath}.part`;
     try {
       const exportResult = await tracked(
         db.writeExportTo(
-          result.filePath,
+          partial,
           (progress) => {
             if (win && !win.isDestroyed()) {
               win.webContents.send("data:export-progress", progress);
@@ -1054,11 +1057,12 @@ export function registerIpcHandlers() {
           mayhemOnly,
         ),
       );
+      fs.renameSync(partial, result.filePath);
       return { success: true, path: result.filePath, games: exportResult.games };
     } catch (err: any) {
       // A partial file would still look like a backup, so don't leave one
       try {
-        fs.rmSync(result.filePath, { force: true });
+        fs.rmSync(partial, { force: true });
       } catch {
         /* nothing more we can do */
       }

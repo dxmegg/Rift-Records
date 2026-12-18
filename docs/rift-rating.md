@@ -19,17 +19,17 @@ Frontline is damage taken plus mitigated: a share of 1.15 with two tank items, o
 
 **Parts.** Each earns `weight × min(1, value / full credit) ^ 1.3`. The weights add up to 107.5.
 
-| Part                            | Full credit at                                    |
-| ------------------------------- | ------------------------------------------------- |
-| KDA                             | 8                                                 |
-| Kill participation              | 90% (Arena: of the subteam)                       |
-| Damage to champions             | 1.6 × team average (Bruiser and Battlemage 2.08)  |
-| Damage taken plus mitigated     | 1.7 × team average (Bruiser and Battlemage 2.21)  |
-| Healing and shields on allies   | 3 × team average                                  |
-| Crowd control a minute          | 1.5 × the champion's usual (half that on Rift)    |
-| Gold earned                     | 1.6 × team average                                |
-| Objectives (Summoner's Rift)    | 1.6 × team average of damage and epic takedowns   |
-| Vision, CS a minute (Rift only) | lobby best; no CS for Support profile or position |
+| Part                            | Full credit at                                                                     |
+| ------------------------------- | ---------------------------------------------------------------------------------- |
+| KDA                             | 8                                                                                  |
+| Kill participation              | 90% (Arena: of the subteam)                                                        |
+| Damage to champions             | 1.6 × team average (Bruiser and Battlemage 2.08)                                   |
+| Damage taken plus mitigated     | 1.7 × team average (Bruiser and Battlemage 2.21)                                   |
+| Healing and shields on allies   | 3 × team average                                                                   |
+| Crowd control a minute          | 1.5 × the champion's usual (half that on Rift)                                     |
+| Gold earned                     | 1.6 × team average                                                                 |
+| Objectives (Summoner's Rift)    | 1.6 × team average of damage and epic takedowns                                    |
+| Vision, CS a minute (Rift only) | 2.3 × team average for vision, 1.5 × for CS; no CS for Support profile or position |
 
 A part with no data, or with no benchmark because the whole team recorded nothing, drops out and the others share its weight. The crowd control weight shrinks for champions who usually apply less than 1.4 s a minute, down to nothing; the usual values are in `src/shared/champion-cc.ts`. Damage taken only weighs for the frontline profiles, Fighter and Tank.
 
