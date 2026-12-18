@@ -19,6 +19,12 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.1.7**
+
+- **(NEW)** Hover a score to see each rating part against your other games on the same champion
+- **(IMPROVED)** Safer exports and updater; vision and CS graded against your own team
+- Various small fixes
+
 **1.1.6**
 
 - **(IMPROVED)** Diagnostic reports: the notice appears inside the app, and reports hold less data
@@ -43,14 +49,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(IMPROVED)** Faster pages: the database is read in the background
 - **(IMPROVED)** Champions, Items, Augments, Match History and Your Profile: keep your place, clear filters, visible load errors
 - **(CHANGED)** Home shows your last session by mode or day; one violet accent in every mode
-- Various small fixes
-
-**1.1.2**
-
-- **(CHANGED)** Rift Rating scores play style, without a win bonus or performance tags; redesigned score window
-- **(IMPROVED)** Live Game on one screen with your full stats beside the teams, end-of-game stats and new best badges
-- **(IMPROVED)** Item value at full shop price; recordings survive an app restart
-- **(IMPROVED)** Easier to read Home and Profile; safer import and storage changes
 - Various small fixes
 
 ## Features
