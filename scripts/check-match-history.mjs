@@ -17,6 +17,7 @@ import {
   purchaseOrder,
   skillOrder,
 } from "../src/shared/match-build.ts";
+import { deathInsights } from "../src/shared/match-insights.ts";
 import { groupTeammates } from "../src/shared/groups.ts";
 import {
   breakdown,
@@ -273,4 +274,22 @@ assert.equal(countText("18:25", 0.5), "18:25");
     { label: "Mayhem", wins: 0, losses: 1, avgScore: null },
   ]);
   assert.equal(modeLabel(3270), "Mayhem");
+}
+
+{
+  const kill = (victim, ms) => ({
+    event_type: "CHAMPION_KILL",
+    victim_id: victim,
+    timestamp_ms: ms,
+  });
+  assert.deepEqual(deathInsights([kill(2, 5000)], 1, 600_000), ["Never died."]);
+  const lines = deathInsights(
+    [kill(1, 120_000), kill(1, 150_000), kill(1, 200_000), kill(1, 250_000), kill(2, 1)],
+    1,
+    900_000,
+  );
+  assert.equal(lines[0], "Died 4 times, about once every 3.8 min.");
+  assert.ok(lines.includes("First death came early, at 2:00."));
+  assert.ok(lines.includes("1 of 4 deaths came within 45 s of the one before."));
+  assert.ok(lines.some((l) => l.startsWith("4 of 4 deaths fell in the first third")));
 }

@@ -22,10 +22,13 @@ export default function HoverCard({
   content,
   children,
   width = 300,
+  rich = false,
 }: {
   content: ReactNode;
   children: ReactNode;
   width?: number;
+  // Own padding and a deeper skin, for content that brings its own header and footer
+  rich?: boolean;
 }) {
   const triggerRef = useRef<HTMLSpanElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -121,7 +124,11 @@ export default function HoverCard({
               width,
               visibility: pos ? "visible" : "hidden",
             }}
-            className="fixed z-50 pointer-events-none rounded-tile border border-lol-border bg-lol-card px-3 py-2 text-caption leading-relaxed text-lol-text"
+            className={
+              rich
+                ? "fixed z-50 pointer-events-none overflow-hidden rounded-card border border-lol-border bg-bg-deep shadow-[0_18px_40px_-12px_rgb(0_0_0/0.85)] animate-in fade-in-0 zoom-in-95 duration-150"
+                : "fixed z-50 pointer-events-none rounded-tile border border-lol-border bg-lol-card px-3 py-2 text-caption leading-relaxed text-lol-text"
+            }
           >
             {content}
           </div>,

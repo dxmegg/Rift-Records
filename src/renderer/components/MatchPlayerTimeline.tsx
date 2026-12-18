@@ -28,14 +28,19 @@ export function MatchPlayerTimeline({
   data,
   players,
   patch,
+  playerId,
 }: {
   data: TimelineData;
   players: Player[];
   patch?: string | null;
+  // Set by the page's own player buttons; without it the panel has its own picker
+  playerId?: number;
 }) {
   const [picked, setPicked] = useState<number | null>(null);
   const player =
-    players.find((p) => p.participantId === picked) ?? players.find((p) => p.isSelf) ?? players[0];
+    players.find((p) => p.participantId === (playerId ?? picked)) ??
+    players.find((p) => p.isSelf) ??
+    players[0];
   const itemData = useItemData(patch);
   const frames = data.frames.filter((f) => f.participant_id === player.participantId);
   const labels = frames.map((f) => clock(f.timestamp_ms));
@@ -66,23 +71,25 @@ export function MatchPlayerTimeline({
         >
           {player.summonerName}
         </Title>
-        <div className="flex flex-wrap gap-1.5">
-          {players.map((p) => (
-            <button
-              key={p.participantId}
-              type="button"
-              aria-pressed={p === player}
-              title={p.summonerName}
-              aria-label={p.summonerName}
-              onClick={() => setPicked(p.participantId)}
-              className={`rounded-tile border-2 p-0.5 ${
-                p === player ? "border-lol-crimson" : "border-transparent opacity-60"
-              }`}
-            >
-              <ChampionIcon championId={p.championId} size={36} className="rounded-tile" />
-            </button>
-          ))}
-        </div>
+        {playerId == null && (
+          <div className="flex flex-wrap gap-1.5">
+            {players.map((p) => (
+              <button
+                key={p.participantId}
+                type="button"
+                aria-pressed={p === player}
+                title={p.summonerName}
+                aria-label={p.summonerName}
+                onClick={() => setPicked(p.participantId)}
+                className={`rounded-tile border-2 p-0.5 ${
+                  p === player ? "border-lol-crimson" : "border-transparent opacity-60"
+                }`}
+              >
+                <ChampionIcon championId={p.championId} size={36} className="rounded-tile" />
+              </button>
+            ))}
+          </div>
+        )}
       </Panel>
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">

@@ -21,6 +21,7 @@ import {
 import { backupFirst } from "./backup-choice";
 import { confirm, registerConfirmIpc } from "./confirm";
 import type { ConfirmOptions } from "../shared/confirm";
+import type { MatchFilters } from "../shared/api";
 import { cacheDragonAsset } from "./dragon-assets";
 import { getBackupDir, getDataDir, getDbDir } from "./paths";
 import { databaseFacts, getDiagnostics } from "./diagnostics";
@@ -194,6 +195,9 @@ function assertQueueFilter(queue: number | number[] | undefined) {
 
 export function registerIpcHandlers() {
   registerConfirmIpc();
+  ipcMain.handle("db:match-summary", (_event, filters?: MatchFilters) =>
+    read("getMatchSummary", filters, filters?.timePeriod),
+  );
   ipcMain.handle(
     "db:match-history",
     (

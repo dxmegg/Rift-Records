@@ -35,14 +35,14 @@ const tone = (percent: number) =>
 function Slider({ percent }: { percent: number }) {
   const color = tone(percent);
   return (
-    <div className="relative mt-2 h-1 rounded-full bg-lol-border">
-      <div className="absolute -top-1 -bottom-1 left-1/2 w-px bg-lol-text/60" />
+    <div className="relative mt-3 h-2 rounded-full bg-white/[0.08]">
+      <div className="absolute -top-1.5 -bottom-1.5 left-1/2 w-px bg-lol-text/60" />
       <div
         className={`absolute inset-y-0 rounded-full ${color}`}
         style={{ left: `${Math.min(percent, 50)}%`, width: `${Math.abs(percent - 50)}%` }}
       />
       <div
-        className={`absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ${color}`}
+        className={`absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full ${color}`}
         style={{ left: `${percent}%` }}
       />
     </div>
@@ -65,32 +65,55 @@ export default function ScorePartsCard({
   const champions = useChampionData();
   if (!data) return <p className="p-1">{error ? "Comparison unavailable." : "Loading…"}</p>;
   const champion = getChampionName(champions, data.champion);
+  // Named only when clearly better or worse than the usual game; the middle stays unjudged
+  const byBelow = [...data.parts].sort((a, b) => b.below - a.below);
+  const first = byBelow[0];
+  const last = byBelow[byBelow.length - 1];
+  const strongest = first && first.below >= 0.65 ? first : undefined;
+  const weakest = last && last !== first && last.below <= 0.35 ? last : undefined;
   if (data.parts.length === 0)
     return <p className="p-1">Not enough {champion} games to compare yet.</p>;
 
   return (
-    <div className="p-1">
-      <p className="font-semibold text-lol-text">
+    <div className="p-1 text-[14px]">
+      <p className="text-[13px] font-semibold uppercase tracking-wide text-lol-text">
         Next to {formatNumber(data.games)} {champion} games
       </p>
-      <ul>
+      {(strongest || weakest) && (
+        <p className="mt-2 text-[15px] leading-snug text-lol-text-bright">
+          {strongest && (
+            <>
+              Strongest: <b className="text-lol-win">{LABELS[strongest.key] ?? strongest.key}</b>
+              .{" "}
+            </>
+          )}
+          {weakest && (
+            <>
+              Weakest: <b className="text-lol-loss-text">{LABELS[weakest.key] ?? weakest.key}</b>.
+            </>
+          )}
+        </p>
+      )}
+      <ul className="mt-1">
         {data.parts.map((part) => {
           const percent = Math.round(part.below * 100);
           return (
-            <li key={part.key} className="border-b border-lol-border py-2.5 last:border-b-0">
+            <li key={part.key} className="border-b border-lol-border/60 py-3 last:border-b-0">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="text-lol-text-bright">{LABELS[part.key] ?? part.key}</span>
-                <span className="font-display text-body font-bold tabular-nums text-lol-text-bright">
+                <span className="text-[15px] font-medium text-lol-text-bright">
+                  {LABELS[part.key] ?? part.key}
+                </span>
+                <span className="font-display text-[17px] font-extrabold tabular-nums text-lol-text-bright">
                   {valueText(part.key, part.value)}
                 </span>
               </div>
               <Slider percent={percent} />
-              <p className="mt-1.5 text-right tabular-nums">more than {percent}%</p>
+              <p className="mt-1.5 text-right text-[13px] tabular-nums">more than {percent}%</p>
             </li>
           );
         })}
       </ul>
-      <p className="mt-1">
+      <p className="mt-1 text-[13px]">
         The line is the usual game. Everyone's recent {scopeLabel(data.queue)} games, measured per
         minute so game length does not matter.
       </p>

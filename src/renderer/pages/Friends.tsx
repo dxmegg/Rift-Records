@@ -10,6 +10,8 @@ import { QueueFilterChips } from "../components/QueueFilterChips";
 import ChampionIcon from "../components/ChampionIcon";
 import SummonerIcon from "../components/SummonerIcon";
 import { FilterChip } from "../components/FilterChip";
+import { EmptyState } from "../components/EmptyState";
+import { Panel } from "../components/Panel";
 import { Button } from "../components/ui/button";
 import { SearchInput } from "../components/SearchInput";
 import { UsersIcon } from "../components/icons";
@@ -32,6 +34,13 @@ type Row = {
   kda: number;
   lastPlayed?: number;
 };
+
+// The three rows on top of the current sort get a medal: gold, then plain
+const PODIUM = [
+  "border-lol-gold/70 bg-lol-gold/15 text-lol-gold-light",
+  "border-lol-border text-lol-text-bright",
+  "border-lol-border text-lol-text-bright",
+];
 
 const winRate = (row: Row) => (row.games > 0 ? (row.wins / row.games) * 100 : 0);
 
@@ -169,7 +178,7 @@ export default function Friends() {
   const { data, loading, error, refetch } = { players, champions, groups }[shownSubject];
   const failed = !loading && !!error;
   const columns =
-    "grid grid-cols-[2.5rem_minmax(12rem,2fr)_4.5rem_6rem_minmax(10rem,1.5fr)_4.5rem_6rem] items-center gap-3 px-4";
+    "grid grid-cols-[2.75rem_minmax(12rem,2fr)_4.5rem_6rem_minmax(10rem,1.5fr)_4.5rem_6rem] items-center gap-3 px-4";
   const header = (key: SortKey, label: string, align = "text-right") => (
     <button
       type="button"
@@ -184,74 +193,86 @@ export default function Friends() {
   );
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-4">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
-            Friends & Foes
-          </h1>
-          <p className="mt-2 text-body text-lol-text">
-            {relation === "friends"
-              ? "People on your team and how you do together"
-              : "People on the other team and how often you beat them"}
-          </p>
+    <div className="flex min-h-full w-full flex-col gap-5">
+      <Panel variant="featured">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
+              Friends & Foes
+            </h1>
+            <p className="mt-2 text-body text-lol-text">
+              {relation === "friends"
+                ? "People on your team and how you do together"
+                : "People on the other team and how often you beat them"}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <QueueFilterChips value={queue} onChange={setQueue} />
+            {(["friends", "enemies"] as const).map((value) => (
+              <FilterChip
+                key={value}
+                active={relation === value}
+                onClick={() => setRelation(value)}
+                className="h-9 px-5"
+              >
+                {value === "friends" ? "Friends" : "Foes"}
+              </FilterChip>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <QueueFilterChips value={queue} onChange={setQueue} />
-          {(["friends", "enemies"] as const).map((value) => (
-            <FilterChip
-              key={value}
-              active={relation === value}
-              onClick={() => setRelation(value)}
-              className="h-9 px-5"
-            >
-              {value === "friends" ? "Friends" : "Foes"}
-            </FilterChip>
-          ))}
+
+        <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+          {highlights.map(({ label, row, value, note, empty }) => {
+            const rate = row ? winRate(row) : 0;
+            return (
+              <Link
+                key={label}
+                to={row?.to ?? "#"}
+                className="group flex min-w-0 flex-col gap-3 rounded-card border border-lol-crimson/30 bg-[linear-gradient(160deg,color-mix(in_srgb,var(--theme-crimson)_16%,var(--theme-card)),var(--theme-card))] p-4 transition-colors hover:border-lol-crimson/70"
+              >
+                <span className="text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
+                  {label}
+                </span>
+                <span className="flex items-center gap-4">
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center">
+                    {row?.icon(56)}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-display text-title font-bold text-lol-text-bright [overflow-wrap:anywhere]">
+                      {row?.name ?? "—"}
+                    </span>
+                    <span className="block text-caption text-lol-text">
+                      {row
+                        ? `${row.wins}W ${row.games - row.wins}L${note}`
+                        : !data
+                          ? loading
+                            ? "Loading…"
+                            : "Not loaded"
+                          : empty}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-display text-headline font-bold tabular-nums text-lol-text-bright">
+                    {row ? value(row) : "—"}
+                  </span>
+                </span>
+                {row && (
+                  <span className="h-1.5 overflow-hidden rounded-full bg-lol-loss/40">
+                    <span className="block h-full bg-lol-win" style={{ width: `${rate}%` }} />
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </div>
-      </div>
 
-      <div className="grid shrink-0 grid-cols-1 gap-3 xl:grid-cols-3">
-        {highlights.map(({ label, row, value, note, empty }) => (
-          <Link
-            key={label}
-            to={row?.to ?? "#"}
-            className="app-tile flex min-w-0 items-center gap-3 !p-4"
-          >
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center">
-              {row?.icon(48)}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-label font-bold uppercase tracking-widest text-fg-subtle">
-                {label}
-              </span>
-              <span className="block font-display text-title font-bold text-lol-text-bright [overflow-wrap:anywhere]">
-                {row?.name ?? "—"}
-              </span>
-              <span className="block text-caption text-lol-text">
-                {row
-                  ? `${row.wins}W ${row.games - row.wins}L${note}`
-                  : !data
-                    ? loading
-                      ? "Loading…"
-                      : "Not loaded"
-                    : empty}
-              </span>
-            </span>
-            <span className="shrink-0 font-display text-section font-bold tabular-nums text-lol-text-bright">
-              {row ? value(row) : "—"}
-            </span>
-          </Link>
-        ))}
-      </div>
+        <p className="mt-3 text-caption text-lol-text">
+          The cards count the selected queue and {relation === "friends" ? "Friends" : "Foes"}.
+          Search and Min games narrow only the list below.
+        </p>
+      </Panel>
 
-      <p className="shrink-0 text-caption text-lol-text">
-        The cards count the selected queue and {relation === "friends" ? "Friends" : "Foes"}. Search
-        and Min games narrow only the list below.
-      </p>
-
-      <div className="app-tile min-w-0 !p-0">
-        <div className="flex flex-wrap items-center gap-2 border-b border-lol-border/60 p-3">
+      <Panel>
+        <div className="mb-4 flex flex-wrap items-center gap-2">
           {(["players", "champions", "groups"] as const)
             .filter((value) => value !== "groups" || relation === "friends")
             .map((value) => (
@@ -282,7 +303,8 @@ export default function Friends() {
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className={`${columns} border-b border-lol-border/40 py-2`}>
+
+        <div className={`${columns} !pl-[17px] pb-2`}>
           <span className="text-right text-caption font-bold text-lol-text">#</span>
           {header(
             "name",
@@ -311,29 +333,41 @@ export default function Friends() {
           </div>
         )}
 
-        {loading || shown.length === 0
-          ? (loading || !failed || data) && (
-              <div className="py-10 text-center text-body text-lol-text" role="status">
-                {loading
+        {loading || shown.length === 0 ? (
+          (loading || !failed || data) && (
+            <EmptyState
+              variant="roomy"
+              text={
+                loading
                   ? "Loading…"
                   : rows.length === 0
                     ? `No ${shownSubject} recorded for this selection.`
-                    : "Nobody matches these filters."}
-              </div>
-            )
-          : shown.slice(0, visible).map((row, index) => {
+                    : "Nobody matches these filters."
+              }
+            />
+          )
+        ) : (
+          <div className="flex flex-col gap-2">
+            {shown.slice(0, visible).map((row, index) => {
               const rate = winRate(row);
+              const win = rate >= 50;
               return (
                 <Link
                   key={row.id}
                   to={row.to}
-                  className={`${columns} border-b border-lol-border/30 py-2 transition-colors last:border-0 hover:bg-white/[0.05]`}
+                  className={`${columns} rounded-card border py-2.5 transition-colors hover:border-lol-crimson/60 ${
+                    win
+                      ? "border-lol-win/30 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-win)_16%,var(--theme-card)),var(--theme-card)_50%)]"
+                      : "border-lol-loss/30 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-loss)_16%,var(--theme-card)),var(--theme-card)_50%)]"
+                  }`}
                 >
-                  <span className="text-right text-caption font-mono tabular-nums text-fg-subtle">
+                  <span
+                    className={`mx-auto grid size-8 place-items-center rounded-tile border font-display text-caption font-bold tabular-nums ${PODIUM[index] ?? "border-transparent text-fg-subtle"}`}
+                  >
                     {index + 1}
                   </span>
                   <span className="flex min-w-0 items-center gap-3">
-                    <span className="shrink-0">{row.icon(34)}</span>
+                    <span className="shrink-0">{row.icon(index < 3 ? 46 : 38)}</span>
                     <span className="text-title font-semibold text-lol-text-bright [overflow-wrap:anywhere]">
                       {row.name}
                     </span>
@@ -347,7 +381,7 @@ export default function Friends() {
                   </span>
                   <span className="flex items-center gap-2">
                     <span
-                      className={`w-14 font-display text-title font-bold tabular-nums ${rate >= 50 ? "text-lol-win" : "text-lol-loss-text"}`}
+                      className={`w-14 font-display text-title font-bold tabular-nums ${win ? "text-lol-win" : "text-lol-loss-text"}`}
                     >
                       {rate.toFixed(1)}%
                     </span>
@@ -364,10 +398,12 @@ export default function Friends() {
                 </Link>
               );
             })}
+          </div>
+        )}
         {!loading && shown.length > visible && (
           <ScrollMore onMore={() => setVisible((n) => n + SCROLL_PAGE)} />
         )}
-      </div>
+      </Panel>
     </div>
   );
 }

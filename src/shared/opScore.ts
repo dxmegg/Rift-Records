@@ -604,6 +604,55 @@ export function computeMatchScores(
   return scores;
 }
 
+// A what-if for the score calculator: the same breakdown with some numbers swapped. What counts as
+// full credit stays as it was in the game, since the team averages behind it came from the real
+// stats. Bonuses follow the counts and the damage lead you give, or stay as scored.
+export function rescoreBreakdown(
+  b: ScoreBreakdown,
+  edit: {
+    values?: Partial<Record<ScoreComponentKey, number>>;
+    multikills?: { double: number; triple: number; quadra: number; penta: number };
+    // Multiple of the runner-up's damage; below the knee it earns nothing
+    lead?: number;
+  },
+): {
+  components: ScoreComponent[];
+  multikill: number;
+  carry: number;
+  raw: number;
+  score: number;
+} {
+  const t = PROFILE_TUNING;
+  const components = b.components.map((c) => {
+    const value = edit.values?.[c.key] ?? c.value;
+    const ratio = c.reference > 0 ? clamp01(value / c.reference) : 0;
+    return { ...c, value, ratio, points: c.weight * ratio ** t.curve };
+  });
+  const m = edit.multikills;
+  const mk = m
+    ? multikillOf({
+        doubleKills: m.double,
+        tripleKills: m.triple,
+        quadraKills: m.quadra,
+        pentaKills: m.penta,
+      } as ScoreInput)
+    : null;
+  const multikill = m
+    ? mk
+      ? (mk.unscaled / MULTIKILL_BONUS.penta) * t.multikill
+      : 0
+    : (b.multikill?.points ?? 0);
+  const carry = edit.lead != null ? carryOf(edit.lead, t.carry) : (b.carry?.points ?? 0);
+  const raw = components.reduce((sum, c) => sum + c.points, 0) + multikill + carry;
+  return {
+    components,
+    multikill,
+    carry,
+    raw,
+    score: Math.round(Math.min(b.flags.afk ? 10 : 100, Math.max(10, raw))),
+  };
+}
+
 // FNV-1a over every number that shapes a score. Part of the startup recompute key, so changing a
 // weight, benchmark or scale rescoring stored games without anyone remembering to bump a version.
 export function scoreConfigHash(): string {

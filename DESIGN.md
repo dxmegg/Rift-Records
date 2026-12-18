@@ -222,7 +222,7 @@ Seven sizes only: 11, 12, 13, 15, 20, 28, 34px.
 
 ## Layout
 
-The full-height desktop window has a narrow mode switcher on the far left, a collapsible sidebar with grouped navigation, and a top bar with a back arrow above the scrolling content. Home is a dashboard of panels and tiles. Matches are grouped by day.
+The full-height desktop window is framed by a black rail on the left and a top bar (back arrow, status, account, actions) that share one background; the scrolling content sits inside that frame with a rounded top-left corner. The rail holds the navigation; the data mode is chosen on the Dev tab. Home is a dashboard of panels and tiles. Matches are grouped by day.
 
 Panels and shared tiles use 16px padding. The shared panel-gap token is 14px. Home's stats and shortcuts grid uses a 16px gap and switches between one, two and four columns as the window widens. The sidebar collapses to icons by user choice.
 
@@ -293,12 +293,10 @@ Solid, precise and compact: small controls, hard edges, uppercase labels, no orn
 
 ### Navigation
 
-- **Mode switcher:** the active button uses a gradient from the mode accent to a darker step (the accent mixed 30% with black), a 1px white border at 15% and the mode’s on-accent text colour.
-- **Sidebar:** Sidebar Black background, 13px medium items with 15px icons, 6px corners, grouped under 11px uppercase labels.
-- **Default:** Ink text, icon at 70%. **Hover:** hover card tone, bright ink.
-- **Active:** the active card tone, a 1px inset ring in the hover seam, text and icon in the mode's light step.
-- **Collapsed:** icons only; the width change animates (layout motion).
-- **In game:** a small dot in the mode accent beside Live game pulses while a game is running; collapsed, it sits on the icon's corner.
+- **Rail:** 88px wide, on the frame background. Tiles are 72 × 62px, 4px-radius slabs with an icon and an 11px uppercase label: Home (a direct link), then the categories Live, Account, Analytics and Collect, with Storage and the Dev tab at the bottom.
+- **Tile states:** resting is a faint accent tint with bright ink and an accent icon; hover strengthens the border and tint, adds the hover glow and scales the icon; open (menu showing) takes the active card tone with a full accent ring; the category holding the current page is the one solid accent block (a gradient from the accent mixed with black), white text.
+- **Menu:** a category opens a short list to the right of the rail, level with its tile: a card with the category title and its pages, 13px medium items with 15px icons, the current page in the active card tone with a 1px inset ring and the mode's light step. It slides in over 220ms and out over 150ms, and closes after a pick, on a click outside, on Esc and 450ms after the pointer leaves the rail and the list. It never pushes the page.
+- **In game:** a small pulsing dot on the Live tile (white on the solid current tile, accent otherwise).
 
 ### Tables
 

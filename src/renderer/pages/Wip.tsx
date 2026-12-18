@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
+import { ModePicker } from "../components/ModePicker";
 import { Panel } from "../components/Panel";
+import { SectionTitle } from "../components/SectionTitle";
 import { useActiveMode } from "../hooks/useActiveMode";
 
 // Folders for what is not finished: each one opens the page holding it
@@ -29,6 +31,10 @@ export default function Wip() {
       <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
         Dev tab
       </h1>
+      <Panel>
+        <SectionTitle>Data mode</SectionTitle>
+        <ModePicker />
+      </Panel>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
         {/* Mayhem has no runes */}
         {FOLDERS.filter((folder) => !(mode === "mayhem" && folder.to === "/runes")).map(

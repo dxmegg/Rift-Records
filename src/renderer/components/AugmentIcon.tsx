@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAugmentData } from "../hooks/useChampions";
 import { CDRAGON_ASSET_URL } from "../lib/constants";
+import GameTooltip from "./GameTooltip";
 import HoverCard from "./HoverCard";
 import RiotText from "./RiotText";
 
@@ -21,6 +23,12 @@ const rarityTextColor: Record<string, string> = {
   kSilver: "text-lol-text",
   kGold: "text-yellow-400",
   kPrismatic: "text-fuchsia-400",
+};
+
+const rarityChip: Record<string, string> = {
+  kSilver: "border-lol-border text-lol-text-bright",
+  kGold: "border-lol-gold/60 bg-lol-gold/15 text-lol-gold-light",
+  kPrismatic: "border-lol-violet/60 bg-lol-violet/20 text-lol-violet",
 };
 
 const fallbackLookups = new Map<number, Promise<string | null>>();
@@ -52,6 +60,7 @@ export default function AugmentIcon({
   showName = false,
   patch,
 }: AugmentIconProps) {
+  const navigate = useNavigate();
   const augmentData = useAugmentData(patch);
   const aug = augmentData[augmentId];
   const [src, setSrc] = useState<string | null>(null);
@@ -105,17 +114,17 @@ export default function AugmentIcon({
 
   return (
     <HoverCard
+      rich
+      width={360}
       content={
         aug ? (
-          <>
-            <div className="mb-1 flex items-baseline justify-between gap-2">
-              <span className={`font-semibold ${nameColor}`}>{name}</span>
-              {rarityLabel && (
-                <span className={`shrink-0 text-label uppercase tracking-wide ${nameColor}`}>
-                  {rarityLabel}
-                </span>
-              )}
-            </div>
+          <GameTooltip
+            icon={src}
+            title={name}
+            chip={rarityLabel || undefined}
+            chipClass={rarityChip[aug.rarity]}
+            hint="Open augment page"
+          >
             {aug.desc ? (
               <RiotText markup={aug.desc} />
             ) : (
@@ -123,12 +132,20 @@ export default function AugmentIcon({
               // generator reads, and retired ones can outlive it.
               <span className="italic text-fg-subtle">No description available.</span>
             )}
-          </>
+          </GameTooltip>
         ) : null
       }
     >
       {/* The native tooltip stays for the moment before augment data lands. */}
-      <div className="flex items-center gap-1.5 min-w-0" title={aug ? undefined : name}>
+      <div
+        className="flex min-w-0 cursor-pointer items-center gap-1.5"
+        title={aug ? undefined : name}
+        // The icon opens its page instead of whatever row or card it sits in
+        onClick={(e) => {
+          e.stopPropagation();
+          navigate(`/augments/${augmentId}`);
+        }}
+      >
         {!loading && src ? (
           <img
             src={src}

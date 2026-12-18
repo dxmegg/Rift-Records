@@ -792,6 +792,64 @@ html[data-motion="off"] .progress-sweep {
   }
 }
 
+/* A match page view or player change: rises in with a fast exponential ease-out */
+@keyframes view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.view-enter {
+  animation: view-enter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* The menu that slides out of the rail, in and out. The Animations switch removes both through
+   the global rule at the top of this file, like every other animation. */
+@keyframes flyout-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes flyout-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-10px) scale(0.97);
+  }
+}
+
+.flyout-in {
+  transform-origin: left top;
+  animation: flyout-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.flyout-out {
+  transform-origin: left top;
+  pointer-events: none;
+  animation: flyout-out 0.15s ease-in both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flyout-in,
+  .flyout-out {
+    animation: none;
+  }
+}
+
 ::selection {
   background: color-mix(in oklab, var(--theme-crimson) 45%, transparent);
   color: var(--theme-text-bright);

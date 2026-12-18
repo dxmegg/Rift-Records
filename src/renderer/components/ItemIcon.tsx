@@ -1,6 +1,9 @@
 import { useState, useEffect, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { getChampionDataVersion, useItemData } from "../hooks/useChampions";
 import { CDRAGON_ASSET_URL } from "../lib/constants";
+import { formatNumber } from "../lib/format";
+import GameTooltip from "./GameTooltip";
 import HoverCard from "./HoverCard";
 import RiotText from "./RiotText";
 
@@ -20,6 +23,7 @@ function stripIconVariant(iconPath: string): string | null {
 }
 
 export default function ItemIcon({ itemId, size = 24, patch }: ItemIconProps) {
+  const navigate = useNavigate();
   const items = useItemData(patch);
   const [src, setSrc] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -89,12 +93,19 @@ export default function ItemIcon({ itemId, size = 24, patch }: ItemIconProps) {
   }
   return (
     <HoverCard
+      rich
+      width={360}
       content={
         item?.name ? (
-          <>
-            <div className="mb-1 font-semibold text-lol-gold-light">{item.name}</div>
+          <GameTooltip
+            icon={src}
+            title={item.name}
+            chip={item.price ? `${formatNumber(item.price)} g` : undefined}
+            chipClass="border-lol-gold/60 bg-lol-gold/15 text-lol-gold-light"
+            hint="Open item page"
+          >
             <RiotText markup={item.description} />
-          </>
+          </GameTooltip>
         ) : null
       }
     >
@@ -105,7 +116,12 @@ export default function ItemIcon({ itemId, size = 24, patch }: ItemIconProps) {
         // and sit on top of the card showing the same name.
         width={size}
         height={size}
-        className="rounded-tile"
+        className="cursor-pointer rounded-tile"
+        // The icon opens its page instead of whatever row or card it sits in
+        onClick={(e) => {
+          e.stopPropagation();
+          navigate(`/items/${itemId}`);
+        }}
       />
     </HoverCard>
   );

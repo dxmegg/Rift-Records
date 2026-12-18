@@ -13,12 +13,13 @@ import {
 import { useNavigate, useNavigationType } from "react-router-dom";
 import { toast } from "sonner";
 import type { MatchListItem } from "../../shared/api";
-import { DayHeader, SessionHeader } from "../components/MatchGroupHeaders";
+import { DayHeader, SessionHeader, SummaryBar } from "../components/MatchGroupHeaders";
 import { groupDaysAndSessions } from "../lib/matchSessions";
 import { useSessionGrouping } from "../hooks/useSessionGrouping";
 import { QUEUE_GROUP_ARENA } from "../../shared/queues";
 import { ChampionCombobox } from "../components/ChampionCombobox";
 import { ContextMenu } from "../components/ContextMenu";
+import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
 import { FilterSelect, ResultTabs, SORT_OPTIONS } from "../components/MatchFilters";
 import { ArrowDownIcon, StarIcon } from "../components/icons";
@@ -28,6 +29,7 @@ import { queueLabel } from "../components/QueueSelect";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useActiveMode } from "../hooks/useActiveMode";
+import { useIpc } from "../hooks/useIpc";
 import { useMatches } from "../hooks/useMatches";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { formatPatch } from "../lib/format";
@@ -111,6 +113,20 @@ export default function MatchHistoryTab() {
       favorites: favoritesOnly,
     },
     PAGE_SIZE,
+  );
+
+  // Counts every game the filters cover, not only the pages loaded so far
+  const { data: summary } = useIpc(
+    () =>
+      window.api.getMatchSummary({
+        championId: championFilter,
+        patch: patchFilter,
+        queue: queueFilter,
+        account,
+        result: resultFilter,
+        favorites: favoritesOnly,
+      }),
+    [championFilter, patchFilter, queueFilter, account, resultFilter, favoritesOnly],
   );
 
   const fetchOptions = useCallback(
@@ -204,6 +220,26 @@ export default function MatchHistoryTab() {
     return () => observer.disconnect();
   }, [loadMore]);
 
+  // The column labels stick while the list scrolls. They are see-through at rest, so the panel's
+  // pointer light reaches them, and solid only once cards pass behind them.
+  const headerSentinelRef = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  const hasMatches = matches.length > 0;
+  useEffect(() => {
+    const el = headerSentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(([entry]) => setStuck(!entry.isIntersecting), {
+      threshold: 0,
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMatches]);
+
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const toggleOpen = useCallback((match: MatchListItem) => {
+    setOpenKey((current) => (current === gameKey(match) ? null : gameKey(match)));
+  }, []);
+
   const rootRef = useRef<HTMLDivElement>(null);
   const goingBack = useNavigationType() === "POP";
   const restored = useRef(false);
@@ -260,6 +296,8 @@ export default function MatchHistoryTab() {
       championName={getChampionName(champData, match.champion_id)}
       onContextMenu={openMenu}
       onOpen={markLeft}
+      onToggle={toggleOpen}
+      open={openKey === gameKey(match)}
       returned={goingBack && gameKey(match) === leftGame}
     />
   );
@@ -267,19 +305,24 @@ export default function MatchHistoryTab() {
   return (
     <div ref={rootRef} className="flex min-h-full w-full flex-col gap-5 pr-4">
       <Panel variant="featured">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-          <h1 className="font-display text-section font-bold text-lol-text-bright">
+        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+          <h1 className="font-display text-headline font-bold text-lol-text-bright">
             Match History
-            <span className="ml-3 text-body font-normal text-lol-text">{total} games</span>
+            <span className="ml-3 rounded-tile bg-white/[0.05] px-2 py-0.5 align-middle font-sans text-body font-semibold tabular-nums text-lol-text">
+              {total} games
+            </span>
           </h1>
+          {summary && summary.games > 0 && <SummaryBar s={summary} />}
         </div>
 
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-card border border-lol-border/60 bg-black/20 p-2">
+        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-card border border-lol-crimson/30 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-crimson)_16%,var(--theme-card)),var(--theme-card)_55%)] p-2">
           <ResultTabs value={resultFilter} onChange={setResultFilter} className="h-[38px]" />
+          <span className="mx-1 h-6 w-px bg-lol-border" aria-hidden="true" />
           <ChampionCombobox
             value={championFilter ?? null}
             onChange={(value) => setChampionFilter(value ?? undefined)}
-            placeholder="Search champion"
+            placeholder="Champion"
+            showControls
           />
           <FilterSelect
             className={SELECT_CLASS}
@@ -305,8 +348,23 @@ export default function MatchHistoryTab() {
               }))}
             />
           )}
-          <span className="mx-1 h-6 w-px bg-lol-border" aria-hidden="true" />
-          <div className="flex items-center gap-2">
+          {filterOptions.hasFavorites && (
+            <span className="mx-1 h-6 w-px bg-lol-border" aria-hidden="true" />
+          )}
+          {filterOptions.hasFavorites && (
+            <FilterChip
+              active={favoritesOnly}
+              onClick={() => setFavoritesOnly((v) => !v)}
+              title={favoritesOnly ? "Showing favorites only" : "Only show favorites"}
+              icon={
+                <StarIcon className="h-3.5 w-3.5" fill={favoritesOnly ? "currentColor" : "none"} />
+              }
+              className={`!h-[38px] !rounded-tile !px-3.5 ${favoritesOnly ? "!text-amber-400" : ""}`}
+            >
+              Favorites
+            </FilterChip>
+          )}
+          <div className="ml-auto flex items-center gap-2">
             <FilterSelect
               className={SELECT_CLASS}
               value={sort}
@@ -326,35 +384,21 @@ export default function MatchHistoryTab() {
                   className={`h-3.5 w-3.5 transition-transform ${sortDir === "asc" ? "rotate-180" : ""}`}
                 />
               }
-              className="!h-[38px] !rounded-tile !px-3.5"
-            >
-              {sortDir === "desc" ? "High → Low" : "Low → High"}
-            </FilterChip>
-            {filterOptions.hasFavorites && (
-              <FilterChip
-                active={favoritesOnly}
-                onClick={() => setFavoritesOnly((v) => !v)}
-                title={favoritesOnly ? "Showing favorites only" : "Only show favorites"}
-                icon={
-                  <StarIcon
-                    className="h-3.5 w-3.5"
-                    fill={favoritesOnly ? "currentColor" : "none"}
-                  />
-                }
-                className={`!h-[38px] !rounded-tile !px-3.5 ${favoritesOnly ? "!text-amber-400" : ""}`}
-              >
-                Favorites
-              </FilterChip>
-            )}
+              className="!h-[38px] !w-[38px] !rounded-tile !p-0"
+            />
           </div>
         </div>
 
         {loading && matches.length === 0 && (
-          <p className="py-8 text-center text-body text-lol-text">Loading matches...</p>
+          <EmptyState variant="roomy" text="Loading matches..." />
         )}
         {!loading && !error && matches.length === 0 && (
-          <div className="flex flex-col items-center gap-3 py-8 text-body text-lol-text">
-            <p>{filtered ? "No games match the current filters." : "No games here yet."}</p>
+          <div className="flex flex-col items-center gap-3">
+            <EmptyState
+              variant="roomy"
+              className="w-full"
+              text={filtered ? "No games match the current filters." : "No games here yet."}
+            />
             {filtered && <FilterChip onClick={clearFilters}>Clear filters</FilterChip>}
           </div>
         )}
@@ -364,9 +408,14 @@ export default function MatchHistoryTab() {
         <div className="pb-1">
           <div className={MATCH_LIST_CLASS}>
             {matches.length > 0 && (
-              <div className="sticky -top-6 z-10 bg-[var(--theme-card)] pt-2">
-                <MatchCardHeader />
-              </div>
+              <>
+                <div ref={headerSentinelRef} aria-hidden="true" className="h-px" />
+                <div
+                  className={`sticky -top-6 z-10 pt-2 ${stuck ? "border-b border-lol-border bg-[var(--theme-card)]" : ""}`}
+                >
+                  <MatchCardHeader sort={sort} />
+                </div>
+              </>
             )}
             {days ? (
               <div className="flex flex-col gap-6">
@@ -420,9 +469,10 @@ export default function MatchHistoryTab() {
               void toggleFavorite(contextMenu.match).catch(failed("Favorite not saved"))
             }
           >
-            <span className={contextMenu.match.favorite ? "text-amber-400" : "text-lol-text"}>
-              {contextMenu.match.favorite ? "★" : "☆"}
-            </span>
+            <StarIcon
+              className={`h-3.5 w-3.5 ${contextMenu.match.favorite ? "text-amber-400" : "text-lol-text"}`}
+              fill={contextMenu.match.favorite ? "currentColor" : "none"}
+            />
             {contextMenu.match.favorite ? "Remove from Favorites" : "Add to Favorites"}
           </MenuItem>
           <MenuItem

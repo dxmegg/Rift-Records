@@ -50,6 +50,8 @@ const PAGE_TITLES: Record<string, string> = {
   test: "Live game",
   "last-game": "Last game",
   "match-history": "Match history",
+  masteries: "Masteries",
+  tools: "Tools",
 };
 
 export function TopBar() {
@@ -82,7 +84,7 @@ export function TopBar() {
   }, []);
 
   return (
-    <header className="titlebar-drag relative z-30 flex h-12 w-full shrink-0 items-center gap-3 border-b border-lol-border/40 bg-black/25 pl-4">
+    <header className="titlebar-drag relative z-30 flex h-12 w-full shrink-0 items-center gap-3 pl-4">
       <button
         type="button"
         onClick={() => navigate(-1)}

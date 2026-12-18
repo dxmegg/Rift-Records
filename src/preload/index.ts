@@ -42,6 +42,8 @@ const api: ElectronAPI = {
   getMatchHistory: (limit: number, offset: number, filters?: MatchFilters) =>
     ipcRenderer.invoke("db:match-history", limit, offset, filters),
 
+  getMatchSummary: (filters?: MatchFilters) => ipcRenderer.invoke("db:match-summary", filters),
+
   getMatchFilterOptions: (
     filters?: Pick<MatchFilters, "championId" | "patch" | "queue" | "account">,
   ) => ipcRenderer.invoke("db:match-filters", filters),

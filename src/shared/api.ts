@@ -179,6 +179,18 @@ export interface MatchFilters {
   timePeriod?: HomeTimePeriod;
 }
 
+// The record of every game a set of filters covers; remakes add to games and playtime only
+export interface MatchSummary {
+  games: number;
+  wins: number;
+  losses: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  avgScore: number | null;
+  playedSec: number;
+}
+
 export interface TrackedAccount {
   puuid: string;
   name: string | null;
@@ -2445,6 +2457,7 @@ export interface ElectronAPI {
     offset: number,
     filters?: MatchFilters,
   ) => Promise<{ matches: MatchListItem[]; total: number }>;
+  getMatchSummary: (filters?: MatchFilters) => Promise<MatchSummary>;
   getMatchFilterOptions: (
     filters?: Pick<MatchFilters, "championId" | "patch" | "queue" | "account">,
   ) => Promise<MatchFilterOptions>;

@@ -4,6 +4,7 @@
 import {
   getMatchHistory,
   getMatchFilterOptions,
+  getMatchSummary,
   getStoredQueues,
   getChampionStatsAll,
   getActivityHeatmap,
@@ -52,6 +53,7 @@ import { getHomeDashboard } from "./home-dashboard";
 export const reads = {
   getMatchHistory,
   getMatchFilterOptions,
+  getMatchSummary,
   getStoredQueues,
   getChampionStatsAll,
   getActivityHeatmap,

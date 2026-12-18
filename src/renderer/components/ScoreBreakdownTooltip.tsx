@@ -1,5 +1,7 @@
 import { ScoreRing } from "./ScoreRing";
-import { useState, type ReactNode, type SyntheticEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
+import { Link } from "react-router-dom";
+import { ChevronRightIcon } from "./icons";
 import { scoreClass, scorePillClass } from "../lib/quality";
 import { formatDuration, formatNumber } from "../lib/format";
 import { useIpc } from "../hooks/useIpc";
@@ -9,7 +11,6 @@ import HoverCard from "./HoverCard";
 import ScorePartsCard from "./ScorePartsCard";
 import { queueLabel, scopeLabel } from "./QueueSelect";
 import { Dialog, DialogContent, DialogTitle } from "./ui/dialog";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import type { MatchDetail, MatchParticipantRecord } from "../../shared/api";
 import {
   readRating,
@@ -18,7 +19,7 @@ import {
   type ScoreComponentKey,
 } from "../../shared/opScore";
 
-const COMPONENT_LABELS: Record<ScoreComponentKey, string> = {
+export const COMPONENT_LABELS: Record<ScoreComponentKey, string> = {
   kda: "KDA",
   kp: "Kill participation",
   dmg: "Damage dealt",
@@ -31,7 +32,7 @@ const COMPONENT_LABELS: Record<ScoreComponentKey, string> = {
   obj: "Objective control",
 };
 
-const LABEL = "text-label font-semibold uppercase tracking-wide text-lol-text";
+const LABEL = "text-[12px] font-semibold uppercase tracking-wide text-lol-text";
 
 const small = (v: number) => (v >= 100 ? formatNumber(v) : Number(v.toFixed(1)).toString());
 
@@ -59,7 +60,7 @@ export function ScoreBreakdownTrigger({
     <span className="contents" onClick={stop} onKeyDown={stop} onContextMenu={stop}>
       <Dialog open={open} onOpenChange={setOpen}>
         <HoverCard
-          width={340}
+          width={400}
           content={
             <ScorePartsCard
               gameId={target.gameId}
@@ -86,7 +87,7 @@ export function ScoreBreakdownTrigger({
         {open && (
           <DialogContent
             aria-describedby={undefined}
-            className="z-[1000] flex max-h-[min(760px,calc(100vh-4rem))] min-h-[min(560px,calc(100vh-4rem))] gap-0 overflow-hidden bg-lol-card p-0 text-lol-text sm:max-w-[min(940px,calc(100%-2rem))]"
+            className="z-[1000] flex h-[90vh] gap-0 overflow-hidden bg-lol-card p-0 text-lol-text sm:max-w-[min(1320px,92vw)]"
           >
             <ScoreWindow {...target} />
           </DialogContent>
@@ -165,11 +166,11 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
     <>
       <nav
         aria-label="Players in this match"
-        className="flex w-56 shrink-0 flex-col gap-3 overflow-y-auto border-r border-lol-border bg-lol-dark py-3"
+        className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-lol-border bg-black/40 py-4"
       >
         {groups.map((group) => (
           <div key={group.label} className="flex flex-col" style={{ flexGrow: group.rows.length }}>
-            <h3 className={`px-3 pb-1 ${LABEL}`}>{group.label}</h3>
+            <h3 className={`px-4 pb-2 ${LABEL}`}>{group.label}</h3>
             {group.rows.map((r) => (
               <button
                 key={r.p.participantId}
@@ -177,11 +178,11 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
                 aria-pressed={r.p === player}
                 autoFocus={r.p === player}
                 onClick={() => setPicked(r.p.participantId)}
-                className={`flex min-h-8 w-full flex-1 items-center gap-2 px-3 text-left text-caption hover:bg-lol-card-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson ${
+                className={`flex min-h-11 w-full flex-1 items-center gap-3 px-4 text-left text-[14px] hover:bg-lol-card-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson ${
                   r.p === player ? "bg-lol-crimson/15 font-semibold text-lol-text-bright" : ""
                 }`}
               >
-                <ChampionIcon championId={r.p.championId} size={24} />
+                <ChampionIcon championId={r.p.championId} size={30} className="rounded-tile" />
                 <span
                   className="min-w-0 flex-1 truncate"
                   title={[getChampionName(champData, r.p.championId), r.p.gameName]
@@ -192,7 +193,7 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
                   {r.p === owner && <span className="ml-1 text-lol-crimson-bright">· You</span>}
                 </span>
                 <span
-                  className={`font-mono font-semibold tabular-nums ${r.score == null ? "" : scoreClass(r.score)}`}
+                  className={`font-mono text-[15px] font-bold tabular-nums ${r.score == null ? "" : scoreClass(r.score)}`}
                 >
                   {r.score?.toFixed(0) ?? "—"}
                 </span>
@@ -203,10 +204,10 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center gap-3 px-6 pt-6 pb-4 pr-14">
-          <ChampionIcon championId={player.championId} size={44} />
+        <header className="flex shrink-0 items-center gap-4 px-6 pt-6 pb-4 pr-14">
+          <ChampionIcon championId={player.championId} size={56} className="rounded-tile" />
           <div className="min-w-0">
-            <DialogTitle className="truncate font-display text-title text-lol-text-bright">
+            <DialogTitle className="truncate font-display text-[22px] font-extrabold text-lol-text-bright">
               {getChampionName(champData, player.championId)}
               {player.gameName && (
                 <span className="ml-2 font-sans text-caption font-normal text-lol-text">
@@ -214,7 +215,7 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
                 </span>
               )}
             </DialogTitle>
-            <p className="mt-1 flex flex-wrap gap-x-2 text-caption tabular-nums">
+            <p className="mt-1 flex flex-wrap gap-x-3 text-[14px] tabular-nums">
               <span>{queueLabel(data.game.queue_id)}</span>
               <span className={player.win ? "text-lol-win" : "text-lol-loss-text"}>
                 {player.win ? "Win" : "Loss"}
@@ -248,36 +249,6 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
 const ordinalRules = new Intl.PluralRules("en", { type: "ordinal" });
 const ordinalSuffix = { one: "st", two: "nd", few: "rd", other: "th", zero: "th", many: "th" };
 
-function ScoreHint({
-  children,
-  className,
-  text,
-}: {
-  children: ReactNode;
-  className: string;
-  text: string;
-}) {
-  return (
-    <Tooltip disableHoverableContent>
-      <TooltipTrigger
-        type="button"
-        className={`cursor-help text-left focus-visible:outline-2 focus-visible:outline-lol-crimson ${className}`}
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent
-        side="top"
-        sideOffset={8}
-        collisionPadding={12}
-        sticky="always"
-        className="z-[1010] max-w-[min(18rem,calc(100vw-24px))] rounded-tile border-lol-border bg-lol-card-hover text-caption text-lol-text-bright"
-      >
-        {text}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
 // Below this many scores of one champion a percentile says more about the sample than the game
 const MIN_SCORES = 20;
 function ScoreStanding({
@@ -300,19 +271,19 @@ function ScoreStanding({
   );
   // The line keeps its height while loading, so the table below does not jump
   if (!data)
-    return <p className="mt-1 min-h-7 text-caption">{error && "Comparison unavailable."}</p>;
+    return <p className="mt-1 min-h-7 text-[14px]">{error && "Comparison unavailable."}</p>;
   const scores = data.rows.reduce((sum, row) => sum + row.n, 0);
   const mode = scopeLabel(data.queue);
   if (scores < MIN_SCORES) {
     return (
-      <p className="mt-1 min-h-7 text-caption">
+      <p className="mt-1 min-h-7 text-[14px]">
         Not enough {championName} scores in {mode} to compare ({scores} of {MIN_SCORES})
       </p>
     );
   }
   const below = data.rows.reduce((sum, row) => sum + (row.score < score ? row.n : 0), 0);
   return (
-    <p className="mt-1 min-h-7 text-caption">
+    <p className="mt-1 min-h-7 text-[14px]">
       Better than <b className="text-lol-text-bright">{Math.round((below / scores) * 100)}%</b> of{" "}
       {puuid ? "your " : ""}
       {formatNumber(scores)} {championName} scores {puuid ? "" : "from all players "}in {mode}
@@ -320,7 +291,7 @@ function ScoreStanding({
   );
 }
 
-const ordinal = (place: number) => `${place}${ordinalSuffix[ordinalRules.select(place)]}`;
+export const ordinal = (place: number) => `${place}${ordinalSuffix[ordinalRules.select(place)]}`;
 
 // Better half of the lobby is green, worse half red
 function placeTone(place: number, lobby: number) {
@@ -348,6 +319,7 @@ export function Breakdown({
   // Compare with this account's games only
   onlyPuuid?: string;
 }) {
+  const [openKey, setOpenKey] = useState<ScoreComponentKey | null>(null);
   // The 10 floor, the 100 cap or the idle limit: the rows then do not add up to the score
   const clamped = Math.round(breakdown.raw) !== breakdown.score;
   // Why the player was scored with these weights
@@ -384,20 +356,15 @@ export function Breakdown({
 
   return (
     <>
-      <div className="-mx-6 flex items-center gap-5 border-y border-lol-border bg-lol-dark px-6 py-4">
-        <div className="flex shrink-0 flex-col items-center gap-1">
+      <div className="-mx-6 flex items-center gap-6 border-y border-lol-border bg-black/40 px-6 py-5">
+        <div className="flex shrink-0 flex-col items-center gap-1.5">
           <ScoreRing score={breakdown.score} />
-          <ScoreHint
-            className={`${LABEL} underline decoration-fg-subtle decoration-dotted underline-offset-4`}
-            text="Grades how you played, not whether you won. From 10 to 100."
-          >
-            Rift Rating
-          </ScoreHint>
+          <span className={LABEL}>Rift Rating</span>
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-3">
             {place != null && (
-              <span className="font-display text-headline font-bold text-lol-text-bright">
+              <span className="font-display text-[26px] font-extrabold leading-tight text-lol-text-bright">
                 {ordinal(place)} of {size} in this match
               </span>
             )}
@@ -410,12 +377,21 @@ export function Breakdown({
             score={breakdown.score}
             puuid={onlyPuuid}
           />
+          <p className="text-[13px] text-lol-text">
+            Grades how you played, not whether you won. From 10 to 100.{" "}
+            <Link
+              to="/tools"
+              className="font-semibold text-lol-crimson-bright hover:text-lol-text-bright"
+            >
+              How is it calculated? →
+            </Link>
+          </p>
         </div>
       </div>
 
-      {weights && <p className="mt-3 text-caption">{weights}</p>}
+      {weights && <p className="mt-4 text-[14px]">{weights}</p>}
       {(strongest || costliest) && (
-        <p className="mt-1 text-body text-lol-text-bright">
+        <p className="mt-1.5 text-[16px] text-lol-text-bright">
           {strongest && (
             <>
               Best: <b className="text-lol-win">{COMPONENT_LABELS[strongest.key]}</b> (
@@ -431,8 +407,8 @@ export function Breakdown({
         </p>
       )}
 
-      <div role="table" aria-label="Score categories" className="mt-4">
-        <div role="row" className={`${COLUMNS} border-b border-lol-border pb-1 ${LABEL}`}>
+      <div role="table" aria-label="Score categories" className="mt-5">
+        <div role="row" className={`${COLUMNS} px-3 pb-2 ${LABEL}`}>
           <span role="columnheader">Category</span>
           <span role="columnheader" className="text-right">
             Value
@@ -442,102 +418,118 @@ export function Breakdown({
             Points
           </span>
         </div>
-        {rows.map((c) => {
-          const tone = c.rank == null ? null : placeTone(c.rank, size);
-          const benchmark = componentValue(c, c.reference);
-          const full = `Full credit at ${benchmark}.`;
-          const note =
-            c.key === "obj"
-              ? `Objective damage plus credit for epic monster takedowns. ${full}`
-              : c.key === "taken"
-                ? `Damage taken plus mitigated. ${full}`
-                : full;
-          return (
+        <div className="flex flex-col gap-1.5">
+          {rows.map((c) => {
+            const tone = c.rank == null ? null : placeTone(c.rank, size);
+            const open = openKey === c.key;
+            const detail = [
+              c.key === "obj"
+                ? "Objective damage plus credit for epic monster takedowns."
+                : c.key === "taken"
+                  ? "Damage taken plus mitigated."
+                  : "",
+              `Full credit at ${componentValue(c, c.reference)}.`,
+              `You earned ${c.points.toFixed(1)} of ${c.weight.toFixed(1)} points.`,
+              c.rank == null
+                ? "No place: not every player in this match is measured in this category."
+                : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+            return (
+              <div
+                role="row"
+                key={c.key}
+                className="overflow-hidden rounded-card border border-lol-border/60 bg-lol-card/60"
+              >
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => setOpenKey(open ? null : c.key)}
+                  className={`${COLUMNS} w-full px-3 py-3 text-left text-[15px] transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson`}
+                >
+                  <span role="cell" className="flex items-center gap-2">
+                    <ChevronRightIcon
+                      aria-hidden="true"
+                      className={`size-4 shrink-0 text-lol-text transition-transform ${open ? "rotate-90" : ""}`}
+                    />
+                    <span className="font-semibold text-lol-text-bright">
+                      {COMPONENT_LABELS[c.key]}
+                    </span>
+                  </span>
+                  <span role="cell" className="text-right font-mono tabular-nums">
+                    {componentValue(c, c.value)}
+                  </span>
+                  <span role="cell" className="flex items-center gap-2">
+                    {c.rank != null && tone ? (
+                      <>
+                        <span aria-hidden="true" className="relative mx-1 h-1.5 flex-1">
+                          <i className="absolute inset-y-0 left-0 w-1/2 rounded-l-full bg-lol-loss/45" />
+                          <i className="absolute inset-y-0 right-0 w-1/2 rounded-r-full bg-lol-win/45" />
+                          <i
+                            className={`place-dot absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ${tone.dot}`}
+                            style={{
+                              left: `${((size - c.rank) / Math.max(1, size - 1)) * 100}%`,
+                            }}
+                          />
+                        </span>
+                        <b className={`w-11 text-right font-mono tabular-nums ${tone.text}`}>
+                          {ordinal(c.rank)}
+                        </b>
+                      </>
+                    ) : (
+                      <span className="ml-auto text-lol-text">—</span>
+                    )}
+                  </span>
+                  <span role="cell" className="text-right font-mono tabular-nums">
+                    <b className="text-[17px] text-lol-text-bright">{Math.round(c.points)}</b> /{" "}
+                    {Math.round(c.weight)}
+                  </span>
+                </button>
+                {open && (
+                  <p className="border-t border-lol-border/50 bg-black/25 px-4 py-3 text-[14px] leading-relaxed">
+                    {detail}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+          {bonuses.map((b) => (
             <div
               role="row"
-              key={c.key}
-              className={`${COLUMNS} border-b border-lol-border/50 py-2 text-body`}
+              key={b.label}
+              className="flex items-center gap-3 rounded-card border border-lol-gold/40 bg-lol-gold/10 px-4 py-3 text-[15px]"
             >
-              <span role="cell">
-                <ScoreHint
-                  className="text-lol-text-bright underline decoration-fg-subtle decoration-dotted underline-offset-4"
-                  text={`${note} ${c.points.toFixed(1)} of ${c.weight.toFixed(1)} points.`}
-                >
-                  {COMPONENT_LABELS[c.key]}
-                </ScoreHint>
+              <span role="cell" className="font-semibold text-lol-gold-light">
+                {b.label}
               </span>
-              <span role="cell" className="text-right font-mono tabular-nums">
-                {componentValue(c, c.value)}
-              </span>
-              <span role="cell" className="flex items-center gap-2">
-                {c.rank != null && tone ? (
-                  <>
-                    <span aria-hidden="true" className="relative mx-1 h-1 flex-1">
-                      <i className="absolute inset-y-0 left-0 w-1/2 rounded-l-full bg-lol-loss/45" />
-                      <i className="absolute inset-y-0 right-0 w-1/2 rounded-r-full bg-lol-win/45" />
-                      <i
-                        className={`place-dot absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${tone.dot}`}
-                        style={{ left: `${((size - c.rank) / Math.max(1, size - 1)) * 100}%` }}
-                      />
-                    </span>
-                    <b className={`w-10 text-right font-mono tabular-nums ${tone.text}`}>
-                      {ordinal(c.rank)}
-                    </b>
-                  </>
-                ) : (
-                  <ScoreHint
-                    className="ml-auto"
-                    text="No place: not every player in this match is measured in this category."
-                  >
-                    —
-                  </ScoreHint>
-                )}
-              </span>
-              <span role="cell" className="text-right font-mono tabular-nums">
-                <b className="text-lol-text-bright">{Math.round(c.points)}</b> /{" "}
-                {Math.round(c.weight)}
+              {b.note && (
+                <span role="cell" className="text-[14px] text-lol-text">
+                  {b.note}
+                </span>
+              )}
+              <span
+                role="cell"
+                className="ml-auto font-mono font-bold tabular-nums text-lol-gold-light"
+              >
+                {b.points > 0 ? "+" : "−"}
+                {Math.round(Math.abs(b.points))}
               </span>
             </div>
-          );
-        })}
-        {bonuses.map((b) => (
-          <div
-            role="row"
-            key={b.label}
-            className={`${COLUMNS} border-b border-lol-border/50 py-2 text-body`}
-          >
-            <span role="cell" className="col-span-3">
-              {b.note ? (
-                <ScoreHint
-                  className="underline decoration-fg-subtle decoration-dotted underline-offset-4"
-                  text={b.note}
-                >
-                  {b.label}
-                </ScoreHint>
-              ) : (
-                b.label
-              )}
-            </span>
-            <span role="cell" className="text-right font-mono tabular-nums">
-              {b.points > 0 ? "+" : "−"}
-              {Math.round(Math.abs(b.points))}
-            </span>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       {uncounted.length > 0 && (
-        <p className="mt-2 text-caption">Not counted: {uncounted.join(", ")}</p>
+        <p className="mt-3 text-[13px]">Not counted: {uncounted.join(", ")}</p>
       )}
 
       {breakdown.flags.afk && (
-        <div className="mt-2 text-caption font-semibold text-warning">
-          AFK: rating limited to 10
-        </div>
+        <div className="mt-3 text-[13px] font-semibold text-warning">AFK: rating limited to 10</div>
       )}
 
       {clamped && (
-        <div className="mt-2 text-caption text-lol-text">
+        <div className="mt-3 text-[13px] text-lol-text">
           Raw total {breakdown.raw.toFixed(1)}, limited to {breakdown.score.toFixed(0)}
         </div>
       )}

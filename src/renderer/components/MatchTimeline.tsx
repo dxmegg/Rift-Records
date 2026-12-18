@@ -59,7 +59,9 @@ export function MatchTimeline({
   players,
   patch,
   gameMode,
+  playerId,
 }: {
+  playerId?: number;
   gameId: number;
   players: Player[];
   patch?: string | null;
@@ -144,7 +146,7 @@ export function MatchTimeline({
           )}
         </Panel>
       </div>
-      <MatchPlayerTimeline data={data} players={players} patch={patch} />
+      <MatchPlayerTimeline data={data} players={players} patch={patch} playerId={playerId} />
     </div>
   );
 }

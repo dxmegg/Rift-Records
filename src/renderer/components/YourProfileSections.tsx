@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import type { MatchListItem } from "../../shared/api";
 import { Link } from "react-router-dom";
 import type {
   ActivityHeatmapDay,
@@ -107,6 +108,12 @@ export function YourProfileSections({
 }) {
   const queue = useScopedQueue(undefined);
   const { matches, loading, error } = useMatches({ queue, account, timePeriod }, RECENT_GAMES);
+  // One match open at a time; the combined view can list a game once per account
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const toggleOpen = useCallback((match: MatchListItem) => {
+    const key = `${match.game_id}:${match.puuid}`;
+    setOpenKey((current) => (current === key ? null : key));
+  }, []);
 
   const { data: dashboard, error: dashboardError } = useIpc<DashboardData>(
     () => window.api.getDashboard({ queue, account, timePeriod }),
@@ -211,6 +218,8 @@ export function YourProfileSections({
                     key={`${match.game_id}-${index}`}
                     match={match}
                     championName={getChampionName(champData, match.champion_id)}
+                    onToggle={toggleOpen}
+                    open={openKey === `${match.game_id}:${match.puuid}`}
                   />
                 ))}
               </div>

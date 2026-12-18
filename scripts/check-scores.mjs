@@ -4,6 +4,7 @@ import {
   completeArenaLobby,
   computeMatchScoreBreakdowns as computeActive,
   readRating,
+  rescoreBreakdown,
 } from "../src/shared/opScore.ts";
 
 const player = (id, over = {}) => ({
@@ -186,5 +187,20 @@ for (const damaged of [
   { version: 1 },
 ]) {
   assert.equal(readRating(JSON.stringify({ ...first, ...damaged })), null);
+}
+// The calculator: no edits gives the stored score back; a better value never lowers it
+{
+  const mine = computeActive(lobby(450), classMap).get(3);
+  const same = rescoreBreakdown(mine, {});
+  assert.equal(same.score, mine.score);
+  assert.ok(Math.abs(same.raw - mine.raw) < 1e-9);
+  const more = rescoreBreakdown(mine, { values: { kda: stat(mine, "kda").value * 2 } });
+  assert.ok(more.raw >= mine.raw);
+  const penta = rescoreBreakdown(mine, {
+    multikills: { double: 3, triple: 1, quadra: 0, penta: 1 },
+  });
+  assert.ok(Math.abs(penta.multikill - 7) < 1e-9);
+  assert.equal(rescoreBreakdown(mine, { lead: 1.1 }).carry, 0);
+  assert.ok(Math.abs(rescoreBreakdown(mine, { lead: 1.7 }).carry - 7) < 1e-9);
 }
 console.log("score checks passed");
