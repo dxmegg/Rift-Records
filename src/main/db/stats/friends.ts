@@ -12,13 +12,7 @@ import {
   GAME_MAX_STATS_SQL,
 } from "../filters";
 import { displayName } from "../payloads";
-import {
-  activeThresholds,
-  groupByGame,
-  scoreInputsFromRows,
-  SCORE_ROW_COLUMNS,
-  type ScoreRow,
-} from "../scoring";
+import { groupByGame, scoreInputsFromRows, SCORE_ROW_COLUMNS, type ScoreRow } from "../scoring";
 
 // The id the Friends list keys a teammate on — puuid when we know it, so name
 // changes don't split a player in two.
@@ -347,7 +341,6 @@ ${GAME_MAX_STATS_SQL}
       lastPlayed: first.ended_at,
     };
 
-    const thresholds = activeThresholds();
     for (const row of ourMatches) {
       const friend = byGame.get(row.game_id);
       if (!friend) continue;
@@ -371,11 +364,9 @@ ${GAME_MAX_STATS_SQL}
       champ.assists += friend.assists;
 
       const gameRows = scoreRows.get(row.game_id) ?? [];
-      const friendScore = computeMatchScores(
-        scoreInputsFromRows(gameRows),
-        getChampionData(),
-        thresholds,
-      ).get(friend.participant_id);
+      const friendScore = computeMatchScores(scoreInputsFromRows(gameRows), getChampionData()).get(
+        friend.participant_id,
+      );
       const friendStats = gameRows.find((p) => p.participant_id === friend.participant_id);
 
       const base = {

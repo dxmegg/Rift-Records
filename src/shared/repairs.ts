@@ -4,7 +4,6 @@
 export type RepairToolId =
   | "repair"
   | "recalculate-scores"
-  | "rebuild-thresholds"
   | "teams-and-bans"
   | "timeline-fields"
   | "merge-accounts"
@@ -31,13 +30,6 @@ export const REPAIR_TOOLS: RepairTool[] = [
     title: "Recalculate scores",
     what: "Rescores every stored game with the current system, for your accounts and every other player.",
     risk: "Rewrites every score and badge. Only a backup brings the old ones back.",
-    needsBackup: true,
-  },
-  {
-    id: "rebuild-thresholds",
-    title: "Rebuild score thresholds",
-    what: "Learns what each champion usually reaches with each build from your stored games (where you have fewer games than the built-in table, its values stay), keeps the table in the app (a full export carries it), then rescores every game with it.",
-    risk: "Rewrites every score and badge, and replaces the table the scores used before. Only a backup brings them back.",
     needsBackup: true,
   },
   {

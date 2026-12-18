@@ -153,7 +153,7 @@ export function insertTrackedStatsOnly(gameId: number, puuid: string): TrackedOn
              double_kills, triple_kills, quadra_kills, penta_kills,
              total_damage_dealt, total_damage_taken, gold_earned, total_heal,
              largest_killing_spree, total_damage_dealt_all,
-             largest_critical_strike, spell1, spell2,
+             largest_critical_strike, spell1, spell2, true_damage_dealt,
              ${SCORE_EXTRA_COLUMNS}
       FROM match_participants
       WHERE game_id = ?

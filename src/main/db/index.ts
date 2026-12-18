@@ -34,7 +34,6 @@ export {
   backfillParticipantScores,
   repairDerivedScores,
   recalculateAllScores,
-  rebuildScoreThresholds,
   runScoreBackfillIfNeeded,
   parsePatch,
   detectRemake,

@@ -40,16 +40,13 @@ import {
   getTrendsAugments,
   getScoreSpread,
   getLastGame,
-  scoreFormulaKey,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
 import {
   computeMatchScoreBreakdowns,
   computeMatchScores,
   readRating,
-  styleListsHash,
 } from "../../src/shared/opScore";
-import { BUILT_IN_THRESHOLDS } from "../../src/shared/score-thresholds-data";
 import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
 import { rebuildParticipantsFromPayloads, SCHEMA_VERSION } from "../../src/main/db/schema";
 import {
@@ -1744,7 +1741,7 @@ for (const key of ["items", "damageSelfMitigated"] as const) {
 const mayhemBreakdowns = computeMatchScoreBreakdowns(sqliteInputs, getChampionData());
 // Only the first player mitigated damage, only the second healed allies
 assert.equal(mayhemBreakdowns.get(1)?.cls, "Tank");
-assert.equal(mayhemBreakdowns.get(2)?.cls, "Healer");
+assert.equal(mayhemBreakdowns.get(2)?.cls, "Support");
 // A stored breakdown reads back as it was computed
 const stored = computeMatchScores(sqliteInputs, getChampionData()).get(1);
 assert.deepEqual(
@@ -1834,35 +1831,6 @@ for (const empty of [
 ]) {
   assert.deepEqual(empty, []);
 }
-// ---- an own threshold table travels with a full export and the import rescores with it ----
-const scoreRows = () =>
-  db
-    .prepare("SELECT score FROM match_participants ORDER BY game_id, participant_id LIMIT 1000")
-    .all();
-await openDb("own-table-source");
-await seed();
-const builtInKey = scoreFormulaKey();
-// The built-in entries with lower thresholds: any valid table moves the rescore key
-const ownTable = {
-  lists: styleListsHash(),
-  entries: Object.fromEntries(
-    Object.entries(BUILT_IN_THRESHOLDS.entries).map(([key, e]) => [
-      key,
-      e?.map((v, i) => (i === 0 ? 99 : v / 5)),
-    ]),
-  ),
-};
-setSetting("score_thresholds", JSON.stringify(ownTable));
-assert.notEqual(scoreFormulaKey(), builtInKey);
-await recalculateAllScores();
-const ownTableScores = scoreRows();
-const ownTableFile = path.join(base, "own-table.json.gz");
-await writeExportTo(ownTableFile);
-await openDb("own-table-target");
-await importData(ownTableFile);
-assert.equal(getSetting("score_thresholds"), JSON.stringify(ownTable));
-assert.equal(getSetting("score_formula_version"), scoreFormulaKey());
-assert.deepEqual(scoreRows(), ownTableScores);
 // ---- icon downloads follow redirects only between the allowed hosts ----
 const realFetch = globalThis.fetch;
 const requested: string[] = [];
