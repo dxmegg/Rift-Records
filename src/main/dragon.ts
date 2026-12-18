@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { getDataDir } from "./paths";
+import { userAgent } from "./user-agent";
 import augmentDescriptions from "./augment-descriptions.json";
 import { addQueueLabels, QUEUE_LABELS, toQueueNames } from "../shared/queues";
 import { type StaticSet, withModeChampions } from "../shared/static-data";
@@ -39,7 +40,7 @@ async function fetchJson(url: string, options: FetchJsonOptions = {}): Promise<a
     let res: Response;
     try {
       res = await fetch(url, {
-        headers: { "User-Agent": "RiftRecords/1.1.0" },
+        headers: { "User-Agent": userAgent() },
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
     } catch (error) {
@@ -908,7 +909,7 @@ async function probeUrl(url: string): Promise<IconProbe> {
   try {
     const res = await fetch(url, {
       method: "HEAD",
-      headers: { "User-Agent": "RiftRecords/1.1.0" },
+      headers: { "User-Agent": userAgent() },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (res.ok) return "ok";

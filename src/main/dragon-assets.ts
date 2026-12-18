@@ -11,6 +11,7 @@ import fs from "fs";
 import path from "path";
 import { protocol } from "electron";
 import { getDataDir } from "./paths";
+import { userAgent } from "./user-agent";
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_FETCH_ATTEMPTS = 3;
@@ -131,9 +132,16 @@ async function downloadDragonAsset(remoteUrl: string): Promise<string | null> {
     for (let attempt = 0; attempt < MAX_FETCH_ATTEMPTS; attempt++) {
       try {
         const response = await fetch(remoteUrl, {
-          headers: { "User-Agent": "RiftRecords/1.1.0" },
+          headers: { "User-Agent": userAgent() },
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
+        // CommunityDragon redirects /latest/ paths, so redirects are followed; only where they
+        // ended is checked against the allowed hosts
+        if (!isAllowedRemoteUrl(response.url)) {
+          console.error(`[dragon-assets] redirected off the allowed hosts: ${hash.slice(0, 8)}`);
+          sessionFailures.add(remoteUrl);
+          return null;
+        }
         if (!response.ok) {
           if (!RETRYABLE_STATUSES.has(response.status) || attempt === MAX_FETCH_ATTEMPTS - 1) {
             console.error(

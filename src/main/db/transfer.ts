@@ -1,7 +1,4 @@
 import fs from "fs";
-import os from "os";
-import path from "path";
-import Database from "better-sqlite3";
 import zlib from "zlib";
 import { pipeline } from "stream";
 import { pipeline as pipelineDone } from "stream/promises";
@@ -18,9 +15,8 @@ import {
   repairDerivedScores,
   scoreFormulaKey,
 } from "./scoring";
-import { createTimelineWriter } from "./timeline";
+import { createTimelineImporter, TIMELINE_PAGE_SIZE } from "./transfer-timeline";
 import { invalidateDashboardCache } from "./dashboard-cache";
-import { parseTimeline } from "../timeline";
 import { rebuildParticipantsFromPayloads } from "./schema";
 import type { ExportProgress, ImportProgress } from "../../shared/api";
 import { MAYHEM_QUEUE_IDS } from "../../shared/queues";
@@ -30,7 +26,6 @@ import { MAYHEM_QUEUE_IDS } from "../../shared/queues";
 // Every record is written independently so neither the exporter nor importer
 // needs to materialize the complete backup as one V8 string.
 const EXPORT_PAGE_SIZE = 200;
-const TIMELINE_PAGE_SIZE = 5000;
 const EXPORT_BATCH_LENGTH = 1 << 20;
 // Settings that describe this computer or this database file: never exported, and ignored when an
 // older file still carries them
@@ -618,14 +613,6 @@ export async function importData(
         (puuid, platform, last_sync_at, last_match_id, complete)
       VALUES (?, ?, ?, ?, ?)
     `);
-  const writeTimeline = createTimelineWriter();
-  const restoreStatus = db.prepare(`
-      INSERT OR REPLACE INTO match_timeline_status
-        (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `);
-  const deleteTimelineFrames = db.prepare("DELETE FROM match_timeline_frames WHERE game_id = ?");
-  const deleteTimelineEvents = db.prepare("DELETE FROM match_timeline_events WHERE game_id = ?");
   const restoreFrame = rowRestorer("match_timeline_frames");
   const restoreEvent = rowRestorer("match_timeline_events");
   const restoreLivePeak = rowRestorer("live_stat_peaks");
@@ -678,6 +665,11 @@ export async function importData(
     ).fp;
   const summonersBefore = summonerFingerprint();
   let fileVersion = 0;
+  const timelines = createTimelineImporter({
+    fileVersion: () => fileVersion,
+    restoreFrame,
+    restoreEvent,
+  });
   const restoreFavorite = db.prepare(
     "UPDATE games SET favorite = ? WHERE game_id = ? AND favorite IS NOT ?",
   );
@@ -699,101 +691,12 @@ export async function importData(
   );
 
   const games: Array<{ data: any }> = [];
-  const statuses: Array<{ data: any }> = [];
-  const frames: Array<{ data: any }> = [];
-  const events: Array<{ data: any }> = [];
   const telemetry: Array<Record<string, number>> = [];
   const challenges: Array<{
     game_id: number;
     participant_id: number;
     values: Record<string, number>;
   }> = [];
-  type TimelinePart = "status" | "frame" | "event";
-  const timelineRoutes = new Map<number, "keep" | "replace" | "append">();
-  const timelineExists = db
-    .prepare(`
-    SELECT EXISTS(SELECT 1 FROM match_timeline_status WHERE game_id = @id)
-        OR EXISTS(SELECT 1 FROM match_timeline_frames WHERE game_id = @id)
-        OR EXISTS(SELECT 1 FROM match_timeline_events WHERE game_id = @id)
-  `)
-    .pluck();
-  const timelineRoute = (gameId: number) => {
-    const route =
-      timelineRoutes.get(gameId) ?? (timelineExists.get({ id: gameId }) ? "replace" : "append");
-    timelineRoutes.set(gameId, route);
-    return route;
-  };
-  const hasSavedTimelineData = db
-    .prepare(`
-      SELECT EXISTS(SELECT 1 FROM match_timeline_status WHERE game_id = @id AND raw_gz IS NOT NULL)
-          OR EXISTS(SELECT 1 FROM match_timeline_frames WHERE game_id = @id)
-          OR EXISTS(SELECT 1 FROM match_timeline_events WHERE game_id = @id)
-    `)
-    .pluck();
-  // A complete, equally recent or newer timeline needs no work.
-  const storedTimeline = db.prepare(`
-    SELECT 1 FROM match_timeline_status s
-    WHERE s.game_id = ? AND s.fetch_error IS NULL AND (? OR s.fetched_at >= ?)
-      AND s.frame_count = (SELECT COUNT(*) FROM match_timeline_frames f WHERE f.game_id = s.game_id)
-      AND s.event_count = (SELECT COUNT(*) FROM match_timeline_events e WHERE e.game_id = s.game_id)
-  `);
-  // Exports group records by kind. Replacements can span the whole stream, so stage them on disk.
-  let stagingDir: string | undefined;
-  let staged: Database.Database | undefined;
-  let stageInsert: Database.Statement | undefined;
-  let skippedTimelines = 0;
-  const stageTimeline = (
-    kind: TimelinePart,
-    row: Record<string, unknown>,
-    index: unknown = 0,
-    participant: unknown = 0,
-  ) => {
-    if (!stageInsert) {
-      stagingDir = fs.mkdtempSync(path.join(os.tmpdir(), "rift-timeline-import-"));
-      staged = new Database(path.join(stagingDir, "timelines.db"));
-      staged.exec(`
-        CREATE TABLE timeline_parts (
-          game_id INTEGER NOT NULL, kind TEXT NOT NULL, row_index INTEGER NOT NULL,
-          participant_id INTEGER NOT NULL, body TEXT NOT NULL,
-          PRIMARY KEY (game_id, kind, row_index, participant_id)
-        ) WITHOUT ROWID;
-        BEGIN;
-      `);
-      stageInsert = staged.prepare("INSERT INTO timeline_parts VALUES (?, ?, ?, ?, ?)");
-    }
-    stageInsert.run(row.game_id, kind, index, participant, JSON.stringify(row));
-  };
-  // A v9 file keeps no frames or events for a game with a raw timeline; they are parsed from it
-  const rebuildTimeline = (status: Record<string, any>) => {
-    timelineRoutes.set(status.game_id, "keep");
-    const rawGz = Buffer.from(status.raw_gz, "base64");
-    const raw = unpackRaw(rawGz);
-    if (!raw || !gameIsStored.get(status.game_id)) {
-      skippedTimelines++;
-      return;
-    }
-    const parsed = parseTimeline(raw);
-    if (
-      parsed.frames.length === 0 &&
-      parsed.events.length === 0 &&
-      hasSavedTimelineData.get({ id: status.game_id })
-    ) {
-      skippedTimelines++;
-      return;
-    }
-    writeTimeline(status.game_id, parsed, rawGz, status.fetched_at);
-  };
-  const writeTimelineStatus = (status: Record<string, unknown>) => {
-    const raw = typeof status.raw_gz === "string" ? Buffer.from(status.raw_gz, "base64") : null;
-    restoreStatus.run(
-      status.game_id,
-      status.fetched_at,
-      status.frame_count,
-      status.event_count,
-      status.fetch_error,
-      raw,
-    );
-  };
   let imported = 0;
   let total = 0;
 
@@ -828,97 +731,6 @@ export async function importData(
       }
     }
   });
-  const flushStatuses = () => {
-    const tx = db.transaction(() => {
-      for (const record of statuses.splice(0)) {
-        const status = record.data;
-        const failed = status.fetch_error != null ? 1 : 0;
-        if (storedTimeline.get(status.game_id, failed, status.fetched_at)) {
-          timelineRoutes.set(status.game_id, "keep");
-          continue;
-        }
-        if (fileVersion >= 9 && typeof status.raw_gz === "string") {
-          rebuildTimeline(status);
-          continue;
-        }
-        const route = timelineRoute(status.game_id);
-        if (route === "replace") stageTimeline("status", status);
-        if (route === "append") writeTimelineStatus(status);
-      }
-    });
-    tx();
-  };
-  const flushFrames = () => {
-    const tx = db.transaction(() => {
-      for (const record of frames.splice(0)) {
-        const frame = record.data;
-        const route = timelineRoute(frame.game_id);
-        if (route === "replace")
-          stageTimeline("frame", frame, frame.frame_index, frame.participant_id);
-        if (route === "append") restoreFrame(frame);
-      }
-    });
-    tx();
-  };
-  const flushEvents = () => {
-    const tx = db.transaction(() => {
-      for (const record of events.splice(0)) {
-        const event = record.data;
-        const route = timelineRoute(event.game_id);
-        if (route === "replace") stageTimeline("event", event, event.event_index);
-        if (route === "append") restoreEvent(event);
-      }
-    });
-    tx();
-  };
-  const replaceStagedTimelines = async () => {
-    if (!staged) return;
-    staged.exec("COMMIT");
-    const statusFor = staged
-      .prepare(`
-      SELECT body FROM timeline_parts WHERE game_id = ? AND kind = 'status'
-    `)
-      .pluck();
-    const countsFor = staged.prepare(`
-      SELECT COUNT(CASE WHEN kind = 'frame' THEN 1 END) AS frames,
-             COUNT(CASE WHEN kind = 'event' THEN 1 END) AS events
-      FROM timeline_parts WHERE game_id = ?
-    `);
-    const rowsFor = staged.prepare(`
-      SELECT kind, body FROM timeline_parts WHERE game_id = ? AND kind <> 'status'
-    `);
-    const replace = db.transaction((gameId: number, status: Record<string, unknown>) => {
-      deleteTimelineFrames.run(gameId);
-      deleteTimelineEvents.run(gameId);
-      db.prepare("DELETE FROM timeline_deaths WHERE game_id = ?").run(gameId);
-      writeTimelineStatus(status);
-      const rows = rowsFor.iterate(gameId) as Iterable<{ kind: TimelinePart; body: string }>;
-      for (const { kind, body } of rows) {
-        const row = JSON.parse(body);
-        if (kind === "frame") restoreFrame(row);
-        else restoreEvent(row);
-      }
-    });
-    for (const [gameId, route] of timelineRoutes) {
-      if (route !== "replace") continue;
-      const body = statusFor.get(gameId);
-      const status = typeof body === "string" ? JSON.parse(body) : undefined;
-      const counts = countsFor.get(gameId) as { frames: number; events: number };
-      // A failed download in the file replaces nothing and is not an incomplete timeline
-      if (status && status.fetch_error != null) continue;
-      if (
-        !status ||
-        status.frame_count !== counts.frames ||
-        status.event_count !== counts.events ||
-        (counts.frames === 0 && counts.events === 0 && hasSavedTimelineData.get({ id: gameId }))
-      ) {
-        skippedTimelines++;
-        continue;
-      }
-      if (!storedTimeline.get(gameId, 0, status.fetched_at)) replace(gameId, status);
-      await new Promise<void>((resolve) => setImmediate(resolve));
-    }
-  };
   const flushPlayerExtras = () => {
     const tx = db.transaction(() => {
       for (const player of challenges.splice(0)) {
@@ -959,9 +771,7 @@ export async function importData(
 
   const flushAll = () => {
     flushGames();
-    flushStatuses();
-    flushFrames();
-    flushEvents();
+    timelines.flush();
     flushPlayerExtras();
   };
   let lastType: string | undefined;
@@ -1045,20 +855,17 @@ export async function importData(
         progressLabel = "Reading games";
         break;
       case "timelineStatus":
-        statuses.push({ data: record.data });
-        if (statuses.length >= 200) flushStatuses();
+        timelines.addStatus(record.data);
         progressPhase = "timeline-status";
         progressLabel = "Reading timeline status";
         break;
       case "timelineFrame":
-        frames.push({ data: record.data });
-        if (frames.length >= TIMELINE_PAGE_SIZE) flushFrames();
+        timelines.addFrame(record.data);
         progressPhase = "timeline-frames";
         progressLabel = "Reading timeline frames";
         break;
       case "timelineEvent":
-        events.push({ data: record.data });
-        if (events.length >= TIMELINE_PAGE_SIZE) flushEvents();
+        timelines.addEvent(record.data);
         progressPhase = "timeline-events";
         progressLabel = "Reading timeline events";
         break;
@@ -1117,13 +924,12 @@ export async function importData(
     if (pending.length > 0) processLine(pending.toString("utf8"));
     if (!headerSeen) throw new Error("That file isn't a Rift Records backup");
     flushAll();
-    if (stagingDir) {
+    if (timelines.hasStaged) {
       reportProgress("finishing", "Replacing complete timelines", true);
-      await replaceStagedTimelines();
+      await timelines.replaceStaged();
     }
   } finally {
-    staged?.close();
-    if (stagingDir) fs.rmSync(stagingDir, { recursive: true, force: true });
+    timelines.close();
     if (headerSeen) {
       reportProgress("finishing", "Recalculating scores", true);
       // The file's settings say both passes already ran, but that was on the source database: the
@@ -1159,7 +965,13 @@ export async function importData(
   console.log(`[db] post-import repaired ${repairedScores} derived scores`);
   const done = "Import complete";
   onProgress?.({ phase: "done", current: lineNumber, total: 0, label: done, percent: 100 });
-  const result = { imported, total, skipped: total - imported, skippedTimelines, repairedScores };
+  const result = {
+    imported,
+    total,
+    skipped: total - imported,
+    skippedTimelines: timelines.skipped,
+    repairedScores,
+  };
   console.log("[db] importData done:", result);
   return result;
 }

@@ -267,17 +267,17 @@ async function runUpdate(
       return { success: false, error: "Download incomplete, please try again" };
     }
 
-    // A release published before GitHub reported digests has nothing to check
-    // against; HTTPS and the pinned host still stand on their own.
-    if (expectedSha256) {
-      const actual = hash.digest("hex");
-      if (actual !== expectedSha256) {
-        fs.rmSync(tmpDir, { recursive: true, force: true });
-        console.error(`Update hash mismatch: expected ${expectedSha256}, got ${actual}`);
-        return { success: false, error: "Downloaded file failed its integrity check" };
-      }
-    } else {
-      console.warn("Release asset has no digest; skipping hash verification");
+    // The installer is run silently, so a file nothing was checked against is never run
+    if (!expectedSha256) {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+      console.error("Release asset has no digest; refusing to install it");
+      return { success: false, error: "This release has no checksum, so it was not installed" };
+    }
+    const actual = hash.digest("hex");
+    if (actual !== expectedSha256) {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+      console.error(`Update hash mismatch: expected ${expectedSha256}, got ${actual}`);
+      return { success: false, error: "Downloaded file failed its integrity check" };
     }
     report("installing");
   } catch (err: any) {
