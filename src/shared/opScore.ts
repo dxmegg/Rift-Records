@@ -7,7 +7,7 @@ import { CHAMPION_CC, TYPICAL_CC } from "./champion-cc.ts";
 // Stored scores are recomputed at startup whenever the code version or the hash of every number
 // below changes (scoreConfigHash), so tuning a weight needs no manual version bump. Settings →
 // Repair rescores unconditionally, which is the way out when stored values went stale.
-export const SCORE_FORMULA_VERSION = 17;
+export const SCORE_FORMULA_VERSION = 18;
 
 export type ScoreBadge = "MVP" | "ACE" | null;
 
@@ -295,10 +295,11 @@ export interface ChampionProfile {
 export type ChampionProfileMap = Record<number, ChampionProfile | undefined>;
 
 const PROFILE_TUNING = {
-  base: 96,
+  // Calibrated on 20,780 ARAM Mayhem scores: median 62, 90+ 4.4%, exactly 100 0.9%
+  base: 107.5,
   curve: 1.3,
-  multikill: 6.24,
-  carry: 6.24,
+  multikill: 7,
+  carry: 7,
   // Multiple of the team average that earns a part in full
   full: { dmg: 1.6, gold: 1.6, taken: 1.7, heal: 3 },
   // Full crowd control marks: this multiple of what the champion usually applies
@@ -614,7 +615,7 @@ export function scoreConfigHash(): string {
     [CARRY_KNEE, CARRY_SPAN, AFK, KDA_CAP, KP_CAP],
     [[...SR_QUEUES], [...ARENA_QUEUE_IDS], arenaLobbyShapes],
     [CHAMPION_CC, TYPICAL_CC],
-    [PROFILE_TUNING, PROFILE_WEIGHTS, [...SITUATIONAL_ITEMS], [...MELEE_CHAMPIONS]],
+    [PROFILE_TUNING, PROFILE_WEIGHTS, [...FRONT_ITEMS], [...MELEE_CHAMPIONS]],
   ]);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
