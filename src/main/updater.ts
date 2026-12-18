@@ -14,6 +14,7 @@ import {
 } from "../shared/version";
 import { markFailure, markSuccess } from "./last-success";
 import { logNetwork } from "./logger";
+import { userAgent } from "./user-agent";
 import { HIDDEN_FLAG, leaveStartHiddenNote, takeStartHiddenNote } from "./autostart";
 import type { UpdateProgress } from "../shared/api";
 
@@ -85,7 +86,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
   const startedAt = performance.now();
   try {
     const res = await fetch(`${UPDATE_API_URL}?per_page=${RELEASE_PAGE_SIZE}`, {
-      headers: { "User-Agent": "rift-records" },
+      headers: { "User-Agent": userAgent() },
       signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
     });
     logNetwork("github", res.status, startedAt);
@@ -192,7 +193,11 @@ async function runUpdate(
   // The installer is run silently, so a file nothing can be checked against is not even downloaded
   if (!expectedSha256) {
     console.error("Release asset has no digest; refusing to install it");
-    return { success: false, error: "This release has no checksum, so it was not installed" };
+    return {
+      success: false,
+      error:
+        "This release has no checksum, so it was not installed. Download it from the release page.",
+    };
   }
 
   let tmpDir: string;
@@ -215,7 +220,7 @@ async function runUpdate(
   try {
     armStallTimer();
     const res = await fetch(assetUrl, {
-      headers: { "User-Agent": "rift-records" },
+      headers: { "User-Agent": userAgent() },
       signal: controller.signal,
     });
     if (!res.ok || !res.body) {

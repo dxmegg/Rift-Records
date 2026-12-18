@@ -18,3 +18,4 @@ export const dialog = {
   }),
 };
 export const ipcMain = { handle: () => {} };
+export const protocol = { registerSchemesAsPrivileged: () => {}, handle: () => {} };

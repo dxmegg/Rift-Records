@@ -94,6 +94,26 @@ export function registerDragonAssetProtocol(): void {
   });
 }
 
+const MAX_REDIRECTS = 5;
+// CommunityDragon redirects its /latest/ paths, so redirects are followed, by hand: a request
+// never goes to a host outside the allowed ones. Null when a redirect leaves them or loops.
+async function fetchOnAllowedHosts(remoteUrl: string): Promise<Response | null> {
+  let url = remoteUrl;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (!isAllowedRemoteUrl(url)) return null;
+    const response = await fetch(url, {
+      headers: { "User-Agent": userAgent() },
+      redirect: "manual",
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    const location = response.headers.get("location");
+    if (response.status < 300 || response.status >= 400 || !location) return response;
+    void response.body?.cancel();
+    url = new URL(location, url).href;
+  }
+  return null;
+}
+
 const inFlight = new Map<string, Promise<string | null>>();
 
 // A page shows the same icon dozens of times at once; they share one download, so the file is
@@ -131,13 +151,8 @@ async function downloadDragonAsset(remoteUrl: string): Promise<string | null> {
     let bytes: Buffer | null = null;
     for (let attempt = 0; attempt < MAX_FETCH_ATTEMPTS; attempt++) {
       try {
-        const response = await fetch(remoteUrl, {
-          headers: { "User-Agent": userAgent() },
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        });
-        // CommunityDragon redirects /latest/ paths, so redirects are followed; only where they
-        // ended is checked against the allowed hosts
-        if (!isAllowedRemoteUrl(response.url)) {
+        const response = await fetchOnAllowedHosts(remoteUrl);
+        if (!response) {
           console.error(`[dragon-assets] redirected off the allowed hosts: ${hash.slice(0, 8)}`);
           sessionFailures.add(remoteUrl);
           return null;

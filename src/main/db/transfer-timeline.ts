@@ -21,9 +21,9 @@ export function createTimelineImporter(deps: {
   gameIsStored: Database.Statement;
 }) {
   const { fileVersion, restoreFrame, restoreEvent, gameIsStored } = deps;
-  const statuses: Array<{ data: any }> = [];
-  const frames: Array<{ data: any }> = [];
-  const events: Array<{ data: any }> = [];
+  const statuses: any[] = [];
+  const frames: any[] = [];
+  const events: any[] = [];
   const writeTimeline = createTimelineWriter();
   const restoreStatus = db.prepare(`
         INSERT OR REPLACE INTO match_timeline_status
@@ -122,8 +122,7 @@ export function createTimelineImporter(deps: {
 
   const flushStatuses = () => {
     const tx = db.transaction(() => {
-      for (const record of statuses.splice(0)) {
-        const status = record.data;
+      for (const status of statuses.splice(0)) {
         const failed = status.fetch_error != null ? 1 : 0;
         if (storedTimeline.get(status.game_id, failed, status.fetched_at)) {
           timelineRoutes.set(status.game_id, "keep");
@@ -142,8 +141,7 @@ export function createTimelineImporter(deps: {
   };
   const flushFrames = () => {
     const tx = db.transaction(() => {
-      for (const record of frames.splice(0)) {
-        const frame = record.data;
+      for (const frame of frames.splice(0)) {
         const route = timelineRoute(frame.game_id);
         if (route === "replace")
           stageTimeline("frame", frame, frame.frame_index, frame.participant_id);
@@ -154,8 +152,7 @@ export function createTimelineImporter(deps: {
   };
   const flushEvents = () => {
     const tx = db.transaction(() => {
-      for (const record of events.splice(0)) {
-        const event = record.data;
+      for (const event of events.splice(0)) {
         const route = timelineRoute(event.game_id);
         if (route === "replace") stageTimeline("event", event, event.event_index);
         if (route === "append") restoreEvent(event);
@@ -213,15 +210,15 @@ export function createTimelineImporter(deps: {
   };
   return {
     addStatus(data: any) {
-      statuses.push({ data });
+      statuses.push(data);
       if (statuses.length >= STATUS_PAGE_SIZE) flushStatuses();
     },
     addFrame(data: any) {
-      frames.push({ data });
+      frames.push(data);
       if (frames.length >= TIMELINE_PAGE_SIZE) flushFrames();
     },
     addEvent(data: any) {
-      events.push({ data });
+      events.push(data);
       if (events.length >= TIMELINE_PAGE_SIZE) flushEvents();
     },
     flush() {

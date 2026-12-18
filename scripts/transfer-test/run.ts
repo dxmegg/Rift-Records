@@ -73,6 +73,7 @@ import { fillTimelineDeaths, getDeathSummary } from "../../src/main/db/deaths";
 import { savePostGameData } from "../../src/main/db/live-stats";
 import { participantRowsFromRaw } from "../../src/main/db/payload-parse";
 import { parseTimeline } from "../../src/main/timeline";
+import { cacheDragonAsset } from "../../src/main/dragon-assets";
 import {
   createBackup,
   getRecoveryReport,
@@ -1862,5 +1863,32 @@ await importData(ownTableFile);
 assert.equal(getSetting("score_thresholds"), JSON.stringify(ownTable));
 assert.equal(getSetting("score_formula_version"), scoreFormulaKey());
 assert.deepEqual(scoreRows(), ownTableScores);
+// ---- icon downloads follow redirects only between the allowed hosts ----
+const realFetch = globalThis.fetch;
+const requested: string[] = [];
+const serve = (routes: Record<string, () => Response>) => {
+  requested.length = 0;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const url = String(input);
+    requested.push(url);
+    return routes[url]?.() ?? new Response(null, { status: 404 });
+  }) as typeof fetch;
+};
+const redirectTo = (location: string) => () =>
+  new Response(null, { status: 302, headers: { location } });
+const CDN = "https://raw.communitydragon.org";
+try {
+  serve({ [`${CDN}/latest/a.png`]: redirectTo("https://evil.example/a.png") });
+  assert.equal(await cacheDragonAsset(`${CDN}/latest/a.png`), null);
+  assert.deepEqual(requested, [`${CDN}/latest/a.png`]);
+  serve({
+    [`${CDN}/latest/b.png`]: redirectTo("/15.1/b.png"),
+    [`${CDN}/15.1/b.png`]: () => new Response(Buffer.from("png")),
+  });
+  assert.match((await cacheDragonAsset(`${CDN}/latest/b.png`)) ?? "", /^dragon-asset:\/\//);
+  assert.equal(requested.length, 2);
+} finally {
+  globalThis.fetch = realFetch;
+}
 closeDatabase();
 console.log("transfer checks passed");
