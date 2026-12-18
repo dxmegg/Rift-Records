@@ -241,7 +241,7 @@ function AbilityTile({
   const name = ability.name || staticName;
   const max = MAX_RANK[ability.key] ?? 5;
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-card border border-lol-border/60 bg-black/25 px-1.5 py-2.5">
+    <div className="flex min-w-0 flex-col gap-1.5 rounded-card border border-lol-border/60 bg-black/25 px-0.5 py-2.5">
       <div className="flex flex-col items-start gap-1.5">
         <span
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-tile font-display text-caption font-bold ${
@@ -253,7 +253,7 @@ function AbilityTile({
           {ability.key === "Passive" ? "P" : ability.key}
         </span>
         <span
-          className="w-full text-caption font-semibold wrap-anywhere text-lol-text-bright"
+          className="w-full text-label font-semibold break-words text-lol-text-bright"
           title={name}
         >
           {name || "—"}
@@ -352,7 +352,7 @@ export function LiveMe({
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-2 @min-[360px]:grid-cols-5">
+          <div className="grid grid-cols-3 gap-1 @min-[360px]:grid-cols-5">
             {me.abilities.map((ability) => (
               <AbilityTile
                 key={ability.key}
