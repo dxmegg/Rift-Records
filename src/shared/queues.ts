@@ -17,6 +17,11 @@ export const NO_CS_QUEUE_IDS = [1700, 1740, 1750] as const;
 // from every average and record, but the games still count in totalGames.
 export const NO_STATS_QUEUE_IDS = [0, 30, 2000, 2010, 2020, 3140, QUEUE_ID_MAYHEM_CUSTOM] as const;
 
+// False for queues whose games never enter the statistics
+export function hasSavedStats(queueId: number): boolean {
+  return !(NO_STATS_QUEUE_IDS as readonly number[]).includes(queueId);
+}
+
 // Arena and Mayhem replace the standard rune page with Augments — there is no
 // rune data to show for these queues at all (see extractRunes in
 // src/main/db.ts, which returns empty rune ids for them), so the UI should

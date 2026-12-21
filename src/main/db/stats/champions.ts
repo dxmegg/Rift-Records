@@ -700,7 +700,7 @@ export function getChampionAllyStats(
 }
 
 export function getChampionItemStats(
-  championId: number | null,
+  championId: number,
   patch?: string,
   queue?: number,
   account?: string,
@@ -709,8 +709,6 @@ export function getChampionItemStats(
   picks: number;
   wins: number;
   isTrinket: boolean;
-  avgBuyTime: number | null;
-  commonPurchaseSlot: number | null;
 }> {
   const source = statsSource(account);
   const extraWhere: string[] = [];
@@ -728,57 +726,21 @@ export function getChampionItemStats(
   const excludedList = EXCLUDED_ITEM_IDS.join(", ");
   const ownerPuuid = account ? "ps.puuid" : "g.puuid";
   const subquery = (col: string) =>
-    `SELECT ${source.alias}.${col} as item_id, ${source.alias}.game_id, mp.participant_id, ${source.alias}.win
+    `SELECT ${source.alias}.${col} as item_id, ${source.alias}.win
      FROM ${source.table} ${source.alias}
      JOIN games g ON ${source.alias}.game_id = g.game_id
      JOIN match_participants mp ON mp.game_id = g.game_id AND mp.puuid = ${ownerPuuid}
-     WHERE ${championId !== null ? `${source.alias}.champion_id = ? AND ` : ""}${source.alias}.${col} IS NOT NULL AND ${source.alias}.${col} > 0 AND ${source.alias}.${col} NOT IN (${excludedList}) AND ${extraSql}`;
-  const params = itemCols.flatMap(() => [
-    ...(championId !== null ? [championId] : []),
-    ...extraParams,
-  ]);
+     WHERE ${source.alias}.champion_id = ? AND ${source.alias}.${col} IS NOT NULL AND ${source.alias}.${col} > 0 AND ${source.alias}.${col} NOT IN (${excludedList}) AND ${extraSql}`;
+  const params = itemCols.flatMap(() => [championId, ...extraParams]);
   return (
     db
       .prepare(`
     WITH item_occurrences AS (
       ${itemCols.map(subquery).join("\n      UNION ALL\n      ")}
-    ),
-    final_items AS (
-      SELECT DISTINCT game_id, participant_id, item_id
-      FROM item_occurrences
-    ),
-    purchase_orders AS (
-      SELECT fi.item_id, e.game_id, e.participant_id,
-             ROW_NUMBER() OVER (
-               PARTITION BY e.game_id, e.participant_id
-               ORDER BY e.timestamp_ms, e.event_index
-             ) AS purchase_order
-      FROM final_items fi
-      JOIN match_timeline_events e
-        ON e.game_id = fi.game_id
-       AND e.participant_id = fi.participant_id
-       AND e.item_id = fi.item_id
-       AND e.event_type = 'ITEM_PURCHASED'
     )
     SELECT io.item_id,
            COUNT(*) as picks,
-           SUM(io.win) as wins,
-           AVG((
-             SELECT MIN(e.timestamp_ms) / 1000.0
-             FROM match_timeline_events e
-             WHERE e.game_id = io.game_id
-               AND e.participant_id = io.participant_id
-               AND e.item_id = io.item_id
-               AND e.event_type = 'ITEM_PURCHASED'
-           )) as avgBuyTime,
-           (
-             SELECT po.purchase_order
-             FROM purchase_orders po
-             WHERE po.item_id = io.item_id
-             GROUP BY po.purchase_order
-             ORDER BY COUNT(*) DESC, po.purchase_order ASC
-             LIMIT 1
-           ) as commonPurchaseSlot
+           SUM(io.win) as wins
     FROM item_occurrences io
     GROUP BY io.item_id
     ORDER BY picks DESC
@@ -787,8 +749,6 @@ export function getChampionItemStats(
       item_id: number;
       picks: number;
       wins: number;
-      avgBuyTime: number | null;
-      commonPurchaseSlot: number | null;
     }>
   ).map((row) => ({
     ...row,
@@ -1206,6 +1166,8 @@ export function getChampionSkillOrders(
        AND e.participant_id = cg.participant_id
        AND e.event_type = 'SKILL_LEVEL_UP'
        AND e.skill_slot IS NOT NULL
+       -- Evolutions are not a skill point
+       AND e.level_up_type IS NOT 'EVOLVE'
     )`;
 
   const topOrders = db
@@ -1226,74 +1188,11 @@ export function getChampionSkillOrders(
       WHERE skill_count >= 15
       GROUP BY skill_order
       ORDER BY picks DESC, "order" ASC
-      LIMIT 20
+      LIMIT 500
     `)
     .all(...params) as ChampionSkillOrder[];
 
-  const timing = db
-    .prepare(`
-      WITH ${championGamesCte},
-      ${skillEventsCte},
-      r_events AS (
-        SELECT game_id, timestamp_ms,
-               ROW_NUMBER() OVER (PARTITION BY game_id ORDER BY timestamp_ms, event_index) AS rn
-        FROM skill_events
-        WHERE skill_slot = 4
-      )
-      SELECT
-        (SELECT AVG(timestamp_ms / 60000.0) FROM r_events WHERE rn = 1) AS avgR1Min,
-        (SELECT AVG(timestamp_ms / 60000.0) FROM r_events WHERE rn = 2) AS avgR2Min,
-        (SELECT AVG(timestamp_ms / 60000.0) FROM r_events WHERE rn = 3) AS avgR3Min,
-        COUNT(DISTINCT game_id) AS sampleSize
-      FROM skill_events
-    `)
-    .get(...params) as {
-    avgR1Min: number | null;
-    avgR2Min: number | null;
-    avgR3Min: number | null;
-    sampleSize: number;
-  };
-
-  const summonerSpells = db
-    .prepare(`
-      WITH ${championGamesCte}
-      SELECT
-        CAST(spell1 AS TEXT) || ',' || CAST(spell2 AS TEXT) AS pair,
-        COUNT(*) AS picks,
-        COALESCE(SUM(win), 0) AS wins
-      FROM champion_games
-      GROUP BY spell1, spell2
-      ORDER BY picks DESC, pair ASC
-      LIMIT 10
-    `)
-    .all(...params) as Array<{ pair: string; picks: number; wins: number }>;
-
-  const coverage = db
-    .prepare(`
-      WITH ${championGamesCte},
-      ${skillEventsCte}
-      SELECT
-        COUNT(DISTINCT skill_events.game_id) AS gamesWithTimeline,
-        (SELECT COUNT(*) FROM champion_games) AS totalGames
-      FROM skill_events
-    `)
-    .get(...params) as { gamesWithTimeline: number; totalGames: number };
-
-  const result: ChampionSkillOrdersResult = {
-    topOrders,
-    rTiming: {
-      avgR1Min: timing?.avgR1Min ?? null,
-      avgR2Min: timing?.avgR2Min ?? null,
-      avgR3Min: timing?.avgR3Min ?? null,
-      sampleSize: timing?.sampleSize ?? 0,
-    },
-    summonerSpells,
-    timelineCoverage: {
-      gamesWithTimeline: coverage?.gamesWithTimeline ?? 0,
-      totalGames: coverage?.totalGames ?? 0,
-    },
-  };
-  return result;
+  return { topOrders };
 }
 
 export function getChampionRecords(

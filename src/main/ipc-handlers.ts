@@ -813,7 +813,7 @@ export function registerIpcHandlers() {
 
   ipcMain.handle(
     "db:champion-item-stats",
-    (_event, championId: number | null, patch?: string, queue?: number, account?: string) => {
+    (_event, championId: number, patch?: string, queue?: number, account?: string) => {
       return read("getChampionItemStats", championId, patch, queue, account);
     },
   );

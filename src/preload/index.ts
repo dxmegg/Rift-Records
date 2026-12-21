@@ -367,12 +367,8 @@ const api: ElectronAPI = {
 
   getChampionSkins: (championId: number) => ipcRenderer.invoke("dragon:champion-skins", championId),
 
-  getChampionItemStats: (
-    championId: number | null,
-    patch?: string,
-    queue?: number,
-    account?: string,
-  ) => ipcRenderer.invoke("db:champion-item-stats", championId, patch, queue, account),
+  getChampionItemStats: (championId: number, patch?: string, queue?: number, account?: string) =>
+    ipcRenderer.invoke("db:champion-item-stats", championId, patch, queue, account),
 
   getChampionSkillOrders: (championId: number, patch?: string, queue?: number, account?: string) =>
     ipcRenderer.invoke("db:champion-skill-orders", championId, patch, queue, account),

@@ -5,10 +5,13 @@ import type {
   LivePlayer,
   LiveStatRecord,
 } from "../../../shared/api";
-import { useIpc } from "../../hooks/useIpc";
+import { hasSavedStats } from "../../../shared/queues";
+import { useActiveAccount } from "../../hooks/useActiveAccount";
+import { useIpc, useScopedIpc } from "../../hooks/useIpc";
 import { formatNumber } from "../../lib/format";
-import { compact, isZeroRow, kdaRatio, modeScope, newBests, statGroups } from "../../lib/live";
+import { isZeroRow, kdaRatio, modeScope, newBests, statGroups } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
+import { WinRate } from "./ClientState";
 import { InventoryIcons } from "./LiveTeams";
 import { Button } from "../ui/button";
 import { Panel } from "../Panel";
@@ -132,16 +135,49 @@ function useNewBests(
   return newBests(stats, peaks, earlier);
 }
 
+// Saved games on this champion in this mode, all time
+function ChampionRecord({
+  championId,
+  name,
+  queueId,
+}: {
+  championId: number;
+  name: string;
+  queueId: number;
+}) {
+  const [account] = useActiveAccount();
+  const queue = modeScope(queueId);
+  const { data, error } = useScopedIpc(
+    () => window.api.getChampionStats(undefined, queue, account || "all"),
+    [account, queue],
+  );
+  const row = data?.find((c) => c.champion_id === championId);
+  return (
+    <p className="flex basis-full flex-wrap items-baseline justify-between gap-2 border-t border-line pt-3 text-body text-lol-text">
+      Your record on {name} in this mode
+      {row ? (
+        <WinRate wins={row.wins} games={row.games} queue={queue} />
+      ) : (
+        <span>{error ? "Could not read your saved games" : data ? "No saved games" : "—"}</span>
+      )}
+    </p>
+  );
+}
+
 export function LiveMeSummary({
   me,
   player,
   clockSec,
   teamKills,
+  queueId,
+  showCs,
 }: {
   me: LiveActivePlayer | null;
   player: LivePlayer | undefined;
   clockSec: number;
   teamKills: number | null;
+  queueId: number | null;
+  showCs: boolean;
 }) {
   const { championId } = useLiveResolvers();
   const id = player ? championId(player) : null;
@@ -178,7 +214,12 @@ export function LiveMeSummary({
             <InventoryIcons player={player} size={38} />
           </span>
         )}
-        <dl className="grid basis-full grid-cols-[1.65fr_repeat(3,minmax(0,1fr))] gap-x-2 gap-y-2 border-t border-line pt-3">
+        {id !== null && queueId !== null && hasSavedStats(queueId) && (
+          <ChampionRecord championId={id} name={player?.championName ?? ""} queueId={queueId} />
+        )}
+        <dl
+          className={`grid basis-full ${showCs ? "grid-cols-[1.65fr_repeat(3,minmax(0,1fr))]" : "grid-cols-[1.65fr_repeat(2,minmax(0,1fr))]"} gap-x-2 gap-y-2 border-t border-line pt-3`}
+        >
           <SummaryStat
             label="K/D/A"
             detail={
@@ -189,12 +230,14 @@ export function LiveMeSummary({
           >
             <KillScore kills={score("kills")} deaths={score("deaths")} assists={score("assists")} />
           </SummaryStat>
-          <SummaryStat
-            label="CS"
-            detail={cs !== null && minutes > 0 ? `${(cs / minutes).toFixed(1)}/min` : undefined}
-          >
-            {display(cs)}
-          </SummaryStat>
+          {showCs && (
+            <SummaryStat
+              label="CS"
+              detail={cs !== null && minutes > 0 ? `${(cs / minutes).toFixed(1)}/min` : undefined}
+            >
+              {display(cs)}
+            </SummaryStat>
+          )}
           <SummaryStat label="Kill part.">
             {k !== null && a !== null && teamKills
               ? `${Math.round(((k + a) / teamKills) * 100)}%`
@@ -286,7 +329,6 @@ function AbilityTile({
 export function LiveMe({
   me,
   player,
-  clockSec,
   peaks,
   vision,
   gameId,
@@ -298,7 +340,6 @@ export function LiveMe({
   note?: string;
   me: LiveActivePlayer;
   player: LivePlayer | undefined;
-  clockSec: number;
   vision: boolean;
   peaks: Record<string, number>;
 }) {
@@ -310,163 +351,156 @@ export function LiveMe({
     [champId],
     false,
   );
+  const [showStats, setShowStats] = useState(false);
   const [showZeros, setShowZeros] = useState(false);
   const bests = useNewBests(stats, peaks, champId, gameId, queueId);
-  const groups = statGroups(stats, peaks).filter((group) => group.title !== "Other");
+  const groups = showStats
+    ? statGroups(stats, peaks).filter((group) => group.title !== "Other")
+    : [];
   const shown = groups
     .map((group) => ({ ...group, rows: group.rows.filter((row) => showZeros || !isZeroRow(row)) }))
     .filter((group) => group.rows.length > 0);
   const zeros = groups.reduce((sum, group) => sum + group.rows.filter(isZeroRow).length, 0);
-  const score = (key: "kills" | "deaths" | "assists" | "creepScore" | "wardScore" | "itemValue") =>
-    player?.missing?.includes(key) ? null : (player?.[key] ?? null);
-  const itemValue = score("itemValue");
-  const gold = me.missing?.includes("currentGold") ? null : me.currentGold;
-  const minutes = clockSec / 60;
 
   return (
     <Panel variant="tile">
       <div className="flex flex-col gap-3">
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-body text-lol-text empty:hidden">
-            {itemValue !== null && gold !== null && minutes > 0 && (
-              <span title="Items owned plus unspent gold, per minute of game time">
-                <b className="font-mono text-title text-lol-text-bright">
-                  {formatNumber((itemValue + gold) / minutes)}
-                </b>{" "}
-                inventory value + unspent gold per minute
-              </span>
-            )}
-            {itemValue !== null && (
-              <span>
-                <b className="font-mono text-title text-lol-text-bright">{compact(itemValue)}</b>{" "}
-                item value
-              </span>
-            )}
-            {vision && (
-              <span>
-                <b className="font-mono text-title text-lol-text-bright">
-                  {display(score("wardScore"))}
-                </b>{" "}
-                ward score
-              </span>
-            )}
+        {vision && (
+          <div className="text-body text-lol-text">
+            <b className="font-mono text-title text-lol-text-bright">
+              {display(player?.missing?.includes("wardScore") ? null : player?.wardScore)}
+            </b>{" "}
+            ward score
           </div>
+        )}
 
-          <div className="grid grid-cols-3 gap-1 @min-[360px]:grid-cols-5">
-            {me.abilities.map((ability) => (
-              <AbilityTile
-                key={ability.key}
-                ability={ability}
-                staticName={
-                  champId === null ? undefined : abilities?.[champId]?.[ability.key]?.name
-                }
-              />
-            ))}
-          </div>
-
-          {/* Some modes send no rune page at all; an empty box would only show a dash */}
-          {(me.keystone || me.generalRunes.length > 0 || me.statRunes.length > 0) && (
-            <div className="rounded-card border border-lol-border/60 bg-black/25 p-3">
-              <div className="mb-2 font-display text-label font-bold text-lol-text">Runes</div>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
-                <div className="flex items-center gap-2.5">
-                  <RuneChip rune={me.keystone} size={44} />
-                  <div className="leading-tight">
-                    <div className="font-display text-body font-semibold text-lol-text-bright">
-                      {me.keystone?.name || "—"}
-                    </div>
-                    <div className="text-caption text-lol-text">
-                      {[me.primaryTree?.name, me.secondaryTree?.name].filter(Boolean).join(" + ")}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {me.generalRunes
-                    .filter((r) => r.id !== me.keystone?.id)
-                    .map((r) => (
-                      <RuneChip key={r.id} rune={r} size={28} />
-                    ))}
-                </div>
-                {me.statRunes.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {me.statRunes.map((r, i) => (
-                      <span
-                        key={`${r.id}-${i}`}
-                        className="rounded-tile border border-lol-border/60 bg-white/[0.05] px-2 py-0.5 text-caption text-lol-text-bright"
-                      >
-                        {runeData[r.id]?.name || prettyShard(r.name)}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="grid min-w-0 grid-cols-1 content-start gap-2 @min-[330px]:grid-cols-2">
-          {shown.map((group, i) => (
-            // A lone last group takes the whole row instead of leaving a hole beside it
-            <div
-              key={group.title}
-              className={`rounded-card border border-lol-border/60 bg-black/25 p-3${
-                i === shown.length - 1 && shown.length % 2 ? " @min-[330px]:col-span-2" : ""
-              }`}
-            >
-              <div className="mb-2 font-display text-title font-semibold text-lol-text-bright">
-                {group.title}
-              </div>
-              <div className="flex flex-col">
-                {group.rows.map((row) => (
-                  <div
-                    key={row.label}
-                    title={row.hint}
-                    className="flex items-center justify-between gap-1 border-b border-lol-border/25 py-1 last:border-b-0"
-                  >
-                    <span className="flex min-w-0 items-center gap-2 text-body text-lol-text">
-                      <StatIcon iconKey={row.icon} label={row.label} />
-                      {row.label}
-                      {row.icon && bests.has(row.icon) && (
-                        <span
-                          className="rounded-tile bg-lol-gold px-1.5 text-label font-bold text-lol-dark"
-                          title="Above every earlier game on this champion"
-                        >
-                          New best
-                        </span>
-                      )}
-                    </span>
-                    <span className="flex shrink-0 items-baseline gap-2 text-right">
-                      {row.peak && (
-                        <span
-                          className="text-caption text-fg-subtle"
-                          title="Highest value observed while Live Game was collecting samples"
-                        >
-                          peak {row.peak}
-                        </span>
-                      )}
-                      <b
-                        className={`font-mono text-title font-semibold tabular-nums ${row.accent ?? "text-lol-text-bright"}`}
-                      >
-                        {row.value}
-                      </b>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+        <div className="grid grid-cols-3 gap-1 @min-[360px]:grid-cols-5">
+          {me.abilities.map((ability) => (
+            <AbilityTile
+              key={ability.key}
+              ability={ability}
+              staticName={champId === null ? undefined : abilities?.[champId]?.[ability.key]?.name}
+            />
           ))}
-          {zeros > 0 && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="justify-self-start @min-[330px]:col-span-2"
-              aria-pressed={showZeros}
-              onClick={() => setShowZeros(!showZeros)}
-            >
-              {showZeros ? "Hide zero stats" : `Show zero stats (${zeros})`}
-            </Button>
-          )}
         </div>
+
+        {/* Some modes send no rune page at all; an empty box would only show a dash */}
+        {(me.keystone || me.generalRunes.length > 0 || me.statRunes.length > 0) && (
+          <div className="rounded-card border border-lol-border/60 bg-black/25 p-3">
+            <div className="mb-2 font-display text-label font-bold text-lol-text">Runes</div>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <RuneChip rune={me.keystone} size={44} />
+                <div className="leading-tight">
+                  <div className="font-display text-body font-semibold text-lol-text-bright">
+                    {me.keystone?.name || "—"}
+                  </div>
+                  <div className="text-caption text-lol-text">
+                    {[me.primaryTree?.name, me.secondaryTree?.name].filter(Boolean).join(" + ")}
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {me.generalRunes
+                  .filter((r) => r.id !== me.keystone?.id)
+                  .map((r) => (
+                    <RuneChip key={r.id} rune={r} size={28} />
+                  ))}
+              </div>
+              {me.statRunes.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {me.statRunes.map((r, i) => (
+                    <span
+                      key={`${r.id}-${i}`}
+                      className="rounded-tile border border-lol-border/60 bg-white/[0.05] px-2 py-0.5 text-caption text-lol-text-bright"
+                    >
+                      {runeData[r.id]?.name || prettyShard(r.name)}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <Button
+          size="sm"
+          variant="outline"
+          className="self-start"
+          aria-expanded={showStats}
+          onClick={() => setShowStats(!showStats)}
+        >
+          {showStats ? "Hide full stats" : "Show full stats"}
+          {!showStats &&
+            bests.size > 0 &&
+            ` · ${bests.size} new ${bests.size === 1 ? "best" : "bests"}`}
+        </Button>
+
+        {showStats && (
+          <div className="grid min-w-0 grid-cols-1 content-start gap-2 @min-[330px]:grid-cols-2">
+            {shown.map((group, i) => (
+              // A lone last group takes the whole row instead of leaving a hole beside it
+              <div
+                key={group.title}
+                className={`rounded-card border border-lol-border/60 bg-black/25 p-3${
+                  i === shown.length - 1 && shown.length % 2 ? " @min-[330px]:col-span-2" : ""
+                }`}
+              >
+                <div className="mb-2 font-display text-title font-semibold text-lol-text-bright">
+                  {group.title}
+                </div>
+                <div className="flex flex-col">
+                  {group.rows.map((row) => (
+                    <div
+                      key={row.label}
+                      title={row.hint}
+                      className="flex items-center justify-between gap-1 border-b border-lol-border/25 py-1 last:border-b-0"
+                    >
+                      <span className="flex min-w-0 items-center gap-2 text-body text-lol-text">
+                        <StatIcon iconKey={row.icon} label={row.label} />
+                        {row.label}
+                        {row.icon && bests.has(row.icon) && (
+                          <span
+                            className="rounded-tile bg-lol-gold px-1.5 text-label font-bold text-lol-dark"
+                            title="Above every earlier game on this champion"
+                          >
+                            New best
+                          </span>
+                        )}
+                      </span>
+                      <span className="flex shrink-0 items-baseline gap-2 text-right">
+                        {row.peak && (
+                          <span
+                            className="text-caption text-fg-subtle"
+                            title="Highest value observed while Live Game was collecting samples"
+                          >
+                            peak {row.peak}
+                          </span>
+                        )}
+                        <b
+                          className={`font-mono text-title font-semibold tabular-nums ${row.accent ?? "text-lol-text-bright"}`}
+                        >
+                          {row.value}
+                        </b>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {zeros > 0 && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="justify-self-start @min-[330px]:col-span-2"
+                aria-pressed={showZeros}
+                onClick={() => setShowZeros(!showZeros)}
+              >
+                {showZeros ? "Hide zero stats" : `Show zero stats (${zeros})`}
+              </Button>
+            )}
+          </div>
+        )}
         {note && <p className="text-body text-lol-text">{note}</p>}
       </div>
     </Panel>

@@ -26,6 +26,7 @@ const {
   statGroups,
   isZeroRow,
   newBests,
+  skillPriority,
   teamOfBuilding,
   turretLabel,
   inhibLabel,
@@ -473,4 +474,19 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     recorderLoader.deregister();
     delete globalThis.__liveRecorderFixture;
   }
+});
+
+test("skill max order merges full orders by priority", () => {
+  const rows = skillPriority([
+    { order: "1,2,3,1,1,4,1,3,1,4,3,3,3,4,2", picks: 2 },
+    { order: "1,3,2,1,1,4,1,3,1,4,3,3,3,4,2", picks: 1 },
+    { order: "2,1,3,2,2,4,2,1,2,4,1,1,1,4,3", picks: 1 },
+  ]);
+  assert.deepEqual(rows, [
+    { order: "Q > E > W", picks: 3 },
+    { order: "W > Q > E", picks: 1 },
+  ]);
+  // Only Q maxed: the other two go by points. Udyr levels slot 4 like a basic ability
+  assert.equal(skillPriority([{ order: "1,1,1,1,1,3,3,2,3", picks: 1 }])[0].order, "Q > E > W");
+  assert.equal(skillPriority([{ order: "4,4,4,4,4,1,1,2", picks: 1 }])[0].order, "R > Q > W > E");
 });

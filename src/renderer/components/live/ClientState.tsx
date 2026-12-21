@@ -124,7 +124,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function WinRate({ wins, games, queue }: { wins: number; games: number; queue?: number }) {
+export function WinRate({ wins, games, queue }: { wins: number; games: number; queue?: number }) {
   const tier = qualityTier("winRate", (wins / games) * 100, qualityMode(queue), games);
   return (
     <span className="whitespace-nowrap font-mono tabular-nums">

@@ -184,7 +184,7 @@ function Roster({
           >
             {id != null && <ChampionIcon championId={id} size={38} className="rounded-tile" />}
             {p.isDead && p.respawnTimer > 0 && (
-              <b className="absolute inset-0 flex items-center justify-center font-display text-caption text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
+              <b className="keep-white absolute inset-0 flex items-center justify-center font-display text-caption text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
                 {Math.ceil(p.respawnTimer)}
               </b>
             )}

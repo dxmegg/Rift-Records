@@ -38,10 +38,11 @@ export function LiveTeamStrip({
     ["Kills", ally.kills, enemy.kills],
     ["Alive", ally.alive, enemy.alive],
     ["Item value", ally.itemValue, enemy.itemValue, compact],
-    ["CS", ally.cs, enemy.cs],
     ["Assists", ally.assists, enemy.assists],
     ["Average level", ally.avgLevel, enemy.avgLevel, (v) => v.toFixed(1)],
   ];
+  // Howling Abyss: the reported creep score is rounded to tens and says little
+  if (map !== 12) metrics.splice(3, 0, ["CS", ally.cs, enemy.cs]);
   if (map === 11 || map === 12) {
     metrics.push(
       ["Turrets", eventsReported ? ally.turrets : null, eventsReported ? enemy.turrets : null],
@@ -68,13 +69,13 @@ export function LiveTeamStrip({
           Scoreboard · structures and objectives from available events
         </p>
       </div>
-      <div className="grid gap-x-6 @min-[420px]:grid-cols-2">
+      <div className="grid gap-x-6 @min-[420px]:grid-cols-2 @min-[680px]:grid-cols-3">
         {metrics.map(([label, left, right, format = String]) => {
           const valueSize = "text-title";
           return (
             <div
               key={label}
-              className={`grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 self-end border-t border-line py-1.5 text-body ${map === 12 && label === "Inhibitors" ? "@min-[420px]:col-start-1" : ""}`}
+              className={`grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 self-end border-t border-line py-1 text-body ${map === 12 && label === "Inhibitors" ? "@min-[420px]:col-start-1 @min-[680px]:col-start-auto" : ""}`}
             >
               <span
                 className={`text-right font-semibold tabular-nums ${valueSize} ${SIDE.ally.text}`}
@@ -97,11 +98,19 @@ export function LiveTeamStrip({
   );
 }
 
-export function InventoryIcons({ player, size = 30 }: { player: LivePlayer; size?: number }) {
+export function InventoryIcons({
+  player,
+  size = 30,
+  tight = false,
+}: {
+  player: LivePlayer;
+  size?: number;
+  tight?: boolean;
+}) {
   if (player.missing?.includes("items")) return <span aria-label="Inventory unavailable">—</span>;
   if (!player.items.length) return <span className="text-caption text-lol-text">Empty</span>;
   return (
-    <span className="inline-flex flex-wrap items-center gap-1">
+    <span className={`inline-flex flex-wrap items-center ${tight ? "gap-0.5" : "gap-1"}`}>
       {player.items.map((item) => (
         <span
           key={`${item.slot}-${item.id}`}
@@ -120,18 +129,22 @@ export function InventoryIcons({ player, size = 30 }: { player: LivePlayer; size
   );
 }
 
-const COLS = "grid grid-cols-[minmax(95px,1fr)_64px_30px_minmax(0,232px)] items-center gap-2 px-3";
+// The last column fits seven item icons and their value on one line
+const cols = (cs: boolean) =>
+  `grid ${cs ? "grid-cols-[minmax(95px,1fr)_64px_30px_minmax(0,284px)]" : "grid-cols-[minmax(95px,1fr)_64px_minmax(0,284px)]"} items-center gap-2 px-3`;
 
 function PlayerRow({
   player: p,
   clockSec,
   teamKills,
   vision,
+  cs,
 }: {
   player: LivePlayer;
   clockSec: number;
   teamKills: number | null;
   vision: boolean;
+  cs: boolean;
 }) {
   const { championId } = useLiveResolvers();
   const [open, setOpen] = useState(false);
@@ -152,7 +165,7 @@ function PlayerRow({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary
-        className={`${COLS} cursor-pointer list-none py-2.5 text-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring hover:bg-card-hover [&::-webkit-details-marker]:hidden`}
+        className={`${cols(cs)} cursor-pointer list-none py-1.5 text-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring hover:bg-card-hover [&::-webkit-details-marker]:hidden`}
       >
         <span className="flex min-w-0 items-center gap-2">
           <ChevronRight
@@ -178,7 +191,7 @@ function PlayerRow({
               />
             )}
             {p.isDead && (
-              <b className="absolute inset-0 flex items-center justify-center font-display text-caption text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
+              <b className="keep-white absolute inset-0 flex items-center justify-center font-display text-caption text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
                 {missing("respawnTimer") ? "Dead" : Math.ceil(p.respawnTimer)}
               </b>
             )}
@@ -205,11 +218,13 @@ function PlayerRow({
         <span className="text-right font-mono text-body font-semibold text-lol-text-bright">
           {score("kills")}/{score("deaths")}/{score("assists")}
         </span>
-        <span className="text-right font-mono text-body font-semibold text-lol-text-bright">
-          {score("creepScore")}
-        </span>
+        {cs && (
+          <span className="text-right font-mono text-body font-semibold text-lol-text-bright">
+            {score("creepScore")}
+          </span>
+        )}
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <InventoryIcons player={p} />
+          <InventoryIcons player={p} tight />
           <span className="font-mono text-body text-lol-text-bright">
             {missing("itemValue") ? "—" : compact(p.itemValue)}
           </span>
@@ -235,9 +250,12 @@ function PlayerRow({
                 ? `${Math.round(((p.kills + p.assists) / teamKills) * 100)}%`
                 : "—"}
             </span>
-            <span>
-              CS/min {canRate && !missing("creepScore") ? (p.creepScore / minutes).toFixed(1) : "—"}
-            </span>
+            {cs && (
+              <span>
+                CS/min{" "}
+                {canRate && !missing("creepScore") ? (p.creepScore / minutes).toFixed(1) : "—"}
+              </span>
+            )}
             {vision && <span>Ward score {score("wardScore")}</span>}
             <span title="Shop price × quantity of current items, divided by game minutes">
               Item value/min{" "}
@@ -286,11 +304,13 @@ export function LiveTeamTable({
   ally,
   clockSec,
   vision,
+  cs,
 }: {
   team: TeamSummary;
   ally: boolean | null;
   clockSec: number;
   vision: boolean;
+  cs: boolean;
 }) {
   const name = sideName(team.team);
   const title = ally === null ? name : ally ? "Your team" : "Enemy team";
@@ -306,14 +326,15 @@ export function LiveTeamTable({
           )}
         </h2>
         <div className="font-mono text-body text-lol-text">
-          K/D/A {team.kills ?? "—"}/{team.deaths ?? "—"}/{team.assists ?? "—"} · CS {team.cs ?? "—"}{" "}
-          · Items {team.itemValue === null ? "—" : compact(team.itemValue)}
+          K/D/A {team.kills ?? "—"}/{team.deaths ?? "—"}/{team.assists ?? "—"}{" "}
+          {cs && ` · CS ${team.cs ?? "—"}`} · Items{" "}
+          {team.itemValue === null ? "—" : compact(team.itemValue)}
         </div>
       </div>
-      <div className={`${COLS} border-t border-lol-border py-1 text-label text-lol-text`}>
+      <div className={`${cols(cs)} border-t border-lol-border py-1 text-label text-lol-text`}>
         <span>Player</span>
         <span className="text-right">K / D / A</span>
-        <span className="text-right">CS</span>
+        {cs && <span className="text-right">CS</span>}
         <span>Inventory / Value</span>
       </div>
       {team.players.map((player, index) => (
@@ -323,6 +344,7 @@ export function LiveTeamTable({
           clockSec={clockSec}
           teamKills={team.kills}
           vision={vision}
+          cs={cs}
         />
       ))}
     </Panel>

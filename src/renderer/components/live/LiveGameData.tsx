@@ -205,6 +205,7 @@ export function LiveGameData({ gameId }: { gameId: number }) {
         eventsAvailable={data.snapshot.eventsAvailable}
         players={players}
         allyTeam={allyTeam}
+        mapNumber={data.snapshot.game?.mapNumber}
       />
     </div>
   );

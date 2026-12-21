@@ -41,6 +41,8 @@ import {
   getScoreSpread,
   getScoreParts,
   getLastGame,
+  getChampionSkillOrders,
+  getChampionItemStats,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
 import {
@@ -1586,6 +1588,29 @@ assert.equal(rebuildGamesFromRaw([1003]).rebuilt, 1);
 assert.deepEqual(teamsOf(1003), teams1003);
 assert.equal(challengesOf(1003), challenges1003);
 
+// ---- an ability evolution is not a skill point in the max order ----
+{
+  const me = db
+    .prepare(
+      `SELECT mp.champion_id, mp.participant_id FROM games g
+       JOIN match_participants mp ON mp.game_id = g.game_id AND mp.puuid = g.puuid
+       WHERE g.game_id = 1001`,
+    )
+    .get() as { champion_id: number; participant_id: number };
+  db.prepare(
+    "DELETE FROM match_timeline_events WHERE game_id = 1001 AND event_type = 'SKILL_LEVEL_UP'",
+  ).run();
+  const levelUp = db.prepare(
+    "INSERT INTO match_timeline_events (game_id, event_index, timestamp_ms, event_type, participant_id, skill_slot, level_up_type) VALUES (1001, ?, ?, 'SKILL_LEVEL_UP', ?, ?, ?)",
+  );
+  for (let i = 0; i < 15; i++)
+    levelUp.run(9000 + i, 1000 * (i + 1), me.participant_id, 1, "NORMAL");
+  levelUp.run(9100, 500, me.participant_id, 2, "EVOLVE");
+  assert.deepEqual(getChampionSkillOrders(me.champion_id).topOrders, [
+    { order: Array(15).fill(1).join(","), picks: 1 },
+  ]);
+}
+
 // ---- deleting one game removes its rows from every table and keeps it from coming back ----
 const withGame = (gameId: number) =>
   (
@@ -1641,6 +1666,16 @@ assert.ok(insertGameFull(mayhem, ALICE, "lcu"));
 assert.ok(insertGameFull(mayhem, BOB, "lcu"));
 const item = getOwnedItemStats(undefined, 2400, ALICE).find((i) => i.item_id === 226617);
 assert.deepEqual([item?.picks, item?.kills, item?.deaths, item?.assists], [1, 0, 3, 7]);
+const championItem = getChampionItemStats(
+  mayhem.participants[0].championId,
+  undefined,
+  2400,
+  ALICE,
+).find((i) => i.item_id === 226617);
+assert.deepEqual(
+  [championItem?.picks, championItem?.wins, championItem?.isTrinket],
+  [1, Number(mayhem.participants[0].win), false],
+);
 assert.equal(getTrendsData(2400, ALICE, "all").daily.at(-1)?.damage_per_game, 20000);
 const lobbyScores = db
   .prepare("SELECT score FROM match_participants WHERE game_id = 2001 ORDER BY participant_id")

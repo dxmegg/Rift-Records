@@ -155,7 +155,9 @@ export function LiveScouting({
                   Played against
                 </th>
                 <th scope="col" className="px-2 py-1">
-                  Champion pairing
+                  {me
+                    ? `Your games as ${me.championName} with or against theirs`
+                    : "Champion pairing"}
                 </th>
               </tr>
             </thead>
@@ -196,16 +198,21 @@ export function LiveScouting({
                               ally={isAlly}
                               size={32}
                             />
-                            {withPlayer === "0 games" && against === "0 games" && (
-                              <span className="block text-caption">First meeting</span>
-                            )}
                           </th>
-                          <td className="px-2 py-2">
-                            <HistoryRecord record={withPlayer} />
-                          </td>
-                          <td className="px-2 py-2">
-                            <HistoryRecord record={against} />
-                          </td>
+                          {withPlayer === "0 games" && against === "0 games" ? (
+                            <td className="px-2 py-2" colSpan={2}>
+                              First meeting
+                            </td>
+                          ) : (
+                            <>
+                              <td className="px-2 py-2">
+                                <HistoryRecord record={withPlayer} />
+                              </td>
+                              <td className="px-2 py-2">
+                                <HistoryRecord record={against} />
+                              </td>
+                            </>
+                          )}
                           <td className="px-2 py-2">
                             {demo ? (
                               "—"
@@ -220,7 +227,7 @@ export function LiveScouting({
                             ) : record && record.games ? (
                               <HistoryRecord record={record} />
                             ) : (
-                              "0 games"
+                              "—"
                             )}
                           </td>
                         </tr>

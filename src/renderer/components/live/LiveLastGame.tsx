@@ -20,6 +20,7 @@ import {
   gameEndedAt,
   kdaRatio,
 } from "../../lib/format";
+import { homeOf, teamOf } from "../../lib/matchPlayers";
 import { parseParticipants } from "../../lib/participants";
 import AugmentIcon from "../AugmentIcon";
 import ChampionIcon from "../ChampionIcon";
@@ -27,6 +28,7 @@ import ItemIcon from "../ItemIcon";
 import { MatchDeaths } from "../MatchDeaths";
 import { MatchPostGame } from "../MatchPostGame";
 import MatchScoreboard from "../MatchScoreboard";
+import { MatchTable } from "../MatchTable";
 import { Panel } from "../Panel";
 import { PageHeader } from "../SplashHero";
 import { CHIP } from "../StatHeader";
@@ -223,6 +225,8 @@ function Game({
 }) {
   const champData = useChampionData();
   const [tab, setTab] = useState<Tab>("overview");
+  // The highlighted scoreboard row; yours until another one is clicked
+  const [focusId, setFocusId] = useState<number | null>(null);
   const [puuids, setPuuids] = useState<string[] | null>(null);
   useEffect(() => {
     window.api
@@ -312,20 +316,22 @@ function Game({
                 <div className="mt-1.5 text-caption text-lol-text">Team kills</div>
               </div>
             )}
-            <div className="flex flex-col gap-2">
-              {detail.augments.length > 0 && (
-                <div className="flex gap-1.5">
-                  {detail.augments.map((a) => (
-                    <AugmentIcon key={a.slot} augmentId={a.augment_id} size={40} />
+            {detail.augments.length + items.length > 0 && (
+              <div className="flex flex-col gap-2 rounded-card border border-line bg-black/45 p-2.5 backdrop-blur">
+                {detail.augments.length > 0 && (
+                  <div className="flex gap-1.5">
+                    {detail.augments.map((a) => (
+                      <AugmentIcon key={a.slot} augmentId={a.augment_id} size={40} />
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap gap-1">
+                  {items.map((id, i) => (
+                    <ItemIcon key={`${id}-${i}`} itemId={id} size={38} />
                   ))}
                 </div>
-              )}
-              <div className="flex flex-wrap gap-1">
-                {items.map((id, i) => (
-                  <ItemIcon key={`${id}-${i}`} itemId={id} size={38} />
-                ))}
               </div>
-            </div>
+            )}
             <Link
               to={`/match/${game.gameId}`}
               state={{ account: game.puuid }}
@@ -385,7 +391,19 @@ function Game({
               <p className="text-body text-lol-text">No rating breakdown for this game.</p>
             )}
           </Panel>
-          <MatchScoreboard detail={detail} champData={champData} puuids={puuids} />
+          {new Set(players.map(teamOf)).size > 2 ? (
+            <MatchScoreboard detail={detail} champData={champData} puuids={puuids} />
+          ) : (
+            <MatchTable
+              players={players}
+              home={homeOf(players, game.puuid)}
+              focus={players.find((p) => p.participantId === focusId) ?? self}
+              onFocus={setFocusId}
+              patch={detail.game.game_version}
+              showAugments={players.some((p) => p.augments.length > 0)}
+              labels={["Your team", "Opponents"]}
+            />
+          )}
           <MatchPostGame data={detail.postGame} players={players} />
         </>
       )}

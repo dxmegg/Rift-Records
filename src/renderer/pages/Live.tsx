@@ -4,6 +4,7 @@ import type { LiveFull } from "../../shared/api";
 import {
   isArenaQueue,
   isAugmentQueue,
+  hasSavedStats,
   QUEUE_ID_MAYHEM_CUSTOM,
   QUEUE_LABELS,
 } from "../../shared/queues";
@@ -16,6 +17,8 @@ import { LivePulse } from "../components/live/LivePulse";
 import { LiveScouting } from "../components/live/LiveScouting";
 import { LiveTeamStrip, LiveTeamTable } from "../components/live/LiveTeams";
 import { LiveTrends } from "../components/live/LiveTrends";
+import { LiveUsual } from "../components/live/LiveUsual";
+import { useLiveResolvers } from "../components/live/shared";
 import { Panel } from "../components/Panel";
 import { PageHeader } from "../components/SplashHero";
 import { CHIP } from "../components/StatHeader";
@@ -132,14 +135,56 @@ export default function Live() {
   const mode = game
     ? ((queue != null ? QUEUE_LABELS[queue] : undefined) ?? modeLabel(game.mode))
     : null;
-  const augmentsUnconfirmed =
+  // Howling Abyss: the reported creep score is rounded to tens and says little
+  const showCs = game?.mapNumber !== 12;
+  const augmentsHidden =
     isAugmentQueue(queue) ||
     queue === QUEUE_ID_MAYHEM_CUSTOM ||
     game?.mode.startsWith("KIWI") ||
     game?.mode === "CHERRY";
 
+  const { championId } = useLiveResolvers();
+  const myChampionId = me ? championId(me) : null;
+
   const sections: Array<{ name: string; body: (open: boolean) => ReactNode }> = snapshot
     ? [
+        ...(me && myChampionId !== null && queue != null && hasSavedStats(queue)
+          ? [
+              {
+                name: "Your usual",
+                body: () => (
+                  <LiveUsual championId={myChampionId} name={me.championName} queueId={queue} />
+                ),
+              },
+            ]
+          : []),
+        {
+          name: "Game flow",
+          body: (open) => (
+            <div className="flex flex-col gap-3">
+              {relativeTeam === "ORDER" || relativeTeam === "CHAOS" ? (
+                <LiveTrends history={history} allyTeam={relativeTeam} active={open} cs={showCs} />
+              ) : twoSides ? (
+                <Panel variant="tile">
+                  Team comparison charts become available when both sides and your team are
+                  identified.
+                </Panel>
+              ) : null}
+              {(["now", "highlights"] as const).map((part) => (
+                <LivePulse
+                  key={part}
+                  part={part}
+                  events={snapshot.events}
+                  eventsAvailable={snapshot.eventsAvailable}
+                  players={snapshot.players}
+                  allyTeam={relativeTeam}
+                  clockSec={game?.timeSec ?? 0}
+                  finished={ended}
+                />
+              ))}
+            </div>
+          ),
+        },
         {
           name: "Event feed",
           body: () => (
@@ -148,6 +193,7 @@ export default function Live() {
               eventsAvailable={snapshot.eventsAvailable}
               players={snapshot.players}
               allyTeam={relativeTeam}
+              mapNumber={game?.mapNumber}
             />
           ),
         },
@@ -178,8 +224,8 @@ export default function Live() {
   const seen: string[] = current.seen;
   const show = (name: string) =>
     setPicked({ key: String(viewKey), view: name, seen: [...new Set([...seen, name])] });
-  const augmentNote = augmentsUnconfirmed
-    ? "Live augment selections are unconfirmed for this mode."
+  const augmentNote = augmentsHidden
+    ? "League's live data does not include augment picks."
     : undefined;
 
   const sampleControl = devMode && (
@@ -196,10 +242,10 @@ export default function Live() {
   return (
     <div className="@container flex w-full min-w-0 flex-col gap-3">
       <PageHeader
-        titleStyle="live"
+        titleStyle={game ? "compact" : "live"}
         artKey="Ahri"
         title="Live Game"
-        championId={me?.championId}
+        championId={myChampionId}
         chips={
           <>
             {mode && (
@@ -216,14 +262,14 @@ export default function Live() {
         actions={!game ? sampleControl : undefined}
       >
         {game && snapshot && (
-          <div className="flex w-full flex-wrap items-center gap-x-8 gap-y-3">
+          <div className="flex w-full flex-wrap items-center gap-x-8 gap-y-2">
             <p className="text-[length:var(--rr-context)] font-semibold text-lol-text-bright">
-              {mode} · {mapLabel(game.mapNumber, game.mapName)}
+              {mapLabel(game.mapNumber, game.mapName)}
               {game.mapTerrain && game.mapTerrain !== "Default" ? ` · ${game.mapTerrain}` : ""}
             </p>
             <dl className="flex flex-wrap gap-x-8 gap-y-2 border-l border-line pl-7">
               <div>
-                <dd className="text-[clamp(28px,2.25vw,48px)] font-semibold leading-none tabular-nums text-lol-text-bright">
+                <dd className="text-[clamp(24px,1.8vw,36px)] font-semibold leading-none tabular-nums text-lol-text-bright">
                   {demo ? (
                     <SampleClock seconds={game.timeSec} paused={samplePaused} />
                   ) : (
@@ -238,7 +284,7 @@ export default function Live() {
               </div>
               {scoreTeams.length === 2 && (
                 <div>
-                  <dd className="text-[clamp(28px,2.25vw,48px)] font-semibold leading-none tabular-nums text-lol-text-bright">
+                  <dd className="text-[clamp(24px,1.8vw,36px)] font-semibold leading-none tabular-nums text-lol-text-bright">
                     {scoreTeams[0]?.kills ?? "—"}–{scoreTeams[1]?.kills ?? "—"}
                   </dd>
                   <dt className="mt-1 text-caption text-lol-text">
@@ -248,10 +294,9 @@ export default function Live() {
               )}
             </dl>
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              <div className="rounded-inner bg-lol-card/90 px-3 py-1.5 text-caption text-lol-text">
-                <div className="font-semibold text-lol-text-bright">{statusText}</div>
-                <div>Sample {new Date(snapshot.fetchedAt).toLocaleTimeString()}</div>
-              </div>
+              <span className="text-caption text-lol-text">
+                Updated {new Date(snapshot.fetchedAt).toLocaleTimeString()}
+              </span>
               {demo && (
                 <FilterChip active onClick={() => setSamplePaused(!samplePaused)}>
                   {samplePaused ? "Resume clock" : "Pause clock"}
@@ -301,15 +346,17 @@ export default function Live() {
         // both columns dissolve so the teams come right after your summary
         <div
           key={viewKey}
-          className="flex flex-col gap-3 @min-[1000px]:grid @min-[1000px]:grid-cols-[clamp(340px,32%,540px)_minmax(0,1fr)] @min-[1000px]:grid-rows-[auto_1fr] @min-[1000px]:items-start"
+          className="flex flex-col gap-3 @min-[1000px]:grid @min-[1000px]:grid-cols-[clamp(340px,32%,540px)_minmax(0,1fr)] @min-[1000px]:items-start"
         >
-          <div className="contents min-w-0 @min-[1000px]:row-span-2 @min-[1000px]:flex @min-[1000px]:flex-col @min-[1000px]:gap-3 @min-[1000px]:self-stretch">
+          <div className="contents min-w-0 @min-[1000px]:flex @min-[1000px]:flex-col @min-[1000px]:gap-3 @min-[1000px]:self-stretch">
             <div className="@container order-1 min-w-0">
               <LiveMeSummary
                 me={snapshot.me}
                 player={me}
                 clockSec={game.timeSec}
                 teamKills={ally?.kills ?? null}
+                queueId={game.queueId}
+                showCs={showCs}
               />
             </div>
             <div className="@container order-3 min-w-0 empty:hidden">
@@ -317,7 +364,6 @@ export default function Live() {
                 <LiveMe
                   me={snapshot.me}
                   player={me}
-                  clockSec={game.timeSec}
                   peaks={peaks}
                   gameId={game.gameId}
                   queueId={game.queueId}
@@ -327,17 +373,6 @@ export default function Live() {
               ) : (
                 augmentNote && <p className="text-body text-lol-text">{augmentNote}</p>
               )}
-            </div>
-            <div className="order-5 flex flex-col *:flex *:flex-1 *:flex-col [&>*>*]:flex-1 min-w-0 @min-[1000px]:flex-1">
-              <LivePulse
-                part="highlights"
-                events={snapshot.events}
-                eventsAvailable={snapshot.eventsAvailable}
-                players={snapshot.players}
-                allyTeam={relativeTeam}
-                clockSec={game.timeSec}
-                finished={ended}
-              />
             </div>
           </div>
           <div className="@container order-2 flex min-w-0 flex-col gap-3 @min-[1000px]:col-start-2">
@@ -374,6 +409,7 @@ export default function Live() {
                     ally={relativeTeam ? team === ally : null}
                     clockSec={game.timeSec}
                     vision={game.mapNumber === 11}
+                    cs={showCs}
                   />
                 ))}
               </div>
@@ -386,28 +422,6 @@ export default function Live() {
                   <FoldBody open={view === name}>{body(view === name)}</FoldBody>
                 </div>
               ))}
-          </div>
-          <div
-            className={`@container order-4 min-w-0 flex-col gap-3 @min-[1000px]:col-start-2 @min-[1000px]:self-stretch ${view === "Overview" ? "flex" : "hidden"}`}
-          >
-            {relativeTeam === "ORDER" || relativeTeam === "CHAOS" ? (
-              <LiveTrends history={history} allyTeam={relativeTeam} active={view === "Overview"} />
-            ) : (
-              <Panel variant="tile">
-                Team comparison charts become available when both sides and your team are
-                identified.
-              </Panel>
-            )}
-            <div className="flex flex-col *:flex *:flex-1 *:flex-col [&>*>*]:flex-1 flex-1">
-              <LivePulse
-                events={snapshot.events}
-                eventsAvailable={snapshot.eventsAvailable}
-                players={snapshot.players}
-                allyTeam={relativeTeam}
-                clockSec={game.timeSec}
-                finished={ended}
-              />
-            </div>
           </div>
         </div>
       )}

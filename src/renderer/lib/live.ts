@@ -225,7 +225,6 @@ export function statGroups(
   const ehpPhys = hp * (1 + armor / 100);
   const ehpMagic = hp * (1 + mr / 100);
   const critMult = critDmg > 5 ? critDmg / 100 : critDmg;
-  const autoDps = ad * as * (crit === 0 ? 1 : 1 + (crit / 100) * (critMult - 1));
 
   const offense: StatRow[] = [
     {
@@ -360,11 +359,6 @@ export function statGroups(
     .map(([key, v]) => ({ label: prettyKey(key), value: f2(v as number), icon: key }));
 
   const derived: StatRow[] = [
-    {
-      label: "Auto-attack DPS",
-      value: f0(autoDps),
-      hint: "Attack damage x attack speed, crit included, before resistances",
-    },
     {
       label: "Damage taken for 100 HP lost (phys)",
       value: f0(100 * (1 + armor / 100)),
@@ -551,4 +545,29 @@ export function spellIdByName(spells: SummonerSpellData, name: string): number |
     if (spell.name.toLowerCase() === key) return Number(id);
   }
   return null;
+}
+
+// Which basic ability was maxed first, from full level-up orders ("1,3,2,1,...", slot 1 = Q)
+export function skillPriority(orders: Array<{ order: string; picks: number }>) {
+  const byPriority = new Map<string, number>();
+  for (const { order, picks } of orders) {
+    const slots = order.split(",").map(Number);
+    // An ultimate stops at 3 points; more in slot 4 means it is a basic ability (Udyr)
+    const basics = slots.filter((s) => s === 4).length > 3 ? [1, 2, 3, 4] : [1, 2, 3];
+    const rank = basics.map((slot) => {
+      const at = slots.flatMap((s, i) => (s === slot ? [i] : []));
+      return {
+        key: "QWER"[slot - 1],
+        maxed: at[4] ?? Number.MAX_SAFE_INTEGER,
+        points: at.length,
+        first: at[0] ?? 0,
+      };
+    });
+    rank.sort((a, b) => a.maxed - b.maxed || b.points - a.points || a.first - b.first);
+    const name = rank.map((r) => r.key).join(" > ");
+    byPriority.set(name, (byPriority.get(name) ?? 0) + picks);
+  }
+  return [...byPriority]
+    .map(([order, picks]) => ({ order, picks }))
+    .sort((a, b) => b.picks - a.picks || a.order.localeCompare(b.order));
 }

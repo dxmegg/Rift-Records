@@ -738,17 +738,6 @@ export interface ChampionSkillOrder {
 
 export interface ChampionSkillOrdersResult {
   topOrders: ChampionSkillOrder[];
-  rTiming: {
-    avgR1Min: number | null;
-    avgR2Min: number | null;
-    avgR3Min: number | null;
-    sampleSize: number;
-  };
-  summonerSpells: Array<{ pair: string; picks: number; wins: number }>;
-  timelineCoverage: {
-    gamesWithTimeline: number;
-    totalGames: number;
-  };
 }
 
 export interface ChampionQueueStat {
@@ -856,8 +845,6 @@ export interface ItemStats {
   picks: number;
   wins: number;
   isTrinket: boolean;
-  avgBuyTime?: number | null;
-  commonPurchaseSlot?: number | null;
 }
 export interface OwnedItemStats extends ItemStats {
   kills?: number;
@@ -2638,7 +2625,7 @@ export interface ElectronAPI {
     timePeriod?: HomeTimePeriod,
   ) => Promise<ChampionRecordsResult>;
   getChampionItemStats: (
-    championId: number | null,
+    championId: number,
     patch?: string,
     queue?: number,
     account?: string,

@@ -137,20 +137,22 @@ export function LiveTrends({
   history,
   allyTeam,
   active = true,
+  cs = true,
 }: {
   history: LiveHistoryPoint[];
   allyTeam: LiveTeam;
   active?: boolean;
+  cs?: boolean;
 }) {
   const [selected, setSelected] = useState<keyof TeamPoint>("kills");
   const series = useMemo(
     () =>
-      METRICS.map((metric) => {
+      METRICS.filter((metric) => cs || metric.key !== "cs").map((metric) => {
         const points = leadReadings(history, allyTeam, metric.key);
         const latest = points.findLast((point) => point.value !== null);
         return { metric, points, latest };
       }),
-    [history, allyTeam],
+    [history, allyTeam, cs],
   );
   const { metric, points, latest } =
     series.find((entry) => entry.metric.key === selected) ?? series[0];
