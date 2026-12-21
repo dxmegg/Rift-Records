@@ -154,6 +154,14 @@ export function removeUpdateLeftovers(): void {
 
 // A second download would race the first for the same target exe
 let installing = false;
+let activeDownload: { win: BrowserWindow; cancel: () => void } | undefined;
+
+export function cancelDownload(win: BrowserWindow): boolean {
+  if (activeDownload?.win !== win) return false;
+  activeDownload.cancel();
+  activeDownload = undefined;
+  return true;
+}
 
 export async function downloadAndInstall(
   win: BrowserWindow,
@@ -211,6 +219,8 @@ async function runUpdate(
   // Rearmed on every chunk, so the download is only abandoned once it has
   // genuinely stopped rather than merely being slow.
   const controller = new AbortController();
+  let cancelled = false;
+  let output: ReturnType<typeof fs.createWriteStream> | undefined;
   let stallTimer: ReturnType<typeof setTimeout> | undefined;
   const armStallTimer = () => {
     clearTimeout(stallTimer);
@@ -230,6 +240,7 @@ async function runUpdate(
     }
     const total = Number(res.headers.get("content-length")) || 0;
     const out = fs.createWriteStream(newExe);
+    output = out;
     // Listening from the start: a write that fails (disk full, antivirus lock) before anything
     // listens would be an uncaught exception. The awaits below reject with the same error.
     out.on("error", () => {});
@@ -250,9 +261,17 @@ async function runUpdate(
       };
       win.webContents.send("update:progress", progress);
     };
+    activeDownload = {
+      win,
+      cancel: () => {
+        cancelled = true;
+        controller.abort();
+      },
+    };
     report("downloading");
     while (true) {
       const { done, value } = await reader.read();
+      controller.signal.throwIfAborted();
       if (done) break;
       armStallTimer();
       received += value.length;
@@ -271,6 +290,8 @@ async function runUpdate(
     clearTimeout(stallTimer);
     out.end();
     await finished(out);
+    activeDownload = undefined;
+    controller.signal.throwIfAborted();
     report("verifying");
     if (total && received !== total) {
       fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -285,8 +306,15 @@ async function runUpdate(
     }
     report("installing");
   } catch (err: any) {
+    activeDownload = undefined;
     clearTimeout(stallTimer);
+    if (output && !output.closed) {
+      const closed = new Promise<void>((resolve) => output?.once("close", resolve));
+      output.destroy();
+      await closed;
+    }
     fs.rmSync(tmpDir, { recursive: true, force: true });
+    if (cancelled) return { success: false, error: "Download cancelled" };
     if (err?.name === "AbortError" || err?.name === "TimeoutError") {
       return { success: false, error: "Download stalled, please try again" };
     }

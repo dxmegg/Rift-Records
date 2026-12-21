@@ -10,11 +10,13 @@ type Data = Record<string, any>;
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="rounded-card border border-lol-border bg-lol-card p-4">
-      <div className="mb-1.5 text-label font-bold uppercase tracking-widest text-lol-text">
+    <div className="min-w-0 rounded-panel bg-lol-card px-6 py-10 [overflow-wrap:anywhere]">
+      <div className="mb-4 text-[clamp(18px,1.1vw,22px)] font-semibold text-lol-text-bright">
         {title}
       </div>
-      <div className="text-body leading-relaxed tabular-nums text-lol-text-bright">{children}</div>
+      <div className="space-y-3 text-[clamp(16px,0.93vw,19px)] leading-relaxed tabular-nums text-lol-text-bright">
+        {children}
+      </div>
     </div>
   );
 }
@@ -46,10 +48,12 @@ export function MatchPostGame({
   return (
     <section className="flex flex-col gap-3">
       <MatchHeading title="After the game." />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-5">
         {mastery && (
           <Block title="Grade and mastery">
-            <div>Grade {mastery.grade || "—"}</div>
+            <div className="text-section font-semibold text-lavender">
+              Grade {mastery.grade || "—"}
+            </div>
             <div>+{formatNumber(mastery.pointsGained ?? 0)} points</div>
             <div>Mastery level {mastery.level}</div>
             <div>Marks earned: {mastery.tokensEarned ?? 0}</div>
@@ -103,7 +107,7 @@ export function MatchPostGame({
         )}
       </div>
       {(challenges.length > CHALLENGES_SHOWN || statstones.length > 0 || counters.length > 0) && (
-        <FilterChip className="mt-3" onClick={() => setShowAll((v) => !v)}>
+        <FilterChip className="w-full !rounded-inner" onClick={() => setShowAll((v) => !v)}>
           {showAll ? "Show less" : "Show all"}
         </FilterChip>
       )}

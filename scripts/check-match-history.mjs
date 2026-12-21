@@ -21,12 +21,27 @@ import { deathInsights, heroSentence } from "../src/shared/match-insights.ts";
 import { groupTeammates } from "../src/shared/groups.ts";
 import {
   breakdown,
+  dayStart,
+  matchRange,
   groupDaysAndSessions,
   latestSession,
+  recentTeammates,
   uniqueGames,
 } from "../src/renderer/lib/matchSessions.ts";
 import { parseTimeline } from "../src/main/timeline.ts";
 import { modeLabel } from "../src/shared/queues.ts";
+
+// Even across local clock changes, adjacent date filters meet at the session boundary.
+for (const day of [new Date(2026, 2, 28), new Date(2026, 9, 24), new Date(2026, 11, 31)]) {
+  const { fromMs, untilMs } = matchRange(day.getTime());
+  assert.equal(dayStart(fromMs), day.getTime());
+  assert.equal(dayStart(untilMs - 1), day.getTime());
+  assert.equal(matchRange(dayStart(untilMs)).fromMs, untilMs);
+}
+assert.equal(
+  matchRange(new Date(2026, 11, 20).getTime(), true).untilMs,
+  new Date(2027, 0, 1, 5).getTime(),
+);
 
 // Match build and premades
 const e = (event_type, ms, more) => ({
@@ -98,6 +113,28 @@ assert.equal(premadeGroups(undefined).size, 0);
     [groups[0].names, groups[0].games, groups[0].wins, groups[0].kills, groups[0].lastGameId],
     [["A", "B"], 2, 1, 4, 2],
   );
+}
+
+// Group teammates by the last game ID before limiting to four. Preserve the main ranking.
+{
+  const players = [3, 5, 1, 5, 2, 4].map((lastPlayed, id) => ({
+    id,
+    lastPlayed,
+    lastGameId: lastPlayed,
+  }));
+  assert.deepEqual(
+    recentTeammates(players).map((p) => p.id),
+    [1, 5, 0, 4],
+  );
+  assert.equal(players[0].id, 0);
+  assert.equal(
+    recentTeammates([
+      { lastPlayed: 5, lastGameId: 1 },
+      { lastPlayed: 5, lastGameId: 2 },
+    ]).length,
+    2,
+  );
+  assert.deepEqual(recentTeammates([]), []);
 }
 
 // Match history sessions

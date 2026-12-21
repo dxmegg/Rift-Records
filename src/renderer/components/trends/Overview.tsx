@@ -4,8 +4,10 @@ import type { TrendsData } from "../../../shared/api";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import { useViewState } from "../../hooks/useViewState";
 import { formatNumber } from "../../lib/format";
+import { CHAMPION_SPLASH_URL } from "../../lib/constants";
 import {
   MIN_GAMES,
+  lastSevenDays,
   rollingWinRate,
   standouts,
   type Period,
@@ -17,7 +19,7 @@ import { useQualityMode } from "../QualityValue";
 import { rateColor } from "../TrendRate";
 import { type SeriesPoint } from "../TimeSeriesChart";
 import { SmoothChart } from "../ui/chart";
-import { Delta, Empty, Hover, kdaOf, rate, ROW, Tile, WinLoss } from "./shared";
+import { Delta, Empty, Hover, kdaOf, rate, Tile, WinLoss } from "./shared";
 
 const shortDate = (date: Date) =>
   date.toLocaleDateString("en-GB", { month: "short", day: "numeric" });
@@ -31,11 +33,11 @@ const ROLLING_GAMES = 20;
 const METRICS: { value: Metric; label: string }[] = [
   { value: "winRate", label: "Win rate" },
   { value: "rolling", label: `Last ${ROLLING_GAMES} games` },
-  { value: "score", label: "Score" },
+  { value: "score", label: "Rift Rating" },
   { value: "kda", label: "KDA" },
   { value: "kills", label: "K / D / A" },
 ];
-const CHART_HEIGHT = 290;
+const CHART_HEIGHT = 330;
 
 function Stat({
   label,
@@ -50,8 +52,8 @@ function Stat({
 }) {
   return (
     <div className="rounded-card border border-lol-border/40 bg-black/25 px-3 py-2 text-center">
-      <div className="text-caption font-bold uppercase tracking-widest text-fg-subtle">{label}</div>
-      <div className="font-display text-section font-bold leading-tight" style={{ color }}>
+      <div className="text-caption font-bold  text-fg-subtle">{label}</div>
+      <div className="font-display text-lead font-bold leading-tight" style={{ color }}>
         {value}
       </div>
       {note && <div className="text-body text-lol-text">{note}</div>}
@@ -182,7 +184,7 @@ function OverTime({
   return (
     <Tile
       title="Over time"
-      className="xl:col-span-7"
+      className="xl:col-span-8 [&>div:first-child]:h-auto"
       info={
         metric === "rolling"
           ? `Win rate of the last ${ROLLING_GAMES} games after every game. Hover a point for the details.`
@@ -196,9 +198,9 @@ function OverTime({
               key={m.value}
               aria-pressed={metric === m.value}
               onClick={() => setMetric(m.value)}
-              className={`rounded-tile px-2.5 py-1 text-title font-semibold transition-colors ${
+              className={`rounded-full px-2.5 py-1 text-caption font-semibold transition-colors ${
                 metric === m.value
-                  ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
+                  ? "bg-button text-on-button"
                   : "text-lol-text hover:text-lol-text-bright"
               }`}
             >
@@ -340,32 +342,45 @@ function Takeaways({
   minGames: number;
 }) {
   const quality = useQualityMode();
+  const champions = useChampionData();
   return (
     <Tile
       title="What stands out"
       note={`compared with your ${average.toFixed(0)}%`}
       info={`A champion, day, game of a sitting, hour or length needs at least ${minGames} games to be named (3, or 3% of the games in this range if that is more). “After a loss” has no minimum.`}
-      className="xl:col-span-5"
+      className="xl:col-span-12 !bg-transparent !p-0"
     >
       {items.length === 0 ? (
         <Empty />
       ) : (
-        <div className="grid flex-1 grid-cols-2 gap-2">
+        <div className="grid flex-1 grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {items.map((item) => {
             const good = item.delta >= 0;
+            const splash =
+              item.kind === "Best champion"
+                ? Object.values(champions).find((champion) => champion.name === item.title)?.key
+                : undefined;
             return (
               <div
                 key={item.kind}
-                className={`flex min-w-0 flex-col justify-center px-3 py-2 ${ROW}`}
+                className={`relative flex min-w-0 min-h-32 flex-col justify-center gap-1 overflow-hidden rounded-panel bg-lol-card p-4`}
               >
-                <span className="text-caption uppercase tracking-wider text-fg-subtle">
-                  {item.kind}
-                </span>
-                <b className="truncate font-display text-title text-lol-text-bright">
+                {splash && (
+                  <img
+                    alt=""
+                    src={CHAMPION_SPLASH_URL(splash)}
+                    className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[70%_20%] opacity-40 [mask-image:linear-gradient(90deg,transparent,black)]"
+                  />
+                )}
+                <span className="relative text-caption text-fg-subtle">{item.kind}</span>
+                <b
+                  title={item.title}
+                  className="relative truncate font-display text-name text-lol-text-bright"
+                >
                   {item.title}
                 </b>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                <div className="relative flex items-baseline justify-between gap-2">
+                  <span className="flex min-w-0 flex-col">
                     <b
                       className="font-display text-headline tabular-nums"
                       style={{ color: rateColor(item.value, item.games, quality) }}
@@ -424,7 +439,7 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
 
   const figure = (label: string, value: string, style?: CSSProperties, hint?: string) => (
     <div className="flex items-baseline gap-2" title={hint}>
-      <b className="font-display text-headline tabular-nums text-lol-text-bright" style={style}>
+      <b className="font-display text-lead tabular-nums text-lol-text-bright" style={style}>
         {value}
       </b>
       <span className="text-title text-lol-text">{label}</span>
@@ -437,7 +452,7 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
       title="Recent form"
       note={`last ${games.length} games`}
       info="Newest first; the framed tile is the latest game. Win rate is compared with the whole selected range. Best and worst champion need at least 2 games in this stretch."
-      className="xl:col-span-12"
+      className="xl:col-span-12 !bg-transparent !p-0"
     >
       <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
         <b className="font-display text-headline">
@@ -508,7 +523,7 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
         )}
       </div>
       <div
-        className="mt-4 grid grid-cols-5 gap-2.5 xl:grid-cols-10"
+        className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-3 xl:grid-cols-5"
         role="group"
         aria-label="Latest games"
       >
@@ -542,37 +557,130 @@ function RecentForm({ data, average }: { data: TrendsData; average: number }) {
                 type="button"
                 aria-label={`${name}, ${result}, ${line}, ${date}`}
                 onClick={() => navigate(`/match/${game.gameId}`)}
-                className={`flex min-w-0 flex-col items-center overflow-hidden rounded-card border bg-lol-card pb-2.5 pt-1.5 transition-colors hover:border-line-hover hover:bg-card-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
-                  // The latest game, where the row starts
-                  index === 0 ? "border-lol-crimson" : "border-lol-border"
-                }`}
+                className={`flex min-w-0 items-center gap-3 rounded-card border bg-lol-card p-3.5 min-h-32 text-left hover:border-line-hover focus-visible:ring-2 focus-visible:ring-lavender ${index === 0 ? "border-lavender" : "border-transparent"}`}
               >
-                <span
-                  className={`font-display text-caption font-bold tracking-[0.2em] ${
-                    game.win ? "text-lol-win" : "text-lol-loss-text"
-                  }`}
-                >
-                  {game.win ? "WIN" : "LOSS"}
+                <ChampionIcon championId={game.championId} size={56} />
+                <span className="flex min-w-0 flex-1 flex-col text-caption text-lol-text">
+                  <b className="truncate text-body text-lol-text-bright" title={name}>
+                    {name}
+                  </b>
+                  <span>{line}</span>
+                  <span>{kda.toFixed(2)} KDA</span>
                 </span>
-                <span className="mt-2">
-                  <ChampionIcon championId={game.championId} size={44} />
+                <span className="flex flex-col items-end gap-2 text-caption font-semibold">
+                  <span className={game.win ? "text-lol-win" : "text-lol-loss-text"}>
+                    {game.win ? "WIN" : "LOSS"}
+                  </span>
+                  <span className="text-lavender">
+                    {game.score == null ? "—" : `★ ${game.score.toFixed(0)}`}
+                  </span>
                 </span>
-                <span className="mt-1.5 w-full truncate px-1 text-center text-caption text-lol-text-bright">
-                  {name}
-                </span>
-                <b className="mt-1 text-body font-mono tabular-nums text-lol-text-bright">{line}</b>
-                <span className="text-caption font-mono tabular-nums text-lol-text">
-                  {kda.toFixed(2)} KDA
-                </span>
-                <b className="mt-1 text-title font-mono tabular-nums text-lol-text-bright">
-                  {game.score == null ? "—" : `★ ${game.score.toFixed(0)}`}
-                </b>
               </button>
             </Hover>
           );
         })}
       </div>
     </Tile>
+  );
+}
+
+function LastWeek({ data }: { data: TrendsData }) {
+  const days = lastSevenDays(data.daily, new Date());
+  const played = days.flatMap(({ day }) => (day ? [day] : []));
+  const total = (pick: (day: TrendsData["daily"][number]) => number) =>
+    played.reduce((sum, d) => sum + pick(d), 0);
+  const games = total((d) => d.games);
+  const scored = total((d) => d.scored_games);
+  const minutes = Math.floor(total((d) => d.duration_sum) / 60);
+  // Days without a damage figure stay out of the average, weight included
+  const damaged = played.filter((d) => d.damage_per_game != null);
+  const damageGames = damaged.reduce((sum, d) => sum + d.games, 0);
+  return (
+    <div className="contents">
+      <div className="grid gap-3 md:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
+        {["Average Rift Rating", "Damage per game"].map((title, i) => {
+          const values = days.map(({ day }) =>
+            i === 0
+              ? day?.scored_games && day.score_sum != null
+                ? day.score_sum / day.scored_games
+                : null
+              : (day?.damage_per_game ?? null),
+          );
+          const max = Math.max(1, ...values.map((v) => v ?? 0));
+          return (
+            <Tile key={title} title={title} note="Last 7 days">
+              <div className="flex h-36 items-end gap-1 [@media(max-width:1550px)]:text-xs">
+                {days.map(({ label, day }, j) => {
+                  const value = values[j];
+                  return (
+                    <div
+                      key={label}
+                      title={day ? `${label} · ${day.games} games` : label}
+                      className="flex h-full min-w-0 flex-1 flex-col justify-end gap-1 text-center text-label"
+                    >
+                      <b className="text-lol-text-bright text-[clamp(10px,0.68vw,14px)]">
+                        {value == null ? "—" : formatNumber(Math.round(value))}
+                      </b>
+                      <div
+                        className={`mx-auto w-2/3 rounded-tile ${i === 0 ? "bg-lavender" : "bg-lol-win"}`}
+                        style={{ height: ((value ?? 0) / max) * 55 + "%" }}
+                      />
+                      <span className="text-lol-text">{label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </Tile>
+          );
+        })}
+      </div>
+      <div className="order-last xl:col-span-12">
+        <Tile title="Last 7 days" className="!bg-transparent !p-0">
+          <dl className="grid grid-cols-2 gap-y-4 rounded-panel bg-lol-card p-5 lg:grid-cols-6">
+            {[
+              ["Games", formatNumber(games)],
+              [
+                "Win rate",
+                games
+                  ? rate(
+                      total((d) => d.wins),
+                      games,
+                    ).toFixed(1) + "%"
+                  : "—",
+              ],
+              ["Avg rating", scored ? (total((d) => d.score_sum ?? 0) / scored).toFixed(1) : "—"],
+              [
+                "KDA",
+                games
+                  ? kdaOf(
+                      total((d) => d.kills),
+                      total((d) => d.deaths),
+                      total((d) => d.assists),
+                    ).toFixed(2)
+                  : "—",
+              ],
+              [
+                "Avg damage",
+                damageGames
+                  ? formatNumber(
+                      Math.round(
+                        damaged.reduce((sum, d) => sum + d.damage_per_game! * d.games, 0) /
+                          damageGames,
+                      ),
+                    )
+                  : "—",
+              ],
+              ["Time played", games ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : "—"],
+            ].map(([label, value]) => (
+              <div key={label} className="border-l border-lol-border/60 px-4 first:border-0">
+                <dt className="text-caption text-lol-text">{label}</dt>
+                <dd className="text-section font-semibold text-lol-text-bright">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Tile>
+      </div>
+    </div>
   );
 }
 
@@ -594,6 +702,7 @@ export function Overview({
   return (
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
       <OverTime periods={periods} unit={unit} data={data} average={average} />
+      <LastWeek data={data} />
       <Takeaways items={takeaways} average={average} minGames={minGames} />
       <RecentForm data={data} average={average} />
     </div>

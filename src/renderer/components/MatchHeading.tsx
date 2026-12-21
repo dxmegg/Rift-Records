@@ -13,7 +13,7 @@ export function MatchHeading({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <h2 className="font-display text-[20px] font-semibold text-lol-text-bright">
+      <h2 className="font-display text-name font-semibold text-lol-text-bright">
         {title}
         {note && <span className="ml-2.5 text-[16px] font-medium text-lol-text/70">{note}</span>}
       </h2>

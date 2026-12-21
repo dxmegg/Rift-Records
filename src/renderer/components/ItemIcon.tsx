@@ -22,7 +22,7 @@ function stripIconVariant(iconPath: string): string | null {
   return stripped === iconPath ? null : stripped;
 }
 
-export default function ItemIcon({ itemId, size = 24, patch }: ItemIconProps) {
+export default function ItemIcon({ itemId, size = 32, patch }: ItemIconProps) {
   const navigate = useNavigate();
   const items = useItemData(patch);
   const [src, setSrc] = useState<string | null>(null);

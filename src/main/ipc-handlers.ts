@@ -200,24 +200,7 @@ export function registerIpcHandlers() {
   );
   ipcMain.handle(
     "db:match-history",
-    (
-      _event,
-      limit: number,
-      offset: number,
-      filters?: {
-        championId?: number;
-        patch?: string;
-        queue?: number;
-        account?: string;
-        sort?: string;
-        sortDir?: string;
-        multikills?: string[];
-        favorites?: boolean;
-        result?: "win" | "loss";
-        lean?: boolean;
-        timePeriod?: "24h" | "7d" | "30d" | "full";
-      },
-    ) => {
+    (_event, limit: number, offset: number, filters?: MatchFilters) => {
       return read("getMatchHistory", limit, offset, filters, filters?.timePeriod);
     },
   );
@@ -805,6 +788,10 @@ export function registerIpcHandlers() {
       loaded.flatMap((r, i) => (r.status === "fulfilled" ? [[ids[i], r.value]] : [])),
     );
   });
+  ipcMain.handle("dragon:champion-skins", async (_event, championId: number) => {
+    if (!Number.isSafeInteger(championId) || championId <= 0) return [];
+    return dragon.loadChampionSkins(championId);
+  });
   ipcMain.handle("dragon:runes", async () => {
     try {
       return await dragon.loadRuneData();
@@ -1037,6 +1024,11 @@ export function registerIpcHandlers() {
     const win = senderWindow(event);
     if (!win) return { success: false, error: "No window to report progress to" };
     return updater.downloadAndInstall(win, assetUrl);
+  });
+
+  ipcMain.handle("app:cancel-download", (event) => {
+    const win = senderWindow(event);
+    return win ? updater.cancelDownload(win) : false;
   });
 
   ipcMain.handle("app:open-url", (_event, url: string) => {

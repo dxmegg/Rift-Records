@@ -8,21 +8,21 @@ import type {
 import { shortRegion } from "../../shared/regions";
 import { useChampionData } from "../hooks/useChampions";
 import { useScopedIpc } from "../hooks/useIpc";
-import { formatTimeAgo } from "../lib/format";
+import { formatNumber, formatPlaytimeExact, formatTimeAgo } from "../lib/format";
+import type { DashboardData, ProfileData, ProfileRankedEntry } from "../lib/types";
 import { useScopedQueue } from "../lib/historyScope";
-import type { ProfileData, ProfileRankedEntry } from "../lib/types";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChampionMastery } from "./ChampionMastery";
 import { Panel } from "./Panel";
 import { RankCard } from "./RankCard";
+import { SegmentedControl } from "./SegmentedControl";
+import { StatHeader, type HeaderStat } from "./StatHeader";
 import { SectionTitle } from "./SectionTitle";
-import { DEFAULT_SPLASH, SplashPicker, splashUrl, useSplashPref } from "./ProfileSplash";
+import { SplashPicker, useSplashArt, useSplashPref } from "./ProfileSplash";
 import SummonerIcon from "./SummonerIcon";
 import { YourProfileSections } from "./YourProfileSections";
 
-const LABEL = "font-display text-label font-bold uppercase tracking-widest text-lol-text";
 const TIME_PERIODS: HomeTimePeriod[] = ["24h", "7d", "30d", "full"];
 
 export function ProfileHeader({
@@ -42,6 +42,7 @@ export function ProfileHeader({
   onDismissError,
   timePeriod,
   onTimePeriodChange,
+  stats,
 }: {
   mode: "single" | "all";
   gameName: string;
@@ -61,6 +62,7 @@ export function ProfileHeader({
   // One period drives every section of the page
   timePeriod: HomeTimePeriod;
   onTimePeriodChange: (period: HomeTimePeriod) => void;
+  stats: HeaderStat[];
 }) {
   const queue = useScopedQueue(undefined);
   const champData = useChampionData();
@@ -79,117 +81,110 @@ export function ProfileHeader({
   } = useSplashPref(activePuuid ?? "all");
   const splashChampionId = splashPref?.championId ?? topChampionId;
   const splashKey = splashChampionId != null ? champData[splashChampionId]?.key : undefined;
-  const art = { ...DEFAULT_SPLASH, ...splashPref };
+  const splash = useSplashArt(splashPref, splashKey);
   const isLive = mode === "single" && activePuuid !== null && activePuuid === livePuuid;
 
   return (
     <div className="flex flex-col gap-3">
-      <section
-        className="relative flex min-h-[162px] flex-wrap items-center gap-6 rounded-card border border-lol-border bg-[radial-gradient(900px_500px_at_85%_-8%,var(--theme-crimson-glow),transparent_70%),linear-gradient(to_bottom,var(--theme-bg-deep),var(--theme-bg-base))] p-6"
-        style={
-          splashKey
-            ? {
-                backgroundImage: `linear-gradient(90deg, var(--theme-bg-deep) 4%, rgba(0,0,0,0.15) 55%, rgba(0,0,0,0.5) 100%), radial-gradient(720px 380px at 92% -12%, var(--theme-crimson-glow), transparent 70%), url(${splashUrl(splashKey, art.skin)})`,
-                backgroundSize: `auto, auto, ${art.zoom}% auto`,
-                backgroundPosition: `0 0, 0 0, ${art.x}% ${art.y}%`,
-                backgroundRepeat: "no-repeat",
-              }
-            : undefined
-        }
-      >
-        {mode === "single" ? (
-          <div className="relative shrink-0">
-            <SummonerIcon
-              iconId={profileIconId}
-              size={112}
-              className="rounded-card border border-lol-crimson/40 bg-lol-dark object-cover"
-            />
-            <Badge
-              variant="outline"
-              className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border-lol-border bg-lol-card px-2.5 font-display text-caption font-bold text-lol-text-bright"
-            >
-              Lv {level ?? "—"}
-            </Badge>
-          </div>
-        ) : (
-          <div className="flex shrink-0 -space-x-3">
-            {accounts.slice(0, 5).map((account) => (
-              <SummonerIcon
-                key={account.puuid}
-                iconId={account.profileIconId}
-                size={56}
-                className="rounded-card border-2 border-lol-card bg-lol-dark object-cover"
-              />
-            ))}
-          </div>
-        )}
-
-        <div className="min-w-0 flex-1">
-          <div className={LABEL}>
-            {mode === "single" ? "Your profile" : "Your profile · combined"}
-          </div>
-          <h1 className="mt-1 font-display text-display font-bold leading-tight text-lol-text-bright">
-            {mode === "single" ? gameName : "All accounts"}
-            {mode === "single" && tagLine && (
-              <small className="ml-1.5 font-display text-section font-medium text-lol-text">
-                #{tagLine}
-              </small>
-            )}
-          </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-body text-lol-text">
-            {mode === "single" ? (
-              <>
-                <span>Region {shortRegion(platform)}</span>
-                {isLive ? (
-                  <span className="inline-flex items-center gap-1.5 font-display font-semibold text-lol-win">
-                    <span className="h-1.5 w-1.5 rounded-full bg-lol-win" />
-                    Live
-                  </span>
-                ) : (
-                  lastSeen && <span>Synced {formatTimeAgo(lastSeen)}</span>
-                )}
-              </>
-            ) : (
-              <span>
-                {accounts.length} saved {accounts.length === 1 ? "account" : "accounts"}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {mode === "single" && (
-          <div className="flex shrink-0 flex-wrap gap-3">
-            <RankCard compact title="Ranked Solo" entry={rankedSolo} />
-            <RankCard compact title="Ranked Flex" entry={rankedFlex} />
-          </div>
-        )}
-
-        <div className="flex shrink-0 flex-col items-end gap-2.5">
+      <StatHeader
+        large
+        title="Profile"
+        artPicker={
           <SplashPicker
             championId={splashChampionId}
             pref={splashPref}
-            champData={champData}
             onChange={updateSplash}
             onReset={resetSplash}
           />
-          <Tabs
-            value={timePeriod}
-            onValueChange={(period) => onTimePeriodChange(period as HomeTimePeriod)}
-          >
-            <TabsList className="h-auto rounded-tile border border-lol-border bg-lol-card p-[3px]">
-              {TIME_PERIODS.map((period) => (
-                <TabsTrigger
-                  key={period}
-                  value={period}
-                  className="rounded-tile px-3 py-1 font-display text-caption font-semibold text-lol-text data-[state=active]:bg-card-active data-[state=active]:text-lol-text-bright"
+        }
+        titleSpacing="compact"
+        championId={splashChampionId}
+        artKey={splashChampionId == null ? "Jinx" : undefined}
+        art={splash ?? undefined}
+        stats={stats}
+        aboveStats={
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            {mode === "single" ? (
+              <div className="relative shrink-0">
+                <SummonerIcon
+                  iconId={profileIconId}
+                  size={104}
+                  className="rounded-panel border border-line bg-lol-dark object-cover"
+                />
+                <Badge
+                  variant="outline"
+                  className="absolute -bottom-1 whitespace-nowrap left-1/2 -translate-x-1/2 rounded-full border-lol-border bg-lol-card px-2 text-caption font-semibold text-lol-text-bright"
                 >
-                  {period === "full" ? "Full" : period}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        </div>
-      </section>
+                  Lv {level ?? "—"}
+                </Badge>
+              </div>
+            ) : (
+              <div className="flex shrink-0 -space-x-3">
+                {accounts.slice(0, 5).map((account) => (
+                  <SummonerIcon
+                    key={account.puuid}
+                    iconId={account.profileIconId}
+                    size={56}
+                    className="rounded-full border-2 border-line bg-lol-dark object-cover"
+                  />
+                ))}
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="text-caption text-lol-text">
+                {mode === "single" ? "Your profile" : "Your profile · combined"}
+              </div>
+              <div className="text-[clamp(26px,2.3vw,44px)] font-[615] leading-tight tracking-[-0.04em] text-lol-text-bright">
+                {mode === "single" ? gameName : "All accounts"}
+                {mode === "single" && tagLine && (
+                  <small className="ml-1.5 text-body font-medium tracking-normal text-lol-text">
+                    #{tagLine}
+                  </small>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-lol-text">
+                {mode === "single" ? (
+                  <>
+                    <span>Region {shortRegion(platform)}</span>
+                    {isLive ? (
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-lol-win">
+                        <span className="h-1.5 w-1.5 rounded-full bg-lol-win" />
+                        Live
+                      </span>
+                    ) : (
+                      lastSeen && <span>Synced {formatTimeAgo(lastSeen)}</span>
+                    )}
+                  </>
+                ) : (
+                  <span>
+                    {accounts.length} saved {accounts.length === 1 ? "account" : "accounts"}
+                  </span>
+                )}
+              </div>
+            </div>
+            {mode === "single" && (
+              <div className="ml-auto flex shrink-0 flex-wrap gap-2">
+                <RankCard compact title="Ranked Solo" entry={rankedSolo} />
+                <RankCard compact title="Ranked Flex" entry={rankedFlex} />
+              </div>
+            )}
+            <div
+              className={`flex min-w-0 flex-wrap items-center gap-2 ${mode === "single" ? "" : "ml-auto"}`}
+            >
+              <SegmentedControl
+                label="Period"
+                size="lg"
+                value={timePeriod}
+                onChange={(period) => period && onTimePeriodChange(period)}
+                options={TIME_PERIODS.map((period) => ({
+                  value: period,
+                  label: period === "full" ? "Full" : period,
+                }))}
+              />
+            </div>
+          </div>
+        }
+      />
 
       {syncError && (
         <div className="flex items-start gap-3 rounded-tile border border-lol-crimson/40 bg-lol-crimson/10 px-4 py-3">
@@ -218,7 +213,7 @@ export function ProfileView({
   champData,
   accounts,
 }: {
-  header: ReactNode;
+  header: (stats: HeaderStat[]) => ReactNode;
   accounts: AccountListItem[];
   profile: ProfileData | null;
   error: string | null;
@@ -235,9 +230,47 @@ export function ProfileView({
     [queue, timePeriod],
   );
 
+  const { data: dashboard, error: dashboardError } = useScopedIpc<DashboardData>(
+    () =>
+      account === null
+        ? Promise.reject(new Error("No account"))
+        : window.api.getDashboard({ queue, account, timePeriod }),
+    [queue, account ?? "none", timePeriod],
+  );
+  const decided = dashboard?.totalGames ?? 0;
+  const winRate =
+    dashboard && decided > 0 ? ((dashboard.wins / decided) * 100).toFixed(1) + "%" : "—";
+  const stats: HeaderStat[] =
+    dashboard && decided > 0
+      ? [
+          { label: "Games", value: formatNumber(decided) },
+          {
+            label: "Win rate",
+            value: winRate,
+            display: <span className="text-lavender">{winRate}</span>,
+          },
+          {
+            label: "Avg rating",
+            value: dashboard.avgScore == null ? "—" : dashboard.avgScore.toFixed(1),
+          },
+          {
+            label: "KDA",
+            value: (
+              (dashboard.totalKills + dashboard.totalAssists) /
+              Math.max(dashboard.totalDeaths, 1)
+            ).toFixed(2),
+          },
+          { label: "Avg damage", value: formatNumber(Math.round(dashboard.avgDamageDealt)) },
+          {
+            label: "Time played",
+            value: formatPlaytimeExact(dashboard.totalDuration),
+          },
+        ]
+      : [];
+
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
-      {header}
+      {header(stats)}
 
       {single && !profile && error && (
         <p className="rounded-tile border border-lol-crimson/40 bg-lol-crimson/10 p-3 text-body text-lol-crimson-bright">
@@ -250,6 +283,8 @@ export function ProfileView({
           account={account}
           timePeriod={timePeriod}
           champData={champData}
+          dashboard={dashboard}
+          dashboardError={dashboardError}
           // Always a panel, so the row keeps its height across accounts and while loading
           leading={
             single ? (
@@ -288,8 +323,8 @@ export function ProfileView({
                 >
                   Most played accounts
                 </SectionTitle>
-                {/* Rows spread over the panel's full height, each with its share of the top account */}
-                <div className="flex flex-1 flex-col justify-between gap-2">
+                {/* Each row shows this account's share of the most played account. */}
+                <div className="flex flex-col gap-2">
                   {played === null && playedError && (
                     <p className="py-6 text-center text-body text-lol-loss-text">
                       Unable to load accounts: {playedError}
@@ -310,7 +345,7 @@ export function ProfileView({
                       return (
                         <div
                           key={saved.puuid}
-                          className="rounded-card bg-white/[0.04] px-3 py-2 transition-colors hover:bg-white/[0.08]"
+                          className="rounded-card bg-white/[0.04] px-3 py-3.5 transition-colors hover:bg-white/[0.08]"
                         >
                           <div className="flex items-center gap-3">
                             <span className="w-4 text-center font-display text-caption font-bold text-lol-text">
@@ -318,7 +353,7 @@ export function ProfileView({
                             </span>
                             <SummonerIcon
                               iconId={saved.profileIconId}
-                              size={34}
+                              size={50}
                               className="rounded-tile bg-lol-dark object-cover ring-1 ring-lol-border"
                             />
                             <div className="min-w-0 flex-1">
@@ -348,7 +383,7 @@ export function ProfileView({
                           <Progress
                             value={(saved.gameCount / Math.max(1, top[0].gameCount)) * 100}
                             className="mt-2 h-1 bg-white/[0.06]"
-                            indicatorClassName="rounded-full bg-lol-crimson"
+                            indicatorClassName="rounded-full bg-lavender"
                           />
                         </div>
                       );

@@ -1,3 +1,4 @@
+import { House, Minus, RefreshCw } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import { queueLabel } from "../QueueSelect";
 import { QUEUE_LABELS } from "../../../shared/queues";
@@ -126,8 +127,13 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
       <Section title="General">
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
-            <div>
-              <p className="text-body text-lol-text-bright">Start with Windows</p>
+            <span className="grid size-11 shrink-0 place-items-center rounded-card bg-card-active text-lavender">
+              <House size={19} />
+            </span>
+            <div className="flex-1 py-3 [&>p]:max-w-[85ch]">
+              <p className="mb-1 text-card font-semibold text-lol-text-bright">
+                Start with Windows
+              </p>
               <p className="text-body text-lol-text">
                 Open the program in the system tray when you sign in to Windows, so your games are
                 recorded without having to remember to start it.
@@ -142,8 +148,13 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
           </div>
 
           <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
-            <div>
-              <p className="text-body text-lol-text-bright">Minimize to tray on close</p>
+            <span className="grid size-11 shrink-0 place-items-center rounded-card bg-card-active text-lavender">
+              <Minus size={19} />
+            </span>
+            <div className="flex-1 py-3 [&>p]:max-w-[85ch]">
+              <p className="mb-1 text-card font-semibold text-lol-text-bright">
+                Minimize to tray on close
+              </p>
               <p className="text-body text-lol-text">
                 When enabled, the program can keep storing your games even when the window is
                 closed. You can still close the program from the system tray.
@@ -153,8 +164,13 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
           </div>
 
           <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
-            <div>
-              <p className="text-body text-lol-text-bright">Remember filters and sorting</p>
+            <span className="grid size-11 shrink-0 place-items-center rounded-card bg-card-active text-lavender">
+              <RefreshCw size={19} />
+            </span>
+            <div className="flex-1 py-3 [&>p]:max-w-[85ch]">
+              <p className="mb-1 text-card font-semibold text-lol-text-bright">
+                Remember filters and sorting
+              </p>
               <p className="text-body text-lol-text">
                 Reopen every page with the filters, search, and sort order you last used. When off,
                 each page starts on its defaults again every time the program opens.

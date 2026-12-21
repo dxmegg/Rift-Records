@@ -66,13 +66,13 @@ export default function ScorePartsCard({
   // Page layout in a narrow column: two small cards a row, no big heading
   compact?: boolean;
 }) {
-  const { data, error } = useIpc<ScoreParts | null>(
+  const { data, error, loading } = useIpc<ScoreParts | null>(
     () => window.api.getScoreParts(gameId, participantId, account),
     [gameId, participantId, account],
   );
   const champions = useChampionData();
   if (!data) {
-    const text = error ? "Comparison unavailable." : "Loading...";
+    const text = loading && !error ? "Loading..." : "Comparison unavailable.";
     return page ? <EmptyState text={text} /> : <p className="p-1">{text}</p>;
   }
   const champion = getChampionName(champions, data.champion);

@@ -363,6 +363,8 @@ const api: ElectronAPI = {
   getChampionAbilities: (championIds: number[]) =>
     ipcRenderer.invoke("dragon:champion-abilities", championIds),
 
+  getChampionSkins: (championId: number) => ipcRenderer.invoke("dragon:champion-skins", championId),
+
   getChampionItemStats: (
     championId: number | null,
     patch?: string,
@@ -540,6 +542,7 @@ const api: ElectronAPI = {
 
   checkForUpdate: () => ipcRenderer.invoke("app:check-update"),
 
+  cancelDownload: () => ipcRenderer.invoke("app:cancel-download"),
   downloadUpdate: (assetUrl: string) => ipcRenderer.invoke("app:download-update", assetUrl),
 
   onUpdateProgress: (callback: (progress: import("../shared/api").UpdateProgress) => void) => {

@@ -69,17 +69,17 @@ const RESULT_OPTIONS = [
   {
     label: "All",
     value: "all",
-    active: "data-[state=active]:bg-card-active data-[state=active]:text-lol-text-bright",
+    active: "data-[state=active]:bg-button data-[state=active]:text-on-button",
   },
   {
     label: "Wins",
     value: "win",
-    active: "data-[state=active]:bg-lol-win data-[state=active]:text-on-win",
+    active: "data-[state=active]:bg-button data-[state=active]:text-on-button",
   },
   {
     label: "Losses",
     value: "loss",
-    active: "data-[state=active]:bg-lol-loss data-[state=active]:text-white",
+    active: "data-[state=active]:bg-button data-[state=active]:text-on-button",
   },
 ] as const;
 
@@ -97,12 +97,12 @@ export function ResultTabs({
       value={value ?? "all"}
       onValueChange={(v) => onChange(v === "all" ? undefined : (v as "win" | "loss"))}
     >
-      <TabsList className={`border border-lol-border bg-lol-card ${className ?? ""}`}>
+      <TabsList className={`rounded-full border border-line bg-lol-card ${className ?? ""}`}>
         {RESULT_OPTIONS.map((option) => (
           <TabsTrigger
             key={option.value}
             value={option.value}
-            className={`font-display text-caption font-semibold uppercase tracking-wider ${option.active}`}
+            className={`rounded-full text-caption font-medium ${option.active}`}
           >
             {option.label}
           </TabsTrigger>

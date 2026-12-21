@@ -166,7 +166,7 @@ export function LiveEvents({
               {DRAGON_LABELS[e.dragonType ?? ""] ?? `${e.dragonType ?? ""} Dragon`}
             </b>
             {e.stolen && (
-              <span className="rounded-tile bg-lol-loss/20 px-1.5 text-label font-bold uppercase text-lol-loss-text">
+              <span className="rounded-tile bg-lol-loss/20 px-1.5 text-label font-bold text-lol-loss-text">
                 Stolen
               </span>
             )}
@@ -184,7 +184,7 @@ export function LiveEvents({
               {OBJECTIVE_NAMES[e.name]}
             </b>
             {e.stolen && (
-              <span className="rounded-tile bg-lol-loss/20 px-1.5 text-label font-bold uppercase text-lol-loss-text">
+              <span className="rounded-tile bg-lol-loss/20 px-1.5 text-label font-bold text-lol-loss-text">
                 Stolen
               </span>
             )}

@@ -12,16 +12,16 @@ import AugmentIcon from "../components/AugmentIcon";
 import { BackLink } from "../components/BackLink";
 import { rarityOf } from "./Augments";
 import { ChampionBreakdown } from "../components/ChampionBreakdown";
-import { ItemInsights } from "../components/ItemInsights";
+import { ItemInsights, SectionTitle } from "../components/ItemInsights";
 import ItemIcon from "../components/ItemIcon";
 import { Panel } from "../components/Panel";
 import RiotText from "../components/RiotText";
 import { Button } from "../components/ui/button";
-import { HeroTile, SplashHero } from "../components/SplashHero";
+import { SplashHero } from "../components/SplashHero";
 import WinRateBar from "../components/WinRateBar";
-import { Title } from "../components/live/shared";
 
-const CARD = "min-w-0 rounded-card border border-lol-border/50 bg-black/25 p-3";
+const CARD =
+  "flex min-h-[clamp(8rem,calc(var(--cw,1200px)*0.09),11rem)] min-w-0 flex-col justify-between rounded-card bg-black/30 p-3";
 
 function PairCard({
   icon,
@@ -36,14 +36,19 @@ function PairCard({
 }) {
   return (
     <>
-      <div className="flex items-center gap-2.5">
-        {icon}
+      <div className="flex items-start gap-2.5">
+        <span className="mt-1 shrink-0">{icon}</span>
         <div className="min-w-0">
-          <div className="truncate text-caption font-semibold text-lol-text-bright">{name}</div>
-          <div className="text-caption text-lol-text">{games} games</div>
+          <div
+            title={name}
+            className="break-words text-body font-semibold leading-tight text-lol-text-bright"
+          >
+            {name}
+          </div>
+          <div className="mt-2 text-caption text-lol-text">{games} games</div>
         </div>
       </div>
-      <div className="mt-2">
+      <div className="mt-3">
         <WinRateBar wins={wins} total={games} />
       </div>
     </>
@@ -73,7 +78,7 @@ export default function AugmentDetail() {
 
   if (loading || !data || data.picks === 0) {
     return (
-      <div className="flex w-full flex-col gap-5">
+      <div className="flex w-full flex-col gap-[var(--theme-space-gap)]">
         {back}
         <p className="py-10 text-center text-body text-lol-text">
           {error
@@ -106,80 +111,110 @@ export default function AugmentDetail() {
   const winRate = (data.wins / data.picks) * 100;
 
   return (
-    <div ref={place.ref} className="flex min-h-full w-full flex-col gap-5">
-      {back}
-
+    <div ref={place.ref} className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)]">
       <SplashHero championId={data.champions[0]?.champion_id}>
-        <div className="flex items-center gap-5">
-          <div className="shrink-0 overflow-hidden rounded-card border border-lol-crimson/50 bg-black/40 p-1.5">
-            <AugmentIcon augmentId={id} size={84} patch={patch} />
+        <div className="flex min-w-0 flex-col gap-[clamp(25px,calc(var(--cw,1200px)*0.027),52px)] pt-7 lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {back}
+            <Button
+              type="button"
+              className="rounded-full bg-button px-4 text-on-button hover:bg-white/85"
+              onClick={() =>
+                document.getElementById("recent-games")?.scrollIntoView({ behavior: "smooth" })
+              }
+            >
+              See matches with this augment →
+            </Button>
           </div>
-          <div className="min-w-0">
-            <h1 className="font-display text-display font-bold leading-tight text-lol-text-bright">
-              {name}
-            </h1>
-            <p className="mt-2 text-body text-lol-text">
-              {rarity && (
-                <span className="mr-2 font-semibold" style={{ color: rarity.color }}>
-                  {rarity.label}
-                </span>
-              )}
-              Taken in {formatNumber(data.picks)} games ·{" "}
-              <span className="text-lol-win">{data.wins}W</span>{" "}
-              <span className="text-lol-loss-text">{data.picks - data.wins}L</span>
-            </p>
+          <div className="flex items-center gap-5">
+            <div
+              className="shrink-0 overflow-hidden rounded-inner border bg-black/40 p-1.5"
+              style={{ borderColor: rarity?.color ?? "var(--theme-lavender)" }}
+            >
+              <AugmentIcon augmentId={id} size={84} patch={patch} />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-[clamp(39px,calc(var(--cw,1200px)*0.0452),90px)] font-[640] leading-[1.04] tracking-[-0.046em] text-lol-text-bright [overflow-wrap:anywhere]">
+                {name}
+              </h1>
+              <p className="mt-2 text-[length:var(--rr-context)] font-semibold text-lol-text">
+                {rarity && (
+                  <span className="mr-2" style={{ color: rarity.color }}>
+                    {rarity.label}
+                  </span>
+                )}
+                Taken in {formatNumber(data.picks)} games ·{" "}
+                <span className="text-positive">{data.wins}W</span>{" "}
+                <span className="text-negative">{data.picks - data.wins}L</span>
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
-          <HeroTile
-            label="Win rate"
-            value={`${winRate.toFixed(1)}%`}
-            valueClass={winRate >= 50 ? "text-lol-win" : "text-lol-loss-text"}
-          />
-          <HeroTile
-            label="Pick rate"
-            value={`${((data.picks / Math.max(data.totalGames, 1)) * 100).toFixed(1)}%`}
-            sub={`${formatNumber(data.picks)} of ${formatNumber(data.totalGames)} games`}
-          />
-          <HeroTile
-            label="Avg KDA"
-            value={kdaRatio(
-              total((g) => g.kills),
-              total((g) => g.deaths),
-              total((g) => g.assists),
-            )}
-          />
-          <HeroTile
-            label="Avg damage"
-            value={formatNumber(Math.round(total((g) => g.damage) / data.picks))}
-          />
-          <HeroTile
-            label="Avg duration"
-            value={formatDuration(Math.round(total((g) => g.game_duration) / data.picks))}
-          />
-          <HeroTile label="Champions" value={String(data.champions.length)} sub="tried with it" />
+          <dl className="grid grid-cols-2 divide-line rounded-panel border border-line bg-lol-card/85 backdrop-blur-md md:grid-cols-3 md:divide-x xl:grid-cols-6">
+            {[
+              {
+                label: "Win rate",
+                value: `${winRate.toFixed(1)}%`,
+                cls: winRate >= 50 ? "text-positive" : "text-negative",
+              },
+              {
+                label: "Pick rate",
+                value: `${((data.picks / Math.max(data.totalGames, 1)) * 100).toFixed(1)}%`,
+                sub: `${formatNumber(data.picks)} of ${formatNumber(data.totalGames)} games`,
+              },
+              {
+                label: "Avg KDA",
+                value: kdaRatio(
+                  total((g) => g.kills),
+                  total((g) => g.deaths),
+                  total((g) => g.assists),
+                ),
+              },
+              {
+                label: "Avg damage",
+                value: formatNumber(Math.round(total((g) => g.damage) / data.picks)),
+              },
+              {
+                label: "Avg duration",
+                value: formatDuration(Math.round(total((g) => g.game_duration) / data.picks)),
+              },
+              { label: "Champions", value: String(data.champions.length), sub: "tried with it" },
+            ].map((t) => (
+              <div
+                key={t.label}
+                className="min-w-0 px-[clamp(12px,calc(var(--cw,1200px)*0.0131),27px)] py-[18px]"
+              >
+                <dt className="text-caption font-medium text-lol-text-bright">{t.label}</dt>
+                <dd
+                  className={`mt-2 text-[clamp(22px,calc(var(--cw,1200px)*0.0192),40px)] [overflow-wrap:anywhere] font-semibold leading-none tracking-[-0.04em] tabular-nums ${t.cls ?? "text-lol-text-bright"}`}
+                >
+                  {t.value}
+                </dd>
+                <dd className="mt-1.5 min-h-4 text-[13px] text-lol-text">{t.sub}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </SplashHero>
 
-      <Panel variant="tile">
-        <Title>Description</Title>
+      <Panel variant="tile" className="relative -mt-8">
+        <SectionTitle>Description</SectionTitle>
         <div className="text-body leading-relaxed text-lol-text">
           <RiotText markup={info?.desc || "No description available."} />
         </div>
       </Panel>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Panel variant="tile">
-          <Title>Taken together with</Title>
-          <div className="grid grid-cols-2 gap-3">
-            {data.pairings.map((pair) => (
+      <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-2">
+        <Panel variant="tile" className="flex flex-col">
+          <SectionTitle>Taken together with</SectionTitle>
+          <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-3">
+            {data.pairings.slice(0, 9).map((pair) => (
               <Link
                 key={pair.id}
                 to={`/augments/${pair.id}`}
-                className={`${CARD} transition-colors hover:border-lol-crimson/60`}
+                className={`${CARD} transition-colors hover:bg-white/[0.04]`}
               >
                 <PairCard
-                  icon={<AugmentIcon augmentId={pair.id} size={32} patch={patch} />}
+                  icon={<AugmentIcon augmentId={pair.id} size={44} patch={patch} />}
                   name={getAugmentName(augments, pair.id)}
                   games={pair.games}
                   wins={pair.wins}
@@ -188,17 +223,17 @@ export default function AugmentDetail() {
             ))}
           </div>
         </Panel>
-        <Panel variant="tile">
-          <Title>Items built with it</Title>
-          <div className="grid grid-cols-2 gap-3">
-            {data.topItems.map((item) => (
+        <Panel variant="tile" className="flex flex-col">
+          <SectionTitle>Items built with it</SectionTitle>
+          <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2 sm:grid-cols-3">
+            {data.topItems.slice(0, 12).map((item) => (
               <Link
                 key={item.id}
                 to={`/items/${item.id}`}
-                className={`${CARD} transition-colors hover:border-lol-crimson/60`}
+                className={`${CARD} transition-colors hover:bg-white/[0.04]`}
               >
                 <PairCard
-                  icon={<ItemIcon itemId={item.id} size={32} patch={patch} />}
+                  icon={<ItemIcon itemId={item.id} size={44} patch={patch} />}
                   name={getItemName(items, item.id)}
                   games={item.games}
                   wins={item.wins}

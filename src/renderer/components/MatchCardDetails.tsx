@@ -16,7 +16,7 @@ import { Verdict } from "./MatchVerdict";
 import ScorePartsCard from "./ScorePartsCard";
 
 const ROW =
-  "grid-cols-[36px_minmax(120px,1fr)_96px_44px_minmax(110px,150px)] @min-[1750px]:grid-cols-[36px_minmax(120px,1fr)_96px_44px_minmax(110px,150px)_176px_104px]";
+  "grid-cols-[36px_minmax(120px,1fr)_96px_44px_minmax(110px,150px)] @min-[1750px]:grid-cols-[36px_minmax(120px,1fr)_96px_44px_minmax(110px,150px)_236px_134px]";
 
 function TeamRows({
   label,
@@ -39,7 +39,7 @@ function TeamRows({
   const sorted = [...players].sort((a, b) => (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1));
   return (
     <div className="min-w-0">
-      <h3 className="mb-2 flex items-center gap-2 text-body font-bold uppercase tracking-widest">
+      <h3 className="mb-2 flex items-center gap-2 text-body font-bold">
         <span className={`size-2.5 rounded-full ${bar}`} />
         <span className="text-lol-text-bright">{label}</span>
         <span className={win ? "text-lol-win" : "text-lol-loss-text"}>
@@ -58,7 +58,7 @@ function TeamRows({
                   : "bg-white/[0.03]"
               }`}
             >
-              <ChampionIcon championId={p.championId} size={36} className="rounded-tile" />
+              <ChampionIcon championId={p.championId} size={44} className="rounded-tile" />
               <div className="min-w-0 leading-tight">
                 <div className="truncate text-title font-semibold text-lol-text-bright">
                   {p.summonerName}
@@ -99,12 +99,12 @@ function TeamRows({
                 {p.items
                   .filter((id) => id > 0)
                   .map((id, i) => (
-                    <ItemIcon key={`${id}-${i}`} itemId={id} size={24} patch={patch} />
+                    <ItemIcon key={`${id}-${i}`} itemId={id} size={32} patch={patch} />
                   ))}
               </div>
               <div className="hidden justify-end gap-0.5 @min-[1750px]:flex">
                 {p.augments.slice(0, 4).map((id) => (
-                  <AugmentIcon key={id} augmentId={id} size={24} patch={patch} />
+                  <AugmentIcon key={id} augmentId={id} size={32} patch={patch} />
                 ))}
               </div>
             </li>
@@ -163,20 +163,18 @@ export function MatchCardDetails({
             {owner && match.is_remake !== 1 && <Verdict owner={owner} lobby={players.length} />}
             {owner && (items.length > 0 || owner.augments.length > 0) && (
               <div className="flex flex-col gap-2.5">
-                <h4 className="text-caption font-semibold uppercase tracking-wider text-lol-text">
-                  Build
-                </h4>
+                <h4 className="text-caption font-semibold text-lol-text">Build</h4>
                 {items.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {items.map((id, i) => (
-                      <ItemIcon key={`${id}-${i}`} itemId={id} size={36} patch={patch} />
+                      <ItemIcon key={`${id}-${i}`} itemId={id} size={44} patch={patch} />
                     ))}
                   </div>
                 )}
                 {owner.augments.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">
                     {owner.augments.map((id) => (
-                      <AugmentIcon key={id} augmentId={id} size={36} patch={patch} />
+                      <AugmentIcon key={id} augmentId={id} size={44} patch={patch} />
                     ))}
                   </div>
                 )}

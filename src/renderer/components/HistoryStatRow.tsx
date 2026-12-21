@@ -167,7 +167,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
 
       {(!props.tiles || props.tiles === "score") && (
         <div className="app-tile flex flex-col">
-          <h2 className="mb-4 flex h-8 items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
+          <h2 className="mb-4 flex h-8 items-center gap-2 text-section font-semibold tracking-[-0.03em] text-lol-text-bright">
             Score
           </h2>
           <div className="grid flex-1 grid-cols-2 content-center items-baseline gap-x-8 gap-y-4">
@@ -237,7 +237,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             </div>
           )}
           <div className="mt-auto grid grid-cols-[44px_40px_1fr_50px] items-center gap-2.5 pt-5 text-body">
-            <span className="prestige-badge rounded-tile px-2 py-0.5 text-caption font-bold tracking-wider">
+            <span className="prestige-badge rounded-tile px-2 py-0.5 text-caption font-bold">
               MVP
             </span>
             <b className="text-right font-display font-semibold tabular-nums text-lol-gold">
@@ -249,7 +249,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             <em className="text-right not-italic text-lol-text">{props.mvpShare.toFixed(1)}%</em>
           </div>
           <div className="mt-2 grid grid-cols-[44px_40px_1fr_50px] items-center gap-2.5 text-body">
-            <span className="rounded-tile bg-ace px-2 py-0.5 text-caption font-bold tracking-wider text-on-ace">
+            <span className="rounded-tile bg-ace px-2 py-0.5 text-caption font-bold text-on-ace">
               ACE
             </span>
             <b className="text-right font-display font-semibold tabular-nums">{props.aceCount}</b>
@@ -264,7 +264,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
       {(!props.tiles || props.tiles === "kda") && (
         <>
           <div className="app-tile flex flex-col">
-            <h2 className="mb-4 flex h-8 items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
+            <h2 className="mb-4 flex h-8 items-center gap-2 text-section font-semibold tracking-[-0.03em] text-lol-text-bright">
               Average K/D/A
             </h2>
             <div className="flex flex-col py-3">
@@ -285,9 +285,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             </div>
             <div className="flex flex-col gap-4 border-t border-lol-border/40 pt-4">
               <div>
-                <h3 className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
-                  Combat
-                </h3>
+                <h3 className="mb-2 font-display text-label font-bold text-lol-text">Combat</h3>
                 <div className="grid grid-cols-3 gap-x-3 gap-y-3.5">
                   <div>
                     <b className="block font-display text-title font-semibold text-lol-loss-text">
@@ -384,9 +382,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                 </div>
               </div>
               <div>
-                <h3 className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
-                  Economy
-                </h3>
+                <h3 className="mb-2 font-display text-label font-bold text-lol-text">Economy</h3>
                 <div className="grid grid-cols-3 gap-x-3 gap-y-3.5">
                   <div>
                     <b className="block font-display text-title font-semibold text-lol-text-bright">
@@ -423,9 +419,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                 </div>
               </div>
               <div>
-                <h3 className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
-                  Game
-                </h3>
+                <h3 className="mb-2 font-display text-label font-bold text-lol-text">Game</h3>
                 <div className="grid grid-cols-3 gap-x-3 gap-y-3.5">
                   <div>
                     <b className="block font-display text-title font-semibold text-lol-text-bright">
@@ -454,7 +448,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
 
           <div className="app-tile flex flex-col">
             <div className="mb-4 flex h-8 items-center justify-between gap-3">
-              <h2 className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
+              <h2 className="flex items-center gap-2 text-section font-semibold tracking-[-0.03em] text-lol-text-bright">
                 Multikills
               </h2>
               <b className="font-display text-headline font-bold text-lol-text-bright">
@@ -525,7 +519,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                             >
                               <ChampionIcon
                                 championId={c.champion_id}
-                                size={30}
+                                size={38}
                                 className="rounded-tile"
                               />
                               <b className="font-mono tabular-nums text-caption font-semibold text-lol-text-bright">

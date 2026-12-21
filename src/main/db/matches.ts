@@ -82,6 +82,10 @@ function matchScope(
   if (hideRemakes()) {
     where.push("g.is_remake = 0");
   }
+  if (filters?.fromMs != null && filters.untilMs != null) {
+    where.push("g.game_creation >= ? AND g.game_creation < ?");
+    params.push(filters.fromMs, filters.untilMs);
+  }
   if (filters?.favorites) {
     where.push("g.favorite = 1");
   }
@@ -146,6 +150,8 @@ export function getMatchHistory(
     favorites?: boolean;
     result?: "win" | "loss";
     ignoreHiddenQueues?: boolean;
+    fromMs?: number;
+    untilMs?: number;
     // Skips unpacking the stored payload, so cs and runes come back empty
     lean?: boolean;
   },

@@ -116,9 +116,7 @@ function computePulse(events: LiveEvent[], players: LivePlayer[], nowSec: number
 function Tile({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="min-w-0 border-t border-lol-border pt-2 pb-1" title={hint}>
-      <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
-        {label}
-      </div>
+      <div className="font-display text-label font-bold text-lol-text">{label}</div>
       <div className="mt-1.5">{children}</div>
     </div>
   );
@@ -184,7 +182,7 @@ function Roster({
             title={`${p.championName}${p.isDead && !p.missing?.includes("respawnTimer") ? ` · back in ${Math.ceil(p.respawnTimer)}s` : ""}`}
             className={`relative inline-flex rounded-tile ring-1 ${tone.ring} ${p.isDead ? "opacity-40 grayscale" : ""}`}
           >
-            {id != null && <ChampionIcon championId={id} size={30} className="rounded-tile" />}
+            {id != null && <ChampionIcon championId={id} size={38} className="rounded-tile" />}
             {p.isDead && p.respawnTimer > 0 && (
               <b className="absolute inset-0 flex items-center justify-center font-display text-caption text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
                 {Math.ceil(p.respawnTimer)}
@@ -506,7 +504,7 @@ export function LivePulse({
               )}
               {pulse.tally.length > 0 && (
                 <div className="mt-2.5 border-t border-lol-border/40 pt-2">
-                  <div className="mb-1 font-display text-label font-bold uppercase tracking-widest text-lol-text">
+                  <div className="mb-1 font-display text-label font-bold text-lol-text">
                     Most kills
                   </div>
                   {pulse.tally.slice(0, 3).map(({ player, kills, deaths }) => (

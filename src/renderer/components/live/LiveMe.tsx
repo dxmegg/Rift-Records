@@ -50,7 +50,7 @@ function KillScore({
   assists: number | null;
 }) {
   return (
-    <span className="block font-display text-display font-bold">
+    <span className="block text-[clamp(24px,2.1vw,38px)] font-bold leading-none tracking-tight tabular-nums">
       {display(kills)}
       <span className="mx-1 text-fg-subtle">/</span>
       <span className="text-lol-loss-text">{display(deaths)}</span>
@@ -68,7 +68,7 @@ function Vitals({ me }: { me: LiveActivePlayer }) {
   const type = String(me.stats.resourceType ?? "Resource");
   const resourceLabel = type.charAt(0).toUpperCase() + type.slice(1).toLowerCase();
   return (
-    <div className="flex max-w-[460px] min-w-[145px] flex-1 flex-col gap-1">
+    <div className="flex min-w-[145px] flex-1 flex-col gap-1">
       {hp !== null && maxHp !== null && maxHp > 0 ? (
         <Meter
           value={hp}
@@ -158,7 +158,7 @@ export function LiveMeSummary({
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex min-w-0 items-center gap-3">
           {id !== null && (
-            <ChampionIcon championId={id} size={48} className="shrink-0 rounded-tile" />
+            <ChampionIcon championId={id} size={54} className="shrink-0 rounded-tile" />
           )}
           <div>
             <h2 className="font-display text-section font-semibold text-lol-text-bright">
@@ -175,10 +175,10 @@ export function LiveMeSummary({
         </div>
         {player && (
           <span className="ml-auto">
-            <InventoryIcons player={player} size={26} />
+            <InventoryIcons player={player} size={38} />
           </span>
         )}
-        <dl className="grid basis-full grid-cols-[repeat(4,auto)] justify-start gap-x-3 gap-y-2 @min-[480px]:gap-x-8">
+        <dl className="grid basis-full grid-cols-[1.65fr_repeat(3,minmax(0,1fr))] gap-x-2 gap-y-2 border-t border-line pt-3">
           <SummaryStat
             label="K/D/A"
             detail={
@@ -277,7 +277,7 @@ function AbilityTile({
           ))}
         </div>
       ) : (
-        <span className="text-label uppercase tracking-wider text-fg-subtle">Passive</span>
+        <span className="text-label text-fg-subtle">Passive</span>
       )}
     </div>
   );
@@ -367,9 +367,7 @@ export function LiveMe({
           {/* Some modes send no rune page at all; an empty box would only show a dash */}
           {(me.keystone || me.generalRunes.length > 0 || me.statRunes.length > 0) && (
             <div className="rounded-card border border-lol-border/60 bg-black/25 p-3">
-              <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
-                Runes
-              </div>
+              <div className="mb-2 font-display text-label font-bold text-lol-text">Runes</div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
                 <div className="flex items-center gap-2.5">
                   <RuneChip rune={me.keystone} size={44} />
@@ -406,13 +404,13 @@ export function LiveMe({
           )}
         </div>
 
-        <div className="grid min-w-0 grid-cols-1 content-start gap-2 @min-[480px]:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 content-start gap-2 @min-[330px]:grid-cols-2">
           {shown.map((group, i) => (
             // A lone last group takes the whole row instead of leaving a hole beside it
             <div
               key={group.title}
               className={`rounded-card border border-lol-border/60 bg-black/25 p-3${
-                i === shown.length - 1 && shown.length % 2 ? " @min-[480px]:col-span-2" : ""
+                i === shown.length - 1 && shown.length % 2 ? " @min-[330px]:col-span-2" : ""
               }`}
             >
               <div className="mb-2 font-display text-title font-semibold text-lol-text-bright">
@@ -423,14 +421,14 @@ export function LiveMe({
                   <div
                     key={row.label}
                     title={row.hint}
-                    className="flex items-center justify-between gap-3 border-b border-lol-border/25 py-1 last:border-b-0"
+                    className="flex items-center justify-between gap-1 border-b border-lol-border/25 py-1 last:border-b-0"
                   >
                     <span className="flex min-w-0 items-center gap-2 text-body text-lol-text">
                       <StatIcon iconKey={row.icon} label={row.label} />
                       {row.label}
                       {row.icon && bests.has(row.icon) && (
                         <span
-                          className="rounded-tile bg-lol-gold px-1.5 text-label font-bold uppercase text-lol-dark"
+                          className="rounded-tile bg-lol-gold px-1.5 text-label font-bold text-lol-dark"
                           title="Above every earlier game on this champion"
                         >
                           New best
@@ -461,7 +459,7 @@ export function LiveMe({
             <Button
               size="sm"
               variant="outline"
-              className="justify-self-start @min-[480px]:col-span-2"
+              className="justify-self-start @min-[330px]:col-span-2"
               aria-pressed={showZeros}
               onClick={() => setShowZeros(!showZeros)}
             >

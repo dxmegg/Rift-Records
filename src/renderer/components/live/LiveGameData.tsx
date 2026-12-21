@@ -92,7 +92,7 @@ function BuildOrder({ data, players }: { data: StoredLiveGame; players: LivePlay
                     key={j}
                     className="inline-flex rounded-tile border border-lol-border/50 bg-black/30 p-px"
                   >
-                    <ItemIcon itemId={id} size={30} />
+                    <ItemIcon itemId={id} size={38} />
                   </span>
                 ))}
               </div>
@@ -114,7 +114,7 @@ function DraftInfo({ cs }: { cs: NonNullable<StoredLiveGame["champSelect"]> }) {
         <span className="w-[72px] text-caption text-lol-text">{label}</span>
         <div className="flex flex-wrap gap-1">
           {ids.map((id, i) => (
-            <ChampionIcon key={`${id}-${i}`} championId={id} size={28} className="rounded-tile" />
+            <ChampionIcon key={`${id}-${i}`} championId={id} size={36} className="rounded-tile" />
           ))}
         </div>
       </div>

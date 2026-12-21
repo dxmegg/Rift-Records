@@ -13,8 +13,9 @@ import {
 import { useNavigate, useNavigationType } from "react-router-dom";
 import { toast } from "sonner";
 import type { MatchListItem } from "../../shared/api";
-import { DayHeader, SessionHeader, SummaryBar } from "../components/MatchGroupHeaders";
-import { groupDaysAndSessions } from "../lib/matchSessions";
+import { DayHeader, SessionHeader } from "../components/MatchGroupHeaders";
+import { MatchCalendar } from "../components/MatchCalendar";
+import { groupDaysAndSessions, matchRange } from "../lib/matchSessions";
 import { useSessionGrouping } from "../hooks/useSessionGrouping";
 import { QUEUE_GROUP_ARENA } from "../../shared/queues";
 import { ChampionCombobox } from "../components/ChampionCombobox";
@@ -24,7 +25,6 @@ import { FilterChip } from "../components/FilterChip";
 import { FilterSelect, ResultTabs, SORT_OPTIONS } from "../components/MatchFilters";
 import { ArrowDownIcon, StarIcon } from "../components/icons";
 import { MATCH_LIST_CLASS, MatchCard, MatchCardHeader } from "../components/MatchCard";
-import { Panel } from "../components/Panel";
 import { queueLabel } from "../components/QueueSelect";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useActiveAccount } from "../hooks/useActiveAccount";
@@ -32,7 +32,8 @@ import { useActiveMode } from "../hooks/useActiveMode";
 import { useIpc } from "../hooks/useIpc";
 import { useMatches } from "../hooks/useMatches";
 import { useLcuStatus } from "../hooks/useLcuStatus";
-import { formatPatch } from "../lib/format";
+import { formatNumber, formatPatch, formatPlaytime } from "../lib/format";
+import { StatHeader } from "../components/StatHeader";
 import { useScopedQueue } from "../lib/historyScope";
 import type { MatchFilterOptions, MatchSort, MatchSortDir } from "../lib/types";
 
@@ -59,7 +60,7 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: ReactN
 }
 
 // Every toolbar control is 38px tall with the same radius as the search box and tabs
-const SELECT_CLASS = "h-[38px] rounded-tile px-3.5";
+const SELECT_CLASS = "h-[33px] rounded-full px-3.5";
 
 const NO_OPTIONS: MatchFilterOptions = {
   patches: [],
@@ -101,32 +102,26 @@ export default function MatchHistoryTab() {
   } | null>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
-  const { matches, total, loading, error, hasMore, loadMore, reload } = useMatches(
-    {
-      championId: championFilter,
-      patch: patchFilter,
-      queue: queueFilter,
-      account,
-      sort,
-      sortDir,
-      result: resultFilter,
-      favorites: favoritesOnly,
-    },
+  const [selectedDay, setSelectedDay] = useViewState<number | undefined>(
+    "historyTab.day",
+    undefined,
+  );
+  const filters = {
+    championId: championFilter,
+    patch: patchFilter,
+    queue: queueFilter,
+    account,
+    result: resultFilter,
+    favorites: favoritesOnly,
+  };
+  const range = selectedDay == null ? undefined : matchRange(selectedDay);
+  const { matches, loading, error, hasMore, loadMore, reload } = useMatches(
+    { ...filters, ...range, sort, sortDir },
     PAGE_SIZE,
   );
-
-  // Counts every game the filters cover, not only the pages loaded so far
   const { data: summary } = useIpc(
-    () =>
-      window.api.getMatchSummary({
-        championId: championFilter,
-        patch: patchFilter,
-        queue: queueFilter,
-        account,
-        result: resultFilter,
-        favorites: favoritesOnly,
-      }),
-    [championFilter, patchFilter, queueFilter, account, resultFilter, favoritesOnly],
+    () => window.api.getMatchSummary({ ...filters, ...range }),
+    [championFilter, patchFilter, queueFilter, account, resultFilter, favoritesOnly, selectedDay],
   );
 
   const fetchOptions = useCallback(
@@ -202,10 +197,11 @@ export default function MatchHistoryTab() {
       setPatchFilter(undefined);
       setQueueFilter(undefined);
       setResultFilter(undefined);
+      setSelectedDay(undefined);
     };
     window.addEventListener(ACTIVE_ACCOUNT_EVENT, reset);
     return () => window.removeEventListener(ACTIVE_ACCOUNT_EVENT, reset);
-  }, [setChampionFilter, setPatchFilter, setQueueFilter, setResultFilter]);
+  }, [setChampionFilter, setPatchFilter, setQueueFilter, setResultFilter, setSelectedDay]);
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -258,6 +254,7 @@ export default function MatchHistoryTab() {
   }, [matches.length, goingBack]);
 
   const filtered =
+    selectedDay != null ||
     championFilter !== undefined ||
     patchFilter !== undefined ||
     localQueue !== undefined ||
@@ -268,6 +265,7 @@ export default function MatchHistoryTab() {
     setPatchFilter(undefined);
     setQueueFilter(undefined);
     setResultFilter(undefined);
+    setSelectedDay(undefined);
     setFavoritesOnly(false);
   };
   const failed = (what: string) => (err: unknown) => {
@@ -303,21 +301,67 @@ export default function MatchHistoryTab() {
   );
 
   return (
-    <div ref={rootRef} className="flex min-h-full w-full flex-col gap-5 pr-4">
-      <Panel variant="featured">
-        <div className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <h1 className="font-display text-headline font-bold text-lol-text-bright">
-            Match History
-            <span className="ml-3 rounded-tile bg-white/[0.05] px-2 py-0.5 align-middle font-sans text-body font-semibold tabular-nums text-lol-text">
-              {total} games
-            </span>
-          </h1>
-          {summary && summary.games > 0 && <SummaryBar s={summary} />}
-        </div>
+    <div ref={rootRef} className="flex min-h-full w-full flex-col gap-3">
+      <StatHeader
+        large
+        title="Match History"
+        artKey="Ashe"
+        actions={
+          <MatchCalendar filters={filters} selected={selectedDay} onChange={setSelectedDay} />
+        }
+        stats={
+          summary && summary.games > 0
+            ? [
+                {
+                  label: `${formatNumber(summary.games)} games`,
+                  value: `${formatNumber(summary.wins)} wins, ${formatNumber(summary.losses)} losses`,
+                  display: (
+                    <span className="flex items-center gap-3 text-[22px]">
+                      <span className="text-lol-win">{formatNumber(summary.wins)}W</span>
+                      <span className="text-lol-loss-text">{formatNumber(summary.losses)}L</span>
+                      {summary.wins + summary.losses > 0 && (
+                        <span
+                          className="hidden h-1 w-14 overflow-hidden rounded-full bg-lol-loss xl:flex"
+                          aria-hidden="true"
+                        >
+                          <span
+                            className="bg-lol-win"
+                            style={{
+                              width: `${(summary.wins / (summary.wins + summary.losses)) * 100}%`,
+                            }}
+                          />
+                        </span>
+                      )}
+                    </span>
+                  ),
+                },
+                {
+                  label: "Win rate",
+                  value:
+                    summary.wins + summary.losses > 0
+                      ? `${Math.round((summary.wins / (summary.wins + summary.losses)) * 100)}%`
+                      : "—",
+                },
+                {
+                  label: "KDA",
+                  value: ((summary.kills + summary.assists) / Math.max(summary.deaths, 1)).toFixed(
+                    2,
+                  ),
+                },
+                {
+                  label: "Avg. score",
+                  value: summary.avgScore == null ? "—" : summary.avgScore.toFixed(0),
+                },
+                { label: "Time played", value: formatPlaytime(summary.playedSec) },
+              ]
+            : []
+        }
+      />
 
-        <div className="mb-4 flex flex-wrap items-center gap-2 rounded-card border border-lol-crimson/30 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-crimson)_16%,var(--theme-card)),var(--theme-card)_55%)] p-2">
-          <ResultTabs value={resultFilter} onChange={setResultFilter} className="h-[38px]" />
-          <span className="mx-1 h-6 w-px bg-lol-border" aria-hidden="true" />
+      <div className="flex flex-col">
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-panel border border-line bg-lol-card/75 p-3 backdrop-blur-[16px]">
+          <ResultTabs value={resultFilter} onChange={setResultFilter} className="h-[33px]" />
+          <span className="mx-1 h-6 w-px bg-line" aria-hidden="true" />
           <ChampionCombobox
             value={championFilter ?? null}
             onChange={(value) => setChampionFilter(value ?? undefined)}
@@ -328,7 +372,7 @@ export default function MatchHistoryTab() {
             className={SELECT_CLASS}
             value={patchFilter}
             onChange={setPatchFilter}
-            placeholder="All Patches"
+            placeholder="All patches"
             title="Patch"
             options={filterOptions.patches.map((patch) => ({
               value: patch,
@@ -349,7 +393,7 @@ export default function MatchHistoryTab() {
             />
           )}
           {filterOptions.hasFavorites && (
-            <span className="mx-1 h-6 w-px bg-lol-border" aria-hidden="true" />
+            <span className="mx-1 h-6 w-px bg-line" aria-hidden="true" />
           )}
           {filterOptions.hasFavorites && (
             <FilterChip
@@ -359,7 +403,7 @@ export default function MatchHistoryTab() {
               icon={
                 <StarIcon className="h-3.5 w-3.5" fill={favoritesOnly ? "currentColor" : "none"} />
               }
-              className={`!h-[38px] !rounded-tile !px-3.5 ${favoritesOnly ? "!text-amber-400" : ""}`}
+              className={`!h-[33px] !rounded-full !px-3.5 ${favoritesOnly ? "!text-amber-400" : ""}`}
             >
               Favorites
             </FilterChip>
@@ -384,7 +428,7 @@ export default function MatchHistoryTab() {
                   className={`h-3.5 w-3.5 transition-transform ${sortDir === "asc" ? "rotate-180" : ""}`}
                 />
               }
-              className="!h-[38px] !w-[38px] !rounded-tile !p-0"
+              className="!h-[33px] !w-[33px] !rounded-full !p-0"
             />
           </div>
         </div>
@@ -403,16 +447,13 @@ export default function MatchHistoryTab() {
           </div>
         )}
 
-        {/* No sideways scroller: the window is never narrower than the list, and one would
-            stop the column labels from sticking */}
-        <div className="pb-1">
+        {/* On windows narrower than the columns, scroll the list without widening the page. */}
+        <div className="pb-1 max-[1050px]:overflow-x-auto">
           <div className={MATCH_LIST_CLASS}>
             {matches.length > 0 && (
               <>
                 <div ref={headerSentinelRef} aria-hidden="true" className="h-px" />
-                <div
-                  className={`sticky -top-6 z-10 pt-2 ${stuck ? "border-b border-lol-border bg-[var(--theme-card)]" : ""}`}
-                >
+                <div className={`sticky top-0 z-10 pt-2 ${stuck ? "bg-[var(--theme-bg)]" : ""}`}>
                   <MatchCardHeader sort={sort} />
                 </div>
               </>
@@ -460,7 +501,7 @@ export default function MatchHistoryTab() {
             <FilterChip onClick={() => void reload()}>Try again</FilterChip>
           </div>
         )}
-      </Panel>
+      </div>
 
       {contextMenu && (
         <ContextMenu x={contextMenu.x} y={contextMenu.y} onClose={() => setContextMenu(null)}>

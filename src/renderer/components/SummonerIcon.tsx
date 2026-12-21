@@ -14,7 +14,7 @@ interface SummonerIconProps {
 // the column keeps its width.
 export default function SummonerIcon({
   iconId,
-  size = 28,
+  size = 36,
   className = "",
   title,
 }: SummonerIconProps) {

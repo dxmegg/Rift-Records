@@ -56,7 +56,7 @@ export function getAugmentRarityLabel(rarity: string): string {
 
 export default function AugmentIcon({
   augmentId,
-  size = 28,
+  size = 36,
   showName = false,
   patch,
 }: AugmentIconProps) {

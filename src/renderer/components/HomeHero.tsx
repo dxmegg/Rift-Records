@@ -138,7 +138,7 @@ export function HomeHero({
               <span className="flex items-center gap-2.5 px-3 pt-2.5">
                 <ChampionIcon
                   championId={game.champion_id}
-                  size={34}
+                  size={42}
                   className={`rounded-tile ring-2 ${game.win ? "ring-lol-win/70" : "ring-lol-loss/70"}`}
                 />
                 <span className="min-w-0 flex-1">

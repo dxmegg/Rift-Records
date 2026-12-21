@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { parseAppearance, toStored } from "../src/renderer/lib/appearance.ts";
 import { cn } from "../src/renderer/lib/utils.ts";
 import { usesAltPortrait } from "../src/renderer/lib/portraits.ts";
+import { HD_SPLASH_URL } from "../src/shared/championSkins.ts";
 import { formatAxis, formatDate, formatPlain } from "../src/renderer/lib/format.ts";
 
 // Saved appearance
@@ -24,6 +26,16 @@ for (const a of [{ motion: true }, { motion: false }]) {
   // DESIGN.md radii: the later one wins
   assert.equal(cn("rounded-card rounded-tile"), "rounded-tile");
   assert.equal(cn("rounded-lg rounded-item"), "rounded-item");
+}
+
+// HD header art: the wiki names files after the display name, spaces as underscores
+for (const [name, file] of [
+  ["Ahri", "Ahri"],
+  ["Dr. Mundo", "Dr._Mundo"],
+  ["Kai'Sa", "Kai'Sa"],
+]) {
+  const hd = `${file}_OriginalSkin_HD.jpg`;
+  assert.ok(HD_SPLASH_URL(name).endsWith(`/images/thumb/${hd}/2560px-${hd}`), name);
 }
 
 // Champion portraits
@@ -63,3 +75,22 @@ for (const a of [{ motion: true }, { motion: false }]) {
     "2.5M",
   ]);
 }
+
+test("champion skins: number, art URLs from the game file", async () => {
+  const { mapChampionSkins } = await import("../src/shared/championSkins.ts");
+  const art = "/lol-game-data/assets/ASSETS/Characters/Ahri/A.jpg";
+  const [skin, ...rest] = mapChampionSkins({
+    skins: [
+      {
+        id: 103027,
+        name: "Spirit Blossom Ahri",
+        splashPath: art,
+        uncenteredSplashPath: art,
+      },
+      { id: 103028, name: "No art" },
+    ],
+  });
+  assert.equal(rest.length, 0);
+  assert.equal(skin.num, 27);
+  assert.match(skin.splash, /global\/default\/assets\/characters\/ahri\/a\.jpg$/);
+});

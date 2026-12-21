@@ -10,7 +10,8 @@ import { ChampionCombobox } from "../components/ChampionCombobox";
 import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
 import { Panel } from "../components/Panel";
-import { SplashHero } from "../components/SplashHero";
+import { PageHeader } from "../components/SplashHero";
+import { ScopeChips } from "../components/StatHeader";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
@@ -161,7 +162,7 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
             const max = Math.max(c.reference * 1.25, c.value * 1.1, 0.1);
             return (
               <label key={c.key} className="flex flex-col gap-2">
-                <span className="flex items-baseline justify-between gap-3">
+                <span className="flex flex-col items-start gap-2">
                   <span className="text-[15px] text-lol-text-bright">{LABELS[c.key]}</span>
                   <span className="font-display text-[17px] font-extrabold tabular-nums text-lol-text-bright">
                     {valueText(c.key, value)}
@@ -182,9 +183,7 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
         </div>
 
         <div className="mt-6 border-t border-lol-border/60 pt-5">
-          <h3 className="mb-3 text-[12px] font-bold uppercase tracking-widest text-lol-text">
-            Bonuses
-          </h3>
+          <h3 className="mb-3 text-name font-semibold text-lol-text-bright">Bonuses</h3>
           <div className="flex flex-wrap items-end gap-x-8 gap-y-4">
             <Stepper
               label="Double kills"
@@ -207,7 +206,7 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
               onChange={(penta) => setMultikills((m) => ({ ...m, penta }))}
             />
             <label className="flex min-w-[220px] flex-1 flex-col gap-2">
-              <span className="flex items-baseline justify-between gap-3">
+              <span className="flex flex-col items-start gap-2">
                 <span className="text-[13px] text-lol-text">Damage lead over the runner-up</span>
                 <span className="font-display text-[17px] font-extrabold tabular-nums text-lol-text-bright">
                   {(lead ?? breakdown.carry?.lead ?? 1).toFixed(2)}×
@@ -257,7 +256,7 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
             .sort((a, b) => b.weight - a.weight)
             .map((c) => (
               <li key={c.key}>
-                <div className="flex items-baseline justify-between gap-3 text-[14px]">
+                <div className="flex flex-col items-start gap-2 text-[14px]">
                   <span className="text-lol-text-bright">{LABELS[c.key]}</span>
                   <span className="font-mono tabular-nums">
                     <b className="text-[16px] text-lol-text-bright">{Math.round(c.points)}</b> /{" "}
@@ -300,27 +299,30 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
       <h2 className="font-display text-[22px] font-extrabold text-lol-text-bright">
         What everything is worth
       </h2>
-      <p className="mt-1 mb-5 text-[14px]">
+      <p className="mt-1 mb-5 text-stat-label">
         {breakdown.cls
           ? `This game was scored as ${breakdown.cls}: ${breakdown.styleLabel}.`
           : breakdown.styleLabel}{" "}
         Each part earns its points by how close you get to full credit, and a part can never earn
         more than its share.
       </p>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 divide-line md:grid-cols-2 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none xl:divide-x">
         {rows.map((c) => (
-          <div key={c.key} className="rounded-card border border-lol-border/60 bg-lol-card/60 p-4">
-            <div className="flex items-baseline justify-between gap-3">
+          <div key={c.key} className="flex min-w-0 flex-col px-4 py-2 first:pl-0">
+            <div className="flex flex-col items-start gap-2">
               <span className="text-[15px] font-semibold text-lol-text-bright">
                 {LABELS[c.key]}
               </span>
-              <span className="font-display text-[20px] font-extrabold tabular-nums text-lol-text-bright">
+              <span className="font-display text-[40px] font-semibold tabular-nums text-lol-text-bright">
                 {Math.round(c.weight)}
                 <span className="ml-1 text-[12px] font-semibold text-lol-text">pts</span>
               </span>
             </div>
-            <p className="mt-1.5 text-[13px] leading-snug">{EXPLAIN[c.key]}</p>
-            <p className="mt-2 text-[13px]">
+            <div className="my-2 h-1 rounded-full bg-white/10">
+              <div className="h-full rounded-full bg-lavender" style={{ width: c.weight + "%" }} />
+            </div>
+            <p className="flex-1 text-[16px] leading-normal">{EXPLAIN[c.key]}</p>
+            <p className="mt-2 text-[15px]">
               Full credit at <b className="text-lol-text-bright">{valueText(c.key, c.reference)}</b>
             </p>
           </div>
@@ -328,10 +330,8 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
       </div>
       <div className="mt-6 grid grid-cols-1 gap-6 border-t border-lol-border/60 pt-5 lg:grid-cols-2">
         <div>
-          <h3 className="mb-2 text-[12px] font-bold uppercase tracking-widest text-lol-text">
-            Bonuses and limits
-          </h3>
-          <ul className="flex flex-col gap-1.5 text-[14px]">
+          <h3 className="mb-2 text-name font-semibold text-lol-text-bright">Bonuses and limits</h3>
+          <ul className="flex flex-col gap-2 text-[16px]">
             <li>
               Penta kill +7, quadra +5.25, triple +3.5, double +1.75 (only the biggest counts).
             </li>
@@ -341,10 +341,10 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
           </ul>
         </div>
         <div>
-          <h3 className="mb-2 text-[12px] font-bold uppercase tracking-widest text-lol-text">
+          <h3 className="mb-2 text-name font-semibold text-lol-text-bright">
             How the weights are chosen
           </h3>
-          <table className="w-full text-left text-[14px]">
+          <table className="w-full text-left text-[16px]">
             <tbody>
               {PROFILES.map(([name, rule]) => (
                 <tr key={name} className="border-b border-lol-border/40 last:border-0">
@@ -383,41 +383,41 @@ export default function Tools() {
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
-      <SplashHero championId={match?.champion_id}>
-        <div>
-          <h1 className="font-display text-[44px] font-extrabold leading-none text-lol-text-bright">
-            How your score works
-          </h1>
-          <p className="mt-3 max-w-xl text-[15px] text-lol-text-bright">
+      <PageHeader
+        chips={<ScopeChips label="Rift Records" />}
+        plainSubtitle
+        artKey="Viktor"
+        title={<span className="block text-[0.69em] tracking-[-0.06em]">How your score works</span>}
+        subtitle={
+          <span className="block max-w-3xl">
             Pick one of your games, then change its numbers to see what moves the score. The score
             grades how you played, from 10 to 100.
-          </p>
+          </span>
+        }
+      >
+        <ChampionCombobox
+          value={championFilter}
+          onChange={(id) => {
+            setChampionFilter(id);
+            setPickedId(null);
+          }}
+          placeholder="Any champion"
+          showControls
+        />
+        <div className="flex flex-wrap gap-2">
+          {matches.map((m) => (
+            <FilterChip
+              key={`${m.game_id}:${m.puuid}`}
+              active={m.game_id === match?.game_id}
+              onClick={() => setPickedId(m.game_id)}
+              className="h-10 px-3.5"
+            >
+              {getChampionName(champData, m.champion_id)} · {formatDate(m.game_creation)}
+              {m.score != null && ` · ${Math.round(m.score)}`}
+            </FilterChip>
+          ))}
         </div>
-        <div className="flex flex-col gap-3">
-          <ChampionCombobox
-            value={championFilter}
-            onChange={(id) => {
-              setChampionFilter(id);
-              setPickedId(null);
-            }}
-            placeholder="Any champion"
-            showControls
-          />
-          <div className="flex flex-wrap gap-2">
-            {matches.map((m) => (
-              <FilterChip
-                key={`${m.game_id}:${m.puuid}`}
-                active={m.game_id === match?.game_id}
-                onClick={() => setPickedId(m.game_id)}
-                className="h-10 px-3.5"
-              >
-                {getChampionName(champData, m.champion_id)} · {formatDate(m.game_creation)}
-                {m.score != null && ` · ${Math.round(m.score)}`}
-              </FilterChip>
-            ))}
-          </div>
-        </div>
-      </SplashHero>
+      </PageHeader>
 
       {loading && !data && <EmptyState variant="roomy" text="Loading your games..." />}
       {!loading && error && !data && (

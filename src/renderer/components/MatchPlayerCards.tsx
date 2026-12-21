@@ -22,42 +22,43 @@ function PlayerCard({
       onClick={onPick}
       aria-pressed={picked}
       title={`${player.summonerName} · ${getChampionName(champData, player.championId)}`}
-      className={`group min-w-0 overflow-hidden rounded-card border bg-lol-card text-left transition-colors hover:bg-lol-card-hover ${
-        picked ? "border-lol-crimson ring-1 ring-lol-crimson" : "border-lol-border"
+      className={`group relative isolate flex min-h-[clamp(128px,calc(var(--cw,1200px)*0.118),200px)] min-w-0 flex-col justify-end overflow-hidden rounded-inner border bg-lol-card/85 text-left transition-colors hover:bg-lol-card-hover ${
+        picked ? "border-lavender ring-1 ring-lavender" : "border-line"
       }`}
     >
-      <div className="relative h-[132px] overflow-hidden bg-black">
+      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         {key && (
           <img
             src={CHAMPION_CENTERED_URL(key)}
             alt=""
-            className={`h-full w-full object-cover object-[50%_20%] transition-opacity duration-200 ${picked ? "opacity-100" : "opacity-70 group-hover:opacity-100"}`}
+            className={`h-full w-full object-cover object-[50%_18%] transition-opacity duration-200 ${picked ? "opacity-100" : "opacity-70 group-hover:opacity-100"}`}
           />
         )}
+        <div className="absolute inset-0 bg-linear-to-b from-transparent via-transparent to-black/90" />
         {score != null && (
           <span
-            className={`absolute left-2 top-2 rounded-tile px-2 py-1 font-display text-title font-bold tabular-nums ${scorePillClass(score)}`}
+            className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-caption font-bold tabular-nums ${scorePillClass(score)}`}
           >
             {score.toFixed(0)}
           </span>
         )}
       </div>
-      <div className="min-w-0 px-3 py-2.5">
+      <div className="min-w-0 max-w-full bg-lol-card/85 px-2.5 py-2.5">
         <div
-          className="truncate text-title font-semibold text-lol-text-bright"
+          className="truncate text-body font-semibold text-lol-text-bright"
           title={player.summonerName}
         >
           {player.summonerName}
         </div>
-        <div className="flex items-baseline justify-between gap-2 tabular-nums">
-          <span className="text-title font-semibold">
+        <div className="tabular-nums min-[2050px]:flex min-[2050px]:items-center min-[2050px]:justify-between min-[2050px]:gap-1">
+          <span className="block whitespace-nowrap text-caption font-semibold">
             <span className="text-lol-win">{player.kills}</span>
             <span className="text-lol-text"> / </span>
             <span className="text-lol-loss-text">{player.deaths}</span>
             <span className="text-lol-text"> / </span>
             <span className="text-lol-assist">{player.assists}</span>
           </span>
-          <span className="truncate text-caption text-lol-text">
+          <span className="block truncate text-caption text-lol-text">
             {getChampionName(champData, player.championId)}
           </span>
         </div>
@@ -98,14 +99,14 @@ export function MatchPlayerCards({
     const won = list.some((p) => p.win);
     return (
       <div key={side} className="min-w-0">
-        <div className="mb-2 flex items-center gap-2 text-body font-bold uppercase tracking-widest">
+        <div className="mb-2 flex items-center gap-2 text-body font-bold">
           <span className={`size-2.5 rounded-full ${i === 0 ? "bg-lol-assist" : "bg-lol-loss"}`} />
           <span className="text-lol-text-bright">{i === 0 ? "Your team" : "Opponents"}</span>
           <span className={won ? "text-lol-win" : "text-lol-loss-text"}>
             {won ? "Victory" : "Defeat"}
           </span>
         </div>
-        <div className="grid grid-cols-5 gap-3">{list.map(card)}</div>
+        <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">{list.map(card)}</div>
       </div>
     );
   };

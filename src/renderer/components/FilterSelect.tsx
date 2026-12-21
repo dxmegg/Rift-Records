@@ -45,17 +45,17 @@ export function FilterSelect<T extends string | number>(props: NewFilterSelectPr
             type="button"
             title={props.title}
             disabled={props.disabled}
-            className={`inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--theme-bg-deep)] disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--theme-bg-deep)] disabled:cursor-not-allowed disabled:opacity-50 ${
               props.variant === "segmented"
-                ? `rounded-tile px-5 py-1.5 font-display text-body font-semibold ${
+                ? `rounded-full px-5 py-1.5 text-body font-semibold ${
                     open || props.value !== undefined
-                      ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
+                      ? "bg-button text-on-button"
                       : "text-lol-text hover:text-lol-text-bright"
                   }`
-                : `rounded-tile border px-2.5 py-1 text-caption font-bold uppercase tracking-wider ${
+                : `rounded-full border px-3 py-1 text-caption font-medium ${
                     open || props.value !== undefined
-                      ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
-                      : "border-lol-border/50 bg-lol-card/40 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
+                      ? "border-transparent bg-button text-on-button"
+                      : "border-line bg-lol-card text-lol-text hover:bg-card-active hover:text-lol-text-bright"
                   }`
             }`}
           >
@@ -70,7 +70,7 @@ export function FilterSelect<T extends string | number>(props: NewFilterSelectPr
           role="listbox"
           align="start"
           sideOffset={4}
-          className={`max-h-80 w-auto min-w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-tile border border-lol-crimson/40 p-1 text-popover-foreground ring-1 ring-inset ring-white/[0.03] ${
+          className={`max-h-80 w-auto min-w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-tile border border-lavender/40 p-1 text-popover-foreground ring-1 ring-inset ring-white/[0.03] ${
             props.variant === "segmented"
               ? "bg-lol-card"
               : "bg-[linear-gradient(160deg,var(--theme-card-hover),var(--theme-card))]"
@@ -82,10 +82,10 @@ export function FilterSelect<T extends string | number>(props: NewFilterSelectPr
               role="option"
               aria-selected={props.value === undefined}
               onClick={() => selectOption(undefined)}
-              className={`block w-full whitespace-nowrap rounded-tile px-2.5 py-1.5 text-left text-caption font-bold uppercase tracking-wider transition-colors ${
+              className={`block w-full whitespace-nowrap rounded-tile px-2.5 py-1.5 text-left text-caption font-bold transition-colors ${
                 props.value === undefined
-                  ? "bg-lol-crimson/20 text-lol-text-bright"
-                  : "text-lol-text hover:bg-lol-crimson/10 hover:text-lol-text-bright"
+                  ? "bg-lavender/20 text-lol-text-bright"
+                  : "text-lol-text hover:bg-lavender/10 hover:text-lol-text-bright"
               }`}
             >
               {props.placeholder}
@@ -98,10 +98,10 @@ export function FilterSelect<T extends string | number>(props: NewFilterSelectPr
               role="option"
               aria-selected={option.value === props.value}
               onClick={() => selectOption(option.value)}
-              className={`block w-full whitespace-nowrap rounded-tile px-2.5 py-1.5 text-left text-caption font-bold uppercase tracking-wider transition-colors ${
+              className={`block w-full whitespace-nowrap rounded-tile px-2.5 py-1.5 text-left text-caption font-bold transition-colors ${
                 option.value === props.value
-                  ? "bg-lol-crimson/20 text-lol-text-bright"
-                  : "text-lol-text hover:bg-lol-crimson/10 hover:text-lol-text-bright"
+                  ? "bg-lavender/20 text-lol-text-bright"
+                  : "text-lol-text hover:bg-lavender/10 hover:text-lol-text-bright"
               }`}
             >
               {option.label}

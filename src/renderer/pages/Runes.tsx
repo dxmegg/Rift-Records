@@ -17,6 +17,7 @@ import { formatNumber } from "../lib/format";
 import { isAugmentQueue, qualityMode } from "../../shared/queues";
 import { qualityColor, qualityTier } from "../lib/quality";
 import { runeTrees } from "../lib/gamePalettes";
+import { PageHeader } from "../components/SplashHero";
 
 const RUNE_TREE_COLORS: Record<string, string> = runeTrees.colors;
 
@@ -42,32 +43,27 @@ function runeWinRate(row: { wins: number; picks: number }): number {
 
 type RuneRow = { rune_id: number; picks: number; wins: number };
 
-function KpiTile({
-  label,
-  value,
-  caption,
-  accent,
+function StatStrip({
+  stats,
 }: {
-  label: string;
-  value: ReactNode;
-  caption: string;
-  accent: (typeof ACCENTS)[number];
+  stats: { label: string; value: ReactNode; caption: string; accent: (typeof ACCENTS)[number] }[];
 }) {
   return (
-    <div
-      className="relative overflow-hidden rounded-card border border-lol-border p-4"
-      style={{
-        background: `radial-gradient(circle at 100% 0, ${accent.tint}, transparent 65%)`,
-      }}
-    >
-      <span
-        className="absolute inset-x-0 top-0 h-[3px]"
-        style={{ backgroundColor: accent.color }}
-      />
-      <div className="text-label font-bold uppercase tracking-wider text-lol-text">{label}</div>
-      <div className="mt-2 text-headline font-bold leading-none text-lol-text-bright">{value}</div>
-      <div className="mt-1 text-caption text-lol-text">{caption}</div>
-    </div>
+    <dl className="relative -mt-4 grid grid-cols-2 divide-line rounded-panel border border-line bg-lol-card/92 backdrop-blur-[16px] xl:grid-cols-4 xl:divide-x">
+      {stats.map((s) => (
+        <div key={s.label} className="relative min-w-0 px-[var(--theme-space-panel)] py-7">
+          <span
+            className="absolute right-4 top-4 h-1.5 w-1.5 rounded-full"
+            style={{ backgroundColor: s.accent.color }}
+          />
+          <dt className="text-caption font-medium text-lol-text-bright">{s.label}</dt>
+          <dd className="mt-3 text-[clamp(26px,calc(var(--cw,1200px)*0.024),48px)] font-bold leading-none tracking-[-0.04em] tabular-nums text-lol-text-bright">
+            {s.value}
+          </dd>
+          <dd className="mt-2 text-caption text-lol-text">{s.caption}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -93,30 +89,30 @@ function HighlightCard({
   const iconId = rune?.rune_id ?? 0;
   return (
     <div
-      className="relative min-h-[132px] overflow-hidden rounded-card border border-lol-border p-4"
-      style={{
-        background: `radial-gradient(circle at 100% 0, ${accent.tint}, transparent 65%)`,
-      }}
+      className="relative min-h-[clamp(118px,calc(var(--cw,1200px)*0.1),200px)] overflow-hidden rounded-card border border-lol-border bg-lol-card p-5"
       title={emptyTitle}
     >
       <span
-        className="absolute inset-x-0 top-0 h-[3px]"
+        className="absolute right-4 top-4 h-1.5 w-1.5 rounded-full"
         style={{ backgroundColor: accent.color }}
       />
       <div className="flex items-start gap-3">
         {rune ? (
-          <div className="shrink-0 rounded-tile border p-1" style={{ borderColor: accent.color }}>
-            <RuneIcon runeId={iconId} path={runeData[iconId]?.icon} size={40} />
+          <div
+            className="shrink-0 self-start rounded-inner border bg-black/30 p-1.5"
+            style={{ borderColor: accent.color }}
+          >
+            <RuneIcon runeId={iconId} path={runeData[iconId]?.icon} size={44} />
           </div>
         ) : (
-          <div className="h-[50px] w-[50px] shrink-0 rounded-tile border border-lol-border bg-black/10" />
+          <div className="h-[42px] w-[42px] shrink-0 rounded-inner border border-lol-border bg-black/10" />
         )}
         <div className="min-w-0">
-          <div className="text-label font-bold uppercase tracking-wider text-lol-text">{title}</div>
-          <div className="mt-1 truncate text-body font-bold text-lol-text-bright">
+          <div className="text-label font-semibold text-lol-text">{title}</div>
+          <div className="mt-0.5 break-words text-body font-semibold text-lol-text-bright">
             {rune ? (treeName ?? runeName(runeData, rune.rune_id)) : "—"}
           </div>
-          <div className="mt-1 text-section font-bold leading-none text-lol-text-bright">
+          <div className="mt-0.5 text-[clamp(18px,calc(var(--cw,1200px)*0.014),28px)] font-bold leading-tight tabular-nums text-lol-text-bright">
             {value}
           </div>
           <div className="mt-1 text-caption text-lol-text">{caption}</div>
@@ -187,52 +183,55 @@ export default function Runes() {
   const mostUsedTree = [...treeTotals.entries()].sort((a, b) => b[1] - a[1])[0] ?? null;
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="relative pl-4 font-display text-headline font-bold leading-tight tracking-[0.2px] text-lol-text-bright before:absolute before:left-1 before:top-1/2 before:h-2 before:w-2 before:-translate-y-1/2 before:rotate-45 before:bg-lol-crimson after:absolute after:bottom-[-8px] after:left-4 after:h-px after:w-28 after:bg-gradient-to-r after:from-lol-crimson/70 after:to-transparent">
-            Runes
-          </h1>
-          <p className="mt-1.5 text-lol-text">Keystones and rune pages you actually play</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <QueueSelect value={queue} onChange={setQueue} filter={(id) => !isAugmentQueue(id)} />
-          <PatchSelect value={patch} onChange={setPatch} />
-        </div>
-      </div>
+    <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)]">
+      <PageHeader
+        plainSubtitle
+        titleStyle="roomy"
+        artKey="Ryze"
+        title="Runes"
+        subtitle="Keystones and rune pages you actually play"
+        subtitleActions={
+          <div className="flex flex-wrap items-center gap-2">
+            <QueueSelect value={queue} onChange={setQueue} filter={(id) => !isAugmentQueue(id)} />
+            <PatchSelect value={patch} onChange={setPatch} />
+          </div>
+        }
+      />
 
       {loading || !data ? (
-        <div className="rounded-card border border-lol-border p-8 text-center text-body text-lol-text">
+        <div className="rounded-panel border border-line bg-lol-card/85 p-8 text-center text-body text-lol-text">
           {error ? `Could not load rune stats: ${error}` : "Loading…"}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <KpiTile
-              label="Runes shown"
-              value={formatNumber(filteredRows.length)}
-              caption={`of ${formatNumber(data.runes.length)} tracked`}
-              accent={ACCENTS[0]}
-            />
-            <KpiTile
-              label="Total selections"
-              value={formatNumber(totalPicks)}
-              caption="in the selected queue and patch"
-              accent={ACCENTS[1]}
-            />
-            <KpiTile
-              label="Average win rate"
-              value={totalPicks > 0 ? `${((totalWins / totalPicks) * 100).toFixed(1)}%` : "—"}
-              caption="across all runes"
-              accent={ACCENTS[2]}
-            />
-            <KpiTile
-              label="Games in scope"
-              value={formatNumber(totalGames)}
-              caption="sample across rune pages"
-              accent={ACCENTS[3]}
-            />
-          </div>
+          <StatStrip
+            stats={[
+              {
+                label: "Runes shown",
+                value: formatNumber(filteredRows.length),
+                caption: `of ${formatNumber(data.runes.length)} tracked`,
+                accent: ACCENTS[0],
+              },
+              {
+                label: "Total selections",
+                value: formatNumber(totalPicks),
+                caption: "in the selected queue and patch",
+                accent: ACCENTS[1],
+              },
+              {
+                label: "Average win rate",
+                value: totalPicks > 0 ? `${((totalWins / totalPicks) * 100).toFixed(1)}%` : "—",
+                caption: "across all runes",
+                accent: ACCENTS[2],
+              },
+              {
+                label: "Games in scope",
+                value: formatNumber(totalGames),
+                caption: "sample across rune pages",
+                accent: ACCENTS[3],
+              },
+            ]}
+          />
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
             <HighlightCard
@@ -282,13 +281,11 @@ export default function Runes() {
             />
           </div>
 
-          <section>
-            <div className="mb-4 flex flex-col gap-3">
+          <section className="rounded-panel border border-line bg-lol-card/85 p-[var(--theme-space-panel)]">
+            <div className="mb-5 flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-label font-bold uppercase tracking-wider text-lol-text">
-                    Min games
-                  </span>
+                  <span className="text-caption font-medium text-lol-text-bright">Min games</span>
                   {(
                     [
                       [0, "Any"],
@@ -308,16 +305,14 @@ export default function Runes() {
                   ))}
                 </div>
                 <SearchInput
-                  className="w-56"
+                  className="w-56 !bg-white/[0.065] !text-body"
                   placeholder="Search runes"
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                 />
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-label font-bold uppercase tracking-wider text-lol-text">
-                  Sort
-                </span>
+                <span className="text-caption font-medium text-lol-text-bright">Sort</span>
                 {(
                   [
                     ["most-used", "Most used"],
@@ -336,19 +331,19 @@ export default function Runes() {
               </div>
             </div>
 
-            <div className="mb-5">
+            <div>
               <div className="mb-3 flex items-baseline justify-between">
-                <h2 className="relative pl-3 font-display text-section font-semibold text-lol-text-bright before:absolute before:left-0 before:top-1/2 before:h-1.5 before:w-1.5 before:-translate-y-1/2 before:rotate-45 before:bg-lol-crimson after:absolute after:bottom-[-6px] after:left-3 after:h-px after:w-20 after:bg-gradient-to-r after:from-lol-crimson/60 after:to-transparent">
-                  Keystones
-                </h2>
-                <span className="text-caption uppercase tracking-wider text-lol-text">
+                <h2 className="text-section font-semibold text-lol-text-bright">Keystones</h2>
+                <span className="text-caption text-lol-text">
                   {formatNumber(sorted.length)} shown
                 </span>
               </div>
               {sorted.length === 0 ? (
-                <div className="py-8 text-center text-body text-lol-text">No runes played yet.</div>
+                <div className="grid min-h-44 place-items-center rounded-inner border border-line bg-black/20 text-body text-lol-text-bright">
+                  No runes played yet.
+                </div>
               ) : (
-                <TileGrid>
+                <TileGrid className="gap-2.5 xl:grid-cols-[repeat(7,minmax(0,1fr))] [&_.tile]:min-h-32 [&_.tile_b]:text-[15px] [&_.tile_small]:text-[13px]">
                   {sorted.map((rune) => {
                     const treeName = getRuneTreeName(rune.rune_id, runeData);
                     return (
@@ -358,7 +353,7 @@ export default function Runes() {
                           <RuneIcon
                             runeId={rune.rune_id}
                             path={runeData[rune.rune_id]?.icon}
-                            size={38}
+                            size={44}
                           />
                         }
                         title={runeName(runeData, rune.rune_id)}

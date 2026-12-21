@@ -24,10 +24,10 @@ export function FilterChip({
       title={title}
       disabled={disabled}
       aria-pressed={active}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-tile border px-2.5 py-1 text-caption font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--theme-bg-deep)] ${
+      className={`inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-1 text-caption font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender disabled:opacity-50 ${
         active
-          ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
-          : "border-lol-border/50 bg-lol-card/40 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
+          ? "border-transparent bg-button text-on-button"
+          : "border-line bg-lol-card text-lol-text hover:bg-card-active hover:text-lol-text-bright"
       } ${className}`}
     >
       {icon && <span className="shrink-0">{icon}</span>}

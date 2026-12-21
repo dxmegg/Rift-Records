@@ -170,7 +170,7 @@ export function ChampionCombobox({
                   : "text-lol-text hover:bg-white/[0.04] hover:text-lol-text-bright"
               }`}
             >
-              <ChampionIcon championId={c.id} size={22} className="rounded-tile" />
+              <ChampionIcon championId={c.id} size={30} className="rounded-tile" />
               <span className="truncate">{c.name}</span>
             </li>
           ))}

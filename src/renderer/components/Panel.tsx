@@ -25,7 +25,7 @@ export function Panel({
 }) {
   return (
     <div
-      className={`min-w-0 border ${variant === "tile" || variant === "featured" ? "" : "rounded-card p-4"} ${PANEL_VARIANTS[variant]} ${className}`}
+      className={`min-w-0 border ${variant === "tile" || variant === "featured" ? "" : "rounded-panel p-[var(--theme-space-panel)]"} ${PANEL_VARIANTS[variant]} ${className}`}
     >
       {children}
     </div>

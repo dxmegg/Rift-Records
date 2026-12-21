@@ -11,7 +11,7 @@ interface ChampionIconProps {
   className?: string;
 }
 
-export default function ChampionIcon({ championId, size = 32, className = "" }: ChampionIconProps) {
+export default function ChampionIcon({ championId, size = 40, className = "" }: ChampionIconProps) {
   const [alt] = useAltPortraits();
 
   return (

@@ -1,6 +1,6 @@
 import { CountUp } from "./CountUp";
 import { motionOff } from "../lib/motion";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type {
   AccountListItem,
@@ -15,8 +15,8 @@ import { formatDate, formatDuration, formatKDA, formatNumber } from "../lib/form
 import ChampionIcon from "./ChampionIcon";
 import HoverCard from "./HoverCard";
 import { FilterSelect } from "./FilterSelect";
-import QueueSelect, { queueLabel } from "./QueueSelect";
-import { HeroTile, PageHero } from "./SplashHero";
+import QueueSelect, { queueLabel, scopeLabel } from "./QueueSelect";
+import { StatHeader, CHIP } from "./StatHeader";
 import { Title } from "./live/shared";
 import { PEAK_ROWS, formatPeak } from "../lib/liveStats";
 import { hasVision } from "../../shared/queues";
@@ -232,7 +232,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
     .filter((group) => group.entries.length > 0);
 }
 
-// Records nobody wants stay plain: no gold frame
+// Records nobody wants to hold get no star
 const UNWANTED_RECORDS = new Set(["deaths", "lossStreak", "fastestLoss"]);
 
 function RecordCard({ entry }: { entry: Entry }) {
@@ -243,34 +243,40 @@ function RecordCard({ entry }: { entry: Entry }) {
     <Link
       to={`/match/${match.game_id}`}
       title="Open the match"
-      className={`group relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-card border border-lol-border/60 bg-black/30 p-4 transition-colors hover:border-lol-border-hover ${UNWANTED_RECORDS.has(entry.key) ? "" : "record-frame"}`}
+      className="group relative flex min-w-0 flex-col justify-between gap-5 min-h-56 overflow-hidden rounded-panel bg-lol-card p-6 transition-colors hover:bg-card-active"
     >
       {splash && (
         <img
           src={CHAMPION_SPLASH_URL(splash)}
           alt=""
           loading="lazy"
-          className="pointer-events-none absolute inset-y-0 right-0 h-full w-3/5 object-cover object-[50%_20%] opacity-25 transition-opacity [mask-image:linear-gradient(90deg,transparent,black_70%)] group-hover:opacity-45"
+          className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover object-[70%_20%] opacity-40 transition-opacity [mask-image:linear-gradient(90deg,transparent,black_70%)] group-hover:opacity-70"
           onError={(e) => {
             e.currentTarget.style.display = "none";
           }}
         />
       )}
       <div className="relative">
-        <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text-bright">
+        <div className="font-display text-title font-semibold text-lol-text-bright">
           {entry.label}
         </div>
         <div className="text-caption text-lol-text">{entry.hint}</div>
       </div>
-      <div className="relative font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
+      <div className="relative font-display break-words text-[clamp(32px,2.4vw,48px)] font-semibold tracking-tight leading-none tabular-nums text-lol-text-bright">
         <CountUp value={entry.value} />
+        {!UNWANTED_RECORDS.has(entry.key) && (
+          <i
+            aria-hidden
+            className="ml-2.5 inline-block h-[0.43em] w-[0.43em] bg-lavender [clip-path:polygon(50%_0,64%_36%,100%_50%,64%_64%,50%_100%,36%_64%,0_50%,36%_36%)]"
+          />
+        )}
       </div>
       <div className="relative flex items-center gap-2.5">
-        <ChampionIcon championId={match.champion_id} size={36} className="rounded-tile" />
+        <ChampionIcon championId={match.champion_id} size={50} className="rounded-tile" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-body font-semibold text-lol-text-bright">
+          <div className="flex flex-wrap text-body font-semibold text-lol-text-bright">
             {getChampionName(champions, match.champion_id)}
-            <span className="ml-2 font-normal font-mono tabular-nums text-lol-text">
+            <span className="ml-2 font-normal tabular-nums text-lol-text">
               {formatKDA(match.kills, match.deaths, match.assists)}
             </span>
           </div>
@@ -336,9 +342,9 @@ function RecordHolders({ groups }: { groups: Group[] }) {
               <span className="w-4 font-display text-body font-bold text-fg-subtle">
                 {index + 1}
               </span>
-              <ChampionIcon championId={id} size={38} className="rounded-tile" />
+              <ChampionIcon championId={id} size={46} className="rounded-tile" />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-display text-title font-bold text-lol-text-bright">
+                <div className="truncate font-display text-card font-bold text-lol-text-bright">
                   {getChampionName(champions, id)}
                 </div>
                 <div className="text-caption text-lol-text [overflow-wrap:anywhere]">
@@ -391,9 +397,9 @@ function ListRow({
   const body = (
     <>
       {championId !== undefined ? (
-        <ChampionIcon championId={championId} size={38} className="rounded-tile" />
+        <ChampionIcon championId={championId} size={46} className="rounded-tile" />
       ) : (
-        <span className="h-[38px] w-[38px] shrink-0 rounded-tile border border-lol-border/60" />
+        <span className="h-[46px] w-[46px] shrink-0 rounded-tile border border-lol-border/60" />
       )}
       <div className="min-w-0 flex-1">
         <div className="font-display text-title font-bold text-lol-text-bright [overflow-wrap:anywhere]">
@@ -465,52 +471,139 @@ export function RecordsView({
     ? (data.recentlyBroken ?? []).filter((r) => shownIn(r.key, scopedQueue))
     : [];
   const latest = recent[0];
+  const entries = groups.flatMap((group) => group.entries);
+  const featured = [
+    "damage",
+    "score",
+    "gold",
+    "healing",
+    "kills",
+    "assists",
+    "damageTaken",
+    "cs",
+  ].flatMap((key) => entries.filter((entry) => entry.key === key));
+  const stripRef = useRef<HTMLDivElement>(null);
+  const scrollStrip = (dir: number) =>
+    stripRef.current?.scrollBy({
+      left: dir * stripRef.current.clientWidth,
+      behavior: motionOff() ? "auto" : "smooth",
+    });
+  const accountLabel = accountName ?? (account ? "Selected account" : "All accounts");
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
-      <PageHero
+      <StatHeader
+        large
+        variant="inline"
         title="Records"
-        subtitle={
-          accountName ? `Personal bests for ${accountName}` : "Personal bests across all accounts"
-        }
-      >
-        <HeroTile
-          label="Records held"
-          value={ready ? String(count) : "—"}
-          sub={ready ? `from ${formatNumber(data.totalGames)} games` : undefined}
-        />
-        <HeroTile
-          label="Pentakills"
-          value={ready ? formatNumber(data.multikillTotals?.pentakills ?? 0) : "—"}
-          sub="lifetime"
-        />
-        <HeroTile
-          label="Best win streak"
-          value={ready && data.winStreak ? String(data.winStreak.length) : "—"}
-          sub="games in a row"
-          valueClass="text-lol-win"
-        />
-        <HeroTile
-          label="Latest record"
-          value={latest ? latest.label : "—"}
-          sub={latest ? formatDate(latest.gameCreation) : undefined}
-          valueClass="!text-section !leading-tight !whitespace-normal text-lol-text-bright"
-        />
-      </PageHero>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav className="flex flex-wrap items-center gap-2" aria-label="Record groups">
-          {groups.length > 0 && (
-            <span className="text-label font-bold uppercase tracking-wider text-lol-text">
-              Jump to section
+        titleSpacing="normal"
+        compactSubtitle
+        artKey="Jhin"
+        chips={
+          <>
+            <span className={CHIP}>
+              <span className="h-1.5 w-1.5 rounded-full bg-lavender" />
+              {scopedQueue == null ? "All matches" : scopeLabel(scopedQueue)}
             </span>
+            <span className={CHIP}>{accountLabel}</span>
+          </>
+        }
+        subtitle={
+          account ? `Personal bests for ${accountLabel}` : "Personal bests across all accounts"
+        }
+        stats={[
+          {
+            label: "Records held",
+            value: ready ? String(count) : "—",
+            sub: ready ? `from ${formatNumber(data.totalGames)} games` : undefined,
+          },
+          {
+            label: "Pentakills",
+            value:
+              ready && data.multikillTotals ? formatNumber(data.multikillTotals.pentakills) : "—",
+            sub: "lifetime",
+          },
+          {
+            label: "Best win streak",
+            value: ready && data.winStreak ? String(data.winStreak.length) : "—",
+            sub: "games in a row",
+          },
+          {
+            label: "Latest record",
+            value: entries.find((e) => e.key === latest?.key)?.label ?? latest?.label ?? "—",
+            sub: latest ? formatDate(latest.gameCreation) : undefined,
+          },
+        ]}
+      />
+      {featured.length > 0 && (
+        <section className="mt-10 [&_h2]:text-section">
+          <Title
+            aside={
+              featured.length > 4 && (
+                <span className="flex gap-1">
+                  {[-1, 1].map((dir) => (
+                    <button
+                      key={dir}
+                      type="button"
+                      aria-label={dir < 0 ? "Previous personal bests" : "Next personal bests"}
+                      onClick={() => scrollStrip(dir)}
+                      className="h-9 w-9 rounded-full bg-card-active text-section leading-none text-lol-text-bright transition-colors hover:bg-white/20"
+                    >
+                      {dir < 0 ? "‹" : "›"}
+                    </button>
+                  ))}
+                </span>
+              )
+            }
+          >
+            Personal bests
+          </Title>
+          <div
+            ref={stripRef}
+            className="grid snap-x snap-mandatory auto-cols-[calc((100%-1rem)/2)] grid-flow-col gap-4 overflow-x-auto [scrollbar-width:none] xl:auto-cols-[calc((100%-3rem)/4)]"
+          >
+            {featured.map(({ key, label, value, match }) => {
+              const splash = champions[match.champion_id]?.key;
+              return (
+                <Link
+                  key={key}
+                  to={`/match/${match.game_id}`}
+                  className="group relative flex aspect-[1.15] min-h-52 snap-start flex-col justify-end overflow-hidden rounded-panel bg-lol-card p-5 text-lol-text-bright"
+                >
+                  {splash && (
+                    <img
+                      alt=""
+                      src={CHAMPION_SPLASH_URL(splash)}
+                      className="absolute inset-0 h-full w-full object-cover object-top opacity-80 transition-opacity group-hover:opacity-100 [mask-image:linear-gradient(black,transparent)]"
+                    />
+                  )}
+                  <span className="relative font-semibold">
+                    {key === "score" ? "Rift Rating" : label}
+                  </span>
+                  <strong className="relative text-[clamp(32px,2.7vw,56px)] leading-tight tracking-tight">
+                    {value}
+                  </strong>
+                  <span className="relative text-caption">
+                    {getChampionName(champions, match.champion_id)} ·{" "}
+                    {formatDate(match.game_creation)}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 rounded-panel bg-lol-card/95 p-3 backdrop-blur-md">
+        <nav className="flex flex-wrap items-center gap-1" aria-label="Record groups">
+          {groups.length > 0 && (
+            <span className="mr-1 text-caption font-medium text-lol-text">Jump to section</span>
           )}
           {groups.map((group) => (
             <button
               type="button"
               key={group.id}
               onClick={() => jumpTo(group.id)}
-              className="flex items-center gap-2 rounded-tile border border-lol-border/60 bg-lol-card/40 px-3 py-1.5 text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
+              className="flex items-center gap-1.5 rounded-full bg-card-active px-3 py-2 text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
             >
               <i className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
               {group.title}
@@ -522,7 +615,7 @@ export function RecordsView({
           <FilterSelect
             value={account}
             onChange={onAccountChange}
-            placeholder="All Accounts"
+            placeholder="All accounts"
             title="Account"
             options={accounts.map((item) => ({
               value: item.puuid,
@@ -556,7 +649,7 @@ export function RecordsView({
       ) : (
         <>
           {groups.map((group) => (
-            <section key={group.id} className="app-tile min-w-0">
+            <section key={group.id} className="min-w-0 scroll-mt-36 xl:scroll-mt-28">
               <Title
                 headingId={`records-${group.id}-title`}
                 aside={aside(`${group.note} · ${group.entries.length} records`)}
@@ -566,7 +659,7 @@ export function RecordsView({
                   {group.title}
                 </span>
               </Title>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3">
+              <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                 {group.entries.map((entry) => (
                   <RecordCard key={entry.key} entry={entry} />
                 ))}
@@ -588,12 +681,10 @@ export function RecordsView({
               <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                 {MULTIKILLS.map(([key, label]) => (
                   <div key={key} className={`p-4 text-center ${ROW}`}>
-                    <div className="font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
+                    <div className="font-display break-words text-[clamp(32px,2.4vw,48px)] font-semibold tracking-tight leading-none tabular-nums text-lol-text-bright">
                       <CountUp value={formatNumber(data.multikillTotals![key])} />
                     </div>
-                    <div className="mt-2 text-label font-bold uppercase tracking-widest text-lol-text">
-                      {label}
-                    </div>
+                    <div className="mt-2 text-title font-semibold text-lol-text">{label}</div>
                     <div className="mt-1 text-caption text-fg-subtle">
                       {(data.multikillTotals![key] / data.totalGames).toFixed(2)} per game
                     </div>
@@ -648,7 +739,7 @@ export function RecordsView({
               <Title aside={aside("click a value to open the match")}>Best by queue</Title>
               <div className="overflow-x-auto">
                 <div className="flex min-w-[820px] flex-col gap-1.5">
-                  <div className="grid grid-cols-[minmax(160px,1.2fr)_repeat(3,minmax(170px,1fr))_110px] gap-3 px-3 text-label font-bold uppercase tracking-widest text-lol-text">
+                  <div className="grid grid-cols-[minmax(160px,1.2fr)_repeat(3,minmax(170px,1fr))_110px] gap-3 px-3 text-title font-semibold text-lol-text">
                     <span>Queue</span>
                     <span>Most kills</span>
                     <span>Best KDA</span>
@@ -678,7 +769,7 @@ export function RecordsView({
                         >
                           <ChampionIcon
                             championId={record.match.champion_id}
-                            size={30}
+                            size={38}
                             className="rounded-tile"
                           />
                           <span className="font-display text-title font-bold tabular-nums text-lol-text-bright">

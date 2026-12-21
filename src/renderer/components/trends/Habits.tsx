@@ -34,7 +34,7 @@ function Spells({ data, average }: { data: TrendsData; average: number }) {
         <Empty text="No summoner spells saved for this range" />
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="grid grid-cols-[minmax(0,1fr)_150px_90px_70px_70px] gap-3 px-3 pb-1 text-caption font-bold uppercase tracking-widest text-lol-text">
+          <div className="grid grid-cols-[minmax(0,1fr)_150px_90px_70px_70px] gap-3 px-3 pb-1 text-caption font-bold  text-lol-text">
             <span>Pair</span>
             <span>Share</span>
             <span className="text-right">Games</span>
@@ -82,8 +82,8 @@ function Spells({ data, average }: { data: TrendsData; average: number }) {
                     className={`grid grid-cols-[minmax(0,1fr)_150px_90px_70px_70px] items-center gap-3 px-3 py-2 ${ROW}`}
                   >
                     <div className="flex min-w-0 items-center gap-2">
-                      <SummonerSpellIcon spellId={row.spellA} size={30} />
-                      <SummonerSpellIcon spellId={row.spellB} size={30} />
+                      <SummonerSpellIcon spellId={row.spellA} size={38} />
+                      <SummonerSpellIcon spellId={row.spellB} size={38} />
                       <span className="truncate text-title font-semibold text-lol-text-bright">
                         {title}
                       </span>
@@ -229,7 +229,7 @@ export function Habits({ data, average }: { data: TrendsData; average: number })
         title="After the previous game"
         info="Win rate of the next game after a win, a loss or a streak, within the same sitting."
       >
-        <div className="grid flex-1 grid-cols-3 content-center gap-3">
+        <div className="grid flex-1 grid-cols-3 content-center gap-x-3 gap-y-7">
           {afterGames.map((split) => (
             <RateRing
               key={split.label}

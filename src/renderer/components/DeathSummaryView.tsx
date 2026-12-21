@@ -81,6 +81,7 @@ export function DeathSummaryView({
     .filter(Boolean)
     .join(" · ");
 
+  const maxThreat = Math.max(1, ...(data?.threats ?? []).map((row) => row.damage));
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -94,7 +95,7 @@ export function DeathSummaryView({
           <Panel variant="tile">
             <Title aside={note("Before your deaths")}>Biggest threats</Title>
             <table className="w-full text-body">
-              <thead className="text-caption uppercase text-lol-text">
+              <thead className="text-caption text-lol-text">
                 <tr>
                   <th className="py-1 text-left">Enemy champion</th>
                   <th className="text-right">Damage</th>
@@ -106,17 +107,24 @@ export function DeathSummaryView({
               <tbody className="tabular-nums">
                 {data.threats.slice(0, ROWS).map((t) => (
                   <tr key={t.championId} className="border-t border-lol-border/40">
-                    <td className="py-1">
+                    <td className="py-2.5">
                       <span className="flex items-center gap-2 text-lol-text-bright">
                         <ChampionIcon
                           championId={t.championId}
-                          size={24}
+                          size={38}
                           className="rounded-tile"
                         />
                         {getChampionName(champions, t.championId)}
                       </span>
                     </td>
-                    <td className="text-right">{formatNumber(t.damage)}</td>
+                    <td className="relative text-right">
+                      <span className="relative z-10">{formatNumber(t.damage)}</span>
+                      <span
+                        aria-hidden
+                        className="absolute bottom-1 right-0 h-1 rounded-full bg-lol-loss/75"
+                        style={{ width: `${(100 * t.damage) / maxThreat}%` }}
+                      />
+                    </td>
                     <td className="text-right">{formatNumber(t.games)}</td>
                     <td className="text-right">{formatNumber(t.kills)}</td>
                     <td className="text-right">{(t.kills / Math.max(t.games, 1)).toFixed(1)}</td>
@@ -129,7 +137,7 @@ export function DeathSummaryView({
           <div className="flex min-w-0 flex-col gap-3">
             <Panel variant="tile">
               <Title aside={note("Before your deaths")}>Damage types</Title>
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-5">
                 <SplitRow label="All damage" split={data.split} />
                 {onChampion &&
                   championId === null &&

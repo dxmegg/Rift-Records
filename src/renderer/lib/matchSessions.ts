@@ -33,6 +33,17 @@ export interface MatchDay extends GroupStats {
   sessions: MatchSession[];
 }
 
+// One representative per match, preferring the first person in the ranking.
+export function recentTeammates<T extends { lastPlayed: number; lastGameId: number }>(
+  players: readonly T[],
+): T[] {
+  const games = new Map<number, T>();
+  for (const player of players) {
+    if (!games.has(player.lastGameId)) games.set(player.lastGameId, player);
+  }
+  return [...games.values()].sort((a, b) => b.lastPlayed - a.lastPlayed).slice(0, 4);
+}
+
 // Two tracked accounts in one game make two rows; lists of games show it once
 export function uniqueGames<T extends { game_id: number }>(rows: T[]): T[] {
   return [...new Map(rows.map((row) => [row.game_id, row])).values()];
@@ -53,7 +64,20 @@ export function latestSession<T extends { game_creation: number; game_duration: 
   return games.slice(0, end);
 }
 
-function dayStart(ms: number): number {
+// Calendar dates are local midnight keys. The history day starts at 5 am,
+// including on daylight-saving changes, so use local dates rather than 24h offsets.
+export function matchRange(day: number, month = false) {
+  const d = new Date(day);
+  const year = d.getFullYear(),
+    m = d.getMonth(),
+    date = d.getDate();
+  return {
+    fromMs: new Date(year, m, month ? 1 : date, DAY_START_HOUR).getTime(),
+    untilMs: new Date(year, month ? m + 1 : m, month ? 1 : date + 1, DAY_START_HOUR).getTime(),
+  };
+}
+
+export function dayStart(ms: number): number {
   const d = new Date(ms);
   d.setHours(d.getHours() - DAY_START_HOUR);
   d.setHours(0, 0, 0, 0);

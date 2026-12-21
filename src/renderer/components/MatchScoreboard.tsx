@@ -142,7 +142,7 @@ export default function MatchScoreboard({
 const FIT_ZOOM = "@max-[1260px]:[zoom:0.9] @max-[1134px]:[zoom:0.8] @max-[1008px]:[zoom:0.72]";
 
 const ARENA_GRID_COLS =
-  "grid-cols-[28px_minmax(140px,184px)_56px_64px_minmax(140px,220px)_minmax(140px,220px)_56px_56px_240px_220px_1fr]";
+  "grid-cols-[28px_minmax(140px,184px)_56px_64px_minmax(140px,220px)_minmax(140px,220px)_56px_56px_270px_170px_1fr]";
 
 function ArenaScoreboard({
   participants,
@@ -292,7 +292,7 @@ function ArenaTeamBlock({
         }`}
       >
         <span
-          className={`text-body font-display font-bold uppercase tracking-wider ${
+          className={`text-body font-display font-bold ${
             victory == null
               ? "text-lol-text-bright"
               : victory
@@ -344,7 +344,7 @@ function ArenaTeamBlock({
       />
 
       <div
-        className={`px-4 py-1.5 border-b border-lol-border/40 grid ${ARENA_GRID_COLS} gap-2 items-center text-label font-bold text-lol-text uppercase tracking-wider bg-white/[0.015]`}
+        className={`px-4 py-1.5 border-b border-lol-border/40 grid ${ARENA_GRID_COLS} gap-2 items-center text-label font-bold text-lol-text bg-white/[0.015]`}
       >
         <span></span>
         <span className="text-left">Player</span>
@@ -412,7 +412,7 @@ function ArenaPlayerRow({
       <div className="relative flex items-center gap-0.5">
         <ChampionIcon
           championId={p.championId}
-          size={34}
+          size={42}
           className="rounded-tile ring-1 ring-lol-border"
         />
         <div className="flex flex-col gap-0.5">
@@ -482,18 +482,18 @@ function ArenaPlayerRow({
       <div className="flex gap-0.5 justify-center">
         {p.items.slice(0, 6).map((itemId, i) => (
           <div key={i} className="rounded-tile border border-lol-border/50 bg-black/30 p-0.5">
-            <ItemIcon itemId={itemId} size={22} patch={patch} />
+            <ItemIcon itemId={itemId} size={30} patch={patch} />
           </div>
         ))}
         <div className="ml-0.5 rounded-tile border border-lol-border/50 bg-black/30 p-0.5">
-          <ItemIcon itemId={p.items[6] ?? 0} size={22} patch={patch} />
+          <ItemIcon itemId={p.items[6] ?? 0} size={30} patch={patch} />
         </div>
       </div>
 
       <div className="flex items-center gap-1 justify-center">
         {p.augments.map((augId, i) => (
           <div key={i} className="rounded-tile border border-lol-border/50 bg-black/30 p-0.5">
-            <AugmentIcon augmentId={augId} size={22} patch={patch} />
+            <AugmentIcon augmentId={augId} size={30} patch={patch} />
           </div>
         ))}
       </div>
@@ -539,7 +539,7 @@ function TeamScoreboard({
       style={{ "--tile-accent": isWin ? "var(--theme-win)" : "var(--theme-loss)" } as CSSProperties}
     >
       <h3
-        className={`px-4 py-2 text-title font-display font-bold uppercase tracking-wider bg-gradient-to-r to-transparent ${isWin ? "from-lol-win/30 via-lol-win/10 text-lol-win" : "from-lol-loss/30 via-lol-loss/10 text-lol-loss-text"}`}
+        className={`px-4 py-2 text-title font-display font-bold bg-gradient-to-r to-transparent ${isWin ? "from-lol-win/30 via-lol-win/10 text-lol-win" : "from-lol-loss/30 via-lol-loss/10 text-lol-loss-text"}`}
       >
         {teamId === 100 ? "Blue team" : teamId === 200 ? "Red team" : `Team ${teamId}`} —{" "}
         {remake ? "Remake" : isWin ? "Victory" : "Defeat"}
@@ -547,7 +547,7 @@ function TeamScoreboard({
 
       {/* Column headers, then the team totals under the columns they add up */}
       <div
-        className={`grid ${GRID_COLS} items-center gap-x-3 px-3 pt-2 text-label font-bold uppercase tracking-widest text-lol-text`}
+        className={`grid ${GRID_COLS} items-center gap-x-3 px-3 pt-2 text-label font-bold text-lol-text`}
       >
         <span>Player</span>
         <span className="text-center">Score</span>
@@ -563,9 +563,7 @@ function TeamScoreboard({
       <div
         className={`grid ${GRID_COLS} items-baseline gap-x-3 px-3 py-1.5 font-display text-body font-semibold tabular-nums text-lol-text-bright`}
       >
-        <span className="text-label font-bold uppercase tracking-widest text-lol-text">
-          Team total
-        </span>
+        <span className="text-label font-bold text-lol-text">Team total</span>
         <span
           className={`text-center ${totals.avgScore != null ? scoreClass(totals.avgScore) : "text-lol-text"}`}
           title="Average score"
@@ -635,7 +633,7 @@ function computeTeamTotals(players: ParsedParticipant[], scores: Map<number, Mat
 function TeamStat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-      <span className="text-label font-bold uppercase tracking-wider text-lol-text">{label}</span>
+      <span className="text-label font-bold text-lol-text">{label}</span>
       <span className="font-display text-body font-semibold tabular-nums">{children}</span>
     </div>
   );
@@ -680,7 +678,7 @@ function BarStat({
       </div>
       <div className="text-caption font-mono tabular-nums text-lol-text">
         {perMin}
-        <span className="ml-1 text-label font-semibold uppercase tracking-wide">{unit}</span>
+        <span className="ml-1 text-label font-semibold">{unit}</span>
       </div>
     </div>
   );
@@ -724,13 +722,13 @@ function PlayerRow({
       <div className="flex min-w-0 items-center gap-3">
         <ChampionIcon
           championId={p.championId}
-          size={44}
-          className="h-11 w-11 shrink-0 rounded-tile border border-lol-border-hover object-cover"
+          size={52}
+          className="h-13 w-13 shrink-0 rounded-tile border border-lol-border-hover object-cover"
         />
         <div className="flex shrink-0 flex-col gap-1">
           {[p.spell1Id, p.spell2Id].map((spell, i) => (
             <div key={i} className="rounded-tile border border-lol-border/50 bg-black/30 p-0.5">
-              <SummonerSpellIcon spellId={spell} size={18} />
+              <SummonerSpellIcon spellId={spell} size={24} />
             </div>
           ))}
         </div>
@@ -806,7 +804,7 @@ function PlayerRow({
         </div>
         <div className="mt-1 text-caption font-mono tabular-nums text-lol-text">
           {perMin(p.goldEarned)}
-          <span className="ml-1 text-label font-semibold uppercase tracking-wide">gpm</span>
+          <span className="ml-1 text-label font-semibold">gpm</span>
         </div>
       </div>
 
@@ -823,10 +821,10 @@ function PlayerRow({
       <div className="flex items-center gap-2">
         <div className="grid grid-cols-3 gap-1">
           {p.items.slice(0, 6).map((itemId, i) => (
-            <ItemIcon key={i} itemId={itemId} size={26} patch={patch} />
+            <ItemIcon key={i} itemId={itemId} size={34} patch={patch} />
           ))}
         </div>
-        <ItemIcon itemId={p.items[6] ?? 0} size={26} patch={patch} />
+        <ItemIcon itemId={p.items[6] ?? 0} size={34} patch={patch} />
       </div>
 
       {/* Runes for standard queues; Arena/Mayhem show Augments instead — those
@@ -836,14 +834,14 @@ function PlayerRow({
         {showAugments ? (
           // Two by two for the usual four, three across once there are more
           <div
-            className={`grid gap-1 ${p.augments.length > 4 ? "grid-cols-[repeat(3,26px)]" : "grid-cols-[repeat(2,26px)]"}`}
+            className={`grid gap-1 ${p.augments.length > 4 ? "grid-cols-[repeat(3,34px)]" : "grid-cols-[repeat(2,34px)]"}`}
           >
             {p.augments.map((augId, i) => (
               <div
                 key={i}
-                className="h-[26px] w-[26px] overflow-hidden rounded-tile border border-lol-border"
+                className="h-[34px] w-[34px] overflow-hidden rounded-tile border border-lol-border"
               >
-                <AugmentIcon augmentId={augId} size={26} patch={patch} />
+                <AugmentIcon augmentId={augId} size={34} patch={patch} />
               </div>
             ))}
           </div>

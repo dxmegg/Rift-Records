@@ -243,7 +243,7 @@ function StatusBand({
             <Fact label="Bans">
               <span className="flex flex-wrap gap-1">
                 {bans.map((id, i) => (
-                  <ChampionIcon key={`${id}-${i}`} championId={id} size={24} />
+                  <ChampionIcon key={`${id}-${i}`} championId={id} size={32} />
                 ))}
               </span>
             </Fact>
@@ -314,7 +314,7 @@ function PickRecords({
                       key={`${id}-${i}`}
                       className="flex min-w-0 items-center gap-3 rounded-tile border border-lol-border/50 bg-black/25 p-2"
                     >
-                      <ChampionIcon championId={id} size={44} className="rounded-tile" />
+                      <ChampionIcon championId={id} size={52} className="rounded-tile" />
                       <div className="min-w-0">
                         <div className="truncate font-display text-title font-semibold text-lol-text-bright">
                           {champData[id]?.name ?? "Unknown champion"}
@@ -413,7 +413,7 @@ function Preparation({ s }: { s: LiveSessionData | null }) {
                 to={`/match/${g.game_id}`}
                 className="flex items-center gap-3 py-1.5 hover:bg-card-active"
               >
-                <ChampionIcon championId={g.champion_id} size={28} className="rounded-tile" />
+                <ChampionIcon championId={g.champion_id} size={36} className="rounded-tile" />
                 <span
                   className={`w-10 font-display text-body font-bold ${g.win ? "text-lol-win" : "text-lol-loss-text"}`}
                 >
@@ -440,7 +440,7 @@ function Preparation({ s }: { s: LiveSessionData | null }) {
               key={c.champion_id}
               className="flex items-center gap-3 border-b border-lol-border/25 py-1.5 last:border-b-0"
             >
-              <ChampionIcon championId={c.champion_id} size={28} className="rounded-tile" />
+              <ChampionIcon championId={c.champion_id} size={36} className="rounded-tile" />
               <span className="min-w-0 flex-1 truncate text-body text-lol-text-bright">
                 {champData[c.champion_id]?.name}
               </span>

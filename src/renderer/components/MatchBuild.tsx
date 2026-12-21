@@ -111,7 +111,7 @@ export function MatchBuild({
               ))}
               <span className="mx-2 h-10 w-px bg-lol-border" />
               {[focus.spell1Id, focus.spell2Id].map((spell, i) => (
-                <SummonerSpellIcon key={i} spellId={spell} size={40} />
+                <SummonerSpellIcon key={i} spellId={spell} size={48} />
               ))}
             </div>
           )}
@@ -136,7 +136,7 @@ export function MatchBuild({
                         title={`${buy.sold ? "Sold: " : ""}${getItemName(itemData, buy.itemId)}`}
                         className={buy.sold ? "opacity-35 grayscale" : ""}
                       >
-                        <ItemIcon itemId={buy.itemId} size={36} patch={patch} />
+                        <ItemIcon itemId={buy.itemId} size={44} patch={patch} />
                       </span>
                     ))}
                   </div>

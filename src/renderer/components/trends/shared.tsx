@@ -53,7 +53,9 @@ export function Tile({
   children: ReactNode;
 }) {
   return (
-    <section className={`app-tile flex min-w-0 flex-col !p-4 ${className}`}>
+    <section
+      className={`flex min-w-0 flex-col rounded-panel bg-lol-card p-[var(--theme-space-panel)] ${className}`}
+    >
       <Title
         aside={
           (note || info) && (
@@ -203,7 +205,7 @@ export function Ring({
 export function RateColumns({
   rows,
   average,
-  height = 230,
+  height = 275,
 }: {
   rows: { label: string; games: number; wins: number }[];
   average: number;
@@ -256,7 +258,7 @@ export function RateColumns({
             >
               <div className="relative min-w-0 flex-1">
                 <div
-                  className="grow-y absolute inset-x-0 bottom-0 rounded-tile transition-[filter] hover:brightness-125"
+                  className="grow-y absolute inset-x-0 mx-auto w-[62%] max-w-16 bottom-0 rounded-tile transition-[filter] hover:brightness-125"
                   style={{
                     height: `${row.games ? at(value) : 2}%`,
                     backgroundColor: thin
@@ -264,7 +266,7 @@ export function RateColumns({
                       : rateColor(value, row.games, quality),
                   }}
                 >
-                  <b className="absolute inset-x-0 -top-6 text-center font-display text-title tabular-nums text-lol-text-bright">
+                  <b className="absolute inset-x-0 -mx-4 -top-7 text-center font-display text-title tabular-nums text-lol-text-bright">
                     {row.games ? `${value.toFixed(0)}%` : "—"}
                   </b>
                 </div>

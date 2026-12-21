@@ -3,13 +3,7 @@ import type { GroupStats, MatchDay, MatchSession } from "../lib/matchSessions";
 import { formatDate, formatNumber, formatPlaytime } from "../lib/format";
 
 function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return (
-    <span
-      className={`rounded-tile bg-white/[0.05] px-2 py-0.5 font-mono text-caption font-semibold tabular-nums ${className}`}
-    >
-      {children}
-    </span>
-  );
+  return <span className={`text-caption font-semibold tabular-nums ${className}`}>{children}</span>;
 }
 
 // Wins against losses at a glance, so a day or session reads before its numbers do
@@ -44,23 +38,14 @@ function StatPills({ s }: { s: GroupStats }) {
   );
 }
 
-// The record of everything the filters cover, shown under the page title
-export function SummaryBar({ s }: { s: GroupStats }) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <WinBar s={s} />
-      <StatPills s={s} />
-      <span className="ml-2 text-body text-lol-text">{formatPlaytime(s.playedSec)} played</span>
-    </div>
-  );
-}
-
 export function DayHeader({ day, partial }: { day: MatchDay; partial?: boolean }) {
   return (
     <div className="mb-3 mt-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="h-2 w-2 rotate-45 bg-lol-crimson" aria-hidden="true" />
-        <h2 className="font-display text-section font-bold text-lol-text-bright">{day.label}</h2>
+        <span className="h-1.5 w-1.5 rounded-full bg-lavender" aria-hidden="true" />
+        <h2 className="text-section font-semibold tracking-[-0.03em] text-lol-text-bright">
+          {day.label}
+        </h2>
         {day.dateLabel && <span className="text-body text-lol-text">{day.dateLabel}</span>}
         {!partial && (
           <>
@@ -75,7 +60,7 @@ export function DayHeader({ day, partial }: { day: MatchDay; partial?: boolean }
           </>
         )}
       </div>
-      <div className="mt-2 h-[2px] bg-gradient-to-r from-lol-crimson/50 via-lol-crimson/15 to-transparent" />
+      <div className="mt-2 h-px bg-line" />
     </div>
   );
 }
@@ -102,14 +87,12 @@ export function SessionHeader({
     : `Session ${session.index}${total > 1 ? ` of ${total}` : ""}`;
   return (
     <div className="mb-2 flex flex-wrap items-center gap-3">
-      <span className="font-display text-body font-bold uppercase tracking-wider text-lol-crimson-bright">
-        {title}
-      </span>
+      <span className="text-body font-semibold text-lavender">{title}</span>
       {cut ? (
         <span className="text-body text-lol-text">More games load as you scroll</span>
       ) : (
         <>
-          <span className="text-body font-mono tabular-nums text-lol-text">
+          <span className="text-body tabular-nums text-lol-text">
             {session.dated && `${formatDate(session.startMs)} · `}
             {clock(session.startMs)} – {clock(session.endMs)}
           </span>

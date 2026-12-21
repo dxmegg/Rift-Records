@@ -5,6 +5,7 @@ import { minimapForGameMode } from "../../shared/queues";
 import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
 import { LiveGameData } from "../components/live/LiveGameData";
+import { SegmentedControl } from "../components/SegmentedControl";
 import { PeakStats } from "../components/live/PeakStats";
 import { MatchBuild } from "../components/MatchBuild";
 import { MatchCompareMine } from "../components/MatchCompareMine";
@@ -101,15 +102,7 @@ export default function MatchDetailPage() {
   const arena = new Set(players.map(teamOf)).size > 2;
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[2000px] flex-col gap-5 pr-4">
-      <button
-        type="button"
-        onClick={() => navigate(-1)}
-        className="w-fit rounded-tile border border-lol-border/60 bg-lol-card/40 px-3.5 py-2 text-caption font-bold uppercase tracking-wider text-lol-text transition-colors hover:border-lol-crimson/60 hover:text-lol-text-bright"
-      >
-        ← Back
-      </button>
-
+    <div className="flex min-h-full w-full flex-col gap-5">
       {detail && focus ? (
         <>
           <MatchHero
@@ -118,18 +111,22 @@ export default function MatchDetailPage() {
             home={home}
             focus={focus}
             account={account}
-          />
-          <MatchPlayerCards players={players} home={home} focus={focus} onFocus={setFocusId} />
+            onBack={() => navigate(-1)}
+          >
+            <MatchPlayerCards players={players} home={home} focus={focus} onFocus={setFocusId} />
+          </MatchHero>
           <div
             className={`grid grid-cols-1 items-start gap-5 ${
-              arena ? "" : "min-[1800px]:grid-cols-[minmax(940px,5fr)_minmax(0,4fr)]"
+              arena || active === "timeline"
+                ? ""
+                : "min-[2050px]:grid-cols-[minmax(1000px,5fr)_minmax(0,4fr)]"
             }`}
           >
             <section className="flex min-w-0 flex-col gap-3">
-              <h2 className="font-display text-[20px] font-semibold text-lol-text-bright">
+              <h2 className="font-display text-name font-semibold text-lol-text-bright">
                 Scoreboard.
                 <span className="ml-2.5 text-[16px] font-medium text-lol-text/70">
-                  {arena ? "Arena teams" : "The best of each column is lit"}
+                  {arena ? "Arena teams" : "Column leaders are highlighted"}
                 </span>
               </h2>
               {arena ? (
@@ -143,33 +140,17 @@ export default function MatchDetailPage() {
                   patch={detail.game.game_version}
                   showAugments={showAugments}
                   labels={["Your team", "Opponents"]}
-                  sideBySide
                 />
               )}
             </section>
-            <div className="flex min-w-0 flex-col gap-5">
-              <div
-                role="tablist"
-                aria-label="Match view"
-                className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-card border border-lol-border bg-lol-card p-[3px]"
-              >
-                {views.map((v) => (
-                  <button
-                    key={v.value}
-                    type="button"
-                    role="tab"
-                    aria-selected={v.value === active}
-                    onClick={() => setView(v.value)}
-                    className={`relative rounded-tile px-3.5 py-2 text-body transition-colors ${
-                      v.value === active
-                        ? "bg-lol-card-hover text-lol-text-bright after:absolute after:inset-x-3.5 after:bottom-0.5 after:h-0.5 after:rounded-full after:bg-lol-crimson"
-                        : "text-lol-text hover:bg-white/[0.05] hover:text-lol-text-bright"
-                    }`}
-                  >
-                    {v.label}
-                  </button>
-                ))}
-              </div>
+            <div className="flex min-w-0 flex-col gap-5 [&>[role=group]]:flex-wrap [&>[role=group]>button]:px-2.5">
+              <SegmentedControl
+                label="Match view"
+                size="lg"
+                value={active}
+                onChange={(v) => v && setView(v)}
+                options={views}
+              />
               <div key={active} className="view-enter @container flex flex-col gap-8">
                 {active === "overview" && (
                   <MatchOverview
@@ -231,18 +212,27 @@ export default function MatchDetailPage() {
           </div>
         </>
       ) : (
-        <EmptyState
-          variant="roomy"
-          text={
-            !validGameId
-              ? "This match link is invalid."
-              : loading
-                ? "Loading match..."
-                : error
-                  ? `Could not load this match: ${error}`
-                  : "This match is not stored."
-          }
-        />
+        <>
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="w-fit rounded-full border border-line bg-lol-card px-3.5 py-1.5 text-nav font-medium text-lol-text-bright transition-colors hover:bg-card-active"
+          >
+            ← Back
+          </button>
+          <EmptyState
+            variant="roomy"
+            text={
+              !validGameId
+                ? "This match link is invalid."
+                : loading
+                  ? "Loading match..."
+                  : error
+                    ? `Could not load this match: ${error}`
+                    : "This match is not stored."
+            }
+          />
+        </>
       )}
       {validGameId && !loading && error && (
         <div>

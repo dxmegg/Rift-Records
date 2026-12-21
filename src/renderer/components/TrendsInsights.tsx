@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import type { ChampionMatchupRow, MatchInsights } from "../../shared/api";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
+import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatNumber } from "../lib/format";
 import { matchupMinGames, MIN_GAMES, opponentLists } from "../lib/trendStats";
 import type { Opponent } from "../lib/trendStats";
@@ -44,14 +45,16 @@ function Summary({
   const quality = useQualityMode();
   const champions = useChampionData();
   const top = opponentLists(rows, MIN_GAMES, 1).mostFaced[0];
+  const splash = top ? champions[top.championId]?.key : undefined;
   const behind = data?.leads.find((l) => l.minute === COMEBACK_MINUTE)?.buckets[0];
   const comeback = behind ? rate(behind.wins, behind.games) : 0;
   return (
-    <div className="app-tile @container !px-3 !py-3 xl:col-span-12">
+    <div className="@container xl:col-span-12">
       <div className="grid grid-cols-2 gap-x-4 gap-y-3 @3xl:grid-cols-4">
         <Figure label="champions faced" value={formatNumber(rows.length)} />
         <Figure
           label="most faced"
+          art={splash ? CHAMPION_SPLASH_URL(splash) : undefined}
           value={top ? getChampionName(champions, top.championId) : "—"}
           note={
             top ? `${plural(top.games)} · ${rate(top.wins, top.games).toFixed(0)}% won` : undefined
@@ -153,7 +156,7 @@ function GoldLead({ leads, average }: { leads: MatchInsights["leads"]; average: 
                     }
                   >
                     <div
-                      className={`flex flex-col items-center justify-center py-3 transition-[filter] hover:brightness-125 ${ROW} ${thin ? "opacity-50" : ""}`}
+                      className={`flex flex-col items-center justify-center py-5 transition-[filter] hover:brightness-125 ${ROW} ${thin ? "opacity-50" : ""}`}
                     >
                       <b
                         className="font-display text-headline leading-tight tabular-nums"
@@ -192,7 +195,7 @@ function Classes({
       {classes.length === 0 ? (
         <Empty />
       ) : (
-        <RateColumns rows={classes} average={average} height={190} />
+        <RateColumns rows={classes} average={average} height={235} />
       )}
     </Tile>
   );
@@ -220,9 +223,9 @@ function Opponents({
             <Link
               key={row.championId}
               to={`/champions/${row.championId}`}
-              className={`flex items-center gap-3 px-2.5 py-1.5 transition-colors hover:bg-white/[0.05] ${ROW}`}
+              className={`flex items-center gap-3 px-2.5 py-2.5 transition-colors hover:bg-white/[0.05] ${ROW}`}
             >
-              <ChampionIcon championId={row.championId} size={38} className="rounded-tile" />
+              <ChampionIcon championId={row.championId} size={50} className="rounded-tile" />
               <div className="w-28 min-w-0 shrink-0">
                 <div className="truncate text-title font-bold text-lol-text-bright">
                   {getChampionName(champions, row.championId)}
@@ -307,9 +310,7 @@ function EconomyPanel({
               return (
                 <div key={metric.label}>
                   <div className="mb-2 flex items-baseline justify-between gap-2">
-                    <span className="text-body font-bold uppercase tracking-widest text-lol-text">
-                      {metric.label}
-                    </span>
+                    <span className="text-body font-bold  text-lol-text">{metric.label}</span>
                     {now != null && then != null && then > 0 && (
                       <b
                         className="text-body"

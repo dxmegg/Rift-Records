@@ -23,14 +23,12 @@ import { RuneCompact } from "./RuneSetup";
 // Shared by the header row and every card so the columns line up exactly:
 // band | champion | score | KDA | damage | healed | tanked | gold | CS | build | augments | multikills
 //
-// Two layouts, switched by the list's own width (container query, not the window):
-// below 1520px the first nine columns form row one and build | augments | multikills
-// drop into a second row; from 1520px up everything sits in a single row.
+// Keep loadouts in the row at desktop widths. At narrower list widths they wrap below
+// the metrics without shifting the column labels.
 const GRID =
-  "grid-cols-[100px_minmax(190px,1.3fr)_84px_minmax(104px,0.8fr)_minmax(96px,1fr)_minmax(84px,0.9fr)_minmax(84px,0.9fr)_minmax(80px,0.7fr)_minmax(56px,0.5fr)] @min-[1520px]:grid-cols-[100px_minmax(170px,1.3fr)_88px_minmax(116px,0.8fr)_minmax(110px,1fr)_minmax(96px,0.9fr)_minmax(96px,0.9fr)_minmax(92px,0.7fr)_minmax(64px,0.5fr)_156px_120px_184px]";
+  "grid-cols-[72px_minmax(138px,1.3fr)_60px_minmax(95px,0.8fr)_minmax(75px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(43px,0.5fr)] @min-[1100px]:grid-cols-[70px_minmax(140px,1.3fr)_60px_minmax(87px,0.8fr)_minmax(80px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(43px,0.5fr)_152px_74px_minmax(112px,0.9fr)] @min-[1400px]:grid-cols-[86px_minmax(185px,1.4fr)_72px_minmax(110px,1fr)_repeat(3,minmax(95px,1fr))_minmax(87px,0.85fr)_64px_180px_100px_minmax(148px,1.1fr)]";
 
-// Container for the list; narrower than this the tab scrolls sideways as a last resort
-export const MATCH_LIST_CLASS = "@container min-w-[1000px]";
+export const MATCH_LIST_CLASS = "@container min-w-[790px]";
 
 // Columns whose content sits in the middle of the column: score, augments, multikills
 const CENTERED_HEADERS = [2, 10, 11];
@@ -95,12 +93,12 @@ export function MatchCardHeader({ sort }: { sort?: MatchSort }) {
   const sorted = sort ? SORT_COLUMN[sort] : undefined;
   return (
     <div
-      className={`mb-2 grid items-center gap-x-3 rounded-tile bg-white/[0.04] py-2 pr-10 text-[12px] font-bold uppercase tracking-widest text-lol-text ${GRID}`}
+      className={`mb-2 grid items-center gap-x-2 rounded-inner bg-lol-card py-2.5 pr-8 text-stat-label font-semibold text-lol-text ${GRID}`}
     >
       {HEADERS.map((h, i) => (
         <span
           key={i}
-          className={`${CENTERED_HEADERS.includes(i) ? "text-center" : ""} ${i >= 9 ? "hidden @min-[1520px]:block" : ""} ${i === sorted ? "text-lol-crimson-bright" : ""}`}
+          className={`${CENTERED_HEADERS.includes(i) ? "text-center" : ""} ${i >= 9 ? "hidden @min-[1100px]:block" : ""} ${i === sorted ? "text-lol-crimson-bright" : ""}`}
         >
           {h}
         </span>
@@ -127,17 +125,15 @@ function BarStat({
 }) {
   return (
     <div className="pr-2" title="Bar: share of the highest value among all players in this game">
-      <div className="font-display text-[17px] font-bold tabular-nums text-lol-text-bright">
+      <div className="font-display text-body @min-[1400px]:text-[17px] font-bold tabular-nums text-lol-text-bright">
         {formatNumber(total)}
       </div>
-      <div className="my-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
+      <div className="my-1.5 h-1 overflow-hidden rounded-full bg-white/[0.08]">
         <div className={`h-full rounded-full ${barClass}`} style={{ width: `${pct}%` }} />
       </div>
-      <div className="text-[13px] font-mono tabular-nums text-lol-text">
+      <div className="text-caption tabular-nums text-lol-text">
         {perMin}
-        <span className={`ml-1 text-[12px] font-semibold uppercase tracking-wide ${unitClass}`}>
-          {unit}
-        </span>
+        <span className={`ml-1 text-caption font-semibold ${unitClass}`}>{unit}</span>
       </div>
     </div>
   );
@@ -186,22 +182,18 @@ export const MatchCard = memo(function MatchCard({
   };
   const activate = () => (onToggle ? onToggle(match) : openFull());
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.target !== e.currentTarget) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       activate();
     }
   };
 
-  // The result word, the left seam, the icon frame and a gradient from the left carry the result
-  const wash = {
-    win: "border-lol-win/30 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-win)_30%,var(--theme-card)),color-mix(in_srgb,var(--theme-win)_6%,var(--theme-card))_55%)] hover:border-lol-win/60",
-    loss: "border-lol-loss/30 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-loss)_30%,var(--theme-card)),color-mix(in_srgb,var(--theme-loss)_6%,var(--theme-card))_55%)] hover:border-lol-loss/60",
-    remake: "border-lol-border bg-lol-card hover:border-line-hover",
-  }[tone];
+  // The pill and portrait frame mark the result
   const band = {
-    win: "text-lol-win border-l-lol-win",
-    loss: "text-lol-loss-text border-l-lol-loss",
-    remake: "text-lol-text border-l-lol-border",
+    win: "bg-lol-win text-on-win",
+    loss: "bg-lol-loss text-white",
+    remake: "bg-white/10 text-lol-text",
   }[tone];
   const iconFrame = {
     win: "border-2 border-lol-win",
@@ -224,35 +216,33 @@ export const MatchCard = memo(function MatchCard({
         onClick={activate}
         onKeyDown={onKeyDown}
         onContextMenu={onContextMenu && ((e) => onContextMenu(e, match))}
-        className={`group/card relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] items-center gap-x-3 gap-y-3 overflow-hidden rounded-card py-3 @min-[1520px]:min-h-[116px] @min-[1520px]:gap-y-0 @min-[1520px]:py-0 border ${wash}${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-10 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
+        className={`group/card relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] items-center gap-x-2 gap-y-2 overflow-hidden rounded-panel border border-line bg-lol-card py-3 hover:border-line-hover @min-[1100px]:min-h-[94px] @min-[1400px]:min-h-[110px] @min-[1100px]:gap-y-0 @min-[1100px]:py-0${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-8 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
       >
         {splashKey && (
           // A scrim keeps the text readable; on hover it lifts and the art comes forward
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 -z-10 w-[46%] overflow-hidden [mask-image:linear-gradient(90deg,black_30%,transparent)]"
+            className="pointer-events-none absolute inset-y-0 left-12 -z-10 w-[40%] overflow-hidden [mask-image:linear-gradient(90deg,black_30%,transparent)]"
           >
             <img
               src={CHAMPION_CENTERED_URL(splashKey)}
               alt=""
               loading="lazy"
               decoding="async"
-              className={`h-full w-full object-cover object-[50%_32%] transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-safe:group-hover/card:scale-105 ${isRemake ? "opacity-20 grayscale" : "opacity-60 group-hover/card:opacity-90"}`}
+              className={`h-full w-full object-cover object-[50%_32%] transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${isRemake ? "opacity-20 grayscale" : "opacity-60 group-hover/card:opacity-90"}`}
               onError={(e) => {
                 e.currentTarget.style.display = "none";
               }}
             />
-            <div className="absolute inset-0 bg-black/45 transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/card:opacity-40" />
+            <div className="absolute inset-0 bg-black/25 transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/card:opacity-40" />
           </div>
         )}
-        {/* Result band: the one strong colour block, full card height */}
-        <div
-          className={`-my-3 row-span-2 flex flex-col items-center justify-center gap-0.5 self-stretch border-l-2 border-r border-r-lol-border bg-black/40 px-2 text-center @min-[1520px]:m-0 @min-[1520px]:row-span-1 ${band}`}
-        >
-          <span className="font-display text-section font-bold uppercase tracking-wider">
+        {/* The result remains aligned with both rows in the compact layout. */}
+        <div className="-my-3 row-span-2 flex flex-col items-center justify-center gap-0.5 self-stretch px-2 text-center @min-[1100px]:m-0 @min-[1100px]:row-span-1">
+          <span className={`rounded-full px-3 py-0.5 text-caption font-semibold ${band}`}>
             {isRemake ? "Remake" : isWin ? "Win" : "Loss"}
           </span>
-          <span className="font-display text-[17px] font-semibold tabular-nums text-lol-text-bright">
+          <span className="font-display text-body font-semibold tabular-nums text-lol-text-bright">
             {formatDuration(match.game_duration)}
           </span>
           <span className="text-[13px] text-lol-text">{formatTimeAgo(gameEndedAt(match))}</span>
@@ -261,13 +251,13 @@ export const MatchCard = memo(function MatchCard({
         <div className="flex min-w-0 items-center gap-3 py-3">
           <ChampionIcon
             championId={match.champion_id}
-            size={68}
-            className={`h-[68px] w-[68px] shrink-0 rounded-tile border object-cover ${iconFrame}`}
+            size={62}
+            className={`size-[50px]! @min-[1400px]:size-[62px]! shrink-0 rounded-tile border object-cover ${iconFrame}`}
           />
           <div className="min-w-0">
             <div
               title={championName}
-              className="font-display text-[20px] font-extrabold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
+              className="font-display text-name font-bold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
             >
               {championName}
             </div>
@@ -277,9 +267,10 @@ export const MatchCard = memo(function MatchCard({
           </div>
         </div>
 
-        <div className="flex min-w-0 justify-center rounded-card bg-black/60 py-2 ring-1 ring-white/10">
+        <div className="flex min-w-0 justify-center py-1">
           <ScoreBreakdownTrigger
             score={match.score}
+            compact
             badge={match.score_badge}
             gameId={match.game_id}
             account={match.puuid ?? undefined}
@@ -287,11 +278,11 @@ export const MatchCard = memo(function MatchCard({
         </div>
 
         <div>
-          <div className="whitespace-nowrap font-display text-[17px] font-bold tabular-nums text-lol-text-bright">
+          <div className="whitespace-nowrap font-display text-body @min-[1400px]:text-[17px] font-bold tabular-nums text-lol-text-bright">
             {match.kills} / <span className="text-lol-loss-text">{match.deaths}</span> /{" "}
             {match.assists}
           </div>
-          <div className="text-[14px] font-semibold text-lol-text">
+          <div className="text-caption font-semibold text-lol-text">
             <QualityValue
               tier={qualityTier(
                 "kda",
@@ -331,12 +322,12 @@ export const MatchCard = memo(function MatchCard({
         />
 
         <div>
-          <div className="font-display text-[17px] font-bold tabular-nums text-lol-text-bright">
+          <div className="font-display text-body @min-[1400px]:text-[17px] font-bold tabular-nums text-lol-text-bright">
             {formatNumber(match.gold_earned)}
           </div>
-          <div className="mt-1 text-[13px] font-mono tabular-nums text-lol-text">
+          <div className="mt-1 text-caption tabular-nums text-lol-text">
             {perMin(match.gold_earned)}
-            <span className="ml-1 text-[12px] font-semibold uppercase tracking-wide">gpm</span>
+            <span className="ml-1 text-caption font-semibold">gpm</span>
           </div>
         </div>
 
@@ -345,10 +336,10 @@ export const MatchCard = memo(function MatchCard({
             <span className="text-lol-text">—</span>
           ) : (
             <>
-              <div className="font-display text-[17px] font-bold tabular-nums text-lol-text-bright">
+              <div className="font-display text-body @min-[1400px]:text-[17px] font-bold tabular-nums text-lol-text-bright">
                 {match.cs ?? 0}
               </div>
-              <div className="mt-1 text-[13px] font-mono tabular-nums text-lol-text">
+              <div className="mt-1 text-caption tabular-nums text-lol-text">
                 {minutes > 0 ? `${((match.cs ?? 0) / minutes).toFixed(1)}/min` : ""}
               </div>
             </>
@@ -356,8 +347,8 @@ export const MatchCard = memo(function MatchCard({
         </div>
 
         {/* Six items in two rows of three, trinket on its own beside them */}
-        <div className="col-span-2 flex items-center gap-2 @min-[1520px]:col-span-1">
-          <div className="grid grid-cols-3 gap-1">
+        <div className="col-span-2 flex items-center gap-2 @min-[1100px]:col-span-1">
+          <div className="grid grid-cols-3 gap-1 @min-[1400px]:[zoom:1.2]">
             {items.map((id, i) => (
               <ItemIcon key={i} itemId={id ?? 0} size={34} patch={match.game_version} />
             ))}
@@ -365,11 +356,11 @@ export const MatchCard = memo(function MatchCard({
           <ItemIcon itemId={match.item6 ?? 0} size={34} patch={match.game_version} />
         </div>
 
-        <div className="col-span-3 flex items-center justify-start @min-[1520px]:col-span-1 @min-[1520px]:justify-center">
+        <div className="col-span-3 flex items-center justify-start @min-[1100px]:col-span-1 @min-[1100px]:justify-center">
           {isAugmentQueue(match.queue_id) ? (
             <div
               // One row in the compact layout, the balanced block in the wide one
-              className="grid gap-1 [grid-template-columns:repeat(var(--all),36px)] @min-[1520px]:[grid-template-columns:repeat(var(--cols),36px)]"
+              className="grid gap-1 @min-[1400px]:[zoom:1.2] [grid-template-columns:repeat(var(--all),34px)] @min-[1100px]:[grid-template-columns:repeat(var(--cols),34px)]"
               style={
                 {
                   "--all": Math.max(augmentIds.length, 1),
@@ -380,9 +371,9 @@ export const MatchCard = memo(function MatchCard({
               {augmentIds.map((id, i) => (
                 <div
                   key={i}
-                  className="h-9 w-9 overflow-hidden rounded-tile border border-lol-border"
+                  className="size-[34px] overflow-hidden rounded-tile border border-lol-border"
                 >
-                  <AugmentIcon augmentId={id} size={36} patch={match.game_version} />
+                  <AugmentIcon augmentId={id} size={34} patch={match.game_version} />
                 </div>
               ))}
             </div>
@@ -400,25 +391,25 @@ export const MatchCard = memo(function MatchCard({
                   runeId={runeSetup.keystone}
                   path={runeData[runeSetup.keystone ?? 0]?.icon}
                   version={match.game_version}
-                  size={32}
+                  size={40}
                 />
                 <RuneIcon
                   runeId={match.secondary_style}
                   path={runeData[match.secondary_style ?? 0]?.icon}
                   version={match.game_version}
-                  size={22}
+                  size={30}
                 />
               </span>
             </RuneCompact>
           )}
         </div>
 
-        <div className="col-span-3 flex flex-wrap content-center gap-1 @min-[1520px]:col-span-1 @min-[1520px]:grid @min-[1520px]:grid-cols-2 @min-[1520px]:justify-center @min-[1520px]:py-2">
+        <div className="col-span-3 flex flex-wrap content-center gap-1 @min-[1100px]:col-span-1 @min-[1100px]:grid @min-[1100px]:grid-cols-2 @min-[1100px]:justify-center @min-[1100px]:py-2">
           {MULTIKILLS.map(({ key, label, tone: pill }) =>
             match[key] > 0 ? (
               <span
                 key={key}
-                className={`w-[84px] rounded-item border py-0.5 text-center font-display text-[13px] font-bold ${pill}`}
+                className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-center text-caption font-semibold ${pill}`}
               >
                 {label} ×{match[key]}
               </span>

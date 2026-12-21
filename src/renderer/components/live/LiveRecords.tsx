@@ -80,7 +80,7 @@ export function LiveRecords() {
                     >
                       <ChampionIcon
                         championId={rec.championId}
-                        size={20}
+                        size={28}
                         className="rounded-tile"
                       />
                       {name}

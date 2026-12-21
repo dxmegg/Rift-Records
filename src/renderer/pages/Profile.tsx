@@ -7,6 +7,7 @@ import type {
   HomeTimePeriod,
   RankEntry,
 } from "../../shared/api";
+import type { HeaderStat } from "../components/StatHeader";
 import { ProfileHeader, ProfileView } from "../components/ProfileView";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import {
@@ -246,7 +247,7 @@ export default function Profile() {
   }, [selectedPuuid, loadLocalProfile, livePuuid]);
 
   const selectedAccount = accounts.find((account) => account.puuid === selectedPuuid);
-  const header = (
+  const header = (stats: HeaderStat[]) => (
     <ProfileHeader
       mode={isAllAccounts ? "all" : "single"}
       gameName={selectedAccount?.gameName ?? profile?.gameName ?? "Unknown"}
@@ -264,6 +265,7 @@ export default function Profile() {
       onDismissError={() => setSyncError(null)}
       timePeriod={timePeriod}
       onTimePeriodChange={setTimePeriod}
+      stats={stats}
     />
   );
 

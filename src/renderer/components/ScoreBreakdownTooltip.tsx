@@ -6,6 +6,7 @@ import { scoreClass, scorePillClass } from "../lib/quality";
 import { formatDuration, formatNumber } from "../lib/format";
 import { useIpc } from "../hooks/useIpc";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
+import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import ChampionIcon from "./ChampionIcon";
 import HoverCard from "./HoverCard";
 import ScorePartsCard from "./ScorePartsCard";
@@ -32,7 +33,7 @@ export const COMPONENT_LABELS: Record<ScoreComponentKey, string> = {
   obj: "Objective control",
 };
 
-const LABEL = "text-[12px] font-semibold uppercase tracking-wide text-lol-text";
+const LABEL = "text-caption font-medium text-lol-text";
 
 const small = (v: number) => (v >= 100 ? formatNumber(v) : Number(v.toFixed(1)).toString());
 
@@ -46,10 +47,12 @@ function componentValue(c: ScoreComponent, value: number): string {
 export function ScoreBreakdownTrigger({
   score,
   badge,
+  compact = false,
   ...target
 }: {
   score: number | null;
   badge?: ScoreBreakdown["badge"];
+  compact?: boolean;
 } & ScoreTarget) {
   const [open, setOpen] = useState(false);
   if (score == null) return <span className="text-center text-lol-text">—</span>;
@@ -77,7 +80,7 @@ export function ScoreBreakdownTrigger({
             onClick={() => setOpen(true)}
           >
             <span
-              className={`w-14 rounded-tile py-1.5 text-center font-display text-section font-bold tabular-nums ring-1 ring-transparent transition group-hover:-translate-y-px group-hover:ring-lol-text-bright/70 group-hover:brightness-125 group-active:translate-y-0 ${scorePillClass(score)}`}
+              className={`rounded-tile text-center font-display font-bold tabular-nums ring-1 ring-transparent transition-colors group-hover:ring-lol-text-bright/70 ${compact ? "w-11 py-0.5 text-title" : "w-14 py-1.5 text-section"} ${scorePillClass(score)}`}
             >
               {score.toFixed(0)}
             </span>
@@ -87,7 +90,7 @@ export function ScoreBreakdownTrigger({
         {open && (
           <DialogContent
             aria-describedby={undefined}
-            className="z-[1000] flex h-[90vh] gap-0 overflow-hidden bg-lol-card p-0 text-lol-text sm:max-w-[min(1320px,92vw)]"
+            className="z-[1000] flex h-[min(820px,86vh)] gap-0 overflow-hidden rounded-panel border-line bg-lol-card p-0 text-lol-text sm:max-w-[min(1250px,92vw)]"
           >
             <ScoreWindow {...target} />
           </DialogContent>
@@ -161,16 +164,17 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
     { label: "Opponents", rows: ranked.filter((r) => teamOf(r.p) !== home) },
   ];
   const rating = ratingOf(player);
+  const artKey = champData[player.championId]?.key;
 
   return (
     <>
       <nav
         aria-label="Players in this match"
-        className="flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-lol-border bg-black/40 py-4"
+        className="flex w-[21%] min-w-36 max-w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-black/20 p-3"
       >
         {groups.map((group) => (
           <div key={group.label} className="flex flex-col" style={{ flexGrow: group.rows.length }}>
-            <h3 className={`px-4 pb-2 ${LABEL}`}>{group.label}</h3>
+            <h3 className={`px-2 pb-2 ${LABEL}`}>{group.label}</h3>
             {group.rows.map((r) => (
               <button
                 key={r.p.participantId}
@@ -178,11 +182,11 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
                 aria-pressed={r.p === player}
                 autoFocus={r.p === player}
                 onClick={() => setPicked(r.p.participantId)}
-                className={`flex min-h-11 w-full flex-1 items-center gap-3 px-4 text-left text-[14px] hover:bg-lol-card-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson ${
-                  r.p === player ? "bg-lol-crimson/15 font-semibold text-lol-text-bright" : ""
+                className={`flex min-h-9 w-full flex-1 items-center gap-2 rounded-inner px-2 text-left text-[14px] hover:bg-lol-card-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson ${
+                  r.p === player ? "bg-lavender/15 font-semibold text-lol-text-bright" : ""
                 }`}
               >
-                <ChampionIcon championId={r.p.championId} size={30} className="rounded-tile" />
+                <ChampionIcon championId={r.p.championId} size={38} className="rounded-tile" />
                 <span
                   className="min-w-0 flex-1 truncate"
                   title={[getChampionName(champData, r.p.championId), r.p.gameName]
@@ -204,10 +208,17 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center gap-4 px-6 pt-6 pb-4 pr-14">
-          <ChampionIcon championId={player.championId} size={56} className="rounded-tile" />
+        <header className="relative isolate flex shrink-0 items-center gap-4 overflow-hidden px-6 py-8 pr-14">
+          {artKey && (
+            <img
+              src={CHAMPION_SPLASH_URL(artKey)}
+              alt=""
+              className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover object-[50%_25%] opacity-75 [mask-image:linear-gradient(90deg,transparent,black_65%)]"
+            />
+          )}
+          <ChampionIcon championId={player.championId} size={64} className="rounded-tile" />
           <div className="min-w-0">
-            <DialogTitle className="truncate font-display text-[22px] font-extrabold text-lol-text-bright">
+            <DialogTitle className="truncate font-display text-[36px] font-bold text-lol-text-bright">
               {getChampionName(champData, player.championId)}
               {player.gameName && (
                 <span className="ml-2 font-sans text-caption font-normal text-lol-text">
@@ -227,7 +238,7 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
             </p>
           </div>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-7 pt-3 pb-6">
           {rating.breakdown ? (
             <Breakdown
               key={player.participantId}
@@ -236,6 +247,7 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
               championId={player.championId}
               championName={getChampionName(champData, player.championId)}
               lobby={data.participants.length}
+              plain
             />
           ) : (
             <p className="mt-2 text-body">Rating breakdown unavailable.</p>
@@ -271,19 +283,19 @@ function ScoreStanding({
   );
   // The line keeps its height while loading, so the table below does not jump
   if (!data)
-    return <p className="mt-1 min-h-7 text-[14px]">{error && "Comparison unavailable."}</p>;
+    return <p className="mt-1 min-h-7 text-stat-label">{error && "Comparison unavailable."}</p>;
   const scores = data.rows.reduce((sum, row) => sum + row.n, 0);
   const mode = scopeLabel(data.queue);
   if (scores < MIN_SCORES) {
     return (
-      <p className="mt-1 min-h-7 text-[14px]">
+      <p className="mt-1 min-h-7 text-stat-label">
         Not enough {championName} scores in {mode} to compare ({scores} of {MIN_SCORES})
       </p>
     );
   }
   const below = data.rows.reduce((sum, row) => sum + (row.score < score ? row.n : 0), 0);
   return (
-    <p className="mt-1 min-h-7 text-[14px]">
+    <p className="mt-1 min-h-7 text-stat-label">
       Better than <b className="text-lol-text-bright">{Math.round((below / scores) * 100)}%</b> of{" "}
       {puuid ? "your " : ""}
       {formatNumber(scores)} {championName} scores {puuid ? "" : "from all players "}in {mode}
@@ -310,6 +322,7 @@ export function Breakdown({
   championName,
   lobby,
   onlyPuuid,
+  plain = false,
 }: {
   breakdown: ScoreBreakdown;
   queueId: number;
@@ -318,6 +331,8 @@ export function Breakdown({
   lobby: number;
   // Compare with this account's games only
   onlyPuuid?: string;
+  // The score summary sits straight on the window, without its own box
+  plain?: boolean;
 }) {
   const [openKey, setOpenKey] = useState<ScoreComponentKey | null>(null);
   // The 10 floor, the 100 cap or the idle limit: the rows then do not add up to the score
@@ -356,7 +371,9 @@ export function Breakdown({
 
   return (
     <>
-      <div className="-mx-6 flex items-center gap-6 border-y border-lol-border bg-black/40 px-6 py-5">
+      <div
+        className={`flex items-center gap-5 ${plain ? "" : "rounded-inner bg-black/40 px-5 py-4"}`}
+      >
         <div className="flex shrink-0 flex-col items-center gap-1.5">
           <ScoreRing score={breakdown.score} />
           <span className={LABEL}>Rift Rating</span>
@@ -364,7 +381,7 @@ export function Breakdown({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">
             {place != null && (
-              <span className="font-display text-[26px] font-extrabold leading-tight text-lol-text-bright">
+              <span className="font-display text-[length:clamp(26px,calc(var(--cw,1200px)*0.0185),37px)] font-extrabold leading-tight text-lol-text-bright">
                 {ordinal(place)} of {size} in this match
               </span>
             )}
@@ -446,7 +463,7 @@ export function Breakdown({
                   type="button"
                   aria-expanded={open}
                   onClick={() => setOpenKey(open ? null : c.key)}
-                  className={`${COLUMNS} w-full px-3 py-3 text-left text-[15px] transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson`}
+                  className={`${COLUMNS} w-full px-3 py-3.5 text-left text-[16px] transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson`}
                 >
                   <span role="cell" className="flex items-center gap-2">
                     <ChevronRightIcon

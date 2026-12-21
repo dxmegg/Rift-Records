@@ -67,7 +67,7 @@ function Details({ account }: { account: SavedAccountData }) {
                 key={m.championId}
                 className="grid grid-cols-[28px_1fr_auto_auto] items-center gap-3 border-t border-line/40 py-1.5 text-body"
               >
-                <ChampionIcon championId={m.championId} size={28} />
+                <ChampionIcon championId={m.championId} size={36} />
                 <span className="truncate text-fg">{getChampionName(champions, m.championId)}</span>
                 <span className="font-mono tabular-nums text-fg-muted">Level {m.level}</span>
                 <span className="w-24 text-right font-mono tabular-nums text-fg">

@@ -50,8 +50,9 @@ export { QUEUE_ID_MAYHEM, QUEUE_ID_MAYHEM_CLASSIC, QUEUE_LABELS } from "../../sh
 // Base-skin splash art from Data Dragon. Unversioned path, keyed by the champion key string
 // ("MissFortune"), never the numeric id.
 // Splash art cropped around the champion, so a wide, short strip still shows the face
+// Data Dragon names the centered file after Fiddlesticks' old key; the current key returns 403
 export const CHAMPION_CENTERED_URL = (key: string): string =>
-  `https://ddragon.leagueoflegends.com/cdn/img/champion/centered/${key}_0.jpg`;
+  `https://ddragon.leagueoflegends.com/cdn/img/champion/centered/${key === "Fiddlesticks" ? "FiddleSticks" : key}_0.jpg`;
 
-export const CHAMPION_SPLASH_URL = (key: string): string =>
-  `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${key}_0.jpg`;
+export const CHAMPION_SPLASH_URL = (key: string, skin = 0): string =>
+  `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${key}_${skin}.jpg`;

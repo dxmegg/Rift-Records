@@ -131,7 +131,7 @@ export function MatchOverview({
                 }
               />
             ) : (
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(160px,100%),1fr))] gap-3">
                 {cards.map((card) => (
                   <div
                     key={card.title}
@@ -158,7 +158,7 @@ export function MatchOverview({
           {twoTeams && (
             <section className="flex flex-col gap-3">
               <MatchHeading title="Your team against theirs." note="Where it was won" />
-              <Panel variant="muted" className="flex flex-col gap-5 !bg-lol-card p-5">
+              <Panel variant="muted" className="flex flex-col gap-7 !bg-lol-card p-6">
                 {ROWS.map((row) => {
                   const [a, b] = teams.map((team) => sum(team, row.get));
                   return (
@@ -239,7 +239,7 @@ export function MatchOverview({
           )}
           <section className="flex flex-col gap-3">
             <MatchHeading title="Awards." note="Best of the match" />
-            <div className="grid grid-cols-1 gap-3 @min-[640px]:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 @min-[460px]:grid-cols-2">
               {AWARDS.map((award) => {
                 const top = [...players].sort((x, y) => award.get(y) - award.get(x))[0];
                 if (!top || award.get(top) <= 0) return null;
@@ -250,8 +250,8 @@ export function MatchOverview({
                   >
                     <ChampionIcon
                       championId={top.championId}
-                      size={40}
-                      className="size-10 rounded-tile"
+                      size={48}
+                      className="size-12 rounded-tile"
                     />
                     <div className="min-w-0">
                       <div className="text-caption text-lol-text">{award.label}</div>

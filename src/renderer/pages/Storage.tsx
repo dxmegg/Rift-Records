@@ -1,3 +1,6 @@
+import { Download, Upload, Camera } from "lucide-react";
+import { PageHeader } from "../components/SplashHero";
+import { ScopeChips } from "../components/StatHeader";
 // The Storage tab: what is on disk, how big it is, and the ways to copy it out or back in
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -20,7 +23,6 @@ import {
   formatTimeAgo,
 } from "../lib/format";
 import SummonerIcon from "../components/SummonerIcon";
-import { FilterChip } from "../components/FilterChip";
 import { SearchInput } from "../components/SearchInput";
 import { ACCOUNT_SEARCH_FROM } from "../components/settings/accounts";
 import { Title } from "../components/live/shared";
@@ -79,9 +81,9 @@ const MAIN_TABLES = new Set([
 
 function Stat({ label, value, sub }: { label: string; value: ReactNode; sub: string }) {
   return (
-    <div className="app-tile min-w-0 !p-4">
-      <div className="text-label font-bold uppercase tracking-widest text-fg-subtle">{label}</div>
-      <div className="mt-1 font-display text-headline font-bold tabular-nums text-lol-text-bright">
+    <div className="min-w-0 p-4">
+      <div className="text-body font-medium text-lol-text">{label}</div>
+      <div className="mt-1 font-display text-[clamp(28px,2.1vw,44px)] font-semibold tracking-tight tabular-nums text-lol-text-bright">
         {value}
       </div>
       <div className="text-caption text-lol-text">{sub}</div>
@@ -161,6 +163,7 @@ export default function Storage() {
           : (r.error ?? null);
         if (text)
           notify({
+            icon: "transfer",
             title: r.success ? "Export finished" : "Export failed",
             description: text,
             path: "/data",
@@ -179,6 +182,7 @@ export default function Storage() {
           : (r.error ?? null);
         if (text)
           notify({
+            icon: "transfer",
             title: r.success ? "Import finished" : "Import failed",
             description: text,
             path: "/data",
@@ -206,19 +210,24 @@ export default function Storage() {
 
   return (
     <div className="flex min-h-full w-full flex-col gap-4">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
-            Storage
-          </h1>
-          <p className="mt-2 text-body text-lol-text">
-            Everything Rift Records keeps on this computer
-          </p>
-        </div>
-        <FilterChip onClick={() => window.api.openBackupFolder()}>Open backups folder</FilterChip>
-      </div>
-
-      <div className="grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
+      <PageHeader
+        chips={<ScopeChips label="Rift Records" />}
+        plainSubtitle
+        titleStyle="utility"
+        artKey="Bard"
+        title="Storage"
+        subtitle="Everything Rift Records keeps on this computer"
+        subtitleActions={
+          <button
+            type="button"
+            onClick={() => window.api.openBackupFolder()}
+            className="rounded-full bg-card-active px-5 py-2.5 text-body font-semibold text-lol-text-bright transition-colors hover:bg-white/20"
+          >
+            Open backups folder
+          </button>
+        }
+      />
+      <div className="grid shrink-0 grid-cols-2 divide-line rounded-panel bg-lol-card/85 p-[var(--theme-space-panel)] backdrop-blur-[20px] xl:grid-cols-4 xl:divide-x">
         <Stat
           label="Matches"
           value={s ? formatNumber(s.games) : "—"}
@@ -245,19 +254,26 @@ export default function Storage() {
         />
       </div>
 
-      <div className="grid shrink-0 grid-cols-1 gap-3 md:grid-cols-3">
+      <div className="grid shrink-0 grid-cols-1 gap-2 rounded-panel bg-lol-card p-2 md:grid-cols-3">
         {actions.map((action) => (
           <button
             key={action.name}
             type="button"
             disabled={busy !== null}
             onClick={() => run(action.name, action.run)}
-            className="app-tile !p-4 text-left transition-colors hover:border-lol-crimson/60 disabled:opacity-50"
+            className="rounded-card border border-transparent p-5 text-left transition-colors hover:border-lavender/60 hover:bg-card-active disabled:opacity-50"
           >
-            <div className="font-display text-title font-bold text-lol-text-bright">
+            <div className="flex items-center gap-2 text-title font-semibold text-lol-text-bright">
+              {action.name === "export" ? (
+                <Download size={18} />
+              ) : action.name === "import" ? (
+                <Upload size={18} />
+              ) : (
+                <Camera size={18} />
+              )}
               {busy === action.name ? "Working…" : action.label}
             </div>
-            <div className="mt-1 text-caption text-lol-text">{action.hint}</div>
+            <div className="mt-1 text-body text-lol-text">{action.hint}</div>
           </button>
         ))}
       </div>
@@ -279,13 +295,13 @@ export default function Storage() {
         )
       )}
 
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <div className="app-tile min-w-0">
           <Title>What is stored</Title>
           {tables?.map((table) => (
             <div
               key={table.name}
-              className="grid grid-cols-[minmax(0,1fr)_8rem_6rem] items-center gap-3 py-1.5 text-body"
+              className="grid grid-cols-[minmax(0,1fr)_8rem_6rem] items-center gap-3 py-2 text-body"
             >
               <span className="min-w-0 text-lol-text-bright">
                 <span className="block truncate" title={table.name}>
@@ -340,7 +356,7 @@ export default function Storage() {
             {backups.data?.map((backup) => (
               <div
                 key={backup.file}
-                className="grid grid-cols-[minmax(0,1fr)_6rem_6rem_6rem] gap-3 border-b border-lol-border/30 py-1.5 text-body last:border-0"
+                className="grid grid-cols-[minmax(0,1fr)_6rem_6rem_6rem] gap-3 border-b border-lol-border/30 py-2 text-body last:border-0"
               >
                 <span className="text-lol-text-bright" title={backup.file}>
                   {formatFullDate(backup.created)}
@@ -375,9 +391,9 @@ export default function Storage() {
               .map((account) => (
                 <div
                   key={account.puuid}
-                  className="grid grid-cols-[2rem_minmax(0,1fr)_6rem_6rem] items-center gap-3 py-1 text-body"
+                  className="grid grid-cols-[2rem_minmax(0,1fr)_6rem_6rem] items-center gap-3 py-2 text-body"
                 >
-                  <SummonerIcon iconId={account.profileIconId} size={28} className="rounded-tile" />
+                  <SummonerIcon iconId={account.profileIconId} size={40} className="rounded-tile" />
                   <span className="truncate text-lol-text-bright">
                     {account.gameName ?? "Unknown"}
                     {account.tagLine ? `#${account.tagLine}` : ""}

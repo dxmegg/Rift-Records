@@ -8,6 +8,7 @@ interface SegmentedControlProps<T extends string | number> {
   onChange: (value: T | undefined) => void;
   options: readonly SegmentedControlOption<T>[];
   label: string;
+  size?: "sm" | "lg";
 }
 
 export function SegmentedControl<T extends string | number>({
@@ -15,11 +16,17 @@ export function SegmentedControl<T extends string | number>({
   onChange,
   options,
   label,
+  size = "sm",
 }: SegmentedControlProps<T>) {
+  const large = size === "lg";
   return (
     <div
       aria-label={label}
-      className="inline-flex max-w-full overflow-x-auto rounded-tile border border-lol-border/60 bg-lol-card/40"
+      className={
+        large
+          ? "inline-flex max-w-full items-center gap-1 self-start overflow-x-auto rounded-full border border-line bg-lol-card p-1"
+          : "inline-flex max-w-full flex-wrap gap-2"
+      }
       role="group"
     >
       {options.map((option) => {
@@ -30,10 +37,14 @@ export function SegmentedControl<T extends string | number>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={`shrink-0 px-2.5 py-1.5 text-label font-bold uppercase tracking-wider transition-colors focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+            className={`shrink-0 rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender ${
+              large ? "px-4 py-2 text-nav font-medium" : "border px-3 py-1 text-caption font-medium"
+            } ${
               active
-                ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
-                : "text-lol-text hover:bg-white/[0.06] hover:text-lol-text-bright"
+                ? "border-transparent bg-button text-on-button"
+                : large
+                  ? "text-lol-text hover:text-lol-text-bright"
+                  : "border-line bg-lol-card text-lol-text hover:bg-card-active hover:text-lol-text-bright"
             }`}
           >
             {option.label}

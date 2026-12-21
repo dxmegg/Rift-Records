@@ -9,16 +9,16 @@ export function PeriodButtons({
   onChange: (period: HomeTimePeriod) => void;
 }) {
   return (
-    <div className="inline-flex h-9 items-center rounded-tile border border-lol-border/60 bg-lol-card/40 p-[3px]">
+    <div className="inline-flex items-center gap-1">
       {(["24h", "7d", "30d", "full"] as const).map((period) => (
         <button
           key={period}
           type="button"
           aria-pressed={period === value}
           onClick={() => onChange(period)}
-          className={`h-full rounded-tile px-2.5 text-caption font-semibold transition-colors ${
+          className={`h-9 rounded-full px-2.5 text-caption font-semibold transition-colors ${
             period === value
-              ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
+              ? "bg-button text-on-button"
               : "text-lol-text hover:text-lol-text-bright"
           }`}
         >

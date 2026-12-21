@@ -287,9 +287,7 @@ export function DiagnosticsSections() {
                     key={service.id}
                     className="rounded-card border border-lol-border/50 bg-black/25 px-4 py-3"
                   >
-                    <p className="text-label font-bold uppercase tracking-widest text-lol-text">
-                      {service.name}
-                    </p>
+                    <p className="text-label font-bold text-lol-text">{service.name}</p>
                     <p className="mt-1.5 flex items-center gap-2 font-display text-title font-bold text-lol-text-bright">
                       <span className={`h-2 w-2 shrink-0 rounded-full ${DOTS[service.tone]}`} />
                       {service.status}
@@ -323,9 +321,7 @@ export function DiagnosticsSections() {
               <dl className="divide-y divide-lol-border/30">
                 {programRows(data).map(([name, value]) => (
                   <div key={name} className="py-2">
-                    <dt className="text-label font-bold uppercase tracking-widest text-lol-text">
-                      {name}
-                    </dt>
+                    <dt className="text-label font-bold text-lol-text">{name}</dt>
                     <dd className="select-text text-body text-lol-text-bright">{value}</dd>
                   </div>
                 ))}
@@ -338,9 +334,7 @@ export function DiagnosticsSections() {
                     key={name}
                     className="rounded-card border border-lol-border/50 bg-black/25 px-4 py-3"
                   >
-                    <dt className="text-label font-bold uppercase tracking-widest text-lol-text">
-                      {name}
-                    </dt>
+                    <dt className="text-label font-bold text-lol-text">{name}</dt>
                     <dd className="mt-1 font-display text-section font-bold tabular-nums text-lol-text-bright">
                       {value}
                     </dd>
@@ -366,9 +360,7 @@ export function DiagnosticsSections() {
                 className="flex items-center gap-4 rounded-card border border-lol-border/50 bg-black/25 px-4 py-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-label font-bold uppercase tracking-widest text-lol-text">
-                    {folder.name}
-                  </p>
+                  <p className="text-label font-bold text-lol-text">{folder.name}</p>
                   <p className="select-text break-all font-mono text-caption text-lol-text-bright">
                     {folder.path}
                   </p>

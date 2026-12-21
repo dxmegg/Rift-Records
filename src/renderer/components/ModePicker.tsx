@@ -28,13 +28,13 @@ export function ModePicker() {
             title={title}
             aria-pressed={active}
             onClick={() => setMode(id)}
-            className={`group flex h-[74px] w-[74px] flex-col items-center justify-center gap-1.5 rounded-card border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+            className={`group flex h-9 px-4 items-center justify-center gap-1.5 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
               active
-                ? "border-white/15 bg-gradient-to-br from-lol-crimson to-[color-mix(in_oklab,var(--theme-crimson)_70%,black)] text-on-accent"
+                ? "border-transparent bg-button text-on-button"
                 : "border-lol-border/60 bg-lol-card/50 text-lol-text hover:border-lol-crimson/50 hover:text-lol-text-bright"
             }`}
           >
-            <Icon className="h-[22px] w-[22px]" />
+            <Icon className="size-4" />
             <span className="text-caption font-extrabold leading-none tracking-tight">{label}</span>
           </button>
         );

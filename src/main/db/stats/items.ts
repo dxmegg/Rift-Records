@@ -50,7 +50,7 @@ export function getOwnedItemStats(
           .map(
             (
               i,
-            ) => `SELECT ps.game_id, ps.rowid AS row_id, ${player} AS puuid, ps.item${i} AS item_id, ps.win,
+            ) => `SELECT ps.game_id, ps.rowid AS row_id, ${player} AS puuid, ps.item${i} AS item_id, ps.win, ps.kills, ps.deaths, ps.assists,
                            ${i} AS purchase_slot
                     FROM ${source.table} ps JOIN games g ON g.game_id = ps.game_id
                     WHERE ${where.join(" AND ")}
@@ -60,8 +60,9 @@ export function getOwnedItemStats(
       ),
       item_summary AS (
         -- Games, not slots: two copies of an item in one inventory count once
-        SELECT item_id, COUNT(*) AS picks, SUM(win) AS wins
-        FROM (SELECT DISTINCT row_id, item_id, win FROM item_occurrences)
+        SELECT item_id, COUNT(*) AS picks, SUM(win) AS wins,
+               SUM(kills) AS kills, SUM(deaths) AS deaths, SUM(assists) AS assists
+        FROM (SELECT DISTINCT row_id, item_id, win, kills, deaths, assists FROM item_occurrences)
         GROUP BY item_id
       ),
       top_items AS (
@@ -116,7 +117,7 @@ export function getOwnedItemStats(
       )
       SELECT summary.item_id,
              summary.picks,
-             summary.wins,
+             summary.wins, summary.kills, summary.deaths, summary.assists,
              summary.item_id IN (${TRINKET_ITEM_IDS.join(", ")}) AS isTrinket,
              averages.avg_buy_time_ms AS avgBuyTimeMs,
              cs.purchase_slot AS commonPurchaseSlot

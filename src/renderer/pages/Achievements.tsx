@@ -1,3 +1,5 @@
+import { CHAMPION_SPLASH_URL } from "../lib/constants";
+import { StatHeader } from "../components/StatHeader";
 import { useViewState } from "../hooks/useViewState";
 import { useScopedIpc } from "../hooks/useIpc";
 import { useActiveAccount } from "../hooks/useActiveAccount";
@@ -49,45 +51,111 @@ export default function Achievements() {
     .sort((a, b) => b.fraction - a.fraction)
     .slice(0, 3);
 
+  const milestones = [
+    { key: "wins", label: "Victories", art: "Ashe" },
+    { key: "champions", label: "Champions played", art: "Aatrox" },
+    { key: "games", label: "Matches played", art: "Jhin" },
+    { key: "greatScores", label: "90+ Rift Rating", art: "Senna" },
+  ].flatMap((item) => graded.filter((a) => a.key === item.key).map((a) => ({ ...a, ...item })));
   return (
-    <div className="flex min-h-full w-full flex-col gap-4">
-      <div className="app-tile app-tile-featured flex flex-wrap items-center gap-5">
-        <Emblem tier={overall} size={92} />
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
-            Achievements
-          </h1>
-          {data && (
-            <>
-              <p
-                className="mt-2 font-display text-section font-bold"
-                style={{ color: overall < 0 ? undefined : TIERS[overall].color }}
-              >
-                {overall < 0 ? "Unranked" : TIERS[overall].name}
-              </p>
-              <p className="text-body text-lol-text">
-                {formatNumber(points)} of {formatNumber(maxPoints)} points · {formatNumber(reached)}{" "}
-                of {ACHIEVEMENTS.length * TIERS.length} tiers unlocked
-              </p>
-            </>
-          )}
-        </div>
-        {data && (
-          <div className="flex w-full flex-wrap justify-between gap-3 border-t border-lol-border/50 pt-4">
+    <div className="flex min-h-full w-full flex-col gap-5">
+      <StatHeader
+        large
+        title="Achievements"
+        compactSubtitle
+        artKey="Garen"
+        stats={[]}
+        subtitle={
+          data
+            ? `Personal milestones · ${milestones.filter((a) => a.tier >= 0).length} of ${milestones.length} reached`
+            : undefined
+        }
+        aboveStats={
+          data && (
+            <div className="mt-5 grid gap-4 lg:grid-cols-[1.16fr_1fr] lg:grid-rows-3">
+              {milestones.map(({ key, label, art, value, steps }, index) => {
+                const goal = steps[0];
+                const done = value >= goal;
+                return (
+                  <div
+                    key={key}
+                    className={`relative flex flex-col overflow-hidden rounded-panel bg-lol-card px-6 text-lol-text-bright ${index === 0 ? "min-h-[clamp(280px,calc(var(--cw,1200px)*0.205),420px)] justify-end py-6 lg:row-span-3" : "justify-center py-4"}`}
+                  >
+                    <img
+                      src={CHAMPION_SPLASH_URL(art)}
+                      alt=""
+                      className={`absolute inset-0 h-full w-full object-cover object-[70%_23%] ${index === 0 ? "opacity-90 [mask-image:linear-gradient(black,transparent)]" : "opacity-45 [mask-image:linear-gradient(90deg,transparent,black)]"}`}
+                    />
+                    <div
+                      className={`relative flex gap-2 ${index === 0 ? "flex-1 flex-col-reverse items-start" : "items-center justify-between"}`}
+                    >
+                      <div className="text-panel font-semibold">
+                        {label}
+                        <div
+                          className={`text-caption ${done ? "text-lol-win" : "text-lavender"} ${index === 0 ? "absolute top-0 rounded-full bg-black/70 px-3 py-1" : ""}`}
+                        >
+                          {done ? "• Completed" : "• In progress"}
+                        </div>
+                      </div>
+                      <strong
+                        className={`tracking-tight ${index === 0 ? "text-[clamp(42px,4vw,70px)]" : "text-headline"}`}
+                      >
+                        {formatNumber(value)}{" "}
+                        <span className="text-[0.55em] text-lol-text">/ {formatNumber(goal)}</span>
+                      </strong>
+                    </div>
+                    <div className="relative mt-3 h-1 rounded-full bg-white/15">
+                      <div
+                        className={`h-full rounded-full ${done ? "bg-lol-win" : "bg-lavender"}`}
+                        style={{ width: Math.min(100, (value / goal) * 100) + "%" }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        }
+      />
+      {data && (
+        <div
+          className="flex flex-wrap items-center gap-7 rounded-panel bg-lol-card p-8"
+          style={{
+            backgroundImage: `linear-gradient(100deg,color-mix(in srgb,${TIERS[overall]?.color ?? "var(--theme-slate)"} 15%,transparent),transparent 40%)`,
+          }}
+        >
+          <Emblem tier={overall} size={92} />
+          <div className="flex-1">
+            <p
+              className="text-hero-stat font-bold tracking-tight"
+              style={{ color: TIERS[overall]?.color }}
+            >
+              {TIERS[overall]?.name ?? "Unranked"}
+            </p>
+            <p className="text-body text-lol-text">
+              {formatNumber(points)} of {formatNumber(maxPoints)} points · {formatNumber(reached)}{" "}
+              of {ACHIEVEMENTS.length * TIERS.length} tiers unlocked
+            </p>
+          </div>
+          <div className="grid w-full grid-cols-5 gap-7 lg:w-3/5">
             {TIERS.map((tier, index) => (
-              <div key={tier.name} className="flex w-16 flex-col items-center" title={tier.name}>
-                <Emblem tier={index} size={30} />
+              <div
+                key={tier.name}
+                className="flex flex-wrap items-center justify-center gap-x-2"
+                title={tier.name}
+              >
+                <Emblem tier={index} size={38} />
                 <span className="font-display text-title font-bold tabular-nums text-lol-text-bright">
                   {graded.filter((a) => a.tier === index).length}
                 </span>
-                <span className="max-w-full text-center text-caption leading-tight text-lol-text">
+                <span className="w-full text-center text-caption leading-tight text-lol-text">
                   {tier.name}
                 </span>
               </div>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {loading && (
         <p role="status" className="text-body text-lol-text">
@@ -119,8 +187,8 @@ export default function Achievements() {
       </p>
 
       {closest.length > 0 && (
-        <p className="text-body text-lol-text">
-          <span className="font-bold text-lol-text-bright">Almost there: </span>
+        <p className="rounded-tile bg-lol-card p-3 text-body text-lol-text">
+          <span className="font-bold text-lol-win">Almost there: </span>
           {closest
             .map(
               (a) =>
@@ -147,10 +215,10 @@ export default function Achievements() {
                 <Emblem tier={a.tier} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate font-display text-title font-bold text-lol-text-bright">
+                    <span className="font-display text-title font-bold text-lol-text-bright">
                       {a.name}
                     </span>
-                    <span className="shrink-0 text-label font-bold uppercase" style={{ color }}>
+                    <span className="shrink-0 text-label font-bold" style={{ color }}>
                       {a.tier < 0 ? "Locked" : TIERS[a.tier].name}
                     </span>
                   </div>

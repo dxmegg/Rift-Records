@@ -16,10 +16,10 @@ export function AugmentGrid({
   const cols = augmentIds.length <= 3 ? augmentIds.length : augmentIds.length === 4 ? 2 : 3;
 
   return (
-    <div className="grid gap-1 shrink-0" style={{ gridTemplateColumns: `repeat(${cols}, 24px)` }}>
+    <div className="grid gap-1 shrink-0" style={{ gridTemplateColumns: `repeat(${cols}, 32px)` }}>
       {augmentIds.map((id, i) => (
-        <div key={i} className="w-6 h-6 rounded-tile border border-lol-border overflow-hidden">
-          <AugmentIcon augmentId={id} size={24} patch={patch} />
+        <div key={i} className="w-8 h-8 rounded-tile border border-lol-border overflow-hidden">
+          <AugmentIcon augmentId={id} size={32} patch={patch} />
         </div>
       ))}
     </div>

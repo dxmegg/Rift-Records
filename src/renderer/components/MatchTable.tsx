@@ -7,14 +7,13 @@ import AugmentIcon from "./AugmentIcon";
 import ChampionIcon from "./ChampionIcon";
 import ItemIcon from "./ItemIcon";
 
-// Full class names, so Tailwind can see them. The narrow set drops items and augments: the page
-// puts the table beside the views on a wide window, where those two live in the Build view.
-const FIXED =
-  "grid-cols-[minmax(180px,1.5fr)_60px_104px_56px_repeat(3,minmax(96px,1fr))_56px_minmax(96px,1fr)_46px_206px]";
-const FIXED_AUGMENTS =
-  "grid-cols-[minmax(180px,1.5fr)_60px_104px_56px_repeat(3,minmax(96px,1fr))_56px_minmax(96px,1fr)_46px_206px_116px]";
-const SIDE =
-  "min-[1800px]:grid-cols-[minmax(160px,1.4fr)_56px_96px_50px_repeat(3,minmax(84px,1fr))_50px_minmax(84px,1fr)_40px] min-[1800px]:gap-x-3";
+// The board can be narrower on a wide window when the analysis is beside it.
+const BASE =
+  "grid-cols-[minmax(144px,1.5fr)_48px_96px_48px_repeat(3,minmax(68px,1fr))_46px_minmax(68px,1fr)_36px]";
+const ITEMS =
+  "@min-[990px]:grid-cols-[minmax(134px,1.5fr)_46px_92px_44px_repeat(3,minmax(65px,1fr))_46px_minmax(65px,1fr)_36px_120px] @min-[1360px]:grid-cols-[minmax(160px,1.5fr)_56px_104px_52px_repeat(3,minmax(80px,1fr))_50px_minmax(80px,1fr)_42px_262px]";
+const AUGMENTS =
+  "@min-[990px]:grid-cols-[minmax(134px,1.5fr)_46px_92px_44px_repeat(3,minmax(65px,1fr))_46px_minmax(65px,1fr)_36px_120px_64px] @min-[1360px]:grid-cols-[minmax(160px,1.5fr)_56px_104px_52px_repeat(3,minmax(80px,1fr))_50px_minmax(80px,1fr)_42px_262px_148px]";
 
 type Totals = { damage: number; taken: number; heal: number; cc: number; gold: number };
 type Column = { key: keyof Totals; label: string };
@@ -67,7 +66,6 @@ export function MatchTable({
   patch,
   showAugments,
   labels,
-  sideBySide,
 }: {
   players: ParsedParticipant[];
   home: ParsedParticipant | undefined;
@@ -77,13 +75,10 @@ export function MatchTable({
   showAugments: boolean;
   // Caption per team, home first
   labels: string[];
-  // The page shows the views beside this table on a wide window: leave out items and augments
-  sideBySide?: boolean;
 }) {
   const champData = useChampionData();
-  const columns = `${showAugments ? FIXED_AUGMENTS : FIXED} ${sideBySide ? SIDE : ""}`;
-  // Items and augments are the last cells of a row
-  const tail = sideBySide ? "min-[1800px]:hidden" : "";
+  const columns = `${BASE} ${showAugments ? AUGMENTS : ITEMS} gap-x-1.5 @min-[1150px]:gap-x-3`;
+  const tail = "@max-[990px]:hidden";
   const sides = sidesOf(players, home);
   const rows = players.map((p) => ({
     p,
@@ -103,11 +98,11 @@ export function MatchTable({
     } satisfies Totals,
   }));
   const max = (k: keyof Totals) => Math.max(0, ...rows.map((r) => r.t[k]));
-  const cell = "text-caption font-semibold uppercase tracking-wider text-lol-text";
+  const cell = "text-caption font-semibold text-lol-text";
 
   return (
-    <div className="overflow-x-auto rounded-card border border-lol-border bg-lol-card">
-      <div className={sideBySide ? "min-w-[1360px] min-[1800px]:min-w-0" : "min-w-[1360px]"}>
+    <div className="@container overflow-x-auto rounded-card border border-lol-border bg-lol-card">
+      <div className="min-w-[800px] @max-[1150px]:[&_.text-title]:text-body">
         {sides.map((side, i) => {
           const team = rows.filter((r) => teamOf(r.p) === side);
           const won = team.some((r) => r.p.win);
@@ -118,18 +113,20 @@ export function MatchTable({
           const assists = sum(team, (r) => r.p.assists);
           return (
             <div key={side} className={i > 0 ? "border-t-2 border-lol-border" : ""}>
-              <div className="flex items-center gap-2.5 px-4 pt-4 text-body font-bold uppercase tracking-widest">
+              <div className="flex items-center gap-2.5 px-4 pt-4 text-body font-bold">
                 <span className={`size-2.5 rounded-full ${bar}`} />
                 <span className="text-lol-text-bright">{labels[i] ?? `Team ${i + 1}`}</span>
                 <span className={won ? "text-lol-win" : "text-lol-loss-text"}>
                   {won ? "Victory" : "Defeat"}
                 </span>
               </div>
-              <div className={`grid ${columns} items-center gap-x-3 px-4 py-3`}>
+              <div className={`grid ${columns} items-center px-4 py-3`}>
                 <span className={cell}>Player</span>
                 <span className={`${cell} text-center`}>Rating</span>
                 <span className={`${cell} text-right`}>KDA</span>
-                <span className={`${cell} text-right`}>In on</span>
+                <span title="Kill participation" className={`${cell} text-right`}>
+                  KP
+                </span>
                 {BARS.map((c) => (
                   <span key={c.key} className={`${cell} text-right`}>
                     {c.label}
@@ -147,16 +144,28 @@ export function MatchTable({
                 return (
                   <div
                     key={p.participantId}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={p.participantId === focus.participantId}
+                    onKeyDown={(event) => {
+                      if (
+                        event.target === event.currentTarget &&
+                        (event.key === "Enter" || event.key === " ")
+                      ) {
+                        event.preventDefault();
+                        onFocus(p.participantId);
+                      }
+                    }}
                     onClick={() => onFocus(p.participantId)}
-                    className={`grid ${columns} h-[64px] cursor-pointer items-center gap-x-3 border-t border-lol-border/50 px-4 transition-colors hover:bg-lol-card-hover ${
+                    className={`grid ${columns} min-h-16 gap-y-1 py-2 cursor-pointer items-center border-t border-lol-border/50 px-4 transition-colors hover:bg-lol-card-hover ${
                       p.participantId === focus.participantId ? "bg-card-active" : ""
                     }`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <ChampionIcon
                         championId={p.championId}
-                        size={44}
-                        className="size-11 shrink-0 rounded-tile"
+                        size={52}
+                        className="size-13 shrink-0 rounded-tile"
                       />
                       <div className="min-w-0 leading-tight">
                         <div
@@ -165,7 +174,10 @@ export function MatchTable({
                         >
                           {p.summonerName}
                         </div>
-                        <div className="truncate text-body text-lol-text">
+                        <div
+                          className="truncate text-body text-lol-text"
+                          title={getChampionName(champData, p.championId)}
+                        >
                           {getChampionName(champData, p.championId)}
                         </div>
                       </div>
@@ -212,19 +224,25 @@ export function MatchTable({
                     <div className="text-right text-title tabular-nums text-lol-text-bright">
                       {p.cs || "—"}
                     </div>
-                    <div className={`flex justify-end gap-1 ${tail}`}>
+                    <div
+                      aria-label="Items"
+                      className="flex justify-end gap-1 @max-[990px]:col-span-3 @max-[990px]:justify-start @min-[990px]:@max-[1360px]:flex-wrap @min-[990px]:@max-[1360px]:[zoom:0.8]"
+                    >
                       {Array.from({ length: 7 }, (_, slot) => p.items[slot] ?? 0).map((id, slot) =>
                         id > 0 ? (
-                          <ItemIcon key={slot} itemId={id} size={26} patch={patch} />
+                          <ItemIcon key={slot} itemId={id} size={34} patch={patch} />
                         ) : (
-                          <span key={slot} className="size-[26px] rounded-tile bg-white/[0.05]" />
+                          <span key={slot} className="size-[34px] rounded-tile bg-white/[0.05]" />
                         ),
                       )}
                     </div>
                     {showAugments && (
-                      <div className={`flex justify-end gap-1 ${tail}`}>
+                      <div
+                        aria-label="Augments"
+                        className="flex justify-end gap-1 @max-[990px]:col-span-4 @max-[990px]:justify-start @min-[990px]:@max-[1360px]:flex-wrap @min-[990px]:@max-[1360px]:[zoom:0.8]"
+                      >
                         {p.augments.slice(0, 4).map((id) => (
-                          <AugmentIcon key={id} augmentId={id} size={26} patch={patch} />
+                          <AugmentIcon key={id} augmentId={id} size={34} patch={patch} />
                         ))}
                       </div>
                     )}
@@ -232,9 +250,9 @@ export function MatchTable({
                 );
               })}
               <div
-                className={`grid ${columns} items-center gap-x-3 border-t border-lol-border/50 bg-white/[0.03] px-4 py-3 text-title font-semibold tabular-nums text-lol-text-bright`}
+                className={`grid ${columns} items-center border-t border-lol-border/50 bg-white/[0.03] px-4 py-3 text-title font-semibold tabular-nums text-lol-text-bright`}
               >
-                <span className="text-body uppercase tracking-wider text-lol-text">Team total</span>
+                <span className="text-body text-lol-text">Team total</span>
                 <span />
                 <span className="text-right">
                   <span className="text-lol-win">{kills}</span>

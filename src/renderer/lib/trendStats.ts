@@ -414,6 +414,16 @@ const localDay = (date: Date) =>
     String(date.getMonth() + 1).padStart(2, "0"),
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
+// Include today and preserve gaps instead of reaching back for seven active days.
+export function lastSevenDays(daily: TrendsDay[], today: Date) {
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(today.getDate() - 6 + index);
+    const key = localDay(date);
+    return { label: shortDate(date), day: daily.find((row) => row.day === key) };
+  });
+}
+
 // Whole calendar days between two local dates; rounding absorbs daylight-saving hours
 const daysBetween = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / DAY_MS);
 const shortDate = (date: Date) =>
@@ -585,3 +595,15 @@ export function opponentLists(rows: Opponent[], minGames: number, count: number)
 // still has a list (about one game against a champion per 40 played), never under MIN_GAMES
 export const matchupMinGames = (games: number) =>
   Math.min(8, Math.max(MIN_GAMES, Math.round(games / 40)));
+
+// Fewer games than this on either patch and the change is noise, not a trend
+const TREND_MIN_GAMES = 10;
+
+// Win-rate change between two patches, in points
+export function patchTrend(
+  now: { picks: number; wins: number } | undefined,
+  before: { picks: number; wins: number } | undefined,
+): number | undefined {
+  if (!now || !before || now.picks < TREND_MIN_GAMES || before.picks < TREND_MIN_GAMES) return;
+  return (now.wins / now.picks - before.wins / before.picks) * 100;
+}

@@ -144,8 +144,8 @@ function Scatter({
               >
                 <ChampionIcon
                   championId={p.championId}
-                  size={isFocus ? 40 : 32}
-                  className={`rounded-full ring-2 ${isFocus ? "size-10 ring-4" : "size-8"} ${SIDE_RING[sideIndex(p)]}`}
+                  size={isFocus ? 48 : 40}
+                  className={`rounded-full ring-2 ${isFocus ? "size-12 ring-4" : "size-10"} ${SIDE_RING[sideIndex(p)]}`}
                 />
               </div>
             );
@@ -236,8 +236,8 @@ export function MatchGraphs({
             <div className="flex items-center gap-3 rounded-card border border-lol-border bg-lol-card p-4">
               <ChampionIcon
                 championId={leader.championId}
-                size={44}
-                className="size-11 rounded-tile"
+                size={52}
+                className="size-13 rounded-tile"
               />
               <div className="min-w-0">
                 <div className="text-caption text-lol-text">Highest</div>
@@ -319,8 +319,8 @@ export function MatchGraphs({
                     >
                       <ChampionIcon
                         championId={p.championId}
-                        size={28}
-                        className="size-7 rounded-tile"
+                        size={36}
+                        className="size-9 rounded-tile"
                       />
                       <span
                         title={p.summonerName}

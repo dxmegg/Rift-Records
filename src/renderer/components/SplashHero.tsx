@@ -1,143 +1,126 @@
-import { Children, type ReactNode } from "react";
-import type { ChampionStats } from "../../shared/api";
-import { useActiveAccount } from "../hooks/useActiveAccount";
+import { type ReactNode } from "react";
 import { useChampionData } from "../hooks/useChampions";
-import { useIpc } from "../hooks/useIpc";
-import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
+import { useSplashSrc } from "../hooks/useSplashSrc";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
-import { Title } from "./live/shared";
+import { artStyle, useHeaderArt, type SplashArt } from "./ProfileSplash";
+import { ScopeChips } from "./StatHeader";
 
 // Splash-art banner in the Home page style, with room for stat tiles
 export function SplashHero({
   championId,
+  artKey,
+  art,
+  picker,
   children,
+  backdrop = "detail",
 }: {
+  // The player's own pick, drawn instead of the champion's default splash
+  art?: SplashArt | null;
+  // Art picker, pinned to the top right corner
+  picker?: ReactNode;
+  backdrop?: "detail" | "page" | "live";
   championId: number | null | undefined;
+  artKey?: string;
   children: ReactNode;
 }) {
   const champData = useChampionData();
-  const key = championId != null ? champData[championId]?.key : undefined;
+  const key = (championId != null ? champData[championId]?.key : undefined) ?? artKey;
+  const src = useSplashSrc(key, key && CHAMPION_SPLASH_URL(key));
   return (
-    <section className="relative shrink-0 overflow-hidden rounded-card border border-lol-border/70">
-      {key && (
-        <img
-          key={key}
-          src={CHAMPION_SPLASH_URL(key)}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover object-[50%_22%] opacity-75"
-          onError={(e) => {
-            e.currentTarget.style.display = "none";
-          }}
-        />
-      )}
-      <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--theme-bg-deep)_4%,rgba(0,0,0,0.1)_48%,rgba(0,0,0,0.45)_100%),linear-gradient(to_top,var(--theme-bg-base),transparent_55%)]" />
-      <div className="absolute inset-0 bg-[radial-gradient(720px_380px_at_92%_-12%,var(--theme-crimson-glow),transparent_70%)]" />
-      <div className="relative grid grid-cols-1 items-center gap-6 p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+    <section className="relative -mx-[var(--rr-gutter)] shrink-0 first:-mt-6">
+      <div className={`hero-art ${backdrop === "page" ? "" : `hero-art-${backdrop}`}`}>
+        {art && <div className="absolute inset-0 bg-no-repeat" style={artStyle(art)} />}
+        {!art && src && (
+          <img
+            key={src}
+            src={src}
+            alt=""
+            decoding="async"
+            className="absolute inset-0 h-full w-full object-cover object-[50%_24%]"
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+            }}
+          />
+        )}
+      </div>
+      <div className="relative grid grid-cols-1 items-center gap-6 px-[var(--rr-gutter)] pb-8 pt-[calc(var(--rr-titlebar)*0.84)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
         {children}
       </div>
+      {picker && <div className="absolute right-3 top-3 z-30">{picker}</div>}
     </section>
   );
 }
 
-// Page banner: title on the left, headline numbers on the right, art of the most played champion
-export function PageHero({
+// Full-width page heading: scope pills, splash art, large title, short context and the page's controls
+export function PageHeader({
   title,
+  titleStyle = "standard",
   subtitle,
+  actions,
+  subtitleActions,
+  plainSubtitle,
+  championId,
+  artKey,
+  chips,
   children,
 }: {
-  title: string;
-  subtitle: string;
+  title: ReactNode;
+  subtitle?: ReactNode;
+  // A smaller, white context line
+  plainSubtitle?: boolean;
+  titleStyle?: "standard" | "roomy" | "live" | "utility";
+  // Top right, level with the scope pills
+  actions?: ReactNode;
+  // Level with the subtitle, right edge
+  subtitleActions?: ReactNode;
+  // Match art takes priority over the page illustration.
+  artKey?: string;
+  championId?: number | null;
+  // Replaces the account and mode pills for pages that are not about the saved history
+  chips?: ReactNode;
   children?: ReactNode;
 }) {
-  const [accountRaw] = useActiveAccount();
-  const account = accountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : accountRaw;
-  const { data } = useIpc<ChampionStats[]>(
-    () => window.api.getChampionStats(undefined, undefined, account, "full"),
-    [account],
-  );
-  const top = data?.reduce<ChampionStats | null>(
-    (best, c) => (!best || c.games > best.games ? c : best),
-    null,
-  );
+  const header = useHeaderArt(artKey);
+  // A header showing a match or a champion keeps that art
+  const pickable = championId == null;
   return (
-    <SplashHero championId={top?.champion_id}>
-      <div>
-        <h1 className="font-display text-display font-bold leading-none text-lol-text-bright">
+    <SplashHero
+      art={pickable ? header.art : null}
+      picker={pickable && header.picker}
+      championId={championId}
+      artKey={artKey}
+      backdrop={titleStyle === "live" ? "live" : "page"}
+    >
+      <div className="min-w-0 lg:col-span-2">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 ${chips === false && !actions && !pickable ? "mb-4" : titleStyle === "roomy" ? "mb-11" : "mb-8"}`}
+        >
+          <div className="flex flex-wrap items-center gap-2">{chips ?? <ScopeChips />}</div>
+          <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        </div>
+        <h1
+          className={`font-[650] leading-[1.01] tracking-[-0.079em] text-lol-text-bright ${titleStyle === "live" ? "text-[clamp(58px,calc(var(--cw,1200px)*0.07),148px)]" : titleStyle === "utility" ? "text-[clamp(62px,calc(var(--cw,1200px)*0.08),155px)]" : "text-[length:var(--rr-display)]"}`}
+        >
           {title}
         </h1>
-        <p className="mt-2 text-body text-lol-text">{subtitle}</p>
-      </div>
-      {children && (
-        <div
-          className={`grid grid-cols-2 gap-3 ${Children.count(children) % 3 === 0 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}
-        >
-          {children}
-        </div>
-      )}
-    </SplashHero>
-  );
-}
-
-export function HeroTile({
-  label,
-  value,
-  sub,
-  valueClass = "text-lol-text-bright",
-}: {
-  label: string;
-  value: string;
-  sub?: ReactNode;
-  valueClass?: string;
-}) {
-  return (
-    <div className="min-w-0 rounded-card border border-lol-border/60 bg-black/45 px-4 py-3">
-      <div className="font-display text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
-        {label}
-      </div>
-      <div
-        className={`mt-1 truncate font-display text-headline font-bold leading-none tabular-nums ${valueClass}`}
-        title={value}
-      >
-        {value}
-      </div>
-      <div className="mt-1.5 min-h-4 text-caption text-lol-text">{sub}</div>
-    </div>
-  );
-}
-
-// "Most played / best win rate" card: icon, name and one big number
-export function HighlightTile({
-  title,
-  icon,
-  name,
-  value,
-  caption,
-  hint,
-}: {
-  title: string;
-  icon: ReactNode;
-  name: string;
-  value: string;
-  caption: string;
-  hint?: string;
-}) {
-  return (
-    <div className="app-tile min-w-0" title={hint}>
-      <Title>{title}</Title>
-      <div className="flex items-center gap-4">
-        <div className="flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-card border border-lol-border-hover bg-black/30">
-          {icon}
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate font-display text-section font-bold text-lol-text-bright">
-            {name}
+        {(subtitle || subtitleActions) && (
+          <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+            <p
+              className={
+                plainSubtitle
+                  ? "text-[18px] font-medium text-lol-text-bright"
+                  : "text-[length:var(--rr-context)] font-semibold text-lol-text"
+              }
+            >
+              {subtitle}
+            </p>
+            {subtitleActions}
           </div>
-          <div className="text-caption text-lol-text">{caption}</div>
-        </div>
-        <div className="shrink-0 font-display text-section font-bold tabular-nums text-lol-text-bright">
-          {value}
-        </div>
+        )}
+        {children && (
+          <div className="mt-5 flex flex-wrap items-center gap-2 empty:hidden">{children}</div>
+        )}
       </div>
-    </div>
+    </SplashHero>
   );
 }
