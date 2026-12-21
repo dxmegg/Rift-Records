@@ -19,6 +19,12 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.2.0**
+
+- **(NEW)** Redesigned interface, collapsible rail, Masteries and Tools pages
+- **(IMPROVED)** Rebuilt match page and expanded match cards
+- **(CHANGED)** "After the game" moved to developer mode
+
 **1.1.7**
 
 - **(NEW)** Hover a score to see each rating part against your other games on the same champion
@@ -41,14 +47,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 **1.1.4**
 
 - **(IMPROVED)** Fixed empty statistics pages ("database reader stopped") in the installed app
-- Various small fixes
-
-**1.1.3**
-
-- **(NEW)** Last Game tab, and what killed you per match and across games
-- **(IMPROVED)** Faster pages: the database is read in the background
-- **(IMPROVED)** Champions, Items, Augments, Match History and Your Profile: keep your place, clear filters, visible load errors
-- **(CHANGED)** Home shows your last session by mode or day; one violet accent in every mode
 - Various small fixes
 
 ## Features
