@@ -7,6 +7,7 @@ import type { ChallengesData } from "../../shared/api";
 import { useIpc } from "../hooks/useIpc";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { formatNumber, formatTimeAgo } from "../lib/format";
+import { onTheme } from "../lib/gamePalettes";
 import { FilterChip } from "../components/FilterChip";
 import { SearchInput } from "../components/SearchInput";
 import { TIERS } from "../lib/achievements";
@@ -153,7 +154,7 @@ export default function Challenges() {
                   </div>
                   <span
                     className="flex items-center justify-end gap-3 text-body font-semibold lg:col-start-3 lg:row-start-1"
-                    style={{ color }}
+                    style={{ color: onTheme(color) }}
                   >
                     {single && shownTier >= 0
                       ? `${TIERS[shownTier].name} only`

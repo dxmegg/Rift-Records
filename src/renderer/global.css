@@ -46,6 +46,12 @@
   --radius-inner: var(--theme-radius-inner);
   --radius-panel: var(--theme-radius-panel);
   --color-lavender: var(--theme-lavender);
+  --color-lol-crimson: var(--theme-crimson, #a50f15);
+  --color-lol-crimson-bright: var(--theme-crimson-bright, #c41e28);
+  --color-lol-violet: var(--theme-violet, #a98bff);
+  --color-ace: var(--theme-ace, #a98bff);
+  --color-crimson: var(--theme-crimson, #a50f15);
+  --color-crimson-bright: var(--theme-crimson-bright, #c41e28);
   --color-topbar: var(--theme-topbar);
   --color-positive: var(--theme-positive);
   --color-negative: var(--theme-negative);
@@ -59,6 +65,9 @@
   --color-on-loss: var(--theme-on-loss);
   --color-on-ace: var(--theme-on-ace);
 }
+
+@custom-variant compact (html[data-density="compact"] &);
+@custom-variant light (html[data-theme="light"] &);
 
 @theme {
   /* DESIGN.md type scale: seven sizes only */
@@ -93,6 +102,9 @@
   --font-mono: "IBM Plex Mono", Consolas, monospace;
   /* DESIGN.md: the one hover colour change, about 80ms */
   --default-transition-duration: 80ms;
+}
+
+@theme inline {
   --color-lol-dark: var(--theme-bg);
   --color-lol-card: var(--theme-card);
   --color-lol-card-hover: var(--theme-card-hover);
@@ -110,11 +122,7 @@
   --color-warning: var(--theme-warning);
   --color-lol-text: var(--theme-text);
   --color-lol-text-bright: var(--theme-text-bright);
-  --color-lol-crimson: var(--theme-crimson, #a50f15);
-  --color-lol-crimson-bright: var(--theme-crimson-bright, #c41e28);
   --color-lol-assist: var(--theme-assist, #4db8ff);
-  --color-lol-violet: var(--theme-violet, #a98bff);
-  --color-ace: var(--theme-ace, #a98bff);
   --color-bg-deep: var(--theme-bg-deep, #08070a);
   --color-bg-base: var(--theme-bg-base, #0e0c11);
   --color-bg-elevated: var(--theme-bg-elevated, #17141c);
@@ -125,8 +133,6 @@
   --color-fg-subtle: var(--theme-foreground-subtle, rgba(255, 255, 255, 0.6));
   --color-accent: var(--theme-accent, #c9a24d);
   --color-accent-bright: var(--theme-accent-bright, #e8c46a);
-  --color-crimson: var(--theme-crimson, #a50f15);
-  --color-crimson-bright: var(--theme-crimson-bright, #c41e28);
   --color-line: var(--theme-border);
   --color-line-hover: var(--theme-border-hover, #5a5560);
   --color-flint: var(--theme-flint, #8a8f95);
@@ -156,6 +162,17 @@
   --theme-space-tile: 12px;
   --tile-radius: var(--theme-radius-panel);
   --tile-padding: var(--theme-space-panel);
+  --theme-font-display: "Geist Variable", Geist, "Segoe UI", system-ui, sans-serif;
+  --theme-font-body: "Geist Variable", Geist, "Segoe UI", system-ui, sans-serif;
+}
+
+/* The dark colours. .on-art keeps them on the splash-art headers in the light theme. */
+:root,
+html:not([data-art="off"]) .on-art {
+  --color-white: #fff;
+  --color-black: #000;
+  /* Share of a game palette colour that survives; the light theme darkens them for contrast */
+  --theme-game-mix: 100%;
   --theme-bg: #0c0c0f;
   --theme-bg-deep: #0c0c0f;
   --theme-bg-base: #0c0c0f;
@@ -175,14 +192,12 @@
   --theme-foreground-subtle: #85858b;
   --theme-flint: #85858b;
   --theme-text-disabled: #71717a;
-  /* Mode accent and its light step; the "crimson" names stay until the components are renamed */
-  --theme-crimson: #8b5cf6;
   /* Reference palette (Rift Records redesign): detail lavender, result mint and coral */
-  --theme-lavender: #c5a6ff;
+  --theme-lavender: var(--accent-light);
   --theme-positive: #64ddb1;
   --theme-negative: #ff8b9b;
   --theme-topbar: rgba(11, 11, 14, 0.96);
-  --theme-crimson-bright: #c084fc;
+  --theme-crimson-bright: var(--accent-bright);
   --theme-on-accent: #ffffff;
   /* Dark text on a solid win, loss or ACE fill */
   --theme-on-win: #0b1a14;
@@ -224,8 +239,148 @@
   --theme-teal: #3fb6ae;
   --theme-orange-dark: #c0661f;
   --theme-brown: #a98262;
-  --theme-font-display: "Geist Variable", Geist, "Segoe UI", system-ui, sans-serif;
-  --theme-font-body: "Geist Variable", Geist, "Segoe UI", system-ui, sans-serif;
+}
+
+/* Settings > Appearance > Accent. Also works on any element, for the colour swatches. White text
+   stays readable on each --theme-crimson. Win and loss colours never change. */
+/* "crimson" is the mode accent; the names stay until the components are renamed */
+:root,
+[data-accent="violet"] {
+  --theme-crimson: #8b5cf6;
+  --accent-bright: #c084fc;
+  --accent-light: #c5a6ff;
+}
+[data-accent="blue"] {
+  --theme-crimson: #2563eb;
+  --accent-bright: #60a5fa;
+  --accent-light: #93c5fd;
+}
+[data-accent="amber"] {
+  --theme-crimson: #b45309;
+  --accent-bright: #f59e0b;
+  --accent-light: #fcd34d;
+}
+[data-accent="pink"] {
+  --theme-crimson: #db2777;
+  --accent-bright: #f472b6;
+  --accent-light: #f9a8d4;
+}
+
+/* Settings > Appearance > Theme: Light (also "System" on a light Windows). --color-white flips so
+   the white/.. hairlines, washes and labels turn into ink; .keep-white and .on-art restore it. */
+html[data-theme="light"] {
+  color-scheme: light;
+  --color-white: #17171c;
+  /* Dark wells, chips and shadows become soft grey */
+  --color-black: #a6a6b4;
+  --theme-game-mix: 62%;
+  --theme-bg: #eeeef2;
+  --theme-bg-deep: #eeeef2;
+  --theme-bg-base: #eeeef2;
+  --theme-sidebar: #ffffff;
+  --theme-card: #ffffff;
+  --theme-card-hover: #f4f4f7;
+  --theme-card-active: #e4e4ea;
+  --theme-bg-elevated: #ffffff;
+  --theme-border: rgba(20, 20, 32, 0.12);
+  --theme-border-hover: rgba(20, 20, 32, 0.26);
+  --theme-surface: #ffffff;
+  --theme-surface-hover: #f4f4f7;
+  --theme-text-bright: #17171c;
+  --theme-text: #4b4a55;
+  --theme-foreground: #17171c;
+  --theme-foreground-muted: #4b4a55;
+  --theme-foreground-subtle: #6b6b75;
+  --theme-flint: #6b6b75;
+  --theme-text-disabled: #9a9aa3;
+  --theme-lavender: color-mix(in srgb, var(--theme-crimson) 80%, black);
+  --theme-crimson-bright: var(--theme-crimson);
+  --theme-positive: #0f7a58;
+  --theme-negative: #c2293f;
+  --theme-topbar: rgba(255, 255, 255, 0.96);
+  --theme-on-win: #ffffff;
+  --theme-on-loss: #ffffff;
+  --theme-on-ace: #ffffff;
+  --theme-button: #17171c;
+  --theme-on-button: #ffffff;
+  --theme-gold: #8a6100;
+  --theme-gold-light: #b07d0a;
+  --theme-accent: #8a6100;
+  --theme-accent-bright: #b07d0a;
+  --theme-accent-glow: rgba(138, 97, 0, 0.3);
+  --theme-win: #0f7a58;
+  --theme-loss: #c02d3c;
+  --theme-loss-text: #b8283a;
+  --theme-quality-poor: #c62828;
+  --theme-quality-fair: #7257c9;
+  --theme-quality-good: #15803d;
+  --theme-quality-great: #1d4ed8;
+  --theme-quality-elite: #c2540a;
+  --theme-warning: #946200;
+  --theme-victory: #1f7a50;
+  --theme-defeat: #c02d3c;
+  --theme-assist: #0a6fb0;
+  --theme-violet: #6d3fd6;
+  --theme-ace: #6d3fd6;
+  --theme-rank-silver: #6b6b7a;
+  --theme-orange: #b45d12;
+  --theme-yellow: #8a6d00;
+  --theme-sky: #0a6fb0;
+  --theme-blue: #3457c4;
+  --theme-teal: #0f766e;
+  --theme-orange-dark: #9a4d12;
+  --theme-brown: #7a5638;
+}
+/* White labels on a solid red fill, white switch knobs */
+.keep-white {
+  --color-white: #fff;
+}
+.on-art {
+  color: var(--theme-foreground);
+}
+/* A card whose art is masked away, or missing, stays dark. In the components layer, so the card's
+   own bg-* class still wins. */
+@layer components {
+  html[data-theme="light"]:not([data-art="off"]) :where(.on-art) {
+    background-color: var(--theme-card);
+  }
+}
+/* The dialog's close cross sits on the art of its header */
+html[data-theme="light"]:not([data-art="off"]) [role="dialog"]:has(header.on-art) > button {
+  color: white;
+}
+/* The header becomes a dark card: the art ends with it instead of fading into the light page */
+html[data-theme="light"]:not([data-art="off"]) section.on-art:has(> .hero-art, > img.rr-art) {
+  isolation: isolate;
+  background-color: var(--theme-bg);
+  border-radius: 0 0 var(--theme-radius-panel) var(--theme-radius-panel);
+}
+html[data-theme="light"]:not([data-art="off"]) section.on-art > .hero-art {
+  height: 100%;
+  border-radius: inherit;
+}
+
+/* Settings > Appearance > Splash art: brightness and off switch. Only the art itself, never text or
+   scrims. Champion splash images are matched by address; .rr-art and .hero-art cover the rest. */
+:is(.hero-art > *, .rr-art, img[src*="/champion/splash/"], img[src*="/champion/centered/"]) {
+  filter: brightness(var(--rr-art-brightness, 100%));
+}
+/* Remade games on match cards stay grey */
+img.grayscale[src*="/champion/centered/"] {
+  filter: grayscale(1) brightness(var(--rr-art-brightness, 100%));
+}
+html[data-art="off"]
+  :is(.hero-art > *, .rr-art, img[src*="/champion/splash/"], img[src*="/champion/centered/"]) {
+  display: none;
+}
+/* Cards that paint the art as an inline background together with their gradients */
+html[data-art="off"] [style*="/champion/splash/"] {
+  background-image: none !important;
+}
+
+/* Settings > Appearance > Density: the rows of the Champions table */
+html[data-density="compact"] .tbl [role="cell"] {
+  padding-block: 8px;
 }
 
 /* Settings switch "Animations" off, or the system's reduced-motion setting: nothing moves.
@@ -506,8 +661,7 @@ h3 {
     border-color: var(--theme-crimson);
   }
 
-  select,
-  select option {
+  html:not([data-theme="light"]) :is(select, select option) {
     color-scheme: dark;
   }
 
@@ -1099,4 +1253,9 @@ html[data-motion="off"] .place-dot {
   .place-dot {
     animation: none;
   }
+}
+
+/* Augment art is pale and drawn for a dark tile */
+html[data-theme="light"] img.augment-art {
+  background: #1c1c21;
 }

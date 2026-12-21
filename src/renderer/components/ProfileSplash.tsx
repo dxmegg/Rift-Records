@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import type { ChampionSkin } from "../../shared/api";
 import { useChampionData } from "../hooks/useChampions";
 import { useSplashSrc } from "../hooks/useSplashSrc";
+import { createEntrySaver } from "../lib/settingQueue";
 import { ChampionCombobox } from "./ChampionCombobox";
 import { FilterChip } from "./FilterChip";
 import { FilterSelect } from "./FilterSelect";
@@ -65,61 +66,68 @@ async function readAll(): Promise<Record<string, SplashPref>> {
   }
 }
 
+// Hooks with the same scope (a page header and its Settings row) stay in step through this
+const PREF_EVENT = "rr:splash-pref";
+type PrefChange = { scope: string; pref: SplashPref | null };
+
+// Shared by all hooks, because every scope lives in the same setting
+const saver = createEntrySaver<SplashPref>(readAll, (all) =>
+  window.api.setSetting(SETTING_KEY, JSON.stringify(all)),
+);
+
+function savePref(scope: string, pref: SplashPref | null) {
+  saver.save(scope, pref);
+  window.dispatchEvent(new CustomEvent<PrefChange>(PREF_EVENT, { detail: { scope, pref } }));
+}
+
 // One saved look per account scope ("all" for the combined view), kept in a single setting.
 export function useSplashPref(scope: string) {
   const [pref, setPref] = useState<SplashPref | null>(null);
-  const saveTimer = useRef<number | undefined>(undefined);
+  // Read by update(), which may run several times before a render
+  const latest = useRef<SplashPref | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    setPref(null);
-    void readAll().then((all) => {
-      if (!cancelled) setPref(all[scope] ?? null);
-    });
+    let stale = false;
+    const apply = (next: SplashPref | null) => {
+      latest.current = next;
+      setPref(next);
+    };
+    const onChange = (event: Event) => {
+      const { detail } = event as CustomEvent<PrefChange>;
+      if (detail.scope !== scope) return;
+      stale = true;
+      apply(detail.pref);
+    };
+    window.addEventListener(PREF_EVENT, onChange);
+    const waiting = saver.waiting(scope);
+    apply(waiting?.value ?? null);
+    if (!waiting) {
+      void readAll().then((all) => {
+        if (!stale) apply(all[scope] ?? null);
+      });
+    }
     return () => {
-      cancelled = true;
+      stale = true;
+      window.removeEventListener(PREF_EVENT, onChange);
     };
   }, [scope]);
 
-  const persist = useCallback(
-    (next: SplashPref | null) => {
-      window.clearTimeout(saveTimer.current);
-      // Sliders fire continuously, so only the settled value is written
-      saveTimer.current = window.setTimeout(() => {
-        void readAll().then((all) => {
-          if (next) all[scope] = next;
-          else delete all[scope];
-          void window.api.setSetting(SETTING_KEY, JSON.stringify(all));
-        });
-      }, 300);
-    },
+  const update = useCallback(
+    (patch: Partial<SplashPref>) =>
+      savePref(scope, { ...DEFAULT_SPLASH, ...latest.current, ...patch }),
     [scope],
   );
 
-  const update = useCallback(
-    (patch: Partial<SplashPref>) => {
-      setPref((prev) => {
-        const next = { ...DEFAULT_SPLASH, ...prev, ...patch };
-        persist(next);
-        return next;
-      });
-    },
-    [persist],
-  );
-
-  const reset = useCallback(() => {
-    setPref(null);
-    persist(null);
-  }, [persist]);
+  const reset = useCallback(() => savePref(scope, null), [scope]);
 
   return { pref, update, reset };
 }
 
 // The art button of a page header: one saved choice per page, nothing changes until one is made
-export function useHeaderArt(autoKey: string | undefined, autoSkin = 0) {
+export function useHeaderArt(autoKey: string | undefined, autoSkin = 0, page?: string) {
   const { pathname } = useLocation();
   const champData = useChampionData();
-  const { pref, update, reset } = useSplashPref(`page:${pathname.split("/")[1]}`);
+  const { pref, update, reset } = useSplashPref(`page:${page ?? pathname.split("/")[1]}`);
   const autoId = Object.keys(champData)
     .map(Number)
     .find((id) => champData[id]?.key === autoKey);
@@ -128,6 +136,8 @@ export function useHeaderArt(autoKey: string | undefined, autoSkin = 0) {
   const art = useSplashArt(pref, pref ? key : undefined);
   return {
     art,
+    pref,
+    reset,
     picker: (
       <SplashPicker
         championId={championId}
@@ -243,8 +253,9 @@ export function SplashPicker({
         type="button"
         onClick={() => setOpen((v) => !v)}
         title="Change header art"
+        aria-label="Change header art"
         aria-expanded={open}
-        className={`flex h-8 items-center gap-1.5 rounded-full border px-3 font-display text-caption font-semibold transition-colors ${
+        className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
           open
             ? "border-lol-crimson/60 bg-lol-crimson/25 text-lol-text-bright"
             : "border-white/15 bg-black/40 text-lol-text hover:text-lol-text-bright"
@@ -261,91 +272,86 @@ export function SplashPicker({
           <circle cx="9" cy="10" r="1.5" />
           <path d="m21 16-5-5-8 8" />
         </svg>
-        Art
       </button>
 
-      <div
-        className={`absolute right-0 top-full mt-2 w-[310px] origin-top-right rounded-card border border-lol-crimson/30 bg-lol-card p-4 transition-colors ${
-          open
-            ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none -translate-y-1 scale-95 opacity-0"
-        }`}
-      >
-        <div className="mb-3 font-display text-label font-bold uppercase tracking-widest text-lol-text">
-          Header art
-        </div>
-
-        <div className="mb-3">
-          <ChampionCombobox
-            value={championId}
-            onChange={(id) => {
-              if (id != null) change({ championId: id, skin: 0, src: undefined });
-            }}
-            placeholder="Pick a champion"
-          />
-        </div>
-
-        <div className="mb-4 flex flex-col gap-2">
-          <FilterSelect
-            className="[&>button]:w-full"
-            value={skin?.num}
-            options={skins.map((s) => ({
-              value: s.num,
-              label: s.num === 0 ? "Default skin" : s.name,
-            }))}
-            placeholder={failed ? "Skins unavailable offline" : "Loading skins…"}
-            disabled={skins.length === 0}
-            onChange={(num) => {
-              const next = skins.find((s) => s.num === num);
-              if (next) pickSkin(next, variant);
-            }}
-          />
-          <div className="flex gap-1.5">
-            {(["splash", "centered"] as const).map((kind) => (
-              <FilterChip
-                key={kind}
-                active={variant === kind}
-                disabled={!skin}
-                onClick={() => skin && pickSkin(skin, kind)}
-              >
-                {kind === "splash" ? "Full splash" : "Centered"}
-              </FilterChip>
-            ))}
+      {open && (
+        <div className="absolute right-0 top-full z-30 mt-2 w-[310px] origin-top-right rounded-card border border-lol-crimson/30 bg-lol-card p-4 animate-in fade-in zoom-in-95">
+          <div className="mb-3 font-display text-label font-bold uppercase tracking-widest text-lol-text">
+            Header art
           </div>
-        </div>
 
-        <div className="space-y-3">
-          <Slider
-            label="Horizontal"
-            value={current.x}
-            min={0}
-            max={100}
-            onChange={(x) => change({ x, championId })}
-          />
-          <Slider
-            label="Vertical"
-            value={current.y}
-            min={0}
-            max={100}
-            onChange={(y) => change({ y, championId })}
-          />
-          <Slider
-            label="Zoom"
-            value={current.zoom}
-            min={100}
-            max={300}
-            onChange={(zoom) => change({ zoom, championId })}
-          />
-        </div>
+          <div className="mb-3">
+            <ChampionCombobox
+              value={championId}
+              onChange={(id) => {
+                if (id != null) change({ championId: id, skin: 0, src: undefined });
+              }}
+              placeholder="Pick a champion"
+            />
+          </div>
 
-        <button
-          type="button"
-          onClick={onReset}
-          className="mt-4 w-full rounded-tile border border-lol-border bg-white/[0.04] py-1.5 font-display text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
-        >
-          Original art
-        </button>
-      </div>
+          <div className="mb-4 flex flex-col gap-2">
+            <FilterSelect
+              className="[&>button]:w-full"
+              value={skin?.num}
+              options={skins.map((s) => ({
+                value: s.num,
+                label: s.num === 0 ? "Default skin" : s.name,
+              }))}
+              placeholder={failed ? "Skins unavailable offline" : "Loading skins…"}
+              disabled={skins.length === 0}
+              onChange={(num) => {
+                const next = skins.find((s) => s.num === num);
+                if (next) pickSkin(next, variant);
+              }}
+            />
+            <div className="flex gap-1.5">
+              {(["splash", "centered"] as const).map((kind) => (
+                <FilterChip
+                  key={kind}
+                  active={variant === kind}
+                  disabled={!skin}
+                  onClick={() => skin && pickSkin(skin, kind)}
+                >
+                  {kind === "splash" ? "Full splash" : "Centered"}
+                </FilterChip>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <Slider
+              label="Horizontal"
+              value={current.x}
+              min={0}
+              max={100}
+              onChange={(x) => change({ x, championId })}
+            />
+            <Slider
+              label="Vertical"
+              value={current.y}
+              min={0}
+              max={100}
+              onChange={(y) => change({ y, championId })}
+            />
+            <Slider
+              label="Zoom"
+              value={current.zoom}
+              min={100}
+              max={300}
+              onChange={(zoom) => change({ zoom, championId })}
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={onReset}
+            className="mt-4 w-full rounded-tile border border-lol-border bg-white/[0.04] py-1.5 font-display text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
+          >
+            Original art
+          </button>
+        </div>
+      )}
     </div>
   );
 }

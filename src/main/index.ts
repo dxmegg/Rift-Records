@@ -207,18 +207,21 @@ function createWindow(): BrowserWindow {
     }, 6_000);
   });
 
-  // Electron shows no right-click menu of its own: offer copy and paste where they apply.
+  // Electron shows no right-click menu of its own: the window draws one for copy and paste.
   // Views with their own menu prevent the default, and then this event does not fire.
   mainWindow.webContents.on("context-menu", (_event, params) => {
-    const { editFlags, isEditable, selectionText } = params;
-    const items: Electron.MenuItemConstructorOptions[] = [];
-    if (isEditable) items.push({ role: "cut", enabled: editFlags.canCut });
-    if (isEditable || selectionText.trim())
-      items.push({ role: "copy", enabled: editFlags.canCopy });
-    if (isEditable) items.push({ role: "paste", enabled: editFlags.canPaste });
-    if (items.length === 0) return;
-    items.push({ type: "separator" }, { role: "selectAll" });
-    Menu.buildFromTemplate(items).popup({ window: mainWindow ?? undefined });
+    const { x, y, editFlags, isEditable, selectionText } = params;
+    if (!isEditable && !selectionText.trim()) return;
+    // Electron reports window pixels; the menu is placed in CSS pixels, which Interface size scales
+    const zoom = mainWindow?.webContents.getZoomFactor() ?? 1;
+    mainWindow?.webContents.send("edit-menu:open", {
+      x: x / zoom,
+      y: y / zoom,
+      editable: isEditable,
+      canCut: editFlags.canCut,
+      canCopy: editFlags.canCopy,
+      canPaste: editFlags.canPaste,
+    });
   });
 
   // A frameless window carries no menu bar, so Electron's default

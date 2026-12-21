@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowUp, LayoutGrid, Rows3 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useQualityMode } from "./QualityValue";
+import { rateBarColor, WinRate } from "./TrendRate";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import type { ChampionStats } from "../../shared/api";
 import { CHAMPION_CENTERED_URL, CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatNumber } from "../lib/format";
@@ -8,7 +10,6 @@ import ChampionIcon from "./ChampionIcon";
 import HoverCard from "./HoverCard";
 
 const winRate = (c: ChampionStats) => (c.games > 0 ? (c.wins / c.games) * 100 : 0);
-const wrTone = (wr: number) => (wr >= 50 ? "text-positive" : "text-negative");
 
 // Champions with fewer games than this are noise on the meta board (one result swings 0% to 100%)
 export const META_MIN_GAMES = 3;
@@ -29,6 +30,7 @@ function ChampionRow({
   onOpen: (id: number) => void;
   detail?: ReactNode;
 }) {
+  const mode = useQualityMode();
   const champData = useChampionData();
   const wr = winRate(champion);
   return (
@@ -47,12 +49,12 @@ function ChampionRow({
         <span className="flex shrink-0 items-center text-[clamp(12px,0.77vw,15px)] tabular-nums">
           <span className="hidden h-[5px] w-[clamp(60px,23cqw,130px)] overflow-hidden @[365px]:block rounded-full bg-white/10">
             <i
-              className={`block h-full ${wr >= 50 ? "bg-positive" : "bg-negative"}`}
-              style={{ width: `${wr}%` }}
+              className="block h-full"
+              style={{ width: `${wr}%`, backgroundColor: rateBarColor(wr, champion.games, mode) }}
             />
           </span>
-          <span className={`w-[56px] text-right font-semibold ${wrTone(wr)}`}>
-            {wr.toFixed(1)}%
+          <span className="w-[56px] text-right font-semibold">
+            <WinRate rate={wr} games={champion.games} mode={mode} />
           </span>
           <span className="w-[70px] whitespace-nowrap text-right text-lol-text-bright/85">
             {formatNumber(champion.games)} games
@@ -100,7 +102,7 @@ export function LeadCards({ cards, onOpen }: { cards: LeadCard[]; onOpen: (id: n
           onClick={() => onOpen(c.champion.champion_id)}
           // The caption (games behind the number) stays in the tooltip, as on the art cards of the design
           title={`${c.label}: ${getChampionName(champData, c.champion.champion_id)} · ${c.sub}`}
-          className="relative isolate flex h-[clamp(180px,calc(var(--cw,1200px)*0.17),345px)] min-w-0 flex-col justify-between overflow-hidden rounded-[18px] border border-white/[0.06] p-[18px] text-left transition-colors hover:border-white/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+          className="on-art relative isolate flex h-[clamp(180px,calc(var(--cw,1200px)*0.17),345px)] min-w-0 flex-col justify-between overflow-hidden rounded-[18px] border border-white/[0.06] p-[18px] text-left transition-colors hover:border-white/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
         >
           <ArtBackdrop championId={c.champion.champion_id} strong />
           <span className="w-fit rounded-full border border-white/[0.12] bg-black/80 px-[10px] py-[5px] text-[13px] font-[535] leading-none tracking-[-0.016em] text-lol-text-bright backdrop-blur">
@@ -155,26 +157,29 @@ function QuadrantLead({
   champion: ChampionStats;
   onOpen: (id: number) => void;
 }) {
+  const mode = useQualityMode();
   const champData = useChampionData();
   const wr = winRate(champion);
   return (
     <button
       type="button"
       onClick={() => onOpen(champion.champion_id)}
-      className="relative isolate flex min-h-[clamp(10rem,calc(var(--cw,1200px)*0.14),19rem)] min-w-0 flex-col justify-end overflow-hidden rounded-[10px] border border-transparent px-2.5 pb-2 text-left transition-colors hover:border-lavender/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+      className="on-art relative isolate flex min-h-[clamp(10rem,calc(var(--cw,1200px)*0.14),19rem)] min-w-0 flex-col justify-end overflow-hidden rounded-[10px] border border-transparent px-2.5 pb-2 text-left transition-colors hover:border-lavender/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
     >
       <ArtBackdrop championId={champion.champion_id} strong />
       <span className="truncate text-[clamp(20px,1.4vw,27px)] font-semibold tracking-[-0.05em] text-lol-text-bright">
         {getChampionName(champData, champion.champion_id)}
       </span>
       <span className="mt-1.5 flex items-baseline justify-between gap-2 text-[clamp(11px,0.74vw,14px)] tabular-nums">
-        <span className={`text-[12px] font-semibold ${wrTone(wr)}`}>{wr.toFixed(1)}%</span>
+        <span className="text-[12px] font-semibold">
+          <WinRate rate={wr} games={champion.games} mode={mode} />
+        </span>
         <span className="text-lol-text-bright">{formatNumber(champion.games)} games</span>
       </span>
       <span className="mt-1 h-[5px] overflow-hidden rounded-full bg-white/15">
         <i
-          className={`block h-full ${wr >= 50 ? "bg-positive" : "bg-negative"}`}
-          style={{ width: `${wr}%` }}
+          className="block h-full"
+          style={{ width: `${wr}%`, backgroundColor: rateBarColor(wr, champion.games, mode) }}
         />
       </span>
     </button>
@@ -249,6 +254,7 @@ const WALL_BANDS = [
 ] as const;
 
 function WallCard({ champion }: { champion: ChampionStats }) {
+  const mode = useQualityMode();
   const champData = useChampionData();
   const wr = winRate(champion);
   const kda = (champion.kills + champion.assists) / Math.max(1, champion.deaths);
@@ -266,14 +272,14 @@ function WallCard({ champion }: { champion: ChampionStats }) {
       <div>
         <div className="mb-1 flex items-baseline justify-between">
           <span className="text-label font-bold text-lol-text">Win rate</span>
-          <span className={`text-title font-bold tabular-nums ${wrTone(wr)}`}>
-            {wr.toFixed(1)}%
+          <span className="text-title font-bold tabular-nums">
+            <WinRate rate={wr} games={champion.games} mode={mode} />
           </span>
         </div>
         <span className="block h-1.5 overflow-hidden rounded-full bg-white/10">
           <i
-            className={`block h-full ${wr >= 50 ? "bg-positive" : "bg-negative"}`}
-            style={{ width: `${wr}%` }}
+            className="block h-full"
+            style={{ width: `${wr}%`, backgroundColor: rateBarColor(wr, champion.games, mode) }}
           />
         </span>
       </div>
@@ -293,8 +299,8 @@ function WallCard({ champion }: { champion: ChampionStats }) {
 }
 
 function IconWall({ rows, onOpen }: { rows: ChampionStats[]; onOpen: (id: number) => void }) {
+  const mode = useQualityMode();
   const champData = useChampionData();
-  const ring = (wr: number) => (wr >= 50 ? "ring-positive/80" : "ring-negative/80");
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-lol-text">
@@ -325,11 +331,16 @@ function IconWall({ rows, onOpen }: { rows: ChampionStats[]; onOpen: (id: number
               {list.map((c) => {
                 const wr = winRate(c);
                 const icon = (
-                  <ChampionIcon
-                    championId={c.champion_id}
-                    size={band.size}
-                    className={`ring-2 ring-offset-2 ring-offset-[var(--theme-card)] ${ring(wr)}`}
-                  />
+                  <span
+                    className="inline-flex"
+                    style={{ "--rate": rateBarColor(wr, c.games, mode) } as CSSProperties}
+                  >
+                    <ChampionIcon
+                      championId={c.champion_id}
+                      size={band.size}
+                      className="ring-2 ring-(--rate) ring-offset-2 ring-offset-[var(--theme-card)]"
+                    />
+                  </span>
                 );
                 return (
                   <HoverCard
@@ -355,13 +366,13 @@ function IconWall({ rows, onOpen }: { rows: ChampionStats[]; onOpen: (id: number
                             {getChampionName(champData, c.champion_id)}
                           </span>
                           <span className="block text-[14px] tabular-nums text-lol-text-bright/85">
-                            <span className={wrTone(wr)}>{wr.toFixed(1)}%</span> ·{" "}
+                            <WinRate rate={wr} games={c.games} mode={mode} /> ·{" "}
                             {formatNumber(c.games)}
                           </span>
                         </span>
                       ) : i === 1 ? (
-                        <span className={`text-caption font-semibold tabular-nums ${wrTone(wr)}`}>
-                          {wr.toFixed(0)}%
+                        <span className="text-caption font-semibold tabular-nums">
+                          <WinRate rate={wr} games={c.games} mode={mode} digits={0} />
                         </span>
                       ) : null}
                     </button>
@@ -379,6 +390,7 @@ function IconWall({ rows, onOpen }: { rows: ChampionStats[]; onOpen: (id: number
 // Best and worst win rates, with enough games to mean something
 const RANK_MIN_GAMES = 5;
 function Rankings({ rows, onOpen }: { rows: ChampionStats[]; onOpen: (id: number) => void }) {
+  const mode = useQualityMode();
   const eligible = rows.filter((r) => r.games >= RANK_MIN_GAMES);
   const col = (title: string, list: ChampionStats[]) => (
     <div>
@@ -398,12 +410,12 @@ function Rankings({ rows, onOpen }: { rows: ChampionStats[]; onOpen: (id: number
                 <span className="flex min-w-0 flex-1 items-center text-[14px] tabular-nums">
                   <span className="ml-6 h-[5px] min-w-0 flex-1 overflow-hidden rounded-full bg-white/10">
                     <i
-                      className={`block h-full ${wr >= 50 ? "bg-positive" : "bg-negative"}`}
-                      style={{ width: `${wr}%` }}
+                      className="block h-full"
+                      style={{ width: `${wr}%`, backgroundColor: rateBarColor(wr, c.games, mode) }}
                     />
                   </span>
-                  <span className={`w-[68px] text-right font-semibold ${wrTone(wr)}`}>
-                    {wr.toFixed(1)}%
+                  <span className="w-[68px] text-right font-semibold">
+                    <WinRate rate={wr} games={c.games} mode={mode} />
                   </span>
                   <span className="w-12 text-right text-lol-text-bright/85">
                     {formatNumber(c.games)}g
@@ -494,7 +506,7 @@ export function LeaderTile({
   const [first, ...rest] = rows;
   const artKey = first ? champData[first.champion.champion_id]?.key : undefined;
   return (
-    <div className="relative isolate flex min-w-0 flex-col overflow-hidden rounded-[18px] bg-[var(--theme-card)] px-3 pb-5 pt-4">
+    <div className="on-art relative isolate flex min-w-0 flex-col overflow-hidden rounded-[18px] bg-[var(--theme-card)] px-3 pb-5 pt-4">
       {artKey && (
         <>
           <img
@@ -577,25 +589,38 @@ export function LeaderTile({
 export function ChampionCard({
   champion,
   rank,
+  sortedBy,
   onOpen,
 }: {
   champion: ChampionStats;
   rank: number;
+  // The card sorter in use: its figure takes the place of the game count
+  sortedBy?: string;
   onOpen: () => void;
 }) {
+  const mode = useQualityMode();
   const champData = useChampionData();
   const key = champData[champion.champion_id]?.key;
   const wr = winRate(champion);
   const kda = (champion.kills + champion.assists) / Math.max(1, champion.deaths);
   const role = champData[champion.champion_id]?.class;
   const [loaded, setLoaded] = useState(false);
+  const games = `${formatNumber(champion.games)} ${champion.games === 1 ? "game" : "games"}`;
+  const figure =
+    sortedBy === "kda"
+      ? `${kda.toFixed(2)} KDA`
+      : sortedBy === "score"
+        ? `${champion.avg_score?.toFixed(0) ?? "—"} score`
+        : sortedBy === "dmg"
+          ? `${formatNumber(champion.avg_damage)} damage`
+          : null;
   return (
     <button
       type="button"
       onClick={onOpen}
       data-champion-id={champion.champion_id}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 220px" }}
-      className="group relative aspect-[3/4] min-w-0 animate-in fade-in-0 slide-in-from-bottom-2 duration-500 overflow-hidden rounded-card border border-[var(--theme-border)] bg-black/40 text-left transition-colors hover:border-lol-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+      className="on-art group relative aspect-[3/4] min-w-0 animate-in fade-in-0 slide-in-from-bottom-2 duration-500 overflow-hidden rounded-card border border-[var(--theme-border)] bg-black/40 text-left transition-colors hover:border-lol-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
     >
       {key && (
         <img
@@ -638,14 +663,17 @@ export function ChampionCard({
             </div>
           </div>
         </div>
-        <div className="flex items-center justify-between text-caption tabular-nums text-lol-text">
-          <span>{formatNumber(champion.games)} games</span>
-          <span className={wr >= 50 ? "text-positive" : "text-negative"}>{wr.toFixed(1)}%</span>
+        <div className="flex items-end justify-between gap-2 text-caption tabular-nums text-lol-text">
+          <span className="min-w-0">
+            {figure && <b className="block font-semibold text-lol-text-bright">{figure}</b>}
+            {games}
+          </span>
+          <WinRate rate={wr} games={champion.games} mode={mode} />
         </div>
         <span className="mt-1 block h-1 overflow-hidden rounded-full bg-white/15">
           <i
-            className={`block h-full ${wr >= 50 ? "bg-positive" : "bg-negative"}`}
-            style={{ width: `${wr}%` }}
+            className="block h-full"
+            style={{ width: `${wr}%`, backgroundColor: rateBarColor(wr, champion.games, mode) }}
           />
         </span>
       </div>

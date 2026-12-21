@@ -16,18 +16,9 @@ import {
   ZapIcon,
 } from "./icons";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import {
-  DEV_ONLY_PATHS,
-  LIVE_PATH,
-  NAV_GROUPS,
-  NAV_ICONS,
-  SETTINGS_PATH_UNDER_WIP,
-  TABS,
-  WIP_PATHS,
-  isPathActive,
-} from "./Sidebar";
+import { DEV_ONLY_PATHS, LIVE_PATH, NAV_GROUPS, NAV_ICONS, TABS, isPathActive } from "./Sidebar";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
-import { Check, FlaskConical } from "lucide-react";
+import { Check, ChevronDown, CircleHelp } from "lucide-react";
 import icon from "../../../assets/icon.png";
 
 const COLLAPSED_KEY = "rr-sidebar-collapsed";
@@ -91,7 +82,7 @@ export function ModeTiles({ onPick }: { onPick?: () => void }) {
               setMode(id);
               onPick?.();
             }}
-            className={`relative flex overflow-hidden flex-col items-start justify-end gap-1 rounded-inner border px-2.5 pb-2 text-left text-caption font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender ${
+            className={`on-art relative flex overflow-hidden flex-col items-start justify-end gap-1 rounded-inner border px-2.5 pb-2 text-left text-caption font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender ${
               active
                 ? "border-white/40 bg-card-active text-lol-text-bright"
                 : "border-line bg-lol-card text-lol-text hover:text-lol-text-bright"
@@ -230,6 +221,36 @@ function GroupFlyout({
   );
 }
 
+// The rail shows the current scope only; the two tiles open from it
+function ModeMenu() {
+  const [mode] = useActiveMode();
+  const [showAll] = useShowAllMode();
+  const [open, setOpen] = useState(false);
+  // One mode is nothing to choose from
+  if (!showAll) return <ModeTiles />;
+  const current = MODES.find((m) => m.id === mode) ?? MODES[1];
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger className="on-art relative flex h-[66px] w-full items-end justify-between overflow-hidden rounded-inner border border-line bg-lol-card px-3 pb-2 text-caption font-semibold text-lol-text-bright outline-none transition-colors hover:border-white/40 focus-visible:ring-2 focus-visible:ring-lavender data-[state=open]:border-white/40 [@media(max-height:900px)]:h-[54px]">
+        <img
+          src={CHAMPION_SPLASH_URL(current.id === "mayhem" ? "Jinx" : "Ashe")}
+          alt=""
+          className="absolute inset-0 size-full object-cover object-[70%_18%] opacity-85"
+        />
+        <span className="absolute inset-0 bg-gradient-to-t from-black/90 to-black/10" />
+        <span className="relative">{current.label}</span>
+        <ChevronDown aria-hidden className="relative size-4" />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-[280px] rounded-panel border-line bg-lol-card p-3 text-lol-text-bright"
+      >
+        <ModeTiles onPick={() => setOpen(false)} />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // The permanent left column: brand, scope, every page in four groups, and the utilities at the bottom
 export function Rail({ collapsed }: { collapsed: boolean }) {
   const { pathname } = useLocation();
@@ -239,9 +260,6 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
   const compact = collapsed;
   const isPageActive = (to: string) =>
     isPathActive(pathname, to) || (to === "/match-history" && pathname.startsWith("/match/"));
-  const onDev =
-    WIP_PATHS.some((to) => isPathActive(pathname, to)) &&
-    !isPathActive(pathname, SETTINGS_PATH_UNDER_WIP);
 
   return (
     <aside
@@ -269,7 +287,7 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
 
       {!compact && (
         <div className="shrink-0 px-3 py-3 [@media(max-height:900px)]:pt-1">
-          <ModeTiles />
+          <ModeMenu />
         </div>
       )}
 
@@ -344,16 +362,13 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
           active={isPathActive(pathname, "/data")}
           compact={compact}
         />
-        {devMode && (
-          <Item
-            to="/wip"
-            label="Dev Tab"
-            Icon={FlaskConical}
-            active={onDev}
-            compact={compact}
-            dashed
-          />
-        )}
+        <Item
+          to="/help"
+          label="Help"
+          Icon={CircleHelp}
+          active={isPathActive(pathname, "/help")}
+          compact={compact}
+        />
       </nav>
     </aside>
   );

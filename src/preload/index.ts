@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webFrame } from "electron";
 import type { DataDownloadOptions, DataDownloadState } from "../shared/data-download";
 import type { JobsUpdate } from "../shared/jobs";
 import type { BrowseQuery } from "../shared/table-browser";
@@ -29,6 +29,8 @@ import type {
   OwnedItemStatsResult,
   ChampionTeamObjectives,
   TrendsRange,
+  EditCommand,
+  EditMenuRequest,
 } from "../shared/api";
 
 // Annotated rather than inferred, so the compiler checks this object against
@@ -454,6 +456,13 @@ const api: ElectronAPI = {
     return () => ipcRenderer.removeListener("lcu:games-updated", handler);
   },
 
+  onEditMenu: (callback: (request: EditMenuRequest) => void) => {
+    const handler = (_event: unknown, request: EditMenuRequest) => callback(request);
+    ipcRenderer.on("edit-menu:open", handler);
+    return () => ipcRenderer.removeListener("edit-menu:open", handler);
+  },
+  runEdit: (command: EditCommand) => ipcRenderer.invoke("edit-menu:run", command),
+
   onConfirmAsk: (callback: (request: ConfirmRequest) => void) => {
     const handler = (_event: unknown, request: ConfirmRequest) => callback(request);
     ipcRenderer.on("confirm:ask", handler);
@@ -468,6 +477,7 @@ const api: ElectronAPI = {
   isAutoStartSupported: () => ipcRenderer.invoke("autostart:supported"),
 
   setSetting: (key: string, value: string) => ipcRenderer.invoke("settings:set", key, value),
+  setZoom: (factor: number) => webFrame.setZoomFactor(factor),
 
   exportData: () => ipcRenderer.invoke("data:export"),
   getDbStats: () => ipcRenderer.invoke("data:get-db-stats"),

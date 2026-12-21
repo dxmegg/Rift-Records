@@ -9,11 +9,11 @@ import ItemIcon from "./ItemIcon";
 
 // The board can be narrower on a wide window when the analysis is beside it.
 const BASE =
-  "grid-cols-[minmax(144px,1.5fr)_48px_96px_48px_repeat(3,minmax(68px,1fr))_46px_minmax(68px,1fr)_36px]";
+  "grid-cols-[minmax(144px,1.5fr)_48px_112px_48px_repeat(3,minmax(68px,1fr))_46px_minmax(68px,1fr)_36px]";
 const ITEMS =
-  "@min-[990px]:grid-cols-[minmax(134px,1.5fr)_46px_92px_44px_repeat(3,minmax(65px,1fr))_46px_minmax(65px,1fr)_36px_120px] @min-[1360px]:grid-cols-[minmax(160px,1.5fr)_56px_104px_52px_repeat(3,minmax(80px,1fr))_50px_minmax(80px,1fr)_42px_262px]";
+  "@min-[990px]:grid-cols-[minmax(134px,1.5fr)_46px_112px_44px_repeat(3,minmax(65px,1fr))_46px_minmax(65px,1fr)_36px_120px] @min-[1360px]:grid-cols-[minmax(160px,1.5fr)_56px_118px_52px_repeat(3,minmax(80px,1fr))_50px_minmax(80px,1fr)_42px_262px]";
 const AUGMENTS =
-  "@min-[990px]:grid-cols-[minmax(134px,1.5fr)_46px_92px_44px_repeat(3,minmax(65px,1fr))_46px_minmax(65px,1fr)_36px_120px_64px] @min-[1360px]:grid-cols-[minmax(160px,1.5fr)_56px_104px_52px_repeat(3,minmax(80px,1fr))_50px_minmax(80px,1fr)_42px_262px_148px]";
+  "@min-[990px]:grid-cols-[minmax(134px,1.5fr)_46px_112px_44px_repeat(3,minmax(65px,1fr))_46px_minmax(65px,1fr)_36px_120px_64px] @min-[1360px]:grid-cols-[minmax(160px,1.5fr)_56px_118px_52px_repeat(3,minmax(80px,1fr))_50px_minmax(80px,1fr)_42px_262px_148px]";
 
 type Totals = { damage: number; taken: number; heal: number; cc: number; gold: number };
 type Column = { key: keyof Totals; label: string };
@@ -191,7 +191,7 @@ export function MatchTable({
                         </span>
                       )}
                     </div>
-                    <div className="text-right leading-tight tabular-nums">
+                    <div className="text-right leading-tight whitespace-nowrap tabular-nums">
                       <div className="text-title font-semibold">
                         <span className="text-lol-win">{p.kills}</span>
                         <span className="text-lol-text"> / </span>
@@ -254,7 +254,7 @@ export function MatchTable({
               >
                 <span className="text-body text-lol-text">Team total</span>
                 <span />
-                <span className="text-right">
+                <span className="text-right whitespace-nowrap">
                   <span className="text-lol-win">{kills}</span>
                   <span className="text-lol-text"> / </span>
                   <span className="text-lol-loss-text">{deaths}</span>

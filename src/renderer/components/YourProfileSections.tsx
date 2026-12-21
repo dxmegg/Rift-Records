@@ -117,7 +117,7 @@ function TotalsTiles({ dashboard, period }: { dashboard: DashboardData; period: 
         return (
           <div
             key={tile.label}
-            className="relative flex h-[clamp(150px,calc(var(--cw,1200px)*0.148),270px)] min-w-0 flex-col justify-between overflow-hidden rounded-panel border border-line bg-lol-card p-[var(--theme-space-panel)]"
+            className="on-art relative flex h-[clamp(150px,calc(var(--cw,1200px)*0.148),270px)] min-w-0 flex-col justify-between overflow-hidden rounded-panel border border-line bg-lol-card p-[var(--theme-space-panel)]"
           >
             {key && (
               <img

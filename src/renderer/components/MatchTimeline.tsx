@@ -156,11 +156,8 @@ export function MatchTimeline({
                       fill={ours ? "var(--theme-win)" : "var(--theme-loss)"}
                       stroke={involved ? "var(--theme-text-bright)" : "var(--theme-card)"}
                       strokeWidth={involved ? 2 : 1}
-                    >
-                      <title>
-                        {`${formatDuration(Math.round(e.timestamp_ms / 1000))} · ${name(e.killer_id)} killed ${name(e.victim_id)}`}
-                      </title>
-                    </circle>
+                      data-tip={`${formatDuration(Math.round(e.timestamp_ms / 1000))} · ${name(e.killer_id)} killed ${name(e.victim_id)}`}
+                    />
                   );
                 })}
               </svg>

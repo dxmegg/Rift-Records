@@ -31,6 +31,7 @@ import LastGame from "./pages/LastGame";
 import MatchHistory from "./pages/MatchHistory";
 import DebugTesting from "./pages/DebugTesting";
 import Wip from "./pages/Wip";
+import Help from "./pages/Help";
 import WipRandom from "./pages/WipRandom";
 import WipPostGame from "./pages/WipPostGame";
 import DatabaseManagerHome from "./pages/database-manager/DatabaseManagerHome";
@@ -111,6 +112,7 @@ export default function App() {
           <Route path="/misc" element={<MiscData />} />
           <Route path="/data" element={<Storage />} />
           <Route path="/tools" element={<Tools />} />
+          <Route path="/help" element={<Help />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/whats-new" element={<WhatsNew />} />
           <Route

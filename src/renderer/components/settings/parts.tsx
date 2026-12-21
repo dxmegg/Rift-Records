@@ -133,7 +133,7 @@ export function Switch({
     >
       <span
         className={`pointer-events-none inline-block h-5 w-5 rounded-full transform transition-transform duration-200 ${
-          checked ? "bg-white" : "bg-lol-text"
+          checked ? "keep-white bg-white" : "bg-lol-text"
         } ${checked ? "translate-x-5" : "translate-x-0"}`}
       />
     </button>

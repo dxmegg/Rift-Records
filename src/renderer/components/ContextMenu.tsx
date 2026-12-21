@@ -52,7 +52,9 @@ export function ContextMenu({
     <div
       ref={ref}
       style={{ left: x, top: y }}
-      className="fixed z-50 min-w-44 py-1 bg-lol-card border border-lol-border rounded-tile animate-in fade-in-0 duration-100"
+      // A modal dialog would take this press as a click outside it
+      onPointerDown={(e) => e.stopPropagation()}
+      className="pointer-events-auto fixed z-[1100] min-w-44 py-1 bg-lol-card border border-lol-border rounded-tile animate-in fade-in-0 duration-100"
     >
       {children}
     </div>,

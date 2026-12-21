@@ -55,7 +55,7 @@ export const TABS: Record<string, string> = {
   "/challenges": "Challenges",
 };
 
-// Each tab appears in exactly one group. Home, Storage and the Dev tab sit on the rail itself.
+// Each tab appears in exactly one group. Home, Tools, Storage and Help sit on the rail itself.
 export const NAV_GROUPS = [
   {
     id: "live",
@@ -93,7 +93,7 @@ export const LIVE_PATH = "/test";
 // Pages that exist only in the dev build; Runes also has no meaning in Mayhem (see App.tsx)
 export const DEV_ONLY_PATHS = ["/runes", "/challenges"];
 
-// The pages reached through the Dev tab keep its link lit
+// The pages reached through the Dev tab keep its top bar button lit
 export const WIP_PATHS = ["/wip", "/debug", "/season-recap"];
 // Still under /wip, but reached from Settings, which lights the top bar's gear instead
 export const SETTINGS_PATH_UNDER_WIP = "/wip/database-manager";

@@ -363,7 +363,7 @@ function Takeaways({
             return (
               <div
                 key={item.kind}
-                className={`relative flex min-w-0 min-h-32 flex-col justify-center gap-1 overflow-hidden rounded-panel bg-lol-card p-4`}
+                className={`on-art relative flex min-w-0 min-h-32 flex-col justify-center gap-1 overflow-hidden rounded-panel bg-lol-card p-4`}
               >
                 {splash && (
                   <img

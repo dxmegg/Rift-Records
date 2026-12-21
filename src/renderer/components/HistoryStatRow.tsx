@@ -113,6 +113,49 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
       ? props.avgScore - props.teamAvgScore
       : null;
 
+  const rows: Array<{
+    key: string;
+    label: string;
+    data: { count: number; games: number };
+    text: string;
+    fill: string;
+    edge: string;
+  }> = [
+    {
+      key: "double",
+      label: "Double",
+      data: props.doubles,
+      text: "text-lol-assist",
+      fill: "bg-lol-assist",
+      edge: "border-lol-assist",
+    },
+    {
+      key: "triple",
+      label: "Triple",
+      data: props.triples,
+      text: "text-lol-gold",
+      fill: "bg-lol-gold",
+      edge: "border-lol-gold",
+    },
+    {
+      key: "quadra",
+      label: "Quadra",
+      data: props.quadras,
+      text: "text-lol-violet",
+      fill: "bg-lol-violet",
+      edge: "border-lol-violet",
+    },
+    {
+      key: "penta",
+      label: "Penta",
+      data: props.pentas,
+      text: "text-lol-loss-text",
+      fill: "bg-lol-loss",
+      edge: "border-lol-loss",
+    },
+  ];
+  const totalGamesSafe = Math.max(1, totalGames);
+
   return (
     <div
       className={
@@ -455,84 +498,70 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                 {formatNumber(props.multikillsTotal)}
               </b>
             </div>
-            <div className="flex flex-1 flex-col justify-between gap-3">
-              {(() => {
-                const rows: Array<{
-                  key: string;
-                  label: string;
-                  data: { count: number; games: number };
-                }> = [
-                  {
-                    key: "double",
-                    label: "Double",
-                    data: props.doubles,
-                  },
-                  {
-                    key: "triple",
-                    label: "Triple",
-                    data: props.triples,
-                  },
-                  {
-                    key: "quadra",
-                    label: "Quadra",
-                    data: props.quadras,
-                  },
-                  {
-                    key: "penta",
-                    label: "Penta",
-                    data: props.pentas,
-                  },
-                ];
-                const totalGamesSafe = Math.max(1, totalGames);
-                return rows.map((row) => {
-                  const share = row.data.games > 0 ? (row.data.games / totalGamesSafe) * 100 : 0;
-                  return (
-                    <div key={row.key}>
-                      <div className="grid grid-cols-[80px_1fr_48px] items-center gap-2.5 text-body text-lol-text">
-                        <span className="justify-self-start rounded-item border border-lol-border px-2.5 py-1 font-display text-caption font-semibold text-lol-text-bright">
-                          {row.label}
-                        </span>
-                        <div>
-                          <b
-                            className={`mr-1.5 font-display text-title font-semibold ${row.key === "penta" ? "text-lol-gold" : "text-lol-text-bright"}`}
-                          >
-                            {formatNumber(row.data.count)}
-                          </b>
-                          {formatNumber(row.data.games)} games
-                        </div>
-                        <em className="text-right not-italic">{Math.round(share)}%</em>
+            {/* How the total splits between the four kinds */}
+            <div className="mb-4 flex h-2 gap-0.5 overflow-hidden rounded-full">
+              {rows.map((row) => (
+                <i key={row.key} className={row.fill} style={{ flexGrow: row.data.count }} />
+              ))}
+            </div>
+            <div className="flex flex-1 flex-col justify-between divide-y divide-line">
+              {rows.map((row) => {
+                const share = row.data.games > 0 ? (row.data.games / totalGamesSafe) * 100 : 0;
+                return (
+                  <div key={row.key} className="py-3 first:pt-0 last:pb-0">
+                    <div className="grid grid-cols-[80px_1fr_48px] items-center gap-2.5 text-body text-lol-text">
+                      <span
+                        className={`justify-self-start rounded-item border px-2.5 py-1 font-display text-caption font-semibold ${row.edge} ${row.text}`}
+                      >
+                        {row.label}
+                      </span>
+                      <div>
+                        <b className={`mr-1.5 font-display text-title font-semibold ${row.text}`}>
+                          {formatNumber(row.data.count)}
+                        </b>
+                        {formatNumber(row.data.games)} games
+                        {row.data.count > 0 && (
+                          <span className="text-caption">
+                            {" "}
+                            ·{" "}
+                            {row.data.count > totalGamesSafe
+                              ? `${(row.data.count / totalGamesSafe).toFixed(1)} per game`
+                              : `one every ${(totalGamesSafe / row.data.count).toFixed(1)} games`}
+                          </span>
+                        )}
                       </div>
-                      <div className="mt-1 grid grid-cols-[80px_1fr_48px] gap-2.5">
-                        <span />
-                        <div className="h-[5px] overflow-hidden rounded-full bg-white/[0.05]">
-                          <i className="block h-full bg-lol-text" style={{ width: `${share}%` }} />
-                        </div>
-                        <span />
-                      </div>
-                      {(props.multikillChampions?.[row.key as "double"] ?? []).length > 0 && (
-                        <div className="mt-2.5 flex flex-wrap gap-x-1.5 gap-y-1">
-                          {props.multikillChampions![row.key as "double"].map((c) => (
-                            <div
-                              key={c.champion_id}
-                              title={`${c.count}× ${row.label.toLowerCase()}`}
-                              className="flex flex-col items-center gap-0.5"
-                            >
-                              <ChampionIcon
-                                championId={c.champion_id}
-                                size={38}
-                                className="rounded-tile"
-                              />
-                              <b className="font-mono tabular-nums text-caption font-semibold text-lol-text-bright">
-                                {c.count}
-                              </b>
-                            </div>
-                          ))}
-                        </div>
-                      )}
+                      <em className="text-right not-italic">{Math.round(share)}%</em>
                     </div>
-                  );
-                });
-              })()}
+                    <div className="mt-1 grid grid-cols-[80px_1fr_48px] gap-2.5">
+                      <span />
+                      <div className="h-[5px] overflow-hidden rounded-full bg-white/[0.05]">
+                        <i className={`block h-full ${row.fill}`} style={{ width: `${share}%` }} />
+                      </div>
+                      <span />
+                    </div>
+                    {(props.multikillChampions?.[row.key as "double"] ?? []).length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-x-1.5 gap-y-1">
+                        {props.multikillChampions![row.key as "double"].map((c, i) => (
+                          <div
+                            key={c.champion_id}
+                            title={`${c.count}× ${row.label.toLowerCase()}`}
+                            className="flex flex-col items-center gap-0.5"
+                          >
+                            <ChampionIcon
+                              championId={c.champion_id}
+                              size={38}
+                              className={`rounded-tile ${i === 0 ? `border-2 ${row.edge}` : ""}`}
+                            />
+                            <b className="tabular-nums text-caption font-semibold text-lol-text-bright">
+                              {c.count}
+                            </b>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </>

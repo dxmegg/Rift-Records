@@ -1,9 +1,22 @@
 import { House, Minus, RefreshCw } from "lucide-react";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { queueLabel } from "../QueueSelect";
 import { QUEUE_LABELS } from "../../../shared/queues";
 import { setRemembering } from "../../lib/viewState";
 import { useAppearance } from "../../hooks/useAppearance";
+import { useChampionData } from "../../hooks/useChampions";
+import {
+  ACCENTS,
+  BRIGHTNESS_MAX,
+  BRIGHTNESS_MIN,
+  DENSITIES,
+  THEMES,
+  SCALES,
+} from "../../lib/appearance";
+import { CHAMPION_SPLASH_URL } from "../../lib/constants";
+import { FilterChip } from "../FilterChip";
+import { useMostPlayedChampionId } from "../StatHeader";
+import { HeaderArtSettings } from "./HeaderArtSettings";
 import { useShowAllMode } from "../../hooks/useShowAllMode";
 import { useSessionGrouping } from "../../hooks/useSessionGrouping";
 import type { useActiveMode } from "../../hooks/useActiveMode";
@@ -187,25 +200,125 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
 // Look of the program: motion
 export function AppearanceSections() {
   const [appearance, setAppearance] = useAppearance();
+  const sample = useChampionData()[useMostPlayedChampionId() ?? 0]?.key ?? "Ahri";
+
   return (
-    <Section title="Appearance">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
-          <div>
-            <p className="text-body text-lol-text-bright">Animations</p>
-            <p className="text-body text-lol-text">
-              Panels, menus and the sidebar slide when they open or close. When off, they change at
-              once. The program also follows the reduced-motion setting of Windows.
-            </p>
-          </div>
-          <Switch
-            checked={appearance.motion}
-            onChange={() => setAppearance({ motion: !appearance.motion })}
-          />
+    <>
+      <Section title="Appearance">
+        <div>
+          <Row
+            title="Animations"
+            text="Panels, menus and the sidebar slide when they open or close. When off, they change at once. The program also follows the reduced-motion setting of Windows."
+          >
+            <Switch
+              checked={appearance.motion}
+              onChange={() => setAppearance({ motion: !appearance.motion })}
+            />
+          </Row>
+          <Row title="Theme" text="System follows the light or dark setting of Windows.">
+            <Choice
+              options={THEMES}
+              value={appearance.theme}
+              onChange={(theme) => setAppearance({ theme })}
+            />
+          </Row>
+          <Row title="Accent colour" text="Win and loss colours stay the same.">
+            <Choice
+              options={ACCENTS}
+              value={appearance.accent}
+              label={(accent) => (
+                <>
+                  <span data-accent={accent} className="h-2.5 w-2.5 rounded-full bg-lol-crimson" />
+                  {accent[0].toUpperCase() + accent.slice(1)}
+                </>
+              )}
+              onChange={(accent) => setAppearance({ accent })}
+            />
+          </Row>
+          <Row title="List density" text="Compact fits more rows of matches and stats on screen.">
+            <Choice
+              options={DENSITIES}
+              value={appearance.density}
+              onChange={(density) => setAppearance({ density })}
+            />
+          </Row>
+          <Row title="Interface size" text="Makes text, icons and panels smaller or larger.">
+            <Choice
+              options={SCALES}
+              value={appearance.scale}
+              label={(scale) => `${scale}%`}
+              onChange={(scale) => setAppearance({ scale })}
+            />
+          </Row>
         </div>
-      </div>
-    </Section>
+      </Section>
+      <Section title="Splash art">
+        <div>
+          <Row
+            title="Show splash art"
+            text="Champion art in page headers, the last game panel and match cards."
+          >
+            <Switch
+              checked={appearance.art}
+              onChange={() => setAppearance({ art: !appearance.art })}
+            />
+          </Row>
+          {appearance.art && (
+            <Row title="Brightness" text="How strongly the art shows behind the text.">
+              <img
+                src={CHAMPION_SPLASH_URL(sample)}
+                alt=""
+                className="rr-art h-14 w-28 rounded-tile object-cover object-[50%_24%]"
+              />
+              <input
+                type="range"
+                min={BRIGHTNESS_MIN}
+                max={BRIGHTNESS_MAX}
+                step={5}
+                value={appearance.brightness}
+                onChange={(e) => setAppearance({ brightness: Number(e.target.value) })}
+                className="h-1.5 w-40 cursor-pointer accent-[var(--theme-crimson)]"
+              />
+              <span className="w-12 text-right font-mono text-body tabular-nums text-lol-text-bright">
+                {appearance.brightness}%
+              </span>
+            </Row>
+          )}
+        </div>
+      </Section>
+      <HeaderArtSettings />
+    </>
   );
+}
+
+function Row({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors last:border-b-0 hover:bg-white/[0.02]">
+      <div className="min-w-0 flex-1 basis-64">
+        <p className="text-body text-lol-text-bright">{title}</p>
+        <p className="text-body text-lol-text">{text}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+function Choice<T extends string | number>({
+  options,
+  value,
+  label = (option) => String(option)[0].toUpperCase() + String(option).slice(1),
+  onChange,
+}: {
+  options: readonly T[];
+  value: T;
+  label?: (option: T) => ReactNode;
+  onChange: (option: T) => void;
+}) {
+  return options.map((option) => (
+    <FilterChip key={option} active={option === value} onClick={() => onChange(option)}>
+      {label(option)}
+    </FilterChip>
+  ));
 }
 
 // Which games count and how match lists look
@@ -268,7 +381,8 @@ export function MatchSections({
             <div>
               <p className="text-body text-lol-text-bright">All matches mode</p>
               <p className="text-body text-lol-text">
-                Offer All next to Mayhem in the left bar. Off: the app shows ARAM Mayhem only.
+                Offer All next to Mayhem in the left bar's mode menu. Off: the app shows ARAM Mayhem
+                only.
               </p>
             </div>
             <Switch

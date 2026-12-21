@@ -1,4 +1,6 @@
+import { FlaskConical } from "lucide-react";
 import { ModeTiles } from "./Rail";
+import { SETTINGS_PATH_UNDER_WIP, WIP_PATHS, isPathActive } from "./Sidebar";
 import { Popover, PopoverTrigger, PopoverContent } from "./ui/popover";
 import { useChampionData } from "../hooks/useChampions";
 import { useCallback, useState } from "react";
@@ -10,6 +12,7 @@ import { useActiveMode } from "../hooks/useActiveMode";
 import { useBackfill } from "../hooks/useBackfill";
 import { useAppBusy } from "../hooks/useAppBusy";
 import { useLcuStatus } from "../hooks/useLcuStatus";
+import { useDevMode } from "../hooks/useDevMode";
 import type { LcuStatus } from "../lib/types";
 import {
   ChevronLeftIcon,
@@ -50,6 +53,7 @@ const PAGE_TITLES: Record<string, string> = {
   challenges: "Challenges",
   misc: "Others’ picks",
   data: "Storage",
+  help: "Help",
   settings: "Settings",
   "whats-new": "What's new",
   wip: "Dev tab",
@@ -91,8 +95,9 @@ export function TopBar({
   const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
   const segment = pathname.split("/")[1] ?? "";
   // The Database Manager lives under /wip but belongs to Settings
-  const inDatabaseManager =
-    pathname === "/wip/database-manager" || pathname.startsWith("/wip/database-manager/");
+  const inDatabaseManager = isPathActive(pathname, SETTINGS_PATH_UNDER_WIP);
+  const [devMode] = useDevMode();
+  const onDev = !inDatabaseManager && WIP_PATHS.some((to) => isPathActive(pathname, to));
   const champions = useChampionData();
   const champion =
     segment === "champions" ? champions[Number(pathname.split("/")[2])]?.name : undefined;
@@ -191,6 +196,16 @@ export function TopBar({
         >
           <SparklesIcon className="h-[19px] w-[19px]" />
         </NavLink>
+        {devMode && (
+          <NavLink
+            to="/wip"
+            title="Dev tab"
+            aria-label="Dev tab"
+            className={iconButtonClass(onDev)}
+          >
+            <FlaskConical className="h-[19px] w-[19px]" />
+          </NavLink>
+        )}
         <NavLink
           to="/settings"
           title="Settings"

@@ -23,6 +23,7 @@ import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatNumber, formatTimeAgo, kdaRatio } from "../lib/format";
 import { qualityTier, type QualityMode } from "../lib/quality";
 import { QualityValue } from "../components/QualityValue";
+import { rateBarColor } from "../components/TrendRate";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 import { isArenaQueue, qualityMode } from "../../shared/queues";
 
@@ -640,10 +641,11 @@ function ChampionRow({
   );
   const pct = `${rate.toFixed(1)}%`;
   const pctTier = qualityTier("winRate", rate, mode, champ.games);
+  const barStyle = { width: `${rate}%`, backgroundColor: rateBarColor(rate, champ.games, mode) };
 
   if (featured) {
     return (
-      <div className="relative flex min-h-[clamp(11rem,calc(var(--cw,1200px)*0.135),19rem)] flex-col justify-end overflow-hidden rounded-panel border border-line bg-lol-card p-4">
+      <div className="on-art relative flex min-h-[clamp(11rem,calc(var(--cw,1200px)*0.135),19rem)] flex-col justify-end overflow-hidden rounded-panel border border-line bg-lol-card p-4">
         {key && (
           <img
             src={CHAMPION_SPLASH_URL(key)}
@@ -663,7 +665,7 @@ function ChampionRow({
           <div className="mt-0.5 text-caption text-lol-text">{stats}</div>
           <div className="mt-2 flex items-center gap-3">
             <span className="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
-              <span className="block h-full bg-lol-win" style={{ width: `${rate}%` }} />
+              <span className="block h-full" style={barStyle} />
             </span>
             <QualityValue
               tier={pctTier}
@@ -686,7 +688,7 @@ function ChampionRow({
         <div className="truncate text-caption text-lol-text">{stats}</div>
       </div>
       <span className="hidden h-1 w-12 shrink-0 overflow-hidden rounded-full bg-white/10 2xl:block">
-        <span className="block h-full bg-lol-win" style={{ width: `${rate}%` }} />
+        <span className="block h-full" style={barStyle} />
       </span>
       <QualityValue
         tier={pctTier}

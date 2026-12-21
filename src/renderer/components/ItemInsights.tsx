@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { useQualityMode } from "./QualityValue";
+import { rateColor } from "./TrendRate";
 import { scoreClass } from "../lib/quality";
 import { Link } from "react-router-dom";
 import type { ItemDetail } from "../lib/types";
@@ -319,6 +321,7 @@ function RecentGames({ games, noun }: { games: Games; noun: string }) {
 
 // One bar per month: win rate against a dashed 50% line, games and month underneath
 function MonthBars({ months, label }: { months: Bucket[]; label: (month: string) => string }) {
+  const mode = useQualityMode();
   const games = months.reduce((n, m) => n + m.games, 0);
   const wins = months.reduce((n, m) => n + m.wins, 0);
   const years = [
@@ -359,8 +362,11 @@ function MonthBars({ months, label }: { months: Bucket[]; label: (month: string)
               <span
                 key={m.label}
                 title={`${label(m.label)} ${m.label.slice(0, 4)} · ${rate.toFixed(1)}% · ${m.games} games`}
-                className={`relative w-full max-w-7 rounded-t-[5px] ${rate >= 50 ? "bg-positive" : "bg-lavender/80"}`}
-                style={{ height: `${Math.max(rate, 1)}%` }}
+                className="relative w-full max-w-7 rounded-t-[5px]"
+                style={{
+                  height: `${Math.max(rate, 1)}%`,
+                  backgroundColor: rateColor(rate, m.games, mode),
+                }}
               />
             );
           })}

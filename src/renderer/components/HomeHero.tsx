@@ -1,11 +1,11 @@
 import { CountUp } from "./CountUp";
 import { useState } from "react";
 import type { ChampionData, HomeDashboardPayload, HomeTimePeriod } from "../../shared/api";
-import { scoreClass } from "../lib/quality";
 import { Hint } from "./Hint";
-import ChampionIcon from "./ChampionIcon";
+import { ScoreRing } from "./ScoreRing";
+import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { getChampionName } from "../hooks/useChampions";
-import { formatCompact, formatNumber } from "../lib/format";
+import { formatCompact, formatDuration, formatNumber, formatTimeAgo } from "../lib/format";
 
 function periodLabel(period: HomeTimePeriod): string {
   if (period === "24h") return "Last 24 hours";
@@ -130,44 +130,53 @@ export function HomeHero({
           const kda = (game.kills + game.assists) / Math.max(1, game.deaths);
           const ratingFraction = (game.score ?? 50) / 100;
           // Built for the hovered bar only: 250 hidden cards were most of the Profile page's DOM
+          const art = champData[game.champion_id]?.key;
           const tooltip = hovered === i && (
             <span
-              className={`pointer-events-none absolute bottom-full z-50 mb-3 block w-[190px] overflow-hidden rounded-card border border-lol-border bg-lol-card text-left ${edge}`}
+              className={`pointer-events-none absolute bottom-full z-50 mb-3 block w-[300px] overflow-hidden rounded-card border bg-lol-card text-left ${game.win ? "border-lol-win/50" : "border-lol-loss/50"} ${edge}`}
             >
-              <span className={`block h-[3px] ${game.win ? "bg-lol-win" : "bg-lol-loss"}`} />
-              <span className="flex items-center gap-2.5 px-3 pt-2.5">
-                <ChampionIcon
-                  championId={game.champion_id}
-                  size={42}
-                  className={`rounded-tile ring-2 ${game.win ? "ring-lol-win/70" : "ring-lol-loss/70"}`}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-body font-semibold text-lol-text-bright">
+              <span className="on-art relative isolate flex items-end justify-between gap-2 px-3 pt-10 pb-2">
+                {art && (
+                  <img
+                    src={CHAMPION_SPLASH_URL(art)}
+                    alt=""
+                    className="absolute inset-0 -z-10 h-full w-full object-cover object-[50%_22%] [mask-image:linear-gradient(180deg,black_45%,transparent)]"
+                  />
+                )}
+                <span className="min-w-0">
+                  <span className="block truncate font-display text-title font-bold text-lol-text-bright">
                     {getChampionName(champData, game.champion_id)}
                   </span>
                   <span
-                    className={`font-display text-label font-bold uppercase tracking-widest ${game.win ? "text-lol-win" : "text-lol-loss-text"}`}
+                    className={`text-caption font-bold uppercase tracking-widest ${game.win ? "text-lol-win" : "text-lol-loss-text"}`}
                   >
                     {game.win ? "Victory" : "Defeat"}
                   </span>
                 </span>
-                {game.score != null && (
-                  <b
-                    className={`rounded-tile bg-black/30 px-1.5 py-0.5 font-display text-title ${scoreClass(game.score)}`}
-                  >
-                    {game.score.toFixed(0)}
-                  </b>
-                )}
+                {game.score != null && <ScoreRing score={game.score} />}
               </span>
-              <span className="mt-2 flex items-center justify-between border-t border-lol-border/50 bg-black/20 px-3 py-1.5 font-mono tabular-nums text-caption">
-                <span>
-                  <span className="text-lol-text-bright">{game.kills}</span>
-                  <span className="mx-1 text-fg-subtle">/</span>
-                  <span className="text-lol-loss-text">{game.deaths}</span>
-                  <span className="mx-1 text-fg-subtle">/</span>
-                  <span className="text-lol-assist">{game.assists}</span>
+              <span className="grid grid-cols-[1.4fr_1fr_1fr] divide-x divide-line border-t border-line text-center tabular-nums">
+                <span className="px-2 py-2">
+                  <b className="block text-body text-lol-text-bright">
+                    {game.kills} / <span className="text-lol-loss-text">{game.deaths}</span> /{" "}
+                    {game.assists}
+                  </b>
+                  <span className="block text-caption text-lol-text">{kda.toFixed(2)} KDA</span>
                 </span>
-                <span className="text-caption text-lol-text">{kda.toFixed(2)} KDA</span>
+                <span className="px-2 py-2">
+                  <b className="block text-body text-lol-text-bright">
+                    {formatCompact(game.total_damage_dealt)}
+                  </b>
+                  <span className="block text-caption text-lol-text">damage</span>
+                </span>
+                <span className="px-2 py-2">
+                  <b className="block text-body text-lol-text-bright">
+                    {formatDuration(game.game_duration)}
+                  </b>
+                  <span className="block text-caption text-lol-text">
+                    {formatTimeAgo(game.game_creation + game.game_duration * 1000)}
+                  </span>
+                </span>
               </span>
             </span>
           );

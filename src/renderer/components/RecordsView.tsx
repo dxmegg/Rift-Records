@@ -243,7 +243,7 @@ function RecordCard({ entry }: { entry: Entry }) {
     <Link
       to={`/match/${match.game_id}`}
       title="Open the match"
-      className="group relative flex min-w-0 flex-col justify-between gap-5 min-h-56 overflow-hidden rounded-panel bg-lol-card p-6 transition-colors hover:bg-card-active"
+      className="on-art group relative flex min-w-0 flex-col justify-between gap-5 min-h-56 overflow-hidden rounded-panel bg-lol-card p-6 transition-colors hover:bg-card-active"
     >
       {splash && (
         <img
@@ -568,7 +568,7 @@ export function RecordsView({
                 <Link
                   key={key}
                   to={`/match/${match.game_id}`}
-                  className="group relative flex aspect-[1.15] min-h-52 snap-start flex-col justify-end overflow-hidden rounded-panel bg-lol-card p-5 text-lol-text-bright"
+                  className="on-art group relative flex aspect-[1.15] min-h-52 snap-start flex-col justify-end overflow-hidden rounded-panel bg-lol-card p-5 text-lol-text-bright"
                 >
                   {splash && (
                     <img

@@ -63,6 +63,7 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 | **Rift Rating**                                   | 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, rating percentile and MVP/ACE badges                             |
 | **Your Profile, Friends & Foes, Trends, Records** | habits, time-of-day patterns, who you play with and your best games                                                                                         |
 | **Achievements**                                  | tiers from Iron to Challenger                                                                                                                               |
+| **Appearance**                                    | dark, light or system theme, accent colour, list density, interface size, splash art and header art                                                         |
 | **Multiple accounts**                             | show, hide or merge them                                                                                                                                    |
 | **Your data stays yours**                         | local database, automatic backups, export and import                                                                                                        |
 | **Diagnostics**                                   | versions, connection states, database size and folders, with a report you can copy or export                                                                |

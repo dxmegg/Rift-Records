@@ -77,9 +77,13 @@ const RENDERER_SETTINGS = new Set([
   "active_mode",
   "show_all_mode",
   "profile_splash",
-  "appearance_amoled",
-  "appearance_finish",
   "appearance_motion",
+  "appearance_art",
+  "appearance_brightness",
+  "appearance_accent",
+  "appearance_density",
+  "appearance_scale",
+  "appearance_theme",
 ]);
 
 // Registered once for the lifetime of the app — ipcMain.handle throws on a
@@ -992,6 +996,12 @@ export function registerIpcHandlers() {
 
   // Window controls (custom title bar). The maximize/unmaximize events that
   // pair with these are wired up in createWindow, where the window lives.
+  // The items of the window's own right-click menu
+  ipcMain.handle("edit-menu:run", (event, command: unknown) => {
+    if (command === "cut" || command === "copy" || command === "paste" || command === "selectAll")
+      event.sender[command]();
+  });
+
   ipcMain.handle("window:minimize", (event) => {
     senderWindow(event)?.minimize();
   });

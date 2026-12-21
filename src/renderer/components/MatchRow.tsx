@@ -1,5 +1,3 @@
-import type { MouseEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
 import type { ChampionData, MatchDetail, MatchListItem } from "../../shared/api";
 import { kdaValue, qualityTier, scorePillClass } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
@@ -33,7 +31,7 @@ const STYLE = `
   border-radius: var(--theme-radius-card);
   transition: background-color 80ms, border-color 80ms;
   --edge: var(--theme-win);
-  grid-template-columns: 76px minmax(170px, 1.1fr) 106px 58px 62px 172px 172px minmax(0, 1fr) 68px;
+  grid-template-columns: 76px minmax(170px, 1.1fr) 106px 58px 62px 172px 200px minmax(0, 1fr) 68px;
   grid-template-areas: "res champ kda cs score bars items multi time";
   background: var(--theme-card);
 }
@@ -47,74 +45,15 @@ const STYLE = `
   border-color: color-mix(in srgb, var(--edge) 55%, var(--theme-border));
   background: linear-gradient(90deg, color-mix(in srgb, var(--edge) 30%, var(--theme-card-hover)), color-mix(in srgb, var(--edge) 7%, var(--theme-card-hover)) 55%);
 }
-.match-row[data-polish="matches"] {
-  padding-top: 2px;
-  padding-bottom: 2px;
-}
-.match-row[data-polish="matches"] .m-res {
-  padding-left: 8px;
-}
-.match-row[data-polish="matches"]:hover {
-  background: rgba(255,255,255,0.03);
-}
 .match-row[data-remake="true"] {
   --edge: rgba(255,255,255,0.08);
   background: var(--theme-card);
 }
-.match-row.has-open-link, .match-row-head {
-  grid-template-columns: minmax(150px, 1.2fr) minmax(74px, 0.7fr) minmax(98px, 1fr) minmax(60px, 0.7fr) minmax(58px, 0.75fr) minmax(186px, 2fr) 174px minmax(88px, 1.6fr) 58px;
-  grid-template-areas: "champ res kda cs score bars items multi time";
-  gap: 8px 10px;
-}
-.match-row.has-open-link {
-  --edge: var(--theme-positive);
-  border-color: transparent;
-  border-bottom-color: var(--theme-border);
-  border-radius: var(--theme-radius-inner);
-  background: transparent;
-  padding: 10px 4px;
-}
-.match-row.has-open-link[data-win="false"] { --edge: var(--theme-negative); }
-.match-row.has-open-link[data-remake="true"] { --edge: var(--theme-foreground-subtle); }
-.match-row.has-open-link:hover { border-color: transparent; border-bottom-color: var(--theme-border); background: rgba(255,255,255,0.03); }
-.match-row.has-open-link .m-champ .champ-icon-wrap { box-shadow: none; width: 32px; height: 32px; border-radius: 9px; }
-.match-row.has-open-link .m-bars { gap: 3px; }
-.match-row.has-open-link .bar { line-height: 1.12; }
-.match-row.has-open-link .m-items { gap: 9px; justify-content: center; }
-.match-row.has-open-link .m-items > .flex { width: auto !important; }
-.match-row.has-open-link .m-items > .flex > .grid { grid-template-columns: repeat(2, 30px) !important; gap: 4px; }
-.match-row.has-open-link .m-items > .flex > .grid:has(> div:nth-child(5)) { grid-template-columns: repeat(3, 30px) !important; }
-.match-row.has-open-link .m-items .itg { padding: 0; border: 0; background: none; gap: 4px; }
-.match-row.has-open-link .m-items :is(.itg img, .itg > div, .flex > .grid > div, .flex > .grid img) { width: 30px !important; height: 30px !important; border-radius: 6px; }
-.match-row.has-open-link .m-items .flex > .grid > div { border: 0; }
-.match-row.has-open-link .m-champ { gap: 10px; }
-.match-row.has-open-link .m-champ a { display: block; min-width: 0; }
-.match-row.has-open-link .m-champ strong { font-size: 14px; }
-.match-row.has-open-link .m-mode { display: block; margin-top: 1px; color: var(--theme-foreground-muted); font-size: 11px; white-space: nowrap; }
-.match-row.has-open-link .m-res b {
-  display: inline-block; font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 9999px;
-  background: color-mix(in srgb, var(--edge) 16%, transparent);
-}
-.match-row.has-open-link .m-res span { display: none; }
-.match-row.has-open-link .m-kda b, .match-row.has-open-link .m-cs { font-size: 14px; }
-.match-row.has-open-link .m-score { text-align: left; }
-.match-row.has-open-link .m-score b { display: inline-block; background: none; padding: 0; font-size: 20px; }
-.match-row.has-open-link .badge { display: block; width: fit-content; margin-top: 2px; font-size: 9px; padding: 3px 6px; letter-spacing: 0.5px; border: 0; color: var(--theme-violet); background: color-mix(in srgb, var(--theme-violet) 18%, transparent); }
-.match-row.has-open-link .bar { grid-template-columns: 42px 1fr 46px; gap: 7px; font-size: 11px; }
-.match-row.has-open-link .bar.d .track i { background: var(--theme-violet); }
-.match-row.has-open-link .m-multi { max-width: none; padding-left: 0; }
-.match-row.has-open-link .pill { font-size: 11px; font-weight: 500; padding: 4px 8px; border: 0; border-radius: 6px; }
-.match-row.has-open-link .pill.d, .match-row.has-open-link .pill.t { color: var(--theme-foreground); background: rgba(255,255,255,0.07); }
-.match-row.has-open-link .m-time b { font-size: 14px; }
-.match-row-head {
-  display: grid; align-items: end; padding: 0 4px 10px; border-bottom: 1px solid var(--theme-border);
-  color: var(--theme-foreground-muted); font-size: 12px; font-weight: 500;
-}
-.match-row-head .h-champ { grid-area: champ; } .match-row-head .h-res { grid-area: res; }
-.match-row-head .h-kda { grid-area: kda; } .match-row-head .h-cs { grid-area: cs; }
-.match-row-head .h-score { grid-area: score; } .match-row-head .h-bars { grid-area: bars; }
-.match-row-head .h-items { grid-area: items; } .match-row-head .h-multi { grid-area: multi; }
-.match-row-head .h-time { grid-area: time; text-align: right; }
+.match-row .m-items > .flex { width: auto !important; }
+.match-row .m-items > .flex > .grid { grid-template-columns: repeat(2, 30px) !important; gap: 4px; }
+/* Five or six augments: three smaller columns, about as wide as two full ones */
+.match-row .m-items > .flex > .grid:has(> div:nth-child(5)) { grid-template-columns: repeat(3, 24px) !important; gap: 2px; }
+.match-row .m-items > .flex > .grid:has(> div:nth-child(5)) :is(div, img) { width: 24px !important; height: 24px !important; }
 .match-row .m-res { grid-area: res; }
 .match-row .m-res b { display: block; font-family: var(--theme-font-display); font-size: 20px; line-height: 1.1; font-weight: 700; }
 .match-row .m-res span { color: var(--theme-foreground-muted); font-size: 13px; }
@@ -167,40 +106,18 @@ const STYLE = `
 .match-row .m-time { grid-area: time; text-align: right; }
 .match-row .m-time b { display: block; font-family: var(--theme-font-display); font-size: 15px; font-weight: 600; }
 .match-row .m-time span { color: var(--theme-foreground-muted); font-size: 13px; }
-
 @container (max-width: 1180px) {
   /* Two compact rows with the same column widths as the full layout, so nothing
      stretches edge to edge; the spare width goes to the last column */
   .match-row {
-    grid-template-columns: 72px minmax(172px, 260px) 106px 58px 62px minmax(68px, 1fr);
+    grid-template-columns: 72px minmax(172px, 260px) 120px 66px 62px minmax(68px, 1fr);
     grid-template-areas:
       "res champ kda cs score time"
       "res bars items items multi multi";
   }
   .match-row .m-multi { max-width: none; padding-left: 0; }
 }
-
-@container (max-width: 1040px) {
-  .match-row-head { display: none; }
-  .match-row.has-open-link {
-    grid-template-columns: minmax(150px, 1.2fr) 66px 98px 62px 62px minmax(58px, 1fr);
-    grid-template-areas:
-      "champ res kda cs score time"
-      "bars bars items items multi multi";
-  }
-}
-
 @container (max-width: 640px) {
-  .match-row.has-open-link {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "champ time"
-      "res score"
-      "kda cs"
-      "bars bars"
-      "items items"
-      "multi multi";
-  }
   .match-row {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -213,27 +130,10 @@ const STYLE = `
   }
   .match-row .m-cs { text-align: right; }
 }
+html[data-density="compact"] .match-row { padding-top: 5px; padding-bottom: 5px; row-gap: 4px; }
+html[data-density="compact"] .match-row .m-champ:not(.dual) .champ-icon-wrap { width: 36px; height: 36px; }
+html[data-density="compact"] .match-row .m-bars { gap: 1px; }
 `;
-
-// Column titles for a list of rows opened with `openMatch`
-export function MatchRowHead() {
-  return (
-    <div className="match-row-box">
-      <style>{STYLE}</style>
-      <div className="match-row-head" aria-hidden="true">
-        <span className="h-champ">Champion</span>
-        <span className="h-res">Result</span>
-        <span className="h-kda">K / D / A</span>
-        <span className="h-cs">CS</span>
-        <span className="h-score">Rating</span>
-        <span className="h-bars">Performance</span>
-        <span className="h-items">Loadout</span>
-        <span className="h-multi">Multikills</span>
-        <span className="h-time">Time</span>
-      </div>
-    </div>
-  );
-}
 
 export function MatchRow({
   match,
@@ -246,8 +146,6 @@ export function MatchRow({
   puuids = null,
   onToggle,
   onPlayerClick,
-  polishRows = false,
-  openMatch = false,
 }: {
   match: MatchListItem;
   championName: string;
@@ -266,11 +164,7 @@ export function MatchRow({
     gameName: string | null;
     tagLine: string | null;
   }) => void;
-  polishRows?: boolean;
-  // Click or Enter on the row opens this match with the row's own account selected
-  openMatch?: boolean;
 }) {
-  const navigate = useNavigate();
   const isWin = !!match.win;
   const isRemake = match.is_remake === 1;
   const runeData = useRuneData();
@@ -279,23 +173,14 @@ export function MatchRow({
   const statShardIds = parseRuneIds(match.stat_shard_ids);
   const runeSetup = splitRuneSelections(runeIds, match.primary_style, match.secondary_style);
 
-  const matchPath = `/match/${match.game_id}`;
-  const matchState = { account: match.puuid };
-  const openRow = (e: MouseEvent<HTMLElement>) => {
-    // Links, buttons and other controls inside the row keep their own action
-    if ((e.target as HTMLElement).closest("a,button,input,select,[role=button]")) return;
-    navigate(matchPath, { state: matchState });
-  };
-
   return (
     <div className="match-row-box">
       <style>{STYLE}</style>
       <article
-        className={`match-row${onToggle || openMatch ? " cursor-pointer" : ""}${openMatch ? " has-open-link focus-within:ring-2 focus-within:ring-lavender/60" : ""}${match.score === 100 ? " record-frame" : ""}`}
+        className={`match-row${onToggle ? " cursor-pointer" : ""}${match.score === 100 ? " record-frame" : ""}`}
         data-win={isWin}
         data-remake={isRemake}
-        data-polish={polishRows ? "matches" : undefined}
-        {...(onToggle ? { onClick: onToggle } : openMatch ? { onClick: openRow } : {})}
+        onClick={onToggle}
       >
         <div className="m-res">
           <b className={isRemake ? "text-lol-text" : isWin ? "text-lol-win" : "text-lol-loss-text"}>
@@ -314,18 +199,7 @@ export function MatchRow({
               />
             </div>
             <div className="min-w-0">
-              {openMatch ? (
-                <Link
-                  to={matchPath}
-                  state={matchState}
-                  className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-lavender"
-                >
-                  <strong>{championName}</strong>
-                  <span className="m-mode">{queueLabel(match.queue_id)}</span>
-                </Link>
-              ) : (
-                <strong>{championName}</strong>
-              )}
+              <strong>{championName}</strong>
             </div>
           </div>
           {secondaryParticipant && (
@@ -381,10 +255,7 @@ export function MatchRow({
         <div className="m-score">
           {match.score != null ? (
             <>
-              <b
-                className={`rounded-tile px-1.5 py-0.5 ${scorePillClass(match.score)}`}
-                title={qualityTier("score", match.score, null) ?? undefined}
-              >
+              <b className={`rounded-tile px-1.5 py-0.5 ${scorePillClass(match.score)}`}>
                 {match.score.toFixed(0)}
               </b>
               {match.score_badge === "MVP" && <span className="badge prestige-badge">MVP</span>}

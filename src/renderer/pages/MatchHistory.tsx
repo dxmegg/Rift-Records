@@ -475,7 +475,7 @@ export default function MatchHistoryTab() {
                               partialDay={partial}
                               cut={partial && i === day.sessions.length - 1}
                             />
-                            <div className="flex flex-col gap-2">
+                            <div className="flex flex-col gap-2 compact:gap-1">
                               {session.matches.map(renderCard)}
                             </div>
                           </div>
@@ -486,7 +486,7 @@ export default function MatchHistoryTab() {
                 })}
               </div>
             ) : (
-              <div className="flex flex-col gap-2">{matches.map(renderCard)}</div>
+              <div className="flex flex-col gap-2 compact:gap-1">{matches.map(renderCard)}</div>
             )}
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { StatHeader } from "./StatHeader";
+import { WinRate } from "./TrendRate";
 import { FilterChip } from "./FilterChip";
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { qualityMode } from "../../shared/queues";
@@ -110,7 +111,9 @@ export function Figure({
   style?: CSSProperties;
 }) {
   return (
-    <div className="relative isolate flex min-h-28 flex-col justify-center overflow-hidden rounded-panel bg-lol-card p-5">
+    <div
+      className={`relative isolate flex min-h-28 flex-col justify-center overflow-hidden rounded-panel bg-lol-card p-5 ${art ? "on-art" : ""}`}
+    >
       {art && (
         <img
           alt=""
@@ -243,9 +246,7 @@ export function TrendsView({
             label: "Win rate",
             value: ready ? average.toFixed(1) + "%" : "—",
             display: ready ? (
-              <span className={average >= 50 ? "text-lol-win" : "text-lol-loss-text"}>
-                {average.toFixed(1)}%
-              </span>
+              <WinRate rate={average} games={games} mode={qualityMode(queue)} />
             ) : undefined,
             sub: versus(average, before ? rate(before.wins, before.games) : null, 1),
           },

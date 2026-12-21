@@ -74,7 +74,7 @@ export default function Masteries() {
                 key={row.championId}
                 type="button"
                 onClick={() => navigate(`/champions/${row.championId}`)}
-                className="@container group relative flex h-[clamp(10rem,calc(var(--cw,1200px)*0.152),330px)] min-w-0 flex-col justify-end overflow-hidden rounded-inner border border-line bg-lol-card p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+                className="on-art @container group relative flex h-[clamp(10rem,calc(var(--cw,1200px)*0.152),330px)] min-w-0 flex-col justify-end overflow-hidden rounded-inner border border-line bg-lol-card p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-lavender"
               >
                 {key && (
                   <img

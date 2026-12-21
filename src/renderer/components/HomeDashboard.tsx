@@ -41,7 +41,8 @@ import {
   kdaRatio,
 } from "../lib/format";
 import { breakdown, latestSession, uniqueGames } from "../lib/matchSessions";
-import { type QualityTier, qualityTier } from "../lib/quality";
+import { Hint } from "./Hint";
+import { type QualityTier, qualityTier, scoreClass } from "../lib/quality";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -163,7 +164,7 @@ function Delta({ diff, format }: { diff: number | null; format: (abs: number) =>
   const Icon = diff > 0 ? ArrowUp : ArrowDown;
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-full bg-black/55 px-2 py-1 whitespace-nowrap text-caption font-bold ${diff > 0 ? "text-lol-win" : "text-lol-loss-text"}`}
+      className={`inline-flex items-center gap-0.5 rounded-full bg-black/55 light:bg-card-active px-2 py-1 whitespace-nowrap text-caption font-bold ${diff > 0 ? "text-lol-win" : "text-lol-loss-text"}`}
     >
       <Icon className="size-3.5" aria-label={diff > 0 ? "Up" : "Down"} />
       {text}
@@ -313,7 +314,7 @@ function FormTrack({
                           ? "border border-dashed border-lol-border"
                           : game.win
                             ? "bg-positive"
-                            : "bg-negative"
+                            : "bg-lol-loss-text"
                       }`}
                       style={{ height: v == null ? "12%" : `${Math.max(3, (v / max) * 100)}%` }}
                     />
@@ -476,14 +477,19 @@ export function HomeDashboard({
     refetch: refetchFull,
   } = useScopedIpc(() => window.api.getHomeDashboard(account, "full", queue), [account, queue]);
   const {
-    data: lastMatch,
+    data: lastMatches,
     loading: lastMatchLoading,
     error: lastMatchError,
     refetch: refetchLastMatch,
   } = useScopedIpc(
-    async () => (await window.api.getHomeMatchList(account, queue, 1)).matches[0] ?? null,
+    // 48: with combined accounts one game can appear twice among the 24 shown below
+    async () => (await window.api.getHomeMatchList(account, queue, 48)).matches,
     [account, queue],
   );
+  const lastMatch = lastMatches?.[0] ?? null;
+  const [previewId, setPreviewId] = useState<number | null>(null);
+  // The panel shows the game under the pointer, else the latest one
+  const shown = lastMatches?.find((m) => m.game_id === previewId) ?? lastMatch;
   const {
     data: augments,
     error: augmentsError,
@@ -560,6 +566,7 @@ export function HomeDashboard({
   const heroKey = heroGame ? champData[heroGame.champion_id]?.key : undefined;
   const lastMatchKey = lastMatch ? champData[lastMatch.champion_id]?.key : undefined;
   const coverKey = lastMatchKey ?? heroKey;
+  const shownKey = shown ? champData[shown.champion_id]?.key : undefined;
   const coverSkin = coverKey === "Ahri" ? 27 : 0;
   const header = useHeaderArt(coverKey, coverSkin);
   const coverSrc = useSplashSrc(
@@ -567,10 +574,12 @@ export function HomeDashboard({
     coverKey && CHAMPION_SPLASH_URL(coverKey, coverSkin),
     coverSkin === 0,
   );
-  const recentGames = form.slice(0, 12).reverse();
-  const offsets = recentGames.map((game) =>
-    game.score == null ? 28 : Math.round((100 - game.score) * 0.56),
-  );
+  const recentGames = form.slice(0, 24).reverse();
+  const counted = recentGames.filter((g) => !g.is_remake);
+  const recentWins = counted.filter((g) => g.win).length;
+  const rated = counted.flatMap((g) => (g.score == null ? [] : [g.score]));
+  const recentAvg = rated.length ? rated.reduce((sum, x) => sum + x, 0) / rated.length : null;
+  const recentBest = rated.length ? Math.max(...rated) : null;
   const mostPlayed = [...(dashboard?.topChampions ?? [])]
     .sort((a, b) => b.games - a.games)
     .slice(0, 5);
@@ -592,7 +601,7 @@ export function HomeDashboard({
 
   return (
     <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)] [&>*]:shrink-0">
-      <section className="relative -mx-[var(--rr-gutter)] -mt-6">
+      <section className="on-art relative -mx-[var(--rr-gutter)] -mt-6">
         <div className="hero-art hero-art-home">
           {header.art && (
             <div className="absolute inset-0 bg-no-repeat" style={artStyle(header.art)} />
@@ -612,7 +621,7 @@ export function HomeDashboard({
             />
           )}
         </div>
-        <div className="relative flex flex-col gap-5 px-[var(--rr-gutter)] pb-8 pt-[clamp(28px,calc(var(--cw,1200px)*0.031),56px)]">
+        <div className="relative flex flex-col gap-5 px-[var(--rr-gutter)] pb-8 pt-[clamp(44px,calc(var(--cw,1200px)*0.031),56px)]">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5 rounded-full border border-line bg-black/45 py-1.5 pl-3 pr-4 text-nav backdrop-blur">
               {selectedAccount && (
@@ -831,11 +840,11 @@ export function HomeDashboard({
       </section>
 
       <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1.9fr)_minmax(285px,1fr)] xl:grid-cols-[minmax(0,2.52fr)_minmax(299px,1fr)]">
-        <section className="relative min-w-0 overflow-hidden rounded-[var(--tile-radius)] bg-lol-card">
-          {lastMatchKey && (
+        <section className="on-art relative min-w-0 overflow-hidden rounded-[var(--tile-radius)] bg-lol-card">
+          {shownKey && (
             <img
-              key={lastMatchKey}
-              src={CHAMPION_SPLASH_URL(lastMatchKey)}
+              key={shownKey}
+              src={CHAMPION_SPLASH_URL(shownKey)}
               alt=""
               decoding="async"
               className="absolute inset-0 h-full w-full object-cover object-[50%_23%]"
@@ -847,132 +856,158 @@ export function HomeDashboard({
           <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--theme-card)_0%,color-mix(in_srgb,var(--theme-card)_93%,transparent)_26%,color-mix(in_srgb,var(--theme-card)_27%,transparent)_68%),linear-gradient(90deg,color-mix(in_srgb,var(--theme-bg)_87%,transparent)_0%,transparent_80%)]" />
           <div className="relative flex h-full flex-col gap-6 p-[var(--theme-space-panel)]">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-section font-semibold tracking-[-0.044em]">Recent games</h2>
+              <h2 className="text-section font-semibold tracking-[-0.044em]">
+                {shown?.game_id === lastMatch?.game_id ? "Last game" : "Earlier game"}
+              </h2>
               <Link
-                to={lastMatch ? `/match/${lastMatch.game_id}` : "/match-history"}
+                to={shown ? `/match/${shown.game_id}` : "/match-history"}
                 className="text-caption font-semibold text-lol-text-bright hover:text-lavender"
               >
                 Match details ↗
               </Link>
             </div>
-            {lastMatch ? (
-              <div className="flex flex-1 flex-col justify-end gap-5">
-                <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+            {shown ? (
+              <div className="flex flex-1 flex-col gap-5">
+                <div className="flex flex-1 flex-col justify-between gap-16">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-caption text-lol-text">
                       <span
                         className={`rounded-full px-2.5 py-0.5 font-semibold ${
-                          lastMatch.is_remake
+                          shown.is_remake
                             ? "bg-white/10 text-lol-text-bright"
-                            : lastMatch.win
+                            : shown.win
                               ? "bg-positive text-on-win"
                               : "bg-negative text-on-loss"
                         }`}
                       >
-                        {lastMatch.is_remake ? "Remake" : lastMatch.win ? "Victory" : "Defeat"}
+                        {shown.is_remake ? "Remake" : shown.win ? "Win" : "Loss"}
                       </span>
                       <span>
-                        {formatDate(lastMatch.game_creation)} ·{" "}
-                        {formatDuration(lastMatch.game_duration)} ·{" "}
-                        {formatTimeAgo(gameEndedAt(lastMatch))}
-                        {lastMatch.score_badge && ` · ${lastMatch.score_badge}`}
+                        {formatDate(shown.game_creation)} · {formatDuration(shown.game_duration)} ·{" "}
+                        {formatTimeAgo(gameEndedAt(shown))}
+                        {shown.score_badge && ` · ${shown.score_badge}`}
                       </span>
                     </div>
                     <div className="mt-1 truncate text-[clamp(32px,2.5vw,52px)] font-semibold leading-tight tracking-tight text-lol-text-bright">
-                      {getChampionName(champData, lastMatch.champion_id)}
+                      {getChampionName(champData, shown.champion_id)}
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
                       {[
-                        lastMatch.item0,
-                        lastMatch.item1,
-                        lastMatch.item2,
-                        lastMatch.item3,
-                        lastMatch.item4,
-                        lastMatch.item5,
+                        shown.item0,
+                        shown.item1,
+                        shown.item2,
+                        shown.item3,
+                        shown.item4,
+                        shown.item5,
                       ].map((id, i) =>
                         id ? (
-                          <ItemIcon key={i} itemId={id} size={34} patch={lastMatch.game_version} />
+                          <ItemIcon key={i} itemId={id} size={34} patch={shown.game_version} />
                         ) : null,
                       )}
-                      {parseAugmentIds(lastMatch.augment_ids).map((augmentId) => (
+                      {parseAugmentIds(shown.augment_ids).map((augmentId) => (
                         <AugmentIcon
                           key={augmentId}
                           augmentId={augmentId}
                           size={40}
-                          patch={lastMatch.game_version}
+                          patch={shown.game_version}
                         />
                       ))}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-end gap-x-7 gap-y-3">
-                    <MatchFigure
-                      label={`${kdaRatio(lastMatch.kills, lastMatch.deaths, lastMatch.assists)} KDA`}
-                      value={`${lastMatch.kills} / ${lastMatch.deaths} / ${lastMatch.assists}`}
-                    />
-                    <MatchFigure
-                      label="Damage"
-                      value={formatNumber(lastMatch.total_damage_dealt)}
-                    />
-                    <MatchFigure label="Gold" value={formatNumber(lastMatch.gold_earned)} />
+                  <div className="flex flex-wrap items-stretch gap-2">
                     <MatchFigure
                       label="Rift Rating"
-                      value={lastMatch.score != null ? lastMatch.score.toFixed(0) : "—"}
-                      tier={qualityTier("score", lastMatch.score, null)}
+                      value={shown.score != null ? shown.score.toFixed(0) : "—"}
+                      tier={qualityTier("score", shown.score, null)}
                     />
+                    <MatchFigure
+                      label={`${kdaRatio(shown.kills, shown.deaths, shown.assists)} KDA`}
+                      value={`${shown.kills} / ${shown.deaths} / ${shown.assists}`}
+                    />
+                    <MatchFigure label="Damage" value={formatNumber(shown.total_damage_dealt)} />
+                    <MatchFigure label="Gold" value={formatNumber(shown.gold_earned)} />
                   </div>
                 </div>
                 {recentGames.length > 0 && (
-                  <ol
-                    className="relative mx-3 flex justify-between gap-1 pb-2"
-                    aria-label="Recent games, oldest first"
-                  >
-                    {recentGames.length > 1 && (
-                      <li aria-hidden className="pointer-events-none absolute inset-x-5 top-5 h-14">
-                        <svg
-                          className="h-full w-full text-lol-text/60"
-                          viewBox="0 0 100 56"
-                          preserveAspectRatio="none"
-                        >
-                          <path
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            vectorEffect="non-scaling-stroke"
-                            d={offsets
-                              .map((y, i) => {
-                                if (i === 0) return `M0 ${y}`;
-                                const step = 100 / (offsets.length - 1);
-                                const mid = (i - 0.5) * step;
-                                return `C${mid} ${offsets[i - 1]} ${mid} ${y} ${i * step} ${y}`;
-                              })
-                              .join(" ")}
-                          />
-                        </svg>
-                      </li>
-                    )}
-                    {recentGames.map((game, index) => (
-                      <li
-                        key={game.game_id}
-                        className="relative flex min-w-0 flex-col items-center gap-6"
-                        style={{ paddingTop: offsets[index] }}
-                      >
-                        <Link
-                          to={`/match/${game.game_id}`}
-                          title={`${getChampionName(champData, game.champion_id)} · ${game.win ? "Win" : "Loss"} · ${game.kills}/${game.deaths}/${game.assists}`}
-                          className="mb-auto rounded-full outline-none focus-visible:ring-2 focus-visible:ring-lavender"
-                        >
-                          <ChampionIcon
-                            championId={game.champion_id}
-                            size={48}
-                            className={`rounded-full ring-2 ${game.win ? "ring-positive/80" : "ring-negative/80"}`}
-                          />
-                        </Link>
-                        <span className="text-caption tabular-nums text-lol-text">
-                          {game.score == null ? "—" : game.score.toFixed(0)}
+                  <div className="border-t border-line pt-3">
+                    <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 text-caption text-lol-text">
+                      <span>
+                        Last {recentGames.length} games ·{" "}
+                        <b className="font-semibold text-positive">{recentWins}W</b>{" "}
+                        <b className="font-semibold text-negative">
+                          {counted.length - recentWins}L
+                        </b>
+                      </span>
+                      {recentAvg != null && (
+                        <span>
+                          Average rating{" "}
+                          <b className="font-semibold tabular-nums text-lol-text-bright">
+                            {recentAvg.toFixed(0)}
+                          </b>{" "}
+                          (dashed line)
                         </span>
-                      </li>
-                    ))}
-                  </ol>
+                      )}
+                    </div>
+                    <div className="relative">
+                      {recentAvg != null && (
+                        <span
+                          aria-hidden
+                          className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-lol-text/50"
+                          style={{ top: 80 - recentAvg * 0.56 }}
+                        />
+                      )}
+                      <ol
+                        className="flex gap-0.5"
+                        aria-label="Recent games, oldest first"
+                        onMouseLeave={() => setPreviewId(null)}
+                        onBlur={() => setPreviewId(null)}
+                      >
+                        {recentGames.map((game) => {
+                          const name = getChampionName(champData, game.champion_id);
+                          const result = game.is_remake ? "Remake" : game.win ? "Win" : "Loss";
+                          const best = game.score != null && game.score === recentBest;
+                          return (
+                            <li
+                              key={game.game_id}
+                              className="flex min-w-0 flex-1 justify-center [&>span]:w-full"
+                            >
+                              <Hint
+                                text={`${name} · ${result} · ${game.kills}/${game.deaths}/${game.assists}`}
+                              >
+                                <Link
+                                  to={`/match/${game.game_id}`}
+                                  aria-label={`${name}, ${result}`}
+                                  onMouseEnter={() => setPreviewId(game.game_id)}
+                                  onFocus={() => setPreviewId(game.game_id)}
+                                  className={`flex w-full flex-col items-center gap-1 rounded-tile px-0.5 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-lavender ${shown?.game_id === game.game_id ? "bg-white/10" : ""}`}
+                                >
+                                  <span className="flex h-20 flex-col items-center justify-end gap-1">
+                                    <span
+                                      className={`text-caption tabular-nums ${best ? `font-bold ${scoreClass(game.score ?? 0)}` : "text-lol-text"}`}
+                                    >
+                                      {game.score == null ? "—" : game.score.toFixed(0)}
+                                    </span>
+                                    <span
+                                      aria-hidden
+                                      className={`w-2.5 rounded-t-full ${game.is_remake ? "bg-white/30" : game.win ? "bg-positive" : "bg-lol-loss-text"}`}
+                                      style={{
+                                        height: Math.max(4, Math.round((game.score ?? 0) * 0.56)),
+                                      }}
+                                    />
+                                  </span>
+                                  <ChampionIcon
+                                    championId={game.champion_id}
+                                    size={36}
+                                    className="aspect-square h-auto! w-full! max-w-9 rounded-tile"
+                                  />
+                                </Link>
+                              </Hint>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  </div>
                 )}
               </div>
             ) : (
@@ -1090,7 +1125,7 @@ export function HomeDashboard({
                   <li key={champion.championId} className="min-w-0">
                     <Link
                       to={`/champions/${champion.championId}`}
-                      className="group relative flex aspect-[0.84] flex-col justify-end overflow-hidden rounded-inner border border-line bg-lol-card p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+                      className="on-art group relative flex aspect-[0.84] flex-col justify-end overflow-hidden rounded-inner border border-line bg-lol-card p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-lavender"
                     >
                       {key && (
                         <img
@@ -1388,7 +1423,7 @@ function MatchFigure({
   tier?: QualityTier | null;
 }) {
   return (
-    <div>
+    <div className="rounded-tile border border-line bg-bg-base/60 px-3 py-2 backdrop-blur-md">
       <div className="text-caption text-lol-text">{label}</div>
       <QualityValue
         tier={tier}

@@ -87,6 +87,17 @@ export interface GameAugment {
   augment_id: number;
 }
 
+export type EditCommand = "cut" | "copy" | "paste" | "selectAll";
+
+export interface EditMenuRequest {
+  x: number;
+  y: number;
+  editable: boolean;
+  canCut: boolean;
+  canCopy: boolean;
+  canPaste: boolean;
+}
+
 export interface MatchListItem {
   score_breakdown_json?: string | null;
   game_id: number;
@@ -2805,9 +2816,13 @@ export interface ElectronAPI {
   onStatusChanged: (callback: (status: LcuStatus) => void) => () => void;
   onGamesUpdated: (callback: (update: GamesUpdate) => void) => () => void;
   // Questions the main process asks in the window (backup, storage); the answer is a button index
+  // Right-click in a text field or on selected text
+  onEditMenu: (callback: (request: EditMenuRequest) => void) => () => void;
+  runEdit: (command: EditCommand) => Promise<void>;
   onConfirmAsk: (callback: (request: ConfirmRequest) => void) => () => void;
   answerConfirm: (id: number, response: number) => Promise<void>;
   confirmReady: () => void;
+  setZoom: (factor: number) => void;
   getSetting: (key: string) => Promise<string | null>;
   isAutoStartSupported: () => Promise<boolean>;
   setSetting: (key: string, value: string) => Promise<void>;

@@ -152,7 +152,7 @@ export default function AugmentIcon({
             alt={name}
             width={size}
             height={size}
-            className={`rounded-tile shrink-0 ${borderClass}`}
+            className={`augment-art rounded-tile shrink-0 ${borderClass}`}
           />
         ) : (
           // Keeps the rarity ring and the hover tooltip so an augment with no art

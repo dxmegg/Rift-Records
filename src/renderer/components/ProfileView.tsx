@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+
+import { WinRate } from "./TrendRate";
+import { qualityMode } from "../../shared/queues";
 import type {
   AccountListItem,
   ChampionData,
@@ -357,10 +360,7 @@ export function ProfileView({
                               className="rounded-tile bg-lol-dark object-cover ring-1 ring-lol-border"
                             />
                             <div className="min-w-0 flex-1">
-                              <div
-                                title={`${saved.gameName ?? "Unknown"}${saved.tagLine ? ` #${saved.tagLine}` : ""}`}
-                                className="text-body font-semibold text-lol-text-bright [overflow-wrap:anywhere]"
-                              >
+                              <div className="text-body font-semibold text-lol-text-bright [overflow-wrap:anywhere]">
                                 {saved.gameName ?? "Unknown"}
                                 {saved.tagLine && (
                                   <span className="ml-1 font-medium text-lol-text">
@@ -374,10 +374,12 @@ export function ProfileView({
                                 <span className="ml-2 text-lol-text">{saved.gameCount}g</span>
                               </div>
                             </div>
-                            <b
-                              className={`font-display text-section tabular-nums ${wr >= 50 ? "text-lol-win" : "text-lol-loss-text"}`}
-                            >
-                              {wr.toFixed(1)}%
+                            <b className="font-display text-section tabular-nums">
+                              <WinRate
+                                rate={wr}
+                                games={saved.decidedGames}
+                                mode={qualityMode(queue)}
+                              />
                             </b>
                           </div>
                           <Progress

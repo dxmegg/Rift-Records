@@ -252,6 +252,7 @@ assert.equal(premadeGroups(undefined).size, 0);
     assert.equal(qualityTier("winRate", 70, "mayhem", 40), "great");
     assert.equal(qualityTier("winRate", 100, "mayhem", 10), "prestige");
     assert.equal(qualityTier("winRate", 60, "mayhem", 30), "good");
+    assert.equal(qualityTier("winRate", 100, "mayhem", 9), null);
     assert.equal(qualityTier("winRate", 40, "mayhem", 10), "fair");
     assert.equal(qualityTier("winRate", 40, "mayhem", 100), "poor");
     // ARAM, Arena and SR keep the plain 45 / 50 / 55 / 60 / 70; the ALL view (no mode) gets no colour

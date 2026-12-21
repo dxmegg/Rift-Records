@@ -80,7 +80,7 @@ export function ScoreBreakdownTrigger({
             onClick={() => setOpen(true)}
           >
             <span
-              className={`rounded-tile text-center font-display font-bold tabular-nums ring-1 ring-transparent transition-colors group-hover:ring-lol-text-bright/70 ${compact ? "w-11 py-0.5 text-title" : "w-14 py-1.5 text-section"} ${scorePillClass(score)}`}
+              className={`rounded-tile text-center font-display font-bold tabular-nums ring-1 ring-lol-text-bright/25 transition-colors group-hover:ring-lol-text-bright/70 ${compact ? "w-11 py-0.5 text-title" : "w-14 py-1.5 text-section"} ${scorePillClass(score)}`}
             >
               {score.toFixed(0)}
             </span>
@@ -173,8 +173,15 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
         className="flex w-[21%] min-w-36 max-w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-black/20 p-3"
       >
         {groups.map((group) => (
-          <div key={group.label} className="flex flex-col" style={{ flexGrow: group.rows.length }}>
-            <h3 className={`px-2 pb-2 ${LABEL}`}>{group.label}</h3>
+          <div key={group.label} className="flex flex-col">
+            <h3 className={`flex items-center justify-between px-2 pb-1 ${LABEL}`}>
+              {group.label}
+              {group.rows[0] && (
+                <span className={group.rows[0].p.win ? "text-lol-win" : "text-lol-loss-text"}>
+                  {group.rows[0].p.win ? "Win" : "Loss"}
+                </span>
+              )}
+            </h3>
             {group.rows.map((r) => (
               <button
                 key={r.p.participantId}
@@ -182,11 +189,11 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
                 aria-pressed={r.p === player}
                 autoFocus={r.p === player}
                 onClick={() => setPicked(r.p.participantId)}
-                className={`flex min-h-9 w-full flex-1 items-center gap-2 rounded-inner px-2 text-left text-[14px] hover:bg-lol-card-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson ${
+                className={`flex h-10 w-full shrink-0 items-center gap-2 rounded-inner px-2 text-left text-[14px] hover:bg-lol-card-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson ${
                   r.p === player ? "bg-lavender/15 font-semibold text-lol-text-bright" : ""
                 }`}
               >
-                <ChampionIcon championId={r.p.championId} size={38} className="rounded-tile" />
+                <ChampionIcon championId={r.p.championId} size={30} className="rounded-tile" />
                 <span
                   className="min-w-0 flex-1 truncate"
                   title={[getChampionName(champData, r.p.championId), r.p.gameName]
@@ -197,7 +204,7 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
                   {r.p === owner && <span className="ml-1 text-lol-crimson-bright">· You</span>}
                 </span>
                 <span
-                  className={`font-mono text-[15px] font-bold tabular-nums ${r.score == null ? "" : scoreClass(r.score)}`}
+                  className={`font-display text-[15px] font-bold tabular-nums ${r.score == null ? "" : scoreClass(r.score)}`}
                 >
                   {r.score?.toFixed(0) ?? "—"}
                 </span>
@@ -208,7 +215,7 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="relative isolate flex shrink-0 items-center gap-4 overflow-hidden px-6 py-8 pr-14">
+        <header className="on-art relative isolate flex shrink-0 items-center gap-4 overflow-hidden px-6 py-8 pr-14">
           {artKey && (
             <img
               src={CHAMPION_SPLASH_URL(artKey)}
@@ -331,7 +338,7 @@ export function Breakdown({
   lobby: number;
   // Compare with this account's games only
   onlyPuuid?: string;
-  // The score summary sits straight on the window, without its own box
+  // In the rating window the summary is an outlined panel rather than a filled box
   plain?: boolean;
 }) {
   const [openKey, setOpenKey] = useState<ScoreComponentKey | null>(null);
@@ -372,7 +379,7 @@ export function Breakdown({
   return (
     <>
       <div
-        className={`flex items-center gap-5 ${plain ? "" : "rounded-inner bg-black/40 px-5 py-4"}`}
+        className={`flex items-center gap-5 ${plain ? "rounded-card border border-line px-5 py-4" : "rounded-inner bg-black/40 px-5 py-4"}`}
       >
         <div className="flex shrink-0 flex-col items-center gap-1.5">
           <ScoreRing score={breakdown.score} />
@@ -435,7 +442,7 @@ export function Breakdown({
             Points
           </span>
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
           {rows.map((c) => {
             const tone = c.rank == null ? null : placeTone(c.rank, size);
             const open = openKey === c.key;
@@ -454,16 +461,12 @@ export function Breakdown({
               .filter(Boolean)
               .join(" ");
             return (
-              <div
-                role="row"
-                key={c.key}
-                className="overflow-hidden rounded-card border border-lol-border/60 bg-lol-card/60"
-              >
+              <div role="row" key={c.key}>
                 <button
                   type="button"
                   aria-expanded={open}
                   onClick={() => setOpenKey(open ? null : c.key)}
-                  className={`${COLUMNS} w-full px-3 py-3.5 text-left text-[16px] transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson`}
+                  className={`${COLUMNS} w-full px-3 py-2.5 text-left text-body transition-colors hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-lol-crimson`}
                 >
                   <span role="cell" className="flex items-center gap-2">
                     <ChevronRightIcon
@@ -474,7 +477,7 @@ export function Breakdown({
                       {COMPONENT_LABELS[c.key]}
                     </span>
                   </span>
-                  <span role="cell" className="text-right font-mono tabular-nums">
+                  <span role="cell" className="text-right font-display tabular-nums">
                     {componentValue(c, c.value)}
                   </span>
                   <span role="cell" className="flex items-center gap-2">
@@ -490,7 +493,7 @@ export function Breakdown({
                             }}
                           />
                         </span>
-                        <b className={`w-11 text-right font-mono tabular-nums ${tone.text}`}>
+                        <b className={`w-11 text-right font-display tabular-nums ${tone.text}`}>
                           {ordinal(c.rank)}
                         </b>
                       </>
@@ -498,8 +501,8 @@ export function Breakdown({
                       <span className="ml-auto text-lol-text">—</span>
                     )}
                   </span>
-                  <span role="cell" className="text-right font-mono tabular-nums">
-                    <b className="text-[17px] text-lol-text-bright">{Math.round(c.points)}</b> /{" "}
+                  <span role="cell" className="text-right font-display tabular-nums">
+                    <b className="text-lol-text-bright">{Math.round(c.points)}</b> /{" "}
                     {Math.round(c.weight)}
                   </span>
                 </button>
@@ -515,9 +518,9 @@ export function Breakdown({
             <div
               role="row"
               key={b.label}
-              className="flex items-center gap-3 rounded-card border border-lol-gold/40 bg-lol-gold/10 px-4 py-3 text-[15px]"
+              className="flex items-center gap-3 py-2.5 pr-3 pl-9 text-body"
             >
-              <span role="cell" className="font-semibold text-lol-gold-light">
+              <span role="cell" className="font-semibold text-lol-text-bright">
                 {b.label}
               </span>
               {b.note && (
@@ -527,7 +530,7 @@ export function Breakdown({
               )}
               <span
                 role="cell"
-                className="ml-auto font-mono font-bold tabular-nums text-lol-gold-light"
+                className="ml-auto font-display font-bold tabular-nums text-lol-gold-light"
               >
                 {b.points > 0 ? "+" : "−"}
                 {Math.round(Math.abs(b.points))}

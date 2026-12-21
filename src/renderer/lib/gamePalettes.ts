@@ -3,6 +3,11 @@
 // (full class names, not a prefix plus a hex) so the scanner sees them.
 // scripts/check-colors.mjs guards that no other file adds a raw hex.
 
+// A game colour used as text or a text-like mark: the light theme darkens it for contrast.
+// Classes below spell the same mix out in full, for the Tailwind scanner.
+export const onTheme = (color: string) =>
+  `color-mix(in srgb, ${color} var(--theme-game-mix), black)`;
+
 export const achievementTiers = {
   iron: "#8a807c",
   bronze: "#b07a4f",
@@ -39,42 +44,47 @@ export const runeTrees = {
   fallback: "#94A3B8",
 } as const;
 export const abilityText = {
-  magicdamage: "text-[#4ab3f5]",
-  magic: "text-[#4ab3f5]",
-  scaleap: "text-[#4ab3f5]",
-  magicpen: "text-[#4ab3f5]",
-  physicaldamage: "text-[#ff8c66]",
-  physical: "text-[#ff8c66]",
-  scalead: "text-[#ff8c66]",
-  armorpen: "text-[#ff8c66]",
-  scalelethality: "text-[#ff8c66]",
-  truedamage: "text-[#f0e6d2]",
-  shield: "text-[#a0c4e0]",
-  speed: "text-[#78d6b0]",
-  ms: "text-[#78d6b0]",
-  scalemana: "text-[#5b8dd6]",
-  scalearmor: "text-[#f5d76e]",
-  scalemr: "text-[#b0a0f0]",
-  scaleabilityhaste: "text-[#7fd4c1]",
-  scalecrit: "text-[#ff6b6b]",
-  scaleaf: "text-[#4ab3f5]",
-  crit: "text-[#ff6b6b]",
-  attackspeed: "text-[#f5a623]",
-  onhit: "text-[#f5a623]",
-  status: "text-[#d4a0ff]",
-  keywordstealth: "text-[#b39ddb]",
-  stealth: "text-[#b39ddb]",
-  prismatic: "text-[#e879f9]",
-  raritylegendary: "text-[#ff9b52]",
-  raritymythic: "text-[#ff6b9d]",
+  magicdamage: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#4ab3f5)]",
+  magic: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#4ab3f5)]",
+  scaleap: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#4ab3f5)]",
+  magicpen: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#4ab3f5)]",
+  physicaldamage:
+    "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#ff8c66)]",
+  physical: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#ff8c66)]",
+  scalead: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#ff8c66)]",
+  armorpen: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#ff8c66)]",
+  scalelethality:
+    "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#ff8c66)]",
+  truedamage: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#f0e6d2)]",
+  shield: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#a0c4e0)]",
+  speed: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#78d6b0)]",
+  ms: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#78d6b0)]",
+  scalemana: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#5b8dd6)]",
+  scalearmor: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#f5d76e)]",
+  scalemr: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#b0a0f0)]",
+  scaleabilityhaste:
+    "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#7fd4c1)]",
+  scalecrit: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#ff6b6b)]",
+  scaleaf: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#4ab3f5)]",
+  crit: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#ff6b6b)]",
+  attackspeed: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#f5a623)]",
+  onhit: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#f5a623)]",
+  status: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#d4a0ff)]",
+  keywordstealth:
+    "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#b39ddb)]",
+  stealth: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#b39ddb)]",
+  prismatic: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#e879f9)]",
+  raritylegendary:
+    "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#ff9b52)]",
+  raritymythic: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#ff6b9d)]",
 } as const;
 export const liveAccents = {
-  attackDamage: "text-[#ff8c66]",
-  abilityPower: "text-[#4ab3f5]",
-  abilityHaste: "text-[#7fd4c1]",
-  armor: "text-[#f5d76e]",
-  magicResist: "text-[#b0a0f0]",
-  moveSpeed: "text-[#78d6b0]",
+  attackDamage: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#ff8c66)]",
+  abilityPower: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#4ab3f5)]",
+  abilityHaste: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#7fd4c1)]",
+  armor: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#f5d76e)]",
+  magicResist: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#b0a0f0)]",
+  moveSpeed: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#78d6b0)]",
 } as const;
 export const recordCategories = {
   combat: "#ff6b57",
