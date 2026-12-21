@@ -19,7 +19,7 @@ const PAGES: [segment: string, name: string, artKey?: string][] = [
   ["misc", "Others’ picks", "Akali"],
   ["data", "Storage", "Bard"],
   ["help", "Help", "Soraka"],
-  ["tools", "How your score works", "Viktor"],
+  ["tools", "What makes your score", "Viktor"],
   ["settings", "Settings", "Orianna"],
   ["whats-new", "What’s new", "Zoe"],
 ];
