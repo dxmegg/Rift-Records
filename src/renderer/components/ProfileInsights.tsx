@@ -27,7 +27,7 @@ const SESSION_ICONS = 14;
 const AUGMENTS_COLLAPSED = 5;
 // Name column is capped so Picks sits right beside it and the champions fill the middle
 const AUGMENT_COLS =
-  "grid-cols-[minmax(160px,1.3fr)_52px_minmax(164px,1fr)_minmax(110px,1.1fr)_64px_76px_minmax(100px,1fr)_44px]";
+  "grid-cols-[minmax(130px,1.3fr)_46px_minmax(122px,1fr)_minmax(102px,1.1fr)_54px_60px_minmax(85px,1fr)_36px]";
 
 const RARITIES = [
   {
@@ -139,7 +139,7 @@ export function ProfileAugments({
   const visible = showAll ? rows : rows.slice(0, AUGMENTS_COLLAPSED);
 
   return (
-    <div className="grid grid-cols-1 gap-5 min-[1800px]:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-5 min-[1440px]:grid-cols-[minmax(0,2.3fr)_minmax(0,1fr)]">
       <Panel variant="tile" className="flex flex-col">
         <SectionTitle
           aside={<span className="text-body text-lol-text">{stats?.length ?? 0} unique</span>}
@@ -175,11 +175,11 @@ export function ProfileAugments({
             No augments for this selection.
           </p>
         ) : (
-          // The columns need 880px: a narrow window scrolls them instead of cutting them off
+          // The columns need 720px: a narrow window scrolls them instead of cutting them off
           <div className="overflow-x-auto">
-            <div className="min-w-[880px]">
+            <div className="min-w-[720px]">
               <div
-                className={`grid ${AUGMENT_COLS} items-center gap-x-3 px-2 pb-1.5 font-display text-label font-bold uppercase tracking-widest text-lol-text`}
+                className={`grid ${AUGMENT_COLS} items-center gap-x-2 px-2 pb-1.5 font-display text-label font-bold text-lol-text`}
               >
                 <span>Augment</span>
                 <span className="text-right">Picks</span>
@@ -205,10 +205,10 @@ export function ProfileAugments({
                       ]
                         .filter(Boolean)
                         .join("\n")}
-                      className={`grid ${AUGMENT_COLS} items-center gap-x-3 rounded-tile bg-white/[0.03] px-2 py-1.5 transition-colors hover:bg-white/[0.07]`}
+                      className={`grid ${AUGMENT_COLS} items-center gap-x-2 rounded-tile bg-white/[0.03] px-2 py-1 [&_.text-caption]:leading-tight transition-colors hover:bg-white/[0.07]`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <AugmentIcon augmentId={s.augment_id} size={32} />
+                        <AugmentIcon augmentId={s.augment_id} size={40} />
                         <div className="min-w-0">
                           <div className="truncate text-body font-semibold text-lol-text-bright">
                             {getAugmentName(augmentData, s.augment_id)}
@@ -221,7 +221,7 @@ export function ProfileAugments({
                         </div>
                       </div>
                       <div className="text-right">
-                        <div className="font-mono tabular-nums text-body text-lol-text-bright">
+                        <div className="tabular-nums text-caption text-lol-text-bright">
                           {s.picks}×
                         </div>
                         <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.06]">
@@ -231,7 +231,7 @@ export function ProfileAugments({
                           />
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-0.5">
                         {(s.champions ?? []).map((c) => (
                           <div
                             key={c.champion_id}
@@ -240,7 +240,7 @@ export function ProfileAugments({
                           >
                             <ChampionIcon
                               championId={c.champion_id}
-                              size={26}
+                              size={30}
                               className="rounded-tile"
                             />
                             <span className="text-caption font-semibold leading-tight text-lol-text-bright">
@@ -250,7 +250,7 @@ export function ProfileAugments({
                         ))}
                       </div>
                       <div className="flex items-center gap-2">
-                        <b className={`w-14 font-mono tabular-nums text-body ${rateColor(wr)}`}>
+                        <b className={`w-14 tabular-nums text-caption ${rateColor(wr)}`}>
                           {wr.toFixed(1)}%
                         </b>
                         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-lol-loss/40">
@@ -258,7 +258,7 @@ export function ProfileAugments({
                         </div>
                       </div>
                       <b
-                        className={`whitespace-nowrap font-mono text-body tabular-nums ${wr - overallRate > -0.05 ? "text-lol-win" : "text-lol-loss-text"}`}
+                        className={`whitespace-nowrap text-caption tabular-nums ${wr - overallRate > -0.05 ? "text-lol-win" : "text-lol-loss-text"}`}
                       >
                         {wr - overallRate > -0.05 ? "+" : ""}
                         {Math.abs(wr - overallRate) < 0.05
@@ -273,7 +273,7 @@ export function ProfileAugments({
                       <div className="whitespace-nowrap">
                         {s.kills != null && s.deaths != null && s.assists != null ? (
                           <>
-                            <div className="font-mono text-body tabular-nums text-lol-text-bright">
+                            <div className="text-caption tabular-nums text-lol-text-bright">
                               {s.kills.toFixed(1)} /{" "}
                               <span className="text-lol-loss-text">{s.deaths.toFixed(1)}</span> /{" "}
                               {s.assists.toFixed(1)}
@@ -287,7 +287,7 @@ export function ProfileAugments({
                         )}
                       </div>
                       <b
-                        className={`text-right font-mono tabular-nums text-body ${s.avgScore != null ? scoreClass(s.avgScore) : "text-lol-text"}`}
+                        className={`text-right tabular-nums text-caption ${s.avgScore != null ? scoreClass(s.avgScore) : "text-lol-text"}`}
                       >
                         {s.avgScore != null ? s.avgScore.toFixed(0) : "—"}
                       </b>
@@ -299,7 +299,7 @@ export function ProfileAugments({
                 <button
                   type="button"
                   onClick={() => setShowAll((v) => !v)}
-                  className="mx-auto mt-3 rounded-tile border border-lol-border bg-lol-card px-4 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson"
+                  className="mx-auto mt-2 rounded-tile border border-lol-border bg-lol-card px-4 py-1.5 text-body font-medium text-lol-text-bright transition-colors hover:border-lol-crimson"
                 >
                   {showAll ? "Show less" : `Show all ${rows.length}`}
                 </button>
@@ -311,20 +311,16 @@ export function ProfileAugments({
 
       <Panel variant="tile" className="flex flex-col">
         <SectionTitle>Highlights</SectionTitle>
-        <div className="flex flex-1 flex-col gap-3">
+        <div className="flex flex-1 flex-col gap-2">
           {highlights.map((h) => (
             <Link
               key={h.label}
               to={`/augments/${h.row.augment_id}`}
-              className="flex flex-1 items-center gap-3 rounded-card border border-lol-border/60 transition-colors hover:border-lol-crimson/50 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--theme-crimson)_12%,transparent),transparent_70%)] px-3.5 py-3"
+              className="flex flex-1 items-center gap-2 rounded-card border border-lol-border/60 transition-colors hover:border-lol-crimson/50 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--theme-crimson)_12%,transparent),transparent_70%)] px-3 py-1"
             >
-              <AugmentIcon augmentId={h.row.augment_id} size={44} />
+              <AugmentIcon augmentId={h.row.augment_id} size={46} />
               <div className="min-w-0">
-                <div
-                  className={`font-display text-label font-bold uppercase tracking-widest ${h.tone}`}
-                >
-                  {h.label}
-                </div>
+                <div className={`font-display text-label font-bold ${h.tone}`}>{h.label}</div>
                 <div className="truncate font-display text-title font-semibold text-lol-text-bright">
                   {getAugmentName(augmentData, h.row.augment_id)}
                 </div>
@@ -333,14 +329,14 @@ export function ProfileAugments({
             </Link>
           ))}
           {rarityPicks.total > 0 && (
-            <div className="rounded-card border border-lol-border/50 bg-black/20 px-3.5 py-3">
-              <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
+            <div className="rounded-card border border-lol-border/50 bg-black/20 px-3 py-1">
+              <div className="mb-2 font-display text-label font-bold text-lol-text">
                 Picks by rarity
               </div>
               {rarityPicks.rows.map((r) => (
                 <div
                   key={r.key}
-                  className="grid grid-cols-[76px_1fr_44px] items-center gap-2 py-0.5 text-body"
+                  className="grid grid-cols-[76px_1fr_44px] items-center gap-2 py-0.5 text-caption"
                 >
                   <span className={`font-semibold ${r.text}`}>{r.label}</span>
                   <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
@@ -433,48 +429,46 @@ function SessionRow({ session }: { session: Session }) {
   });
   return (
     <div
-      className={`rounded-tile border px-3 py-2 ${
+      className={`flex items-center gap-4 rounded-card border py-2 pl-3 pr-4 ${
         wins >= losses ? "border-lol-win/30 bg-lol-win/5" : "border-lol-loss/30 bg-lol-loss/5"
       }`}
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="text-body font-semibold text-lol-text-bright">{day}</span>
-        <span className="text-caption font-mono tabular-nums text-lol-text">
-          {fmtTime(session.start)}–{fmtTime(session.end)} ·{" "}
+      <div className="w-36 shrink-0">
+        <div className="text-body font-semibold text-lol-text-bright">{day}</div>
+        <div
+          className="whitespace-nowrap text-caption tabular-nums text-lol-text"
+          title={`${fmtTime(session.start)}–${fmtTime(session.end)}`}
+        >
+          {fmtTime(session.start)} ·{" "}
           {fmtDuration(Math.round((session.end - session.start) / 60_000))}
-        </span>
+        </div>
       </div>
-      <div className="mt-1.5 flex items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-wrap gap-1">
-          {session.games.slice(0, SESSION_ICONS).map((g) => (
-            <Link
-              key={g.game_id}
-              to={`/match/${g.game_id}`}
-              className={`rounded-tile p-px transition-[filter] hover:brightness-150 ${
-                g.win ? "bg-lol-win/60" : "bg-lol-loss/60"
-              }`}
-              title={`${g.win ? "Win" : "Loss"} · ${getChampionName(champData, g.champion_id)} · ${g.kills}/${g.deaths}/${g.assists}`}
-            >
-              <ChampionIcon championId={g.champion_id} size={22} className="rounded-tile" />
-            </Link>
-          ))}
-          {hidden > 0 && (
-            <span className="self-center text-caption font-semibold text-lol-text">+{hidden}</span>
-          )}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+        {session.games.slice(0, SESSION_ICONS).map((g) => (
+          <Link
+            key={g.game_id}
+            to={`/match/${g.game_id}`}
+            className={`rounded-tile border-b-2 pb-0.5 transition-[filter] hover:brightness-150 ${
+              g.win ? "border-lol-win" : "border-lol-loss"
+            }`}
+            title={`${g.win ? "Win" : "Loss"} · ${getChampionName(champData, g.champion_id)} · ${g.kills}/${g.deaths}/${g.assists}`}
+          >
+            <ChampionIcon championId={g.champion_id} size={34} className="rounded-tile" />
+          </Link>
+        ))}
+        {hidden > 0 && <span className="text-caption font-semibold text-lol-text">+{hidden}</span>}
+      </div>
+      <div className="w-20 shrink-0 text-right text-body font-semibold tabular-nums">
+        <span className="text-lol-win">{wins}W</span>{" "}
+        <span className="text-lol-loss-text">{losses}L</span>
+      </div>
+      <div className="w-10 shrink-0 text-right">
+        <div
+          className={`text-section font-bold leading-none tabular-nums ${score != null ? scoreClass(score) : ""}`}
+        >
+          {score != null ? score.toFixed(0) : "—"}
         </div>
-        <div className="shrink-0 text-right">
-          <div className="font-mono tabular-nums text-body text-lol-text-bright">
-            <span className="text-lol-win">{wins}W</span>{" "}
-            <span className="text-lol-loss-text">{losses}L</span>
-          </div>
-          <div className="text-caption text-lol-text">
-            {score != null ? (
-              <span className={scoreClass(score)}>score {score.toFixed(0)}</span>
-            ) : (
-              "—"
-            )}
-          </div>
-        </div>
+        <div className="mt-0.5 text-caption text-lol-text">score</div>
       </div>
     </div>
   );
@@ -639,12 +633,10 @@ export function ProfilePlayInsights({
     return (
       <div
         key={label}
-        className="flex flex-col justify-between gap-3 rounded-card border border-lol-border/50 bg-black/20 px-4 py-3"
+        className="flex flex-col justify-between gap-2 rounded-card border border-lol-border/50 bg-black/20 px-4 py-2"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
-            {label}
-          </span>
+          <span className="font-display text-label font-bold text-lol-text">{label}</span>
           <Delta
             value={cur != null && prev != null ? cur - prev : null}
             suffix={opts.suffix}
@@ -664,7 +656,7 @@ export function ProfilePlayInsights({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.3fr_1fr]">
+    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1.55fr_1fr]">
       <Panel variant="tile" accent="var(--color-lol-assist)">
         <SectionTitle
           aside={
@@ -719,9 +711,7 @@ export function ProfilePlayInsights({
                     key={label}
                     className="rounded-card border border-lol-border/50 bg-black/20 px-3 py-2"
                   >
-                    <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
-                      {label}
-                    </div>
+                    <div className="font-display text-label font-bold text-lol-text">{label}</div>
                     <b className={`font-display text-section font-bold leading-tight ${tone}`}>
                       {value}
                     </b>
@@ -844,7 +834,7 @@ export function ProfilePlayInsights({
                       key={label as string}
                       className="rounded-card border border-lol-border/50 bg-black/20 px-3 py-2"
                     >
-                      <div className="font-display text-label font-bold uppercase tracking-widest text-lol-text">
+                      <div className="font-display text-label font-bold text-lol-text">
                         {label as string}
                       </div>
                       <b className={`font-display text-section font-bold leading-tight ${tone}`}>
@@ -896,9 +886,7 @@ export function ProfilePlayInsights({
               })}
             </div>
             <div className="mt-auto border-t border-lol-border/40 pt-3">
-              <div className="mb-2 font-display text-label font-bold uppercase tracking-widest text-lol-text">
-                By weekday
-              </div>
+              <div className="mb-2 font-display text-label font-bold text-lol-text">By weekday</div>
               <div className="grid grid-cols-7 gap-1.5">
                 {weekdays.map((d) => {
                   const wr = rate(d.wins, d.games);

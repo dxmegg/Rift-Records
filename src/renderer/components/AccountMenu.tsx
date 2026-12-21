@@ -1,9 +1,12 @@
+import { Link } from "react-router-dom";
+import { Check, ChevronDown, Users, Settings, ArrowUpRight } from "lucide-react";
+import { shortRegion } from "../../shared/regions";
+import { formatNumber } from "../lib/format";
 import { useEffect, useRef, useState } from "react";
 import type { AccountListItem } from "../../shared/api";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { getAccountsWithData } from "../hooks/useChampions";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
-import { ArrowDownIcon } from "./icons";
 
 const ICON_URL = (id: number) =>
   `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/profile-icons/${id}.jpg`;
@@ -15,13 +18,11 @@ function Avatar({ label, iconId, all }: { label: string; iconId?: number | null;
   return (
     <span
       className={`flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-tile text-caption font-bold ${
-        all
-          ? "bg-gradient-to-br from-lol-crimson/70 to-lol-crimson/20 text-white"
-          : "bg-black/40 text-lol-text-bright"
+        all ? "text-lavender" : "bg-black/40 text-lol-text-bright"
       }`}
     >
       {all ? (
-        "All"
+        <Users className="size-4" />
       ) : iconId != null ? (
         <img src={ICON_URL(iconId)} alt="" className="h-full w-full object-cover" />
       ) : (
@@ -84,7 +85,7 @@ export function AccountMenu() {
   };
 
   const rowClass = (active: boolean) =>
-    `relative flex w-full items-center gap-2.5 rounded-tile px-2.5 py-2 text-left transition-colors ${
+    `relative flex w-full items-center gap-3 rounded-inner px-3 py-3.5 [&>span:first-child]:size-10 text-left transition-colors ${
       active
         ? "bg-card-active text-lol-text-bright"
         : "text-lol-text hover:bg-white/[0.07] hover:text-lol-text-bright"
@@ -97,32 +98,35 @@ export function AccountMenu() {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex max-w-[240px] items-center gap-2 rounded-full border py-1 pl-1 pr-2.5 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+        className={`flex h-[33px] max-w-[240px] items-center gap-2 rounded-full border pl-1 pr-2.5 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
           open
-            ? "border-lol-crimson/60 bg-lol-crimson/15 text-lol-text-bright"
+            ? "border-line-hover bg-card-active text-lol-text-bright"
             : "border-lol-border/60 bg-lol-card/60 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
         }`}
       >
         <Avatar label={label} iconId={current?.profileIconId} all={isAll} />
         <span className="truncate font-semibold">{label}</span>
-        <ArrowDownIcon
+        <ChevronDown
           className={`h-3 w-3 shrink-0 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
         />
       </button>
 
       <div
-        role="listbox"
         aria-hidden={!open}
-        className={`absolute right-0 top-full z-50 mt-2 w-[270px] origin-top-right transition-colors ease-out ${
+        className={`absolute right-0 top-full z-50 mt-2 w-[356px] rounded-panel border border-line bg-lol-card p-2.5 shadow-xl origin-top-right transition-colors ease-out ${
           open
             ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
             : "pointer-events-none -translate-y-1 scale-95 opacity-0"
         }`}
       >
-        <div className="max-h-[380px] overflow-y-auto rounded-card border border-lol-crimson/30 bg-lol-card bg-[linear-gradient(160deg,var(--theme-card-hover),var(--theme-card))] p-1.5">
-          <div className="px-2.5 pb-1.5 pt-1 text-label font-semibold uppercase tracking-[0.18em] text-fg-subtle">
-            Saved accounts
-          </div>
+        <h2 className="px-3 py-2.5 text-title font-semibold text-lol-text-bright">
+          Saved accounts
+        </h2>
+        <div
+          role="listbox"
+          aria-label="Saved accounts"
+          className="max-h-[min(60vh,480px)] overflow-y-auto"
+        >
           <button
             type="button"
             role="option"
@@ -133,11 +137,14 @@ export function AccountMenu() {
           >
             <Avatar label="All" all />
             <span className="min-w-0 flex-1">
-              <span className="block text-body leading-tight">All accounts</span>
-              <span className="block text-caption leading-tight text-fg-subtle">
+              <span className="block text-body font-semibold leading-tight">All accounts</span>
+              <span className="mt-1 block text-caption leading-tight text-lol-text">
                 {accounts.length} accounts
+                {accounts[0]?.uniqueGameCount != null &&
+                  ` · ${formatNumber(accounts[0].uniqueGameCount)} games`}
               </span>
             </span>
+            <Selection active={isAll} />
           </button>
           {accounts.map((account) => {
             const active = account.puuid === activeAccount;
@@ -152,14 +159,45 @@ export function AccountMenu() {
                 className={rowClass(active)}
               >
                 <Avatar label={accountName(account)} iconId={account.profileIconId} />
-                <span className="min-w-0 flex-1 truncate text-body leading-tight">
-                  {accountName(account)}
+                <span className="min-w-0 flex-1">
+                  <span
+                    className="block truncate text-body font-semibold text-lol-text-bright"
+                    title={accountName(account)}
+                  >
+                    {accountName(account)}
+                  </span>
+                  <span className="block text-caption text-lol-text">
+                    {account.platform && shortRegion(account.platform) + " · "}
+                    {formatNumber(account.gameCount)} games
+                    {account.decidedGames > 0 &&
+                      ` · ${((account.wins / account.decidedGames) * 100).toFixed(1)}% WR`}
+                  </span>
                 </span>
+                <Selection active={active} />
               </button>
             );
           })}
         </div>
+        <Link
+          to="/settings"
+          state={{ tab: "accounts" }}
+          tabIndex={open ? 0 : -1}
+          onClick={() => setOpen(false)}
+          className="mt-1 flex items-center gap-3 border-t border-line px-3 py-3 text-body font-semibold text-lol-text hover:text-lol-text-bright"
+        >
+          <Settings className="size-4" />
+          Manage accounts
+          <ArrowUpRight className="ml-auto size-4" />
+        </Link>
       </div>
     </div>
+  );
+}
+
+function Selection({ active }: { active: boolean }) {
+  return active ? (
+    <Check aria-hidden className="size-5 rounded-full bg-lavender p-0.5 text-on-button" />
+  ) : (
+    <span aria-hidden className="size-5 rounded-full border border-line-hover" />
   );
 }

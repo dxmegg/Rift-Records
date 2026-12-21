@@ -42,6 +42,8 @@ const api: ElectronAPI = {
   getMatchHistory: (limit: number, offset: number, filters?: MatchFilters) =>
     ipcRenderer.invoke("db:match-history", limit, offset, filters),
 
+  getMatchSummary: (filters?: MatchFilters) => ipcRenderer.invoke("db:match-summary", filters),
+
   getMatchFilterOptions: (
     filters?: Pick<MatchFilters, "championId" | "patch" | "queue" | "account">,
   ) => ipcRenderer.invoke("db:match-filters", filters),
@@ -361,6 +363,8 @@ const api: ElectronAPI = {
   getChampionAbilities: (championIds: number[]) =>
     ipcRenderer.invoke("dragon:champion-abilities", championIds),
 
+  getChampionSkins: (championId: number) => ipcRenderer.invoke("dragon:champion-skins", championId),
+
   getChampionItemStats: (
     championId: number | null,
     patch?: string,
@@ -538,6 +542,7 @@ const api: ElectronAPI = {
 
   checkForUpdate: () => ipcRenderer.invoke("app:check-update"),
 
+  cancelDownload: () => ipcRenderer.invoke("app:cancel-download"),
   downloadUpdate: (assetUrl: string) => ipcRenderer.invoke("app:download-update", assetUrl),
 
   onUpdateProgress: (callback: (progress: import("../shared/api").UpdateProgress) => void) => {

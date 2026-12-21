@@ -41,7 +41,7 @@ const GROUP_COLOR: Record<RarityGroup, string> = {
 };
 
 // Icon, name, share of games, win rate; a narrow list keeps the first two columns
-const GRID = "@lg:grid-cols-[36px_minmax(0,1fr)_auto_minmax(130px,170px)]";
+const GRID = "@lg:grid-cols-[42px_minmax(0,1fr)_auto_minmax(130px,170px)]";
 const pct = (value: number) => `${value.toFixed(1)}%`;
 const picksText = (picks: number) => `${formatNumber(picks)} ${picks === 1 ? "pick" : "picks"}`;
 
@@ -110,10 +110,10 @@ function AugmentRow({
     >
       <Link
         to={`/augments/${figure.augmentId}`}
-        className={`grid grid-cols-[36px_minmax(0,1fr)] items-center gap-x-3 px-2.5 py-1.5 transition-colors hover:bg-white/[0.05] ${GRID} ${ROW}`}
+        className={`grid grid-cols-[42px_minmax(0,1fr)] items-center gap-x-3 px-2.5 py-3 transition-colors hover:bg-white/[0.05] ${GRID} ${ROW}`}
       >
         <div className="row-span-2 @lg:row-span-1">
-          <AugmentIcon augmentId={figure.augmentId} size={36} />
+          <AugmentIcon augmentId={figure.augmentId} size={50} />
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
@@ -174,7 +174,7 @@ function AugmentList({
   return (
     <div className="@container flex flex-col gap-1.5">
       <div
-        className={`hidden gap-x-3 px-2.5 text-right text-caption uppercase tracking-widest text-lol-text @lg:grid ${GRID}`}
+        className={`hidden gap-x-3 px-2.5 text-right text-caption  text-lol-text @lg:grid ${GRID}`}
       >
         <span className="col-start-3">of games</span>
         <span>win rate</span>
@@ -241,9 +241,7 @@ function RisingFading({
             const list = title === "Rising" ? moves.rising : moves.fading;
             return (
               <div key={title} className="flex flex-col gap-1.5">
-                <div className="text-body font-bold uppercase tracking-widest text-lol-text">
-                  {title}
-                </div>
+                <div className="text-body font-bold  text-lol-text">{title}</div>
                 {list.length === 0 ? (
                   <Empty text="Nothing moved much" />
                 ) : (
@@ -418,7 +416,7 @@ export function Augments({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="app-tile flex flex-wrap items-center gap-x-6 gap-y-2 !px-3 !py-2">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-[1fr_1fr_1fr_1.5fr] [&>div:last-child]:bg-lavender/10">
         <Figure label="augment games" value={formatNumber(data.games)} />
         <Figure label="augments taken" value={formatNumber(picked)} />
         <Figure
@@ -493,11 +491,11 @@ export function Augments({
                       }
                     >
                       <div
-                        className={`grid grid-cols-[76px_minmax(0,1fr)_minmax(120px,170px)] items-center gap-x-3 px-2.5 py-1.5 ${ROW}`}
+                        className={`grid grid-cols-[76px_minmax(0,1fr)_minmax(120px,170px)] items-center gap-x-3 px-2.5 py-3 ${ROW}`}
                       >
                         <div className="flex gap-1">
-                          <AugmentIcon augmentId={c.augmentA} size={36} />
-                          <AugmentIcon augmentId={c.augmentB} size={36} />
+                          <AugmentIcon augmentId={c.augmentA} size={50} />
+                          <AugmentIcon augmentId={c.augmentB} size={50} />
                         </div>
                         <div className="min-w-0">
                           <div className="truncate text-title font-bold text-lol-text-bright">

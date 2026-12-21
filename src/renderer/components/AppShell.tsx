@@ -1,8 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Sidebar } from "./Sidebar";
 import RecoveryBanner from "./RecoveryBanner";
-import { Rail } from "./Rail";
+import { Rail, useSidebarCollapsed } from "./Rail";
 import { TopBar } from "./TopBar";
 import { NewGameToasts } from "./NewGameToasts";
 import { ConfirmHost } from "./ConfirmHost";
@@ -15,7 +14,22 @@ import { QUEUE_SCOPE_MAYHEM } from "../../shared/queues";
 
 export function AppShell() {
   const { pathname } = useLocation();
-
+  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
+  // The page area's width drives the reference's proportional sizes (--cw, see global.css)
+  const areaRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = areaRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      // Derived tokens are computed on :root, before descendants inherit them.
+      if (entry) document.documentElement.style.setProperty("--cw", `${entry.contentRect.width}px`);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty("--cw");
+    };
+  }, []);
   useEffect(() => {
     void startUpdater();
   }, []);
@@ -56,20 +70,21 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex h-full w-full min-h-0">
-      <Rail />
-      <Sidebar />
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <TopBar />
+    <div className="relative flex h-full w-full min-h-0 bg-bg-base">
+      <Rail collapsed={collapsed} />
+      <div ref={areaRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <TopBar collapsed={collapsed} onToggleSidebar={toggleCollapsed} />
         <RecoveryBanner />
-        {/* keyed by path so every page change replays the entrance and starts scrolled to the top */}
+        {/* keyed by path so every page change starts scrolled to the top */}
         <main
           key={pathname}
-          className="page-enter flex min-h-0 flex-1 flex-col overflow-y-auto p-6 [scrollbar-gutter:stable]"
+          className="isolate flex min-h-0 flex-1 flex-col overflow-y-auto px-[var(--rr-gutter)] pb-8 pt-6 [scrollbar-gutter:stable]"
         >
           {/* inside the keyed main: a broken page keeps the navigation, and leaving it recovers */}
           <ErrorBoundary>
-            <Outlet />
+            <div className="flex shrink-0 grow flex-col animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-out">
+              <Outlet />
+            </div>
           </ErrorBoundary>
         </main>
       </div>

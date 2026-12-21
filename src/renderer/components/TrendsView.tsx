@@ -1,4 +1,6 @@
-import type { CSSProperties, ReactNode } from "react";
+import { StatHeader } from "./StatHeader";
+import { FilterChip } from "./FilterChip";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { qualityMode } from "../../shared/queues";
 import { qualityTier } from "../lib/quality";
 import { QualityValue } from "./QualityValue";
@@ -96,7 +98,10 @@ export function Figure({
   note,
   className = "text-lol-text-bright",
   style,
+  art,
 }: {
+  // Splash behind the right side of the tile
+  art?: string;
   label: string;
   value: ReactNode;
   note?: ReactNode;
@@ -105,17 +110,22 @@ export function Figure({
   style?: CSSProperties;
 }) {
   return (
-    <div className="border-l border-lol-border px-3">
+    <div className="relative isolate flex min-h-28 flex-col justify-center overflow-hidden rounded-panel bg-lol-card p-5">
+      {art && (
+        <img
+          alt=""
+          src={art}
+          className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover object-[70%_20%] opacity-40 [mask-image:linear-gradient(90deg,transparent,black)]"
+        />
+      )}
       <div
-        className={`font-display text-section font-bold leading-tight tabular-nums ${className}`}
+        className={`font-display text-lead font-bold leading-tight tabular-nums ${className}`}
         style={style}
       >
         {value}
       </div>
-      <div className="text-caption uppercase tracking-widest text-lol-text">
-        {label}
-        {note && <span className="text-body normal-case tracking-normal"> {note}</span>}
-      </div>
+      <div className="text-body text-lol-text">{label}</div>
+      {note && <div className="text-body text-lol-text">{note}</div>}
     </div>
   );
 }
@@ -176,111 +186,111 @@ export function TrendsView({
     );
   };
 
+  const content = useRef<HTMLDivElement>(null);
+  const showTop = () => {
+    const section = content.current;
+    const scroller = section?.closest("main");
+    if (section && scroller) {
+      const offset = section.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+      if (offset < 0) scroller.scrollTop += offset;
+    }
+  };
   const bar = (
-    <div className="app-tile @container flex shrink-0 flex-col gap-1.5 !px-3 !py-2">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-display text-headline font-bold text-lol-text-bright">Trends</h1>
-        <Figure label="matches" value={ready ? formatNumber(games) : "—"} />
-        <Figure
-          label="win rate"
-          value={ready ? `${average.toFixed(1)}%` : "—"}
-          note={versus(average, before ? rate(before.wins, before.games) : null, 1)}
-          className={average >= 50 ? "text-lol-win" : "text-lol-loss-text"}
-        />
-        <Figure
-          label="kda"
-          value={
-            ready ? (
-              <QualityValue tier={qualityTier("kda", kdaNow, qualityMode(queue))}>
-                {kdaNow.toFixed(2)}
-              </QualityValue>
-            ) : (
-              "—"
-            )
-          }
-          note={versus(
-            kdaNow,
-            before ? kdaOf(before.kills, before.deaths, before.assists) : null,
-            2,
-          )}
-        />
-        <Figure
-          label="score"
-          value={
-            scoreNow != null ? (
-              <QualityValue tier={qualityTier("score", scoreNow, null)}>
-                {scoreNow.toFixed(0)}
-              </QualityValue>
-            ) : (
-              "—"
-            )
-          }
-          note={scoreNow != null ? versus(scoreNow, before?.score, 1) : undefined}
-        />
-        <Figure
-          label="played"
-          value={ready ? `${Math.round(total((d) => d.duration_sum) / 3600)}h` : "—"}
-          note={ready ? `${(games / data.daily.length).toFixed(1)} a day` : undefined}
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <nav className="flex flex-wrap gap-0.5" aria-label="Trend tabs">
-          {tabs.map((t) => (
-            <button
-              type="button"
-              key={t.id}
-              aria-pressed={tab === t.id}
-              onClick={() => setTab(t.id)}
-              className={`rounded-tile px-2.5 py-1 font-display text-title @min-[1250px]:px-3 font-bold uppercase tracking-wider transition-colors ${
-                tab === t.id
-                  ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
-                  : "text-lol-text-bright hover:bg-white/[0.08]"
-              }`}
-            >
-              {t.title}
-            </button>
-          ))}
-        </nav>
-        <InfoTip>{TABS.find((t) => t.id === tab)?.about}</InfoTip>
-        <div
-          className="ml-auto inline-flex flex-wrap gap-1 @max-[979px]:ml-0 @max-[979px]:w-full rounded-tile border-2 border-[color-mix(in_srgb,var(--theme-crimson)_45%,var(--theme-border))] bg-[var(--theme-card)] p-0.5"
-          role="group"
-          aria-label="Time range"
-        >
-          {TIME_RANGES.map((range) => (
-            <button
-              type="button"
-              key={range.value}
-              aria-pressed={timeRange === range.value}
-              aria-label={range.label}
-              title={range.label}
-              onClick={() => setTimeRange(range.value)}
-              className={`rounded-tile px-2.5 py-1 font-display text-body @max-[979px]:flex-1 font-bold transition-colors ${
-                timeRange === range.value
-                  ? "bg-card-active text-lol-text-bright ring-1 ring-inset ring-line-hover"
-                  : "text-lol-text-bright hover:bg-white/[0.08]"
-              }`}
-            >
-              <span className="hidden @max-[979px]:inline @min-[1250px]:inline">{range.label}</span>
-              <span className="@max-[979px]:hidden @min-[1250px]:hidden">{range.short}</span>
-            </button>
-          ))}
-        </div>
+    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-1 [&_button]:py-1.5 [&_button]:text-body rounded-panel bg-lol-card/90 p-2 backdrop-blur-[16px]">
+      <nav className="flex flex-wrap gap-1" aria-label="Trend tabs">
+        {tabs.map((t) => (
+          <FilterChip
+            key={t.id}
+            active={tab === t.id}
+            onClick={() => {
+              showTop();
+              setTab(t.id);
+            }}
+          >
+            {t.title}
+          </FilterChip>
+        ))}
+      </nav>
+      <InfoTip>{TABS.find((t) => t.id === tab)?.about}</InfoTip>
+      <div className="ml-auto flex flex-wrap gap-1" role="group" aria-label="Time range">
+        {TIME_RANGES.map((range) => (
+          <FilterChip
+            key={range.value}
+            active={timeRange === range.value}
+            title={range.label}
+            onClick={() => {
+              showTop();
+              setTimeRange(range.value);
+            }}
+          >
+            <span aria-hidden="true">{range.short}</span>
+            <span className="sr-only">{range.label}</span>
+          </FilterChip>
+        ))}
       </div>
     </div>
   );
 
-  // The bar stays put; only the tab's content scrolls beneath it
   const frame = (body: ReactNode) => (
-    <div className="flex min-h-0 w-full flex-1 flex-col gap-3">
-      {bar}
-      <div className="flex min-h-0 flex-1 flex-col gap-3 scroll-themed overflow-y-auto pr-1">
+    <div className="flex w-full flex-col gap-6 [&>section:first-child_dl]:mt-2">
+      <StatHeader
+        large
+        title="Trends"
+        artKey="Lux"
+        stats={[
+          { label: "Matches", value: ready ? formatNumber(games) : "—" },
+          {
+            label: "Win rate",
+            value: ready ? average.toFixed(1) + "%" : "—",
+            display: ready ? (
+              <span className={average >= 50 ? "text-lol-win" : "text-lol-loss-text"}>
+                {average.toFixed(1)}%
+              </span>
+            ) : undefined,
+            sub: versus(average, before ? rate(before.wins, before.games) : null, 1),
+          },
+          {
+            label: "KDA",
+            value: ready ? kdaNow.toFixed(2) : "—",
+            display: ready ? (
+              <QualityValue tier={qualityTier("kda", kdaNow, qualityMode(queue))}>
+                {kdaNow.toFixed(2)}
+              </QualityValue>
+            ) : undefined,
+            sub: versus(
+              kdaNow,
+              before ? kdaOf(before.kills, before.deaths, before.assists) : null,
+              2,
+            ),
+          },
+          {
+            label: "Rift Rating",
+            value: scoreNow?.toFixed(0) ?? "—",
+            display:
+              scoreNow != null ? (
+                <QualityValue tier={qualityTier("score", scoreNow, null)}>
+                  {scoreNow.toFixed(0)}
+                </QualityValue>
+              ) : undefined,
+            sub: scoreNow != null ? versus(scoreNow, before?.score, 1) : undefined,
+          },
+          {
+            label: "Time played",
+            value: ready ? Math.round(total((d) => d.duration_sum) / 3600) + "h" : "—",
+          },
+          {
+            label: "Games / active day",
+            value: ready ? (games / data.daily.length).toFixed(1) : "—",
+          },
+        ]}
+      />
+      <div ref={content} className="flex flex-col gap-5">
+        {bar}
         {body}
       </div>
     </div>
   );
 
-  // The matchup panels run their own queries, so a period without games must not hide them
   if (tab === "matchups") return frame(matchups);
   if (tab === "deaths") return frame(deaths);
   if (tab === "augments") return frame(augments);

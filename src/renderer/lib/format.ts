@@ -23,6 +23,12 @@ export function formatPlaytime(seconds: number): string {
   return `${hours}h ${mins}m`;
 }
 
+// formatPlaytime that keeps the minutes past 100 hours, for headline totals
+export function formatPlaytimeExact(seconds: number): string {
+  const text = formatPlaytime(seconds);
+  return seconds >= 360000 ? `${text} ${Math.floor((seconds % 3600) / 60)}m` : text;
+}
+
 // When a game ended, for "… ago": game_creation is the start, game_duration in seconds.
 // shortcut: ends a minute or two early (creation is before the loading screen); the raw payload's end time would be exact
 export function gameEndedAt(game: { game_creation: number; game_duration: number }): number {
@@ -90,6 +96,14 @@ export function formatCompact(value: number): string {
   if (abs >= 1_000_000) return `${formatPlain(value / 1_000_000, 1)}M`;
   if (abs >= 100_000) return `${formatPlain(value / 1000, 0)}K`;
   return formatNumber(value);
+}
+
+// Narrow axis labels: 6 821 becomes 6.8k, so a 42px value axis does not cut it
+export function formatAxis(value: number): string {
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${formatPlain(value / 1_000_000, 1)}M`;
+  if (abs >= 1000) return `${formatPlain(value / 1000, abs >= 10_000 ? 0 : 1)}k`;
+  return formatNumber(Math.round(value));
 }
 
 export function formatNumber(n: number): string {

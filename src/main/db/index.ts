@@ -43,6 +43,7 @@ export {
 export {
   getMatchHistory,
   getMatchFilterOptions,
+  getMatchSummary,
   getMatchDetail,
   getChampionMatchHistory,
   toggleFavorite,

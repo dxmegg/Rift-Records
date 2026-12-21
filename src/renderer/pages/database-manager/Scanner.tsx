@@ -218,7 +218,7 @@ function CheckRow({
                           <tr key={game.gameId} className="border-t border-white/[0.04]">
                             <td className="w-8 py-1">
                               {game.championId !== null && (
-                                <ChampionIcon championId={game.championId} size={22} />
+                                <ChampionIcon championId={game.championId} size={30} />
                               )}
                             </td>
                             <td className="whitespace-nowrap py-1 pr-3 font-mono tabular-nums text-lol-text-bright">

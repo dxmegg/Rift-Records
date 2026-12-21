@@ -39,19 +39,19 @@ export function UpdateButton() {
         aria-label={label}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`group relative flex h-8 w-8 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+        className={`group relative flex size-[33px] items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
           open
             ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
             : "border-lol-border/60 bg-lol-card/60 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
         }`}
       >
-        <DownloadIcon className="h-4 w-4" />
+        <DownloadIcon className="h-[19px] w-[19px]" />
         {info?.hasUpdate && (
           <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-lol-win" />
         )}
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 w-[440px] rounded-card border border-lol-border bg-[var(--theme-card)] p-4 text-left">
+        <div className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100vh-80px)] w-[416px] overflow-y-auto rounded-panel border border-line bg-lol-card p-5 shadow-xl text-left">
           <UpdatePanel />
         </div>
       )}

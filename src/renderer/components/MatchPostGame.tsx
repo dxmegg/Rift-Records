@@ -1,21 +1,22 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { FilterChip } from "./FilterChip";
-import type { MatchTeamRecord, ParsedParticipant } from "../../shared/api";
+import { MatchHeading } from "./MatchHeading";
+import type { ParsedParticipant } from "../../shared/api";
 import { formatNumber } from "../lib/format";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { Title } from "./live/shared";
-import { Panel } from "./Panel";
 
 type Data = Record<string, any>;
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="min-w-[200px] rounded-card border border-lol-border/60 bg-black/25 px-4 py-2.5">
-      <div className="mb-1 text-label font-bold uppercase tracking-widest text-lol-text">
+    <div className="min-w-0 rounded-panel bg-lol-card px-6 py-10 [overflow-wrap:anywhere]">
+      <div className="mb-4 text-[clamp(18px,1.1vw,22px)] font-semibold text-lol-text-bright">
         {title}
       </div>
-      <div className="text-body font-mono tabular-nums text-lol-text-bright">{children}</div>
+      <div className="space-y-3 text-[clamp(16px,0.93vw,19px)] leading-relaxed tabular-nums text-lol-text-bright">
+        {children}
+      </div>
     </div>
   );
 }
@@ -45,12 +46,14 @@ export function MatchPostGame({
   if (Object.keys(post).length === 0) return null;
 
   return (
-    <Panel variant="tile">
-      <Title>After the game</Title>
-      <div className="flex flex-wrap gap-2">
+    <section className="flex flex-col gap-3">
+      <MatchHeading title="After the game." />
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-5">
         {mastery && (
           <Block title="Grade and mastery">
-            <div>Grade {mastery.grade || "—"}</div>
+            <div className="text-section font-semibold text-lavender">
+              Grade {mastery.grade || "—"}
+            </div>
             <div>+{formatNumber(mastery.pointsGained ?? 0)} points</div>
             <div>Mastery level {mastery.level}</div>
             <div>Marks earned: {mastery.tokensEarned ?? 0}</div>
@@ -104,68 +107,10 @@ export function MatchPostGame({
         )}
       </div>
       {(challenges.length > CHALLENGES_SHOWN || statstones.length > 0 || counters.length > 0) && (
-        <FilterChip className="mt-3" onClick={() => setShowAll((v) => !v)}>
+        <FilterChip className="w-full !rounded-inner" onClick={() => setShowAll((v) => !v)}>
           {showAll ? "Show less" : "Show all"}
         </FilterChip>
       )}
-    </Panel>
-  );
-}
-
-const TEAM_ROWS: Array<[string, keyof MatchTeamRecord, boolean?]> = [
-  ["Towers", "tower_kills"],
-  ["Inhibitors", "inhibitor_kills"],
-  ["Barons", "baron_kills"],
-  ["Dragons", "dragon_kills"],
-  ["Rift heralds", "rift_herald_kills"],
-  ["Voidgrubs", "horde_kills"],
-  ["Atakhan", "atakhan_kills"],
-  ["First blood", "first_blood", true],
-  ["First tower", "first_tower", true],
-  ["First baron", "first_baron", true],
-  ["First dragon", "first_dragon", true],
-  ["First herald", "first_herald", true],
-];
-
-const RIFT_ONLY = /baron|dragon|herald|horde|atakhan/;
-
-export function MatchTeams({
-  teams,
-  abyss,
-}: {
-  teams: MatchTeamRecord[] | undefined;
-  abyss: boolean;
-}) {
-  if (!teams?.length) return null;
-  const rows = TEAM_ROWS.filter(([, key]) => !(abyss && RIFT_ONLY.test(key)));
-  return (
-    <div className="app-tile shrink-0 overflow-x-auto p-3">
-      <table className="w-full text-body font-mono tabular-nums">
-        <thead>
-          <tr className="text-lol-gold">
-            <th className="px-3 text-left">Team</th>
-            {rows.map(([label]) => (
-              <th key={label} className="px-2 text-center font-semibold">
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {teams.map((team) => (
-            <tr key={team.team_id} className="text-lol-text-bright">
-              <td className={`px-3 py-1 ${team.win ? "text-lol-win" : "text-lol-loss-text"}`}>
-                {team.team_id === 100 ? "Blue" : team.team_id === 200 ? "Red" : team.team_id}
-              </td>
-              {rows.map(([label, key, flag]) => (
-                <td key={label} className="px-2 text-center">
-                  {flag ? (team[key] ? "✓" : "—") : team[key]}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    </section>
   );
 }

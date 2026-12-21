@@ -1,3 +1,5 @@
+import { Download, Globe, Sparkles } from "lucide-react";
+import ChampionIcon from "./ChampionIcon";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -31,6 +33,7 @@ function useJobNotifications() {
       known = new Map(jobs.map((job) => [job.id, job.state]));
       for (const job of ended) {
         notify({
+          icon: "transfer",
           title: `${ENDED[job.state]}: ${job.title}`,
           description: job.error ?? undefined,
           path: JOBS_PATH,
@@ -51,6 +54,7 @@ function useUpdateNotification() {
     if (!info?.hasUpdate || !info.latest || told.current === info.latest) return;
     told.current = info.latest;
     notify({
+      icon: "update",
       title: `Version ${info.latest} is available`,
       description: "Install it with the download button in the top bar.",
     });
@@ -91,29 +95,27 @@ export function NotificationCenter() {
       <PopoverTrigger
         title={label}
         aria-label={label}
-        className={`titlebar-no-drag relative flex h-8 w-8 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+        className={`titlebar-no-drag relative flex size-[33px] items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
           open
             ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
             : "border-lol-border/60 bg-lol-card/60 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
         }`}
       >
-        <BellIcon className="h-4 w-4" />
+        <BellIcon className="h-[19px] w-[19px]" />
         {unread > 0 && (
           <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-lol-crimson px-1 text-center text-caption font-bold leading-4 text-on-accent">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
       </PopoverTrigger>
-      <PopoverContent className="w-80 border-lol-border bg-lol-card p-0 text-lol-text">
-        <div className="flex items-center justify-between border-b border-lol-border/60 px-3 py-2">
-          <span className="text-label font-bold uppercase tracking-widest text-fg-subtle">
-            Notifications
-          </span>
+      <PopoverContent className="w-[386px] rounded-panel border-line bg-lol-card p-0 text-lol-text">
+        <div className="flex items-center justify-between border-b border-lol-border/60 px-5 py-4">
+          <span className="text-title font-semibold text-lol-text-bright">Notifications</span>
           {list.length > 0 && (
             <button
               type="button"
               onClick={clearNotifications}
-              className="text-caption text-lol-text hover:text-lol-text-bright"
+              className="text-caption text-lavender hover:text-lol-text-bright"
             >
               Clear all
             </button>
@@ -122,12 +124,23 @@ export function NotificationCenter() {
         {list.length === 0 ? (
           <p className="px-3 py-6 text-center text-body">Nothing yet.</p>
         ) : (
-          <ul className="max-h-96 overflow-y-auto">
+          <ul className="max-h-[min(430px,72vh)] overflow-y-auto">
             {list.map((item) => (
               <li
                 key={item.id}
-                className="group flex items-start gap-2 border-b border-lol-border/40 px-3 py-2 last:border-b-0 hover:bg-white/5"
+                className="group flex items-center gap-3 border-b border-lol-border/40 px-5 py-[11px] last:border-b-0 hover:bg-white/5"
               >
+                {item.championId != null ? (
+                  <ChampionIcon size={48} championId={item.championId} className="rounded-inner" />
+                ) : item.icon === "transfer" ? (
+                  <Globe className="size-10 shrink-0 rounded-inner bg-lol-win/10 p-2.5 text-lol-win" />
+                ) : item.icon === "update" ? (
+                  <Download className="size-10 shrink-0 rounded-inner bg-lol-assist/10 p-2.5 text-lol-assist" />
+                ) : item.path === "/whats-new" || item.icon === "release" ? (
+                  <Sparkles className="size-10 shrink-0 rounded-inner bg-lavender/10 p-2.5 text-lavender" />
+                ) : (
+                  <BellIcon className="size-10 shrink-0 rounded-inner bg-lavender/10 p-2.5 text-lavender" />
+                )}
                 <button
                   type="button"
                   disabled={!item.path}
@@ -138,7 +151,7 @@ export function NotificationCenter() {
                   }}
                   className="min-w-0 flex-1 text-left disabled:cursor-default"
                 >
-                  <p className="text-body text-lol-text-bright">{item.title}</p>
+                  <p className="text-body font-semibold text-lol-text-bright">{item.title}</p>
                   {item.description && (
                     <p className="text-caption [overflow-wrap:anywhere]">{item.description}</p>
                   )}
@@ -153,7 +166,7 @@ export function NotificationCenter() {
                   onClick={() => removeNotification(item.id)}
                   className="mt-0.5 shrink-0 text-fg-subtle hover:text-lol-text-bright"
                 >
-                  <XIcon className="h-3.5 w-3.5" />
+                  <XIcon className="h-3.5 w-3.5" strokeWidth={3} />
                 </button>
               </li>
             ))}

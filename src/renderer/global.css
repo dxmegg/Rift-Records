@@ -42,6 +42,13 @@
   --radius-item: var(--theme-radius-item);
   --radius-tile: var(--theme-radius-tile);
   --radius-card: var(--theme-radius-card);
+  --radius-nav: 9px;
+  --radius-inner: var(--theme-radius-inner);
+  --radius-panel: var(--theme-radius-panel);
+  --color-lavender: var(--theme-lavender);
+  --color-topbar: var(--theme-topbar);
+  --color-positive: var(--theme-positive);
+  --color-negative: var(--theme-negative);
   --color-sidebar: var(--theme-sidebar);
   --color-card-active: var(--theme-card-active);
   --color-on-accent: var(--theme-on-accent);
@@ -55,15 +62,30 @@
 
 @theme {
   /* DESIGN.md type scale: seven sizes only */
-  --text-label: 11px;
-  --text-caption: 12px;
+  --text-nav: clamp(14px, calc(var(--cw, 1200px) * 0.00897), 15px);
+  --text-nav--line-height: 1.35;
+  --text-label: clamp(12px, calc(var(--cw, 1200px) * 0.00778), 13px);
+  --text-caption: clamp(13px, calc(var(--cw, 1200px) * 0.00837), 14px);
   --text-caption--line-height: 1.4;
-  --text-body: 13px;
+  --text-body: clamp(14px, calc(var(--cw, 1200px) * 0.00957), 16px);
   --text-body--line-height: 1.45;
-  --text-title: 15px;
+  --text-title: clamp(16px, calc(var(--cw, 1200px) * 0.01077), 18px);
   --text-title--line-height: 1.2;
-  --text-section: 20px;
+  --text-section: clamp(20px, calc(var(--cw, 1200px) * 0.0158), 31px);
   --text-section--line-height: 1.2;
+  /* Sizes measured on the accepted mock at 1920 wide, scaled with the page area */
+  --text-stat-label: clamp(14px, calc(var(--cw, 1200px) * 0.01017), 20px);
+  --text-stat-label--line-height: 1.4;
+  --text-card: clamp(18px, calc(var(--cw, 1200px) * 0.01256), 25px);
+  --text-card--line-height: 1.25;
+  --text-panel: clamp(18px, calc(var(--cw, 1200px) * 0.01495), 30px);
+  --text-panel--line-height: 1.2;
+  --text-name: clamp(18px, calc(var(--cw, 1200px) * 0.01435), 29px);
+  --text-name--line-height: 1.2;
+  --text-lead: clamp(26px, calc(var(--cw, 1200px) * 0.021), 42px);
+  --text-lead--line-height: 1.15;
+  --text-hero-stat: clamp(28px, calc(var(--cw, 1200px) * 0.0275), 55px);
+  --text-hero-stat--line-height: 1.1;
   --text-headline: 28px;
   --text-headline--line-height: 1;
   --text-display: 34px;
@@ -116,37 +138,51 @@
    colour theme only has to override them. Every mode shares the violet look for now; a per-mode theme
    goes in an html[data-mode] block. */
 :root {
+  /* --cw is the width of the page area beside the sidebar, kept up to date by AppShell (the
+     reference's cqw units); the fallback applies until the first measurement */
+  --rr-rail: clamp(204px, 15.2vw, 248px);
+  --rr-rail-compact: 86px;
+  --rr-titlebar: 56px;
+  --rr-gutter: clamp(23px, calc(var(--cw, 1200px) * 0.0355), 78px);
+  --rr-display: clamp(72px, calc(var(--cw, 1200px) * 0.0835), 175px);
+  --rr-context: clamp(18px, calc(var(--cw, 1200px) * 0.0135), 26px);
   --theme-radius-item: 3px;
-  --theme-radius-tile: 4px;
-  --theme-radius-card: 6px;
-  --theme-space-panel: 16px;
-  --theme-space-gap: 14px;
+  --theme-radius-tile: 9px;
+  --theme-radius-card: 14px;
+  --theme-space-panel: clamp(18px, calc(var(--cw, 1200px) * 0.017), 34px);
+  --theme-radius-panel: 22px;
+  --theme-radius-inner: 14px;
+  --theme-space-gap: clamp(16px, calc(var(--cw, 1200px) * 0.0142), 30px);
   --theme-space-tile: 12px;
-  --tile-radius: var(--theme-radius-card);
+  --tile-radius: var(--theme-radius-panel);
   --tile-padding: var(--theme-space-panel);
-  --theme-bg: #030303;
-  --theme-bg-deep: #030303;
-  --theme-bg-base: #030303;
-  --theme-sidebar: #070607;
-  --theme-card: #100e14;
-  --theme-card-hover: #15121a;
-  --theme-card-active: #1b1721;
-  --theme-bg-elevated: #100e14;
-  --theme-border: #262428;
-  --theme-border-hover: #444248;
-  --theme-surface: #100e14;
-  --theme-surface-hover: #15121a;
-  --theme-text-bright: #f4f4f5;
-  --theme-text: #a1a1aa;
-  --theme-foreground: #f4f4f5;
-  --theme-foreground-muted: #a1a1aa;
+  --theme-bg: #0c0c0f;
+  --theme-bg-deep: #0c0c0f;
+  --theme-bg-base: #0c0c0f;
+  --theme-sidebar: #0d0d10;
+  --theme-card: #141417;
+  --theme-card-hover: #19191e;
+  --theme-card-active: #252529;
+  --theme-bg-elevated: #19191e;
+  --theme-border: rgba(255, 255, 255, 0.09);
+  --theme-border-hover: rgba(255, 255, 255, 0.18);
+  --theme-surface: #141417;
+  --theme-surface-hover: #19191e;
+  --theme-text-bright: #fafafa;
+  --theme-text: #b6b5bf;
+  --theme-foreground: #fafafa;
+  --theme-foreground-muted: #b6b5bf;
   --theme-foreground-subtle: #85858b;
   --theme-flint: #85858b;
   --theme-text-disabled: #71717a;
   /* Mode accent and its light step; the "crimson" names stay until the components are renamed */
   --theme-crimson: #8b5cf6;
+  /* Reference palette (Rift Records redesign): detail lavender, result mint and coral */
+  --theme-lavender: #c5a6ff;
+  --theme-positive: #64ddb1;
+  --theme-negative: #ff8b9b;
+  --theme-topbar: rgba(11, 11, 14, 0.96);
   --theme-crimson-bright: #c084fc;
-  --theme-crimson-glow: transparent;
   --theme-on-accent: #ffffff;
   /* Dark text on a solid win, loss or ACE fill */
   --theme-on-win: #0b1a14;
@@ -154,14 +190,14 @@
   --theme-on-ace: #150c33;
   /* Neutral slate for a mark with no tier or rarity */
   --theme-slate: #64748b;
-  --theme-button: rgba(255, 255, 255, 0.92);
-  --theme-on-button: #0f1219;
+  --theme-button: #ffffff;
+  --theme-on-button: #111111;
   --theme-gold: #e6bc63;
   --theme-gold-light: #f5e0a8;
   --theme-accent: #e6bc63;
   --theme-accent-bright: #f5e0a8;
   --theme-accent-glow: rgba(230, 188, 99, 0.45);
-  --theme-win: #2f9e6a;
+  --theme-win: #5ed8aa;
   --theme-loss: #cc4a55;
   /* Loss red for small text: #cc4a55 is 4.2:1 on a card; fills and edges keep it */
   --theme-loss-text: #e05a66;
@@ -188,16 +224,8 @@
   --theme-teal: #3fb6ae;
   --theme-orange-dark: #c0661f;
   --theme-brown: #a98262;
-  --theme-font-display: "Chakra Petch", "Rajdhani", "Segoe UI", system-ui, sans-serif;
-  --theme-font-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-}
-
-/* Settings switch "AMOLED background" off: graphite black instead of AMOLED black */
-html[data-amoled="off"] {
-  --theme-bg: #0a0a0a;
-  --theme-bg-deep: #0a0a0a;
-  --theme-bg-base: #0a0a0a;
-  --theme-sidebar: #0a0a0a;
+  --theme-font-display: "Geist Variable", Geist, "Segoe UI", system-ui, sans-serif;
+  --theme-font-body: "Geist Variable", Geist, "Segoe UI", system-ui, sans-serif;
 }
 
 /* Settings switch "Animations" off, or the system's reduced-motion setting: nothing moves.
@@ -215,11 +243,6 @@ html[data-motion="off"] *::after {
     transition: none !important;
     animation: none !important;
   }
-}
-
-/* Glossy finish (Settings switch): the old glass look, layered on top of the matte one */
-html[data-finish="glossy"] {
-  --theme-crimson-glow: color-mix(in oklab, var(--theme-crimson) 45%, transparent);
 }
 
 body {
@@ -246,20 +269,68 @@ h3 {
   );
 }
 
-html[data-finish="glossy"] body {
-  background-image:
-    radial-gradient(900px 500px at 85% -8%, var(--theme-crimson-glow), transparent 70%),
-    linear-gradient(to bottom, var(--theme-bg-deep), var(--theme-bg-base));
-}
-
 #root {
   height: 100vh;
   display: flex;
 }
 
 @layer components {
-  /* Shared card surface: matte by default (card tone, 1px seam); the glossy finish below adds the
-     glass. Lives in the components layer so any utility class on the element still wins. */
+  /* Keep the cover independent of wrapped titles, filters and stat rows. */
+  .hero-art {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+    height: clamp(420px, calc(var(--cw, 1200px) * 0.39), 790px);
+  }
+  .hero-art::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--theme-bg) 91%, transparent),
+        color-mix(in srgb, var(--theme-bg) 54%, transparent) 40%,
+        transparent 84%
+      ),
+      linear-gradient(
+        0deg,
+        var(--theme-bg),
+        color-mix(in srgb, var(--theme-bg) 59%, transparent) 28%,
+        color-mix(in srgb, var(--theme-bg) 12%, transparent) 84%,
+        color-mix(in srgb, var(--theme-bg) 28%, transparent)
+      );
+  }
+  .hero-art-detail {
+    height: clamp(460px, calc(var(--cw, 1200px) * 0.36), 760px);
+  }
+  .hero-art-live {
+    height: clamp(540px, calc(var(--cw, 1200px) * 0.48), 930px);
+  }
+  .hero-art-home {
+    height: clamp(590px, calc(var(--cw, 1200px) * 0.52), 1050px);
+  }
+  .hero-art-home::after {
+    background:
+      linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--theme-bg) 86%, transparent),
+        color-mix(in srgb, var(--theme-bg) 36%, transparent) 46%,
+        transparent 74%,
+        color-mix(in srgb, var(--theme-bg) 25%, transparent)
+      ),
+      linear-gradient(
+        0deg,
+        var(--theme-bg),
+        color-mix(in srgb, var(--theme-bg) 70%, transparent) 23%,
+        color-mix(in srgb, var(--theme-bg) 6%, transparent) 75%,
+        color-mix(in srgb, var(--theme-bg) 30%, transparent)
+      );
+  }
+
+  /* Shared card surface: card tone, 1px seam. Lives in the components layer so any utility class on the element still wins. */
   /* .app-tile is THE tile style: edit it (and --tile-radius / --tile-padding in :root) and every tile follows.
      .app-tile-featured adds the coloured top edge and corner glow for the one tile that should stand out. */
   .glass-card,
@@ -271,21 +342,6 @@ html[data-finish="glossy"] body {
     transition:
       border-color 80ms ease,
       background-color 80ms ease;
-  }
-
-  html[data-finish="glossy"] :is(.glass-card, .glass-surface, .app-tile) {
-    border-color: color-mix(in oklab, var(--theme-crimson) 16%, var(--theme-border));
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.045), transparent 42%),
-      linear-gradient(
-        160deg,
-        color-mix(in oklab, var(--theme-card-hover) 90%, transparent),
-        color-mix(in oklab, var(--theme-card) 96%, transparent)
-      );
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 14px 34px -18px rgba(0, 0, 0, 0.8);
-    backdrop-filter: blur(10px);
   }
 
   /* backdrop-filter traps children in their own stacking context, so an open dropdown would sit under the next card */
@@ -306,93 +362,35 @@ html[data-finish="glossy"] body {
     backdrop-filter: none;
   }
 
-  html[data-finish="glossy"] .app-tile-featured {
-    border-color: var(--theme-border);
-    background: radial-gradient(
-      circle at top right,
-      color-mix(in oklab, var(--tile-accent, var(--theme-gold)) 12%, transparent),
-      transparent 55%
-    );
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-
   .glass-card:hover,
   .app-tile:hover {
     border-color: var(--theme-border-hover);
   }
 
-  html[data-finish="glossy"] :is(.glass-card, .app-tile):hover {
-    border-color: color-mix(in oklab, var(--theme-crimson) 48%, var(--theme-border));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.09),
-      0 18px 40px -16px var(--theme-crimson-glow);
+  /* Reference style: flat panel, hairline border, no pointer light or glow */
+  html :is(.glass-card, .app-tile) {
+    border-color: var(--theme-border);
+    background: var(--theme-card);
   }
 
-  /* Matte eye candy (DESIGN.md, Elevation): gradient border, light hover glow, and a light that
-     follows the pointer (--mx / --my are set in main.tsx). Backgrounds, not pseudo-elements, so
-     scrolling and overflow-hidden cards keep it. */
-  html:not([data-finish="glossy"]) :is(.glass-card, .app-tile) {
-    --card-light-x: -999px;
-    --card-light-y: -999px;
-    border-color: transparent;
-    background:
-      radial-gradient(
-          260px at var(--card-light-x) var(--card-light-y),
-          color-mix(in srgb, var(--theme-crimson) 9%, transparent),
-          transparent 70%
-        )
-        padding-box,
-      linear-gradient(var(--theme-card), var(--theme-card)) padding-box,
-      radial-gradient(
-          220px at var(--card-light-x) var(--card-light-y),
-          var(--theme-crimson-bright),
-          transparent 70%
-        )
-        border-box,
-      linear-gradient(
-          155deg,
-          color-mix(in srgb, var(--theme-crimson-bright) 70%, var(--theme-border)),
-          color-mix(in srgb, var(--theme-crimson) 45%, var(--theme-border)) 22%,
-          var(--theme-border) 55%,
-          color-mix(in srgb, var(--theme-crimson) 35%, var(--theme-border))
-        )
-        border-box;
-    transition: box-shadow 160ms ease-out;
-  }
-
-  html:not([data-finish="glossy"]) :is(.glass-card, .app-tile):hover {
-    --card-light-x: var(--mx, -999px);
-    --card-light-y: var(--my, -999px);
-    border-color: transparent;
-    box-shadow: 0 8px 24px -14px color-mix(in srgb, var(--theme-crimson) 60%, transparent);
-  }
-
-  /* The pointer light is motion: off with the Animations switch and system reduced motion */
-  html[data-motion="off"]:not([data-finish="glossy"]) :is(.glass-card, .app-tile):hover {
-    --card-light-x: -999px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    html:not([data-finish="glossy"]) :is(.glass-card, .app-tile):hover {
-      --card-light-x: -999px;
-    }
+  html :is(.glass-card, .app-tile):hover {
+    border-color: var(--theme-border-hover);
   }
 
   /* Bars grow from their base once, when they appear */
   .grow-x {
     transform-origin: left;
-    animation: grow-x 500ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: grow-x 800ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .grow-y {
     transform-origin: bottom;
-    animation: grow-y 500ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: grow-y 800ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .grow-y-down {
     transform-origin: top;
-    animation: grow-y 500ms cubic-bezier(0.16, 1, 0.3, 1);
+    animation: grow-y 800ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   /* A short outline on the match the user just came back from */
@@ -542,8 +540,6 @@ html[data-finish="glossy"] body {
     font-family: var(--theme-font-body, inherit);
     font-size: 11px;
     font-weight: 600;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
     color: var(--theme-foreground-subtle);
     text-align: right;
     padding: 0 10px 10px;
@@ -749,6 +745,159 @@ html[data-finish="glossy"] body {
   }
 }
 
+/* Motion: one timing for hover, popups and page entry. Unlayered on purpose, so it also wins over
+   the narrower Tailwind transition-* utilities on the same element. The "Animations" switch and
+   reduced motion turn transitions and animations off above; movement below is gated as well. */
+:root {
+  --motion-hover: 180ms;
+  --motion-popup: 220ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html
+  :where(
+    a,
+    button,
+    summary,
+    label,
+    [role="button"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="option"],
+    .cursor-pointer,
+    .app-tile,
+    .glass-card,
+    .tile,
+    tbody tr,
+    tbody td,
+    aside svg,
+    img,
+    [data-slot="avatar"],
+    .select,
+    .input
+  ):not(
+    [class*="transition-[width]"],
+    [class*="transition-[grid"],
+    [class*="transition-[height]"]
+  ) {
+  transition-property:
+    color, background-color, border-color, box-shadow, outline-color, fill, stroke, opacity, filter,
+    transform, translate, scale, rotate;
+  transition-duration: var(--motion-hover);
+  transition-timing-function: var(--motion-ease);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Buttons rise and brighten, and sink when pressed. transform, so buttons placed with
+     Tailwind's translate keep their place */
+  html:not([data-motion="off"])
+    :is(button, [role="button"], summary):not(
+      :disabled,
+      aside *,
+      .rounded-card,
+      .rounded-panel
+    ):hover {
+    transform: translateY(-2px);
+  }
+  html:not([data-motion="off"])
+    :is(button, [role="button"]):not(:disabled, [class*="brightness"], .rounded-card):hover {
+    filter: brightness(1.18);
+  }
+  html:not([data-motion="off"]) button:not(:disabled):active {
+    transform: scale(0.95);
+  }
+
+  /* Clickable cards lift off the page */
+  html:not([data-motion="off"])
+    :is(a, button, .cursor-pointer, [role="button"], .group):is(
+      .rounded-card,
+      .rounded-panel,
+      .app-tile,
+      .glass-card
+    ):not(:disabled):hover {
+    transform: translateY(-4px);
+    box-shadow:
+      0 14px 28px -12px rgb(0 0 0 / 0.75),
+      0 0 0 1px color-mix(in srgb, var(--theme-crimson) 45%, transparent);
+  }
+  html:not([data-motion="off"]) .tile:hover {
+    transform: translateY(-3px);
+  }
+
+  /* Champion, item, augment, rune and spell icons grow under the cursor */
+  html:not([data-motion="off"])
+    :is(img:is(.rounded-full, .rounded-tile, .rounded-item), [data-slot="avatar"]):hover {
+    scale: 1.18;
+    filter: brightness(1.15);
+  }
+
+  /* Sidebar entries lean towards the page and their icon grows */
+  html:not([data-motion="off"]) aside :is(a, button):hover {
+    transform: translateX(3px);
+  }
+  html:not([data-motion="off"]) aside :is(a, button):hover svg {
+    scale: 1.2;
+  }
+}
+
+/* Page sections cascade in one after another. Opacity and transform only; "backwards" so nothing
+   stays transformed afterwards and hover lifts keep working */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+main > .animate-in > * > *:not(.hero-art, :has(.hero-art)) {
+  animation: rise-in 0.45s var(--motion-ease) backwards;
+}
+main > .animate-in > * > :nth-child(2) {
+  animation-delay: 60ms;
+}
+main > .animate-in > * > :nth-child(3) {
+  animation-delay: 120ms;
+}
+main > .animate-in > * > :nth-child(4) {
+  animation-delay: 180ms;
+}
+main > .animate-in > * > :nth-child(n + 5) {
+  animation-delay: 240ms;
+}
+
+/* Tab panels and the hand-made full-screen overlay fade in */
+[role="tabpanel"],
+.fixed.inset-0:not([data-state]) {
+  animation: fade-in var(--motion-popup) var(--motion-ease) backwards;
+}
+
+/* Popovers, dropdowns, dialogs and tooltips: slower, visible fade with a short slide */
+[data-slot$="-content"][data-state],
+[data-slot="dialog-overlay"] {
+  animation-duration: var(--motion-popup);
+  animation-timing-function: var(--motion-ease);
+}
+:is([data-slot="popover-content"], [data-slot="select-content"], [data-slot="tooltip-content"]) {
+  --tw-enter-translate-y: -8px;
+  --tw-exit-translate-y: -6px;
+}
+:is(
+  [data-slot="popover-content"],
+  [data-slot="select-content"],
+  [data-slot="tooltip-content"]
+)[data-side="top"] {
+  --tw-enter-translate-y: 8px;
+  --tw-exit-translate-y: 6px;
+}
+
+[role="progressbar"] > * {
+  transition: transform 600ms var(--motion-ease);
+}
+
 /* A bar that says "working" without knowing how far it is */
 @keyframes progress-sweep {
   from {
@@ -771,10 +920,11 @@ html[data-motion="off"] .progress-sweep {
   }
 }
 
-@keyframes page-enter {
+/* A match page view or player change: rises in with a fast exponential ease-out */
+@keyframes view-enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -782,14 +932,8 @@ html[data-motion="off"] .progress-sweep {
   }
 }
 
-.page-enter {
-  animation: page-enter 0.28s ease-out both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .page-enter {
-    animation: none;
-  }
+.view-enter {
+  animation: view-enter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 ::selection {
@@ -943,28 +1087,6 @@ html[data-motion="off"] .prestige-value {
     opacity: 0;
   }
 }
-/* The pointer light changes on every mouse move. Not inherited, so a move restyles the card alone,
-   not the thousands of elements inside it (17 ms down to about 1 ms on Match History). */
-@property --mx {
-  syntax: "*";
-  inherits: false;
-}
-
-@property --my {
-  syntax: "*";
-  inherits: false;
-}
-
-@property --card-light-x {
-  syntax: "*";
-  inherits: false;
-}
-
-@property --card-light-y {
-  syntax: "*";
-  inherits: false;
-}
-
 html[data-motion="off"] :is(.grow-x, .grow-y, .grow-y-down),
 html[data-motion="off"] .record-frame::after {
   animation: none;

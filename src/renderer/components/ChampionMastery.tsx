@@ -17,7 +17,7 @@ export function ChampionMastery({
           key={row.championId}
           className="grid grid-cols-[38px_1fr_auto] items-center gap-3 border-t border-lol-border/40 py-2"
         >
-          <ChampionIcon championId={row.championId} size={38} className="rounded-full" />
+          <ChampionIcon championId={row.championId} size={46} className="rounded-full" />
           <div>
             <b className="block font-display text-title font-semibold text-lol-text-bright">
               {getChampionName(champData, row.championId)}

@@ -5,6 +5,7 @@ import { mergeItemsByName } from "../src/shared/item-merge.ts";
 import { unknownIds, withModeChampions } from "../src/shared/static-data.ts";
 import {
   buildPeriods,
+  lastSevenDays,
   byLength,
   rollingWinRate,
   sessionEffects,
@@ -96,6 +97,13 @@ const day = (date, games) => ({
   score_sum: null,
   scored_games: 0,
 });
+assert.deepEqual(
+  lastSevenDays(
+    [day("2025-12-25", 4), day("2025-12-26", 2), day("2026-01-01", 3)],
+    new Date(2026, 0, 1),
+  ).map((row) => row.day?.games),
+  [2, undefined, undefined, undefined, undefined, undefined, 3],
+);
 const days = [day("2026-03-09", 2), day("2026-01-26", 1), day("2026-03-10", 3)];
 assert.deepEqual(
   buildPeriods(days, "week").map((p) => [p.start.getDate(), p.games]),
@@ -476,3 +484,15 @@ console.log("trend stats ok");
     assert.equal(Object.keys(modes).length, 4);
   }
 }
+
+// Two identifiers for the same item share one set of combat totals.
+assert.deepEqual(
+  mergeItemsByName(
+    [
+      { item_id: 1, picks: 2, wins: 1, kills: 5, deaths: 0, assists: 7 },
+      { item_id: 2, picks: 3, wins: 1, kills: 7, deaths: 2, assists: 4 },
+    ],
+    () => "Same",
+  ),
+  [{ item_id: 2, picks: 5, wins: 2, kills: 12, deaths: 2, assists: 11, avgBuyTimeMs: null }],
+);

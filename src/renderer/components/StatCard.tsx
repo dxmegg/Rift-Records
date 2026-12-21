@@ -20,8 +20,8 @@ export const ACCENTS: Record<StatAccent, { glow: string; chip: string }> = {
     chip: "bg-lol-assist/10 text-lol-assist",
   },
   purple: {
-    glow: "bg-lol-crimson-bright/[0.07]",
-    chip: "bg-lol-crimson-bright/10 text-lol-crimson-bright",
+    glow: "bg-lavender/[0.07]",
+    chip: "bg-lavender/10 text-lavender",
   },
 };
 
@@ -58,12 +58,12 @@ export default function StatCard({
               {icon}
             </span>
           )}
-          <span className="text-label xl:text-label 2xl:text-caption font-bold tracking-wider text-lol-text uppercase">
+          <span className="text-label xl:text-label 2xl:text-caption font-bold text-lol-text ">
             {label}
           </span>
         </div>
         {value !== undefined && (
-          <div className="relative flex items-center min-w-0 mt-1 text-headline xl:text-headline 2xl:text-headline font-bold text-lol-text-bright leading-none">
+          <div className="relative flex items-center min-w-0 mt-1 text-section xl:text-section 2xl:text-section font-bold text-lol-text-bright leading-none">
             {value}
           </div>
         )}

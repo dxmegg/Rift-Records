@@ -207,7 +207,7 @@ function Mini({
   const top = Math.max(...rows.map(valueOf), 1);
   return (
     <div className="mt-3 flex flex-1 flex-col">
-      <div className="flex min-h-28 flex-1 items-end gap-1">
+      <div className="flex min-h-24 flex-1 items-end gap-1">
         {rows.map((row, i) => {
           const value = valueOf(row);
           const thin = mode === "rate" && row.games < MIN_GAMES;
@@ -238,7 +238,7 @@ function Mini({
             >
               <div className="flex h-full min-w-0 flex-1 items-end">
                 <i
-                  className={`grow-y block w-full rounded-item hover:brightness-125 ${i === winner ? "bg-[var(--theme-gold)]" : thin ? "bg-lol-border" : "bg-lol-crimson/50"}`}
+                  className={`grow-y block mx-auto w-[70%] rounded-item hover:brightness-125 ${i === winner ? "bg-lavender" : thin ? "bg-lol-border" : "bg-lavender/50"}`}
                   style={{ height: `${Math.max(4, (value / top) * 100)}%` }}
                 />
               </div>
@@ -270,9 +270,9 @@ function Highlight({
   children: React.ReactNode;
 }) {
   return (
-    <section className="app-tile flex min-w-0 flex-col !p-4">
-      <div className="text-caption font-bold uppercase tracking-widest text-fg-subtle">{label}</div>
-      <b className="truncate font-display text-headline leading-tight text-lol-text-bright">
+    <section className="app-tile flex min-w-0 flex-col !p-5">
+      <div className="text-card font-semibold text-lol-text-bright">{label}</div>
+      <b className="truncate font-display text-hero-stat leading-tight text-lol-text-bright">
         {value}
       </b>
       <div className="text-title text-lol-text">{detail}</div>
@@ -294,7 +294,7 @@ function ActivityMap({ data, days }: { data: TrendsData; days: number | null }) 
   const width = grid.columns?.length ?? grid.rows[0].cells.length;
   const labelled = grid.unit === "month";
   const columns = `${labelled ? "48px " : ""}repeat(${width}, minmax(0, 1fr))`;
-  const height = grid.columns == null ? "h-24" : grid.unit === "month" ? "h-14" : "h-12";
+  const height = grid.columns == null ? "h-24" : grid.unit === "month" ? "h-16" : "h-14";
   const fill = (games: number) =>
     games
       ? `color-mix(in srgb, var(--theme-crimson) ${20 + (games / max) * 75}%, transparent)`
@@ -377,7 +377,7 @@ function ActivityFigures({ data, days }: { data: TrendsData; days: number | null
   const stats = activityStats(data.daily, days, new Date());
   const { busiest, longestBreak } = stats;
   return (
-    <div className="mt-5 grid grid-cols-2 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="mt-3 grid grid-cols-2 xl:grid-cols-3 [&>div]:min-h-0 [&>div]:justify-start [&>div]:px-1 [&>div]:py-2 [&_.font-display]:text-title">
       <Figure
         label="Most games in a day"
         value={busiest ? formatNumber(busiest.games) : "—"}

@@ -1,3 +1,4 @@
+import { CHAMPION_SPLASH_URL } from "../../lib/constants";
 import SummonerIcon from "../SummonerIcon";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Title } from "../live/shared";
@@ -31,7 +32,7 @@ export function Button({ variant = "primary", children, className = "", ...props
   return (
     <button
       {...props}
-      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-tile border px-3.5 text-caption font-bold uppercase tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson focus-visible:ring-offset-2 focus-visible:ring-offset-background ${variantClasses[variant]} ${className}`}
+      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-tile border px-3.5 text-caption font-bold  transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson focus-visible:ring-offset-2 focus-visible:ring-offset-background ${variantClasses[variant]} ${className}`}
     >
       {children}
     </button>
@@ -43,12 +44,14 @@ export const INPUT_CLASS =
 
 // One account in either list: picture, name, a line under it and its controls
 export function AccountCard({
+  artKey,
   icon,
   name,
   detail,
   dimmed = false,
   children,
 }: {
+  artKey: string;
   icon: number | null;
   name: string;
   detail: ReactNode;
@@ -57,26 +60,36 @@ export function AccountCard({
 }) {
   const [game, tag] = name.split("#");
   return (
-    <div className="group flex min-w-0 items-center gap-3 rounded-card border border-lol-border/50 bg-black/25 px-3 py-2.5 transition-colors hover:border-lol-crimson/50 hover:bg-white/[0.04]">
+    <div
+      style={{
+        backgroundImage: `linear-gradient(90deg, var(--theme-card),transparent 125%), linear-gradient(transparent,var(--theme-card)),url(${CHAMPION_SPLASH_URL(artKey)})`,
+      }}
+      className="group grid min-h-44 min-w-0 bg-cover bg-top grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-card border border-line bg-card-active p-4 transition-colors hover:border-lol-crimson/50 hover:bg-white/[0.04]"
+    >
       <span
-        className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-lol-crimson/50 bg-lol-card ${dimmed ? "opacity-40 grayscale" : ""}`}
+        className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-lol-crimson/50 bg-lol-card ${dimmed ? "opacity-40 grayscale" : ""}`}
       >
         {icon == null ? (
           <span className="font-display text-body font-bold text-lol-text">
             {game.slice(0, 2).toUpperCase()}
           </span>
         ) : (
-          <SummonerIcon iconId={icon} size={40} />
+          <SummonerIcon iconId={icon} size={48} />
         )}
       </span>
       <div className={`min-w-0 flex-1 ${dimmed ? "opacity-50" : ""}`}>
-        <p className="truncate font-display text-title font-bold text-lol-text-bright" title={name}>
+        <p
+          className="truncate font-display text-name font-semibold text-lol-text-bright"
+          title={name}
+        >
           {game}
           {tag && <span className="ml-1 text-caption font-medium text-lol-text">#{tag}</span>}
         </p>
         <p className="flex items-center gap-2 text-caption text-lol-text">{detail}</p>
       </div>
-      {children}
+      <div className="col-span-full flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+        {children}
+      </div>
     </div>
   );
 }

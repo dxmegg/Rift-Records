@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
+import { fadeOut } from "../lib/motion";
 
 export function ContextMenu({
   x,
@@ -30,6 +31,13 @@ export function ContextMenu({
     };
   }, [onClose]);
 
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    return () => {
+      if (menu) fadeOut(menu);
+    };
+  }, []);
+
   // Keep the menu inside the viewport
   useEffect(() => {
     const el = ref.current;
@@ -44,7 +52,7 @@ export function ContextMenu({
     <div
       ref={ref}
       style={{ left: x, top: y }}
-      className="fixed z-50 min-w-44 py-1 bg-lol-card border border-lol-border rounded-tile"
+      className="fixed z-50 min-w-44 py-1 bg-lol-card border border-lol-border rounded-tile animate-in fade-in-0 duration-100"
     >
       {children}
     </div>,

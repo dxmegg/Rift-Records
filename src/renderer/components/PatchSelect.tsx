@@ -34,16 +34,18 @@ export default function PatchSelect({
   }, [patches, value, onChange]);
 
   return (
-    <FilterSelect
-      value={value}
-      onChange={(v) => onChange(v)}
-      placeholder="ALL PATCHES"
-      title="Patch"
-      allowClear
-      options={patches.map((patch) => ({
-        value: patch,
-        label: `PATCH ${formatPatch(patch).toUpperCase()}`,
-      }))}
-    />
+    <div className="[&_button]:h-10 [&_button]:px-4 [&_button]:font-semibold">
+      <FilterSelect
+        value={value}
+        onChange={(v) => onChange(v)}
+        placeholder="All patches"
+        title="Patch"
+        allowClear
+        options={patches.map((patch) => ({
+          value: patch,
+          label: `Patch ${formatPatch(patch)}`,
+        }))}
+      />
+    </div>
   );
 }

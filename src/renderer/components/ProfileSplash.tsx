@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChampionData } from "../../shared/api";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useLocation } from "react-router-dom";
+import type { ChampionSkin } from "../../shared/api";
+import { useChampionData } from "../hooks/useChampions";
+import { useSplashSrc } from "../hooks/useSplashSrc";
 import { ChampionCombobox } from "./ChampionCombobox";
+import { FilterChip } from "./FilterChip";
+import { FilterSelect } from "./FilterSelect";
 
 export type SplashPref = {
   // null keeps the automatic pick (most played champion)
@@ -10,6 +15,9 @@ export type SplashPref = {
   x: number;
   y: number;
   zoom: number;
+  // Picked from the skin list and saved with the choice, so the header needs no lookup
+  src?: string;
+  variant?: "splash" | "centered";
 };
 
 export const DEFAULT_SPLASH: SplashPref = { championId: null, skin: 0, x: 50, y: 22, zoom: 100 };
@@ -18,6 +26,35 @@ const SETTING_KEY = "profile_splash";
 
 export const splashUrl = (key: string, skin: number): string =>
   `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${key}_${skin}.jpg`;
+
+export type SplashArt = { src: string; x: number; y: number; zoom: number };
+
+export function splashArt(pref: SplashPref | null, key: string): SplashArt {
+  const look = { ...DEFAULT_SPLASH, ...pref };
+  return {
+    src: look.src ?? splashUrl(key, look.skin),
+    x: look.x,
+    y: look.y,
+    zoom: look.zoom,
+  };
+}
+
+// A picked look, with the HD splash in place of the base skin's full splash
+export function useSplashArt(pref: SplashPref | null, key: string | undefined) {
+  const art = key ? splashArt(pref, key) : null;
+  const baseSplash = !!art && !pref?.skin && pref?.variant !== "centered";
+  const src = useSplashSrc(key, art?.src, baseSplash);
+  // Empty while the HD file loads: nothing is drawn yet, rather than another picture
+  return art && { ...art, src: src ?? "" };
+}
+
+export function artStyle(art: SplashArt): CSSProperties {
+  return {
+    backgroundImage: `url("${art.src}")`,
+    backgroundSize: `${art.zoom}% auto`,
+    backgroundPosition: `${art.x}% ${art.y}%`,
+  };
+}
 
 async function readAll(): Promise<Record<string, SplashPref>> {
   try {
@@ -78,6 +115,31 @@ export function useSplashPref(scope: string) {
   return { pref, update, reset };
 }
 
+// The art button of a page header: one saved choice per page, nothing changes until one is made
+export function useHeaderArt(autoKey: string | undefined, autoSkin = 0) {
+  const { pathname } = useLocation();
+  const champData = useChampionData();
+  const { pref, update, reset } = useSplashPref(`page:${pathname.split("/")[1]}`);
+  const autoId = Object.keys(champData)
+    .map(Number)
+    .find((id) => champData[id]?.key === autoKey);
+  const championId = pref?.championId ?? autoId ?? null;
+  const key = championId != null ? champData[championId]?.key : undefined;
+  const art = useSplashArt(pref, pref ? key : undefined);
+  return {
+    art,
+    picker: (
+      <SplashPicker
+        championId={championId}
+        autoSkin={autoSkin}
+        pref={pref}
+        onChange={update}
+        onReset={reset}
+      />
+    ),
+  };
+}
+
 function Slider({
   label,
   value,
@@ -111,52 +173,72 @@ function Slider({
 
 export function SplashPicker({
   championId,
+  autoSkin = 0,
   pref,
-  champData,
   onChange,
   onReset,
 }: {
   // The champion currently on screen, picked or automatic
   championId: number | null;
+  // Skin of the automatic art, shown until the user picks one
+  autoSkin?: number;
   pref: SplashPref | null;
-  champData: ChampionData;
   onChange: (patch: Partial<SplashPref>) => void;
   onReset: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [skinNote, setSkinNote] = useState<string | null>(null);
+  const [list, setList] = useState<{ championId: number; skins: ChampionSkin[] } | null>(null);
+  const [failed, setFailed] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const current = { ...DEFAULT_SPLASH, ...pref };
+  const skinNum = pref ? current.skin : autoSkin;
+  const skins = list && list.championId === championId ? list.skins : [];
+  const skin = skins.find((s) => s.num === skinNum);
+  const variant = current.variant ?? "splash";
+
+  // The first change keeps the skin that is on screen, not the default one
+  const change = (patch: Partial<SplashPref>) =>
+    onChange(pref ? patch : { skin: autoSkin, ...patch });
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+      const target = e.target as Element;
+      // The skin and champion lists are portalled outside the panel
+      if (target.closest("[data-radix-popper-content-wrapper]")) return;
+      if (!wrapRef.current?.contains(target)) setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [open]);
 
-  // Skin numbers are not contiguous per champion and the list is not bundled, so a step is probed first.
-  const stepSkin = (dir: 1 | -1) => {
-    const key = championId != null ? champData[championId]?.key : undefined;
-    if (!key) return;
-    const target = Math.max(0, current.skin + dir);
-    if (target === current.skin) return;
-    const probe = new Image();
-    probe.onload = () => {
-      setSkinNote(null);
-      onChange({ skin: target, championId });
+  useEffect(() => {
+    if (!open || championId == null) return;
+    let cancelled = false;
+    setFailed(false);
+    window.api.getChampionSkins(championId).then(
+      (next) => {
+        if (!cancelled) setList({ championId, skins: next });
+      },
+      () => {
+        if (!cancelled) setFailed(true);
+      },
+    );
+    return () => {
+      cancelled = true;
     };
-    probe.onerror = () => {
-      setSkinNote(dir === 1 ? "That was the last skin" : "No earlier skin");
-      if (dir === 1) onChange({ skin: 0, championId });
-    };
-    probe.src = splashUrl(key, target);
-  };
+  }, [open, championId]);
+
+  const pickSkin = (next: ChampionSkin, kind: "splash" | "centered") =>
+    change({
+      championId,
+      skin: next.num,
+      variant: kind,
+      src: next[kind],
+    });
 
   return (
-    <div ref={wrapRef} className="relative z-30 self-end">
+    <div ref={wrapRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -197,37 +279,40 @@ export function SplashPicker({
           <ChampionCombobox
             value={championId}
             onChange={(id) => {
-              if (id != null) {
-                setSkinNote(null);
-                onChange({ championId: id, skin: 0 });
-              }
+              if (id != null) change({ championId: id, skin: 0, src: undefined });
             }}
             placeholder="Pick a champion"
           />
         </div>
 
-        <div className="mb-4 flex items-center justify-between rounded-tile bg-white/[0.04] px-3 py-1.5">
-          <button
-            type="button"
-            onClick={() => stepSkin(-1)}
-            className="px-2 text-section leading-none text-lol-text transition-colors hover:text-lol-text-bright"
-            aria-label="Previous skin"
-          >
-            ‹
-          </button>
-          <span className="font-display text-caption font-semibold text-lol-text-bright">
-            {current.skin === 0 ? "Default skin" : `Skin ${current.skin}`}
-          </span>
-          <button
-            type="button"
-            onClick={() => stepSkin(1)}
-            className="px-2 text-section leading-none text-lol-text transition-colors hover:text-lol-text-bright"
-            aria-label="Next skin"
-          >
-            ›
-          </button>
+        <div className="mb-4 flex flex-col gap-2">
+          <FilterSelect
+            className="[&>button]:w-full"
+            value={skin?.num}
+            options={skins.map((s) => ({
+              value: s.num,
+              label: s.num === 0 ? "Default skin" : s.name,
+            }))}
+            placeholder={failed ? "Skins unavailable offline" : "Loading skins…"}
+            disabled={skins.length === 0}
+            onChange={(num) => {
+              const next = skins.find((s) => s.num === num);
+              if (next) pickSkin(next, variant);
+            }}
+          />
+          <div className="flex gap-1.5">
+            {(["splash", "centered"] as const).map((kind) => (
+              <FilterChip
+                key={kind}
+                active={variant === kind}
+                disabled={!skin}
+                onClick={() => skin && pickSkin(skin, kind)}
+              >
+                {kind === "splash" ? "Full splash" : "Centered"}
+              </FilterChip>
+            ))}
+          </div>
         </div>
-        {skinNote && <p className="-mt-2.5 mb-3 text-caption text-lol-text">{skinNote}</p>}
 
         <div className="space-y-3">
           <Slider
@@ -235,33 +320,30 @@ export function SplashPicker({
             value={current.x}
             min={0}
             max={100}
-            onChange={(x) => onChange({ x, championId })}
+            onChange={(x) => change({ x, championId })}
           />
           <Slider
             label="Vertical"
             value={current.y}
             min={0}
             max={100}
-            onChange={(y) => onChange({ y, championId })}
+            onChange={(y) => change({ y, championId })}
           />
           <Slider
             label="Zoom"
             value={current.zoom}
             min={100}
             max={300}
-            onChange={(zoom) => onChange({ zoom, championId })}
+            onChange={(zoom) => change({ zoom, championId })}
           />
         </div>
 
         <button
           type="button"
-          onClick={() => {
-            setSkinNote(null);
-            onReset();
-          }}
+          onClick={onReset}
           className="mt-4 w-full rounded-tile border border-lol-border bg-white/[0.04] py-1.5 font-display text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
         >
-          Reset to automatic
+          Original art
         </button>
       </div>
     </div>

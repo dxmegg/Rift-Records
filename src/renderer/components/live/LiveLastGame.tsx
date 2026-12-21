@@ -28,6 +28,8 @@ import { MatchDeaths } from "../MatchDeaths";
 import { MatchPostGame } from "../MatchPostGame";
 import MatchScoreboard from "../MatchScoreboard";
 import { Panel } from "../Panel";
+import { PageHeader } from "../SplashHero";
+import { CHIP } from "../StatHeader";
 import { queueLabel, scopeLabel } from "../QueueSelect";
 import { Breakdown } from "../ScoreBreakdownTooltip";
 import { SegmentedControl } from "../SegmentedControl";
@@ -43,13 +45,16 @@ const TABS = [
 
 type Player = ReturnType<typeof parseParticipants>[number];
 
-function Message({ children }: { children: ReactNode }) {
+function Message({ children, hero = false }: { children: ReactNode; hero?: boolean }) {
   return (
-    <Panel variant="tile">
-      <p className="text-body text-lol-text" role="status">
-        {children}
-      </p>
-    </Panel>
+    <>
+      {hero && <PageHeader artKey="Ahri" title="Last Game" />}
+      <Panel variant="tile">
+        <p className="text-body text-lol-text" role="status">
+          {children}
+        </p>
+      </Panel>
+    </>
   );
 }
 
@@ -91,29 +96,29 @@ function Metric({
         : "bad";
   const colour = TONE[tone];
   return (
-    <div
-      className={`relative overflow-hidden rounded-card border border-lol-border/60 bg-black/25 px-4 py-3 pl-5 transition-colors before:absolute before:inset-y-0 before:left-0 before:w-[3px] hover:border-lol-border ${colour.edge}`}
-    >
-      <div className="text-label font-bold uppercase tracking-widest text-lol-text">{label}</div>
-      <div className="mt-1 font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
+    <div className="min-w-0 px-[var(--theme-space-panel)] py-0.5">
+      <div className="text-stat-label font-[510] tracking-[-0.015em] text-lol-text-bright/85">
+        {label}
+      </div>
+      <div className="mt-[7px] text-[clamp(25px,2.05vw,42px)] font-[615] leading-[1.12] tracking-[-0.047em] tabular-nums text-lol-text-bright">
         {value}
       </div>
       {standing && (
-        <div className="mt-2.5">
+        <div className="mt-2">
           <div className="h-1 overflow-hidden rounded-full bg-lol-border/60">
             <div
               className={`h-full rounded-full ${colour.bar}`}
               style={{ width: `${standing.percent}%` }}
             />
           </div>
-          <div className="mt-1.5 text-caption tabular-nums text-lol-text">
+          <div className="mt-1.5 text-[14px] tabular-nums text-lol-text">
             Better than <span className={`font-semibold ${colour.text}`}>{standing.percent}%</span>{" "}
             of {formatNumber(standing.games)} games
           </div>
         </div>
       )}
       {!standing && rounded !== null && (
-        <div className="mt-2.5 text-caption tabular-nums text-lol-text">
+        <div className="mt-1 text-[14px] tabular-nums text-lol-text">
           <span className={`font-semibold ${colour.text}`}>
             {rounded === 0 ? "On par" : `${rounded > 0 ? "▲ +" : "▼ "}${rounded}${unit}`}
           </span>{" "}
@@ -133,7 +138,7 @@ function HeaderTiles({ game }: { game: LastGame }) {
   const { current, baseline } = game;
   const extra = standoutStat(current, baseline);
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
+    <div className="grid grid-cols-2 gap-y-5 divide-line rounded-[20px] border border-line bg-[color-mix(in_srgb,var(--theme-bg)_86%,transparent)] py-[25px] backdrop-blur-md sm:grid-cols-3 xl:grid-cols-5 xl:divide-x">
       <Metric
         label="Rift Rating"
         value={whole(current.score)}
@@ -247,83 +252,97 @@ function Game({
 
   return (
     <>
-      <Panel variant="tile" accent={win ? "var(--color-lol-win)" : "var(--color-lol-loss)"}>
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
-          <div className="flex items-center gap-4">
-            <ChampionIcon championId={game.championId} size={88} className="rounded-card" />
+      <PageHeader
+        titleStyle="live"
+        artKey="Ahri"
+        title="Last Game"
+        championId={game.championId}
+        chips={
+          <>
+            <span className={CHIP}>
+              <span className="h-1.5 w-1.5 rounded-full bg-lavender" />
+              {mode}
+            </span>
+            <span className={CHIP}>
+              {new Date(gameEndedAt(detail.game)).toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short",
+              })}
+            </span>
+          </>
+        }
+      >
+        <div className="flex w-full flex-col gap-5">
+          <div className="flex flex-wrap items-center gap-x-9 gap-y-4">
+            <div className="flex items-center gap-4">
+              <ChampionIcon championId={game.championId} size={82} className="rounded-full" />
+              <div>
+                <div
+                  className={`text-body font-semibold ${win ? "text-lol-win" : "text-lol-loss-text"}`}
+                >
+                  {win ? "Victory" : "Defeat"} · {formatDuration(detail.game.game_duration)}
+                </div>
+                <div className="text-[clamp(22px,1.9vw,36px)] font-[615] leading-tight tracking-[-0.04em] text-lol-text-bright">
+                  {champion}
+                </div>
+                <div className="text-caption text-lol-text">
+                  {mode} · {formatTimeAgo(gameEndedAt(detail.game))}
+                </div>
+              </div>
+            </div>
             <div>
-              <div
-                className={`font-display text-headline font-bold leading-tight ${win ? "text-lol-win" : "text-lol-loss-text"}`}
-              >
-                {win ? "Victory" : "Defeat"} · {formatDuration(detail.game.game_duration)}
+              <div className="text-[clamp(26px,2.3vw,44px)] font-[615] leading-none tracking-[-0.04em] tabular-nums text-lol-text-bright">
+                {self.kills} / <span className="text-lol-loss-text">{self.deaths}</span> /{" "}
+                {self.assists}
               </div>
-              <div className="font-display text-section font-bold text-lol-text-bright">
-                {champion}
-              </div>
-              <div className="text-body text-lol-text">
-                {mode} · {formatTimeAgo(gameEndedAt(detail.game))}
+              <div className="mt-1.5 text-caption text-lol-text">
+                {kdaRatio(self.kills, self.deaths, self.assists)} KDA
               </div>
             </div>
-          </div>
-
-          <div className="text-center">
-            <div className="font-display text-display font-bold leading-none tabular-nums text-lol-text-bright">
-              {self.kills} / <span className="text-lol-loss-text">{self.deaths}</span> /{" "}
-              {self.assists}
-            </div>
-            <div className="mt-1.5 text-body font-semibold text-lol-text">
-              {kdaRatio(self.kills, self.deaths, self.assists)} KDA
-            </div>
-          </div>
-
-          {/* Arena has many teams, so there is no one score to show */}
-          {!self.playerSubteamId && (
-            <div className="text-center">
-              <div className="text-label font-bold uppercase tracking-widest text-lol-text">
-                Team kills
-              </div>
-              <div className="font-display text-headline font-bold tabular-nums">
-                <span className={win ? "text-lol-win" : "text-lol-loss-text"}>{kills(true)}</span>
-                <span className="mx-2 text-fg-subtle">:</span>
-                <span className={win ? "text-lol-loss-text" : "text-lol-win"}>{kills(false)}</span>
-              </div>
-            </div>
-          )}
-
-          <div className="flex flex-col gap-2">
-            {detail.augments.length > 0 && (
-              <div className="flex gap-1.5">
-                {detail.augments.map((a) => (
-                  <AugmentIcon key={a.slot} augmentId={a.augment_id} size={32} />
-                ))}
+            {/* Arena has many teams, so there is no one score to show */}
+            {!self.playerSubteamId && (
+              <div>
+                <div className="text-[clamp(26px,2.3vw,44px)] font-[615] leading-none tracking-[-0.04em] tabular-nums">
+                  <span className={win ? "text-lol-win" : "text-lol-loss-text"}>{kills(true)}</span>
+                  <span className="mx-2 text-fg-subtle">:</span>
+                  <span className={win ? "text-lol-loss-text" : "text-lol-win"}>
+                    {kills(false)}
+                  </span>
+                </div>
+                <div className="mt-1.5 text-caption text-lol-text">Team kills</div>
               </div>
             )}
-            <div className="flex flex-wrap gap-1">
-              {items.map((id, i) => (
-                <ItemIcon key={`${id}-${i}`} itemId={id} size={30} />
-              ))}
+            <div className="flex flex-col gap-2">
+              {detail.augments.length > 0 && (
+                <div className="flex gap-1.5">
+                  {detail.augments.map((a) => (
+                    <AugmentIcon key={a.slot} augmentId={a.augment_id} size={40} />
+                  ))}
+                </div>
+              )}
+              <div className="flex flex-wrap gap-1">
+                {items.map((id, i) => (
+                  <ItemIcon key={`${id}-${i}`} itemId={id} size={38} />
+                ))}
+              </div>
             </div>
+            <Link
+              to={`/match/${game.gameId}`}
+              state={{ account: game.puuid }}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-button px-4 py-2 text-nav font-medium text-on-button transition-opacity hover:opacity-90"
+            >
+              Full match <span aria-hidden>↗</span>
+            </Link>
           </div>
-
-          <Link
-            to={`/match/${game.gameId}`}
-            state={{ account: game.puuid }}
-            className="ml-auto rounded-tile border border-lol-border/60 bg-lol-card/40 px-3.5 py-2 text-caption font-bold uppercase tracking-wider text-lol-text transition-colors hover:border-lol-crimson/60 hover:text-lol-text-bright"
-          >
-            Full match
-          </Link>
-        </div>
-
-        <div className="mt-4">
           <HeaderTiles game={game} />
-          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <SegmentedControl
               label="Compare with"
               value={versus}
               onChange={(v) => v && onVersus(v)}
               options={VERSUS_OPTIONS}
             />
-            <p className="text-caption text-lol-text">
+            <p className="text-body text-lol-text">
               {!baseline
                 ? `No other ${champion} games ${versus === "mine" ? "of yours " : ""}to compare with yet.`
                 : `Compared with ${formatNumber(baseline.games)} other ${champion} games ${
@@ -335,22 +354,24 @@ function Game({
                   }.`}
             </p>
           </div>
+          <SegmentedControl
+            label="Last game view"
+            size="lg"
+            value={tab}
+            onChange={(v) => v && setTab(v)}
+            options={TABS}
+          />
         </div>
-      </Panel>
-
-      <SegmentedControl
-        label="Last game view"
-        value={tab}
-        onChange={(v) => v && setTab(v)}
-        options={TABS}
-      />
+      </PageHeader>
 
       {tab === "overview" && (
         <>
           <Panel variant="tile">
-            <Title>Rating breakdown</Title>
+            <h2 className="mb-4 text-section font-semibold tracking-tight text-lol-text-bright">
+              Rating breakdown
+            </h2>
             {rating ? (
-              <div className="px-6">
+              <div>
                 <Breakdown
                   breakdown={rating}
                   queueId={detail.game.queue_id}
@@ -404,7 +425,7 @@ export function LiveLastGame() {
     [game?.gameId, game?.puuid],
   );
 
-  if (last.error || match.error) return <Message>Could not load the last game.</Message>;
+  if (last.error || match.error) return <Message hero>Could not load the last game.</Message>;
   if (game && match.data)
     return (
       <Game
@@ -416,5 +437,5 @@ export function LiveLastGame() {
         onVersus={setVersus}
       />
     );
-  return <Message>{last.loading || game ? "Loading…" : "No games stored yet."}</Message>;
+  return <Message hero>{last.loading || game ? "Loading…" : "No games stored yet."}</Message>;
 }

@@ -17,6 +17,8 @@ import { LiveScouting } from "../components/live/LiveScouting";
 import { LiveTeamStrip, LiveTeamTable } from "../components/live/LiveTeams";
 import { LiveTrends } from "../components/live/LiveTrends";
 import { Panel } from "../components/Panel";
+import { PageHeader } from "../components/SplashHero";
+import { CHIP } from "../components/StatHeader";
 import { Button } from "../components/ui/button";
 import { useDevMode } from "../hooks/useDevMode";
 import { useLiveFull } from "../hooks/useLiveFull";
@@ -43,7 +45,17 @@ const FoldBody = memo(
   (previous, next) => !previous.open && !next.open,
 );
 
-// Secondary detail: built on first opening, then kept so its filters survive being switched off
+// The sample is static. Its clock can run independently without touching the live reader.
+function SampleClock({ seconds, paused }: { seconds: number; paused: boolean }) {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    if (paused) return;
+    const timer = window.setInterval(() => setElapsed((t) => t + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [paused]);
+  return <time>{fmtClock(seconds + elapsed)}</time>;
+}
+
 function GameClock({
   snapshot,
   running,
@@ -66,6 +78,7 @@ function GameClock({
 export default function Live() {
   const [paused, setPaused] = useState(false);
   const [demo, setDemo] = useState(false);
+  const [samplePaused, setSamplePaused] = useState(false);
   const [devMode] = useDevMode();
   // The picked view, and the ones opened so far: they stay mounted, and a new game starts over
   const [picked, setPicked] = useState({ key: "", view: "Overview", seen: [] as string[] });
@@ -103,7 +116,7 @@ export default function Live() {
   const relativeTeam = ally && enemy ? ally.team : "";
   const orderedTeams = ally && enemy ? [ally, enemy] : teams;
   const statusText = demo
-    ? "Demo sample"
+    ? "Sample game"
     : ended
       ? "Match ended"
       : status === "reconnecting"
@@ -169,65 +182,91 @@ export default function Live() {
     ? "Live augment selections are unconfirmed for this mode."
     : undefined;
 
+  const sampleControl = devMode && (
+    <FilterChip
+      onClick={() => {
+        setDemo(!demo);
+        setSamplePaused(false);
+      }}
+    >
+      {demo ? "Exit sample data" : "Sample data"}
+    </FilterChip>
+  );
+
   return (
-    <div className="@container mx-auto flex w-full max-w-[2200px] min-w-0 flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4 border-b border-lol-border pb-4">
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
-          <div className="space-y-1">
-            <h1 className="font-display text-headline font-bold text-lol-text-bright">Live Game</h1>
-            {game && (
-              <p className="text-body text-lol-text">
-                {mode} · {mapLabel(game.mapNumber, game.mapName)}
-                {game.mapTerrain && game.mapTerrain !== "Default" ? ` · ${game.mapTerrain}` : ""}
-              </p>
+    <div className="@container flex w-full min-w-0 flex-col gap-3">
+      <PageHeader
+        titleStyle="live"
+        artKey="Ahri"
+        title="Live Game"
+        championId={me?.championId}
+        chips={
+          <>
+            {mode && (
+              <span className={CHIP}>
+                <span className="h-1.5 w-1.5 rounded-full bg-lavender" />
+                {mode}
+              </span>
             )}
-          </div>
-          {snapshot && (
-            <dl className="flex flex-wrap gap-x-7 gap-y-2 border-l border-lol-border pl-5">
+            <span className={CHIP} role="status">
+              {statusText}
+            </span>
+          </>
+        }
+        actions={!game ? sampleControl : undefined}
+      >
+        {game && snapshot && (
+          <div className="flex w-full flex-wrap items-center gap-x-8 gap-y-3">
+            <p className="text-[length:var(--rr-context)] font-semibold text-lol-text-bright">
+              {mode} · {mapLabel(game.mapNumber, game.mapName)}
+              {game.mapTerrain && game.mapTerrain !== "Default" ? ` · ${game.mapTerrain}` : ""}
+            </p>
+            <dl className="flex flex-wrap gap-x-8 gap-y-2 border-l border-line pl-7">
               <div>
-                <dt className="text-caption text-lol-text">Game time</dt>
-                <dd className="font-display text-headline font-bold tabular-nums text-lol-text-bright">
-                  <GameClock
-                    snapshot={snapshot}
-                    running={status === "live" && !demo && !paused}
-                    fixed={demo || ended}
-                  />
+                <dd className="text-[clamp(28px,2.25vw,48px)] font-semibold leading-none tabular-nums text-lol-text-bright">
+                  {demo ? (
+                    <SampleClock seconds={game.timeSec} paused={samplePaused} />
+                  ) : (
+                    <GameClock
+                      snapshot={snapshot}
+                      running={status === "live" && !paused}
+                      fixed={ended}
+                    />
+                  )}
                 </dd>
+                <dt className="mt-1 text-caption text-lol-text">Game time</dt>
               </div>
               {scoreTeams.length === 2 && (
                 <div>
-                  <dt className="text-caption text-lol-text">
-                    {ally ? "Kills · Your team–Enemy" : "Kills · Blue–Red"}
-                  </dt>
-                  <dd className="font-display text-headline font-bold tabular-nums text-lol-text-bright">
+                  <dd className="text-[clamp(28px,2.25vw,48px)] font-semibold leading-none tabular-nums text-lol-text-bright">
                     {scoreTeams[0]?.kills ?? "—"}–{scoreTeams[1]?.kills ?? "—"}
                   </dd>
+                  <dt className="mt-1 text-caption text-lol-text">
+                    {ally ? "Kills · Your team–Enemy" : "Kills · Blue–Red"}
+                  </dt>
                 </div>
               )}
             </dl>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="text-body font-medium text-lol-text-bright" role="status">
-            {statusText}
-            {snapshot && !demo && (
-              <div className="text-caption font-normal text-lol-text">
-                Sample {new Date(snapshot.fetchedAt).toLocaleTimeString()}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <div className="rounded-inner bg-lol-card/90 px-3 py-1.5 text-caption text-lol-text">
+                <div className="font-semibold text-lol-text-bright">{statusText}</div>
+                <div>Sample {new Date(snapshot.fetchedAt).toLocaleTimeString()}</div>
               </div>
-            )}
+              {demo && (
+                <FilterChip active onClick={() => setSamplePaused(!samplePaused)}>
+                  {samplePaused ? "Resume clock" : "Pause clock"}
+                </FilterChip>
+              )}
+              {!demo && !ended && (
+                <FilterChip active onClick={() => setPaused(!paused)}>
+                  {paused ? "Resume updates" : "Pause updates"}
+                </FilterChip>
+              )}
+              {sampleControl}
+            </div>
           </div>
-          {snapshot && !demo && !ended && (
-            <Button variant="outline" size="sm" onClick={() => setPaused(!paused)}>
-              {paused ? "Resume updates" : "Pause updates"}
-            </Button>
-          )}
-          {devMode && (
-            <Button variant="outline" size="sm" onClick={() => setDemo(!demo)}>
-              {demo ? "Exit sample data" : "Sample data"}
-            </Button>
-          )}
-        </div>
-      </header>
+        )}
+      </PageHeader>
 
       {live.failed && (
         <Panel variant="tile">
@@ -262,7 +301,7 @@ export default function Live() {
         // both columns dissolve so the teams come right after your summary
         <div
           key={viewKey}
-          className="flex flex-col gap-3 @min-[1000px]:grid @min-[1000px]:grid-cols-[400px_minmax(0,1fr)] @min-[1000px]:grid-rows-[auto_1fr] @min-[1000px]:items-start @min-[1500px]:grid-cols-[500px_minmax(0,1fr)] @min-[2000px]:grid-cols-[540px_minmax(0,1fr)]"
+          className="flex flex-col gap-3 @min-[1000px]:grid @min-[1000px]:grid-cols-[clamp(340px,32%,540px)_minmax(0,1fr)] @min-[1000px]:grid-rows-[auto_1fr] @min-[1000px]:items-start"
         >
           <div className="contents min-w-0 @min-[1000px]:row-span-2 @min-[1000px]:flex @min-[1000px]:flex-col @min-[1000px]:gap-3 @min-[1000px]:self-stretch">
             <div className="@container order-1 min-w-0">
@@ -302,14 +341,23 @@ export default function Live() {
             </div>
           </div>
           <div className="@container order-2 flex min-w-0 flex-col gap-3 @min-[1000px]:col-start-2">
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Live game view">
+            <div
+              className="flex w-fit flex-wrap gap-1 rounded-full border border-line bg-lol-card/95 p-1"
+              role="group"
+              aria-label="Live game view"
+            >
               {["Overview", ...sections.map((section) => section.name)].map((name) => (
-                <FilterChip key={name} active={view === name} onClick={() => show(name)}>
+                <FilterChip
+                  key={name}
+                  active={view === name}
+                  className={`!px-4 !py-2 !text-body ${view === name ? "" : "!border-transparent !bg-transparent"}`}
+                  onClick={() => show(name)}
+                >
                   {name}
                 </FilterChip>
               ))}
             </div>
-            <div className="flex flex-col gap-3" hidden={view !== "Overview"}>
+            <div className={view === "Overview" ? "flex flex-col gap-3" : "hidden"}>
               {ally && enemy && (
                 <LiveTeamStrip
                   ally={ally}
@@ -340,8 +388,7 @@ export default function Live() {
               ))}
           </div>
           <div
-            className="@container order-4 flex min-w-0 flex-col gap-3 @min-[1000px]:col-start-2 @min-[1000px]:self-stretch"
-            hidden={view !== "Overview"}
+            className={`@container order-4 min-w-0 flex-col gap-3 @min-[1000px]:col-start-2 @min-[1000px]:self-stretch ${view === "Overview" ? "flex" : "hidden"}`}
           >
             {relativeTeam === "ORDER" || relativeTeam === "CHAOS" ? (
               <LiveTrends history={history} allyTeam={relativeTeam} active={view === "Overview"} />

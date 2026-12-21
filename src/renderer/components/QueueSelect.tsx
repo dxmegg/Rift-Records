@@ -61,7 +61,7 @@ export default function QueueSelect({
     <FilterSelect
       value={value}
       onChange={(v) => onChange(v)}
-      placeholder="All Queues"
+      placeholder="All queues"
       title="Queue"
       className={className}
       variant={variant}

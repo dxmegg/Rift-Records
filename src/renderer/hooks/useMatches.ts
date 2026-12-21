@@ -17,6 +17,8 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
     multikills,
     favorites,
     result: resultFilter,
+    fromMs,
+    untilMs,
     timePeriod,
   } = filters;
   // Arrays are recreated each render, so the joined string is what the hook
@@ -49,7 +51,7 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
       if (reset && !quiet) offsetRef.current = 0;
       resetting.current = reset;
       // The first page seen for these filters draws at once and refreshes behind it
-      const key = `matches|${JSON.stringify([championId, patch, queue, account, sort, sortDir, multikillsKey, favorites, resultFilter, timePeriod, pageSize])}`;
+      const key = `matches|${JSON.stringify([championId, patch, queue, account, sort, sortDir, multikillsKey, favorites, resultFilter, fromMs, untilMs, timePeriod, pageSize])}`;
       const known = reset && !quiet ? (lastAnswers.get(key) as FirstPage | undefined) : undefined;
       if (known) {
         setMatches(known.matches);
@@ -75,6 +77,8 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
           sortDir,
           favorites,
           result: resultFilter,
+          fromMs,
+          untilMs,
           timePeriod,
           // Safe to narrow: the key was joined from these same values
           multikills: multikillsKey ? (multikillsKey.split(",") as MultikillType[]) : [],
@@ -113,6 +117,8 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
       multikillsKey,
       favorites,
       resultFilter,
+      fromMs,
+      untilMs,
       timePeriod,
       pageSize,
     ],

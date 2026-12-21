@@ -7,6 +7,8 @@ import { useDevMode } from "./hooks/useDevMode";
 import Settings from "./pages/Settings";
 import Home from "./pages/Home";
 import Profile from "./pages/Profile";
+import Masteries from "./pages/Masteries";
+import Tools from "./pages/Tools";
 import FriendDetail from "./pages/FriendDetail";
 import ChampionDetail from "./pages/ChampionDetail";
 import ItemDetail from "./pages/ItemDetail";
@@ -84,6 +86,7 @@ export default function App() {
               </DevOnly>
             }
           />
+          <Route path="/masteries" element={<Masteries />} />
           <Route path="/friends" element={<Friends />} />
           <Route path="/friends/:key" element={<FriendDetail />} />
           <Route path="/trends" element={<Trends />} />
@@ -107,6 +110,7 @@ export default function App() {
           />
           <Route path="/misc" element={<MiscData />} />
           <Route path="/data" element={<Storage />} />
+          <Route path="/tools" element={<Tools />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/whats-new" element={<WhatsNew />} />
           <Route

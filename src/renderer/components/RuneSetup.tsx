@@ -141,7 +141,7 @@ function FullTreeContents({
         </div>
         <div className="flex flex-col gap-1">
           {primaryLayout ? (
-            primaryLayout.slots.map((row, i) => renderRow(row, i === 0 ? 26 : 21, `pri-${i}`))
+            primaryLayout.slots.map((row, i) => renderRow(row, i === 0 ? 34 : 28, `pri-${i}`))
           ) : (
             <div className="flex items-center gap-1">
               <Icon id={setup.keystone} data={data} version={version} size={26} />
@@ -162,7 +162,7 @@ function FullTreeContents({
         </div>
         <div className="flex flex-col gap-1">
           {secondaryLayout ? (
-            secondaryLayout.slots.slice(1).map((row, i) => renderRow(row, 21, `sec-${i}`))
+            secondaryLayout.slots.slice(1).map((row, i) => renderRow(row, 28, `sec-${i}`))
           ) : (
             <div className="flex items-center gap-1">
               {setup.secondaryPerks.map((id) => (

@@ -57,6 +57,7 @@ import {
   getMatchParticipants,
   getMatchDetail,
   getMatchHistory,
+  getMatchSummary,
   isDeletedGame,
 } from "../../src/main/db/matches";
 import {
@@ -65,6 +66,7 @@ import {
   scoreInputsFromRows,
   type ScoreRow,
 } from "../../src/main/db/scoring";
+import { getOwnedItemStats } from "../../src/main/db/stats/items";
 import { listAccountsWithData, restoreSummonerFull } from "../../src/main/db/summoner";
 import { getChampionData } from "../../src/main/dragon";
 import { getTimeline, insertTimeline, writeTimeline } from "../../src/main/db/timeline";
@@ -195,6 +197,13 @@ async function seed(): Promise<void> {
   // A scope narrows the account list to one queue; without one every saved game counts
   const aliceGames = (scope?: { queue: number; timePeriod?: "24h" }) =>
     listAccountsWithData(scope).find((a) => a.puuid === ALICE)?.gameCount ?? 0;
+  assert.equal(listAccountsWithData()[0].uniqueGameCount, 4);
+  const scope = { queue: 450, fromMs: 1_760_000_001_002, untilMs: 1_760_000_001_003 };
+  assert.deepEqual(
+    getMatchHistory(10, 0, { ...scope, lean: true }).matches.map((m) => m.game_id),
+    [1002],
+  );
+  assert.equal(getMatchSummary(scope).games, 1);
   assert.equal(aliceGames({ queue: 450 }), aliceGames());
   assert.equal(aliceGames({ queue: 2400 }), 0);
   // The seeded games are months old, so a short period leaves none
@@ -1630,6 +1639,9 @@ Object.assign(mayhem.participants[0], {
 });
 assert.ok(insertGameFull(mayhem, ALICE, "lcu"));
 assert.ok(insertGameFull(mayhem, BOB, "lcu"));
+const item = getOwnedItemStats(undefined, 2400, ALICE).find((i) => i.item_id === 226617);
+assert.deepEqual([item?.picks, item?.kills, item?.deaths, item?.assists], [1, 0, 3, 7]);
+assert.equal(getTrendsData(2400, ALICE, "all").daily.at(-1)?.damage_per_game, 20000);
 const lobbyScores = db
   .prepare("SELECT score FROM match_participants WHERE game_id = 2001 ORDER BY participant_id")
   .pluck();

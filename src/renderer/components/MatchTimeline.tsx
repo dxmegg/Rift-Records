@@ -1,12 +1,13 @@
 import type { TimelineData, TimelineFrame } from "../../shared/api";
 import { minimapForGameMode } from "../../shared/queues";
 import { useIpc } from "../hooks/useIpc";
-import { formatCompact, formatDuration, formatNumber } from "../lib/format";
+import { formatAxis, formatDuration, formatNumber } from "../lib/format";
 import type { parseParticipants } from "../lib/participants";
-import { LineChart } from "./LineChart";
+import { EmptyState } from "./EmptyState";
+import { MatchDeaths } from "./MatchDeaths";
+import { MatchHeading } from "./MatchHeading";
 import { MatchPlayerTimeline } from "./MatchPlayerTimeline";
-import { Panel } from "./Panel";
-import { Title } from "./live/shared";
+import { SmoothChart } from "./ui/chart";
 
 type Player = ReturnType<typeof parseParticipants>[number];
 
@@ -22,47 +23,56 @@ function teamLead(frames: TimelineFrame[], mine: Set<number>, key: "gold" | "xp"
     const value = (f[key] ?? 0) * (mine.has(f.participant_id) ? 1 : -1);
     byTime.set(f.timestamp_ms, (byTime.get(f.timestamp_ms) ?? 0) + value);
   }
-  const points = [...byTime].sort((a, b) => a[0] - b[0]);
-  return {
-    values: points.map((p) => p[1]),
-    labels: points.map((p) => formatDuration(Math.round(p[0] / 1000))),
-  };
+  return [...byTime].sort((a, b) => a[0] - b[0]).map(([ms, value]) => ({ ms, value }));
 }
 
 const signed = (v: number) => `${v > 0 ? "+" : ""}${formatNumber(v)}`;
+const signedCompact = (v: number) => `${v > 0 ? "+" : ""}${formatAxis(v)}`;
 
 function LeadChart({ title, lead }: { title: string; lead: ReturnType<typeof teamLead> }) {
-  const peak = Math.max(1, ...lead.values.map(Math.abs));
+  const peak = Math.max(1, ...lead.map((p) => Math.abs(p.value)));
+  const last = lead.at(-1)?.value ?? 0;
   return (
-    <Panel variant="tile">
-      <Title aside={<span className="text-body text-lol-text">Above zero: your team ahead</span>}>
-        {title}
-      </Title>
-      <LineChart
-        values={lead.values}
-        xLabels={lead.labels}
-        format={signed}
-        yFormat={(v) => `${v > 0 ? "+" : ""}${formatCompact(v)}`}
-        yTicks={[-peak, 0, peak]}
-        min={-peak}
-        max={peak}
-        baseline={0}
-        color="var(--theme-win)"
-        height={190}
+    <div className="flex flex-col rounded-card border border-lol-border bg-lol-card p-4">
+      <div className="mb-2 flex items-baseline justify-between">
+        <span className="text-body font-semibold text-lol-text-bright">{title}</span>
+        <span
+          className={`font-display text-title font-semibold tabular-nums ${
+            last >= 0 ? "text-lol-win" : "text-lol-loss-text"
+          }`}
+        >
+          {signed(last)}
+        </span>
+      </div>
+      <SmoothChart
+        points={lead.map((p) => ({
+          label: formatDuration(Math.round(p.ms / 1000)),
+          games: 0,
+          value: p.value,
+          color: p.value >= 0 ? "var(--theme-win)" : "var(--theme-loss)",
+          detail: p.value >= 0 ? "Your team ahead" : "Your team behind",
+        }))}
+        yMin={-peak}
+        yMax={peak}
+        ticks={[-peak, 0, peak]}
+        refValue={0}
+        format={signedCompact}
+        tipFormat={formatNumber}
+        height={150}
       />
-    </Panel>
+    </div>
   );
 }
 
 export function MatchTimeline({
   gameId,
   players,
-  patch,
   gameMode,
+  playerId,
 }: {
+  playerId: number;
   gameId: number;
   players: Player[];
-  patch?: string | null;
   gameMode?: string | null;
 }) {
   const minimap = minimapForGameMode(gameMode);
@@ -73,13 +83,15 @@ export function MatchTimeline({
 
   if (!data || data.frames.length === 0) {
     return (
-      <p className="text-body text-lol-text">
-        {loading
-          ? "Loading timeline…"
-          : error
-            ? `Could not load the timeline: ${error}`
-            : "No timeline saved for this game yet. The app downloads it while the League client is open."}
-      </p>
+      <EmptyState
+        text={
+          loading
+            ? "Loading timeline..."
+            : error
+              ? `Could not load the timeline: ${error}`
+              : "No timeline saved for this game yet. The app downloads it while the League client is open."
+        }
+      />
     );
   }
 
@@ -87,64 +99,80 @@ export function MatchTimeline({
   const mine = new Set(players.filter((p) => p.teamId === myTeam).map((p) => p.participantId));
   const byId = new Map(players.map((p) => [p.participantId, p]));
   const name = (id: number | null) => byId.get(id ?? 0)?.summonerName ?? "Turret or minion";
+  const focus = byId.get(playerId) ?? players[0];
   const kills = data.events.filter(
     (e) => e.event_type === "CHAMPION_KILL" && e.position_x != null && e.position_y != null,
   );
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-5">
-          <LeadChart title="Gold lead" lead={teamLead(data.frames, mine, "gold")} />
-          <LeadChart title="XP lead" lead={teamLead(data.frames, mine, "xp")} />
-          <LeadChart title="CS lead" lead={teamLead(data.frames, mine, "cs")} />
+    <div className="flex flex-col gap-8">
+      <section className="flex flex-col gap-3">
+        <MatchHeading title="Team lead." note="Above zero your team is ahead" />
+        <div className="grid grid-cols-1 gap-5 @min-[760px]:grid-cols-3">
+          <LeadChart title="Gold" lead={teamLead(data.frames, mine, "gold")} />
+          <LeadChart title="XP" lead={teamLead(data.frames, mine, "xp")} />
+          <LeadChart title="CS" lead={teamLead(data.frames, mine, "cs")} />
         </div>
-        <Panel variant="tile">
-          <Title
-            aside={
-              <span className="text-body text-lol-text">
-                <span className="text-lol-win">● your team's kills</span>{" "}
-                <span className="text-lol-loss-text">● enemy kills</span>
+      </section>
+      <div className="grid grid-cols-1 items-start gap-x-5 gap-y-8 @min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <section className="flex min-w-0 flex-col gap-3">
+          <MatchHeading title="Kill map." note={`${kills.length} champion kills`} />
+          <div className="flex flex-col gap-3 rounded-card border border-lol-border bg-lol-card p-4">
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-lol-text">
+              <span className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-lol-win" />
+                Your team's kills
               </span>
-            }
-          >
-            Kill map
-          </Title>
-          {!minimap ? (
-            <p className="text-body text-lol-text">No map image for this game mode yet.</p>
-          ) : (
-            <svg
-              viewBox={`0 0 ${MAP_SIZE} ${MAP_SIZE}`}
-              className="mx-auto block w-full max-w-[640px] rounded-tile"
-              role="img"
-              aria-label={`Map of ${kills.length} champion kills`}
-            >
-              <image href={minimap.image} width={MAP_SIZE} height={MAP_SIZE} />
-              {kills.map((e) => {
-                // The victim decides the colour: a turret kill still counts for the other team
-                const ours = !mine.has(e.victim_id ?? 0);
-                return (
-                  <circle
-                    key={e.event_index}
-                    cx={toMap(e.position_x!, minimap.min[0], minimap.max[0])}
-                    // Game coordinates grow upwards, SVG grows downwards
-                    cy={MAP_SIZE - toMap(e.position_y!, minimap.min[1], minimap.max[1])}
-                    r={5}
-                    fill={ours ? "var(--theme-win)" : "var(--theme-loss)"}
-                    stroke="#000"
-                    strokeWidth={1}
-                  >
-                    <title>
-                      {`${formatDuration(Math.round(e.timestamp_ms / 1000))} · ${name(e.killer_id)} killed ${name(e.victim_id)}`}
-                    </title>
-                  </circle>
-                );
-              })}
-            </svg>
-          )}
-        </Panel>
+              <span className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-lol-loss" />
+                Enemy kills
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full border-2 border-lol-text-bright" />
+                {focus.summonerName}
+              </span>
+            </div>
+            {!minimap ? (
+              <EmptyState text="No map image for this game mode yet." />
+            ) : (
+              <svg
+                viewBox={`0 0 ${MAP_SIZE} ${MAP_SIZE}`}
+                className="mx-auto block w-full max-w-[560px] rounded-tile"
+                role="img"
+                aria-label={`Map of ${kills.length} champion kills`}
+              >
+                <image href={minimap.image} width={MAP_SIZE} height={MAP_SIZE} />
+                {kills.map((e) => {
+                  // The victim decides the colour: a turret kill still counts for the other team
+                  const ours = !mine.has(e.victim_id ?? 0);
+                  const involved = e.killer_id === playerId || e.victim_id === playerId;
+                  return (
+                    <circle
+                      key={e.event_index}
+                      cx={toMap(e.position_x ?? 0, minimap.min[0], minimap.max[0])}
+                      // Game coordinates grow upwards, SVG grows downwards
+                      cy={MAP_SIZE - toMap(e.position_y ?? 0, minimap.min[1], minimap.max[1])}
+                      r={involved ? 7 : 5}
+                      fill={ours ? "var(--theme-win)" : "var(--theme-loss)"}
+                      stroke={involved ? "var(--theme-text-bright)" : "var(--theme-card)"}
+                      strokeWidth={involved ? 2 : 1}
+                    >
+                      <title>
+                        {`${formatDuration(Math.round(e.timestamp_ms / 1000))} · ${name(e.killer_id)} killed ${name(e.victim_id)}`}
+                      </title>
+                    </circle>
+                  );
+                })}
+              </svg>
+            )}
+          </div>
+        </section>
+        <MatchPlayerTimeline data={data} players={players} playerId={playerId} />
       </div>
-      <MatchPlayerTimeline data={data} players={players} patch={patch} />
+      <section className="flex flex-col gap-3">
+        <MatchHeading title="Deaths." note="Click a death for details" />
+        <MatchDeaths data={data} players={players} player={focus} bare />
+      </section>
     </div>
   );
 }

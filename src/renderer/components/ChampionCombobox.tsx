@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ChampionIcon from "./ChampionIcon";
+import { XIcon } from "./icons";
 import { MODE_CHAMPION_OFFSET } from "../../shared/static-data";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 
@@ -10,6 +11,8 @@ interface ChampionComboboxProps {
   // A remembered search text to start from
   initialQuery?: string;
   placeholder?: string;
+  // A clear button and a chevron, so the field reads as a dropdown that can also be typed into
+  showControls?: boolean;
 }
 
 export function ChampionCombobox({
@@ -18,6 +21,7 @@ export function ChampionCombobox({
   onQueryChange,
   initialQuery = "",
   placeholder = "Search champion",
+  showControls = false,
 }: ChampionComboboxProps) {
   const champData = useChampionData();
   const [query, setQuery] = useState(initialQuery);
@@ -102,8 +106,49 @@ export function ChampionCombobox({
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
         placeholder={placeholder}
-        className="w-56 rounded-tile border border-lol-border bg-lol-card px-3 py-2 text-body text-lol-text-bright outline-none transition-colors placeholder:text-fg-subtle focus:border-lol-crimson/60"
+        className={`w-56 rounded-tile border border-lol-border bg-lol-card py-2 pl-3 text-body text-lol-text-bright outline-none transition-colors placeholder:text-fg-subtle focus:border-lol-crimson/60 ${showControls ? "pr-14" : "pr-3"}`}
       />
+      {showControls && (
+        <div className="absolute inset-y-0 right-1 flex items-center gap-0.5">
+          {(value != null || query !== "") && (
+            <button
+              type="button"
+              aria-label="Clear champion"
+              title="Clear champion"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setQuery("");
+                onQueryChange?.("");
+                onChange(null);
+              }}
+              className="grid size-6 place-items-center rounded-tile text-lol-text hover:bg-white/[0.06] hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
+            >
+              <XIcon className="size-3.5" aria-hidden="true" />
+            </button>
+          )}
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Show champions"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => (open ? setOpen(false) : (inputRef.current?.focus(), setOpen(true)))}
+            className="grid size-6 place-items-center rounded-tile text-lol-text hover:text-lol-text-bright"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+        </div>
+      )}
       {open && filtered.length > 0 && (
         <ul
           role="listbox"
@@ -125,7 +170,7 @@ export function ChampionCombobox({
                   : "text-lol-text hover:bg-white/[0.04] hover:text-lol-text-bright"
               }`}
             >
-              <ChampionIcon championId={c.id} size={22} className="rounded-tile" />
+              <ChampionIcon championId={c.id} size={30} className="rounded-tile" />
               <span className="truncate">{c.name}</span>
             </li>
           ))}

@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useActiveAccount } from "../../hooks/useActiveAccount";
-import { invalidateAccountsCache } from "../../hooks/useChampions";
+import { getAccountsWithData, invalidateAccountsCache } from "../../hooks/useChampions";
 import { ALL_ACCOUNTS_SENTINEL } from "../../lib/accountsEvent";
 import { AccountCard, Button, RemoveButton, Section, Switch } from "./parts";
 import { SearchInput } from "../SearchInput";
@@ -25,6 +25,7 @@ export function useAccountSettings() {
   const [activeAccount, setActiveAccount] = useActiveAccount();
   const [summonerStatus, setSummonerStatus] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [regions, setRegions] = useState<Record<string, string>>({});
 
   useEffect(() => {
     window.api.getSetting("hidden_accounts").then((off) => {
@@ -45,6 +46,16 @@ export function useAccountSettings() {
     }
     const list = await window.api.getSavedSummoners();
     setSavedSummoners(list);
+    // The saved list has no region; a failure here only leaves the region out
+    void getAccountsWithData()
+      .then((accounts) =>
+        setRegions(
+          Object.fromEntries(
+            accounts.flatMap((a) => (a.platform ? [[a.puuid, a.platform.toUpperCase()]] : [])),
+          ),
+        ),
+      )
+      .catch((err: unknown) => console.warn("Failed to load account regions:", err));
     return list;
   }, []);
 
@@ -99,6 +110,7 @@ export function useAccountSettings() {
   return {
     loaded,
     savedSummoners,
+    regions,
     confirmDeleteSummoner,
     setConfirmDeleteSummoner,
     hiddenAccounts,
@@ -115,6 +127,7 @@ export function AccountsSections({
 }) {
   const {
     savedSummoners,
+    regions,
     confirmDeleteSummoner,
     setConfirmDeleteSummoner,
     hiddenAccounts,
@@ -155,7 +168,7 @@ export function AccountsSections({
                 onChange={(event) => setAccountSearch(event.target.value)}
               />
             )}
-            {savedSummoners.map((summoner) => {
+            {savedSummoners.map((summoner, index) => {
               const name =
                 summoner.game_name && summoner.tag_line
                   ? `${summoner.game_name}#${summoner.tag_line}`
@@ -168,6 +181,7 @@ export function AccountsSections({
               ).length;
               return (
                 <AccountCard
+                  artKey={["Ashe", "Thresh", "Katarina"][index % 3]}
                   key={summoner.puuid}
                   icon={summoner.profile_icon}
                   name={name}
@@ -175,7 +189,7 @@ export function AccountsSections({
                   detail={
                     confirming
                       ? "Delete all its data?"
-                      : `${summoner.games} game${summoner.games === 1 ? "" : "s"}${shown ? "" : " · hidden"}`
+                      : `${regions[summoner.puuid] ? `${regions[summoner.puuid]} · ` : ""}${summoner.games} game${summoner.games === 1 ? "" : "s"}${shown ? "" : " · hidden"}`
                   }
                 >
                   {confirming ? (
@@ -197,7 +211,8 @@ export function AccountsSections({
                     </>
                   ) : (
                     // Wide gap, so a slip off the switch does not land on delete
-                    <span className="flex items-center gap-6">
+                    <span className="flex w-full items-center gap-6">
+                      <span className="mr-auto text-caption text-lol-text-bright">Show games</span>
                       {/* Hiding the last one would empty every page */}
                       <Switch
                         label={`Show data from ${name}`}

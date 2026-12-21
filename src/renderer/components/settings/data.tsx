@@ -165,10 +165,10 @@ export function useDataSettings() {
         const filename = result.path?.split(/[\\/]/).pop() ?? "backup.json";
         const message = `Exported ${result.games ?? 0} games to ${filename}`;
         setExportStatus({ message, error: false });
-        notify({ title: "Export finished", description: message });
+        notify({ icon: "transfer", title: "Export finished", description: message });
       } else if (result.error) {
         setExportStatus({ message: result.error, error: true });
-        notify({ title: "Export failed", description: result.error });
+        notify({ icon: "transfer", title: "Export failed", description: result.error });
       }
     } catch (err: unknown) {
       setExportStatus({
@@ -201,10 +201,10 @@ export function useDataSettings() {
           ? `${summary}. Kept the saved timelines for ${skippedTimelines} ${skippedTimelines === 1 ? "game" : "games"} because the backup did not contain complete replacements.`
           : summary;
         setImportStatus({ message, error: false });
-        notify({ title: "Import finished", description: message });
+        notify({ icon: "transfer", title: "Import finished", description: message });
       } else if (result.error) {
         setImportStatus({ message: result.error, error: true });
-        notify({ title: "Import failed", description: result.error });
+        notify({ icon: "transfer", title: "Import failed", description: result.error });
       }
     } catch (err: unknown) {
       setImportStatus({

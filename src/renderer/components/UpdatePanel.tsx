@@ -13,7 +13,7 @@ const PHASES: Record<UpdateProgress["phase"], string> = {
 };
 
 const BUTTON =
-  "h-9 rounded-tile border px-3.5 text-caption font-bold uppercase tracking-wider transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson";
+  "h-9 rounded-full border px-3.5 text-caption font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson";
 
 const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
@@ -41,12 +41,12 @@ function ProgressBar({ progress }: { progress: UpdateProgress | null }) {
         className="h-2.5 overflow-hidden rounded-full bg-white/10"
       >
         <div
-          className="h-full rounded-full bg-lol-crimson transition-[width] duration-200"
+          className="h-full rounded-full bg-lavender transition-[width] duration-200"
           style={{ width: `${percent}%` }}
         />
       </div>
       {progress && (
-        <p className="mt-1.5 text-caption font-mono tabular-nums text-lol-text">
+        <p className="mt-1.5 text-caption tabular-nums tabular-nums text-lol-text">
           {megabytes(progress.received)}
           {progress.total > 0 && ` of ${megabytes(progress.total)}`}
           {progress.phase === "downloading" && ` · ${megabytes(speed)}/s`}
@@ -72,7 +72,7 @@ export function UpdatePanel() {
     status === "checking"
       ? "Checking for updates…"
       : status === "updating"
-        ? `Updating to ${info?.latest}`
+        ? `Downloading ${info?.latest}`
         : info?.hasUpdate
           ? `Version ${info.latest} is available`
           : info && !info.error
@@ -88,33 +88,45 @@ export function UpdatePanel() {
           <p className="text-caption text-lol-text">
             Installed: {version ?? "…"}
             {info?.latest && ` · Latest: ${info.latest}`}
-            {checkedAt && ` · Checked at ${new Date(checkedAt).toLocaleTimeString()}`}
+            {checkedAt &&
+              ` · Checked at ${new Date(checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => void checkForUpdates()}
-            disabled={status !== "idle"}
-            className={`${BUTTON} border-lol-border/60 bg-lol-card/60 text-lol-text-bright hover:border-lol-crimson/60`}
-          >
-            Check version
-          </button>
-          {info?.hasUpdate && info.canInstall && info.assetUrl && (
+        {status !== "updating" && (
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={() => void installUpdate()}
+              onClick={() => void checkForUpdates()}
               disabled={status !== "idle"}
-              className={`${BUTTON} border-lol-crimson/70 bg-lol-crimson/25 text-lol-text-bright hover:bg-lol-crimson/45`}
+              className={`${BUTTON} border-lol-border/60 bg-lol-card/60 text-lol-text-bright hover:border-lol-crimson/60`}
             >
-              Update now
-              {info.assetSize ? ` (${megabytes(info.assetSize)})` : ""}
+              Check version
             </button>
-          )}
-        </div>
+            {info?.hasUpdate && info.canInstall && info.assetUrl && (
+              <button
+                type="button"
+                onClick={() => void installUpdate()}
+                disabled={status !== "idle"}
+                className={`${BUTTON} border-lol-crimson/70 bg-lol-crimson/25 text-lol-text-bright hover:bg-lol-crimson/45`}
+              >
+                Update now
+                {info.assetSize ? ` (${megabytes(info.assetSize)})` : ""}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {status === "updating" && <ProgressBar progress={progress} />}
+      {status === "updating" && progress?.phase === "downloading" && (
+        <button
+          type="button"
+          className="mt-4 h-10 w-full rounded-card bg-button font-semibold text-on-button hover:opacity-90"
+          onClick={() => void window.api.cancelDownload()}
+        >
+          Cancel download
+        </button>
+      )}
       {error && <p className="mt-3 text-caption text-lol-loss-text">{error}</p>}
       {info?.hasUpdate && !info.canInstall && (
         <p className="mt-3 text-caption text-lol-text">
@@ -124,8 +136,8 @@ export function UpdatePanel() {
       )}
 
       {release && (
-        <details className="mt-3 rounded-card border border-lol-border/50 bg-black/25 px-3 py-2">
-          <summary className="cursor-pointer text-caption font-semibold text-lol-text-bright">
+        <details open={status === "updating"} className="mt-3 border-t border-lol-border/30 pt-3">
+          <summary className="cursor-pointer text-caption font-semibold text-lavender">
             {releases.length > 1
               ? `What's new in the last ${releases.length} releases`
               : `What's new in ${release.version}`}
@@ -145,7 +157,7 @@ export function UpdatePanel() {
 
       <div className="mt-3 border-t border-lol-border/30 pt-3 text-caption text-lol-text">
         <p>
-          Updates come from GitHub Releases of{" "}
+          GitHub Releases ·{" "}
           <button
             type="button"
             onClick={() => window.api.openUrl(info?.url ?? `${REPOSITORY_URL}/releases`)}
@@ -165,7 +177,10 @@ export function UpdatePanel() {
             }}
             className="h-4 w-4 accent-[var(--theme-crimson)]"
           />
-          Install updates automatically when the app starts (never during a game)
+          <span>
+            Install updates automatically at startup
+            <span className="block text-lol-text">Never during a game</span>
+          </span>
         </label>
       </div>
     </section>

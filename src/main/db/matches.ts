@@ -1,4 +1,5 @@
 import { OWNER_STAT_COLUMNS } from "./ingest";
+import type { MatchSummary } from "../../shared/api";
 import { EOG_COLUMNS, eogExtras, findEogPlayer } from "../../shared/eog";
 import { getEogBlock } from "./eog";
 import { getLiveGameData } from "./live-stats";
@@ -67,31 +68,23 @@ export const MULTIKILL_COLUMNS: Record<string, string> = {
   pentas: "ps.penta_kills",
 };
 
-export function getMatchHistory(
-  limit: number,
-  offset: number,
-  filters?: {
-    championId?: number;
-    patch?: string;
-    queue?: number | number[];
-    account?: string;
-    sort?: string;
-    sortDir?: string;
-    multikills?: string[];
-    favorites?: boolean;
-    result?: "win" | "loss";
-    ignoreHiddenQueues?: boolean;
-    // Skips unpacking the stored payload, so cs and runes come back empty
-    lean?: boolean;
-  },
+type MatchScopeFilters = NonNullable<Parameters<typeof getMatchHistory>[2]>;
+
+// The rows a Match History view covers: one place for the filters, so the list and its summary agree
+function matchScope(
+  filters: MatchScopeFilters | undefined,
   timePeriod?: "24h" | "7d" | "30d" | "full",
-): { matches: any[]; total: number } {
+) {
   const statsTable = filters?.account ? "tracked_game_stats" : "player_stats";
   const statsAlias = filters?.account ? "tgs" : "ps";
   const where: string[] = [];
   const params: any[] = [];
   if (hideRemakes()) {
     where.push("g.is_remake = 0");
+  }
+  if (filters?.fromMs != null && filters.untilMs != null) {
+    where.push("g.game_creation >= ? AND g.game_creation < ?");
+    params.push(filters.fromMs, filters.untilMs);
   }
   if (filters?.favorites) {
     where.push("g.favorite = 1");
@@ -140,6 +133,31 @@ export function getMatchHistory(
       : timeFilter.sql
         ? `WHERE 1 = 1 ${timeFilter.sql}`
         : "";
+  return { statsTable, statsAlias, whereSql, params: [...params, ...timeFilter.params] };
+}
+
+export function getMatchHistory(
+  limit: number,
+  offset: number,
+  filters?: {
+    championId?: number;
+    patch?: string;
+    queue?: number | number[];
+    account?: string;
+    sort?: string;
+    sortDir?: string;
+    multikills?: string[];
+    favorites?: boolean;
+    result?: "win" | "loss";
+    ignoreHiddenQueues?: boolean;
+    fromMs?: number;
+    untilMs?: number;
+    // Skips unpacking the stored payload, so cs and runes come back empty
+    lean?: boolean;
+  },
+  timePeriod?: "24h" | "7d" | "30d" | "full",
+): { matches: any[]; total: number } {
+  const { statsTable, statsAlias, whereSql, params } = matchScope(filters, timePeriod);
   const orderBy = matchOrderBy(filters?.sort, filters?.sortDir).replaceAll("ps.", `${statsAlias}.`);
   const matchPuuid = filters?.account ? "tgs.puuid" : "g.puuid";
   const augmentIdsSql = filters?.account
@@ -164,7 +182,7 @@ export function getMatchHistory(
     JOIN ${statsTable} ${statsAlias} ON g.game_id = ${statsAlias}.game_id
     ${whereSql}
   `)
-    .get(...params, ...timeFilter.params) as any;
+    .get(...params) as any;
   const matches = db
     .prepare(`
     SELECT g.game_id, g.queue_id, g.game_creation, g.game_duration, g.is_remake, g.favorite,
@@ -195,7 +213,7 @@ ${GAME_MAX_STATS_SQL}
     ORDER BY ${orderBy}
     LIMIT ? OFFSET ?
   `)
-    .all(...params, ...timeFilter.params, limit, offset)
+    .all(...params, limit, offset)
     .map((match: any) => {
       let rune_ids: number[] = [];
       let primary_style: number | null = null;
@@ -254,6 +272,32 @@ ${GAME_MAX_STATS_SQL}
       };
     });
   return { matches, total: total.count };
+}
+
+// Record of everything the filters cover, not just the pages loaded so far. Same rules as the
+// day and session totals: remakes count as games and playtime, but stay out of the rest.
+export function getMatchSummary(
+  filters?: MatchScopeFilters,
+  timePeriod?: "24h" | "7d" | "30d" | "full",
+): MatchSummary {
+  const { statsTable, statsAlias: s, whereSql, params } = matchScope(filters, timePeriod);
+  const row = db
+    .prepare(`
+    SELECT COUNT(*) AS games,
+           COALESCE(SUM(g.game_duration), 0) AS playedSec,
+           COALESCE(SUM(g.is_remake = 0 AND ${s}.win = 1), 0) AS wins,
+           COALESCE(SUM(g.is_remake = 0 AND ${s}.win = 0), 0) AS losses,
+           COALESCE(SUM(CASE WHEN g.is_remake = 0 THEN ${s}.kills END), 0) AS kills,
+           COALESCE(SUM(CASE WHEN g.is_remake = 0 THEN ${s}.deaths END), 0) AS deaths,
+           COALESCE(SUM(CASE WHEN g.is_remake = 0 THEN ${s}.assists END), 0) AS assists,
+           AVG(CASE WHEN g.is_remake = 0 THEN ${s}.score END) AS avgScore
+    FROM games g
+    JOIN ${statsTable} ${s} ON g.game_id = ${s}.game_id
+    ${whereSql}
+    LIMIT 1
+  `)
+    .get(...params) as MatchSummary;
+  return row;
 }
 
 export function getMatchFilterOptions(filters?: {

@@ -54,7 +54,7 @@ export function LiveSavedGames() {
                 >
                   {m.is_remake ? "Remake" : win ? "Victory" : "Defeat"}
                 </span>
-                <ChampionIcon championId={m.champion_id} size={34} className="rounded-tile" />
+                <ChampionIcon championId={m.champion_id} size={42} className="rounded-tile" />
                 <span className="w-[110px] font-display text-title font-bold tabular-nums text-lol-text-bright">
                   {m.kills} / <span className="text-lol-loss-text">{m.deaths}</span> / {m.assists}
                 </span>

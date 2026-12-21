@@ -3,6 +3,8 @@ import { useSyncExternalStore } from "react";
 export type AppNotification = {
   id: number;
   title: string;
+  icon?: "transfer" | "update" | "release";
+  championId?: number;
   description?: string;
   // Where a click on it leads
   path?: string;

@@ -55,11 +55,9 @@ function StatTile({
   const tone = (up: boolean) =>
     neutral ? "var(--theme-text-bright)" : up ? "var(--theme-win)" : "var(--theme-loss-text)";
   return (
-    <section className="app-tile flex min-w-0 flex-col !p-4">
+    <section className="app-tile flex min-w-0 flex-col !p-6">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-caption font-bold uppercase tracking-widest text-fg-subtle">
-          {label}
-        </span>
+        <span className="text-card font-semibold text-lol-text-bright">{label}</span>
         <InfoTip>
           {hint ? `${hint}. ` : ""}Columns start at zero, one per part of the range. The arrow
           compares the latest part with the one before it.
@@ -78,7 +76,7 @@ function StatTile({
           </span>
         )}
       </div>
-      <div className="mt-2 flex flex-1 items-stretch gap-2 pt-6" style={{ minHeight: 120 }}>
+      <div className="mt-2 flex flex-1 items-stretch gap-2 pt-6" style={{ minHeight: 136 }}>
         {months.map((month, i) => (
           <Hover
             key={month.from}
@@ -115,12 +113,12 @@ function StatTile({
           >
             <div className="relative min-w-0 flex-1">
               <div
-                className={`grow-y absolute inset-x-0 bottom-0 rounded-tile transition-[filter] hover:brightness-125 ${
-                  i === last ? "bg-lol-crimson" : "bg-lol-crimson/45"
+                className={`grow-y absolute inset-x-0 mx-auto w-[64%] max-w-12 bottom-0 rounded-tile transition-[filter] hover:brightness-125 ${
+                  i === last ? "bg-lavender" : "bg-lavender/45"
                 }`}
                 style={{ height: `${Math.max(3, (series[i] / max) * 100)}%` }}
               >
-                <b className="absolute inset-x-0 -top-6 text-center text-body font-semibold font-mono tabular-nums text-lol-text-bright">
+                <b className="absolute inset-x-0 -top-6 text-center text-body font-semibold -mx-3 tabular-nums text-lol-text-bright">
                   {format(series[i])}
                 </b>
               </div>
@@ -182,7 +180,7 @@ function Champions({
                   {getChampionName(champions, c.championId)}
                 </span>
                 <b
-                  className="font-display text-headline leading-tight tabular-nums"
+                  className="font-display text-lead leading-tight tabular-nums"
                   style={{ color: rateColor(rate(c.wins, c.games), c.games, quality) }}
                 >
                   {rate(c.wins, c.games).toFixed(0)}%
@@ -206,7 +204,7 @@ function Champions({
                   <span className="w-5 text-center font-display text-title text-lol-text">
                     {i + 4}
                   </span>
-                  <ChampionIcon championId={c.championId} size={32} />
+                  <ChampionIcon championId={c.championId} size={40} />
                   <span className="min-w-0 flex-1 truncate text-title font-semibold text-lol-text-bright">
                     {getChampionName(champions, c.championId)}
                   </span>
@@ -264,7 +262,7 @@ function Duos({ duos, average }: { duos: TrendsData["topDuos"]; average: number 
             const width = Math.min(50, Math.abs(delta) * 2.5);
             return (
               <div key={duo.puuid} className={`flex items-center gap-3 px-3 py-1 ${ROW}`}>
-                <SummonerIcon iconId={duo.profileIcon} size={36} />
+                <SummonerIcon iconId={duo.profileIcon} size={44} />
                 <div className="w-32 shrink-0">
                   <div className="truncate text-title font-bold text-lol-text-bright">
                     {duo.gameName}
@@ -409,10 +407,7 @@ function Multikills({ data, className }: { data: TrendsData; className?: string 
                       backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`,
                     }}
                   >
-                    <div
-                      className="text-body font-bold uppercase tracking-widest"
-                      style={{ color }}
-                    >
+                    <div className="text-body font-bold " style={{ color }}>
                       {label}
                     </div>
                     <div
@@ -612,9 +607,7 @@ export function Performance({
                   >
                     {rate(r.wins, r.games).toFixed(0)}%
                   </div>
-                  <div className="text-caption font-bold uppercase tracking-widest text-lol-text-bright">
-                    {r.role}
-                  </div>
+                  <div className="text-caption font-bold  text-lol-text-bright">{r.role}</div>
                   <div className="text-title text-lol-text">{r.games} games</div>
                 </div>
               ))}

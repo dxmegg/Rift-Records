@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-      <h2 className="flex items-center gap-2 font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
+      <h2 className="flex items-center gap-2 text-section font-semibold tracking-[-0.03em] text-lol-text-bright">
         {children}
       </h2>
       {aside}

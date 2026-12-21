@@ -76,24 +76,24 @@ export function PeakStats({
         if (rows.length === 0) return null;
         return (
           <section key={group.id}>
-            <h3 className="mb-1.5 flex items-center gap-3 font-display text-label font-bold uppercase tracking-widest text-lol-text-bright">
+            <h3 className="mb-1.5 flex items-center gap-3 font-display text-label font-bold text-lol-text-bright">
               {group.label}
               <span className="h-px flex-1 bg-lol-border/60" aria-hidden="true" />
             </h3>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))]">
               {rows.map((r) => {
                 const rec = records.get(r.key);
                 return (
                   <div
                     key={r.key}
-                    className="relative flex items-center gap-3 rounded-card border border-lol-border/60 bg-black/25 px-3 py-1.5 transition-colors hover:border-lol-border-hover"
+                    className="flex min-h-[96px] items-center gap-2.5 rounded-inner bg-black/25 px-3 py-2"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-tile border border-lol-border/50 bg-white/[0.04]">
-                      <StatIcon iconKey={r.key} label={r.label} size={28} />
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-tile border border-lol-border/50 bg-white/[0.04]">
+                      <StatIcon iconKey={r.key} label={r.label} size={27} />
                     </span>
                     <div className="min-w-0">
                       <div className="leading-tight text-caption text-lol-text">{r.label}</div>
-                      <div className="font-display text-section font-bold leading-tight tabular-nums text-lol-text-bright">
+                      <div className="text-section font-bold leading-tight tabular-nums text-lol-text-bright">
                         {r.penetration
                           ? formatPeak(penetrationPercent(finalBy.get(r.key) ?? 1), r.fmt)
                           : formatPeak(finalBy.get(r.key) ?? 0, r.fmt)}
@@ -105,22 +105,22 @@ export function PeakStats({
                             peak {formatPeak(peakBy.get(r.key) ?? 0, r.fmt)}
                           </div>
                         )}
+                      {rec &&
+                        !r.penetration &&
+                        // The record row is this very game, so it either is the record or ties it
+                        (rec.gameId === gameId ? (
+                          <span className="mt-0.5 inline-flex rounded-full bg-lol-gold px-2 py-0.5 text-caption font-bold text-lol-dark">
+                            Record
+                          </span>
+                        ) : (
+                          <span
+                            className="block text-caption text-fg-subtle"
+                            title={`Your best on this champion, game ${rec.gameId}`}
+                          >
+                            best {formatPeak(rec.peak, r.fmt)}
+                          </span>
+                        ))}
                     </div>
-                    {rec &&
-                      !r.penetration &&
-                      // The record row is this very game, so it either is the record or ties it
-                      (rec.gameId === gameId ? (
-                        <span className="absolute right-2.5 top-2 rounded-tile bg-lol-gold px-1.5 text-label font-bold uppercase tracking-wider text-lol-dark">
-                          Record
-                        </span>
-                      ) : (
-                        <span
-                          className="absolute right-2.5 top-2 text-caption text-fg-subtle"
-                          title={`Your best on this champion, game ${rec.gameId}`}
-                        >
-                          best {formatPeak(rec.peak, r.fmt)}
-                        </span>
-                      ))}
                   </div>
                 );
               })}

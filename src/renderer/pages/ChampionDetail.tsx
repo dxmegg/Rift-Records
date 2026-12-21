@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { scoreClass } from "../lib/quality";
+import { ChevronDown, History } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type {
   AugmentStats,
@@ -33,22 +34,22 @@ import { useListPlace } from "../hooks/useListPlace";
 import { BackLink } from "../components/BackLink";
 import { DeathSummaryView } from "../components/DeathSummaryView";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
+import { useSplashSrc } from "../hooks/useSplashSrc";
+import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatDuration, formatNumber, formatPlain, formatPlaytime } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import { useActiveMode } from "../hooks/useActiveMode";
 import AugmentIcon from "../components/AugmentIcon";
 import ChampionIcon from "../components/ChampionIcon";
 import ItemIcon from "../components/ItemIcon";
-import { LineChart } from "../components/LineChart";
-import { MatchRow } from "../components/MatchRow";
+import { MatchRow, MatchRowHead } from "../components/MatchRow";
 import RuneIcon from "../components/RuneIcon";
 import { PeriodButtons } from "../components/PeriodButtons";
 import QueueSelect from "../components/QueueSelect";
 import PatchSelect from "../components/PatchSelect";
 import { Button } from "../components/ui/button";
 import WinRateBar from "../components/WinRateBar";
-import { HeroTile, SplashHero } from "../components/SplashHero";
-import { Title } from "../components/live/shared";
+import { PANEL_HEADING, Title } from "../components/live/shared";
 import { mergeItemsByName } from "../../shared/item-merge";
 
 // Record keys worth showing on a single page; the full list lives in the old Records tab
@@ -65,6 +66,10 @@ const RECORD_KEYS = [
 const DURATION_RECORDS = new Set(["longestGame", "shortestWin"]);
 const MIN_MATCHUP_GAMES = 3;
 
+// Panel titles at the design's scale; Title itself is shared, so only this page grows them
+const PANEL_BIG =
+  "[&>div:first-child>h2]:text-[clamp(19px,1.45vw,26px)] [&>div:first-child>h2]:tracking-[-0.045em]";
+
 function Section({
   title,
   hint,
@@ -77,7 +82,7 @@ function Section({
   className?: string;
 }) {
   return (
-    <section className={`app-tile min-w-0 ${className}`}>
+    <section className={`app-tile min-w-0 ${PANEL_BIG} ${className}`}>
       <Title aside={hint && <span className="text-caption text-lol-text">{hint}</span>}>
         {title}
       </Title>
@@ -88,9 +93,11 @@ function Section({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-lol-border/40 py-1.5 text-body">
-      <span className="text-lol-text">{label}</span>
-      <span className="font-semibold font-mono tabular-nums text-lol-text-bright">{value}</span>
+    <div className="flex items-baseline justify-between gap-3 py-1 text-[clamp(13px,.95vw,17px)]">
+      <span className="text-lol-text-bright/85">{label}</span>
+      <span className="text-[12px] font-semibold font-mono tabular-nums text-lol-text-bright">
+        {value}
+      </span>
     </div>
   );
 }
@@ -116,14 +123,16 @@ function RateRow({
     <>
       <div className="shrink-0">{icon}</div>
       <span className="min-w-0 flex-1 truncate text-body text-lol-text-bright">{name}</span>
-      <span className="shrink-0 text-caption font-mono tabular-nums text-lol-text">{games}x</span>
-      <div className="shrink-0">
+      <span className="w-10 shrink-0 text-right text-caption font-mono tabular-nums text-lol-text">
+        {games}x
+      </span>
+      <div className="w-[9.5rem] shrink-0">
         <WinRateBar wins={wins} total={games} />
       </div>
     </>
   );
   return to ? (
-    <Link to={to} className={`${className} transition-colors hover:border-lol-crimson/60`}>
+    <Link to={to} className={`${className} transition-colors hover:border-lavender/60`}>
       {body}
     </Link>
   ) : (
@@ -240,7 +249,7 @@ function SummaryPanels({ detail }: { detail: ChampionDetailStats }) {
     ],
   ];
   return (
-    <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-5">
+    <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] md:grid-cols-2 xl:grid-cols-5">
       {panels.map(([title, rows]) => (
         <Section key={title} title={title}>
           {rows.map(([label, value]) => (
@@ -252,12 +261,166 @@ function SummaryPanels({ detail }: { detail: ChampionDetailStats }) {
   );
 }
 
+// Tile for one item, augment or champion: icon, name, sample, and a win rate bar
+function RateTile({
+  icon,
+  name,
+  games,
+  wins,
+  to,
+}: {
+  icon: ReactNode;
+  name: string;
+  games: number;
+  wins: number;
+  to?: string;
+}) {
+  const rate = games > 0 ? (wins / games) * 100 : 0;
+  const className =
+    "group flex min-w-0 animate-in fade-in-0 flex-col gap-2 rounded-[12px] border border-transparent bg-white/[0.035] px-2 py-2 text-left duration-300 hover:border-lol-border-hover";
+  const body = (
+    <>
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="shrink-0 transition-transform group-hover:scale-105">{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[clamp(12px,.9vw,16px)] font-semibold tracking-[-0.02em] text-lol-text-bright">
+            {name}
+          </span>
+          <span className="block text-[13px] tabular-nums text-lol-text-bright/80">
+            {formatNumber(games)}x ·{" "}
+            <span className={rate >= 50 ? "text-positive" : "text-negative"}>
+              {rate.toFixed(1)}%
+            </span>
+          </span>
+        </span>
+      </span>
+      <span className="mx-1 h-[3px] overflow-hidden rounded-full bg-white/10">
+        <i
+          className={`block h-full ${rate >= 50 ? "bg-positive" : "bg-negative"}`}
+          style={{ width: `${rate}%` }}
+        />
+      </span>
+    </>
+  );
+  return to ? (
+    <Link to={to} className={className}>
+      {body}
+    </Link>
+  ) : (
+    <div className={className}>{body}</div>
+  );
+}
+
 const DEATH_DAYS: Record<HomeTimePeriod, number | null> = {
   "24h": 1,
   "7d": 7,
   "30d": 30,
   full: null,
 };
+
+function WeeklyBars({
+  entries,
+  total,
+  won,
+  overall,
+}: {
+  entries: ChampionWeeklyWinRate[];
+  total: number;
+  won: number;
+  // Win rate of the whole selected period, drawn as a dashed reference line
+  overall: number | null;
+}) {
+  const fmt = (t: number) =>
+    new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  const step = Math.max(1, Math.ceil(entries.length / 7));
+  const n = entries.length;
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <div className="flex items-baseline gap-2">
+          <span className="text-[clamp(26px,2.1vw,40px)] font-semibold tracking-[-0.05em] tabular-nums text-lol-text-bright">
+            {total > 0 ? ((won / total) * 100).toFixed(1) : "—"}%
+          </span>
+          <span className="text-[12px] font-semibold text-positive">
+            {won}W <span className="text-negative">{total - won}L</span>
+          </span>
+          <span className="-ml-1 text-[12px] text-lol-text-bright/80">
+            · {total} games in chart
+          </span>
+        </div>
+        {overall != null && (
+          <span className="flex items-center gap-2 text-[11px] text-lol-text-bright/85">
+            <span className="block w-5 border-t-2 border-dashed border-lavender" />
+            Selected period {overall.toFixed(1)}%
+          </span>
+        )}
+      </div>
+      <div className="mt-5 flex gap-2">
+        <div className="flex w-9 shrink-0 flex-col text-left text-[13px] tabular-nums text-lol-text-bright/80">
+          <div className="flex h-[clamp(156px,11vw,240px)] flex-col justify-between">
+            <span>100%</span>
+            <span>50%</span>
+            <span>0%</span>
+          </div>
+          <span className="mt-[9px]">Games</span>
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="relative flex h-[clamp(156px,11vw,240px)] gap-[clamp(3px,.85vw,12px)] border-t border-white/[0.09] bg-[linear-gradient(to_bottom,transparent_calc(100%-1px),rgba(255,255,255,0.09)_0)] bg-[length:100%_25%]">
+            {overall != null && (
+              <div
+                className="pointer-events-none absolute -left-8 right-0 z-10 border-t border-dashed border-lol-text-bright/40"
+                style={{ bottom: `${overall}%` }}
+              />
+            )}
+            {entries.map((e, i) => {
+              const rate = (e.wins / e.games) * 100;
+              const color = overall == null || rate >= overall ? "bg-positive" : "bg-lavender/80";
+              const align =
+                i < n * 0.15 ? "left-0" : i > n * 0.85 ? "right-0" : "left-1/2 -translate-x-1/2";
+              return (
+                <div
+                  key={e.weekStart}
+                  tabIndex={0}
+                  className="group relative flex min-w-0 flex-1 items-end justify-center rounded-[5px] hover:bg-white/[0.035] focus-visible:bg-white/[0.035]"
+                >
+                  <div
+                    className={`w-[clamp(7px,65%,28px)] rounded-t-[5px] rounded-b-sm ${rate > 0 ? color : "bg-negative"}`}
+                    style={{ height: rate > 0 ? `${rate}%` : 3 }}
+                  />
+                  <div
+                    className={`pointer-events-none absolute bottom-full z-20 mb-2 hidden whitespace-nowrap rounded-[9px] bg-lol-text-bright px-3 py-2 text-caption font-medium text-background shadow-lg group-hover:block group-focus-visible:block ${align}`}
+                  >
+                    Week of {fmt(e.weekStart)} · {rate.toFixed(1)}% · {e.wins}W {e.games - e.wins}L
+                    · {e.games} {e.games === 1 ? "game" : "games"}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="mt-2 flex gap-[clamp(3px,.85vw,12px)] text-[13px] font-semibold tabular-nums text-lol-text-bright">
+            {entries.map((e) => (
+              <span key={e.weekStart} className="min-w-0 flex-1 text-center">
+                {e.games}
+              </span>
+            ))}
+          </div>
+          <div className="mt-1 flex gap-[clamp(3px,.85vw,12px)] text-[12px] text-lol-text-bright/75">
+            {entries.map((e, i) => (
+              <span key={e.weekStart} className="relative min-w-0 flex-1">
+                {i % step === 0 && (
+                  <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap">
+                    {fmt(e.weekStart)}
+                  </span>
+                )}
+                &nbsp;
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function ChampionDetail() {
   const { championId = "" } = useParams<{ championId: string }>();
@@ -365,7 +528,15 @@ export default function ChampionDetail() {
   const mostPlayedId = allStats?.[0]?.champion_id;
 
   // Back from a match returns to the same place on this page
-  const place = useListPlace(`champion:${championId}`, "", allStats != null);
+  const place = useListPlace(
+    `champion:${championId}`,
+    "",
+    // The sections below load separately; restoring earlier would clamp to a shorter page
+    [allStats, detail, weekly, history, augments].every((q) => q !== null && q !== undefined),
+  );
+
+  const recentMatches = history?.matches ?? [];
+  const recentWins = recentMatches.filter((m) => m.win === 1).length;
 
   const streak = useMemo(() => {
     const matches = history?.matches ?? [];
@@ -377,22 +548,11 @@ export default function ChampionDetail() {
     return { type, count: idx === -1 ? matches.length : idx, more };
   }, [history]);
 
-  const series = useMemo(() => {
+  const weeks = useMemo(() => {
     const entries = (weekly ?? []).slice().sort((a, b) => a.weekStart - b.weekStart);
-    const values = entries.map((e) => (e.games > 0 ? (e.wins / e.games) * 100 : 0));
-    const labels = entries.map((e) =>
-      new Date(e.weekStart).toLocaleDateString("en-GB", {
-        month: "short",
-        day: "numeric",
-        timeZone: "UTC",
-      }),
-    );
-    const tooltips = entries.map(
-      (e, i) => `${labels[i]} · ${values[i].toFixed(1)}% · ${e.games} games`,
-    );
-    const lo = values.length ? Math.max(0, Math.floor((Math.min(...values) - 5) / 10) * 10) : 0;
-    const hi = values.length ? Math.min(100, Math.ceil((Math.max(...values) + 5) / 10) * 10) : 100;
-    return { values, labels, tooltips, lo, hi };
+    const total = entries.reduce((n, e) => n + e.games, 0);
+    const won = entries.reduce((n, e) => n + e.wins, 0);
+    return { entries, total, won };
   }, [weekly]);
 
   // Best / worst opponents and allies need a minimum sample or a 1-0 looks like a trend
@@ -427,9 +587,11 @@ export default function ChampionDetail() {
 
   const backButton = <BackLink to="/champions" label="All champions" />;
 
+  const heroKey = champData[id ?? mostPlayedId ?? 0]?.key;
+  const heroSrc = useSplashSrc(heroKey, heroKey && CHAMPION_SPLASH_URL(heroKey));
   if (allStatsLoading && !allStats) {
     return (
-      <div className="flex w-full flex-col gap-5">
+      <div className="flex w-full flex-col gap-[var(--theme-space-gap)]">
         {backButton}
         <p className="py-10 text-center text-body text-lol-text">Loading…</p>
       </div>
@@ -446,7 +608,7 @@ export default function ChampionDetail() {
   );
   if (!stats || stats.games === 0) {
     return (
-      <div className="flex w-full flex-col gap-5">
+      <div className="flex w-full flex-col gap-[var(--theme-space-gap)]">
         {backButton}
         {failedNotice || (
           <p className="py-10 text-center text-body text-lol-text">
@@ -462,32 +624,94 @@ export default function ChampionDetail() {
   const wr = (wins / games) * 100;
   const kda = stats.deaths > 0 ? (stats.kills + stats.assists) / stats.deaths : null;
   const pct = (v: number | null | undefined) => (v == null ? "—" : `${(v * 100).toFixed(1)}%`);
+  const scrollToId = (target: string) =>
+    document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const heroStats: { label: string; value: string; sub?: string; cls?: string }[] = [
+    { label: "KDA", value: kda != null ? kda.toFixed(2) : "∞" },
+    {
+      label: "Score",
+      value: stats.avg_score != null ? stats.avg_score.toFixed(0) : "—",
+      cls: stats.avg_score != null ? scoreClass(stats.avg_score) : "text-lol-text",
+    },
+    {
+      label: id === null ? "MVP" : "MVP / ACE",
+      value: id === null ? formatNumber(stats.mvps) : `${stats.mvps} / ${stats.aces}`,
+      sub: id === null ? `${formatNumber(stats.aces)} ACE` : undefined,
+    },
+    { label: "Kill participation", value: pct(detail?.killParticipation), cls: "text-lol-assist" },
+    {
+      label: "CS / min",
+      value: stats.avg_cs_per_min != null ? stats.avg_cs_per_min.toFixed(1) : "—",
+    },
+    {
+      label: "Avg damage",
+      value: formatNumber(stats.avg_damage),
+      sub: `${pct(detail?.damageShare)} share`,
+    },
+    { label: "Avg gold", value: formatNumber(stats.avg_gold) },
+  ];
+  // One line built from the page's own numbers, in the manner of a film synopsis
+  const blurb =
+    id === null
+      ? null
+      : [
+          topItems[0] ? `Core item ${getItemName(itemData, topItems[0].item_id)}.` : null,
+          topAugments[0]
+            ? `Favourite augment ${getAugmentName(augmentData, topAugments[0].augment_id)}.`
+            : null,
+          bestAllies[0]
+            ? `Wins most alongside ${getChampionName(champData, bestAllies[0].championId)}.`
+            : null,
+        ]
+          .filter(Boolean)
+          .join(" ") || null;
 
   return (
-    <div ref={place.ref} className="flex w-full flex-col gap-5">
-      {backButton}
-      {failedNotice}
-
-      <SplashHero championId={id ?? mostPlayedId}>
-        <div className="flex items-center gap-5">
-          {id !== null && (
-            <ChampionIcon
-              championId={id}
-              size={96}
-              className="shrink-0 rounded-card border border-lol-crimson/50"
-            />
-          )}
-          <div className="min-w-0">
-            <h1 className="font-display text-display font-bold leading-none text-lol-text-bright">
+    <div ref={place.ref} className="flex w-full flex-col gap-[var(--theme-space-gap)]">
+      <section className="relative isolate -mx-[var(--rr-gutter)] -mt-6 flex shrink-0 overflow-hidden">
+        {heroSrc && (
+          <img
+            key={heroSrc}
+            src={heroSrc}
+            alt=""
+            className="absolute inset-y-0 left-[5%] -z-10 h-full w-full object-cover object-[70%_18%]"
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+            }}
+          />
+        )}
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,var(--theme-bg)_6%,color-mix(in_srgb,var(--theme-bg)_60%,transparent)_45%,transparent_85%),linear-gradient(180deg,color-mix(in_srgb,var(--theme-bg)_45%,transparent)_0%,transparent_30%,transparent_55%,var(--theme-bg)_100%)]" />
+        <div className="flex w-full flex-col gap-[clamp(24px,calc(var(--cw,1200px)*0.024),48px)] px-[var(--rr-gutter)] pb-0 pt-[clamp(28px,calc(var(--cw,1200px)*0.038),64px)]">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="[&>a]:rounded-full [&>a]:text-[14px]">{backButton}</div>
+            <div className="mt-9 flex flex-wrap items-center gap-1 rounded-full border border-white/[0.12] bg-[color-mix(in_srgb,var(--theme-bg)_86%,transparent)] p-[3px] backdrop-blur [&_button]:h-[27px] [&_button]:text-[13px]">
+              <QueueSelect value={queue} onChange={setQueue} />
+              <div className="[&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-3 [&_button]:font-semibold">
+                <PatchSelect value={patch} onChange={setPatch} />
+              </div>
+              <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
+            </div>
+          </div>
+          {failedNotice}
+          <div className="max-w-[min(880px,76%)]">
+            <h1 className="text-[clamp(62px,6.3vw,150px)] [overflow-wrap:anywhere] font-[645] leading-[1.04] tracking-[-0.072em] text-lol-text-bright">
               {name}
             </h1>
-            <p className="mt-2 text-body text-lol-text">
-              {formatNumber(games)} games ·{" "}
-              <span className="text-lol-win">{formatNumber(wins)}W</span>{" "}
-              <span className="text-lol-loss-text">{formatNumber(games - wins)}L</span>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[clamp(15px,1.15vw,22px)]">
+              <span className={`font-bold ${wr >= 50 ? "text-lol-win" : "text-lol-loss-text"}`}>
+                {wr.toFixed(1)}% win rate
+              </span>
+              <span className="text-lol-text-bright/80">
+                {formatNumber(games)} games · {formatNumber(wins)}W {formatNumber(games - wins)}L
+              </span>
+              {id !== null && champData[id]?.class && (
+                <span className="rounded-[6px] bg-white/[0.08] px-2 py-0.5 text-[12px] font-semibold text-lol-text-bright">
+                  {champData[id]?.class}
+                </span>
+              )}
               {streak && (
                 <span
-                  className={`ml-3 rounded-tile px-2 py-0.5 text-caption font-bold ${
+                  className={`rounded-[6px] px-2 py-0.5 text-[12px] font-semibold ${
                     streak.type === "W"
                       ? "bg-lol-win/15 text-lol-win"
                       : "bg-lol-loss/15 text-lol-loss-text"
@@ -498,86 +722,84 @@ export default function ChampionDetail() {
                   {streak.more && "+"} streak
                 </span>
               )}
-            </p>
-            <div className="mt-3 font-display text-headline font-bold leading-none tabular-nums">
-              <span className="text-lol-text-bright">{stats.avg_kills.toFixed(1)}</span>
-              <span className="text-fg-subtle"> / </span>
-              <span className="text-lol-loss-text">{stats.avg_deaths.toFixed(1)}</span>
-              <span className="text-fg-subtle"> / </span>
-              <span className="text-lol-assist">{stats.avg_assists.toFixed(1)}</span>
+              <span className="font-bold tabular-nums">
+                <span className="text-lol-text-bright">{stats.avg_kills.toFixed(1)}</span>
+                <span className="text-fg-subtle"> / </span>
+                <span className="text-lol-loss-text">{stats.avg_deaths.toFixed(1)}</span>
+                <span className="text-fg-subtle"> / </span>
+                <span className="text-lol-assist">{stats.avg_assists.toFixed(1)}</span>
+              </span>
             </div>
-            <div className="mt-1 text-caption text-lol-text">average K / D / A per game</div>
+            {blurb && (
+              <p className="mt-1.5 text-[clamp(14px,1.04vw,18px)] text-lol-text-bright/90 [text-wrap:balance]">
+                {blurb}
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => scrollToId("champion-build")}
+                className="inline-flex h-[34px] items-center gap-2 rounded-full bg-button px-4 text-[13px] font-semibold text-on-button transition-colors hover:bg-white/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+              >
+                <ChevronDown size={15} />
+                How it is built
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToId("champion-games")}
+                className="inline-flex h-[34px] items-center gap-2 rounded-full border border-white/[0.15] bg-black/45 px-4 text-[13px] font-semibold text-lol-text-bright backdrop-blur transition-colors hover:bg-card-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+              >
+                <History size={15} />
+                Recent games
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-y-4 divide-white/[0.06] overflow-hidden rounded-[22px] border border-white/[0.08] bg-[color-mix(in_srgb,var(--theme-bg)_85%,transparent)] py-[clamp(16px,1.3vw,25px)] backdrop-blur-md md:grid-cols-4 md:divide-x xl:grid-cols-7">
+            {heroStats.map((t) => (
+              <div key={t.label} className="min-w-0 px-[clamp(16px,1.4vw,27px)]">
+                <div className="text-[clamp(12px,.85vw,16px)] font-medium leading-[1.25] tracking-[-0.01em] text-lol-text-bright/80">
+                  {t.label}
+                </div>
+                <div
+                  className={`mt-1 truncate text-[clamp(22px,1.75vw,40px)] font-[630] leading-[1.2] tracking-[-0.04em] tabular-nums ${t.cls ?? "text-lol-text-bright"}`}
+                >
+                  {t.value}
+                </div>
+                <div className="mt-1 min-h-4 truncate text-[12px] text-lol-text-bright/80">
+                  {t.sub}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <HeroTile
-            label="Win rate"
-            value={`${wr.toFixed(1)}%`}
-            valueClass={wr >= 50 ? "text-lol-win" : "text-lol-loss-text"}
-          />
-          <HeroTile label="KDA" value={kda != null ? kda.toFixed(2) : "∞"} />
-          <HeroTile
-            label="Score"
-            value={stats.avg_score != null ? stats.avg_score.toFixed(0) : "—"}
-            valueClass={stats.avg_score != null ? scoreClass(stats.avg_score) : "text-lol-text"}
-          />
-          {/* Career totals are too wide for one tile, so the summary puts ACE on the second line */}
-          <HeroTile
-            label={id === null ? "MVP" : "MVP / ACE"}
-            value={id === null ? formatNumber(stats.mvps) : `${stats.mvps} / ${stats.aces}`}
-            sub={id === null ? `${formatNumber(stats.aces)} ACE` : undefined}
-          />
-          <HeroTile
-            label="CS / min"
-            value={stats.avg_cs_per_min != null ? stats.avg_cs_per_min.toFixed(1) : "—"}
-          />
-          <HeroTile
-            label="Avg damage"
-            value={formatNumber(stats.avg_damage)}
-            sub={`${pct(detail?.damageShare)} share`}
-          />
-          <HeroTile label="Avg gold" value={formatNumber(stats.avg_gold)} />
-          <HeroTile
-            label="Kill participation"
-            value={pct(detail?.killParticipation)}
-            valueClass="text-lol-assist"
-          />
-        </div>
-      </SplashHero>
+      </section>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <QueueSelect value={queue} onChange={setQueue} />
-        <PatchSelect value={patch} onChange={setPatch} />
-        <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
-      </div>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-        <Section
-          title="Win rate over time"
-          hint="last 24 weeks played · dashed line: average"
-          className="xl:col-span-2"
-        >
-          {series.values.length >= 2 ? (
-            <LineChart
-              values={series.values}
-              format={(v) => `${v.toFixed(1)}%`}
-              color="var(--theme-win)"
-              xLabels={series.labels}
-              tooltips={series.tooltips}
-              yFormat={(v) => `${v.toFixed(0)}%`}
-              min={series.lo}
-              max={series.hi}
-              baseline={
+      <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-3">
+        <section className={`app-tile min-w-0 xl:col-span-2 ${PANEL_BIG}`}>
+          <Title
+            aside={
+              <span className="text-[11px] text-lol-text-bright/80">
+                last {weeks.entries.length} weeks played · dashed line: average
+              </span>
+            }
+          >
+            Win rate over time
+          </Title>
+          {weeks.entries.length >= 2 ? (
+            <WeeklyBars
+              entries={weeks.entries}
+              total={weeks.total}
+              won={weeks.won}
+              overall={
                 globalDetail && globalDetail.games > 0
                   ? (globalDetail.wins / globalDetail.games) * 100
-                  : 50
+                  : null
               }
-              height={200}
             />
           ) : (
             <Empty text="Needs games in at least two weeks to show a trend" />
           )}
-        </Section>
+        </section>
 
         <Section title="Details">
           <MiniStat
@@ -605,11 +827,34 @@ export default function ChampionDetail() {
         </Section>
       </div>
 
+      {shownRecords.length > 0 && (
+        <Section title="Personal records">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {shownRecords.map((r) => (
+              <button
+                key={r.key}
+                type="button"
+                disabled={r.gameId == null}
+                onClick={() => r.gameId != null && navigate(`/match/${r.gameId}`)}
+                className="rounded-[12px] border border-transparent bg-black/25 px-3.5 py-3 text-left transition-colors enabled:hover:border-lavender/60"
+              >
+                <div className="text-[12px] text-lol-text-bright/85">{r.label}</div>
+                <div className="mt-0.5 text-[clamp(22px,1.8vw,36px)] font-semibold tracking-[-0.05em] tabular-nums text-lol-text-bright">
+                  {DURATION_RECORDS.has(r.key) ? formatDuration(r.value) : formatPlain(r.value, 2)}
+                </div>
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
+
       {id === null && detail && <SummaryPanels detail={detail} />}
 
       {/* ARAM Mayhem has no positions or runes, and one queue would only repeat the header */}
       {id !== null && (dataMode !== "mayhem" || (queues?.length ?? 0) > 1) && (
-        <div className={`grid grid-cols-1 gap-5 ${dataMode === "mayhem" ? "" : "xl:grid-cols-3"}`}>
+        <div
+          className={`grid grid-cols-1 gap-[var(--theme-space-gap)] ${dataMode === "mayhem" ? "" : "xl:grid-cols-3"}`}
+        >
           {dataMode !== "mayhem" && (
             <Section title="Roles">
               {(roles ?? []).length > 0 ? (
@@ -654,7 +899,7 @@ export default function ChampionDetail() {
                 topKeystones.map((k) => (
                   <RateRow
                     key={k.runeId}
-                    icon={<RuneIcon runeId={k.runeId} path={runeData[k.runeId]?.icon} size={26} />}
+                    icon={<RuneIcon runeId={k.runeId} path={runeData[k.runeId]?.icon} size={34} />}
                     name={runeData[k.runeId]?.name ?? `Rune ${k.runeId}`}
                     games={k.picks}
                     wins={k.wins}
@@ -668,42 +913,52 @@ export default function ChampionDetail() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+      <h2
+        id="champion-build"
+        className="scroll-mt-4 text-section font-semibold tracking-[-0.044em] text-lol-text-bright"
+      >
+        How {name} <span className="text-lol-text">is built.</span>
+      </h2>
+      <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-2">
         <Section title="Most built items">
           {topItems.length > 0 ? (
-            topItems.map((item) => (
-              <RateRow
-                key={item.item_id}
-                to={`/items/${item.item_id}`}
-                icon={<ItemIcon itemId={item.item_id} size={26} patch={patch} />}
-                name={getItemName(itemData, item.item_id)}
-                games={item.picks}
-                wins={item.wins}
-              />
-            ))
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {topItems.map((item) => (
+                <RateTile
+                  key={item.item_id}
+                  to={`/items/${item.item_id}`}
+                  icon={<ItemIcon itemId={item.item_id} size={38} patch={patch} />}
+                  name={getItemName(itemData, item.item_id)}
+                  games={item.picks}
+                  wins={item.wins}
+                />
+              ))}
+            </div>
           ) : (
             <Empty />
           )}
         </Section>
         <Section title="Most picked augments">
           {topAugments.length > 0 ? (
-            topAugments.map((a) => (
-              <RateRow
-                key={a.augment_id}
-                to={`/augments/${a.augment_id}`}
-                icon={<AugmentIcon augmentId={a.augment_id} size={26} />}
-                name={getAugmentName(augmentData, a.augment_id)}
-                games={a.picks}
-                wins={a.wins}
-              />
-            ))
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {topAugments.map((a) => (
+                <RateTile
+                  key={a.augment_id}
+                  to={`/augments/${a.augment_id}`}
+                  icon={<AugmentIcon augmentId={a.augment_id} size={38} />}
+                  name={getAugmentName(augmentData, a.augment_id)}
+                  games={a.picks}
+                  wins={a.wins}
+                />
+              ))}
+            </div>
           ) : (
             <Empty />
           )}
         </Section>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-3">
         {(
           [
             ["Best matchups", bestMatchups],
@@ -717,7 +972,7 @@ export default function ChampionDetail() {
                 <RateRow
                   key={r.championId}
                   icon={
-                    <ChampionIcon championId={r.championId} size={26} className="rounded-tile" />
+                    <ChampionIcon championId={r.championId} size={34} className="rounded-tile" />
                   }
                   name={getChampionName(champData, r.championId)}
                   games={r.games}
@@ -743,50 +998,54 @@ export default function ChampionDetail() {
         />
       </Section>
 
-      {shownRecords.length > 0 && (
-        <Section title="Personal records">
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {shownRecords.map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                disabled={r.gameId == null}
-                onClick={() => r.gameId != null && navigate(`/match/${r.gameId}`)}
-                className="rounded-tile border border-lol-border bg-black/10 px-3 py-2.5 text-left transition-colors enabled:hover:border-lol-crimson/70"
-              >
-                <div className="text-label font-bold uppercase tracking-widest text-fg-subtle">
-                  {r.label}
-                </div>
-                <div className="mt-0.5 font-display text-section font-bold text-lol-text-bright">
-                  {DURATION_RECORDS.has(r.key) ? formatDuration(r.value) : formatPlain(r.value, 2)}
-                </div>
-              </button>
-            ))}
+      <div id="champion-games" className="scroll-mt-4">
+        <section className="app-tile min-w-0">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 className={`flex items-baseline gap-3 ${PANEL_HEADING}`}>
+              Recent games
+              {/* The list keeps remakes and practice games, the numbers above leave them out */}
+              <span className="text-caption font-normal text-lol-text">
+                {history?.total ?? 0} total
+                {(history?.total ?? 0) > games ? " · incl. games not counted above" : ""}
+              </span>
+            </h2>
+            {recentMatches.length > 0 && (
+              <div className="flex items-center gap-2 text-caption">
+                <span className="text-lol-text">Last {recentMatches.length}</span>
+                <span className="font-semibold text-lol-win">{recentWins}W</span>
+                <span className="font-semibold text-lol-loss-text">
+                  {recentMatches.length - recentWins}L
+                </span>
+                <span className="ml-1 flex gap-1">
+                  {recentMatches.map((m) => (
+                    <i
+                      key={m.game_id}
+                      className={`block h-4 w-1.5 rounded-full ${m.win === 1 ? "bg-lol-win" : "bg-lol-loss"}`}
+                    />
+                  ))}
+                </span>
+              </div>
+            )}
           </div>
-        </Section>
-      )}
-
-      <Section
-        title="Recent games"
-        // The list keeps remakes and practice games, the numbers above leave them out
-        hint={`${history?.total ?? 0} total${(history?.total ?? 0) > games ? " · incl. games not counted above" : ""}`}
-      >
-        {(history?.matches ?? []).length > 0 ? (
-          <div className="flex flex-col gap-1.5">
-            {history?.matches.map((match) => (
-              <MatchRow
-                key={match.game_id}
-                match={match}
-                championName={getChampionName(champData, match.champion_id)}
-                champData={champData}
-                polishRows
-              />
-            ))}
-          </div>
-        ) : (
-          <Empty text="No games" />
-        )}
-      </Section>
+          {recentMatches.length > 0 ? (
+            <div className="flex flex-col xl:[&_.match-row]:min-h-[96px] xl:[&_.match-row_.m-champ_strong]:text-[17px] xl:[&_.match-row_.m-bars]:gap-1.5">
+              <MatchRowHead />
+              {recentMatches.map((match) => (
+                <MatchRow
+                  key={match.game_id}
+                  match={match}
+                  championName={getChampionName(champData, match.champion_id)}
+                  champData={champData}
+                  polishRows
+                  openMatch
+                />
+              ))}
+            </div>
+          ) : (
+            <Empty text="No games" />
+          )}
+        </section>
+      </div>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { PageHeader } from "../../components/SplashHero";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { BackupInfo, DatabaseFacts } from "../../../shared/api";
@@ -27,25 +28,29 @@ const PAGE_OF: Record<string, string> = {
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-3 text-body">
+    <div className="flex flex-col gap-2 px-4 text-body first:pl-0">
       <span className="shrink-0 text-lol-text">{label}</span>
       {/* Wraps rather than cuts off in a narrow window */}
-      <span className="min-w-0 text-right font-mono tabular-nums text-lol-text-bright">
+      <span className="min-w-0 text-[23px] leading-tight font-semibold tabular-nums text-lol-text-bright">
         {value}
       </span>
     </div>
   );
 }
 
-// Cards wrap and grow, so the last row has no hole whatever the window width
-const CARD_SIZE = "min-w-0 grow basis-64";
-
 function Card({ title, to, children }: { title: string; to?: string; children: ReactNode }) {
   const body = (
-    <Panel variant="tile" className={`space-y-3 ${to ? "h-full" : CARD_SIZE}`}>
+    <Panel
+      variant="tile"
+      className={`flex flex-col gap-3 ${to ? "h-full min-h-60 [&>p:last-child:nth-child(n+3)]:mt-auto" : "col-span-full"}`}
+    >
       <div className="flex items-baseline justify-between gap-2">
-        <div className="font-display text-title font-bold text-lol-text-bright">{title}</div>
-        {to && <span className="text-label uppercase tracking-wider text-lol-text">Open</span>}
+        <div className="font-display text-title font-semibold text-lol-text-bright">{title}</div>
+        {to && (
+          <span className="text-label rounded-full bg-card-active px-2 py-1 text-lol-text">
+            Open
+          </span>
+        )}
       </div>
       {children}
     </Panel>
@@ -54,7 +59,7 @@ function Card({ title, to, children }: { title: string; to?: string; children: R
   return (
     <Link
       to={to}
-      className={`${CARD_SIZE} rounded-card transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson`}
+      className={`min-w-0 rounded-card transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson`}
     >
       {body}
     </Link>
@@ -129,7 +134,7 @@ function Overview({ lastEnded }: { lastEnded: string | null }) {
     );
   if (!facts || backup === undefined) return <TransferProgress label="Reading" percent={null} />;
   return (
-    <div className="space-y-1.5">
+    <div className="grid grid-cols-2 gap-y-4 py-2 divide-line xl:grid-cols-5 xl:divide-x">
       <Fact label="Games stored" value={formatNumber(facts.games)} />
       <Fact
         label="Size now (file + log)"
@@ -222,9 +227,11 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
       {!embedded && (
-        <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
-          Database Manager
-        </h1>
+        <PageHeader
+          artKey="Bard"
+          title={<span className="block text-[0.67em] tracking-[-0.06em]">Database Manager</span>}
+          chips={false}
+        />
       )}
 
       {running.map((job) => {
@@ -246,7 +253,7 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
         );
       })}
 
-      <div className="flex flex-wrap gap-4">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
         <Card title="Overview">
           <Overview lastEnded={lastEnded} />
         </Card>

@@ -1,3 +1,15 @@
+import {
+  Settings as Gear,
+  Sparkles,
+  Zap,
+  User,
+  Download,
+  TrendingUp,
+  Globe,
+  Info,
+} from "lucide-react";
+import { PageHeader } from "../components/SplashHero";
+import { ScopeChips } from "../components/StatHeader";
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useActiveMode } from "../hooks/useActiveMode";
@@ -14,30 +26,55 @@ import {
 import DatabaseManagerHome from "./database-manager/DatabaseManagerHome";
 
 const SETTINGS_TABS = [
-  { id: "general", label: "General", hint: "Startup behaviour and remembered filters" },
-  { id: "appearance", label: "Appearance", hint: "Background, surfaces and animations" },
-  { id: "match", label: "Match", hint: "Which games count and how match lists look" },
-  { id: "accounts", label: "Accounts", hint: "Accounts already saved" },
-  { id: "data", label: "Backups", hint: "Export, import and database snapshots" },
-  { id: "diagnostics", label: "Diagnostics", hint: "Versions, connections and folders" },
+  {
+    id: "general",
+    icon: Gear,
+    label: "General",
+    hint: "Startup behaviour and remembered filters",
+  },
+  {
+    id: "appearance",
+    icon: Sparkles,
+    label: "Appearance",
+    hint: "Background, surfaces and animations",
+  },
+  { id: "match", icon: Zap, label: "Match", hint: "Which games count and how match lists look" },
+  { id: "accounts", icon: User, label: "Accounts", hint: "Accounts already saved" },
+  { id: "data", icon: Download, label: "Backups", hint: "Export, import and database snapshots" },
+  {
+    id: "diagnostics",
+    icon: TrendingUp,
+    label: "Diagnostics",
+    hint: "Versions, connections and folders",
+  },
   {
     id: "manager",
+    icon: Globe,
     label: "Database Manager",
     hint: "Download, scan, repair and inspect the database",
   },
-  { id: "about", label: "About", hint: "Version, your data, legal notices and licenses" },
+  {
+    id: "about",
+    icon: Info,
+    label: "About",
+    hint: "Version, your data, legal notices and licenses",
+  },
 ] as const;
 
 export default function Settings() {
   // Another page can open a tab: navigate("/settings", { state: { tab } })
   const location = useLocation();
-  const [tab, setTab] = useState<(typeof SETTINGS_TABS)[number]["id"]>(() => {
-    const asked: unknown =
-      typeof location.state === "object" && location.state !== null && "tab" in location.state
-        ? location.state.tab
-        : null;
-    return SETTINGS_TABS.find((t) => t.id === asked)?.id ?? "general";
-  });
+  const asked: unknown = location.state?.tab;
+  const [selection, setSelection] = useState<{
+    key: string;
+    tab: (typeof SETTINGS_TABS)[number]["id"];
+  }>();
+  const tab =
+    selection?.key === location.key
+      ? selection.tab
+      : (SETTINGS_TABS.find((t) => t.id === asked)?.id ?? "general");
+  const setTab = (tab: (typeof SETTINGS_TABS)[number]["id"]) =>
+    setSelection({ key: location.key, tab });
   const [mode, setMode] = useActiveMode();
   // The state lives here, not in the sections: they unmount when the tab changes, and progress and
   // status messages have to survive that
@@ -45,55 +82,65 @@ export default function Settings() {
   const accounts = useAccountSettings();
   const data = useDataSettings();
 
-  if (!general.loaded || !accounts.loaded || !data.loaded) return null;
+  if (!general.loaded || !accounts.loaded || !data.loaded)
+    return <p role="status">Loading settings…</p>;
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
-      <div className="shrink-0">
-        <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
-          Settings
-        </h1>
-        <p className="mt-2 text-body text-lol-text">
-          {SETTINGS_TABS.find((t) => t.id === tab)?.hint}
-        </p>
-      </div>
-      <div
-        role="tablist"
-        className="flex w-fit shrink-0 flex-wrap gap-1 rounded-card border border-lol-border/60 bg-black/30 p-1"
-      >
-        {SETTINGS_TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={`h-9 rounded-tile px-5 text-caption font-bold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
-              tab === t.id
-                ? "bg-lol-crimson/35 text-lol-text-bright"
-                : "text-lol-text hover:bg-white/5 hover:text-lol-text-bright"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <PageHeader
+        chips={<ScopeChips label="Rift Records" />}
+        titleStyle="utility"
+        artKey="Orianna"
+        title="Settings"
+        subtitle={SETTINGS_TABS.find((t) => t.id === tab)?.hint}
+      />
+      <div className="grid items-start gap-5 md:grid-cols-[clamp(195px,17%,280px)_minmax(0,1fr)]">
+        <div
+          aria-label="Settings sections"
+          aria-orientation="vertical"
+          role="tablist"
+          className="flex flex-col gap-1 rounded-panel border border-line bg-lol-card/94 p-3 backdrop-blur-[18px] md:sticky md:top-2"
+        >
+          {SETTINGS_TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+              className={`flex items-center gap-3 min-h-12 rounded-tile px-4 py-3 text-left text-body font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+                tab === t.id
+                  ? "bg-button text-on-button"
+                  : "text-lol-text hover:bg-white/5 hover:text-lol-text-bright"
+              }`}
+            >
+              <t.icon className="size-4 shrink-0" />
+              {t.label}
+              {t.id === "accounts" && accounts.savedSummoners?.length ? (
+                <span className="ml-auto">{accounts.savedSummoners.length}</span>
+              ) : null}
+            </button>
+          ))}
+        </div>
 
-      <div
-        className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${tab === "general" || tab === "match" ? "items-stretch" : "items-start"}`}
-      >
-        {tab === "accounts" && <AccountsSections settings={accounts} />}
-        {tab === "data" && <DataSections settings={data} mode={mode} />}
-        {tab === "general" && <GeneralSections settings={general} />}
-        {tab === "appearance" && <AppearanceSections />}
-        {tab === "match" && <MatchSections settings={general} setMode={setMode} />}
-        {tab === "diagnostics" && <DiagnosticsSections />}
-        {tab === "about" && <AboutSection />}
-        {tab === "manager" && (
-          <div className="lg:col-span-2">
-            <DatabaseManagerHome embedded />
-          </div>
-        )}
+        <div
+          key={tab}
+          role="tabpanel"
+          className="flex min-w-0 flex-col gap-4 animate-in fade-in-0 slide-in-from-bottom-1 duration-200"
+        >
+          {tab === "accounts" && <AccountsSections settings={accounts} />}
+          {tab === "data" && <DataSections settings={data} mode={mode} />}
+          {tab === "general" && <GeneralSections settings={general} />}
+          {tab === "appearance" && <AppearanceSections />}
+          {tab === "match" && <MatchSections settings={general} setMode={setMode} />}
+          {tab === "diagnostics" && <DiagnosticsSections />}
+          {tab === "about" && <AboutSection />}
+          {tab === "manager" && (
+            <div className="lg:col-span-2">
+              <DatabaseManagerHome embedded />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

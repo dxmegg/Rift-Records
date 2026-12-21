@@ -4,7 +4,7 @@ import changelog from "../../../CHANGELOG.md?raw";
 import earlyChangelog from "../../../CHANGELOG-EARLY.md?raw";
 import { parseChangelog } from "../../shared/changelog";
 import { useIpc } from "../hooks/useIpc";
-import { Title } from "./live/shared";
+import { PageHeader } from "./SplashHero";
 
 type Kind = "new" | "fixed" | "improved";
 
@@ -85,31 +85,23 @@ function Release({
           latest ? "border-lol-crimson bg-lol-crimson" : "border-lol-border bg-[var(--theme-card)]"
         }`}
       />
-      <div
-        className={`rounded-card border p-4 ${
-          latest
-            ? "border-lol-crimson/45 bg-lol-crimson/[0.07]"
-            : "border-lol-border/50 bg-black/20"
-        }`}
-      >
-        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h3
-            className={`font-display font-bold text-lol-text-bright ${latest ? "text-section" : "text-section"}`}
-          >
+      <div className="grid gap-5 rounded-panel bg-lol-card/95 p-6 backdrop-blur-[22px] lg:grid-cols-[minmax(160px,17%)_1fr]">
+        <div className="flex flex-col items-start gap-2">
+          <h3 className="w-full text-[32px] font-semibold tracking-tight text-lol-text-bright">
             v{release.version}
           </h3>
           <span className="text-caption text-lol-text">{formatDate(release.date)}</span>
           {latest && (
-            <span className="rounded-full bg-lol-crimson px-2 py-0.5 text-label font-bold uppercase tracking-wider text-on-accent">
+            <span className="rounded-full bg-lol-crimson px-2 py-0.5 text-label font-bold  text-on-accent">
               Latest
             </span>
           )}
           {installed && (
-            <span className="rounded-full border border-lol-border px-2 py-0.5 text-label font-bold uppercase tracking-wider text-fg-subtle">
+            <span className="rounded-full border border-lol-border px-2 py-0.5 text-label font-bold  text-fg-subtle">
               Installed
             </span>
           )}
-          <span className="ml-auto flex gap-1.5">
+          <span className="flex w-full flex-wrap gap-1.5">
             {counts.map(({ kind, n }) => (
               <span
                 key={kind}
@@ -120,16 +112,16 @@ function Release({
             ))}
           </span>
         </div>
-        <ul className="space-y-2">
+        <ul className="divide-y divide-line">
           {release.changes.map(({ text, kind }) => (
-            <li key={text} className="flex items-start gap-3">
+            <li key={text} className="flex items-start gap-4 py-[18px]">
               <span
-                className={`mt-px w-[68px] shrink-0 rounded-tile border py-0.5 text-center text-label font-bold uppercase tracking-wider ${KINDS[kind].className}`}
+                className={`mt-px w-[84px] shrink-0 rounded-full border py-0.5 text-center text-label font-bold  ${KINDS[kind].className}`}
               >
                 {KINDS[kind].label}
               </span>
               <span
-                className={`leading-relaxed ${latest ? "text-body text-lol-text-bright" : "text-body text-lol-text"}`}
+                className={`text-[17px] leading-relaxed ${latest ? "text-lol-text-bright" : "text-lol-text"}`}
               >
                 {text}
               </span>
@@ -147,17 +139,14 @@ export function ChangelogSection() {
   const shown = showAll ? RELEASES : RELEASES.slice(0, SHOWN_AT_FIRST);
 
   return (
-    <section className="app-tile min-w-0 lg:col-span-2">
-      <Title
-        aside={
-          <span className="text-caption text-lol-text">
-            {RELEASES.length + EARLY.length} releases · {TOTAL_CHANGES} changes
-          </span>
-        }
-      >
-        What&apos;s new
-      </Title>
-      <ol className="ml-1.5 border-l-2 border-lol-border/40">
+    <section className="min-w-0">
+      <PageHeader
+        titleStyle="utility"
+        artKey="Zoe"
+        title="What’s new"
+        subtitle={`${RELEASES.length + EARLY.length} releases · ${TOTAL_CHANGES} changes`}
+      />
+      <ol className="-mt-6 ml-1.5 border-l-2 border-lol-border/40">
         {shown.map((release) => (
           <Release
             key={release.version}
@@ -171,7 +160,7 @@ export function ChangelogSection() {
         <button
           type="button"
           onClick={() => setShowAll(!showAll)}
-          className="mt-4 h-9 w-full rounded-tile border border-lol-border/60 text-caption font-bold uppercase tracking-wider text-lol-text transition-colors hover:border-lol-crimson/50 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
+          className="mt-4 h-9 w-full rounded-tile border border-lol-border/60 text-caption font-bold  text-lol-text transition-colors hover:border-lol-crimson/50 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
         >
           {showAll
             ? "Show fewer releases"
@@ -179,7 +168,7 @@ export function ChangelogSection() {
         </button>
       )}
       <details className="mt-4">
-        <summary className="cursor-pointer rounded-tile border border-lol-border/60 px-4 py-2.5 text-caption font-bold uppercase tracking-wider text-lol-text transition-colors hover:border-lol-crimson/50 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson">
+        <summary className="cursor-pointer rounded-tile border border-lol-border/60 px-4 py-2.5 text-caption font-bold  text-lol-text transition-colors hover:border-lol-crimson/50 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson">
           Early builds ({EARLY.length} releases)
         </summary>
         <ol className="ml-1.5 mt-4 border-l-2 border-lol-border/40">

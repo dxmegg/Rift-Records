@@ -399,6 +399,7 @@ export function listAccountsWithData(scope?: {
   summonerLevel: number | null;
   lastSeen: number | null;
   gameCount: number;
+  uniqueGameCount?: number;
   // Decided games only: remakes are neither a win nor a loss
   wins: number;
   decidedGames: number;
@@ -422,6 +423,7 @@ export function listAccountsWithData(scope?: {
         s.summoner_level,
         s.last_seen,
         COUNT(tgs.game_id) AS game_count,
+        ${scope ? "NULL" : "(SELECT COUNT(DISTINCT a.game_id) FROM tracked_game_stats a JOIN visible_summoner v ON v.puuid = a.puuid LIMIT 1)"} AS unique_game_count,
         COALESCE(SUM(CASE WHEN g.is_remake = 0 THEN tgs.win ELSE 0 END), 0) AS wins,
         COUNT(CASE WHEN g.is_remake = 0 THEN 1 END) AS decided_games
       FROM visible_summoner s
@@ -441,6 +443,7 @@ export function listAccountsWithData(scope?: {
     summoner_level: number | null;
     last_seen: number | null;
     game_count: number;
+    unique_game_count: number | null;
     wins: number;
     decided_games: number;
   }>;
@@ -453,6 +456,7 @@ export function listAccountsWithData(scope?: {
     summonerLevel: row.summoner_level,
     lastSeen: row.last_seen,
     gameCount: row.game_count,
+    uniqueGameCount: row.unique_game_count ?? undefined,
     wins: row.wins,
     decidedGames: row.decided_games,
   }));

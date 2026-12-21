@@ -1,7 +1,8 @@
+import { artStyle, useHeaderArt } from "./ProfileSplash";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDown, ArrowUp, CircleHelp } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleHelp, HistoryIcon } from "lucide-react";
 import type {
   AccountListItem,
   HomeAccountFilter,
@@ -26,11 +27,15 @@ import {
 } from "../hooks/useChampions";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useScopedIpc } from "../hooks/useIpc";
-import { CHAMPION_SPLASH_URL } from "../lib/constants";
+import { useSplashSrc } from "../hooks/useSplashSrc";
+import { CHAMPION_CENTERED_URL, CHAMPION_SPLASH_URL } from "../lib/constants";
 import {
   formatCompact,
   formatNumber,
+  formatDuration,
+  formatDate,
   formatPlaytime,
+  formatPlaytimeExact,
   formatTimeAgo,
   gameEndedAt,
   kdaRatio,
@@ -124,10 +129,10 @@ function HubCard({
   return (
     <Card className="app-tile min-w-0 rounded-[var(--tile-radius)] p-[var(--tile-padding)]">
       <CardHeader className="mb-3 flex-wrap gap-2">
-        <CardTitle className="flex items-baseline gap-2 whitespace-nowrap font-display text-body font-bold uppercase tracking-widest text-lol-crimson-bright">
+        <CardTitle className="flex items-baseline gap-2 whitespace-nowrap text-section font-semibold tracking-[-0.044em] text-lol-text-bright">
           {title}
           {scope && (
-            <span className="font-sans font-normal normal-case tracking-normal text-fg-subtle">
+            <span className="text-section font-normal tracking-[-0.044em] text-fg-subtle">
               {scope}
             </span>
           )}
@@ -137,7 +142,7 @@ function HubCard({
           <Button
             asChild
             variant="ghost"
-            className="h-auto p-0 text-title font-semibold text-lol-text hover:bg-transparent hover:text-lol-crimson"
+            className="h-auto p-0 text-caption font-semibold text-lol-text-bright hover:bg-transparent hover:text-lavender"
           >
             <Link to={to}>{linkLabel} →</Link>
           </Button>
@@ -158,7 +163,7 @@ function Delta({ diff, format }: { diff: number | null; format: (abs: number) =>
   const Icon = diff > 0 ? ArrowUp : ArrowDown;
   return (
     <span
-      className={`inline-flex items-center gap-0.5 whitespace-nowrap text-caption font-bold ${diff > 0 ? "text-lol-win" : "text-lol-loss-text"}`}
+      className={`inline-flex items-center gap-0.5 rounded-full bg-black/55 px-2 py-1 whitespace-nowrap text-caption font-bold ${diff > 0 ? "text-lol-win" : "text-lol-loss-text"}`}
     >
       <Icon className="size-3.5" aria-label={diff > 0 ? "Up" : "Down"} />
       {text}
@@ -167,11 +172,16 @@ function Delta({ diff, format }: { diff: number | null; format: (abs: number) =>
   );
 }
 
-function StatTile({
+const SEGMENT = (active: boolean) =>
+  `h-8 rounded-full px-3.5 text-nav font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender ${
+    active ? "bg-button text-on-button" : "text-lol-text hover:text-lol-text-bright"
+  }`;
+
+// One line of the Overview panel: the label left, the figure and its context right
+function OverviewRow({
   label,
   value,
   quality,
-  note,
   hover,
   action,
   children,
@@ -179,40 +189,35 @@ function StatTile({
   label: string;
   value: string;
   quality?: QualityTier | null;
-  note?: string;
   hover?: string;
   action?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <Card
+    <div
       title={hover}
-      className="app-tile min-w-0 rounded-[var(--tile-radius)] px-4 py-3 text-center"
+      className="flex items-center justify-between gap-4 border-b border-line py-[7px] last:border-0"
     >
-      {/* The help button floats, so the title stays centred */}
-      <div className="relative flex items-center justify-center">
-        <CardTitle className="font-display text-label font-bold uppercase tracking-widest text-lol-crimson-bright">
-          {label}
-        </CardTitle>
-        {action && <div className="absolute -right-1 -top-0.5">{action}</div>}
-      </div>
-      <CardContent>
+      <dt className="flex items-center gap-1.5 text-body font-medium text-lol-text-bright">
+        {label}
+        {action}
+      </dt>
+      <dd className="flex min-w-0 flex-col items-end text-right">
         <QualityValue
           tier={quality ?? null}
-          className={`mt-1 block font-display text-section font-bold leading-tight tabular-nums 2xl:text-headline ${quality ? "" : "text-lol-text-bright"}`}
+          className={`text-[clamp(20px,1.52vw,28px)] font-semibold leading-tight tracking-[-0.045em] tabular-nums ${quality ? "" : "text-lol-text-bright"}`}
         >
           {value === "—" ? value : <CountUp value={value} />}
         </QualityValue>
-        <div className="mt-1 flex flex-wrap items-center justify-center gap-x-3 text-caption leading-tight empty:hidden">
+        <span className="flex flex-col items-end text-label leading-tight text-lol-text empty:hidden">
           {children}
-        </div>
-        {note && <div className="mt-1 text-body leading-tight text-lol-text">{note}</div>}
-      </CardContent>
-    </Card>
+        </span>
+      </dd>
+    </div>
   );
 }
 
-function RatingHelp() {
+function RatingHelp({ score }: { score: number | null }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -227,10 +232,26 @@ function RatingHelp() {
       </PopoverTrigger>
       <PopoverContent
         aria-label="How Rift Rating works"
-        className="w-72 max-w-[calc(100vw-16px)] space-y-2"
+        className="w-96 max-w-[calc(100vw-16px)] space-y-3 rounded-panel p-5 text-body"
+        side="top"
+        align="end"
+        sideOffset={10}
         collisionPadding={8}
       >
-        <p className="font-semibold">How Rift Rating works</p>
+        <p className="text-title font-semibold">How Rift Rating works</p>
+        {score != null && (
+          <div>
+            <div className="flex items-baseline justify-between">
+              Average rating{" "}
+              <strong className="text-section">
+                {score.toFixed(0)} <span className="text-body text-lol-text">/100</span>
+              </strong>
+            </div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-card-active">
+              <div className="h-full bg-lavender" style={{ width: score + "%" }} />
+            </div>
+          </div>
+        )}
         <p>Each match is scored from 0 to 100. The number is your average for these filters.</p>
         <p>
           It grades how you played, not whether you won. The weights follow your play style in that
@@ -291,16 +312,16 @@ function FormTrack({
                         v == null
                           ? "border border-dashed border-lol-border"
                           : game.win
-                            ? "bg-lol-win"
-                            : "bg-lol-loss"
+                            ? "bg-positive"
+                            : "bg-negative"
                       }`}
                       style={{ height: v == null ? "12%" : `${Math.max(3, (v / max) * 100)}%` }}
                     />
                   </span>
                   <ChampionIcon
                     championId={game.champion_id}
-                    size={28}
-                    className={`max-w-full rounded-tile transition-transform duration-150 ease-out group-hover:scale-125 ${recordIds.has(game.game_id) ? "record-frame-ring" : ""}`}
+                    size={36}
+                    className={`max-w-full rounded-tile ${recordIds.has(game.game_id) ? "record-frame-ring" : ""}`}
                   />
                 </Link>
               </TooltipTrigger>
@@ -332,7 +353,7 @@ function Highlight({
       to={`/match/${gameId}`}
       className={`flex items-center gap-2 rounded-tile border bg-black/40 px-2.5 py-1 text-caption text-lol-text-bright transition-colors ${record ? "record-frame" : "border-lol-border hover:border-lol-crimson/50"}`}
     >
-      <ChampionIcon championId={championId} size={20} className="rounded-tile" />
+      <ChampionIcon championId={championId} size={28} className="rounded-tile" />
       {label}
       <b
         className={`font-semibold tabular-nums ${record ? "text-lol-gold" : "text-lol-text-bright"}`}
@@ -355,15 +376,13 @@ function ChampionRows({
   if (rows.length === 0) return null;
   return (
     <div className="mb-3 last:mb-0">
-      <h3 className="mb-2 text-body font-semibold uppercase tracking-wider text-fg-subtle">
-        {title}
-      </h3>
+      <h3 className="mb-2 text-body font-semibold text-fg-subtle">{title}</h3>
       <div className="flex flex-col gap-2">
         {rows.map((champion) => {
           const name = getChampionName(champData, champion.championId);
           return (
             <div key={champion.championId} className="flex items-center gap-2.5">
-              <ChampionIcon championId={champion.championId} size={32} className="rounded-tile" />
+              <ChampionIcon championId={champion.championId} size={40} className="rounded-tile" />
               <span
                 title={name}
                 className="min-w-0 flex-1 truncate text-title font-semibold text-lol-text-bright"
@@ -539,6 +558,27 @@ export function HomeDashboard({
   );
   if (byMode) split.sort((a, b) => b.wins + b.losses - (a.wins + a.losses));
   const heroKey = heroGame ? champData[heroGame.champion_id]?.key : undefined;
+  const lastMatchKey = lastMatch ? champData[lastMatch.champion_id]?.key : undefined;
+  const coverKey = lastMatchKey ?? heroKey;
+  const coverSkin = coverKey === "Ahri" ? 27 : 0;
+  const header = useHeaderArt(coverKey, coverSkin);
+  const coverSrc = useSplashSrc(
+    coverKey,
+    coverKey && CHAMPION_SPLASH_URL(coverKey, coverSkin),
+    coverSkin === 0,
+  );
+  const recentGames = form.slice(0, 12).reverse();
+  const offsets = recentGames.map((game) =>
+    game.score == null ? 28 : Math.round((100 - game.score) * 0.56),
+  );
+  const mostPlayed = [...(dashboard?.topChampions ?? [])]
+    .sort((a, b) => b.games - a.games)
+    .slice(0, 5);
+  const sessionBest = session
+    .filter((g) => g.score != null)
+    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+    .slice(0, 3);
+  const playedSeconds = summary?.totalTimeSeconds || summary?.totalDuration || 0;
 
   const ranked = (dashboard?.topChampions ?? [])
     .filter((c) => c.games >= MIN_CHAMPION_GAMES)
@@ -551,374 +591,484 @@ export function HomeDashboard({
   const showAugments = isMayhem || augments === null || augments.length > 0;
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-4 [&>*]:shrink-0">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          {selectedAccount && (
-            <SummonerIcon
-              iconId={selectedAccount.profileIconId ?? null}
-              size={48}
-              className="rounded-card border border-lol-border bg-lol-dark object-cover"
+    <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)] [&>*]:shrink-0">
+      <section className="relative -mx-[var(--rr-gutter)] -mt-6">
+        <div className="hero-art hero-art-home">
+          {header.art && (
+            <div className="absolute inset-0 bg-no-repeat" style={artStyle(header.art)} />
+          )}
+          {!header.art && coverKey && coverSrc && (
+            <img
+              key={coverSrc}
+              src={coverSrc}
+              alt=""
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover object-[50%_24%]"
+              onError={(e) => {
+                if (coverSkin !== 0 && e.currentTarget.src !== CHAMPION_SPLASH_URL(coverKey)) {
+                  e.currentTarget.src = CHAMPION_SPLASH_URL(coverKey);
+                } else e.currentTarget.style.display = "none";
+              }}
             />
           )}
-          <h1 className="min-w-0 font-display text-headline font-bold leading-tight text-lol-text-bright [overflow-wrap:anywhere]">
-            {account === "all" ? "All Accounts" : selectedAccount?.gameName || "Selected account"}
-          </h1>
-          <span className="text-body text-lol-text">
-            {account === "all"
-              ? `${savedAccounts.length} ${savedAccounts.length === 1 ? "account" : "accounts"} tracked`
-              : selectedAccount?.tagLine && `#${selectedAccount.tagLine}`}
-          </span>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
-          <div role="status" className="text-body text-lol-text">
-            {failed && (
-              <>
-                {dashboard ? "Could not refresh. Showing last results." : "Could not load Home."}
+        <div className="relative flex flex-col gap-5 px-[var(--rr-gutter)] pb-8 pt-[clamp(28px,calc(var(--cw,1200px)*0.031),56px)]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5 rounded-full border border-line bg-black/45 py-1.5 pl-3 pr-4 text-nav backdrop-blur">
+              {selectedAccount && (
+                <SummonerIcon
+                  iconId={selectedAccount.profileIconId ?? null}
+                  size={32}
+                  className="rounded-full bg-lol-dark object-cover"
+                />
+              )}
+              <span className="min-w-0 truncate font-semibold text-lol-text-bright">
+                {account === "all"
+                  ? "All accounts"
+                  : selectedAccount?.gameName || "Selected account"}
+              </span>
+              <span className="whitespace-nowrap text-lol-text">
+                {account === "all"
+                  ? `${savedAccounts.length} ${savedAccounts.length === 1 ? "account" : "accounts"} tracked`
+                  : selectedAccount?.tagLine && `#${selectedAccount.tagLine}`}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <div role="status" className="text-body text-lol-text">
+                {failed && (
+                  <>
+                    {dashboard
+                      ? "Could not refresh. Showing last results."
+                      : "Could not load Home."}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="ml-1 text-lavender"
+                      onClick={onRetry}
+                    >
+                      Retry
+                    </Button>
+                  </>
+                )}
+              </div>
+              <div
+                className="flex items-center gap-1 rounded-full border border-line bg-black/45 p-1 backdrop-blur"
+                role="group"
+                aria-label="Statistics period"
+              >
+                {TIME_PERIODS.map((period) => (
+                  <button
+                    key={period}
+                    type="button"
+                    aria-pressed={period === timePeriod}
+                    onClick={() => onTimePeriodChange(period)}
+                    className={SEGMENT(period === timePeriod)}
+                  >
+                    {period === "full" ? "Full" : period}
+                  </button>
+                ))}
+                {/* Mayhem pins the queue for the whole app, so there is nothing to choose */}
+                {isMayhem ? (
+                  <span className="px-3 text-nav font-semibold text-lol-text-bright">
+                    ARAM Mayhem
+                  </span>
+                ) : (
+                  <span className="mx-1 h-5 w-px bg-line" aria-hidden />
+                )}
+                {!isMayhem &&
+                  MODES.map((m) => (
+                    <button
+                      key={m.label}
+                      type="button"
+                      aria-pressed={m.queue === queue}
+                      onClick={() => onQueueChange(m.queue)}
+                      className={SEGMENT(m.queue === queue)}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          </div>
+
+          <h1 className="text-[length:var(--rr-display)] font-[650] leading-[1.01] tracking-[-0.079em] text-lol-text-bright">
+            Last session
+          </h1>
+
+          {session.length > 0 ? (
+            <>
+              <p className="text-nav text-lol-text">
+                {sessionDate(session)} · {formatTimeAgo(gameEndedAt(session[0]))}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[length:var(--rr-context)] font-semibold leading-tight tabular-nums">
+                <span className="text-lol-text-bright">
+                  {session.length} {session.length === 1 ? "game" : "games"}
+                </span>
+                <span>
+                  <span className="text-positive">{sessionWins}W</span>{" "}
+                  <span className="text-negative">{session.length - sessionWins}L</span>
+                </span>
+                <span className="text-lol-text-bright">
+                  {formatPlaytime(session.reduce((sum, g) => sum + g.game_duration, 0))} played
+                </span>
+                <span className="flex items-baseline gap-2">
+                  <QualityValue tier={qualityTier("score", sessionScore, null)}>
+                    {sessionScore === null ? "—" : sessionScore.toFixed(1)}
+                  </QualityValue>
+                  <span className="text-lol-text-bright">avg rating</span>
+                  <Delta
+                    diff={
+                      sessionScore !== null && allTime?.avgScore != null
+                        ? sessionScore - allTime.avgScore
+                        : null
+                    }
+                    format={(v) => v.toFixed(1)}
+                  />
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {lastMatch && (
+                  <Link
+                    to={`/match/${lastMatch.game_id}`}
+                    className="inline-flex h-11 items-center rounded-full bg-button px-4 text-nav font-semibold text-on-button outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lavender"
+                  >
+                    Last match ↗
+                  </Link>
+                )}
+                <Link
+                  to="/match-history"
+                  className="inline-flex h-11 items-center gap-2 rounded-full border border-line bg-black/45 px-5 text-nav font-semibold text-lol-text-bright outline-none backdrop-blur transition-colors hover:bg-card-active focus-visible:ring-2 focus-visible:ring-lavender"
+                >
+                  <HistoryIcon size={15} />
+                  Match history
+                </Link>
+              </div>
+              {split.length > 1 && (
+                <ul
+                  className="grid max-w-md grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-2 text-caption text-lol-text"
+                  aria-label={byMode ? "Session by mode" : "Session by day"}
+                >
+                  {split.map((row) => (
+                    <li key={row.label} className="col-span-4 grid grid-cols-subgrid items-center">
+                      <span className="whitespace-nowrap text-lol-text-bright">{row.label}</span>
+                      <span
+                        aria-hidden="true"
+                        className="flex h-1.5 overflow-hidden rounded-full bg-negative/70"
+                      >
+                        <i
+                          className="grow-x block bg-positive"
+                          style={{ width: `${(row.wins / (row.wins + row.losses)) * 100}%` }}
+                        />
+                      </span>
+                      <span className="whitespace-nowrap text-right tabular-nums">
+                        {row.wins}W {row.losses}L
+                      </span>
+                      <QualityValue
+                        tier={qualityTier("score", row.avgScore, null)}
+                        className="min-w-6 text-right font-semibold tabular-nums"
+                      >
+                        <span title="Average Rift Rating">
+                          {row.avgScore === null ? "—" : row.avgScore.toFixed(0)}
+                        </span>
+                      </QualityValue>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <ul className="flex flex-wrap items-center gap-2" aria-label="Session highlights">
+                {broken.map((record) => (
+                  <li key={record.label}>
+                    <Highlight
+                      gameId={record.gameId}
+                      championId={record.championId}
+                      record
+                      label={`New record: ${record.label}`}
+                      value={formatNumber(record.value)}
+                    />
+                  </li>
+                ))}
+                {session.length > 1 && heroGame?.score != null && (
+                  <li>
+                    <Highlight
+                      gameId={heroGame.game_id}
+                      championId={heroGame.champion_id}
+                      label={`Best game: ${getChampionName(champData, heroGame.champion_id)}`}
+                      value={heroGame.score.toFixed(0)}
+                    />
+                  </li>
+                )}
+                {bestRun >= 3 && (
+                  <li className="px-1 text-caption text-lol-text">
+                    <b className="font-semibold tabular-nums text-positive">{bestRun}</b> wins in a
+                    row
+                  </li>
+                )}
+              </ul>
+            </>
+          ) : (
+            <div className="text-body text-lol-text" role="status">
+              {full
+                ? "No matches yet. Your first game shows up here when it ends."
+                : fullError
+                  ? "Could not load your last session."
+                  : "Loading your last session…"}
+              {fullError && (
                 <Button
                   type="button"
                   size="sm"
                   variant="ghost"
-                  className="ml-1 text-lol-crimson-bright"
-                  onClick={onRetry}
+                  className="ml-1 text-lavender"
+                  onClick={() => void refetchFull()}
                 >
                   Retry
                 </Button>
-              </>
-            )}
-          </div>
-          <div className="flex gap-1" role="group" aria-label="Statistics period">
-            {TIME_PERIODS.map((period) => (
-              <FilterChip
-                key={period}
-                active={period === timePeriod}
-                onClick={() => onTimePeriodChange(period)}
-              >
-                {period === "full" ? "Full" : period}
-              </FilterChip>
-            ))}
-          </div>
-          {/* Mayhem pins the queue for the whole app, so there is nothing to choose */}
-          {isMayhem ? (
-            <span className="font-display text-caption font-bold uppercase tracking-widest text-lol-text-bright">
-              ARAM Mayhem
-            </span>
-          ) : (
-            <div className="flex flex-wrap gap-1" role="group" aria-label="Mode">
-              {MODES.map((m) => (
-                <FilterChip
-                  key={m.label}
-                  active={m.queue === queue}
-                  onClick={() => onQueueChange(m.queue)}
-                >
-                  {m.label}
-                </FilterChip>
-              ))}
+              )}
             </div>
           )}
         </div>
-      </header>
+        <div className="absolute right-3 top-3 z-30">{header.picker}</div>
+      </section>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <section className="relative overflow-hidden rounded-card border border-lol-border/70">
-          {heroKey && (
+      <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1.9fr)_minmax(285px,1fr)] xl:grid-cols-[minmax(0,2.52fr)_minmax(299px,1fr)]">
+        <section className="relative min-w-0 overflow-hidden rounded-[var(--tile-radius)] bg-lol-card">
+          {lastMatchKey && (
             <img
-              key={heroKey}
-              src={CHAMPION_SPLASH_URL(heroKey)}
+              key={lastMatchKey}
+              src={CHAMPION_SPLASH_URL(lastMatchKey)}
               alt=""
               decoding="async"
-              className="absolute inset-0 h-full w-full object-cover object-[50%_22%] opacity-60"
+              className="absolute inset-0 h-full w-full object-cover object-[50%_23%]"
               onError={(e) => {
                 e.currentTarget.style.display = "none";
               }}
             />
           )}
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--theme-bg-deep)_20%,transparent_90%)]" />
-          <div className="relative flex h-full min-h-64 flex-col justify-center gap-5 p-6">
-            {session.length > 0 ? (
-              <>
-                <div>
-                  <h2 className="font-display text-headline font-bold text-lol-text-bright">
-                    Last session
-                  </h2>
-                  <p className="text-body text-lol-text">
-                    {sessionDate(session)} · {formatTimeAgo(gameEndedAt(session[0]))} ·{" "}
-                    {session.length} {session.length === 1 ? "game" : "games"} ·{" "}
-                    {formatPlaytime(session.reduce((sum, g) => sum + g.game_duration, 0))} played
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-end gap-x-10 gap-y-4">
-                  <div>
-                    <div className="whitespace-nowrap font-display text-display font-bold leading-none tabular-nums">
-                      <span className="text-lol-win">{sessionWins}W</span>{" "}
-                      <span className="text-lol-loss-text">{session.length - sessionWins}L</span>
-                    </div>
-                    <div className="mt-1 text-caption text-lol-text">Record</div>
-                  </div>
-                  <div>
-                    <div className="flex items-baseline gap-3">
-                      <QualityValue
-                        tier={qualityTier("score", sessionScore, null)}
-                        className="font-display text-display font-bold leading-none tabular-nums"
+          <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--theme-card)_0%,color-mix(in_srgb,var(--theme-card)_93%,transparent)_26%,color-mix(in_srgb,var(--theme-card)_27%,transparent)_68%),linear-gradient(90deg,color-mix(in_srgb,var(--theme-bg)_87%,transparent)_0%,transparent_80%)]" />
+          <div className="relative flex h-full flex-col gap-6 p-[var(--theme-space-panel)]">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-section font-semibold tracking-[-0.044em]">Recent games</h2>
+              <Link
+                to={lastMatch ? `/match/${lastMatch.game_id}` : "/match-history"}
+                className="text-caption font-semibold text-lol-text-bright hover:text-lavender"
+              >
+                Match details ↗
+              </Link>
+            </div>
+            {lastMatch ? (
+              <div className="flex flex-1 flex-col justify-end gap-5">
+                <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-caption text-lol-text">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                          lastMatch.is_remake
+                            ? "bg-white/10 text-lol-text-bright"
+                            : lastMatch.win
+                              ? "bg-positive text-on-win"
+                              : "bg-negative text-on-loss"
+                        }`}
                       >
-                        {sessionScore === null ? "—" : sessionScore.toFixed(0)}
-                      </QualityValue>
-                      <Delta
-                        diff={
-                          sessionScore !== null && allTime?.avgScore != null
-                            ? sessionScore - allTime.avgScore
-                            : null
-                        }
-                        format={(v) => v.toFixed(1)}
-                      />
+                        {lastMatch.is_remake ? "Remake" : lastMatch.win ? "Victory" : "Defeat"}
+                      </span>
+                      <span>
+                        {formatDate(lastMatch.game_creation)} ·{" "}
+                        {formatDuration(lastMatch.game_duration)} ·{" "}
+                        {formatTimeAgo(gameEndedAt(lastMatch))}
+                        {lastMatch.score_badge && ` · ${lastMatch.score_badge}`}
+                      </span>
                     </div>
-                    <div className="mt-1 text-caption text-lol-text">Average Rift Rating</div>
+                    <div className="mt-1 truncate text-[clamp(32px,2.5vw,52px)] font-semibold leading-tight tracking-tight text-lol-text-bright">
+                      {getChampionName(champData, lastMatch.champion_id)}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {[
+                        lastMatch.item0,
+                        lastMatch.item1,
+                        lastMatch.item2,
+                        lastMatch.item3,
+                        lastMatch.item4,
+                        lastMatch.item5,
+                      ].map((id, i) =>
+                        id ? (
+                          <ItemIcon key={i} itemId={id} size={34} patch={lastMatch.game_version} />
+                        ) : null,
+                      )}
+                      {parseAugmentIds(lastMatch.augment_ids).map((augmentId) => (
+                        <AugmentIcon
+                          key={augmentId}
+                          augmentId={augmentId}
+                          size={40}
+                          patch={lastMatch.game_version}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-end gap-x-7 gap-y-3">
+                    <MatchFigure
+                      label={`${kdaRatio(lastMatch.kills, lastMatch.deaths, lastMatch.assists)} KDA`}
+                      value={`${lastMatch.kills} / ${lastMatch.deaths} / ${lastMatch.assists}`}
+                    />
+                    <MatchFigure
+                      label="Damage"
+                      value={formatNumber(lastMatch.total_damage_dealt)}
+                    />
+                    <MatchFigure label="Gold" value={formatNumber(lastMatch.gold_earned)} />
+                    <MatchFigure
+                      label="Rift Rating"
+                      value={lastMatch.score != null ? lastMatch.score.toFixed(0) : "—"}
+                      tier={qualityTier("score", lastMatch.score, null)}
+                    />
                   </div>
                 </div>
-                {split.length > 1 && (
-                  <ul
-                    className="grid max-w-md grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-2 text-caption text-lol-text"
-                    aria-label={byMode ? "Session by mode" : "Session by day"}
+                {recentGames.length > 0 && (
+                  <ol
+                    className="relative mx-3 flex justify-between gap-1 pb-2"
+                    aria-label="Recent games, oldest first"
                   >
-                    {split.map((row) => (
-                      <li
-                        key={row.label}
-                        className="col-span-4 grid grid-cols-subgrid items-center"
-                      >
-                        <span className="whitespace-nowrap text-lol-text-bright">{row.label}</span>
-                        <span
-                          aria-hidden="true"
-                          className="flex h-1.5 overflow-hidden rounded-full bg-lol-loss"
+                    {recentGames.length > 1 && (
+                      <li aria-hidden className="pointer-events-none absolute inset-x-5 top-5 h-14">
+                        <svg
+                          className="h-full w-full text-lol-text/60"
+                          viewBox="0 0 100 56"
+                          preserveAspectRatio="none"
                         >
-                          <i
-                            className="grow-x block bg-lol-win"
-                            style={{ width: `${(row.wins / (row.wins + row.losses)) * 100}%` }}
+                          <path
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            vectorEffect="non-scaling-stroke"
+                            d={offsets
+                              .map((y, i) => {
+                                if (i === 0) return `M0 ${y}`;
+                                const step = 100 / (offsets.length - 1);
+                                const mid = (i - 0.5) * step;
+                                return `C${mid} ${offsets[i - 1]} ${mid} ${y} ${i * step} ${y}`;
+                              })
+                              .join(" ")}
                           />
-                        </span>
-                        <span className="whitespace-nowrap text-right tabular-nums">
-                          {row.wins}W {row.losses}L
-                        </span>
-                        <QualityValue
-                          tier={qualityTier("score", row.avgScore, null)}
-                          className="min-w-6 text-right font-semibold tabular-nums"
+                        </svg>
+                      </li>
+                    )}
+                    {recentGames.map((game, index) => (
+                      <li
+                        key={game.game_id}
+                        className="relative flex min-w-0 flex-col items-center gap-6"
+                        style={{ paddingTop: offsets[index] }}
+                      >
+                        <Link
+                          to={`/match/${game.game_id}`}
+                          title={`${getChampionName(champData, game.champion_id)} · ${game.win ? "Win" : "Loss"} · ${game.kills}/${game.deaths}/${game.assists}`}
+                          className="mb-auto rounded-full outline-none focus-visible:ring-2 focus-visible:ring-lavender"
                         >
-                          <span title="Average Rift Rating">
-                            {row.avgScore === null ? "—" : row.avgScore.toFixed(0)}
-                          </span>
-                        </QualityValue>
+                          <ChampionIcon
+                            championId={game.champion_id}
+                            size={48}
+                            className={`rounded-full ring-2 ${game.win ? "ring-positive/80" : "ring-negative/80"}`}
+                          />
+                        </Link>
+                        <span className="text-caption tabular-nums text-lol-text">
+                          {game.score == null ? "—" : game.score.toFixed(0)}
+                        </span>
                       </li>
                     ))}
-                  </ul>
-                )}
-                <ul className="flex flex-wrap items-center gap-2" aria-label="Session highlights">
-                  {broken.map((record) => (
-                    <li key={record.label}>
-                      <Highlight
-                        gameId={record.gameId}
-                        championId={record.championId}
-                        label={`New record: ${record.label}`}
-                        value={formatNumber(record.value)}
-                        record
-                      />
-                    </li>
-                  ))}
-                  {session.length > 1 && heroGame?.score != null && (
-                    <li>
-                      <Highlight
-                        gameId={heroGame.game_id}
-                        championId={heroGame.champion_id}
-                        label={`Best game: ${getChampionName(champData, heroGame.champion_id)}`}
-                        value={heroGame.score.toFixed(0)}
-                      />
-                    </li>
-                  )}
-                  {bestRun >= 3 && (
-                    <li className="px-1 text-caption text-lol-text">
-                      <b className="font-semibold tabular-nums text-lol-win">{bestRun}</b> wins in a
-                      row
-                    </li>
-                  )}
-                </ul>
-              </>
-            ) : (
-              <div className="text-body text-lol-text" role="status">
-                {full
-                  ? "No matches yet. Your first game shows up here when it ends."
-                  : fullError
-                    ? "Could not load your last session."
-                    : "Loading your last session…"}
-                {fullError && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className="ml-1 text-lol-crimson-bright"
-                    onClick={() => void refetchFull()}
-                  >
-                    Retry
-                  </Button>
+                  </ol>
                 )}
               </div>
+            ) : (
+              <PanelNote
+                failed={lastMatchError !== null}
+                what="the last match"
+                onRetry={() => void refetchLastMatch()}
+                empty={lastMatchLoading ? null : "No match to show."}
+              />
             )}
           </div>
         </section>
 
-        <HubCard
-          title="Last match"
-          to={lastMatch ? `/match/${lastMatch.game_id}` : "/match-history"}
-          linkLabel="Open match"
+        <section
+          aria-label={`Overview, ${periodText}`}
+          aria-busy={loading}
+          className={`min-w-0 rounded-[20px] border border-line bg-bg-base/66 p-[var(--theme-space-panel)] backdrop-blur-[18px] transition-opacity duration-150 ease-out ${loading ? "opacity-75" : ""}`}
         >
-          {lastMatch ? (
-            <div className="flex flex-1 flex-col justify-center gap-6">
-              <div className="flex items-center gap-4">
-                <ChampionIcon
-                  championId={lastMatch.champion_id}
-                  size={72}
-                  className={`rounded-card border-2 ${lastMatch.is_remake ? "border-lol-border" : lastMatch.win ? "border-lol-win/70" : "border-lol-loss/70"}`}
-                />
-                <div className="min-w-0">
-                  <div className="truncate font-display text-section font-bold leading-tight text-lol-text-bright">
-                    {getChampionName(champData, lastMatch.champion_id)}
-                  </div>
-                  <div
-                    className={`text-body font-semibold ${lastMatch.is_remake ? "text-lol-text" : lastMatch.win ? "text-lol-win" : "text-lol-loss-text"}`}
-                  >
-                    {lastMatch.is_remake ? "Remake" : lastMatch.win ? "Victory" : "Defeat"}
-                    {lastMatch.score_badge && (
-                      <span
-                        className={`ml-2 rounded-full px-2 py-px text-label font-bold tracking-wider ${
-                          lastMatch.score_badge === "MVP"
-                            ? "prestige-badge"
-                            : "border border-lol-crimson text-lol-crimson-bright"
-                        }`}
-                      >
-                        {lastMatch.score_badge}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-caption text-lol-text">
-                    {formatPlaytime(lastMatch.game_duration)} ·{" "}
-                    {formatTimeAgo(gameEndedAt(lastMatch))}
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                <div className="whitespace-nowrap font-display text-headline font-bold leading-none tabular-nums text-lol-text-bright">
-                  {lastMatch.kills}
-                  <span className="text-fg-subtle"> / </span>
-                  <span className="text-lol-loss-text">{lastMatch.deaths}</span>
-                  <span className="text-fg-subtle"> / </span>
-                  {lastMatch.assists}
-                  <span className="ml-3 text-caption font-normal text-lol-text">
-                    {kdaRatio(lastMatch.kills, lastMatch.deaths, lastMatch.assists)} KDA
-                  </span>
-                </div>
-                <div className="flex gap-1.5">
-                  {parseAugmentIds(lastMatch.augment_ids).map((augmentId) => (
-                    <AugmentIcon
-                      key={augmentId}
-                      augmentId={augmentId}
-                      size={32}
-                      patch={lastMatch.game_version}
-                    />
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <MatchFigure label="Damage" value={formatCompact(lastMatch.total_damage_dealt)} />
-                <MatchFigure label="Gold" value={formatCompact(lastMatch.gold_earned)} />
-                <MatchFigure
-                  label="Rift Rating"
-                  value={lastMatch.score != null ? lastMatch.score.toFixed(0) : "—"}
-                  tier={qualityTier("score", lastMatch.score, null)}
-                />
-              </div>
-            </div>
-          ) : (
-            <PanelNote
-              failed={lastMatchError !== null}
-              what="the last match"
-              onRetry={() => void refetchLastMatch()}
-              empty={lastMatchLoading ? null : "No match to show."}
+          <div className="mb-1 flex items-baseline justify-between gap-3">
+            <h2 className="text-section font-semibold tracking-[-0.044em]">Overview</h2>
+            <span className="text-caption text-lol-text">{periodText}</span>
+          </div>
+          <dl className="flex flex-col justify-between">
+            <OverviewRow
+              label="Matches"
+              value={dashboard ? formatNumber(games) : "—"}
+              hover={
+                remakes > 0
+                  ? `+${formatNumber(remakes)} ${remakes === 1 ? "remake" : "remakes"} not counted`
+                  : undefined
+              }
+            >
+              {base && <span>of {formatNumber(base.totalGames)} all time</span>}
+            </OverviewRow>
+            <OverviewRow
+              label="Win rate"
+              value={games > 0 ? `${winRate.toFixed(1)}%` : "—"}
+              quality={games > 0 ? qualityTier("winRate", winRate, winRateMode, games) : null}
+            >
+              <Delta
+                diff={base ? winRate - (base.wins / base.totalGames) * 100 : null}
+                format={(v) => `${v.toFixed(1)} pts`}
+              />
+              {Math.abs(streak) >= 2 && (
+                <span className={streak > 0 ? "text-positive" : "text-negative"}>
+                  Now on a {Math.abs(streak)}-game {streak > 0 ? "win" : "loss"} streak
+                </span>
+              )}
+              {games > 0 && (
+                <span>
+                  {formatNumber(wins)}W {formatNumber(losses)}L
+                </span>
+              )}
+            </OverviewRow>
+            <OverviewRow
+              label="Avg KDA"
+              value={games > 0 ? avgKda.toFixed(2) : "—"}
+              quality={games > 0 ? qualityTier("kda", avgKda, isMayhem ? "mayhem" : null) : null}
+            >
+              <Delta diff={base ? avgKda - base.avgKda : null} format={(v) => v.toFixed(2)} />
+              {summary && games > 0 && (
+                <span>
+                  {summary.avgKills.toFixed(1)} / {summary.avgDeaths.toFixed(1)} /{" "}
+                  {summary.avgAssists.toFixed(1)}
+                </span>
+              )}
+            </OverviewRow>
+            <OverviewRow
+              label="Rift Rating"
+              value={score === null ? "—" : score.toFixed(0)}
+              quality={qualityTier("score", score, null)}
+              action={<RatingHelp score={score} />}
+            >
+              <Delta
+                diff={score !== null && base?.avgScore != null ? score - base.avgScore : null}
+                format={(v) => v.toFixed(1)}
+              />
+            </OverviewRow>
+            <OverviewRow
+              label="Damage / game"
+              value={damage === null ? "—" : formatNumber(Math.round(damage))}
+            >
+              <Delta
+                diff={damage !== null && base ? damage - base.avgDamageDealt : null}
+                format={formatCompact}
+              />
+              {damage !== null && summary && (
+                <span>{formatNumber(Math.round(summary.avgDamageTaken))} taken</span>
+              )}
+            </OverviewRow>
+            <OverviewRow
+              label="Time played"
+              value={playedSeconds > 0 ? formatPlaytimeExact(playedSeconds) : "—"}
             />
-          )}
-        </HubCard>
-      </div>
-
-      <div
-        role="group"
-        aria-label={`Statistics, ${periodText}`}
-        aria-busy={loading}
-        className={`grid grid-cols-2 gap-3 transition-opacity duration-150 ease-out md:grid-cols-3 xl:grid-cols-5 ${loading ? "opacity-75" : ""}`}
-      >
-        <StatTile
-          label="Matches"
-          value={dashboard ? formatNumber(games) : "—"}
-          hover={
-            remakes > 0
-              ? `+${formatNumber(remakes)} ${remakes === 1 ? "remake" : "remakes"} not counted`
-              : undefined
-          }
-        >
-          {base && (
-            <span className="text-body text-lol-text">
-              of {formatNumber(base.totalGames)} all time
-            </span>
-          )}
-        </StatTile>
-        <StatTile
-          label="Win rate"
-          value={games > 0 ? `${winRate.toFixed(1)}%` : "—"}
-          quality={games > 0 ? qualityTier("winRate", winRate, winRateMode, games) : null}
-          note={games > 0 ? `${formatNumber(wins)}W ${formatNumber(losses)}L` : undefined}
-        >
-          <Delta
-            diff={base ? winRate - (base.wins / base.totalGames) * 100 : null}
-            format={(v) => `${v.toFixed(1)} pts`}
-          />
-          {Math.abs(streak) >= 2 && (
-            <span className={`text-caption ${streak > 0 ? "text-lol-win" : "text-lol-loss-text"}`}>
-              Now on a {Math.abs(streak)}-game {streak > 0 ? "win" : "loss"} streak
-            </span>
-          )}
-        </StatTile>
-        <StatTile
-          label="Avg KDA"
-          value={games > 0 ? avgKda.toFixed(2) : "—"}
-          quality={games > 0 ? qualityTier("kda", avgKda, isMayhem ? "mayhem" : null) : null}
-          note={
-            summary && games > 0
-              ? `${summary.avgKills.toFixed(1)} / ${summary.avgDeaths.toFixed(1)} / ${summary.avgAssists.toFixed(1)}`
-              : undefined
-          }
-        >
-          <Delta diff={base ? avgKda - base.avgKda : null} format={(v) => v.toFixed(2)} />
-        </StatTile>
-        <StatTile
-          label="Rift Rating"
-          value={score === null ? "—" : score.toFixed(0)}
-          quality={qualityTier("score", score, null)}
-          action={<RatingHelp />}
-        >
-          <Delta
-            diff={score !== null && base?.avgScore != null ? score - base.avgScore : null}
-            format={(v) => v.toFixed(1)}
-          />
-        </StatTile>
-        <StatTile
-          label="Damage / game"
-          value={damage === null ? "—" : formatCompact(damage)}
-          note={
-            damage === null || !summary
-              ? undefined
-              : `${formatCompact(summary.avgDamageTaken)} taken`
-          }
-        >
-          <Delta
-            diff={damage !== null && base ? damage - base.avgDamageDealt : null}
-            format={formatCompact}
-          />
-        </StatTile>
+          </dl>
+        </section>
       </div>
 
       {form.length > 0 && (
@@ -928,6 +1078,92 @@ export function HomeDashboard({
           recordIds={recordIds}
         />
       )}
+
+      <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1.9fr)_minmax(285px,1fr)] xl:grid-cols-[minmax(0,2.52fr)_minmax(299px,1fr)]">
+        <HubCard title="Most played" scope={periodText} to="/champions" linkLabel="All champions">
+          {mostPlayed.length > 0 ? (
+            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+              {mostPlayed.map((champion) => {
+                const key = champData[champion.championId]?.key;
+                const rate = champion.winRate * 100;
+                return (
+                  <li key={champion.championId} className="min-w-0">
+                    <Link
+                      to={`/champions/${champion.championId}`}
+                      className="group relative flex aspect-[0.84] flex-col justify-end overflow-hidden rounded-inner border border-line bg-lol-card p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+                    >
+                      {key && (
+                        <img
+                          src={CHAMPION_CENTERED_URL(key)}
+                          alt=""
+                          decoding="async"
+                          className="absolute inset-0 h-full w-full object-cover object-center transition-[scale] duration-300 ease-out group-hover:scale-110 group-focus-visible:scale-110"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                        />
+                      )}
+                      <span className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,var(--theme-bg)_100%)]" />
+                      <span className="relative truncate text-body font-semibold text-lol-text-bright">
+                        {getChampionName(champData, champion.championId)}
+                      </span>
+                      <span className="relative flex items-baseline justify-between gap-2 text-caption tabular-nums text-lol-text">
+                        {champion.games} games
+                        <QualityValue
+                          tier={qualityTier("winRate", rate, winRateMode, champion.games)}
+                          games={champion.games}
+                          className="font-semibold"
+                        >
+                          {rate.toFixed(1)}%
+                        </QualityValue>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <EmptyState text={!dashboard ? "Loading champions…" : "No games in this period."} />
+          )}
+        </HubCard>
+
+        <HubCard title="Session best" to="/records" linkLabel="Records">
+          {sessionBest.length > 0 ? (
+            <ol className="flex flex-col gap-4">
+              {sessionBest.map((game) => (
+                <li key={game.game_id}>
+                  <Link
+                    to={`/match/${game.game_id}`}
+                    className="flex items-center gap-3 rounded-inner outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+                  >
+                    <ChampionIcon
+                      championId={game.champion_id}
+                      size={44}
+                      className="rounded-full"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-nav font-semibold text-lol-text-bright">
+                        {getChampionName(champData, game.champion_id)}
+                      </span>
+                      <span className="text-caption tabular-nums text-lol-text">
+                        {game.kills} / {game.deaths} / {game.assists}
+                      </span>
+                    </span>
+                    <QualityValue
+                      tier={qualityTier("score", game.score, null)}
+                      className="text-title font-semibold tabular-nums"
+                    >
+                      {game.score?.toFixed(0)}
+                    </QualityValue>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <EmptyState text="No rated games in the last session." />
+          )}
+        </HubCard>
+      </div>
 
       <div
         className={`grid grid-cols-1 gap-4 ${showAugments ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}
@@ -965,9 +1201,7 @@ export function HomeDashboard({
                   .slice(0, 3);
                 return (
                   <div key={rarity.key} className="mb-3 last:mb-0">
-                    <h3
-                      className={`mb-2 text-body font-semibold uppercase tracking-wider ${rarity.text}`}
-                    >
+                    <h3 className={`mb-2 text-body font-semibold ${rarity.text}`}>
                       {rarity.label}
                     </h3>
                     {rows.length === 0 && (
@@ -982,7 +1216,7 @@ export function HomeDashboard({
                           augmentData[aug.augment_id]?.name ?? `Augment ${aug.augment_id}`;
                         return (
                           <div key={aug.augment_id} className="flex items-center gap-2.5">
-                            <AugmentIcon augmentId={aug.augment_id} size={28} />
+                            <AugmentIcon augmentId={aug.augment_id} size={36} />
                             <span
                               title={name}
                               className="min-w-0 flex-1 text-title font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
@@ -1024,7 +1258,7 @@ export function HomeDashboard({
                 const name = itemData[row.item_id]?.name ?? `Item ${row.item_id}`;
                 return (
                   <div key={row.item_id} className="flex items-center gap-2.5">
-                    <ItemIcon itemId={row.item_id} size={32} />
+                    <ItemIcon itemId={row.item_id} size={40} />
                     <span
                       title={name}
                       className="min-w-0 flex-1 text-title font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
@@ -1072,7 +1306,7 @@ export function HomeDashboard({
                   to={`/friends/${encodeURIComponent(friend.key)}`}
                   className="flex min-w-0 items-center gap-2 rounded-tile px-1.5 py-1 transition-colors hover:bg-white/[0.05]"
                 >
-                  <SummonerIcon iconId={friend.profileIcon} size={32} className="rounded-tile" />
+                  <SummonerIcon iconId={friend.profileIcon} size={40} className="rounded-tile" />
                   <span
                     title={friend.name}
                     className="min-w-0 flex-1 text-title font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"

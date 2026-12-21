@@ -3,6 +3,29 @@ export const motionOff = () =>
   document.documentElement.dataset.motion === "off" ||
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// Fades out a popup React is about to remove: a copy stays behind just long enough to disappear
+export function fadeOut(element: HTMLElement) {
+  if (motionOff()) return;
+  const ghost = element.cloneNode(true) as HTMLElement;
+  ghost.removeAttribute("role");
+  ghost.style.pointerEvents = "none";
+  document.body.append(ghost);
+  ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: "ease-out" }).onfinish =
+    () => ghost.remove();
+}
+
+// Large pictures (splash art, card covers) appear gradually instead of popping in once loaded
+export function fadeInImages() {
+  document.addEventListener(
+    "load",
+    ({ target }) => {
+      if (!(target instanceof HTMLImageElement) || target.naturalWidth < 200 || motionOff()) return;
+      target.animate([{ opacity: 0, offset: 0 }], { duration: 450, easing: "ease-out" });
+    },
+    true, // load does not bubble
+  );
+}
+
 const NUMBER = /\d[\d,]*(\.\d+)?/g;
 
 // The text with its number scaled to progress (0 to 1), in the same format.

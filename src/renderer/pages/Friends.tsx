@@ -1,3 +1,4 @@
+import { recentTeammates } from "../lib/matchSessions";
 import { useViewState } from "../hooks/useViewState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -5,16 +6,19 @@ import type { TeammateChampionStats, TeammateStats } from "../lib/types";
 import { useScopedIpc } from "../hooks/useIpc";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useHistoryScopeQueue } from "../lib/historyScope";
-import { formatNumber, formatTimeAgo } from "../lib/format";
+import { formatDate, formatNumber, formatTimeAgo } from "../lib/format";
 import { QueueFilterChips } from "../components/QueueFilterChips";
 import ChampionIcon from "../components/ChampionIcon";
 import SummonerIcon from "../components/SummonerIcon";
 import { FilterChip } from "../components/FilterChip";
+import { EmptyState } from "../components/EmptyState";
 import { Button } from "../components/ui/button";
 import { SearchInput } from "../components/SearchInput";
 import { UsersIcon } from "../components/icons";
 import type { TeammateGroup } from "../../shared/groups";
 import ScrollMore, { SCROLL_PAGE } from "../components/ScrollMore";
+import { PageHeader } from "../components/SplashHero";
+import { CHAMPION_SPLASH_URL } from "../lib/constants";
 
 type Relation = "friends" | "enemies";
 type Subject = "players" | "champions" | "groups";
@@ -31,9 +35,146 @@ type Row = {
   wins: number;
   kda: number;
   lastPlayed?: number;
+  // Champion whose art backs a leader tile: the player's most played one, or the champion itself
+  artChampionId?: number;
 };
 
+// The three rows on top of the current sort get a medal: gold, then plain
+const PODIUM = [
+  "border-lol-gold/70 bg-lol-gold/15 text-lol-gold-light",
+  "border-lol-border text-lol-text-bright",
+  "border-lol-border text-lol-text-bright",
+];
+
+const rateClass = (rate: number) => (rate >= 50 ? "text-lol-win" : "text-lol-loss-text");
+
+// Leader tile: champion art behind the name and win rate, falling back to the plain card
+function LeaderTile({ row, caption, big }: { row: Row; caption: string; big?: boolean }) {
+  const champData = useChampionData();
+  const key = row.artChampionId != null ? champData[row.artChampionId]?.key : undefined;
+  const rate = winRate(row);
+  return (
+    <Link
+      to={row.to}
+      className={`group relative flex min-w-0 overflow-hidden rounded-panel border border-line bg-lol-card transition-colors hover:border-lavender/60 ${
+        big ? "min-h-[22rem] xl:min-h-0" : "min-h-[7.5rem] xl:min-h-0"
+      }`}
+    >
+      {key && (
+        <img
+          key={key}
+          src={CHAMPION_SPLASH_URL(key)}
+          alt=""
+          decoding="async"
+          className="absolute inset-0 h-full w-full object-cover object-[60%_20%] transition-transform duration-300 group-hover:scale-[1.03]"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      )}
+      {!big && (
+        <div className="absolute inset-0 bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-bg)_75%,transparent)_20%,transparent_70%)]" />
+      )}
+      <div className="absolute inset-0 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--theme-bg)_30%,transparent)_0%,transparent_35%,color-mix(in_srgb,var(--theme-bg)_90%,transparent)_100%)]" />
+      <div className="relative flex w-full flex-col justify-between p-4">
+        <span className="w-fit rounded-full border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
+          {caption} · {formatNumber(row.games)} games
+        </span>
+        <span className="flex items-center gap-3">
+          <span className="shrink-0">{row.icon(big ? 72 : 48)}</span>
+          <span className="min-w-0">
+            <span
+              className={`block truncate font-[650] leading-tight tracking-[-0.044em] text-lol-text-bright ${
+                big ? "text-[1.875rem] leading-[1.1]" : "text-[1.625rem]"
+              }`}
+              title={row.name}
+            >
+              {row.name.split("#")[0]}
+              {row.name.includes("#") && (
+                <span className="text-[0.55em] font-semibold tracking-normal text-lol-text">
+                  #{row.name.split("#")[1]}
+                </span>
+              )}
+            </span>
+            <span
+              className={`block font-semibold tabular-nums text-lol-text-bright ${big ? "text-name" : "text-[1rem]"}`}
+            >
+              <span className={big ? "" : "text-lavender"}>{rate.toFixed(1)}%</span> {row.wins}W{" "}
+              {row.games - row.wins}L
+            </span>
+          </span>
+        </span>
+      </div>
+    </Link>
+  );
+}
+
 const winRate = (row: Row) => (row.games > 0 ? (row.wins / row.games) * 100 : 0);
+
+// Read just the selected game, not the player's entire history.
+function RecentSession({ player }: { player: TeammateStats }) {
+  const {
+    data: detail,
+    error,
+    loading,
+    refetch,
+  } = useScopedIpc(() => window.api.getMatchDetail(player.lastGameId), [player.lastGameId], false);
+  if (loading)
+    return (
+      <div role="status" className="rounded-panel bg-lol-card p-5 text-body">
+        Loading match…
+      </div>
+    );
+  const match = detail?.stats;
+  if (error)
+    return (
+      <Button variant="outline" onClick={() => void refetch()}>
+        Retry {player.name}
+      </Button>
+    );
+  if (!match || !detail) return null;
+  return (
+    <Link
+      to={`/match/${detail.game.game_id}`}
+      className="flex min-w-0 items-center gap-3 rounded-panel bg-lol-card px-5 py-4 hover:bg-card-active"
+    >
+      <ChampionIcon championId={match.champion_id} size={52} className="rounded-full" />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-title font-semibold text-lol-text-bright">{player.name}</div>
+        <div className="text-caption tabular-nums text-lol-text">
+          {formatDate(detail.game.game_creation)} · {match.kills} / {match.deaths} / {match.assists}
+        </div>
+      </div>
+      <strong
+        className={`text-section tabular-nums ${match.score == null || detail.game.is_remake ? "text-lol-text" : match.win ? "text-positive" : "text-negative"}`}
+      >
+        {match.score?.toFixed(0) ?? "—"}
+      </strong>
+    </Link>
+  );
+}
+
+function RecentSessions({ players }: { players: TeammateStats[] }) {
+  const recent = useMemo(() => recentTeammates(players), [players]);
+  if (!recent.length) return null;
+  return (
+    <section>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h2 className="text-[clamp(24px,2vw,44px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
+          Recent sessions
+        </h2>
+        <Link to="/match-history" className="text-body font-semibold hover:text-lavender">
+          Full history ↗
+        </Link>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {recent.map((player) => (
+          <RecentSession key={player.key} player={player} />
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export default function Friends() {
   const scopedQueue = useHistoryScopeQueue();
@@ -90,6 +231,10 @@ export default function Friends() {
         name: p.name,
         to: `/friends/${encodeURIComponent(p.key)}${relation === "enemies" ? "?relation=enemies" : ""}`,
         icon: (size) => <SummonerIcon iconId={p.profileIcon} size={size} />,
+        artChampionId: p.champions.reduce<{ champion_id: number; games: number } | null>(
+          (a, c) => (!a || c.games > a.games ? c : a),
+          null,
+        )?.champion_id,
         games: p.games,
         wins: mine(p.wins, p.games),
         kda: (p.kills + p.assists) / Math.max(p.deaths, 1),
@@ -101,6 +246,7 @@ export default function Friends() {
       name: getChampionName(championData, c.champion_id),
       to: `/champions/${c.champion_id}`,
       icon: (size) => <ChampionIcon championId={c.champion_id} size={size} />,
+      artChampionId: c.champion_id,
       games: c.games,
       wins: mine(c.wins, c.games),
       kda: c.kda,
@@ -166,15 +312,18 @@ export default function Friends() {
     ];
   }, [rows, relation]);
 
+  // Leaders ignore the filters too: the four most played of the current list
+  const leaders = useMemo(() => [...rows].sort((a, b) => b.games - a.games).slice(0, 4), [rows]);
+  const leaderCaption = relation === "friends" ? "Together" : "Against";
   const { data, loading, error, refetch } = { players, champions, groups }[shownSubject];
   const failed = !loading && !!error;
   const columns =
-    "grid grid-cols-[2.5rem_minmax(12rem,2fr)_4.5rem_6rem_minmax(10rem,1.5fr)_4.5rem_6rem] items-center gap-3 px-4";
+    "grid grid-cols-[2.75rem_minmax(12rem,2fr)_4.5rem_6rem_minmax(10rem,1.5fr)_4.5rem_6rem] items-center gap-3 px-4";
   const header = (key: SortKey, label: string, align = "text-right") => (
     <button
       type="button"
       onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : key !== "name" }))}
-      className={`${align} text-label font-bold uppercase tracking-wider hover:text-lol-text-bright ${
+      className={`${align} text-label font-bold hover:text-lol-text-bright ${
         sort.key === key ? "text-fg-subtle" : "text-lol-text"
       }`}
     >
@@ -184,74 +333,108 @@ export default function Friends() {
   );
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-4">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
-            Friends & Foes
-          </h1>
-          <p className="mt-2 text-body text-lol-text">
-            {relation === "friends"
-              ? "People on your team and how you do together"
-              : "People on the other team and how often you beat them"}
+    <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)]">
+      <PageHeader
+        artKey="Thresh"
+        title="Friends & Foes"
+        subtitle={
+          relation === "friends"
+            ? "People on your team and how you do together"
+            : "People on the other team and how often you beat them"
+        }
+        subtitleActions={
+          <div className="flex items-center gap-1 rounded-full border border-line bg-black/45 p-1 backdrop-blur">
+            {(["friends", "enemies"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setRelation(value)}
+                className={`rounded-full px-5 py-1.5 text-nav font-semibold transition-colors ${
+                  relation === value
+                    ? "bg-button text-on-button"
+                    : "text-lol-text hover:text-lol-text-bright"
+                }`}
+              >
+                {value === "friends" ? "Friends" : "Foes"}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        <QueueFilterChips value={queue} onChange={setQueue} />
+      </PageHeader>
+      <div
+        className={`relative -mt-7 grid grid-cols-1 gap-[var(--theme-space-gap)] ${
+          leaders.length > 0
+            ? "xl:min-h-[clamp(24rem,calc(var(--cw,1200px)*0.326),45rem)] xl:grid-cols-[1.08fr_1fr_1.28fr]"
+            : ""
+        }`}
+      >
+        {leaders.length > 0 && (
+          <>
+            <LeaderTile row={leaders[0]} caption={leaderCaption} big />
+            <div className="grid min-w-0 grid-cols-1 gap-[var(--theme-space-gap)] md:grid-cols-3 xl:grid-cols-1 xl:grid-rows-3">
+              {leaders.slice(1).map((row) => (
+                <LeaderTile key={row.id} row={row} caption={leaderCaption} />
+              ))}
+            </div>
+          </>
+        )}
+        <section className="flex min-w-0 flex-col rounded-panel border border-line bg-lol-card/85 p-[var(--theme-space-panel)] backdrop-blur-[19px]">
+          <div className="flex flex-1 flex-col justify-between gap-4">
+            {highlights.map(({ label, row, value, note, empty }) => {
+              const rate = row ? winRate(row) : 0;
+              return (
+                <Link
+                  key={label}
+                  to={row?.to ?? "#"}
+                  className="group flex min-w-0 flex-col gap-3 rounded-inner transition-colors"
+                >
+                  <span className="text-caption font-semibold text-lol-text-bright">{label}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-tile">
+                      {row?.icon(48)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className="block truncate text-[1.25rem] font-semibold leading-tight text-lol-text-bright group-hover:text-lavender"
+                        title={row?.name}
+                      >
+                        {row?.name ?? "—"}
+                      </span>
+                      <span className="block text-caption text-lol-text">
+                        {row
+                          ? `${row.wins}W ${row.games - row.wins}L${note}`
+                          : !data
+                            ? loading
+                              ? "Loading…"
+                              : "Not loaded"
+                            : empty}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-section font-semibold tracking-[-0.044em] tabular-nums text-lol-text-bright">
+                      {row ? value(row) : "—"}
+                    </span>
+                  </span>
+                  {row && (
+                    <span className="h-1 overflow-hidden rounded-full bg-lol-loss/50">
+                      <span className="block h-full bg-lol-win" style={{ width: `${rate}%` }} />
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+          <p className="-mx-[var(--theme-space-panel)] mt-4 border-t border-line px-[var(--theme-space-panel)] pt-3 text-caption text-lol-text">
+            The cards count the selected queue and {relation === "friends" ? "Friends" : "Foes"}.
+            Search and Min games narrow only the list below.
           </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <QueueFilterChips value={queue} onChange={setQueue} />
-          {(["friends", "enemies"] as const).map((value) => (
-            <FilterChip
-              key={value}
-              active={relation === value}
-              onClick={() => setRelation(value)}
-              className="h-9 px-5"
-            >
-              {value === "friends" ? "Friends" : "Foes"}
-            </FilterChip>
-          ))}
-        </div>
+        </section>
       </div>
 
-      <div className="grid shrink-0 grid-cols-1 gap-3 xl:grid-cols-3">
-        {highlights.map(({ label, row, value, note, empty }) => (
-          <Link
-            key={label}
-            to={row?.to ?? "#"}
-            className="app-tile flex min-w-0 items-center gap-3 !p-4"
-          >
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center">
-              {row?.icon(48)}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-label font-bold uppercase tracking-widest text-fg-subtle">
-                {label}
-              </span>
-              <span className="block font-display text-title font-bold text-lol-text-bright [overflow-wrap:anywhere]">
-                {row?.name ?? "—"}
-              </span>
-              <span className="block text-caption text-lol-text">
-                {row
-                  ? `${row.wins}W ${row.games - row.wins}L${note}`
-                  : !data
-                    ? loading
-                      ? "Loading…"
-                      : "Not loaded"
-                    : empty}
-              </span>
-            </span>
-            <span className="shrink-0 font-display text-section font-bold tabular-nums text-lol-text-bright">
-              {row ? value(row) : "—"}
-            </span>
-          </Link>
-        ))}
-      </div>
-
-      <p className="shrink-0 text-caption text-lol-text">
-        The cards count the selected queue and {relation === "friends" ? "Friends" : "Foes"}. Search
-        and Min games narrow only the list below.
-      </p>
-
-      <div className="app-tile min-w-0 !p-0">
-        <div className="flex flex-wrap items-center gap-2 border-b border-lol-border/60 p-3">
+      {relation === "friends" && players.data && <RecentSessions players={players.data} />}
+      <section className="min-w-0 rounded-panel border border-line bg-lol-card p-[var(--theme-space-panel)]">
+        <div className="mb-4 flex flex-wrap items-center gap-2">
           {(["players", "champions", "groups"] as const)
             .filter((value) => value !== "groups" || relation === "friends")
             .map((value) => (
@@ -259,13 +442,12 @@ export default function Friends() {
                 key={value}
                 active={shownSubject === value}
                 onClick={() => setSubject(value)}
+                className={`px-4 py-1.5 text-nav capitalize ${shownSubject === value ? "" : "border-transparent bg-transparent"}`}
               >
                 {value}
               </FilterChip>
             ))}
-          <span className="ml-3 text-label font-bold uppercase tracking-wider text-lol-text">
-            Min games
-          </span>
+          <span className="ml-3 text-label font-bold text-lol-text">Min games</span>
           {[0, 3, 10, 25].map((n) => (
             <FilterChip key={n} active={minGames === n} onClick={() => setMinGames(n)}>
               {n ? `${n}+` : "Any"}
@@ -275,14 +457,15 @@ export default function Friends() {
             {formatNumber(shown.length)} {shownSubject}
           </span>
           <SearchInput
-            className="w-56"
+            className="w-56 !bg-white/[0.065] !text-body"
             placeholder={`Search ${shownSubject}`}
             aria-label={`Search ${shownSubject}`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <div className={`${columns} border-b border-lol-border/40 py-2`}>
+
+        <div className={`${columns} border-t border-line pb-2 pt-5`}>
           <span className="text-right text-caption font-bold text-lol-text">#</span>
           {header(
             "name",
@@ -290,9 +473,7 @@ export default function Friends() {
             "text-left",
           )}
           {header("games", "Games")}
-          <span className="text-right text-label font-bold uppercase tracking-wider text-lol-text">
-            Record
-          </span>
+          <span className="text-right text-label font-bold text-lol-text">Record</span>
           {header("winRate", "Win rate", "text-left")}
           {header("kda", "KDA")}
           {shownSubject !== "champions" ? header("lastPlayed", "Last played") : <span />}
@@ -311,51 +492,56 @@ export default function Friends() {
           </div>
         )}
 
-        {loading || shown.length === 0
-          ? (loading || !failed || data) && (
-              <div className="py-10 text-center text-body text-lol-text" role="status">
-                {loading
+        {loading || shown.length === 0 ? (
+          (loading || !failed || data) && (
+            <EmptyState
+              variant="roomy"
+              text={
+                loading
                   ? "Loading…"
                   : rows.length === 0
                     ? `No ${shownSubject} recorded for this selection.`
-                    : "Nobody matches these filters."}
-              </div>
-            )
-          : shown.slice(0, visible).map((row, index) => {
+                    : "Nobody matches these filters."
+              }
+            />
+          )
+        ) : (
+          <div className="flex flex-col">
+            {shown.slice(0, visible).map((row, index) => {
               const rate = winRate(row);
               return (
                 <Link
                   key={row.id}
                   to={row.to}
-                  className={`${columns} border-b border-lol-border/30 py-2 transition-colors last:border-0 hover:bg-white/[0.05]`}
+                  className={`${columns} border-b border-line py-4 transition-colors hover:bg-white/[0.03]`}
                 >
-                  <span className="text-right text-caption font-mono tabular-nums text-fg-subtle">
+                  <span
+                    className={`mx-auto grid size-8 place-items-center rounded-tile border text-caption font-bold tabular-nums ${PODIUM[index] ?? "border-transparent text-fg-subtle"}`}
+                  >
                     {index + 1}
                   </span>
                   <span className="flex min-w-0 items-center gap-3">
-                    <span className="shrink-0">{row.icon(34)}</span>
+                    <span className="shrink-0">{row.icon(42)}</span>
                     <span className="text-title font-semibold text-lol-text-bright [overflow-wrap:anywhere]">
                       {row.name}
                     </span>
                   </span>
-                  <span className="text-right text-body font-mono tabular-nums text-lol-text-bright">
+                  <span className="text-right text-body font-semibold tabular-nums text-lol-text-bright">
                     {formatNumber(row.games)}
                   </span>
-                  <span className="text-right text-caption font-mono tabular-nums">
+                  <span className="text-right text-body font-semibold tabular-nums">
                     <span className="text-lol-win">{row.wins}W</span>{" "}
                     <span className="text-lol-loss-text">{row.games - row.wins}L</span>
                   </span>
                   <span className="flex items-center gap-2">
-                    <span
-                      className={`w-14 font-display text-title font-bold tabular-nums ${rate >= 50 ? "text-lol-win" : "text-lol-loss-text"}`}
-                    >
+                    <span className={`w-14 text-title font-bold tabular-nums ${rateClass(rate)}`}>
                       {rate.toFixed(1)}%
                     </span>
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-lol-loss/40">
                       <span className="block h-full bg-lol-win" style={{ width: `${rate}%` }} />
                     </span>
                   </span>
-                  <span className="text-right text-body font-mono tabular-nums text-lol-text">
+                  <span className="text-right text-body tabular-nums text-lol-text">
                     {row.kda.toFixed(2)}
                   </span>
                   <span className="text-right text-caption text-lol-text">
@@ -364,10 +550,12 @@ export default function Friends() {
                 </Link>
               );
             })}
+          </div>
+        )}
         {!loading && shown.length > visible && (
           <ScrollMore onMore={() => setVisible((n) => n + SCROLL_PAGE)} />
         )}
-      </div>
+      </section>
     </div>
   );
 }

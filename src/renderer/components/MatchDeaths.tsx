@@ -74,11 +74,11 @@ function SourceIcon({ source, name, url }: { source: DeathSource; name: string; 
         alt=""
         title={name}
         onError={() => setFailed(true)}
-        className="size-6 shrink-0 rounded-tile"
+        className="size-8 shrink-0 rounded-tile"
       />
     );
   return (
-    <span className="flex size-6 shrink-0 items-center justify-center rounded-tile bg-black/40 text-caption font-bold text-lol-text-bright">
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-tile bg-black/40 text-caption font-bold text-lol-text-bright">
       {source.kind === "Passive" ? "P" : source.kind.length === 1 ? source.kind : "·"}
     </span>
   );
@@ -130,33 +130,37 @@ function DeathRow({
 
   return (
     <li>
-      <details className="rounded-tile border border-lol-border/60 bg-black/25">
-        <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2">
+      <details className="rounded-inner border border-line bg-black/25">
+        <summary className="grid cursor-pointer grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 px-4 py-3 @min-[720px]:grid-cols-[3rem_minmax(110px,1fr)_5rem_minmax(150px,3fr)_minmax(125px,3fr)]">
           <span className="w-12 font-mono text-body tabular-nums text-lol-text">
             {formatDuration(Math.round(death.ms / 1000))}
           </span>
-          <span className="flex min-w-40 items-center gap-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-1">
             {killer ? icon(death.killerId, 28) : <span className="text-body">Executed</span>}
             <span className="ml-1 flex gap-0.5 opacity-70">
               {death.assistIds.map((id) => icon(id, 20))}
             </span>
           </span>
-          <span className="w-16 text-right text-body font-bold tabular-nums text-lol-text-bright">
+          <span className="text-right text-body font-bold tabular-nums text-lol-text-bright">
             {formatNumber(total)}
           </span>
-          <Bar split={death} className="w-32" />
+          <Bar split={death} className="col-span-2 @min-[720px]:col-span-1" />
           {biggest && top && (
             <span className="flex min-w-0 items-center gap-1.5 text-body">
               {icon(biggest.attackerId, 20)}
               <SourceIcon source={biggest} name={top.label} url={top.url} />
-              <span className="truncate">{top.label}</span>
+              <span className="truncate" title={top.label}>
+                {top.label}
+              </span>
               <span className="tabular-nums text-lol-text">
                 {percent(totalDamage(biggest), total)}%
               </span>
             </span>
           )}
         </summary>
-        <div className="grid grid-cols-1 gap-3 border-t border-lol-border/40 p-3 md:grid-cols-2 xl:grid-cols-3">
+        <div
+          className={`grid grid-cols-1 gap-3 border-t border-lol-border/40 p-3 ${attackers.length > 1 ? "@min-[760px]:grid-cols-2" : ""} ${attackers.length > 2 ? "@min-[1250px]:grid-cols-3" : ""}`}
+        >
           {attackers.map((attacker) => (
             <div key={attacker.id} className="min-w-0">
               <div className="mb-1 flex items-center gap-1.5 text-body text-lol-text-bright">
@@ -177,7 +181,7 @@ function DeathRow({
                       <span className="truncate" title={info.label}>
                         {info.label}
                       </span>
-                      <Bar split={source} className="ml-auto w-16 shrink-0" />
+                      <Bar split={source} className="ml-auto w-[28%] min-w-16 max-w-80 shrink-0" />
                       <span className="w-12 shrink-0 text-right tabular-nums">
                         {formatNumber(totalDamage(source))}
                       </span>
@@ -198,10 +202,13 @@ export function MatchDeaths({
   data,
   players,
   player,
+  bare,
 }: {
   data: TimelineData;
   players: Player[];
   player: Player;
+  // Without the panel and title, for a page that draws its own heading
+  bare?: boolean;
 }) {
   const champions = useChampionData();
   const ids = players.map((p) => p.championId);
@@ -223,43 +230,48 @@ export function MatchDeaths({
     })
     .slice(0, 3);
 
+  const body = (
+    <div className="@container flex flex-col gap-3">
+      {whole && <SplitRow label="Damage taken, whole match" split={whole} />}
+      {totalDamage(beforeDeaths) > 0 && (
+        <SplitRow label="Damage before deaths" split={beforeDeaths} />
+      )}
+      {attackers.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-body">
+          <span className="text-lol-text">Most damage before deaths</span>
+          {attackers.map(({ attackerId, total }) => {
+            const p = byId.get(attackerId);
+            return p ? (
+              <span key={attackerId} className="flex items-center gap-1.5">
+                <ChampionIcon championId={p.championId} size={36} className="rounded-tile" />
+                <span className="text-lol-text-bright">
+                  {getChampionName(champions, p.championId)}
+                </span>
+                <span className="tabular-nums">{formatNumber(total)}</span>
+              </span>
+            ) : null;
+          })}
+        </div>
+      )}
+      {deaths.length === 0 ? (
+        <p className="text-body text-lol-text">No deaths.</p>
+      ) : (
+        <ol className="flex flex-col gap-2">
+          {deaths.map((death) => (
+            <DeathRow key={death.ms} death={death} byId={byId} abilities={abilities ?? {}} />
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+  if (bare)
+    return <div className="rounded-card border border-lol-border bg-lol-card p-4">{body}</div>;
   return (
     <Panel variant="tile">
       <Title aside={<span className="text-body text-lol-text">Click a death for details</span>}>
         Deaths ({deaths.length})
       </Title>
-      <div className="flex flex-col gap-4">
-        {whole && <SplitRow label="Damage taken, whole match" split={whole} />}
-        {totalDamage(beforeDeaths) > 0 && (
-          <SplitRow label="Damage before deaths" split={beforeDeaths} />
-        )}
-        {attackers.length > 0 && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-body">
-            <span className="text-lol-text">Most damage before deaths</span>
-            {attackers.map(({ attackerId, total }) => {
-              const p = byId.get(attackerId);
-              return p ? (
-                <span key={attackerId} className="flex items-center gap-1.5">
-                  <ChampionIcon championId={p.championId} size={28} className="rounded-tile" />
-                  <span className="text-lol-text-bright">
-                    {getChampionName(champions, p.championId)}
-                  </span>
-                  <span className="tabular-nums">{formatNumber(total)}</span>
-                </span>
-              ) : null;
-            })}
-          </div>
-        )}
-        {deaths.length === 0 ? (
-          <p className="text-body text-lol-text">No deaths.</p>
-        ) : (
-          <ol className="flex flex-col gap-1.5">
-            {deaths.map((death) => (
-              <DeathRow key={death.ms} death={death} byId={byId} abilities={abilities ?? {}} />
-            ))}
-          </ol>
-        )}
-      </div>
+      {body}
     </Panel>
   );
 }

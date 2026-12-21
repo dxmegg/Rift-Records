@@ -263,7 +263,7 @@ export function AboutSection() {
               key={label}
               type="button"
               onClick={() => window.api.openUrl(url)}
-              className="h-9 rounded-tile border border-lol-border/60 bg-lol-card/60 px-3.5 text-caption font-bold uppercase tracking-wider text-lol-text-bright transition-colors hover:border-lol-crimson/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
+              className="h-9 rounded-tile border border-lol-border/60 bg-lol-card/60 px-3.5 text-caption font-bold text-lol-text-bright transition-colors hover:border-lol-crimson/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
             >
               {label}
             </button>
@@ -329,7 +329,7 @@ export function AboutSection() {
           </button>
           <p className="border-t border-lol-border/30 pt-3">
             Released under the MIT License, without warranty of any kind. Icons are based on Lucide
-            (ISC). Fonts: Chakra Petch and IBM Plex Sans (SIL Open Font License).
+            (ISC). Fonts: Geist and IBM Plex Mono (SIL Open Font License).
           </p>
         </div>
       </Panel>

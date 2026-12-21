@@ -17,7 +17,7 @@ export default function RuneIcon({
   path,
   runeId,
   version: _version,
-  size = 28,
+  size = 36,
   className = "",
 }: {
   path?: string | null;

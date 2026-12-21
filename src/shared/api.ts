@@ -164,6 +164,9 @@ export type MatchSortDir = "asc" | "desc";
 export type MultikillType = "doubles" | "triples" | "quadras" | "pentas";
 
 export interface MatchFilters {
+  // Local match history day or month, inclusive start and exclusive end
+  fromMs?: number;
+  untilMs?: number;
   championId?: number;
   patch?: string;
   queue?: number;
@@ -177,6 +180,18 @@ export interface MatchFilters {
   favorites?: boolean;
   result?: "win" | "loss";
   timePeriod?: HomeTimePeriod;
+}
+
+// The record of every game a set of filters covers; remakes add to games and playtime only
+export interface MatchSummary {
+  games: number;
+  wins: number;
+  losses: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  avgScore: number | null;
+  playedSec: number;
 }
 
 export interface TrackedAccount {
@@ -834,6 +849,9 @@ export interface ItemStats {
   commonPurchaseSlot?: number | null;
 }
 export interface OwnedItemStats extends ItemStats {
+  kills?: number;
+  deaths?: number;
+  assists?: number;
   avgBuyTimeMs?: number | null;
   commonPurchaseSlot?: number | null;
   scopeTotalGames?: number;
@@ -1250,6 +1268,7 @@ export interface TeammateStats {
   assists: number;
   champions: { champion_id: number; games: number }[];
   lastPlayed: number;
+  lastGameId: number;
   totalGames: number;
 }
 
@@ -1343,6 +1362,7 @@ export interface TrendsDay {
   deaths: number;
   assists: number;
   duration_sum: number;
+  damage_per_game: number | null;
   // Summed over games that have a score; scored_games is that count, so the
   // average stays honest when only some games are scored
   score_sum: number | null;
@@ -1745,6 +1765,8 @@ export interface ParsedParticipant extends ParticipantDetailStats {
   challenges?: Record<string, number>;
   win: boolean;
   isSelf: boolean;
+  score?: number | null;
+  score_badge?: "MVP" | "ACE" | null;
   score_breakdown_json?: string | null;
 }
 
@@ -2074,6 +2096,7 @@ export interface AccountListItem {
   summonerLevel: number | null;
   lastSeen: number | null;
   gameCount: number;
+  uniqueGameCount?: number;
   wins: number;
   decidedGames: number;
 }
@@ -2445,6 +2468,7 @@ export interface ElectronAPI {
     offset: number,
     filters?: MatchFilters,
   ) => Promise<{ matches: MatchListItem[]; total: number }>;
+  getMatchSummary: (filters?: MatchFilters) => Promise<MatchSummary>;
   getMatchFilterOptions: (
     filters?: Pick<MatchFilters, "championId" | "patch" | "queue" | "account">,
   ) => Promise<MatchFilterOptions>;
@@ -2775,6 +2799,7 @@ export interface ElectronAPI {
   getItemData: (patch?: string) => Promise<ItemData>;
   getSummonerSpellData: () => Promise<SummonerSpellData>;
   getChampionAbilities: (championIds: number[]) => Promise<Record<number, ChampionAbilities>>;
+  getChampionSkins: (championId: number) => Promise<ChampionSkin[]>;
   getDeathSummary: (filter: DeathSummaryFilter) => Promise<DeathSummary>;
   onDeathProgress: (callback: (progress: { done: number; total: number }) => void) => () => void;
   onStatusChanged: (callback: (status: LcuStatus) => void) => () => void;
@@ -2875,6 +2900,7 @@ export interface ElectronAPI {
   saveReport: (text: string, data: unknown) => Promise<boolean>;
   copyText: (text: string) => Promise<void>;
   checkForUpdate: () => Promise<UpdateInfo>;
+  cancelDownload: () => Promise<boolean>;
   downloadUpdate: (assetUrl: string) => Promise<{ success: boolean; error?: string }>;
   onUpdateProgress: (callback: (progress: UpdateProgress) => void) => () => void;
   openUrl: (url: string) => Promise<void>;
@@ -2945,6 +2971,14 @@ export type ChampionAbilityKey = "Passive" | "Q" | "W" | "E" | "R";
 export type ChampionAbilities = Partial<
   Record<ChampionAbilityKey, { name: string; iconUrl: string }>
 >;
+
+export type ChampionSkin = {
+  // Skin number within the champion; 0 is the default look
+  num: number;
+  name: string;
+  splash: string;
+  centered: string;
+};
 
 export interface TimelineFrame {
   frame_index: number;

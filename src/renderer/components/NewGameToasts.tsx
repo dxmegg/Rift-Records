@@ -40,9 +40,14 @@ export function NewGameToasts() {
       timers.add(timer);
     };
 
-    const show = (title: string, description: string | undefined, path: string) => {
+    const show = (
+      title: string,
+      description: string | undefined,
+      path: string,
+      championId?: number,
+    ) => {
       // Its own corner note below, which waits until the window is in front
-      notify({ title, description, path }, false);
+      notify({ title, description, path, championId }, false);
       const id = toast(title, {
         description,
         duration: Infinity,
@@ -68,7 +73,7 @@ export function NewGameToasts() {
             getChampionName(champions.current, stats.champion_id),
             stats.win ? "Win" : "Loss",
           ];
-          show("New game added", parts.join(" · "), `/match/${gameId}`);
+          show("New game added", parts.join(" · "), `/match/${gameId}`, stats.champion_id);
         })
         .catch((err: unknown) => {
           // The game is stored either way; the note just goes without its details

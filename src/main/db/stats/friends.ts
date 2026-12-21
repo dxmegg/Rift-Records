@@ -118,6 +118,7 @@ export function getTeammateStats(
         assists: number;
         champions: Map<number, number>;
         lastPlayed: number;
+        lastGameId: number;
       }
     >();
 
@@ -149,12 +150,14 @@ export function getTeammateStats(
           assists: 0,
           champions: new Map(),
           lastPlayed: 0,
+          lastGameId: row.game_id,
         });
       }
 
       const entry = playerMap.get(key)!;
       // Update name and icon to the most recent version
       if (row.ended_at > entry.lastPlayed) {
+        entry.lastGameId = row.game_id;
         entry.name = name;
         if (row.profile_icon != null) entry.profileIcon = row.profile_icon;
       }
@@ -186,6 +189,7 @@ export function getTeammateStats(
           .slice(0, 5)
           .map(([champion_id, games]) => ({ champion_id, games })),
         lastPlayed: p.lastPlayed,
+        lastGameId: p.lastGameId,
         totalGames,
       }))
       .sort((a, b) => b.games - a.games);
@@ -339,6 +343,7 @@ ${GAME_MAX_STATS_SQL}
       assists: 0,
       champions: [] as ({ champion_id: number } & ChampionTotals)[],
       lastPlayed: first.ended_at,
+      lastGameId: first.game_id,
     };
 
     for (const row of ourMatches) {

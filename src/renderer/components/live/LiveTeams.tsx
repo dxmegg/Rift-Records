@@ -63,30 +63,28 @@ export function LiveTeamStrip({
   return (
     <Panel variant="tile">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 className={PANEL_HEADING}>Team comparison</h2>
+        <h2 className={`${PANEL_HEADING} !text-section`}>Team comparison</h2>
         <p className="text-caption text-lol-text">
           Scoreboard · structures and objectives from available events
         </p>
       </div>
-      <div className="grid gap-x-5 gap-y-1 @min-[520px]:grid-cols-2 @min-[1040px]:grid-cols-4">
+      <div className="grid gap-x-6 @min-[420px]:grid-cols-2">
         {metrics.map(([label, left, right, format = String]) => {
-          const valueSize = ["Kills", "Alive", "Item value", "CS"].includes(label)
-            ? "text-section"
-            : "text-title";
+          const valueSize = "text-title";
           return (
             <div
               key={label}
-              className="grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 self-end border-b border-lol-border pb-0.5 text-body"
+              className={`grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 self-end border-t border-line py-1.5 text-body ${map === 12 && label === "Inhibitors" ? "@min-[420px]:col-start-1" : ""}`}
             >
               <span
-                className={`text-right font-mono font-semibold tabular-nums ${valueSize} ${SIDE.ally.text}`}
+                className={`text-right font-semibold tabular-nums ${valueSize} ${SIDE.ally.text}`}
                 aria-label={`Your team: ${left ?? "unavailable"}`}
               >
                 {left === null ? "—" : format(left)}
               </span>
               <span className="text-lol-text">{label}</span>
               <span
-                className={`font-mono font-semibold tabular-nums ${valueSize} ${SIDE.enemy.text}`}
+                className={`font-semibold tabular-nums ${valueSize} ${SIDE.enemy.text}`}
                 aria-label={`Enemy team: ${right ?? "unavailable"}`}
               >
                 {right === null ? "—" : format(right)}
@@ -99,7 +97,7 @@ export function LiveTeamStrip({
   );
 }
 
-export function InventoryIcons({ player, size = 22 }: { player: LivePlayer; size?: number }) {
+export function InventoryIcons({ player, size = 30 }: { player: LivePlayer; size?: number }) {
   if (player.missing?.includes("items")) return <span aria-label="Inventory unavailable">—</span>;
   if (!player.items.length) return <span className="text-caption text-lol-text">Empty</span>;
   return (
@@ -154,7 +152,7 @@ function PlayerRow({
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary
-        className={`${COLS} cursor-pointer list-none py-1.5 text-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring hover:bg-card-hover [&::-webkit-details-marker]:hidden`}
+        className={`${COLS} cursor-pointer list-none py-2.5 text-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring hover:bg-card-hover [&::-webkit-details-marker]:hidden`}
       >
         <span className="flex min-w-0 items-center gap-2">
           <ChevronRight
@@ -175,7 +173,7 @@ function PlayerRow({
             {id !== null && (
               <ChampionIcon
                 championId={id}
-                size={30}
+                size={46}
                 className={p.isDead ? "rounded-tile opacity-40 grayscale" : "rounded-tile"}
               />
             )}
@@ -301,7 +299,7 @@ export function LiveTeamTable({
   return (
     <Panel variant="tile" className="!p-0">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-3 py-2">
-        <h2 className={`font-display text-title font-semibold ${tone}`}>
+        <h2 className={`font-display text-section font-semibold ${tone}`}>
           {title}
           {ally !== null && (
             <span className="ml-2 font-sans text-caption font-normal text-lol-text">{name}</span>

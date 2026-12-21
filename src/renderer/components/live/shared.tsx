@@ -41,8 +41,7 @@ export function useLiveResolvers() {
   };
 }
 
-export const PANEL_HEADING =
-  "font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright";
+export const PANEL_HEADING = "text-panel font-semibold tracking-[-0.03em] text-lol-text-bright";
 
 export function Title({
   children,
@@ -136,7 +135,7 @@ function StatItemIcon({ itemId, label, size }: { itemId: number; label: string; 
 export function StatIcon({
   iconKey,
   label,
-  size = 18,
+  size = 24,
 }: {
   iconKey?: string;
   label: string;
@@ -168,7 +167,7 @@ export function StatIcon({
 export function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-display text-label font-bold uppercase tracking-wider ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-display text-label font-bold ${className}`}
     >
       {children}
     </span>
@@ -195,7 +194,7 @@ export function SpellPair({
             className={`flex items-center justify-center overflow-hidden rounded-tile border border-lol-border/60 bg-black/30 ${stacked ? "size-4" : "size-[22px]"}`}
           >
             {id ? (
-              <SummonerSpellIcon spellId={id} size={stacked ? 16 : 22} className="rounded-tile" />
+              <SummonerSpellIcon spellId={id} size={stacked ? 22 : 30} className="rounded-tile" />
             ) : (
               <span className="text-caption font-bold text-lol-text">
                 {s.name.slice(0, 2).toUpperCase() || "?"}
@@ -210,7 +209,7 @@ export function SpellPair({
 
 export function RuneChip({
   rune,
-  size = 22,
+  size = 30,
 }: {
   rune: { id: number; name: string } | null;
   size?: number;
@@ -228,7 +227,7 @@ export function Who({
   player,
   fallback,
   ally,
-  size = 20,
+  size = 28,
 }: {
   player: LivePlayer | undefined;
   fallback: string;

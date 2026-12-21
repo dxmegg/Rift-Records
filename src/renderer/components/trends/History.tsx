@@ -36,7 +36,7 @@ function Summary({ data }: { data: TrendsData }) {
   const bestRate = best ? rate(best.wins, best.games) : 0;
   return (
     // An even grid, so a narrower window drops to fewer columns instead of ragged rows
-    <div className="app-tile @container !px-3 !py-3">
+    <div className="@container">
       <div className="grid grid-cols-2 gap-x-4 gap-y-3 @2xl:grid-cols-3 @5xl:grid-cols-5">
         <Figure label="sessions" value={formatNumber(count)} />
         <Figure label="games per session" value={gamesPerSitting.toFixed(1)} />
@@ -125,7 +125,7 @@ function Sessions({ data }: { data: TrendsData }) {
             return (
               <div
                 key={s.date}
-                className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 ${ROW}`}
+                className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 ${ROW}`}
               >
                 <div className="min-w-0 flex-1 @2xl:w-40 @2xl:flex-none">
                   <div className="font-display text-title font-bold text-lol-text-bright">
@@ -136,7 +136,7 @@ function Sessions({ data }: { data: TrendsData }) {
                   </div>
                 </div>
                 {/* In a narrow tile the squares take their own line under the figures */}
-                <div className="order-last flex basis-full flex-wrap gap-1 @2xl:order-none @2xl:min-w-0 @2xl:flex-1 @2xl:basis-0">
+                <div className="order-last flex basis-full flex-wrap gap-1.5 @2xl:order-none @2xl:min-w-0 @2xl:flex-1 @2xl:basis-0">
                   {s.results.map((game, i) => (
                     <Hover
                       key={i}
@@ -197,15 +197,15 @@ function Sessions({ data }: { data: TrendsData }) {
                       >
                         <ChampionIcon
                           championId={game.championId}
-                          size={36}
+                          size={48}
                           className="!flex rounded-tile"
                         />
                       </span>
                     </Hover>
                   ))}
                 </div>
-                <div className="w-48 shrink-0">
-                  <div className="flex items-baseline justify-between text-title font-mono tabular-nums">
+                <div className="w-56 shrink-0">
+                  <div className="flex items-baseline justify-between gap-2 whitespace-nowrap text-body tabular-nums">
                     <b className="font-display text-section" style={{ color }}>
                       {value.toFixed(0)}%
                     </b>
@@ -215,10 +215,10 @@ function Sessions({ data }: { data: TrendsData }) {
                   </div>
                   <RateTrack value={value} color={color} />
                 </div>
-                <span className="w-16 shrink-0 text-right text-title font-mono tabular-nums text-lol-text-bright">
+                <span className="w-24 shrink-0 text-right text-body whitespace-nowrap font-mono tabular-nums text-lol-text-bright">
                   {formatPlaytime(s.duration)}
                 </span>
-                <span className="w-24 shrink-0 text-right text-title font-mono tabular-nums">
+                <span className="w-28 shrink-0 text-right text-body whitespace-nowrap font-mono tabular-nums">
                   <b style={{ color: qualityColor(qualityTier("kda", s.avgKda, quality)) }}>
                     {s.avgKda.toFixed(2)}
                   </b>{" "}

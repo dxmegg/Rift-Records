@@ -5,7 +5,6 @@ import ChampionIcon from "../components/ChampionIcon";
 import ItemIcon from "../components/ItemIcon";
 import ScrollMore, { SCROLL_PAGE } from "../components/ScrollMore";
 import { Button } from "../components/ui/button";
-import { Title } from "../components/live/shared";
 import {
   getAugmentName,
   getChampionName,
@@ -19,6 +18,7 @@ import { useViewState } from "../hooks/useViewState";
 import { formatNumber } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import { mergeItemsByName } from "../../shared/item-merge";
+import { PageHeader } from "../components/SplashHero";
 
 interface Row {
   id: number;
@@ -28,7 +28,7 @@ interface Row {
   icon: ReactNode;
 }
 
-const GRID = "grid grid-cols-[minmax(0,1fr)_64px_72px] items-center gap-2 px-2.5";
+const GRID = "grid grid-cols-[minmax(0,1fr)_64px_70px] items-center gap-2 px-2.5";
 
 function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; rows: Row[] }) {
   const [sort, setSort] = useViewState<"count" | "winRate">(`misc.${viewKey}.sort`, "count");
@@ -36,6 +36,7 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
   const [asc, setAsc] = useViewState(`misc.${viewKey}.asc`, false);
   const [visible, setVisible] = useState(SCROLL_PAGE);
   useEffect(() => setVisible(SCROLL_PAGE), [sort, asc]);
+  const maxCount = Math.max(1, ...rows.map((r) => r.count));
   const sorted = rows.slice().sort((a, b) => {
     const diff = sort === "count" ? b.count - a.count : rate(b) - rate(a) || b.count - a.count;
     return asc ? -diff : diff;
@@ -49,7 +50,7 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
         setSort(key);
       }}
       aria-pressed={sort === key}
-      className={`text-right uppercase ${sort === key ? "text-lol-text-bright" : "hover:text-lol-text-bright"}`}
+      className={`justify-self-end whitespace-nowrap rounded-full px-2 py-1 ${sort === key ? "bg-button text-on-button" : "hover:text-lol-text-bright"}`}
     >
       {label}
       {sort === key ? (asc ? " ▴" : " ▾") : ""}
@@ -57,38 +58,48 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
   );
 
   return (
-    <section className="app-tile flex min-w-0 flex-col">
-      <Title aside={<span className="text-caption text-lol-text">{rows.length} different</span>}>
-        {title}
-      </Title>
+    <section className="flex min-w-0 flex-col p-[var(--theme-space-panel)] pt-5">
+      <div className="mb-2.5 flex min-h-[26px] items-baseline justify-between gap-3 px-1">
+        <h2 className="text-[clamp(20px,calc(var(--cw,1200px)*0.0155),30px)] font-semibold tracking-[-0.03em] text-lol-text-bright">
+          {title}
+        </h2>
+        <span className="text-caption text-lol-text">{formatNumber(rows.length)} different</span>
+      </div>
       <div
-        className={`${GRID} pb-2 text-label font-semibold tracking-wider text-fg-subtle uppercase`}
+        className={`${GRID} mb-1 border-b border-line pb-[7px] pt-1 text-label font-semibold text-lol-text`}
       >
         <span>Name</span>
         {header("count", "Count")}
         {header("winRate", "Win rate")}
       </div>
-      <div className="flex max-h-[65vh] flex-col gap-1.5 overflow-y-auto">
+      <div className="flex flex-col">
         {sorted.length === 0 && (
           <p className="py-4 text-center text-caption text-fg-subtle">
             No {title.toLowerCase()} recorded for this selection.
           </p>
         )}
-        {sorted.slice(0, visible).map((r) => (
+        {sorted.slice(0, visible).map((r, i) => (
           <div
             key={r.id}
-            className={`${GRID} min-h-10 shrink-0 rounded-tile border border-lol-border/40 bg-black/25 text-body font-mono tabular-nums`}
+            className={`${GRID} relative min-h-[49px] shrink-0 pt-2 first:min-h-[59px] text-body tabular-nums ${i === 0 ? "mb-0.5 rounded-tile bg-white/[0.035] pb-[12px]" : "pb-[9px]"}`}
           >
             <span className="flex min-w-0 items-center gap-2.5">
               <span className="shrink-0">{r.icon}</span>
-              <span className="text-lol-text-bright [overflow-wrap:anywhere]">{r.name}</span>
+              <span className="truncate font-semibold text-lol-text-bright" title={r.name}>
+                {r.name}
+              </span>
             </span>
-            <span className="text-right text-lol-text">{formatNumber(r.count)}</span>
+            <span className="text-right text-caption text-lol-text">{formatNumber(r.count)}</span>
             <span
-              className={`text-right ${rate(r) >= 0.5 ? "text-lol-win" : "text-lol-loss-text"}`}
+              className={`text-right font-bold ${rate(r) >= 0.5 ? "text-lol-win" : "text-lol-loss-text"}`}
             >
               {(rate(r) * 100).toFixed(1)}%
             </span>
+            {/* Count against the most picked entry of this table */}
+            <span
+              className={`absolute left-2.5 h-0.5 rounded-full ${i === 0 ? "bottom-1 bg-white/45" : "bottom-0 bg-white/25"}`}
+              style={{ width: `calc((100% - 1.25rem) * ${r.count / maxCount})` }}
+            />
           </div>
         ))}
         {sorted.length > visible && (
@@ -110,15 +121,14 @@ export default function MiscData() {
   );
 
   return (
-    <div className="flex w-full flex-col gap-5">
-      <div>
-        <h1 className="font-display text-display leading-none font-bold text-lol-text-bright">
-          Other Players’ Picks
-        </h1>
-        <p className="mt-2 text-body text-lol-text">
-          What the other players in your games picked and built. Your own accounts are left out.
-        </p>
-      </div>
+    <div className="flex w-full flex-col gap-[var(--theme-space-gap)]">
+      <PageHeader
+        plainSubtitle
+        titleStyle="roomy"
+        artKey="Akali"
+        title="Others’ picks"
+        subtitle="What the other players in your games picked and built. Your own accounts are left out."
+      />
       {!loading && error && (
         <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">
           <p role="status">
@@ -136,14 +146,20 @@ export default function MiscData() {
           Loading…
         </p>
       )}
-      <div className={data && !loading ? "grid grid-cols-1 gap-5 xl:grid-cols-3" : "hidden"}>
+      <div
+        className={
+          data && !loading
+            ? "relative -mt-6 grid grid-cols-1 divide-y divide-line rounded-panel border border-line bg-lol-card xl:grid-cols-3 xl:divide-x xl:divide-y-0"
+            : "hidden"
+        }
+      >
         <CountTable
           title="Champions"
           viewKey="champions"
           rows={(data?.champions ?? []).map((r) => ({
             ...r,
             name: getChampionName(champData, r.id),
-            icon: <ChampionIcon championId={r.id} size={26} className="rounded-tile" />,
+            icon: <ChampionIcon championId={r.id} size={34} className="rounded-tile" />,
           }))}
         />
         <CountTable
@@ -152,7 +168,7 @@ export default function MiscData() {
           rows={(data?.augments ?? []).map((r) => ({
             ...r,
             name: getAugmentName(augmentData, r.id),
-            icon: <AugmentIcon augmentId={r.id} size={26} />,
+            icon: <AugmentIcon augmentId={r.id} size={34} />,
           }))}
         />
         <CountTable
@@ -166,7 +182,7 @@ export default function MiscData() {
             count: r.picks,
             wins: r.wins,
             name: getItemName(itemData, r.item_id),
-            icon: <ItemIcon itemId={r.item_id} size={26} />,
+            icon: <ItemIcon itemId={r.item_id} size={34} />,
           }))}
         />
       </div>

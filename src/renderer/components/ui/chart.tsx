@@ -24,6 +24,7 @@ export function SmoothChart({
   ticks,
   refValue,
   format,
+  tipFormat = format,
   // Minimum height; the chart grows to the room its tile gives it
   height = 190,
   lines,
@@ -35,6 +36,8 @@ export function SmoothChart({
   ticks: number[];
   refValue?: number;
   format: (v: number) => string;
+  // Value in the hover box, when the axis uses a shorter form
+  tipFormat?: (v: number) => string;
   height?: number;
   // Several values per point (kills, deaths, assists) instead of the single `value`
   lines?: { label: string; color: string; values: (number | null)[] }[];
@@ -199,7 +202,7 @@ export function SmoothChart({
             label={hovered.long ?? hovered.label}
             detail={hovered.detail}
             compare={hovered.compare}
-            value={!lines && hovered.value != null ? format(hovered.value) : null}
+            value={!lines && hovered.value != null ? tipFormat(hovered.value) : null}
             valueColor={hovered.color}
           />
         )}

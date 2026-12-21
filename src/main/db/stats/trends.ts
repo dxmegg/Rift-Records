@@ -56,6 +56,7 @@ export function getTrendsData(
              SUM(ps.deaths) as deaths,
              SUM(ps.assists) as assists,
              SUM(g.game_duration) as duration_sum,
+             AVG(ps.total_damage_dealt) as damage_per_game,
              SUM(ps.score) as score_sum,
              COUNT(ps.score) as scored_games
       ${fromSql}

@@ -72,7 +72,7 @@ export function LastPlayed({
               className="grid grid-cols-[30px_62px_1fr_auto] items-center gap-2.5 border-t border-lol-border/40 py-1.5 text-body"
             >
               <span title={getChampionName(champData, row.championId)}>
-                <ChampionIcon championId={row.championId} size={28} className="rounded-tile" />
+                <ChampionIcon championId={row.championId} size={36} className="rounded-tile" />
               </span>
               <span className="whitespace-nowrap font-display text-body font-semibold">
                 <span className="text-lol-win">{formatNumber(row.wins)}W</span> –{" "}

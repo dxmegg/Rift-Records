@@ -1,13 +1,13 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-15T08:53:56Z",
+  "generatedAt": "2026-12-21T09:52:45Z",
   "title": "Design System: Rift Records",
   "extensions": {
     "colorMeta": {
-      "amoled-black": {
+      "window-black": {
         "role": "neutral",
-        "displayName": "AMOLED Black",
-        "canonical": "#030303",
+        "displayName": "Window Black",
+        "canonical": "#0c0c0f",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -22,7 +22,7 @@
       "sidebar-black": {
         "role": "neutral",
         "displayName": "Sidebar Black",
-        "canonical": "#070607",
+        "canonical": "#0d0d10",
         "tonalRamp": [
           "#282528",
           "#463e46",
@@ -52,7 +52,7 @@
       "card": {
         "role": "neutral",
         "displayName": "Card",
-        "canonical": "#100e14",
+        "canonical": "#141417",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -67,7 +67,7 @@
       "card-hover": {
         "role": "neutral",
         "displayName": "Card Hover",
-        "canonical": "#15121a",
+        "canonical": "#19191e",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -82,7 +82,7 @@
       "card-active": {
         "role": "neutral",
         "displayName": "Card Active",
-        "canonical": "#1b1721",
+        "canonical": "#252529",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -97,7 +97,7 @@
       "seam": {
         "role": "neutral",
         "displayName": "Seam",
-        "canonical": "#262428",
+        "canonical": "rgba(255,255,255,0.09)",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -112,7 +112,7 @@
       "seam-hover": {
         "role": "neutral",
         "displayName": "Seam Hover",
-        "canonical": "#444248",
+        "canonical": "rgba(255,255,255,0.18)",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -127,7 +127,7 @@
       "ink-bright": {
         "role": "neutral",
         "displayName": "Ink Bright",
-        "canonical": "#f4f4f5",
+        "canonical": "#fafafa",
         "tonalRamp": [
           "#252527",
           "#404045",
@@ -142,7 +142,7 @@
       "ink": {
         "role": "neutral",
         "displayName": "Ink",
-        "canonical": "#a1a1aa",
+        "canonical": "#b6b5bf",
         "tonalRamp": [
           "#252527",
           "#404045",
@@ -483,7 +483,7 @@
       },
       "panel-heading": {
         "displayName": "Panel heading",
-        "purpose": "Panel and section titles in Chakra Petch, uppercase, in the mode light step."
+        "purpose": "Panel and section titles in Geist, uppercase, in the mode light step."
       }
     },
     "shadows": [
@@ -500,14 +500,29 @@
     ],
     "motion": [
       {
-        "name": "layout",
-        "value": "200ms ease",
-        "purpose": "Only layout changes: sidebar collapse, panels opening, menus sliding. Off with the Animations switch."
+        "name": "hover",
+        "value": "180ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "--motion-hover: lift, brighten and icon growth; off with the Animations switch and reduced motion."
       },
       {
-        "name": "hover-colour",
-        "value": "80ms ease",
-        "purpose": "Background and border colour on hover only; off with the Animations switch."
+        "name": "popup",
+        "value": "220ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "--motion-popup: popovers, selects, tooltips, dialogs, tab panels."
+      },
+      {
+        "name": "page-cascade",
+        "value": "450ms rise 14px, 60ms steps, max delay 240ms",
+        "purpose": "Page sections enter one after another; header art excluded."
+      },
+      {
+        "name": "image-fade",
+        "value": "450ms ease-out",
+        "purpose": "Pictures 200px and wider fade in once loaded (fadeInImages)."
+      },
+      {
+        "name": "count-up",
+        "value": "500ms",
+        "purpose": "Hero numbers count up once (CountUp)."
       },
       {
         "name": "prestige-shine",
@@ -529,7 +544,7 @@
       "refersTo": "button-primary",
       "description": "White button with dark text in every mode.",
       "html": "<button class=\"ds-btn\">Download games</button>",
-      "css": ".ds-btn { transition:background-color 80ms ease, border-color 80ms ease; font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif; height:34px; padding:0 16px; border:none; border-radius:4px; background:rgba(255,255,255,.92); color:#0f1219; font-size:13px; font-weight:500; cursor:pointer; } .ds-btn:hover { background:#fff; } .ds-btn:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
+      "css": ".ds-btn { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; height:34px; padding:0 16px; border:none; border-radius:9px; background:rgba(255,255,255,.92); color:#0f1219; font-size:13px; font-weight:500; cursor:pointer; } .ds-btn:hover { background:#fff; } .ds-btn:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
     },
     {
       "name": "Secondary Button",
@@ -537,7 +552,7 @@
       "refersTo": "button-secondary",
       "description": "Active card tone, bright ink.",
       "html": "<button class=\"ds-btn2\">Cancel</button>",
-      "css": ".ds-btn2 { transition:background-color 80ms ease, border-color 80ms ease; font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif; height:34px; padding:0 16px; border:1px solid #262428; border-radius:4px; background:#1b1721; color:#f4f4f5; font-size:13px; font-weight:500; cursor:pointer; } .ds-btn2:hover { background:#221d29; } .ds-btn2:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
+      "css": ".ds-btn2 { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; height:34px; padding:0 16px; border:1px solid rgba(255,255,255,0.09); border-radius:9px; background:#252529; color:#fafafa; font-size:13px; font-weight:500; cursor:pointer; } .ds-btn2:hover { background:#2d2d33; } .ds-btn2:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
     },
     {
       "name": "Filter Chips",
@@ -545,7 +560,7 @@
       "refersTo": "chip",
       "description": "Square uppercase filters; active takes the active tone.",
       "html": "<div class=\"ds-chips\"><button class=\"ds-chip on\">All</button><button class=\"ds-chip\">Wins</button><button class=\"ds-chip\">Losses</button></div>",
-      "css": ".ds-chips { transition:background-color 80ms ease, border-color 80ms ease; display:flex; gap:6px; } .ds-chip { font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif; padding:4px 10px; border:1px solid rgba(38,36,40,.5); border-radius:4px; background:rgba(16,14,20,.4); color:#a1a1aa; font-size:12px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; cursor:pointer; } .ds-chip:hover { color:#f4f4f5; border-color:rgba(139,92,246,.4); } .ds-chip.on { background:rgba(139,92,246,.2); border-color:rgba(139,92,246,.6); color:#f4f4f5; } .ds-chip:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
+      "css": ".ds-chips { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); display:flex; gap:6px; } .ds-chip { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; padding:4px 12px; border:1px solid rgba(255,255,255,0.09); border-radius:9999px; background:#141417; color:#b6b5bf; font-size:13px; font-weight:500; cursor:pointer; } .ds-chip:hover { background:#252529; color:#fafafa; } .ds-chip.on { background:#fff; border-color:transparent; color:#111111; } .ds-chip:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
     },
     {
       "name": "Search Input",
@@ -553,7 +568,7 @@
       "refersTo": "input",
       "description": "Square field; border takes the mode accent on focus.",
       "html": "<input class=\"ds-input\" placeholder=\"Search champion\" />",
-      "css": ".ds-input { transition:background-color 80ms ease, border-color 80ms ease; font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif; width:220px; padding:6px 12px; border:1px solid #262428; border-radius:4px; background:#100e14; color:#f4f4f5; font-size:13px; } .ds-input::placeholder { color:#71717a; } .ds-input:hover { border-color:#444248; } .ds-input:focus { outline:none; border-color:#8b5cf6; }"
+      "css": ".ds-input { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; width:220px; padding:6px 12px; border:1px solid rgba(255,255,255,0.09); border-radius:9px; background:#141417; color:#fafafa; font-size:13px; } .ds-input::placeholder { color:#71717a; } .ds-input:hover { border-color:rgba(255,255,255,0.18); } .ds-input:focus { outline:none; border-color:#8b5cf6; }"
     },
     {
       "name": "Sidebar Navigation",
@@ -561,33 +576,34 @@
       "refersTo": "nav-item",
       "description": "Active item: active tone, inset seam ring, light-step text.",
       "html": "<nav class=\"ds-nav\"><h2 class=\"ds-nav-h\">Matches</h2><a class=\"ds-nav-i on\" href=\"#\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 12h18M3 6h18M3 18h18\"/></svg>Match History</a><a class=\"ds-nav-i\" href=\"#\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 3v18h18\"/><path d=\"m7 14 4-4 4 4 5-6\"/></svg>Trends</a></nav>",
-      "css": ".ds-nav { transition:background-color 80ms ease, border-color 80ms ease; display:flex; flex-direction:column; gap:2px; width:200px; padding:12px 8px; background:#070607; } .ds-nav-h { font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif; margin:0 0 6px; padding:0 10px; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#85858b; } .ds-nav-i { font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif; display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:6px; font-size:13px; font-weight:500; color:#a1a1aa; text-decoration:none; } .ds-nav-i svg { opacity:.7; } .ds-nav-i:hover { background:#15121a; color:#f4f4f5; } .ds-nav-i:focus-visible { outline:2px solid #8b5cf6; outline-offset:-2px; } .ds-nav-i.on { background:#1b1721; box-shadow:inset 0 0 0 1px #444248; color:#c084fc; } .ds-nav-i.on svg { opacity:1; }"
+      "css": ".ds-nav { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); display:flex; flex-direction:column; gap:2px; width:200px; padding:12px 8px; background:#0d0d10; } .ds-nav-h { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; margin:0 0 6px; padding:0 10px; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#85858b; } .ds-nav-i { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:15px; font-size:13px; font-weight:500; color:#b6b5bf; text-decoration:none; } .ds-nav-i svg { opacity:.7; } .ds-nav-i:hover { background:#19191e; color:#fafafa; } .ds-nav-i:focus-visible { outline:2px solid #8b5cf6; outline-offset:-2px; } .ds-nav-i.on { background:#252529; box-shadow:inset 0 0 0 1px rgba(255,255,255,0.18); color:#c084fc; } .ds-nav-i.on svg { opacity:1; }"
     },
     {
       "name": "Panel with Stats",
       "kind": "card",
       "refersTo": "panel",
-      "description": "Signature panel: square corners, light-step heading, Plex Mono values coloured by the quality ladder.",
+      "description": "Signature panel: rounded 22px flat card, bright heading, Plex Mono values coloured by the quality ladder.",
       "html": "<section class=\"ds-panel\"><h3 class=\"ds-ph\">Last 20 games</h3><div class=\"ds-row\"><span>Win rate</span><b class=\"q3\">57%</b><i class=\"ds-pill q3\">+4</i></div><div class=\"ds-bar\"><i style=\"width:57%\"></i></div><div class=\"ds-row\"><span>KDA</span><b class=\"q4\">4.8</b></div><div class=\"ds-row\"><span>Deaths</span><b class=\"q1\">7.2</b></div></section>",
-      "css": ".ds-panel { width:260px; padding:16px; border:1px solid transparent; border-radius:6px; background:linear-gradient(#100e14,#100e14) padding-box, linear-gradient(155deg, color-mix(in srgb,#c084fc 70%,#262428), color-mix(in srgb,#8b5cf6 45%,#262428) 22%, #262428 55%, color-mix(in srgb,#8b5cf6 35%,#262428)) border-box; transition:box-shadow 160ms ease-out; } .ds-panel:hover { box-shadow:0 8px 24px -14px color-mix(in srgb,#8b5cf6 60%,transparent); } .ds-ph { font-family:'Chakra Petch','Segoe UI',system-ui,sans-serif; margin:0 0 12px; font-size:15px; font-weight:600; color:#c084fc; } .ds-row { font-family:'IBM Plex Sans','Segoe UI',system-ui,sans-serif; display:flex; align-items:baseline; gap:8px; padding:6px 0; font-size:13px; color:#a1a1aa; border-top:1px solid #1b1721; } .ds-row span { flex:1; } .ds-row b { font-family:'IBM Plex Mono',Consolas,monospace; font-weight:500; color:#f4f4f5; } .q1 { color:#f05252 !important; } .q3 { color:#4ade80 !important; } .q4 { color:#60a5fa !important; } .ds-pill { font-family:'IBM Plex Mono',Consolas,monospace; font-style:normal; font-size:11px; padding:1px 5px; border-radius:3px; background:rgba(74,222,128,.12); } .ds-bar { height:3px; margin:2px 0 6px; border-radius:3px; background:#1b1721; } .ds-bar i { display:block; height:100%; width:0; border-radius:3px; background:#4ade80; }"
+      "css": ".ds-panel { width:260px; padding:16px; border:1px solid rgba(255,255,255,0.09); border-radius:22px; background:#141417; transition:box-shadow 160ms ease-out; } .ds-panel:hover { border-color:rgba(255,255,255,0.18); } .ds-ph { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; margin:0 0 12px; font-size:20px; font-weight:600; color:#fafafa; } .ds-row { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; display:flex; align-items:baseline; gap:8px; padding:6px 0; font-size:13px; color:#b6b5bf; border-top:1px solid #252529; } .ds-row span { flex:1; } .ds-row b { font-family:'IBM Plex Mono',Consolas,monospace; font-weight:500; color:#fafafa; } .q1 { color:#f05252 !important; } .q3 { color:#4ade80 !important; } .q4 { color:#60a5fa !important; } .ds-pill { font-family:'IBM Plex Mono',Consolas,monospace; font-style:normal; font-size:11px; padding:1px 5px; border-radius:3px; background:rgba(74,222,128,.12); } .ds-bar { height:3px; margin:2px 0 6px; border-radius:3px; background:#252529; } .ds-bar i { display:block; height:100%; width:0; border-radius:3px; background:#4ade80; }"
     },
     {
       "name": "Quality Ladder",
       "kind": "custom",
       "description": "Rarity-style ladder from poor to prestige; gold with an animated shine.",
       "html": "<div class=\"ds-ql\"><b class=\"a\">38%</b><b class=\"b\">50%</b><b class=\"c\">57%</b><b class=\"d\">64%</b><b class=\"e\">71%</b><b class=\"ds-prestige\">100%</b></div>",
-      "css": ".ds-ql { display:flex; gap:16px; padding:12px 16px; border-radius:6px; background:#030303; font-family:'IBM Plex Mono',Consolas,monospace; font-size:18px; font-weight:600; } .ds-ql .a { color:#f05252; } .ds-ql .b { color:#a1a1aa; } .ds-ql .c { color:#4ade80; } .ds-ql .d { color:#60a5fa; } .ds-ql .e { color:#ff8a3d; } .ds-prestige { color:#e6bc63; background:linear-gradient(100deg,#e6bc63 40%,#fff3cf 50%,#e6bc63 60%) 200% 0/250% 100% no-repeat; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; animation:ds-shine 6s ease-in-out infinite; } @keyframes ds-shine { 0%,80% { background-position:200% 0; } 100% { background-position:-50% 0; } } @media (prefers-reduced-motion: reduce) { .ds-prestige { animation:none; -webkit-text-fill-color:#e6bc63; text-shadow:0 0 8px rgba(230,188,99,.35); } }"
+      "css": ".ds-ql { display:flex; gap:16px; padding:12px 16px; border-radius:6px; background:#0c0c0f; font-family:'IBM Plex Mono',Consolas,monospace; font-size:18px; font-weight:600; } .ds-ql .a { color:#f05252; } .ds-ql .b { color:#b6b5bf; } .ds-ql .c { color:#4ade80; } .ds-ql .d { color:#60a5fa; } .ds-ql .e { color:#ff8a3d; } .ds-prestige { color:#e6bc63; background:linear-gradient(100deg,#e6bc63 40%,#fff3cf 50%,#e6bc63 60%) 200% 0/250% 100% no-repeat; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; animation:ds-shine 6s ease-in-out infinite; } @keyframes ds-shine { 0%,80% { background-position:200% 0; } 100% { background-position:-50% 0; } } @media (prefers-reduced-motion: reduce) { .ds-prestige { animation:none; -webkit-text-fill-color:#e6bc63; text-shadow:0 0 8px rgba(230,188,99,.35); } }"
     }
   ],
   "narrative": {
     "northStar": "The Obsidian Archive",
-    "overview": "Rift Records is an archive cut from obsidian: hard, solid and matte black, with colour that shows only where light catches an edge. It is a dashboard, an archive and a repository at once: every game, score and record kept in one durable store, with the numbers that matter lit like a trophy. There is no parchment, no ornament and no glass.\n\nThe mood is dark and tournament-like. The window is AMOLED black, panels are near-black slabs with square corners and hard hairline edges, and colour is earned: green and red for good and bad, gold for prestige, the mode accent for where you are. Everything else is neutral ink on black stone. It is a desktop tool used between games, so it favours scanning over decoration, with enough breathing room that dense data stays readable.\n\nControls are solid and material, precise and compact, with the bearing of a game client through a technical display face, hard edges and small uppercase labels. It borrows the _genre_ of a game client, never Riot's assets, logos or brand marks. Surfaces are matte by default; a glossy look is a user option layered on top.",
+    "overview": "Rift Records is an archive cut from obsidian: matte near-black, large type and splash art, with colour that shows where it means something. It is a dashboard, an archive and a repository at once: every game, score and record kept in one durable store. There is no parchment and no ornament.\n\nThe mood is dark and tournament-like. The window is near-black, panels are flat rounded slabs a step lighter with hairline edges, and colour is earned: green and red for good and bad, gold for prestige, the mode accent and lavender for where you are. Champion splash art heads the pages. It is a desktop tool used between games, so it favours scanning over decoration, with enough breathing room that dense data stays readable.\n\nControls are rounded and compact, and answer the pointer: they rise, brighten and sink when pressed. The app borrows the _genre_ of a game client; champion, item and augment art is game data, while Riot's logos and brand marks are never used. Surfaces are matte; there is no glossy variant.",
     "keyCharacteristics": [
-      "AMOLED black window (#030303); panels a step lighter, tinted faintly by the accent.",
-      "Small 3–6px corner radii on the main surfaces and controls, with round controls in the top bar.",
-      "Solid, matte surfaces: no glass or blur; depth from tone and hairline seams, with a gradient card border, a light hover glow and a pointer light.",
+      "Near-black window (#0c0c0f); panels a step lighter in a neutral tone.",
+      "Generous corners: 22px panels, 14px cards, 9px controls, pill chips; 3px on items.",
+      "Flat, matte panels with a hairline border; motion, not glow, shows what can be clicked.",
       "Colour as meaning: a rarity-style quality ladder for stats, animated gold for prestige.",
-      "IBM Plex Sans for reading, IBM Plex Mono for data, Chakra Petch for headings and hero values."
+      "Geist for reading, headings and hero values, IBM Plex Mono for data.",
+      "Large game icons: champions 40px and items 32px by default, bigger on detail pages."
     ],
     "rules": [
       {
@@ -617,18 +633,18 @@
       },
       {
         "name": "The Solid Material Rule",
-        "body": "Surfaces are matte and opaque, like stone. No blur or glass in the matte look. The only light is the card border, hover glow and pointer light above, plus the prestige shine on gold values.",
+        "body": "Panels are matte and opaque. Blur and translucency belong only to controls over header art and the top bar.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** use the AMOLED black window (#030303) and the mode's card tone with a 1px seam for every panel.",
+      "**Do** use the window black and the card tone with a 1px seam for every panel.",
       "**Do** use the shared corner sizes for list items, controls, panels and tiles.",
       "**Do** make the primary button white with dark text in every mode.",
       "**Do** colour every graded value with the quality ladder, average in lilac, and give perfect results animated gold.",
       "**Do** make charts and percentage bars green or red by whether the result is good, unless the series is a category.",
-      "**Do** build cards from `.app-tile` or `.glass-card` so they get the shared border, glow and pointer light.",
-      "**Do** right-align numeric table columns in IBM Plex Mono and use Chakra Petch for hero values and Rift Rating badges.",
+      "**Do** build cards from `.app-tile` or `.glass-card`, and give a clickable card `rounded-card` or `rounded-panel` on a link or button so it lifts.",
+      "**Do** right-align numeric table columns in IBM Plex Mono and use Geist for hero values and Rift Rating badges.",
       "**Do** mark sorting, focus and selection with the mode accent.",
       "**Do** respect the Animations switch and system reduced motion in page transitions, hover effects and status indicators. Keep visible loading spinners moving.",
       "**Do** keep a visible keyboard focus ring on every interactive element.",
@@ -636,8 +652,9 @@
       "**Do** set dark On Win / On Loss / On Ace text on solid result and ACE fills instead of a hex in the component."
     ],
     "donts": [
-      "**Don't** add other shadows or glow, or any glass or blur, to the matte look; glossy is a separate layer.",
-      "**Don't** lift or move a card on hover, tint card fills per section, or give sections their own colour.",
+      "**Don't** add resting shadows, glow or gradient borders to panels, or glass outside header controls and the top bar.",
+      "**Don't** lift a card that cannot be clicked, tint card fills per section, or give sections their own colour.",
+      "**Don't** give a component its own hover or popup timing.",
       "**Don't** use bevelled corners or coloured top edges on shared surfaces.",
       "**Don't** extend the active mode switch's gradient to primary action buttons.",
       "**Don't** use gold for anything but prestige, or red and green for anything but bad and good.",

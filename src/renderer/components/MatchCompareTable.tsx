@@ -286,7 +286,7 @@ export function MatchCompareTable({
       <table className="w-full min-w-[900px] border-separate border-spacing-y-2 text-body">
         <thead>
           <tr>
-            <th className="w-[210px] px-3 text-left font-display text-caption font-bold uppercase tracking-widest text-lol-crimson-bright">
+            <th className="w-[210px] px-3 text-left text-section font-semibold tracking-[-0.03em] text-lol-text-bright">
               <span className="flex items-center gap-2">Comparison</span>
             </th>
             {ordered.map((p) => (
@@ -298,8 +298,8 @@ export function MatchCompareTable({
                 >
                   <ChampionIcon
                     championId={p.championId}
-                    size={36}
-                    className="h-9 w-9 rounded-tile"
+                    size={44}
+                    className="h-11 w-11 rounded-tile"
                   />
                 </div>
               </th>
@@ -331,7 +331,7 @@ export function MatchCompareTable({
               <tr>
                 <td
                   colSpan={cols}
-                  className="rounded-t-card border border-b-0 border-lol-border/50 bg-black/25 px-3 py-2 font-display text-caption font-bold uppercase tracking-widest text-lol-text-bright"
+                  className="rounded-t-card border border-b-0 border-lol-border/50 bg-black/25 px-3 py-2 font-display text-caption font-bold text-lol-text-bright"
                 >
                   {group.title}
                 </td>

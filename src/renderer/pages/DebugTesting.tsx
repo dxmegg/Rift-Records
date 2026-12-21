@@ -188,9 +188,7 @@ function Card({
     <section className={`${GLASS} p-6 ${className}`}>
       {title && (
         <header className="mb-5 flex items-center justify-between gap-3">
-          <h2 className="text-label font-semibold uppercase tracking-[0.25em] text-violet-200/70">
-            {title}
-          </h2>
+          <h2 className="text-label font-semibold font-semibold text-violet-200/70">{title}</h2>
           {aside && <span className="text-caption text-white/40">{aside}</span>}
         </header>
       )}
@@ -381,7 +379,7 @@ export default function DebugTesting() {
     <div className="relative flex w-full flex-col gap-6 text-white">
       {/* Ambient light behind the whole page */}
       <div className="pointer-events-none absolute -top-24 left-1/4 h-80 w-[60%] rounded-full bg-violet-600/20 blur-[120px]" />
-      <div className="pointer-events-none absolute top-[40%] -right-20 h-72 w-80 rounded-full bg-cyan-500/10 blur-[120px]" />
+      <div className="pointer-events-none absolute top-[40%] right-0 h-72 w-80 rounded-full bg-cyan-500/10 blur-[120px]" />
 
       <div className="relative rounded-card border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-caption text-amber-100">
         Debug preview: Your profile redesign with template data.
@@ -408,12 +406,12 @@ export default function DebugTesting() {
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-label uppercase tracking-[0.25em] text-violet-200/70">
+            <div className="flex items-center gap-2 text-label font-semibold text-violet-200/70">
               Your profile
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
               <span className="text-emerald-300">Live</span>
             </div>
-            <h1 className="mt-2 font-display text-display font-bold leading-none">
+            <h1 className="mt-2 text-display font-semibold leading-none tracking-tight">
               {PROFILE.name}
               <span className="ml-2 text-section font-medium text-white/40">#{PROFILE.tag}</span>
             </h1>
@@ -469,7 +467,7 @@ export default function DebugTesting() {
             {MASTERY.map((m, i) => (
               <div key={m.id} className="flex items-center gap-3">
                 <span className="w-4 text-center text-caption text-white/30">{i + 1}</span>
-                <ChampionIcon championId={m.id} size={38} className="rounded-card" />
+                <ChampionIcon championId={m.id} size={46} className="rounded-card" />
                 <div className="min-w-0 flex-1">
                   <div className="flex justify-between text-body">
                     <span className="font-semibold">{CHAMPS[m.id]}</span>
@@ -634,7 +632,7 @@ export default function DebugTesting() {
               <span
                 className={`h-10 w-1 rounded-full ${m.win ? "bg-emerald-400" : "bg-rose-400"}`}
               />
-              <ChampionIcon championId={m.id} size={44} className="rounded-card" />
+              <ChampionIcon championId={m.id} size={52} className="rounded-card" />
               <div className="w-36">
                 <div className="text-title font-semibold">{CHAMPS[m.id]}</div>
                 <div className="text-caption text-white/40">{m.queue}</div>

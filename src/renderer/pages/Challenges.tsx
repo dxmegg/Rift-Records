@@ -1,3 +1,4 @@
+import { StatHeader } from "../components/StatHeader";
 import { useViewState } from "../hooks/useViewState";
 // The League client's own challenges. Read from the client; the last answer is kept so the page
 // still works while the client is closed.
@@ -19,7 +20,7 @@ const title = (text: string) => text.charAt(0) + text.slice(1).toLowerCase();
 
 export default function Challenges() {
   const status = useLcuStatus();
-  const { data, loading, refetch } = useIpc<ChallengesData>(
+  const { data, loading, error, refetch } = useIpc<ChallengesData>(
     () => window.api.getChallenges(),
     [status === "disconnected"],
   );
@@ -58,29 +59,36 @@ export default function Challenges() {
     );
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-4">
-      <div className="flex shrink-0 flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
-            Challenges
-          </h1>
-          <p className="mt-2 text-body text-lol-text">
-            {data?.totalLevel
-              ? `${title(data.totalLevel)} crystal · ${formatNumber(data.totalPoints)} points · `
-              : ""}
-            {data?.fetchedAt
-              ? `${data.live ? "read from the client" : "saved copy from"} ${formatTimeAgo(data.fetchedAt)}`
-              : "League of Legends challenges, read from the client"}
-          </p>
-        </div>
-        <FilterChip onClick={refetch} className="h-9 px-4">
-          Refresh
-        </FilterChip>
-      </div>
-
+    <div className="flex min-h-full w-full flex-col gap-6">
+      <StatHeader
+        large
+        title="Challenges"
+        artKey="Ezreal"
+        stats={[]}
+        aboveStats={
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-body text-lol-text-bright">
+              {data?.totalLevel
+                ? `${title(data.totalLevel)} crystal · ${formatNumber(data.totalPoints)} points · `
+                : ""}
+              {data?.fetchedAt
+                ? `${data.live ? "read from the client" : "saved copy from"} ${formatTimeAgo(data.fetchedAt)}`
+                : "League of Legends challenges, read from the client"}
+            </p>
+            <FilterChip onClick={refetch} className="h-9 px-4">
+              Refresh
+            </FilterChip>
+          </div>
+        }
+      />
+      {error && (
+        <p role="alert" className="text-lol-loss-text">
+          Could not refresh challenges. Try Refresh again.
+        </p>
+      )}
       {loading && !data ? (
         <div className="py-10 text-center text-body text-lol-text">Loading…</div>
-      ) : challenges.length === 0 ? (
+      ) : error && !data ? null : challenges.length === 0 ? (
         <div className="app-tile py-10 text-center text-body text-lol-text">
           {data?.error ?? "Start the League of Legends client and sign in to load your challenges."}
         </div>
@@ -89,6 +97,7 @@ export default function Challenges() {
           <div className="flex flex-wrap items-center gap-2">
             {categories.map((value) => (
               <FilterChip
+                className="text-stat-label!"
                 key={value}
                 active={category === value}
                 onClick={() => setCategory(value)}
@@ -97,7 +106,7 @@ export default function Challenges() {
               </FilterChip>
             ))}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 rounded-panel bg-lol-card p-3">
             {KINDS.map((value) => (
               <FilterChip key={value} active={kind === value} onClick={() => setKind(value)}>
                 {value}
@@ -113,14 +122,19 @@ export default function Challenges() {
               {formatNumber(shown.length)} challenges
             </span>
             <SearchInput
-              className="w-56"
+              className="w-64"
               placeholder="Search challenges"
               aria-label="Search challenges"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-3">
+          <div className="divide-y divide-line rounded-panel bg-lol-card px-4">
+            {shown.length === 0 && (
+              <p role="status" className="py-6 text-lol-text">
+                No challenges match these filters.
+              </p>
+            )}
             {shown.slice(0, visible).map((c) => {
               const tier = tierIndex(c.level);
               const single = c.tiers.length === 1;
@@ -131,63 +145,69 @@ export default function Challenges() {
               return (
                 <div
                   key={c.id}
-                  className="app-tile flex min-w-0 flex-col gap-2 !p-4"
-                  style={{
-                    borderLeft: `3px solid ${tier < 0 ? "var(--theme-slate)" : TIERS[tier].color}`,
-                  }}
+                  className="grid items-center gap-4 py-5 lg:grid-cols-[1.3fr_1fr_minmax(130px,0.4fr)]"
                 >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="truncate font-display text-title font-bold text-lol-text-bright">
-                      {c.name}
-                    </span>
-                    <span className="shrink-0 text-label font-bold uppercase" style={{ color }}>
-                      {single && shownTier >= 0
-                        ? `${TIERS[shownTier].name} only`
-                        : tier < 0
-                          ? "Unranked"
-                          : TIERS[tier].name}
-                    </span>
+                  <div>
+                    <h2 className="text-card font-semibold text-lol-text-bright">{c.name}</h2>
+                    <p className="text-body text-lol-text">{c.description}</p>
                   </div>
-                  <div className="flex-1 text-caption text-lol-text">{c.description}</div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
-                    <div
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${complete ? 100 : fraction(c) * 100}%`,
-                        backgroundColor: color,
-                      }}
+                  <span
+                    className="flex items-center justify-end gap-3 text-body font-semibold lg:col-start-3 lg:row-start-1"
+                    style={{ color }}
+                  >
+                    {single && shownTier >= 0
+                      ? `${TIERS[shownTier].name} only`
+                      : tier < 0
+                        ? "Unranked"
+                        : TIERS[tier].name}
+                    <i
+                      className="relative size-9 rounded-full border-4 border-black/40 ring-1 ring-current after:absolute after:inset-[5px] after:rotate-45 after:bg-white/60"
+                      style={{ backgroundColor: color }}
                     />
-                  </div>
-                  <div className="flex justify-between text-caption font-mono tabular-nums text-lol-text">
-                    <span>
-                      {complete
-                        ? single
-                          ? "Earned"
-                          : `${formatNumber(c.value)} · complete`
-                        : c.reverse
-                          ? `${formatNumber(c.value)} · next at ${formatNumber(c.nextThreshold!)} or lower`
-                          : `${formatNumber(c.value)} / ${formatNumber(c.nextThreshold!)}`}
-                    </span>
-                    {c.percentile != null && <span>top {c.percentile.toFixed(1)}% of players</span>}
-                  </div>
-                  {!single && (
-                    <div className="flex gap-1">
-                      {c.tiers.map((step) => {
-                        const index = tierIndex(step.level);
-                        return (
-                          <span
-                            key={step.level}
-                            title={`${title(step.level)}: ${formatNumber(step.value)}`}
-                            className="h-1.5 flex-1 rounded-item"
-                            style={{
-                              backgroundColor: TIERS[index]?.color ?? "var(--theme-slate)",
-                              opacity: index <= tier ? 1 : 0.2,
-                            }}
-                          />
-                        );
-                      })}
+                  </span>
+                  <div className="flex flex-col gap-1.5 lg:col-start-2 lg:row-start-1">
+                    <div className="h-1 overflow-hidden rounded-full bg-white/[0.08]">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${complete ? 100 : fraction(c) * 100}%`,
+                          backgroundColor: color,
+                        }}
+                      />
                     </div>
-                  )}
+                    <div className="order-first flex flex-wrap items-baseline justify-between text-caption [&>span:first-child]:text-title [&>span:first-child]:font-semibold [&>span:first-child]:text-lol-text-bright tabular-nums text-lol-text">
+                      <span>
+                        {complete
+                          ? single
+                            ? "Earned"
+                            : `${formatNumber(c.value)} · complete`
+                          : c.reverse
+                            ? `${formatNumber(c.value)} · next at ${formatNumber(c.nextThreshold!)} or lower`
+                            : `${formatNumber(c.value)} / ${formatNumber(c.nextThreshold!)}`}
+                      </span>
+                      {c.percentile != null && (
+                        <span>top {c.percentile.toFixed(1)}% of players</span>
+                      )}
+                    </div>
+                    {!single && (
+                      <div className="flex gap-1">
+                        {c.tiers.map((step) => {
+                          const index = tierIndex(step.level);
+                          return (
+                            <span
+                              key={step.level}
+                              title={`${title(step.level)}: ${formatNumber(step.value)}`}
+                              className="h-1 flex-1 rounded-item"
+                              style={{
+                                backgroundColor: TIERS[index]?.color ?? "var(--theme-slate)",
+                                opacity: index <= tier ? 1 : 0.2,
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })}

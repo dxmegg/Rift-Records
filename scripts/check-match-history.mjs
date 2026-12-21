@@ -17,15 +17,31 @@ import {
   purchaseOrder,
   skillOrder,
 } from "../src/shared/match-build.ts";
+import { deathInsights, heroSentence } from "../src/shared/match-insights.ts";
 import { groupTeammates } from "../src/shared/groups.ts";
 import {
   breakdown,
+  dayStart,
+  matchRange,
   groupDaysAndSessions,
   latestSession,
+  recentTeammates,
   uniqueGames,
 } from "../src/renderer/lib/matchSessions.ts";
 import { parseTimeline } from "../src/main/timeline.ts";
 import { modeLabel } from "../src/shared/queues.ts";
+
+// Even across local clock changes, adjacent date filters meet at the session boundary.
+for (const day of [new Date(2026, 2, 28), new Date(2026, 9, 24), new Date(2026, 11, 31)]) {
+  const { fromMs, untilMs } = matchRange(day.getTime());
+  assert.equal(dayStart(fromMs), day.getTime());
+  assert.equal(dayStart(untilMs - 1), day.getTime());
+  assert.equal(matchRange(dayStart(untilMs)).fromMs, untilMs);
+}
+assert.equal(
+  matchRange(new Date(2026, 11, 20).getTime(), true).untilMs,
+  new Date(2027, 0, 1, 5).getTime(),
+);
 
 // Match build and premades
 const e = (event_type, ms, more) => ({
@@ -97,6 +113,28 @@ assert.equal(premadeGroups(undefined).size, 0);
     [groups[0].names, groups[0].games, groups[0].wins, groups[0].kills, groups[0].lastGameId],
     [["A", "B"], 2, 1, 4, 2],
   );
+}
+
+// Group teammates by the last game ID before limiting to four. Preserve the main ranking.
+{
+  const players = [3, 5, 1, 5, 2, 4].map((lastPlayed, id) => ({
+    id,
+    lastPlayed,
+    lastGameId: lastPlayed,
+  }));
+  assert.deepEqual(
+    recentTeammates(players).map((p) => p.id),
+    [1, 5, 0, 4],
+  );
+  assert.equal(players[0].id, 0);
+  assert.equal(
+    recentTeammates([
+      { lastPlayed: 5, lastGameId: 1 },
+      { lastPlayed: 5, lastGameId: 2 },
+    ]).length,
+    2,
+  );
+  assert.deepEqual(recentTeammates([]), []);
 }
 
 // Match history sessions
@@ -273,4 +311,51 @@ assert.equal(countText("18:25", 0.5), "18:25");
     { label: "Mayhem", wins: 0, losses: 1, avgScore: null },
   ]);
   assert.equal(modeLabel(3270), "Mayhem");
+}
+
+{
+  const kill = (victim, ms) => ({
+    event_type: "CHAMPION_KILL",
+    victim_id: victim,
+    timestamp_ms: ms,
+  });
+  assert.deepEqual(deathInsights([kill(2, 5000)], 1, 600_000), ["Never died."]);
+  const lines = deathInsights(
+    [kill(1, 120_000), kill(1, 150_000), kill(1, 200_000), kill(1, 250_000), kill(2, 1)],
+    1,
+    900_000,
+  );
+  assert.equal(lines[0], "Died 4 times, about once every 3.8 min.");
+  assert.ok(lines.includes("First death came early, at 2:00."));
+  assert.ok(lines.includes("1 of 4 deaths came within 45 s of the one before."));
+  assert.ok(lines.some((l) => l.startsWith("4 of 4 deaths fell in the first third")));
+}
+
+{
+  const p = (id, team, kills, assists, damage) => ({
+    participantId: id,
+    teamId: team,
+    playerSubteamId: null,
+    puuid: `p${id}`,
+    isSelf: id === 1,
+    kills,
+    assists,
+    totalDamageDealtToChampions: damage,
+  });
+  const players = [
+    p(1, 100, 4, 6, 600),
+    p(2, 100, 6, 2, 400),
+    p(3, 200, 2, 3, 500),
+    p(4, 200, 3, 0, 0),
+  ];
+  // Team 100: 10 kills, 1000 damage; team 200: 5 kills, 500 damage
+  const home = players[0];
+  assert.equal(
+    heroSentence(players, home, home, "Ahri"),
+    "Your team dealt 100% more damage. Ahri had a hand in 10 of the 10 kills.",
+  );
+  assert.equal(
+    heroSentence(players, players[2], players[2], "Zed"),
+    "The other team dealt 100% more damage. Zed had a hand in 5 of the 5 kills.",
+  );
 }

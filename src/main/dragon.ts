@@ -5,7 +5,8 @@ import { userAgent } from "./user-agent";
 import augmentDescriptions from "./augment-descriptions.json";
 import { addQueueLabels, QUEUE_LABELS, toQueueNames } from "../shared/queues";
 import { type StaticSet, withModeChampions } from "../shared/static-data";
-import type { ChampionAbilities, ChampionAbilityKey } from "../shared/api";
+import { gameDataUrl, mapChampionSkins } from "../shared/championSkins";
+import type { ChampionAbilities, ChampionAbilityKey, ChampionSkin } from "../shared/api";
 
 // Every one of these requests gates something the UI waits on: champion data
 // blocks dragon:champions, db:teammate-detail and data:repair-puuids, and a
@@ -1003,11 +1004,6 @@ export function resolveAugmentIcon(id: number, patch?: string): Promise<string |
 
 const abilityCache = new Map<number, ChampionAbilities>();
 
-const abilityIconUrl = (iconPath: string): string =>
-  `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/${iconPath
-    .replace("/lol-game-data/assets/", "")
-    .toLowerCase()}`;
-
 export async function loadChampionAbilities(championId: number): Promise<ChampionAbilities> {
   const cached =
     abilityCache.get(championId) ?? readDragonCache<ChampionAbilities>(`abilities-${championId}`);
@@ -1022,7 +1018,7 @@ export async function loadChampionAbilities(championId: number): Promise<Champio
     const abilities: ChampionAbilities = {};
     const add = (key: ChampionAbilityKey, spell: any) => {
       if (spell?.name && spell.abilityIconPath)
-        abilities[key] = { name: spell.name, iconUrl: abilityIconUrl(spell.abilityIconPath) };
+        abilities[key] = { name: spell.name, iconUrl: gameDataUrl(spell.abilityIconPath) };
     };
     add("Passive", data?.passive);
     for (const spell of data?.spells ?? []) {
@@ -1034,6 +1030,30 @@ export async function loadChampionAbilities(championId: number): Promise<Champio
     return abilities;
   } catch (err) {
     const stale = readDragonCacheStale<ChampionAbilities>(`abilities-${championId}`);
+    if (stale) return stale;
+    throw err;
+  }
+}
+
+const skinCache = new Map<number, ChampionSkin[]>();
+
+export async function loadChampionSkins(championId: number): Promise<ChampionSkin[]> {
+  const cached =
+    skinCache.get(championId) ?? readDragonCache<ChampionSkin[]>(`skins-${championId}`);
+  if (cached) {
+    skinCache.set(championId, cached);
+    return cached;
+  }
+  try {
+    const data = await fetchJson(
+      `https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/v1/champions/${championId}.json`,
+    );
+    const skins = mapChampionSkins(data);
+    skinCache.set(championId, skins);
+    writeDragonCache(`skins-${championId}`, skins);
+    return skins;
+  } catch (err) {
+    const stale = readDragonCacheStale<ChampionSkin[]>(`skins-${championId}`);
     if (stale) return stale;
     throw err;
   }

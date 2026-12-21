@@ -2,23 +2,25 @@
 name: Rift Records
 description: A solid, matte-black desktop archive of your League of Legends games.
 colors:
-  amoled-black: "#030303"
-  sidebar-black: "#070607"
+  window-black: "#0c0c0f"
+  sidebar-black: "#0d0d10"
   graphite-black: "#0a0a0a"
-  card: "#100e14"
-  card-hover: "#15121a"
-  card-active: "#1b1721"
-  seam: "#262428"
-  seam-hover: "#444248"
-  ink-bright: "#f4f4f5"
-  ink: "#a1a1aa"
+  card: "#141417"
+  card-hover: "#19191e"
+  card-active: "#252529"
+  seam: "rgba(255, 255, 255, 0.09)"
+  seam-hover: "rgba(255, 255, 255, 0.18)"
+  ink-bright: "#fafafa"
+  ink: "#b6b5bf"
   ink-muted: "#85858b"
   ink-disabled: "#71717a"
-  button-white: "rgba(255, 255, 255, 0.92)"
-  on-button-white: "#0f1219"
+  button-white: "#ffffff"
+  on-button-white: "#111111"
   accent-mayhem: "#8b5cf6"
   accent-mayhem-light: "#c084fc"
   victory-green: "#2f9e6a"
+  win-mint: "#5ed8aa"
+  lavender: "#c5a6ff"
   defeat-red: "#cc4a55"
   defeat-red-text: "#e05a66"
   prestige-gold: "#e6bc63"
@@ -36,27 +38,27 @@ colors:
   quality-elite: "#ff8a3d"
 typography:
   display:
-    fontFamily: "Chakra Petch, Rajdhani, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
     fontSize: "34px"
     fontWeight: 700
     lineHeight: 1
   headline:
-    fontFamily: "Chakra Petch, Rajdhani, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
     fontSize: "28px"
     fontWeight: 700
     lineHeight: 1
   title:
-    fontFamily: "Chakra Petch, Rajdhani, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
     fontSize: "15px"
     fontWeight: 600
     lineHeight: 1.2
   body:
-    fontFamily: "IBM Plex Sans, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.45
   panel-heading:
-    fontFamily: "Chakra Petch, Rajdhani, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
     fontSize: "12px"
     fontWeight: 700
     letterSpacing: "0.1em"
@@ -65,21 +67,23 @@ typography:
     fontSize: "13px"
     fontWeight: 500
   label:
-    fontFamily: "IBM Plex Sans, Segoe UI, system-ui, sans-serif"
+    fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
     fontSize: "11px"
     fontWeight: 600
     letterSpacing: "0.08em"
 rounded:
   item: "3px"
-  pill: "3px"
-  button: "4px"
-  card: "6px"
+  pill: "9999px"
+  button: "9px"
+  nav: "15px"
+  card: "14px"
+  panel: "22px"
 spacing:
   xs: "4px"
   sm: "8px"
   md: "12px"
-  gap: "14px"
-  panel: "16px"
+  gap: "clamp(16px, 1.42% of content width, 30px)"
+  panel: "clamp(18px, 1.7% of content width, 34px)"
 components:
   button-primary:
     backgroundColor: "{colors.button-white}"
@@ -94,7 +98,7 @@ components:
     padding: "8px 16px"
   chip:
     textColor: "{colors.ink}"
-    rounded: "{rounded.button}"
+    rounded: "{rounded.pill}"
     padding: "4px 10px"
   chip-active:
     textColor: "{colors.ink-bright}"
@@ -105,15 +109,15 @@ components:
     padding: "6px 12px"
   panel:
     backgroundColor: "{colors.card}"
-    rounded: "{rounded.card}"
+    rounded: "{rounded.panel}"
     padding: "{spacing.panel}"
   tile:
     backgroundColor: "{colors.card}"
-    rounded: "{rounded.card}"
+    rounded: "{rounded.panel}"
     padding: "{spacing.panel}"
   nav-item:
     textColor: "{colors.ink}"
-    rounded: "{rounded.card}"
+    rounded: "{rounded.nav}"
     padding: "8px 10px"
   nav-item-active:
     backgroundColor: "{colors.card-active}"
@@ -128,19 +132,20 @@ components:
 
 **Creative North Star: "The Obsidian Archive"**
 
-Rift Records is an archive cut from obsidian: hard, solid and matte black, with colour that shows only where light catches an edge. It is a dashboard, an archive and a repository at once: every game, score and record kept in one durable store, with the numbers that matter lit like a trophy. There is no parchment, no ornament and no glass.
+Rift Records is an archive cut from obsidian: matte near-black, large type and splash art, with colour that shows where it means something. It is a dashboard, an archive and a repository at once: every game, score and record kept in one durable store. There is no parchment and no ornament.
 
-The mood is dark and tournament-like. The window is AMOLED black, panels are near-black slabs with square corners and hard hairline edges, and colour is earned: green and red for good and bad, gold for prestige, the mode accent for where you are. Everything else is neutral ink on black stone. It is a desktop tool used between games, so it favours scanning over decoration, with enough breathing room that dense data stays readable.
+The mood is dark and tournament-like. The window is near-black, panels are flat rounded slabs a step lighter with hairline edges, and colour is earned: green and red for good and bad, gold for prestige, the mode accent and lavender for where you are. Champion splash art heads the pages. It is a desktop tool used between games, so it favours scanning over decoration, with enough breathing room that dense data stays readable.
 
-Controls are solid and material, precise and compact, with the bearing of a game client through a technical display face, hard edges and small uppercase labels. It borrows the _genre_ of a game client, never Riot's assets, logos or brand marks. Surfaces are matte by default; a glossy look is a user option layered on top.
+Controls are rounded and compact, and answer the pointer: they rise, brighten and sink when pressed. The app borrows the _genre_ of a game client; champion, item and augment art is game data, while Riot's logos and brand marks are never used. Surfaces are matte; there is no glossy variant.
 
 **Key Characteristics:**
 
-- AMOLED black window (#030303); panels a step lighter, tinted faintly by the accent.
-- Small 3–6px corner radii on the main surfaces and controls, with round controls in the top bar.
-- Solid, matte surfaces: no glass or blur; depth from tone and hairline seams, with a gradient card border, a light hover glow and a pointer light.
+- Near-black window ({colors.window-black}); panels a step lighter in a neutral tone.
+- Generous corners: 22px panels, 14px cards, 9px controls, pill chips; 3px on items.
+- Flat, matte panels with a hairline border; motion, not glow, shows what can be clicked.
 - Colour as meaning: a rarity-style quality ladder for stats, animated gold for prestige.
-- IBM Plex Sans for reading, IBM Plex Mono for data, Chakra Petch for headings and hero values.
+- Geist for reading, headings and hero values, IBM Plex Mono for data.
+- Large game icons: champions 40px and items 32px by default, bigger on detail pages.
 
 ## Colors
 
@@ -154,8 +159,9 @@ Every mode uses the same violet ({colors.accent-mayhem}, light step {colors.acce
 
 ### Neutral
 
-- **AMOLED Black** ({colors.amoled-black}): the window. **Sidebar Black** ({colors.sidebar-black}): the sidebar, a hair lighter. With the Settings switch "AMOLED background" off, both become **Graphite Black** ({colors.graphite-black}).
-- **Card tones** ({colors.card}, {colors.card-hover}, {colors.card-active}) cover the default, hover and active states; seams are {colors.seam} and {colors.seam-hover}. All carry a faint violet tint.
+- **Window Black** ({colors.window-black}): the window. **Sidebar Black** ({colors.sidebar-black}): the rail, a hair lighter.
+- **Card tones** ({colors.card}, {colors.card-hover}, {colors.card-active}) cover the default, hover and active states; seams are {colors.seam} and {colors.seam-hover}. All neutral.
+- **Lavender** ({colors.lavender}): the detail accent (focus rings, the current rail icon).
 
 - **Ink:** **Ink Bright** ({colors.ink-bright}) for values and headings of pages, **Ink** ({colors.ink}) for body text, **Ink Muted** ({colors.ink-muted}) for captions and table headers, **Ink Disabled** ({colors.ink-disabled}), for disabled controls only: it sits near 4:1 on a card, below the 4.5:1 that readable text needs. All neutral; no warm or tinted greys.
 - **Button White** ({colors.button-white}) with **On Button White** ({colors.on-button-white}): the primary button in every mode.
@@ -177,7 +183,7 @@ The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distrib
 
 ### Semantic
 
-- **Victory Green** ({colors.victory-green}) and **Defeat Red** ({colors.defeat-red}): game results. Also the faint row tint and the champion icon frame by result. A remake is neither and stays in neutral ink. Small text in the loss colour uses **Defeat Red Text** ({colors.defeat-red-text}): Defeat Red is 4.2:1 on a card, below 4.5:1, so it stays for fills, bars and frames only.
+- **Win Mint** ({colors.win-mint}, `--theme-win`) and **Defeat Red** ({colors.defeat-red}): win and loss text and marks. **Victory Green** ({colors.victory-green}, `--theme-victory`) is the deeper win tone. A remake is neither and stays in neutral ink. Small text in the loss colour uses **Defeat Red Text** ({colors.defeat-red-text}): Defeat Red is below 4.5:1 on a card, so it stays for fills, bars and frames only.
 - **Assist Blue** ({colors.assist-blue}): assists and team figures.
 - **ACE** ({colors.ace}): the ACE tag and its share bar have their own token (`--theme-ace`), apart from chart series and the mode accent; it does not follow the mode. **On Win, On Loss, On Ace** ({colors.on-win}, {colors.on-loss}, {colors.on-ace}): dark text on solid win, loss and ACE fills (result badges, the Wins filter, the ACE tag). **Slate** ({colors.slate}) marks something with no tier or rarity yet.
 - **Warning Yellow** ({colors.warning-yellow}): warnings that need the owner's attention (a paused download, a link that failed). Lemon yellow, kept apart from the sand Prestige Gold and the orange q5; never for values. It is the only warning colour: gold, red and the accent never mark a warning.
@@ -196,109 +202,118 @@ The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distrib
 
 ## Typography
 
-**Display Font:** Chakra Petch (500/600/700, bundled), for page titles, panel headings and hero values.
-**Body Font:** IBM Plex Sans (400/500/600, bundled), for all running text, labels and table text.
+**Display and Body Font:** Geist (variable, bundled), for page titles, panel headings, hero values, running text, labels and table text.
 **Numeric Font:** IBM Plex Mono (500/600, bundled), for numeric columns and compact stats.
 
-**Character:** one family for reading and data (Plex Sans and Plex Mono share a skeleton), and one squared, technical face for headings and the few big numbers that lead a screen.
+**Character:** one family for reading and headings (Geist), and a monospace face for data.
 
 ### Hierarchy
 
-Seven sizes only: 11, 12, 13, 15, 20, 28, 34px.
+Sizes are tokens in `global.css` (`--text-*`, `--rr-display`, `--rr-context`); most scale with the content width. Use the token, not a pixel value.
 
-- **Display** (700, 34px, line-height 1): the hero value of a screen (score, win rate on Home). Chakra Petch.
-- **Headline** (700, 28px, line-height 1): page titles. Chakra Petch.
-- **Title** (600, 15px): row and shortcut-tile titles, Chakra Petch in bright ink. 20px for section headings inside a page.
-- **Panel heading** (700, 11–13px, uppercase, 0.1em tracking): panel and section titles in Chakra Petch and the mode's light step (`SectionTitle`, Home cards). Stat tile titles (`StatCard`) are the same size in Plex Sans bold uppercase, in Ink.
-- **Body** (400, 13px, line-height 1.45): running text, list rows. 12px for secondary text.
-- **Numeric** (500, 13px): numbers in tables, tiles and lists. Plex Mono.
-- **Label** (600, 11px, uppercase, 0.08em tracking): group headings and table headers, in the plain `.tbl` too.
+- **Page title** (650, `--rr-display`, 72–175px, tight negative tracking): the heading over header art. Geist.
+- **Hero stat** (`text-hero-stat`, 28–55px) and **Lead** (`text-lead`, 26–42px): the leading values of a screen.
+- **Section** (600, `text-section`, 20–31px): section titles (`SectionTitle`), bright ink, sentence case.
+- **Panel** and **Card** (`text-panel`, `text-card`, 18–30px) head panels and cards; **Title** (600, `text-title`, 16–18px) heads rows.
+- **Body** (400, `text-body`, 14–16px): running text and list rows; `text-caption` (13–14px) for secondary text.
+- **Numeric** (500, Plex Mono): numbers in tables, tiles and lists.
+- **Label** (600, `text-label`, 12–13px): group headings and table headers.
 
 ### Named Rules
 
-**Numeric alignment.** Right-align numeric table columns in IBM Plex Mono. Hero values (28–34px) and the Rift Rating badges in Match History and match details use Chakra Petch.
+**Numeric alignment.** Right-align numeric table columns in IBM Plex Mono. Page titles, hero values and the Rift Rating badges in Match History and match details use Geist.
 
 **The Neutral Page Heading Rule.** Page titles are neutral ink; panel headings take the mode's light step. Values carry meaning colours; headings never do.
 
 ## Layout
 
-The full-height desktop window has a narrow mode switcher on the far left, a collapsible sidebar with grouped navigation, and a top bar with a back arrow above the scrolling content. Home is a dashboard of panels and tiles. Matches are grouped by day.
+The full-height desktop window is framed by a black rail on the left and a top bar (back arrow, status, account, actions) that share one background; the scrolling content sits inside that frame with a rounded top-left corner. The rail holds the navigation; the data mode is chosen with the scope tiles on the expanded rail or the scope pill on the top bar. Home is a dashboard of panels and tiles. Matches are grouped by day.
 
-Panels and shared tiles use 16px padding. The shared panel-gap token is 14px. Home's stats and shortcuts grid uses a 16px gap and switches between one, two and four columns as the window widens. The sidebar collapses to icons by user choice.
+Panels and shared tiles use `--theme-space-panel` (18–34px) and sit `--theme-space-gap` (16–30px) apart; both scale with the content width, as does the page gutter (`--rr-gutter`). The sidebar collapses to icons by user choice.
 
 ### Motion
 
-When they appear, bars grow from their base and hero numbers count up, once, over 500ms. The record frame sweeps once.
+One timing for everything that answers the pointer, defined in the Motion block of `global.css`: hover `--motion-hover` (180ms), popups `--motion-popup` (220ms), easing `--motion-ease` (`cubic-bezier(0.22, 1, 0.36, 1)`).
 
-The sidebar changes width over 200ms. Page content fades in and slides up by 8px over 280ms on navigation. Shared surfaces use an 80ms hover transition for border and background colours. The prestige value shines, the place dots in the score window slide to the player's place when it opens, and the dot beside Live Game pulses during an active game.
+- **Hover:** a button rises 2px and brightens, and shrinks to 95% when pressed. A clickable card lifts 4px with a drop shadow and a 1px accent ring; a shortcut `.tile` lifts 3px. Champion, item, augment, rune and spell icons grow to 118%. A rail entry leans 3px towards the page and its icon grows to 120%. A card that cannot be clicked only changes its border.
+- **Page entry:** sections cascade in (14px rise and fade over 450ms, 60ms apart, at most 240ms delay); header art is not part of the cascade. A match page view or player change uses `view-enter`.
+- **Popups:** popovers, selects, tooltips and dialogs fade with an 8px slide; tab panels fade. Hand-made popups that React removes fade out through `fadeOut` (`src/renderer/lib/motion.ts`).
+- **Pictures:** images at least 200px wide fade in over 450ms once loaded (`fadeInImages`).
+- **Data:** bars grow from their base and hero numbers count up once (`CountUp`, 500ms); the record frame sweeps once; the prestige value shines; the Live Game dot pulses during a game.
+
+The sidebar changes width at once, so heavy pages do not reflow frame by frame. Write new motion against these variables, and check it under `html[data-motion="off"]`.
 
 The **Animations** switch in Settings is on by default. Turning it off disables transitions and decorative animations. The system's reduced-motion setting has the same effect. Loading spinners keep moving in both cases.
 
 ## Elevation & Depth
 
-**Flat and matte.** Depth comes from tone (window → sidebar → card → hover → active) and 1px hairline seams. No blur and no resting shadows. Shared cards (`.glass-card`, `.app-tile`) add three accent effects, defined once in `global.css`:
+**Flat at rest.** Depth comes from tone (window → rail → card → hover → active) and 1px hairline seams. Panels (`.glass-card`, `.app-tile`) have no gradient border, glow or pointer light. A shadow appears only under a lifted clickable card and under floating menus and popovers. Header art sits behind a gradient that fades it into the window; the pill controls laid over art may use a translucent dark fill and backdrop blur so they stay readable.
 
-- **Gradient border:** 1px, brightest at the top left, fading to the seam and returning faintly at the bottom right.
-- **Hover glow:** `0 8px 24px -14px` in the accent at 60%. The card does not lift or move.
-- **Pointer light:** a soft accent light on the border and fill follows the pointer. It is off with the Animations switch and system reduced motion.
+A hovered table row takes a light accent tint, and a hovered chart bar brightens.
 
-A hovered table row takes a 10% accent tint with a 2px accent mark in its first cell, and a hovered chart bar brightens.
-
-The **Glossy surfaces** switch in Settings is off by default. Glossy applies translucent gradients, a 10px backdrop blur and an inset highlight (`inset 0 1px 0 rgba(255, 255, 255, 0.06)`) to shared surfaces, with a deeper shadow (`0 14px 34px -18px rgba(0, 0, 0, 0.8)`). On hover, cards and tiles use a tinted border and a larger accent shadow. Featured tiles use a radial accent tint in their resting state, with no blur or shadow.
+There is no glossy variant.
 
 ### Named Rules
 
-**The Solid Material Rule.** Surfaces are matte and opaque, like stone. No blur or glass in the matte look. The only light is the card border, hover glow and pointer light above, plus the prestige shine on gold values.
+**The Solid Material Rule.** Panels are matte and opaque. Blur and translucency belong only to controls over header art and the top bar.
 
 ## Shapes
 
-Use 3px corners on compact list items and stat pills, 4px on standard buttons, inputs and filter chips, and 6px on shared panels, tiles and sidebar links. The top bar uses circular action buttons and pill-shaped status controls. Avatars and dots may be round. Shared surface borders are 1px hairlines in the seam colour. In code `rounded-tile` is the 4px control radius (buttons, chips, inputs, segmented controls) and `rounded-card` the 6px panel radius; shared `.app-tile` cards take 6px from `--tile-radius`, while the small shortcut `.tile` keeps 4px.
+Corners come from tokens: `rounded-item` 3px (items, stat pills), `rounded-tile` 9px (buttons, inputs, selects, shortcut tiles), `rounded-card` and the inner radius 14px, `rounded-panel` 22px (panels, tiles, match cards), 15px on rail buttons. Filter chips, hero actions and top-bar controls are pills. Surface borders are 1px hairlines in the seam colour.
 
-No angular cuts (bevelled corners) and no coloured 3px top edges; both were rejected on the mock-up.
+No angular cuts (bevelled corners) and no coloured top edges; both were rejected on the mock-up.
 
 ## Components
 
-Solid, precise and compact: small controls, hard edges, uppercase labels, no ornament.
+Rounded, compact and responsive to the pointer; no ornament.
 
 ### Buttons
 
-- **Primary:** Button White fill with dark text in both modes, with 4px corners, 8px × 16px padding and 13px medium text. Hover uses full white.
+- **Primary:** Button White fill with dark text in every mode, `rounded-tile` (a pill on hero headers), 36px high.
 - **Secondary:** the active card tone with bright ink; hover one tone lighter.
 - **Ghost:** no fill; hover takes the hover card tone.
 - **Focus:** a 2px ring in the mode accent, offset 2px from the button so it stays visible on the white fill; at least 3:1 against the background. Disabled: Ink Disabled text, no fill change.
 
 ### Chips (filters)
 
-- **Style:** 4px corners, 4px × 10px padding, a card fill at 40% opacity, a 1px seam at 50% opacity and a 12px bold uppercase label in Ink.
-- **State:** active uses the mode accent at 20% opacity for the fill and 60% for the border, with bright ink for the label.
-- **Home date tabs:** 4px corners in a 36px-high frame (1px seam, 3px inner padding), 10px side padding and 12px semibold Plex Sans. The selected tab uses the active card tone, bright ink and a 1px inset ring in the hover seam.
+- **Style:** pill, 4px × 12px padding, card fill, 1px seam, `text-caption` medium in Ink. Hover takes the active card tone and bright ink.
+- **State:** active is Button White with dark text.
+- **Segmented tabs** (Home date range): pills in one pill frame; the selected one is light with dark text.
 
 ### Panels and tiles
 
-- **Corners:** 6px on shared panels and tiles.
-- **Background:** the mode's card tone on the black window.
-- **Border:** 1px accent gradient over the seam, with the hover glow (see Elevation & Depth). Glossy keeps its own border.
-- **Heading:** the panel heading style (Chakra Petch 11–13px uppercase in the mode's light step); stat tiles use Ink. No bar or line beside it.
-- **Padding:** 16px on shared panels and tiles.
+- **Corners:** 22px (`rounded-panel`).
+- **Background:** the card tone on the window.
+- **Border:** 1px seam, the hover seam on hover.
+- **Heading:** bright Geist in sentence case (`SectionTitle`); no bar or line beside it.
+- **Padding:** `--theme-space-panel`.
 
 ### Shortcut tiles
 
-- **Shape:** 4px corners, 12px padding, a 1px seam; hover takes the hover card tone and the hover seam.
-- **Signature:** the icon sits in a 1px frame in the tile accent at 42%, and a 5px diamond in the tile accent leads the title. Title in Chakra Petch 15px semibold, caption in Ink Muted 12px. A `.tier` badge (3px corners, Chakra Petch 12px bold) may sit at the top.
+- **Shape:** 9px corners, 12px padding, a 1px seam; hover takes the hover card tone and the hover seam and lifts 3px.
+- **Signature:** the icon sits in a 1px frame in the tile accent at 42%, and a 5px diamond in the tile accent leads the title. Title in Geist 15px semibold, caption in Ink Muted 12px. A `.tier` badge (3px corners, Geist 12px bold) may sit at the top.
 
 ### Inputs / Fields
 
-- **Style:** 4px corners, card fill, 1px seam, bright ink text, 6px × 12px padding. Selects carry an inline chevron.
+- **Style:** 9px corners, card fill, 1px seam, bright ink text. Selects carry an inline chevron.
 - **Focus:** the border takes the mode accent; no glow.
 
 ### Navigation
 
-- **Mode switcher:** the active button uses a gradient from the mode accent to a darker step (the accent mixed 30% with black), a 1px white border at 15% and the mode’s on-accent text colour.
-- **Sidebar:** Sidebar Black background, 13px medium items with 15px icons, 6px corners, grouped under 11px uppercase labels.
-- **Default:** Ink text, icon at 70%. **Hover:** hover card tone, bright ink.
-- **Active:** the active card tone, a 1px inset ring in the hover seam, text and icon in the mode's light step.
-- **Collapsed:** icons only; the width change animates (layout motion).
-- **In game:** a small dot in the mode accent beside Live game pulses while a game is running; collapsed, it sits on the icon's corner.
+- **Rail, expanded:** brand, the two scope tiles, Home, every page listed under Live, Account, Analytics and Collect, then Tools, Storage and the Dev tab.
+- **Rail, collapsed:** 86px wide: the logo, Home, one button per group, then Tools, Storage and the Dev tab, each an icon over a short label. No scope tiles. The current button is a filled slab with an accent icon.
+- **Menu:** on the collapsed rail a group opens a 244px list to its right, level with its button, with the group title and its pages. It closes after a pick, on a click outside and on Esc, and never pushes the page.
+- **In game:** a small pulsing dot on Live Game (on the Live button when collapsed).
+
+### Header art
+
+- **Where:** page headers (`PageHeader`, `StatHeader`, Home) draw a champion splash behind the title, faded into the window.
+- **Art button:** a pill in the top right corner opens a panel to pick the champion, skin, full or centered splash, position and zoom; **Original art** restores the automatic pick. One choice is saved per page. A header that already shows a match or champion has no button.
+- **Sources:** the default skin uses the League wiki HD splash at 2560px (`useSplashSrc`), with the Data Dragon splash (1215×717) when the wiki has none. Other skins and centered art come from CommunityDragon (up to 1280×720), which wide windows upscale.
+
+### Icons
+
+Game icons are large enough to recognise at a glance: `ChampionIcon` 40px and `ItemIcon` 32px by default, augments 30–44px in match rows and cards, 48–90px for the hero of a detail view. Do not shrink them to fit more columns; drop or wrap a column instead.
 
 ### Tables
 
@@ -319,13 +334,13 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 
 ### Do:
 
-- **Do** use the AMOLED black window (#030303) and the mode's card tone with a 1px seam for every panel.
+- **Do** use the window black and the card tone with a 1px seam for every panel.
 - **Do** use the shared corner sizes for list items, controls, panels and tiles.
 - **Do** make the primary button white with dark text in every mode.
 - **Do** colour every graded value with the quality ladder, average in lilac, and give perfect results animated gold.
 - **Do** make charts and percentage bars green or red by whether the result is good, unless the series is a category.
-- **Do** build cards from `.app-tile` or `.glass-card` so they get the shared border, glow and pointer light.
-- **Do** right-align numeric table columns in IBM Plex Mono and use Chakra Petch for hero values and Rift Rating badges.
+- **Do** build cards from `.app-tile` or `.glass-card`, and give a clickable card `rounded-card` or `rounded-panel` on a link or button so it lifts.
+- **Do** right-align numeric table columns in IBM Plex Mono and use Geist for hero values and Rift Rating badges.
 - **Do** mark sorting, focus and selection with the mode accent.
 - **Do** respect the Animations switch and system reduced motion in page transitions, hover effects and status indicators. Keep visible loading spinners moving.
 - **Do** keep a visible keyboard focus ring on every interactive element.
@@ -334,8 +349,9 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 
 ### Don't:
 
-- **Don't** add other shadows or glow, or any glass or blur, to the matte look; glossy is a separate layer.
-- **Don't** lift or move a card on hover, tint card fills per section, or give sections their own colour.
+- **Don't** add resting shadows, glow or gradient borders to panels, or glass outside header controls and the top bar.
+- **Don't** lift a card that cannot be clicked, tint card fills per section, or give sections their own colour.
+- **Don't** give a component its own hover or popup timing.
 - **Don't** use bevelled corners or coloured top edges on shared surfaces.
 - **Don't** extend the active mode switch's gradient to primary action buttons.
 - **Don't** use gold for anything but prestige, or red and green for anything but bad and good.

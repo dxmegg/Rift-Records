@@ -20,12 +20,8 @@ const SORTS: Array<{ key: ChampionSort; label: string }> = [
 function ChampionColumn({ label, value }: { label: string; value: string }) {
   return (
     <span className="hidden w-24 shrink-0 text-right md:block">
-      <span className="block text-label font-bold uppercase tracking-widest text-fg-subtle">
-        {label}
-      </span>
-      <span className="font-display text-body font-semibold tabular-nums text-lol-text-bright">
-        {value}
-      </span>
+      <span className="block text-label font-bold text-fg-subtle">{label}</span>
+      <span className="text-body font-semibold tabular-nums text-lol-text-bright">{value}</span>
     </span>
   );
 }
@@ -135,7 +131,7 @@ export function ChampionBreakdown({
               >
                 <ChampionIcon
                   championId={row.champion_id}
-                  size={34}
+                  size={42}
                   className="rounded-tile border border-lol-border"
                 />
                 <span className="min-w-0 flex-1 truncate text-body font-semibold text-lol-text-bright">
@@ -211,7 +207,7 @@ export function ChampionBreakdown({
               type="button"
               onClick={() => setChampionPage((page) => Math.max(1, page - 1))}
               disabled={currentChampionPage === 1}
-              className="rounded-tile border border-lol-border px-3 py-1.5 font-semibold text-lol-text-bright transition-colors hover:border-lol-crimson/40 hover:bg-white/[0.025] disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-tile border border-lol-border px-3 py-1.5 font-semibold text-lol-text-bright transition-colors hover:border-lavender/40 hover:bg-white/[0.025] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Prev
             </button>
@@ -222,7 +218,7 @@ export function ChampionBreakdown({
               type="button"
               onClick={() => setChampionPage((page) => Math.min(championPageCount, page + 1))}
               disabled={currentChampionPage === championPageCount}
-              className="rounded-tile border border-lol-border px-3 py-1.5 font-semibold text-lol-text-bright transition-colors hover:border-lol-crimson/40 hover:bg-white/[0.025] disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-tile border border-lol-border px-3 py-1.5 font-semibold text-lol-text-bright transition-colors hover:border-lavender/40 hover:bg-white/[0.025] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
             </button>

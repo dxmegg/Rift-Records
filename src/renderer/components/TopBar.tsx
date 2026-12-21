@@ -1,3 +1,6 @@
+import { ModeTiles } from "./Rail";
+import { Popover, PopoverTrigger, PopoverContent } from "./ui/popover";
+import { useChampionData } from "../hooks/useChampions";
 import { useCallback, useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { AccountMenu } from "./AccountMenu";
@@ -8,7 +11,14 @@ import { useBackfill } from "../hooks/useBackfill";
 import { useAppBusy } from "../hooks/useAppBusy";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import type { LcuStatus } from "../lib/types";
-import { ChevronLeftIcon, RefreshIcon, SettingsIcon, SparklesIcon } from "./icons";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PanelLeftIcon,
+  RefreshIcon,
+  SettingsIcon,
+  SparklesIcon,
+} from "./icons";
 import { WindowControls } from "./WindowControls";
 
 const STATUS_DOT: Record<LcuStatus, string> = {
@@ -38,7 +48,7 @@ const PAGE_TITLES: Record<string, string> = {
   records: "Records",
   achievements: "Achievements",
   challenges: "Challenges",
-  misc: "Other Players’ Picks",
+  misc: "Others’ picks",
   data: "Storage",
   settings: "Settings",
   "whats-new": "What's new",
@@ -46,13 +56,35 @@ const PAGE_TITLES: Record<string, string> = {
   debug: "Your Profile Redesign",
   "season-recap": "Season recap",
   history: "History",
-  match: "Match",
-  test: "Live game",
-  "last-game": "Last game",
-  "match-history": "Match history",
+  match: "Match details",
+  test: "Live Game",
+  "last-game": "Last Game",
+  "match-history": "Match History",
+  masteries: "Masteries",
+  tools: "Tools",
 };
 
-export function TopBar() {
+// Round 33px controls: quiet at rest, white label when the page is open
+const ICON_BUTTON =
+  "titlebar-no-drag group flex h-[33px] w-[33px] shrink-0 items-center justify-center rounded-full border text-lol-text outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender";
+const iconButtonClass = (active: boolean, error = false) =>
+  `${ICON_BUTTON} ${
+    error
+      ? "border-lol-loss/60 bg-lol-card text-lol-loss-text"
+      : active
+        ? "border-white/30 bg-card-active text-lol-text-bright"
+        : "border-transparent bg-transparent hover:bg-card-active hover:text-lol-text-bright"
+  }`;
+const PILL =
+  "titlebar-no-drag flex h-[33px] items-center gap-2 rounded-full border border-line bg-lol-card px-3 text-caption font-medium text-lol-text-bright";
+
+export function TopBar({
+  collapsed,
+  onToggleSidebar,
+}: {
+  collapsed: boolean;
+  onToggleSidebar: () => void;
+}) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   // The router keeps its position in history.state.idx; 0 means this is the window's first page
@@ -61,10 +93,14 @@ export function TopBar() {
   // The Database Manager lives under /wip but belongs to Settings
   const inDatabaseManager =
     pathname === "/wip/database-manager" || pathname.startsWith("/wip/database-manager/");
-  const title = inDatabaseManager ? "Settings" : (PAGE_TITLES[segment] ?? segment);
+  const champions = useChampionData();
+  const champion =
+    segment === "champions" ? champions[Number(pathname.split("/")[2])]?.name : undefined;
+  const title = inDatabaseManager ? "Database Manager" : (PAGE_TITLES[segment] ?? segment);
   const status = useLcuStatus();
   const { running: backfilling } = useBackfill();
   const [mode] = useActiveMode();
+  const [scopeOpen, setScopeOpen] = useState(false);
   const [checking, setChecking] = useState(false);
   // The check button doubles as the app's spinner while anything is being worked on
   const working = useAppBusy() || checking || backfilling;
@@ -82,42 +118,64 @@ export function TopBar() {
   }, []);
 
   return (
-    <header className="titlebar-drag relative z-30 flex h-12 w-full shrink-0 items-center gap-3 border-b border-lol-border/40 bg-black/25 pl-4">
+    <header className="titlebar-drag relative z-30 flex h-[var(--rr-titlebar)] w-full shrink-0 items-center gap-2.5 bg-topbar pl-4">
+      <button
+        type="button"
+        onClick={onToggleSidebar}
+        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        aria-pressed={collapsed}
+        className={iconButtonClass(false)}
+      >
+        <PanelLeftIcon className="h-[19px] w-[19px]" />
+      </button>
       <button
         type="button"
         onClick={() => navigate(-1)}
         disabled={!canGoBack}
         title="Back"
         aria-label="Back"
-        className="titlebar-no-drag flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-lol-border/60 bg-lol-card/60 text-lol-text transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson disabled:pointer-events-none disabled:opacity-40"
+        className={`${iconButtonClass(false)} disabled:opacity-40 disabled:hover:bg-lol-card`}
       >
-        <ChevronLeftIcon className="h-4 w-4" />
+        <ChevronLeftIcon className="h-[19px] w-[19px]" />
       </button>
-      <div className="titlebar-no-drag flex items-center gap-1.5 rounded-full border border-lol-border/60 bg-lol-card/60 p-1 pr-1.5">
-        <div className="flex items-center gap-2 px-2.5 text-caption text-lol-text">
-          <span className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
-          {STATUS_LABEL[status]}
-        </div>
+      <div className={`${PILL} pr-1.5`}>
+        <span className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
+        {STATUS_LABEL[status]}
         {backfilling && (
           <button
             type="button"
             onClick={() => window.api.cancelBackfill()}
-            className="rounded-tile bg-button px-3 py-1 text-caption font-semibold text-on-button hover:bg-lol-text-bright"
+            className="ml-1 rounded-full bg-button px-3 py-0.5 text-caption font-semibold text-on-button hover:opacity-90"
           >
             Cancel
           </button>
         )}
       </div>
 
-      <div className="flex items-center gap-2 rounded-full border border-lol-crimson/40 bg-lol-crimson/10 px-3 py-1 text-label font-bold uppercase tracking-wider text-lol-text-bright">
-        <span className="h-1.5 w-1.5 rounded-full bg-lol-crimson" />
-        {mode === "mayhem" ? "ARAM Mayhem" : "All matches"}
-      </div>
+      <Popover open={scopeOpen} onOpenChange={setScopeOpen}>
+        <PopoverTrigger className={PILL} aria-label="Match scope">
+          <span className="h-1.5 w-1.5 rounded-full bg-lavender" />
+          {mode === "mayhem" ? "ARAM Mayhem" : "All matches"}
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          className="w-[336px] rounded-panel border-line bg-lol-card p-4 text-lol-text-bright"
+        >
+          <h2 className="mb-4 text-title font-semibold">Match scope</h2>
+          <ModeTiles onPick={() => setScopeOpen(false)} />
+          <p className="mt-4 border-t border-line pt-3 text-caption text-lol-text">
+            Applies across Rift Records.
+          </p>
+        </PopoverContent>
+      </Popover>
 
       {title && (
-        <div className="hidden items-center gap-2 text-body font-semibold text-lol-text-bright md:flex">
-          <span className="text-fg-subtle">/</span>
-          <span className="font-display tracking-wide">{title}</span>
+        <div className="hidden min-w-0 items-center gap-2 text-nav font-medium text-lol-text-bright md:flex">
+          <ChevronRightIcon className="size-3.5 shrink-0 text-fg-subtle" />
+          <span className="truncate" title={champion ?? title}>
+            {champion ?? title}
+          </span>
         </div>
       )}
 
@@ -129,29 +187,17 @@ export function TopBar() {
           to="/whats-new"
           title="What's new"
           aria-label="What's new"
-          className={({ isActive }) =>
-            `group flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
-              isActive
-                ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
-                : "border-lol-border/60 bg-lol-card/60 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
-            }`
-          }
+          className={({ isActive }) => iconButtonClass(isActive)}
         >
-          <SparklesIcon className="h-4 w-4" />
+          <SparklesIcon className="h-[19px] w-[19px]" />
         </NavLink>
         <NavLink
           to="/settings"
           title="Settings"
           aria-label="Settings"
-          className={({ isActive }) =>
-            `group flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
-              isActive || inDatabaseManager
-                ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
-                : "border-lol-border/60 bg-lol-card/60 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
-            }`
-          }
+          className={({ isActive }) => iconButtonClass(isActive || inDatabaseManager)}
         >
-          <SettingsIcon className="h-4 w-4" />
+          <SettingsIcon className="h-[19px] w-[19px]" />
         </NavLink>
         <button
           type="button"
@@ -167,13 +213,9 @@ export function TopBar() {
                   : "Check: download the newest games missing from the League client"
           }
           aria-label="Check for new games"
-          className={`titlebar-no-drag group mr-1 flex h-8 w-8 items-center justify-center rounded-full border bg-lol-card/60 transition-colors hover:border-lol-crimson/40 hover:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson disabled:opacity-50 ${
-            checkError
-              ? "border-lol-loss/60 text-lol-loss-text"
-              : "border-lol-border/60 text-lol-text"
-          }`}
+          className={`${iconButtonClass(false, Boolean(checkError))} mr-1`}
         >
-          <RefreshIcon className={`h-4 w-4 ${working ? "animate-spin" : ""}`} />
+          <RefreshIcon className={`h-[19px] w-[19px] ${working ? "animate-spin" : ""}`} />
         </button>
         <WindowControls />
       </div>
