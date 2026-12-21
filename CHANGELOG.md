@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 (2026-12-21)
+
+- New look across the whole app: Geist font, a collapsible side rail with animations, larger icons and HD header splash art.
+- The match page is rebuilt: one view at a time (summary, players, graphs, timeline and deaths, build, live game, vs my games), with two columns on wide windows.
+- Short sentences sum up the verdict of a match and your deaths.
+- Match cards expand into three columns: story and build, both teams with damage bars, and a compact score grid.
+- Graphs have quick picks and a summary, and Timeline has Trends charts.
+- New Masteries and Tools pages, and new hover cards.
+- The "After the game" view now shows only in developer mode.
+
 ## 1.1.7 (2026-12-18)
 
 - Hover a score to see each rating part (damage, KDA, gold and so on) against your other games on the same champion, per minute, heaviest part first.
