@@ -3,18 +3,12 @@ import type { LiveStatRecord } from "../../../shared/api";
 import { PEAK_GROUPS, PEAK_ROWS, formatPeak, penetrationPercent } from "../../lib/liveStats";
 import { StatIcon } from "./shared";
 
+// Sustain has only a few rows, so it shares its column: the four columns end up about equally long
+const COLUMNS = [["offense"], ["defense"], ["sustain", "utility"], ["score"]];
+
 // The stats you ended one game with, the peak where it was higher, and your best peak on that champion
 // so a new record stands out.
-export function PeakStats({
-  gameId,
-  championId,
-  hideZero = false,
-}: {
-  gameId: number;
-  championId: number;
-  // Leave out the stats that were never above zero
-  hideZero?: boolean;
-}) {
+export function PeakStats({ gameId, championId }: { gameId: number; championId: number }) {
   const [peaks, setPeaks] = useState<Array<{ stat: string; peak: number; final: number }>>([]);
   const [records, setRecords] = useState<Map<string, LiveStatRecord>>(new Map());
 
@@ -62,72 +56,79 @@ export function PeakStats({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {PEAK_GROUPS.map((group) => {
-        const rows = PEAK_ROWS.filter(
-          (r) =>
-            r.group === group.id &&
-            peakBy.has(r.key) &&
-            (!hideZero ||
-              (r.penetration
-                ? penetrationPercent(finalBy.get(r.key) ?? 1) !== 0
-                : peakBy.get(r.key) !== 0 || finalBy.get(r.key) !== 0)),
-        );
-        if (rows.length === 0) return null;
-        return (
-          <section key={group.id}>
-            <h3 className="mb-1.5 flex items-center gap-3 font-display text-label font-bold text-lol-text-bright">
-              {group.label}
-              <span className="h-px flex-1 bg-lol-border/60" aria-hidden="true" />
-            </h3>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(min(150px,100%),1fr))]">
-              {rows.map((r) => {
-                const rec = records.get(r.key);
-                return (
-                  <div
-                    key={r.key}
-                    className="flex min-h-[96px] items-center gap-2.5 rounded-inner bg-black/25 px-3 py-2"
-                  >
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-tile border border-lol-border/50 bg-white/[0.04]">
-                      <StatIcon iconKey={r.key} label={r.label} size={27} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="leading-tight text-caption text-lol-text">{r.label}</div>
-                      <div className="text-section font-bold leading-tight tabular-nums text-lol-text-bright">
-                        {r.penetration
-                          ? formatPeak(penetrationPercent(finalBy.get(r.key) ?? 1), r.fmt)
-                          : formatPeak(finalBy.get(r.key) ?? 0, r.fmt)}
-                      </div>
-                      {!r.penetration &&
-                        formatPeak(peakBy.get(r.key) ?? 0, r.fmt) !==
-                          formatPeak(finalBy.get(r.key) ?? 0, r.fmt) && (
-                          <div className="text-caption tabular-nums text-lol-text">
-                            peak {formatPeak(peakBy.get(r.key) ?? 0, r.fmt)}
-                          </div>
-                        )}
-                      {rec &&
-                        !r.penetration &&
-                        // The record row is this very game, so it either is the record or ties it
-                        (rec.gameId === gameId ? (
-                          <span className="mt-0.5 inline-flex rounded-full bg-lol-gold px-2 py-0.5 text-caption font-bold text-lol-dark">
-                            Record
+    <div className="@container">
+      <div className="grid gap-x-6 gap-y-4 @min-[560px]:grid-cols-2 @min-[1000px]:grid-cols-4">
+        {COLUMNS.map((column) => (
+          <div key={column[0]} className="flex min-w-0 flex-col gap-4">
+            {PEAK_GROUPS.filter((group) => column.includes(group.id)).map((group) => {
+              const rows = PEAK_ROWS.filter(
+                (r) =>
+                  r.group === group.id &&
+                  peakBy.has(r.key) &&
+                  // A stat that was never above zero says nothing
+                  (r.penetration
+                    ? penetrationPercent(finalBy.get(r.key) ?? 1) !== 0
+                    : peakBy.get(r.key) !== 0 || finalBy.get(r.key) !== 0),
+              );
+              if (rows.length === 0) return null;
+              return (
+                <section
+                  key={group.id}
+                  className="flex min-w-0 flex-col"
+                  // Rows share the column's height, so all four columns end on one line
+                  style={{ flexGrow: rows.length }}
+                >
+                  <h3 className="mb-1 border-b border-lol-border/60 pb-1.5 font-display text-title font-bold text-lol-text-bright">
+                    {group.label}
+                  </h3>
+                  <dl className="flex flex-1 flex-col divide-y divide-line">
+                    {rows.map((r) => {
+                      const rec = records.get(r.key);
+                      const value = r.penetration
+                        ? formatPeak(penetrationPercent(finalBy.get(r.key) ?? 1), r.fmt)
+                        : formatPeak(finalBy.get(r.key) ?? 0, r.fmt);
+                      const peak = formatPeak(peakBy.get(r.key) ?? 0, r.fmt);
+                      const showPeak = !r.penetration && peak !== value;
+                      // The record row is this very game, so it either is the record or ties it
+                      const isRecord = !r.penetration && rec?.gameId === gameId;
+                      const best = !r.penetration && rec && !isRecord ? rec : null;
+                      return (
+                        <div key={r.key} className="flex min-h-16 flex-1 items-center gap-3 py-2">
+                          <span className="flex size-12 shrink-0 items-center justify-center rounded-tile border border-lol-border/50 bg-white/[0.04]">
+                            <StatIcon iconKey={r.key} label={r.label} size={34} />
                           </span>
-                        ) : (
-                          <span
-                            className="block text-caption text-fg-subtle"
-                            title={`Your best on this champion, game ${rec.gameId}`}
-                          >
-                            best {formatPeak(rec.peak, r.fmt)}
-                          </span>
-                        ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        );
-      })}
+                          <dt className="min-w-0 flex-1 text-title leading-tight text-lol-text">
+                            {r.label}
+                            {(showPeak || best) && (
+                              <span className="block text-body tabular-nums text-fg-subtle">
+                                {showPeak && `peak ${peak}`}
+                                {showPeak && best && " · "}
+                                {best && (
+                                  <span title={`Your best on this champion, game ${best.gameId}`}>
+                                    best {formatPeak(best.peak, r.fmt)}
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                          </dt>
+                          {isRecord && (
+                            <span className="rounded-full bg-lol-gold px-2 py-0.5 text-caption font-bold text-lol-dark">
+                              Record
+                            </span>
+                          )}
+                          <dd className="text-section font-bold tabular-nums text-lol-text-bright">
+                            {value}
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </section>
+              );
+            })}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

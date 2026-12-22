@@ -74,17 +74,40 @@ export type StatRow = {
   peak?: string;
 };
 
-// Stat icons from CommunityDragon's rune stat-mod art; the game has no icons for the rest of the stats
+// The game's own stat icons, the ones it prints inside item and ability texts
+const GAME_ICON_URL =
+  "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/ux/fonts/texticons/lol";
+
 const STAT_ICON_FILES: Record<string, string> = {
-  attackDamage: "statmodsattackdamageicon",
-  abilityPower: "statmodsabilitypowericon",
-  attackSpeed: "statmodsattackspeedicon",
-  abilityHaste: "statmodscdrscalingicon",
-  armor: "statmodsarmoricon",
-  magicResist: "statmodsmagicresicon",
-  maxHealth: "statmodshealthplusicon",
-  moveSpeed: "statmodsmovementspeedicon",
-  tenacity: "statmodstenacityicon",
+  attackDamage: "scalead",
+  abilityPower: "scaleap",
+  attackSpeed: "scaleas",
+  abilityHaste: "scaleah",
+  critChance: "scalecrit",
+  critDamage: "scalecritmult",
+  physicalLethality: "scaleapen",
+  armorPenetrationPercent: "scaleapen",
+  bonusArmorPenetrationPercent: "scaleapen",
+  magicLethality: "scalempen",
+  magicPenetrationFlat: "scalempen",
+  magicPenetrationPercent: "scalempen",
+  armor: "scalearmor",
+  magicResist: "scalemr",
+  maxHealth: "scalehealth",
+  healthRegenRate: "scalehpregen",
+  effectiveHpPhysical: "scaledr",
+  effectiveHpMagic: "scaledr",
+  tenacity: "scaletenacity",
+  lifeSteal: "scalels",
+  omnivamp: "scalesv",
+  physicalVamp: "scalesv",
+  spellVamp: "scalesv",
+  healShieldPower: "scalehealshield",
+  moveSpeed: "scalems",
+  attackRange: "scalerange",
+  resourceMax: "scalemana",
+  resourceRegenRate: "scalemanaregen",
+  level: "scalelevel",
 };
 
 // The match-history client art covers gold and minions
@@ -94,41 +117,27 @@ const STAT_EXTRA_ICON_URLS: Record<string, string> = {
   gold: `${CLIENT_ICON_URL}/icon_gold.png`,
   itemValue: `${CLIENT_ICON_URL}/icon_gold.png`,
   creepScore: `${CLIENT_ICON_URL}/icon_minions.png`,
-  kills: `${CLIENT_ICON_URL}/kills.png`,
   deaths: `${CLIENT_ICON_URL}/dead_red.png`,
+};
+
+// The gold and minion files hold a lit and a dimmed icon stacked; this is the lit one's width / height
+export const STAT_SPRITE_RATIOS: Record<string, number> = {
+  gold: 56 / 48,
+  itemValue: 56 / 48,
+  creepScore: 52 / 56,
 };
 
 export const statIconUrl = (key: string | undefined): string | null => {
   if (!key) return null;
-  if (STAT_ICON_FILES[key])
-    return `https://raw.communitydragon.org/latest/game/assets/perks/statmods/${STAT_ICON_FILES[key]}.png`;
+  if (STAT_ICON_FILES[key]) return `${GAME_ICON_URL}/statsicon/${STAT_ICON_FILES[key]}.png`;
   return STAT_EXTRA_ICON_URLS[key] ?? null;
 };
 
-// Stats with no official art get the icon of an item that stands for them; shown without the item tooltip
+// The game has no stat icon for these, so an item stands for them; shown without the item tooltip
 export const STAT_ITEM_ICONS: Record<string, number> = {
-  critChance: 3031, // Infinity Edge
-  lifeSteal: 3072, // Bloodthirster
-  omnivamp: 3146, // Hextech Gunblade
-  effectiveHpPhysical: 3075, // Thornmail
-  effectiveHpMagic: 3156, // Maw of Malmortius
-  physicalLethality: 3142, // Youmuu's Ghostblade
-  magicPenetrationFlat: 3135, // Void Staff
-  healthRegenRate: 3083, // Warmog's Armor
-  attackRange: 3085, // Runaan's Hurricane
-  level: 3041, // Mejai's Soulstealer
-  armorPenetrationPercent: 3036, // Lord Dominik's Regards
-  bonusArmorPenetrationPercent: 3071, // Black Cleaver
-  magicPenetrationPercent: 3020, // Sorcerer's Shoes
+  kills: 6676, // The Collector (the client's own kill icon is 14 px)
   assists: 3222, // Mikael's Blessing
-  magicLethality: 4645, // Shadowflame
-  physicalVamp: 3153, // Blade of the Ruined King
-  spellVamp: 3165, // Morellonomicon
-  healShieldPower: 3504, // Ardent Censer
   wardScore: 3340, // Stealth Ward
-  critDamage: 3508, // Essence Reaver
-  resourceMax: 3070, // Tear of the Goddess
-  resourceRegenRate: 3004, // Manamune
 };
 
 // Keys statGroups already shows (or the meters on the champion panel use); anything else goes to "Other"

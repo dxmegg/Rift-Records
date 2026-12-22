@@ -415,7 +415,7 @@ function Game({
           >
             Your stats at the end of this game
           </Title>
-          <PeakStats gameId={game.gameId} championId={game.championId} hideZero />
+          <PeakStats gameId={game.gameId} championId={game.championId} />
         </Panel>
       )}
     </>
