@@ -2017,7 +2017,16 @@ export interface StoredLiveBody {
   champSelect?: NonNullable<LiveSessionData["champSelect"]> | null;
 }
 
+// Your own skill and item log of the running game
+export interface LiveLog {
+  skills: NonNullable<StoredLiveBody["skillLog"]>;
+  items: Array<{ t: number; id: number; d: number }>;
+  // Game second of the first sample: whatever you took before it is logged at that time
+  from?: number;
+}
+
 // What the live tab showed for a game, as stored with the match
+
 export interface StoredLiveGame extends StoredLiveBody {
   gameId: number;
   durationSec: number;
@@ -2720,6 +2729,7 @@ export interface ElectronAPI {
   getCurrentSummonerProfileIcon: () => Promise<number | null>;
   getCurrentSummoner: () => Promise<CurrentSummoner>;
   getProfileExtras: () => Promise<ProfileExtras>;
+  getChampionMastery: (championId: number) => Promise<MasteryChampion | null>;
   getDebugEnabled: () => Promise<boolean>;
   refreshGames: () => Promise<{ newGames: number; totalGames: number } | { error: string }>;
   startDataDownload: (options: DataDownloadOptions) => Promise<
@@ -2779,6 +2789,7 @@ export interface ElectronAPI {
     gameId: number;
     series: Pick<LiveSeriesPoint, "t" | "ORDER" | "CHAOS">[];
     peaks: Record<string, number>;
+    log: LiveLog;
   } | null>;
   getChampionDataVersion: () => Promise<string>;
   getChampionData: () => Promise<ChampionData>;

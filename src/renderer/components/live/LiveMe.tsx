@@ -164,6 +164,17 @@ function ChampionRecord({
   );
 }
 
+// Read from the client once per champion; nothing is shown when the client cannot answer
+function Mastery({ championId }: { championId: number }) {
+  const [account] = useActiveAccount();
+  const { data } = useScopedIpc(
+    () => window.api.getChampionMastery(championId),
+    [championId, account],
+  );
+  if (!data) return null;
+  return ` · Mastery ${data.level} · ${data.points.toLocaleString("en-US")} pts`;
+}
+
 export function LiveMeSummary({
   me,
   player,
@@ -206,6 +217,7 @@ export function LiveMeSummary({
                 : me
                   ? `Lv ${me.level}`
                   : "Waiting for active player data"}
+              {id !== null && <Mastery championId={id} />}
             </p>
           </div>
         </div>
@@ -428,6 +440,7 @@ export function LiveMe({
           variant="outline"
           className="self-start"
           aria-expanded={showStats}
+          data-full-stats={showStats || undefined}
           onClick={() => setShowStats(!showStats)}
         >
           {showStats ? "Hide full stats" : "Show full stats"}

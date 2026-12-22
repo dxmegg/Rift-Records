@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { LiveFull } from "../../shared/api";
-import { makeDemoHistory, makeDemoSnapshot } from "../lib/liveDemo";
+import type { LiveFull, LiveLog } from "../../shared/api";
+import { DEMO_LOG, makeDemoHistory, makeDemoSnapshot } from "../lib/liveDemo";
 import {
   advanceLiveSession,
   initialLiveSession,
@@ -18,6 +18,7 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
   const [session, setSession] = useState(initialLiveSession);
   const [history, setHistory] = useState<LiveHistoryPoint[]>([]);
   const [peaks, setPeaks] = useState<Record<string, number>>({});
+  const [log, setLog] = useState<LiveLog | null>(null);
   const current = useRef(initialLiveSession);
   const recordedFor = useRef<number | null>(null);
   const [failed, setFailed] = useState(false);
@@ -56,6 +57,7 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
       if (fresh) {
         setHistory([]);
         setPeaks({});
+        setLog(null);
         recordedFor.current = null;
       }
       if (after.snapshot && before.snapshot !== after.snapshot) {
@@ -69,12 +71,15 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
         const stats = after.snapshot.me?.stats;
         if (stats) setPeaks((prev) => maxValues(prev, stats));
       }
-      // Once per game, tried again until the recorder has started on it
+      // The log is read every time; the series and peaks once per game, as soon as the recorder has them
       const { gameId } = after;
-      if (gameId !== null && after.snapshot && recordedFor.current !== gameId) {
+      if (gameId !== null && after.snapshot) {
         const recorded = await window.api.getLiveHistory().catch(() => null);
         if (cancelled) return;
-        if (recorded?.gameId === gameId) {
+        // Paused means the whole screen stands still, the log included
+        if (recorded?.gameId === gameId && !paused)
+          setLog({ ...recorded.log, from: recorded.series[0]?.t });
+        if (recorded?.gameId === gameId && recordedFor.current !== gameId) {
           recordedFor.current = gameId;
           setHistory((prev) => withRecorded(prev, recorded.series).slice(-HISTORY_MAX));
           setPeaks((prev) => maxValues(prev, recorded.peaks));
@@ -102,7 +107,8 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
         status: "live" as const,
         history: demoHistory,
         peaks: {},
+        log: DEMO_LOG,
         failed: false,
       }
-    : { ...session, history, peaks, failed };
+    : { ...session, history, peaks, log, failed };
 }

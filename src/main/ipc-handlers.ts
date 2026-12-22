@@ -691,6 +691,10 @@ export function registerIpcHandlers() {
     return result;
   });
 
+  ipcMain.handle("lcu:champion-mastery", (_event, championId: number) =>
+    lcu.getChampionMastery(Number(championId)),
+  );
+
   ipcMain.handle("lcu:profile-extras", async () => {
     const result = await lcu.getProfileExtras();
     void lcu.collectAndSaveSnapshot().catch((err) => {

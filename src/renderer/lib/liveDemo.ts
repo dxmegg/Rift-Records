@@ -1,5 +1,5 @@
 import { normalizeLiveSnapshot } from "../../shared/live-snapshot";
-import type { LiveAbility, LiveEvent, LiveFull } from "../../shared/api";
+import type { LiveAbility, LiveEvent, LiveFull, LiveLog } from "../../shared/api";
 import { LIVE_HISTORY_STEP_SEC, scoreboardPoint, type TeamPoint } from "./liveSession";
 
 // A believable ARAM Mayhem snapshot in the exact shape fetchLiveFull() returns, so the Live tab can be
@@ -294,6 +294,15 @@ const EVENTS: Array<Partial<LiveEvent> & { name: string; time: number }> = [
     assisters: ["Ashe Frost"],
   },
 ];
+
+export const DEMO_LOG: LiveLog = {
+  skills: ["Q", "W", "E", "Q", "Q", "R", "Q", "W"].map((key, i, all) => ({
+    t: 20 + i * 95,
+    key,
+    level: all.slice(0, i + 1).filter((k) => k === key).length,
+  })),
+  items: [1052, 3020, 6653, 3116].map((id, i) => ({ t: 5 + i * 230, id, d: 1 })),
+};
 
 export function makeDemoSnapshot(startSec = 872): LiveFull {
   const allPlayers = SEEDS.map((seed) => ({

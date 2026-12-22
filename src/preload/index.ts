@@ -431,6 +431,8 @@ const api: ElectronAPI = {
   getCurrentSummonerProfileIcon: () => ipcRenderer.invoke("lcu:current-summoner-icon"),
   getCurrentSummoner: () => ipcRenderer.invoke("lcu:current-summoner"),
   getProfileExtras: () => ipcRenderer.invoke("lcu:profile-extras"),
+  getChampionMastery: (championId: number) =>
+    ipcRenderer.invoke("lcu:champion-mastery", championId),
   getDebugEnabled: () => ipcRenderer.invoke("dbg:get"),
 
   onStatusChanged: (callback: (status: LcuStatus) => void) => {

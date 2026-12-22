@@ -427,7 +427,8 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     discoveryAvailable = false;
     setStatus("ingame");
 
-    const { recordTick, persistRecording } = await import("../src/main/lcu/live.ts");
+    const { recordTick, persistRecording, getLiveHistory } =
+      await import("../src/main/lcu/live.ts");
     await recordTick();
     assert.equal(saves[0][0], 10);
     assert.equal(saves[0][1], "local-fixture");
@@ -436,6 +437,8 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     // A recording started mid-game carries on from the saved one instead of replacing it
     assert.equal(saves[0][2].series[0].t, 1);
     assert.equal(saves[0][2].itemLog[0].p, "gone");
+    // The live view gets only your own purchases, not the whole lobby's
+    assert.ok(getLiveHistory().log.items.every((e) => e.p !== "gone"));
     assert.equal(globalThis.__liveRecorderFixture.peaks.abilityPower, 9999);
     // An item the list does not know asks for a fresh list, once however often it is seen
     response = rawGame(25);
@@ -443,6 +446,10 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     await recordTick();
     await recordTick();
     assert.deepEqual(globalThis.__liveRecorderFixture.refreshed, ["items"]);
+    assert.ok(
+      getLiveHistory().log.items.some((e) => e.id === 424242),
+      "your purchase is listed",
+    );
     response = null;
     for (let attempt = 0; attempt < 4; attempt++) await recordTick();
     assert.equal(saves.length, 1, "LCU still identifies this match during the timeout");
