@@ -49,12 +49,12 @@ typography:
     lineHeight: 1
   title:
     fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
-    fontSize: "15px"
+    fontSize: "16px"
     fontWeight: 600
     lineHeight: 1.2
   body:
     fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
-    fontSize: "13px"
+    fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.45
   panel-heading:
@@ -68,14 +68,15 @@ typography:
     fontWeight: 500
   label:
     fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
-    fontSize: "11px"
+    fontSize: "12px"
     fontWeight: 600
     letterSpacing: "0.08em"
 rounded:
   item: "3px"
   pill: "9999px"
   button: "9px"
-  nav: "15px"
+  nav: "9px"
+  nav-collapsed: "15px"
   card: "14px"
   panel: "22px"
 spacing:
@@ -99,7 +100,7 @@ components:
   chip:
     textColor: "{colors.ink}"
     rounded: "{rounded.pill}"
-    padding: "4px 10px"
+    padding: "4px 12px"
   chip-active:
     textColor: "{colors.ink-bright}"
   input:
@@ -118,10 +119,10 @@ components:
   nav-item:
     textColor: "{colors.ink}"
     rounded: "{rounded.nav}"
-    padding: "8px 10px"
+    padding: "0 12px"
   nav-item-active:
     backgroundColor: "{colors.card-active}"
-    textColor: "{colors.accent-mayhem-light}"
+    textColor: "{colors.ink-bright}"
 ---
 
 # Design System: Rift Records
@@ -153,7 +154,7 @@ Black stone, one accent, and a small, fixed set of meaning colours.
 
 ### Primary
 
-The **mode accent** marks the active mode, active navigation, panel headings, the sorted table column, focus rings and active filters. The global switch offers Mayhem by default and All when **All matches mode** is enabled in Settings. Panel headings and the active sidebar item use the light step.
+The **mode accent** marks the active mode, active navigation, the sorted table column, focus rings and active filters. The global switch offers Mayhem by default and All when **All matches mode** is enabled in Settings. The active sidebar item has bright ink on the active card tone.
 
 Every mode uses the same accent, violet ({colors.accent-mayhem}, light step {colors.accent-mayhem-light}) unless the user picks another one in [Appearance](#appearance), until modes get their own themes.
 
@@ -187,8 +188,8 @@ The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distrib
 - **Assist Blue** ({colors.assist-blue}): assists and team figures.
 - **ACE** ({colors.ace}): the ACE tag and its share bar have their own token (`--theme-ace`), apart from chart series and the mode accent; it does not follow the mode. **On Win, On Loss, On Ace** ({colors.on-win}, {colors.on-loss}, {colors.on-ace}): dark text on solid win, loss and ACE fills (result badges, the Wins filter, the ACE tag). **Slate** ({colors.slate}) marks something with no tier or rarity yet.
 - **Warning Yellow** ({colors.warning-yellow}): warnings that need the owner's attention (a paused download, a link that failed). Lemon yellow, kept apart from the sand Prestige Gold and the orange q5; never for values. It is the only warning colour: gold, red and the accent never mark a warning.
-- Chart series colours (`--theme-violet`, `--theme-orange`, `--theme-yellow`, `--theme-sky`, `--theme-blue`, `--theme-teal`, `--theme-orange-dark`, `--theme-brown` in `global.css`) are for chart series only.
-- **Game palettes** are colours the game itself defines and are kept as written, in one place: `src/renderer/lib/gamePalettes.ts` (achievement tiers, augment rarities, rune trees, ability text colours, live stat accents, record categories). They never reach chrome (borders, buttons, navigation). The test `scripts/check-colors.mjs` (part of `npm test`) keeps hexes out of every file except `gamePalettes.ts` and `global.css`. Known exceptions, not yet moved: `#000` stroke in `MatchTimeline.tsx` and the Dev page `pages/DebugTesting.tsx`.
+- Chart series colours (`--theme-violet`, `--theme-orange`, `--theme-yellow`, `--theme-sky`, `--theme-blue`, `--theme-teal` in `global.css`) are for chart series only.
+- **Game palettes** are colours the game itself defines and are kept as written, in one place: `src/renderer/lib/gamePalettes.ts` (achievement tiers, augment rarities, rune trees, ability text colours, live stat accents, record categories). They never reach chrome (borders, buttons, navigation). The test `scripts/check-colors.mjs` (part of `npm test`) keeps hexes out of every file except `gamePalettes.ts` and `global.css`. The Dev page `pages/DebugTesting.tsx` is not checked, and the test still allows `MatchTimeline.tsx`.
 
 ### Named Rules
 
@@ -240,13 +241,13 @@ Sizes are tokens in `global.css` (`--text-*`, `--rr-display`, `--rr-context`); m
 - **Panel** and **Card** (`text-panel`, `text-card`, 18–30px) head panels and cards; **Title** (600, `text-title`, 16–18px) heads rows.
 - **Body** (400, `text-body`, 14–16px): running text and list rows; `text-caption` (13–14px) for secondary text.
 - **Numeric** (500, Plex Mono): numbers in tables, tiles and lists.
-- **Label** (600, `text-label`, 12–13px): group headings and table headers.
+- **Label** (600, `text-label`, 12–13px): group headings. Table headers are 11px (see [Tables](#tables)).
 
 ### Named Rules
 
 **Numeric alignment.** Right-align numeric table columns in IBM Plex Mono. Page titles, hero values and the Rift Rating badges in Match History and match details use Geist.
 
-**The Neutral Page Heading Rule.** Page titles are neutral ink; panel headings take the mode's light step. Values carry meaning colours; headings never do.
+**The Neutral Page Heading Rule.** Page titles, section and panel headings are neutral ink. Values carry meaning colours; headings never do.
 
 ## Layout
 
@@ -282,7 +283,7 @@ There is no glossy variant.
 
 ## Shapes
 
-Corners come from tokens: `rounded-item` 3px (items, stat pills), `rounded-tile` 9px (buttons, inputs, selects, shortcut tiles), `rounded-card` and the inner radius 14px, `rounded-panel` 22px (panels, tiles, match cards), 15px on rail buttons. Filter chips, hero actions and top-bar controls are pills. Surface borders are 1px hairlines in the seam colour.
+Corners come from tokens: `rounded-item` 3px (items, stat pills), `rounded-tile` 9px (buttons, inputs, selects, shortcut tiles), `rounded-card` and the inner radius 14px, `rounded-panel` 22px (panels, tiles, match cards), 9px on expanded rail rows and 15px on collapsed rail buttons. Filter chips, hero actions and top-bar controls are pills. Surface borders are 1px hairlines in the seam colour.
 
 No angular cuts (bevelled corners) and no coloured top edges; both were rejected on the mock-up.
 

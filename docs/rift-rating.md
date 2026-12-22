@@ -47,7 +47,7 @@ With a complete lobby each part shows its place among all players, also against 
 
 - `backfillScores` writes `score` and `score_breakdown_json` to `match_participants`, `player_stats` and `tracked_game_stats`. Remakes get null.
 - At startup `checkScoreBackfill` compares the saved key (formula version, hash of the tuning numbers, input revision, champion data version) and rescores everything when it differs. Otherwise `repairDerivedScores` fills missing scores and replaces breakdowns that `readRating` rejects.
-- Ingest and a telemetry refresh rescore the match. A backup import recalculates at the end. **Database Manager → Repair Center → Recalculate scores** does it by hand.
+- Ingest and a telemetry refresh rescore the match. A backup import recalculates at the end. **Tools → Repair Center → Recalculate scores** does it by hand.
 - Timeline and Live Game data do not affect the score.
 
 [Formula](../src/shared/opScore.ts) · [inputs and storage](../src/main/db/scoring.ts) · [score window](../src/renderer/components/ScoreBreakdownTooltip.tsx) · [checks](../scripts/check-scores.mjs)

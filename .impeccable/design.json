@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-21T09:52:45Z",
+  "generatedAt": "2026-12-22T00:08:23Z",
   "title": "Design System: Rift Records",
   "extensions": {
     "colorMeta": {
@@ -187,12 +187,12 @@
       "button-white": {
         "role": "neutral",
         "displayName": "Button White",
-        "canonical": "rgba(255, 255, 255, 0.92)"
+        "canonical": "#ffffff"
       },
       "on-button-white": {
         "role": "neutral",
         "displayName": "On Button White",
-        "canonical": "#0f1219",
+        "canonical": "#111111",
         "tonalRamp": [
           "#21242c",
           "#353d50",
@@ -454,20 +454,50 @@
           "#c2c8d1",
           "#e8eaee"
         ]
+      },
+      "win-mint": {
+        "role": "semantic",
+        "displayName": "Win Mint",
+        "canonical": "#5ed8aa",
+        "tonalRamp": [
+          "#0f3e2c",
+          "#1a6b4c",
+          "#25986d",
+          "#30c58d",
+          "#57d6a6",
+          "#84e1be",
+          "#b5edd8",
+          "#e2f8f0"
+        ]
+      },
+      "lavender": {
+        "role": "secondary",
+        "displayName": "Lavender",
+        "canonical": "#c5a6ff",
+        "tonalRamp": [
+          "#1b004c",
+          "#2e0085",
+          "#4200bd",
+          "#5500f5",
+          "#772eff",
+          "#9b66ff",
+          "#c3a3ff",
+          "#e8dbff"
+        ]
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "The one or two hero values of a screen."
+        "purpose": "Page titles and hero values."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Page titles."
+        "purpose": "Large values and headings below the page title."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Panel and tile headings in the mode's light step."
+        "purpose": "Row headings."
       },
       "body": {
         "displayName": "Body",
@@ -475,22 +505,22 @@
       },
       "numeric": {
         "displayName": "Numeric",
-        "purpose": "Every number outside hero values; right-aligned."
+        "purpose": "Numbers in tables, tiles and lists; right-aligned in columns."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Uppercase group headings, chips, table headers."
+        "purpose": "Group headings and chips."
       },
       "panel-heading": {
         "displayName": "Panel heading",
-        "purpose": "Panel and section titles in Geist, uppercase, in the mode light step."
+        "purpose": "Small tracked heading; panel and section titles themselves are bright ink, sentence case."
       }
     },
     "shadows": [
       {
-        "name": "glossy-panel",
-        "value": "0 1px 3px rgba(0,0,0,0.1), 0 1px 2px -1px rgba(0,0,0,0.1)",
-        "purpose": "Glossy option only; the matte look has no shadows."
+        "name": "card-lift",
+        "value": "0 14px 28px -12px rgb(0 0 0 / 0.75), 0 0 0 1px color-mix(in srgb, #8b5cf6 45%, transparent)",
+        "purpose": "A clickable card under the pointer."
       },
       {
         "name": "prestige-static",
@@ -532,7 +562,7 @@
       {
         "name": "in-game-dot",
         "value": "pulse, Tailwind animate-pulse",
-        "purpose": "Decorative motion: the dot beside Live game in the sidebar while a game runs; off with reduced motion."
+        "purpose": "Decorative motion: the dot on Live Game (on the Live button when the rail is collapsed) while a game runs; off with reduced motion."
       }
     ],
     "breakpoints": []
@@ -542,9 +572,9 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "White button with dark text in every mode.",
+      "description": "White button with dark text in every mode of the dark theme.",
       "html": "<button class=\"ds-btn\">Download games</button>",
-      "css": ".ds-btn { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; height:34px; padding:0 16px; border:none; border-radius:9px; background:rgba(255,255,255,.92); color:#0f1219; font-size:13px; font-weight:500; cursor:pointer; } .ds-btn:hover { background:#fff; } .ds-btn:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
+      "css": ".ds-btn { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; height:36px; padding:0 16px; border:none; border-radius:9px; background:#ffffff; color:#111111; font-size:14px; font-weight:500; cursor:pointer; } .ds-btn:hover { filter:brightness(1.18); transform:translateY(-2px); } .ds-btn:active { transform:scale(.95); } .ds-btn:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
     },
     {
       "name": "Secondary Button",
@@ -552,13 +582,13 @@
       "refersTo": "button-secondary",
       "description": "Active card tone, bright ink.",
       "html": "<button class=\"ds-btn2\">Cancel</button>",
-      "css": ".ds-btn2 { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; height:34px; padding:0 16px; border:1px solid rgba(255,255,255,0.09); border-radius:9px; background:#252529; color:#fafafa; font-size:13px; font-weight:500; cursor:pointer; } .ds-btn2:hover { background:#2d2d33; } .ds-btn2:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
+      "css": ".ds-btn2 { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; height:36px; padding:0 16px; border:1px solid rgba(255,255,255,0.09); border-radius:9px; background:#252529; color:#fafafa; font-size:14px; font-weight:500; cursor:pointer; } .ds-btn2:hover { background:#2d2d33; } .ds-btn2:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
     },
     {
       "name": "Filter Chips",
       "kind": "chip",
       "refersTo": "chip",
-      "description": "Square uppercase filters; active takes the active tone.",
+      "description": "Pill filters; the active one is white with dark text.",
       "html": "<div class=\"ds-chips\"><button class=\"ds-chip on\">All</button><button class=\"ds-chip\">Wins</button><button class=\"ds-chip\">Losses</button></div>",
       "css": ".ds-chips { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); display:flex; gap:6px; } .ds-chip { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; padding:4px 12px; border:1px solid rgba(255,255,255,0.09); border-radius:9999px; background:#141417; color:#b6b5bf; font-size:13px; font-weight:500; cursor:pointer; } .ds-chip:hover { background:#252529; color:#fafafa; } .ds-chip.on { background:#fff; border-color:transparent; color:#111111; } .ds-chip:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
     },
@@ -566,7 +596,7 @@
       "name": "Search Input",
       "kind": "input",
       "refersTo": "input",
-      "description": "Square field; border takes the mode accent on focus.",
+      "description": "Rounded 9px field; the border takes the mode accent on focus.",
       "html": "<input class=\"ds-input\" placeholder=\"Search champion\" />",
       "css": ".ds-input { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; width:220px; padding:6px 12px; border:1px solid rgba(255,255,255,0.09); border-radius:9px; background:#141417; color:#fafafa; font-size:13px; } .ds-input::placeholder { color:#71717a; } .ds-input:hover { border-color:rgba(255,255,255,0.18); } .ds-input:focus { outline:none; border-color:#8b5cf6; }"
     },
@@ -574,9 +604,9 @@
       "name": "Sidebar Navigation",
       "kind": "nav",
       "refersTo": "nav-item",
-      "description": "Active item: active tone, inset seam ring, light-step text.",
-      "html": "<nav class=\"ds-nav\"><h2 class=\"ds-nav-h\">Matches</h2><a class=\"ds-nav-i on\" href=\"#\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 12h18M3 6h18M3 18h18\"/></svg>Match History</a><a class=\"ds-nav-i\" href=\"#\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 3v18h18\"/><path d=\"m7 14 4-4 4 4 5-6\"/></svg>Trends</a></nav>",
-      "css": ".ds-nav { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); display:flex; flex-direction:column; gap:2px; width:200px; padding:12px 8px; background:#0d0d10; } .ds-nav-h { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; margin:0 0 6px; padding:0 10px; font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#85858b; } .ds-nav-i { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:15px; font-size:13px; font-weight:500; color:#b6b5bf; text-decoration:none; } .ds-nav-i svg { opacity:.7; } .ds-nav-i:hover { background:#19191e; color:#fafafa; } .ds-nav-i:focus-visible { outline:2px solid #8b5cf6; outline-offset:-2px; } .ds-nav-i.on { background:#252529; box-shadow:inset 0 0 0 1px rgba(255,255,255,0.18); color:#c084fc; } .ds-nav-i.on svg { opacity:1; }"
+      "description": "Expanded rail: 9px rows; the active one has bright ink on the active card tone.",
+      "html": "<nav class=\"ds-nav\"><h2 class=\"ds-nav-h\">Analytics</h2><a class=\"ds-nav-i on\" href=\"#\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 12h18M3 6h18M3 18h18\"/></svg>Match History</a><a class=\"ds-nav-i\" href=\"#\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 3v18h18\"/><path d=\"m7 14 4-4 4 4 5-6\"/></svg>Trends</a></nav>",
+      "css": ".ds-nav { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); display:flex; flex-direction:column; gap:2px; width:200px; padding:12px 8px; background:#0d0d10; } .ds-nav-h { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; margin:0 0 6px; padding:0 10px; font-size:13px; font-weight:500; color:#85858b; } .ds-nav-i { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; display:flex; align-items:center; gap:10px; height:41px; padding:0 12px; border-radius:9px; font-size:14px; font-weight:500; color:#b6b5bf; text-decoration:none; } .ds-nav-i svg { opacity:.7; } .ds-nav-i:hover { background:#19191e; color:#fafafa; } .ds-nav-i:focus-visible { outline:2px solid #8b5cf6; outline-offset:-2px; } .ds-nav-i.on { background:#252529; color:#fafafa; } .ds-nav-i.on svg { opacity:1; }"
     },
     {
       "name": "Panel with Stats",
@@ -628,7 +658,7 @@
       },
       {
         "name": "The Neutral Page Heading Rule",
-        "body": "Page titles are neutral ink; panel headings take the mode's light step. Values carry meaning colours; headings never do.",
+        "body": "Page titles, section and panel headings are neutral ink. Values carry meaning colours; headings never do.",
         "section": "typography"
       },
       {
@@ -640,7 +670,8 @@
     "dos": [
       "**Do** use the window black and the card tone with a 1px seam for every panel.",
       "**Do** use the shared corner sizes for list items, controls, panels and tiles.",
-      "**Do** make the primary button white with dark text in every mode.",
+      "**Do** make the primary button white with dark text in every mode of the dark theme, and let `--theme-button` reverse it in Light.",
+      "**Do** check a new view in both themes.",
       "**Do** colour every graded value with the quality ladder, average in lilac, and give perfect results animated gold.",
       "**Do** make charts and percentage bars green or red by whether the result is good, unless the series is a category.",
       "**Do** build cards from `.app-tile` or `.glass-card`, and give a clickable card `rounded-card` or `rounded-panel` on a link or button so it lifts.",
