@@ -83,6 +83,7 @@ export function storeSgpBatch(
     const summary = game?.json ?? game;
     const gameId = Number(summary?.gameId);
     if (!wanted.has(gameId)) continue;
+    db.saveGameExtra(gameId, "sgp_summary", summary);
     db.refreshParticipantTelemetry({ ...summary, gameId });
     const timeline = timelineOf.get(gameId);
     const parsed = timeline ? parseTimeline(timeline) : null;

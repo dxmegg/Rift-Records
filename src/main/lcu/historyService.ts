@@ -71,9 +71,8 @@ export async function fetchClientTimeline(gameId: number): Promise<number> {
   return frameCount(parsed);
 }
 
-// The match history service has what the client leaves out for Mayhem and ARAM: the whole
-// timeline (items, skill order, per-minute stats) and every number of the match summary
-export async function fetchFullMatchData(gameId: number): Promise<void> {
+// The summary as the service sends it, and a way to ask for the rest of the same game
+async function fetchSummary(gameId: number) {
   const known = db.resolveGamePlatform(gameId);
   const guess = known ? null : db.platformGuesses(gameId);
   const platforms = known ? [known] : guess!.platforms;
@@ -109,6 +108,14 @@ export async function fetchFullMatchData(gameId: number): Promise<void> {
   }
   if (!platform && failure) throw failure;
   if (!platform) throw new SgpHttpError(404, `SUMMARY on ${platforms.join(", ")}`);
+  db.saveGameExtra(gameId, "sgp_summary", summary);
+  return { summary, platform, get };
+}
+
+// The match history service has what the client leaves out for Mayhem and ARAM: the whole
+// timeline (items, skill order, per-minute stats) and every number of the match summary
+export async function fetchFullMatchData(gameId: number): Promise<void> {
+  const { summary, platform, get } = await fetchSummary(gameId);
   const details = await get(platform, "DETAILS");
   const parsed = parseTimeline(details);
   if (parsed.frames.length === 0) throw new Error(`Empty timeline for game ${gameId}`);
@@ -187,6 +194,36 @@ export async function syncFullMatchData(): Promise<void> {
       // Like the downloader does, so restarts stop asking
       if (miss === "set-aside") db.markIgnoredGame(gameId);
     }
+  }
+}
+
+const SUMMARY_BATCH = 10;
+// shortcut: a game the service no longer holds is asked again each start; store the miss if that costs too much
+const summaryTried = new Set<number>();
+
+// Games stored before whole summaries were kept, a few per poll, newest first
+export async function syncMatchSummaries(): Promise<void> {
+  const ignored = db.getIgnoredGameIds();
+  const pending = db
+    .listGamesMissingSummary()
+    .filter((g) => !summaryTried.has(g.game_id) && !ignored.has(g.game_id))
+    .slice(0, SUMMARY_BATCH);
+  for (const { game_id: gameId, game_creation: created } of pending) {
+    if (await isInGame()) return;
+    try {
+      await fetchSummary(gameId);
+    } catch (err) {
+      const status = err instanceof SgpHttpError ? err.status : null;
+      console.log(`[summary] fetch failed for game ${gameId}:`, err);
+      // Throttled or down: the same game again on a later poll
+      if (fullDataMiss(status, Date.now() - created) === "later") return;
+      // Anything but "not there" may be an outage: stop this round instead of using up the list
+      if (status !== 404) {
+        summaryTried.add(gameId);
+        return;
+      }
+    }
+    summaryTried.add(gameId);
   }
 }
 

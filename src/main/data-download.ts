@@ -606,6 +606,7 @@ async function runMatchV5(run: Run, deep: boolean): Promise<void> {
     }
     await runGames(run, games, 0, async ({ gameId }) => {
       const payload = await riot.fetchMatchV5(gameId, platform, signal);
+      db.saveGameExtra(gameId, "match_v5", payload);
       db.refreshParticipantTelemetry(normalize(payload, gameId));
       if (run.mode === "refresh") return { added: "summary" };
       const timeline = await riot

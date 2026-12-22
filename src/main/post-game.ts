@@ -10,7 +10,9 @@ export type PostGameKind =
   | "honor_profile"
   | "statstones"
   | "challenge_changes"
-  | "counters";
+  | "counters"
+  | "lp_change"
+  | "champ_select";
 
 interface Deps {
   get: (url: string) => Promise<unknown>;
@@ -28,6 +30,20 @@ export const HONOR_PROFILE_URL = "lol-honor-v2/v1/profile";
 export const CHALLENGES_URL = "lol-challenges/v1/challenges/local-player";
 export const STATSTONES_URL = "lol-statstones/v1/eog-notifications/";
 export const PROGRESSION_URL = "lol-progression/v1/groups/";
+export const RANKED_URL = "lol-ranked/v1/current-ranked-stats";
+export const CHAMP_SELECT_URL = "lol-champ-select/v1/session";
+
+const RANK_FIELDS = ["tier", "division", "leaguePoints", "wins", "losses"] as const;
+
+// Ranked queues whose standing differs between two reads; the client shows the change only once
+export function lpChanges(before: Row, after: Row): Row[] {
+  const pick = (q: Row) => Object.fromEntries(RANK_FIELDS.map((f) => [f, q[f]]));
+  return Object.entries((after?.queueMap ?? {}) as Row).flatMap(([queue, now]) => {
+    const was = before?.queueMap?.[queue];
+    if (!was || RANK_FIELDS.every((f) => was[f] === (now as Row)[f])) return [];
+    return [{ queue, before: pick(was), after: pick(now as Row) }];
+  });
+}
 
 // Champions whose mastery differs between two reads of the full list
 export function masteryChanges(
@@ -91,6 +107,10 @@ async function mayhemCounters(read: (url: string) => Promise<any>): Promise<Row[
 export function createPostGameCapture({ get, save, delays = [3_000, 20_000, 90_000] }: Deps) {
   let masteryBefore: Row[] | null = null;
   let challengesBefore: Row | null = null;
+  let rankedBefore: Row | null = null;
+  // Champion and pick order swap offers of the current champion select
+  let swaps = new Map<string, Row>();
+  let swapTeam: Row[] = [];
   // The game that just ended; the mastery frames and polls are filed under it
   let endedGame = 0;
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -135,6 +155,8 @@ export function createPostGameCapture({ get, save, delays = [3_000, 20_000, 90_0
       await store(gameId, "challenge_changes", challengeChanges(challengesBefore, challenges));
     }
     await store(gameId, "counters", await mayhemCounters(read));
+    const ranked = await read(RANKED_URL);
+    if (rankedBefore && ranked) await store(gameId, "lp_change", lpChanges(rankedBefore, ranked));
   };
 
   return {
@@ -142,11 +164,33 @@ export function createPostGameCapture({ get, save, delays = [3_000, 20_000, 90_0
       const rows = await read(MASTERY_URL);
       if (Array.isArray(rows)) masteryBefore = rows;
       challengesBefore = (await read(CHALLENGES_URL)) ?? challengesBefore;
+      // No fallback to an older read: the difference would be filed under the wrong game
+      rankedBefore = await read(RANKED_URL);
+    },
+
+    onChampSelect(session: Row, created: boolean) {
+      if (created) swaps = new Map();
+      for (const list of ["trades", "pickOrderSwaps"] as const) {
+        for (const swap of (session?.[list] ?? []) as Row[]) {
+          // Every teammate is listed all the time; only an actual offer says something
+          if (["AVAILABLE", "INVALID"].includes(swap.state)) continue;
+          swaps.set(`${list}:${swap.id}:${swap.state}`, { list, ...swap, at: Date.now() });
+          swapTeam = ((session.myTeam ?? []) as Row[]).map((p) => ({
+            cellId: p.cellId,
+            championId: p.championId,
+            isMe: p.cellId === session.localPlayerCellId,
+          }));
+        }
+      }
     },
 
     onGameEnd(gameId: number) {
       if (!(gameId > 0) || endedGame === gameId) return;
       endedGame = gameId;
+      if (swaps.size > 0) {
+        void store(gameId, "champ_select", { swaps: [...swaps.values()], team: swapTeam });
+        swaps = new Map();
+      }
       for (const delay of delays) {
         const timer = setTimeout(() => {
           timers.delete(timer);

@@ -25,6 +25,10 @@ export {
   saveLiveGameData,
   getLiveGameData,
   savePostGameData,
+  saveGameExtra,
+  getGameExtra,
+  hasGameExtra,
+  listGamesMissingSummary,
   getRecentPostGameData,
 } from "./live-stats";
 export type { LiveStatRecording } from "./live-stats";

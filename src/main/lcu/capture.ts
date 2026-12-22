@@ -1,7 +1,7 @@
 import { createWebSocketConnection, LeagueWebSocket } from "league-connect";
 import { BrowserWindow } from "electron";
 import * as db from "../db";
-import { createPostGameCapture } from "../post-game";
+import { CHAMP_SELECT_URL, createPostGameCapture } from "../post-game";
 import {
   status,
   setStatus,
@@ -153,6 +153,13 @@ function handleFrame(win: BrowserWindow, payload: any): void {
     const gameId = Number(gameData?.gameId);
     if (Number.isFinite(gameId) && gameId > 0) {
       liveGame = { gameId, queueId: Number(gameData?.queue?.id) };
+    }
+    return;
+  }
+
+  if (path === CHAMP_SELECT_URL) {
+    if (payload.eventType !== "Delete" && payload.data) {
+      postGame.onChampSelect(payload.data, payload.eventType === "Create");
     }
     return;
   }

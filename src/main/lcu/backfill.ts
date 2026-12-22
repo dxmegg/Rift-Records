@@ -22,8 +22,10 @@ import {
   rehomeSgpHost,
   fetchAllMatchIds,
   syncFullMatchData,
+  syncMatchSummaries,
   autoFetchTimelineQuiet,
 } from "./historyService";
+import { syncLocalGameFiles } from "./local-files";
 
 // How many new games to accumulate before nudging the UI to re-query, so a long
 // import fills the app in as it runs instead of landing all at once.
@@ -395,5 +397,9 @@ export async function syncGames(win: BrowserWindow) {
   }
 
   await fetchNewGames(win, summoner ?? undefined);
-  if (!(await isInGame())) await syncFullMatchData();
+  if (!(await isInGame())) {
+    await syncFullMatchData();
+    await syncMatchSummaries();
+    await syncLocalGameFiles();
+  }
 }

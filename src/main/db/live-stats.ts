@@ -4,6 +4,7 @@ import { invalidateDashboardCache } from "./dashboard-cache";
 import { applyQueueFilter } from "./filters";
 import { applyEogTelemetry, getEogBlock } from "./eog";
 import { stripEogSecrets, withGameEnd } from "../../shared/eog";
+import { QUEUE_ID_MAYHEM_CUSTOM } from "../../shared/queues";
 import type {
   LiveStatRecord,
   StoredLiveBody,
@@ -147,11 +148,50 @@ export function savePostGameData(gameId: number, puuid: string, kind: string, da
   if (kind === "eog") applyEogTelemetry(gameId);
 }
 
+// Whole answers and files kept for later use: large, and no view reads them yet
+const STORED_ONLY = "('sgp_summary', 'match_v5', 'rofl', 'highlights', 'champ_select')";
+
+// Filed under the account that owns the stored game; a game that isn't stored gets nothing
+export function saveGameExtra(gameId: number, kind: string, data: unknown): void {
+  const puuid = db.prepare("SELECT puuid FROM games WHERE game_id = ?").pluck().get(gameId) as
+    | string
+    | undefined;
+  if (puuid !== undefined) savePostGameData(gameId, puuid, kind, data);
+}
+
+export function getGameExtra(gameId: number, kind: string): unknown {
+  const payload = db
+    .prepare("SELECT payload FROM post_game_data WHERE game_id = ? AND kind = ? LIMIT 1")
+    .pluck()
+    .get(gameId, kind) as Buffer | undefined;
+  return payload ? JSON.parse(gunzipSync(payload).toString("utf8")) : null;
+}
+
+export function hasGameExtra(gameId: number, kind: string): boolean {
+  return !!db
+    .prepare("SELECT 1 FROM post_game_data WHERE game_id = ? AND kind = ? LIMIT 1")
+    .get(gameId, kind);
+}
+
+// Own games the match history service can answer for that have no summary stored yet
+export function listGamesMissingSummary(): Array<{ game_id: number; game_creation: number }> {
+  return db
+    .prepare(
+      `SELECT g.game_id, g.game_creation FROM games g
+       WHERE g.source != 'search-import' AND g.queue_id != ${QUEUE_ID_MAYHEM_CUSTOM}
+         AND NOT EXISTS (SELECT 1 FROM post_game_data p
+                         WHERE p.game_id = g.game_id AND p.kind = 'sgp_summary')
+       ORDER BY g.game_creation DESC LIMIT 5000`,
+    )
+    .all() as Array<{ game_id: number; game_creation: number }>;
+}
+
 // Everything captured after one game except the large end-of-game block, keyed by kind
 export function getPostGameKinds(gameId: number): Record<string, unknown> {
   const rows = db
     .prepare(
-      "SELECT kind, payload FROM post_game_data WHERE game_id = ? AND kind <> 'eog' ORDER BY recorded_at",
+      `SELECT kind, payload FROM post_game_data
+       WHERE game_id = ? AND kind <> 'eog' AND kind NOT IN ${STORED_ONLY} ORDER BY recorded_at`,
     )
     .all(gameId) as Array<{ kind: string; payload: Buffer }>;
   return Object.fromEntries(
@@ -165,8 +205,9 @@ export function getRecentPostGameData(limit = 3): PostGameRecord[] {
     .prepare(
       `SELECT game_id, kind, payload, recorded_at FROM post_game_data
        WHERE game_id IN (
-         SELECT DISTINCT game_id FROM post_game_data ORDER BY game_id DESC LIMIT ?
-       )
+         SELECT DISTINCT game_id FROM post_game_data WHERE kind NOT IN ${STORED_ONLY}
+         ORDER BY game_id DESC LIMIT ?
+       ) AND kind NOT IN ${STORED_ONLY}
        ORDER BY game_id DESC, kind`,
     )
     .all(limit) as Array<{ game_id: number; kind: string; payload: Buffer; recorded_at: number }>;
