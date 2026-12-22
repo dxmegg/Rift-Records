@@ -70,11 +70,7 @@ export function FilterSelect<T extends string | number>(props: NewFilterSelectPr
           role="listbox"
           align="start"
           sideOffset={4}
-          className={`max-h-80 w-auto min-w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-tile border border-lavender/40 p-1 text-popover-foreground ring-1 ring-inset ring-white/[0.03] ${
-            props.variant === "segmented"
-              ? "bg-lol-card"
-              : "bg-[linear-gradient(160deg,var(--theme-card-hover),var(--theme-card))]"
-          }`}
+          className="scroll-themed flex max-h-80 w-auto min-w-[var(--radix-popover-trigger-width)] flex-col gap-0.5 overflow-y-auto p-1.5 text-popover-foreground"
         >
           {props.allowClear && (
             <button
@@ -82,10 +78,8 @@ export function FilterSelect<T extends string | number>(props: NewFilterSelectPr
               role="option"
               aria-selected={props.value === undefined}
               onClick={() => selectOption(undefined)}
-              className={`block w-full whitespace-nowrap rounded-tile px-2.5 py-1.5 text-left text-caption font-bold transition-colors ${
-                props.value === undefined
-                  ? "bg-lavender/20 text-lol-text-bright"
-                  : "text-lol-text hover:bg-lavender/10 hover:text-lol-text-bright"
+              className={`block w-full shrink-0 whitespace-nowrap px-3 py-2 text-left text-body font-medium ${
+                props.value === undefined ? "" : "text-lol-text"
               }`}
             >
               {props.placeholder}
@@ -98,10 +92,8 @@ export function FilterSelect<T extends string | number>(props: NewFilterSelectPr
               role="option"
               aria-selected={option.value === props.value}
               onClick={() => selectOption(option.value)}
-              className={`block w-full whitespace-nowrap rounded-tile px-2.5 py-1.5 text-left text-caption font-bold transition-colors ${
-                option.value === props.value
-                  ? "bg-lavender/20 text-lol-text-bright"
-                  : "text-lol-text hover:bg-lavender/10 hover:text-lol-text-bright"
+              className={`block w-full shrink-0 whitespace-nowrap px-3 py-2 text-left text-body font-medium ${
+                option.value === props.value ? "" : "text-lol-text"
               }`}
             >
               {option.label}

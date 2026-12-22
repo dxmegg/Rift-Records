@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { DEV_ONLY_PATHS, LIVE_PATH, NAV_GROUPS, NAV_ICONS, TABS, isPathActive } from "./Sidebar";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { Check, ChevronDown, CircleHelp } from "lucide-react";
-import icon from "../../../assets/icon.png";
+import die from "../../../assets/die.png";
 
 const COLLAPSED_KEY = "rr-sidebar-collapsed";
 
@@ -274,13 +274,13 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
         }`}
       >
         <img
-          src={icon}
+          src={die}
           alt=""
-          className={`shrink-0 ${compact ? "size-12 [@media(max-height:745px)]:size-10" : "size-8"}`}
+          className={`shrink-0 ${compact ? "size-11 [@media(max-height:745px)]:size-9" : "size-10"}`}
         />
         {!compact && (
-          <span className="truncate text-[19px] font-semibold tracking-[-0.05em]">
-            Rift <span className="text-lavender">Records</span>
+          <span className="whitespace-nowrap text-[22px] font-bold tracking-[-0.05em]">
+            Rift <span className="text-brand">Records</span>
           </span>
         )}
       </div>

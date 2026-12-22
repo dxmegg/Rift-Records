@@ -88,7 +88,7 @@ export default function Live() {
   const live = useLiveFull({ paused, demo });
   const { snapshot, status, history, peaks, generation } = live;
   const game = snapshot?.game;
-  const { session } = useLiveGame(false, !demo && !snapshot && status !== "ended");
+  const { session } = useLiveGame(false, !demo && !snapshot);
   const phase = live.phase ?? session?.phase;
   const client = useLcuStatus();
   const clientText =
@@ -228,6 +228,21 @@ export default function Live() {
     ? "League's live data does not include augment picks."
     : undefined;
 
+  const endedAction =
+    saved === "saved" && live.gameId !== null ? (
+      <Button size="sm" asChild>
+        <Link to={`/match/${live.gameId}`}>Open match details</Link>
+      </Button>
+    ) : (
+      <p className="text-body text-lol-text" role="status">
+        {live.gameId === null
+          ? "Match ID unavailable."
+          : saved === "late"
+            ? "Match details are temporarily unavailable. The link will appear when the match is saved."
+            : "Waiting for match details"}
+      </p>
+    );
+
   const sampleControl = devMode && (
     <FilterChip
       onClick={() => {
@@ -321,26 +336,15 @@ export default function Live() {
         </Panel>
       )}
 
-      {ended && (
-        <Panel variant="tile">
-          {saved === "saved" && live.gameId !== null ? (
-            <Button size="sm" asChild>
-              <Link to={`/match/${live.gameId}`}>Open match details</Link>
-            </Button>
-          ) : (
-            <p className="text-body text-lol-text" role="status">
-              {live.gameId === null
-                ? "Match ID unavailable."
-                : saved === "late"
-                  ? "Match details are temporarily unavailable. The link will appear when the match is saved."
-                  : "Waiting for match details"}
-            </p>
-          )}
-        </Panel>
-      )}
+      {ended && game && <Panel variant="tile">{endedAction}</Panel>}
 
       {!snapshot || !game ? (
-        (session || !ended) && <ClientStatePanel session={session} client={client} phase={phase} />
+        <ClientStatePanel
+          session={session}
+          client={client}
+          phase={phase}
+          action={ended ? endedAction : undefined}
+        />
       ) : (
         // Keyed by game. Your stats stay in their own column on a wide window; on a narrow one
         // both columns dissolve so the teams come right after your summary

@@ -21,7 +21,6 @@
   --color-secondary-foreground: var(--theme-text-bright);
   --color-muted: var(--theme-card-hover);
   --color-muted-foreground: var(--theme-text);
-  --color-accent-foreground: var(--theme-text-bright);
   --color-destructive: var(--theme-loss);
   --color-border: var(--theme-border);
   --color-input: var(--theme-border);
@@ -32,11 +31,6 @@
    Spacing = Tailwind's default 4px scale. One radius for the whole app (8px).
    shortcut: legacy lol-*, fg-*, crimson, accent tokens below stay until their ~2800 usages are migrated. */
 @theme inline {
-  --color-brand-bg: var(--theme-bg);
-  --color-brand-text: var(--theme-text-bright);
-  --color-brand-primary: var(--theme-crimson);
-  --color-brand-accent: var(--theme-gold);
-  --color-brand-win: var(--theme-win);
   --color-brand-loss: var(--theme-loss);
   --radius-app: 0.5rem;
   --radius-item: var(--theme-radius-item);
@@ -46,6 +40,7 @@
   --radius-inner: var(--theme-radius-inner);
   --radius-panel: var(--theme-radius-panel);
   --color-lavender: var(--theme-lavender);
+  --color-brand: var(--theme-brand);
   --color-lol-crimson: var(--theme-crimson, #a50f15);
   --color-lol-crimson-bright: var(--theme-crimson-bright, #c41e28);
   --color-lol-violet: var(--theme-violet, #a98bff);
@@ -60,7 +55,6 @@
   --color-on-accent: var(--theme-on-accent);
   --color-button: var(--theme-button);
   --color-on-button: var(--theme-on-button);
-  --color-ink-disabled: var(--theme-text-disabled);
   --color-on-win: var(--theme-on-win);
   --color-on-loss: var(--theme-on-loss);
   --color-on-ace: var(--theme-on-ace);
@@ -132,7 +126,6 @@
   --color-fg-muted: var(--theme-foreground-muted, #8a8f98);
   --color-fg-subtle: var(--theme-foreground-subtle, rgba(255, 255, 255, 0.6));
   --color-accent: var(--theme-accent, #c9a24d);
-  --color-accent-bright: var(--theme-accent-bright, #e8c46a);
   --color-line: var(--theme-border);
   --color-line-hover: var(--theme-border-hover, #5a5560);
   --color-flint: var(--theme-flint, #8a8f95);
@@ -159,7 +152,6 @@
   --theme-radius-panel: 22px;
   --theme-radius-inner: 14px;
   --theme-space-gap: clamp(16px, calc(var(--cw, 1200px) * 0.0142), 30px);
-  --theme-space-tile: 12px;
   --tile-radius: var(--theme-radius-panel);
   --tile-padding: var(--theme-space-panel);
   --theme-font-display: "Geist Variable", Geist, "Segoe UI", system-ui, sans-serif;
@@ -194,6 +186,8 @@ html:not([data-art="off"]) .on-art {
   --theme-text-disabled: #71717a;
   /* Reference palette (Rift Records redesign): detail lavender, result mint and coral */
   --theme-lavender: var(--accent-light);
+  /* The wordmark: royal purple */
+  --theme-brand: #9d4bf5;
   --theme-positive: #64ddb1;
   --theme-negative: #ff8b9b;
   --theme-topbar: rgba(11, 11, 14, 0.96);
@@ -211,7 +205,6 @@ html:not([data-art="off"]) .on-art {
   --theme-gold-light: #f5e0a8;
   --theme-accent: #e6bc63;
   --theme-accent-bright: #f5e0a8;
-  --theme-accent-glow: rgba(230, 188, 99, 0.45);
   --theme-win: #5ed8aa;
   --theme-loss: #cc4a55;
   /* Loss red for small text: #cc4a55 is 4.2:1 on a card; fills and edges keep it */
@@ -237,8 +230,6 @@ html:not([data-art="off"]) .on-art {
   --theme-sky: #74c7ff;
   --theme-blue: #5f86e8;
   --theme-teal: #3fb6ae;
-  --theme-orange-dark: #c0661f;
-  --theme-brown: #a98262;
 }
 
 /* Settings > Appearance > Accent. Also works on any element, for the colour swatches. White text
@@ -294,6 +285,7 @@ html[data-theme="light"] {
   --theme-flint: #6b6b75;
   --theme-text-disabled: #9a9aa3;
   --theme-lavender: color-mix(in srgb, var(--theme-crimson) 80%, black);
+  --theme-brand: #6a1fbf;
   --theme-crimson-bright: var(--theme-crimson);
   --theme-positive: #0f7a58;
   --theme-negative: #c2293f;
@@ -307,7 +299,6 @@ html[data-theme="light"] {
   --theme-gold-light: #b07d0a;
   --theme-accent: #8a6100;
   --theme-accent-bright: #b07d0a;
-  --theme-accent-glow: rgba(138, 97, 0, 0.3);
   --theme-win: #0f7a58;
   --theme-loss: #c02d3c;
   --theme-loss-text: #b8283a;
@@ -328,8 +319,6 @@ html[data-theme="light"] {
   --theme-sky: #0a6fb0;
   --theme-blue: #3457c4;
   --theme-teal: #0f766e;
-  --theme-orange-dark: #9a4d12;
-  --theme-brown: #7a5638;
 }
 /* White labels on a solid red fill, white switch knobs */
 .keep-white {
@@ -489,7 +478,6 @@ h3 {
   /* .app-tile is THE tile style: edit it (and --tile-radius / --tile-padding in :root) and every tile follows.
      .app-tile-featured adds the coloured top edge and corner glow for the one tile that should stand out. */
   .glass-card,
-  .glass-surface,
   .app-tile {
     position: relative;
     border: 1px solid var(--theme-border);
@@ -738,19 +726,6 @@ h3 {
     background: rgba(255, 255, 255, 0.03);
   }
 
-  .data-table .tbl tbody tr {
-    transition: background-color 80ms;
-  }
-
-  .data-table .tbl tbody td {
-    border-top: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
-  }
-
-  .data-table .tbl tbody tr:hover {
-    background: rgba(255, 255, 255, 0.03);
-  }
-
   .tbl .nm {
     display: flex;
     align-items: center;
@@ -853,33 +828,6 @@ h3 {
     width: 100%;
     height: auto;
     display: block;
-  }
-
-  .wk {
-    display: flex;
-    gap: 10px;
-    align-items: flex-end;
-    height: 130px;
-  }
-
-  .wk > div {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
-    height: 100%;
-    font-size: 12px;
-    color: var(--theme-foreground-muted);
-  }
-
-  .wk > div > i {
-    display: block;
-    width: 100%;
-    max-width: 38px;
-    border-radius: var(--theme-radius-item) var(--theme-radius-item) 0 0;
-    background: var(--theme-crimson);
   }
 
   .mk0 {
@@ -1048,6 +996,57 @@ main > .animate-in > * > :nth-child(n + 5) {
   --tw-exit-translate-y: 6px;
 }
 
+/* Menus and dropdowns share one surface: every popover and select, and hand-made lists via rr-menu */
+.rr-menu,
+[data-slot="popover-content"],
+[data-slot="select-content"] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--theme-lavender) 7%, var(--theme-card)),
+    var(--theme-card) 88px
+  );
+  border: 1px solid color-mix(in srgb, var(--theme-lavender) 20%, var(--theme-border));
+  border-radius: 16px;
+  box-shadow:
+    0 24px 56px -20px rgb(0 0 0 / 0.7),
+    0 4px 12px rgb(0 0 0 / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+:is(.rr-menu, [data-slot="popover-content"][role="listbox"], [data-slot="select-content"])
+  :is([role="option"], [role="menuitem"], [role="menuitemcheckbox"]) {
+  border-radius: 10px;
+  transition:
+    background-color 160ms var(--motion-ease),
+    color 160ms var(--motion-ease);
+}
+:is(.rr-menu, [data-slot="popover-content"][role="listbox"], [data-slot="select-content"])
+  :is([role="option"], [role="menuitem"], [role="menuitemcheckbox"]):is(
+    :hover,
+    [data-highlighted]
+  ):not(:disabled) {
+  background-color: color-mix(in srgb, var(--theme-lavender) 13%, transparent);
+  color: var(--theme-text-bright);
+  /* A row of a list stays put: the app's button lift would jump here */
+  transform: none;
+}
+:is(.rr-menu, [data-slot="popover-content"][role="listbox"], [data-slot="select-content"])
+  [aria-selected="true"] {
+  background-color: color-mix(in srgb, var(--theme-lavender) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--theme-lavender) 26%, transparent);
+  color: var(--theme-text-bright);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rr-menu-in {
+    animation: rr-menu-in var(--motion-popup) var(--motion-ease) backwards;
+  }
+}
+@keyframes rr-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
 [role="progressbar"] > * {
   transition: transform 600ms var(--motion-ease);
 }
@@ -1136,19 +1135,6 @@ html[data-motion="off"] .progress-sweep {
   background: color-mix(in srgb, var(--color-lol-border) 65%, transparent);
 }
 
-/* Scroll containers flush against the window edge: the frameless window keeps a
-   ~5px resize border there, which swallows a thin scrollbar. Widen the track and
-   inset the thumb with a transparent border so it stays grabbable. */
-.scrollbar-edge::-webkit-scrollbar {
-  width: 16px;
-}
-
-.scrollbar-edge::-webkit-scrollbar-thumb {
-  border: 4px solid transparent;
-  background-clip: content-box;
-  border-radius: var(--theme-radius-tile);
-}
-
 /* Drag region for custom title bar */
 .titlebar-drag {
   -webkit-app-region: drag;
@@ -1159,20 +1145,6 @@ html[data-motion="off"] .progress-sweep {
 }
 
 @layer utilities {
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .no-scrollbar {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-  }
-
-  .cv-row {
-    content-visibility: auto;
-    contain-intrinsic-size: 0 50px;
-  }
-
   .font-display {
     font-family: var(
       --theme-font-display,
@@ -1221,6 +1193,24 @@ html[data-motion="off"] .progress-sweep {
     )
     100% 0 / 250% 100%;
   animation: prestige-shine 4s ease-in-out infinite;
+}
+/* A gold score keeps the pill behind it: its sweep would otherwise clip the fill to the digits */
+.score-pill.prestige-value {
+  --pill: color-mix(in srgb, var(--color-white) 6%, transparent);
+  background-image:
+    linear-gradient(
+      100deg,
+      var(--theme-gold) 40%,
+      var(--theme-gold-light) 50%,
+      var(--theme-gold) 60%
+    ),
+    linear-gradient(var(--pill), var(--pill));
+  background-color: transparent;
+  -webkit-background-clip: text, border-box;
+  background-clip: text, border-box;
+  background-size:
+    250% 100%,
+    100% 100%;
 }
 html[data-motion="off"] .prestige-value {
   text-shadow: 0 0 8px color-mix(in oklab, var(--theme-gold) 35%, transparent);

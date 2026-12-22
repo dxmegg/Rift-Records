@@ -95,8 +95,6 @@ export const DEV_ONLY_PATHS = ["/runes", "/challenges"];
 
 // The pages reached through the Dev tab keep its top bar button lit
 export const WIP_PATHS = ["/wip", "/debug", "/season-recap"];
-// Still under /wip, but reached from Settings, which lights the top bar's gear instead
-export const SETTINGS_PATH_UNDER_WIP = "/wip/database-manager";
 
 export const isPathActive = (pathname: string, to: string) =>
   pathname === to || pathname.startsWith(`${to}/`);

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useMemo, useState } from "react";
 import type { MatchListItem } from "../../shared/api";
 import {
@@ -363,7 +364,7 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
   );
 }
 
-export default function Tools() {
+export default function ScoreSimulator() {
   const champData = useChampionData();
   const [account] = useActiveAccount();
   const queue = useScopedQueue(undefined);
@@ -397,6 +398,9 @@ export default function Tools() {
           <span className="block max-w-3xl">
             Choose a recent match and play with its stats to learn what matters most. The result,
             from 10 to 100, rates your performance.
+            <Link to="/tools" className="mt-2 block text-caption hover:text-lol-text-bright">
+              ← Tools
+            </Link>
           </span>
         }
       >

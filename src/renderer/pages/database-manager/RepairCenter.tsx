@@ -110,10 +110,7 @@ export default function RepairCenter() {
       <ManagerHeader title="Repair Center" />
       <p className="text-body text-lol-text">
         Each repair works on the whole database. To fix chosen games, plan a repair in the{" "}
-        <Link
-          to="/wip/database-manager/scanner"
-          className="text-lol-crimson-bright hover:underline"
-        >
+        <Link to="/tools/scanner" className="text-lol-crimson-bright hover:underline">
           Scanner
         </Link>
         .
@@ -133,10 +130,7 @@ export default function RepairCenter() {
       </div>
       <p className="text-body text-lol-text">
         Downloads (backfill, timelines) are in the{" "}
-        <Link
-          to="/wip/database-manager/downloader"
-          className="text-lol-crimson-bright hover:underline"
-        >
+        <Link to="/tools/downloader" className="text-lol-crimson-bright hover:underline">
           Data Downloader →
         </Link>
       </p>

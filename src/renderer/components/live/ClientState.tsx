@@ -176,9 +176,11 @@ function QueueProgress({ elapsed, estimated }: { elapsed: number; estimated: num
 function StatusBand({
   info,
   s,
+  action,
 }: {
   info: { title: string; detail: string; tone: ClientTone };
   s: LiveSessionData | null;
+  action?: ReactNode;
 }) {
   const clock = s && clockOf(s);
   const inLobby = s != null && ["Lobby", "Matchmaking", "ReadyCheck"].includes(s.phase);
@@ -190,9 +192,17 @@ function StatusBand({
       <div className="flex flex-wrap items-center justify-between gap-x-10 gap-y-4">
         <div className="flex min-w-0 items-center gap-4" role="status">
           <span
-            className={`h-3.5 w-3.5 shrink-0 rounded-full ${info.tone === "idle" || info.tone === "off" ? "" : "motion-safe:animate-pulse"}`}
-            style={{ background: TONE_COLOR[info.tone] }}
-          />
+            className="grid size-11 shrink-0 place-items-center rounded-full"
+            style={{
+              background: `color-mix(in srgb, ${TONE_COLOR[info.tone]} 14%, transparent)`,
+            }}
+            aria-hidden="true"
+          >
+            <span
+              className={`size-3 rounded-full ${info.tone === "idle" || info.tone === "off" ? "" : "motion-safe:animate-pulse"}`}
+              style={{ background: TONE_COLOR[info.tone] }}
+            />
+          </span>
           <div className="min-w-0">
             <h2 className="font-display text-display font-bold leading-tight text-lol-text-bright">
               {info.title}
@@ -208,6 +218,7 @@ function StatusBand({
             </div>
           </div>
         )}
+        {action}
       </div>
 
       {s?.phase === "Matchmaking" && q?.elapsedSec != null && q.estimatedSec ? (
@@ -369,7 +380,7 @@ function Preparation({ s }: { s: LiveSessionData | null }) {
 
   if (dashboard.error || champions.error) {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-3">
+      <div role="alert" className="col-span-full flex flex-wrap items-center gap-3">
         <EmptyState text="Could not read your saved games." variant="roomy" />
         <Button
           variant="outline"
@@ -384,28 +395,46 @@ function Preparation({ s }: { s: LiveSessionData | null }) {
       </div>
     );
   }
-  if (!dashboard.data) return <EmptyState text="Loading your games…" variant="roomy" />;
+  if (!dashboard.data) {
+    return (
+      <div className="col-span-full">
+        <EmptyState text="Loading your games…" variant="roomy" />
+      </div>
+    );
+  }
 
   // Champion select waits for a champion; the rest reads your history
   if (picking && champions.data) {
-    return <PickRecords s={picking} stats={champions.data} queue={queue} />;
+    return (
+      <div className="col-span-full min-w-0">
+        <PickRecords s={picking} stats={champions.data} queue={queue} />
+      </div>
+    );
   }
 
   const d = dashboard.data;
   if (d.totalGames === 0) {
-    return <EmptyState text={`No saved games for ${label} yet.`} variant="roomy" />;
+    return (
+      <div className="col-span-full">
+        <EmptyState text={`No saved games for ${label} yet.`} variant="roomy" />
+      </div>
+    );
   }
   const afterGame = ["WaitingForStats", "PreEndOfGame", "EndOfGame"].includes(s?.phase ?? "");
 
   return (
-    <div className="grid items-start gap-3 @min-[760px]:grid-cols-2">
+    <>
       <Panel variant="tile">
-        <Title aside={<span className="text-caption text-lol-text">{label} · all time</span>}>
+        <Title
+          aside={
+            <span className="flex flex-col items-end leading-tight">
+              <WinRate wins={d.wins} games={d.totalGames} queue={queue} />
+              <span className="text-caption text-lol-text">all time</span>
+            </span>
+          }
+        >
           {afterGame ? "Latest saved games" : "Recent games"}
         </Title>
-        <p className="mb-3 text-headline">
-          <WinRate wins={d.wins} games={d.totalGames} queue={queue} />
-        </p>
         <ul className="flex flex-col">
           {d.recentForm.slice(0, 6).map((g) => (
             <li key={g.game_id} className="border-b border-lol-border/25 last:border-b-0">
@@ -449,13 +478,16 @@ function Preparation({ s }: { s: LiveSessionData | null }) {
           ))}
         </ul>
       </Panel>
-    </div>
+    </>
   );
 }
 
-function AccountCard({ p }: { p: ClientProfile }) {
+function AccountCard({ p, wide }: { p: ClientProfile; wide: boolean }) {
   return (
-    <Panel variant="tile">
+    <Panel
+      variant="tile"
+      className={`@container col-span-full flex flex-col [.col-span-full+&]:col-span-full! ${wide ? "" : "@min-[960px]:col-span-1"}`}
+    >
       <Title>Signed in as</Title>
       <div className="mb-4 flex items-center gap-3">
         <SummonerIcon iconId={p.profileIconId} size={56} className="rounded-card" />
@@ -476,7 +508,7 @@ function AccountCard({ p }: { p: ClientProfile }) {
           </div>
         </div>
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 @min-[560px]:grid-cols-4">
+      <dl className="grid flex-1 grid-cols-2 content-between gap-x-4 gap-y-3 @min-[560px]:grid-cols-4">
         <Fact label="Presence">{PRESENCE_LABEL[p.presence] ?? (p.presence || "—")}</Fact>
         <Fact label="Region">{p.region || "—"}</Fact>
         <Fact label="Client patch">{p.patch || "—"}</Fact>
@@ -512,29 +544,28 @@ export function ClientStatePanel({
   session,
   client,
   phase,
+  action,
 }: {
   session: LiveSessionData | null;
   client: LcuStatus;
   phase: string | undefined;
+  // What the finished match offers, at the end of the status band
+  action?: ReactNode;
 }) {
   const info = session ? describeClient(session) : describeOffline(client, phase);
   const picking = session?.phase === "ChampSelect";
   const profile = session?.profile;
   return (
     <div className="flex flex-col gap-3">
-      <StatusBand info={info} s={session} />
-      {/* Champion select takes the full width; the account moves below it */}
-      <div
-        className={`grid items-start gap-3 ${profile && !picking ? "@min-[1100px]:grid-cols-[minmax(0,1fr)_420px]" : ""}`}
-      >
-        <div className="@container min-w-0">
+      <StatusBand info={info} s={session} action={action} />
+      {/* Cards of one row share their height; champion select takes the full width */}
+      <div className="@container">
+        <div
+          className={`grid gap-3 @min-[760px]:grid-cols-2 ${profile && !picking ? "@min-[960px]:grid-cols-3" : ""}`}
+        >
           <Preparation s={session} />
+          {profile && <AccountCard p={profile} wide={picking} />}
         </div>
-        {profile && (
-          <div className="@container min-w-0">
-            <AccountCard p={profile} />
-          </div>
-        )}
       </div>
     </div>
   );

@@ -81,11 +81,12 @@ export function NativeUiReplacements() {
   const item = (label: string, command: Parameters<typeof window.api.runEdit>[0], on: boolean) => (
     <button
       type="button"
+      role="menuitem"
       disabled={!on}
       // Keeps the focus and the selection in the field being edited
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => void window.api.runEdit(command)}
-      className="block w-full px-3 py-1.5 text-left text-body text-lol-text-bright hover:bg-white/10 disabled:opacity-40"
+      className="block w-full px-3 py-1.5 text-left text-body text-lol-text-bright disabled:opacity-40"
     >
       {label}
     </button>

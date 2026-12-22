@@ -275,7 +275,7 @@ export function SplashPicker({
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-2 w-[310px] origin-top-right rounded-card border border-lol-crimson/30 bg-lol-card p-4 animate-in fade-in zoom-in-95">
+        <div className="rr-menu rr-menu-in absolute right-0 top-full z-30 mt-2 w-[310px] origin-top-right p-4">
           <div className="mb-3 font-display text-label font-bold uppercase tracking-widest text-lol-text">
             Header art
           </div>

@@ -142,10 +142,7 @@ export function AccountsSections({
       <Section
         title="Saved accounts"
         action={
-          <Link
-            to="/wip/database-manager/repair"
-            className="text-body text-lol-crimson-bright hover:underline"
-          >
+          <Link to="/tools/repair" className="text-body text-lol-crimson-bright hover:underline">
             Merge duplicates in Repair Center ›
           </Link>
         }

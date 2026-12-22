@@ -1,6 +1,6 @@
-import { FlaskConical } from "lucide-react";
+import { ChevronDown, FlaskConical } from "lucide-react";
 import { ModeTiles } from "./Rail";
-import { SETTINGS_PATH_UNDER_WIP, WIP_PATHS, isPathActive } from "./Sidebar";
+import { WIP_PATHS, isPathActive } from "./Sidebar";
 import { Popover, PopoverTrigger, PopoverContent } from "./ui/popover";
 import { useChampionData } from "../hooks/useChampions";
 import { useCallback, useState } from "react";
@@ -80,7 +80,14 @@ const iconButtonClass = (active: boolean, error = false) =>
         : "border-transparent bg-transparent hover:bg-card-active hover:text-lol-text-bright"
   }`;
 const PILL =
-  "titlebar-no-drag flex h-[33px] items-center gap-2 rounded-full border border-line bg-lol-card px-3 text-caption font-medium text-lol-text-bright";
+  "titlebar-no-drag flex h-[33px] items-center gap-2 rounded-full border px-3.5 text-caption font-semibold text-lol-text-bright transition-colors duration-200";
+// The status pill takes a soft tint of its dot
+const STATUS_TINT: Record<LcuStatus, string> = {
+  connected: "border-lol-win/30 bg-lol-win/10",
+  ingame: "border-sky-400/30 bg-sky-400/10",
+  connecting: "border-amber-500/30 bg-amber-500/10",
+  disconnected: "border-lol-loss/30 bg-lol-loss/10",
+};
 
 export function TopBar({
   collapsed,
@@ -94,14 +101,12 @@ export function TopBar({
   // The router keeps its position in history.state.idx; 0 means this is the window's first page
   const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
   const segment = pathname.split("/")[1] ?? "";
-  // The Database Manager lives under /wip but belongs to Settings
-  const inDatabaseManager = isPathActive(pathname, SETTINGS_PATH_UNDER_WIP);
   const [devMode] = useDevMode();
-  const onDev = !inDatabaseManager && WIP_PATHS.some((to) => isPathActive(pathname, to));
+  const onDev = WIP_PATHS.some((to) => isPathActive(pathname, to));
   const champions = useChampionData();
   const champion =
     segment === "champions" ? champions[Number(pathname.split("/")[2])]?.name : undefined;
-  const title = inDatabaseManager ? "Database Manager" : (PAGE_TITLES[segment] ?? segment);
+  const title = PAGE_TITLES[segment] ?? segment;
   const status = useLcuStatus();
   const { running: backfilling } = useBackfill();
   const [mode] = useActiveMode();
@@ -144,7 +149,7 @@ export function TopBar({
       >
         <ChevronLeftIcon className="h-[19px] w-[19px]" />
       </button>
-      <div className={`${PILL} pr-1.5`}>
+      <div className={`${PILL} ${STATUS_TINT[status]} ${backfilling ? "pr-1.5" : ""}`}>
         <span className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
         {STATUS_LABEL[status]}
         {backfilling && (
@@ -159,9 +164,16 @@ export function TopBar({
       </div>
 
       <Popover open={scopeOpen} onOpenChange={setScopeOpen}>
-        <PopoverTrigger className={PILL} aria-label="Match scope">
+        <PopoverTrigger
+          className={`${PILL} border-lavender/30 bg-lavender/10 outline-none hover:border-lavender/55 hover:bg-lavender/20 focus-visible:ring-2 focus-visible:ring-lavender`}
+          aria-label="Match scope"
+        >
           <span className="h-1.5 w-1.5 rounded-full bg-lavender" />
           {mode === "mayhem" ? "ARAM Mayhem" : "All matches"}
+          <ChevronDown
+            aria-hidden
+            className={`size-3.5 text-lol-text transition-transform duration-200 ${scopeOpen ? "rotate-180" : ""}`}
+          />
         </PopoverTrigger>
         <PopoverContent
           align="start"
@@ -210,7 +222,7 @@ export function TopBar({
           to="/settings"
           title="Settings"
           aria-label="Settings"
-          className={({ isActive }) => iconButtonClass(isActive || inDatabaseManager)}
+          className={({ isActive }) => iconButtonClass(isActive)}
         >
           <SettingsIcon className="h-[19px] w-[19px]" />
         </NavLink>

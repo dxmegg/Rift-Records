@@ -76,7 +76,7 @@ const SCOPE_LABELS: Record<number, string> = {
 const scopeQueueLabel = (queue: number | undefined) =>
   queue === undefined ? "all queues" : (SCOPE_LABELS[queue] ?? queueLabel(queue));
 
-export const inspectorPath = (gameId: number) => `/wip/database-manager/game/${gameId}`;
+export const inspectorPath = (gameId: number) => `/tools/game/${gameId}`;
 
 function CheckRow({
   check,

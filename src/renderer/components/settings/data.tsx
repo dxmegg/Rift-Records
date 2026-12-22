@@ -340,10 +340,7 @@ export function DataSections({
       <Section
         title="Backups"
         action={
-          <Link
-            to="/wip/database-manager/backups"
-            className="text-body text-lol-crimson-bright hover:underline"
-          >
+          <Link to="/tools/backups" className="text-body text-lol-crimson-bright hover:underline">
             Back up, restore, check or compare ›
           </Link>
         }

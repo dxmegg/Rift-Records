@@ -17,7 +17,7 @@ import {
 import { BellIcon, XIcon } from "./icons";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
-const JOBS_PATH = "/wip/database-manager/jobs";
+const JOBS_PATH = "/tools/jobs";
 const ENDED: Partial<Record<JobSnapshot["state"], string>> = {
   done: "Finished",
   failed: "Failed",

@@ -2,7 +2,7 @@
 // list rides in the router's navigation state (the window uses a HashRouter), not the address,
 // where thousands of ids would not fit.
 
-export const DOWNLOADER_PATH = "/wip/database-manager/downloader";
+export const DOWNLOADER_PATH = "/tools/downloader";
 
 // from: the page that sent the games, named in the note on the downloader
 export type DownloaderLink = { gameIds: number[]; from: string };

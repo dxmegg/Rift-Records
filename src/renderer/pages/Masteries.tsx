@@ -111,7 +111,7 @@ export default function Masteries() {
             text={
               scoped.length === 0
                 ? "No saved account matches this selection."
-                : "No mastery saved yet. Refresh account data in the Database Manager to fetch it from Riot."
+                : "No mastery saved yet. Refresh account data in Tools › Accounts to fetch it from Riot."
             }
           />
         )}

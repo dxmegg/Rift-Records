@@ -9,6 +9,8 @@ export function fadeOut(element: HTMLElement) {
   const ghost = element.cloneNode(true) as HTMLElement;
   ghost.removeAttribute("role");
   ghost.style.pointerEvents = "none";
+  // Or the copy would replay the opening animation while it fades
+  ghost.style.animation = "none";
   document.body.append(ghost);
   ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, easing: "ease-out" }).onfinish =
     () => ghost.remove();

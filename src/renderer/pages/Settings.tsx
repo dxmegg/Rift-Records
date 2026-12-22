@@ -1,13 +1,4 @@
-import {
-  Settings as Gear,
-  Sparkles,
-  Zap,
-  User,
-  Download,
-  TrendingUp,
-  Globe,
-  Info,
-} from "lucide-react";
+import { Settings as Gear, Sparkles, Zap, User, Download, TrendingUp, Info } from "lucide-react";
 import { PageHeader } from "../components/SplashHero";
 import { ScopeChips } from "../components/StatHeader";
 import { useState } from "react";
@@ -23,7 +14,6 @@ import {
   MatchSections,
   useGeneralSettings,
 } from "../components/settings/general";
-import DatabaseManagerHome from "./database-manager/DatabaseManagerHome";
 
 const SETTINGS_TABS = [
   {
@@ -46,12 +36,6 @@ const SETTINGS_TABS = [
     icon: TrendingUp,
     label: "Diagnostics",
     hint: "Versions, connections and folders",
-  },
-  {
-    id: "manager",
-    icon: Globe,
-    label: "Database Manager",
-    hint: "Download, scan, repair and inspect the database",
   },
   {
     id: "about",
@@ -135,11 +119,6 @@ export default function Settings() {
           {tab === "match" && <MatchSections settings={general} setMode={setMode} />}
           {tab === "diagnostics" && <DiagnosticsSections />}
           {tab === "about" && <AboutSection />}
-          {tab === "manager" && (
-            <div className="lg:col-span-2">
-              <DatabaseManagerHome embedded />
-            </div>
-          )}
         </div>
       </div>
     </div>

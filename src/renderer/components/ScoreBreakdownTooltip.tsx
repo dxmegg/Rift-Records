@@ -404,7 +404,7 @@ export function Breakdown({
           <p className="text-[13px] text-lol-text">
             Grades how you played, not whether you won. From 10 to 100.{" "}
             <Link
-              to="/tools"
+              to="/tools/score"
               className="font-semibold text-lol-crimson-bright hover:text-lol-text-bright"
             >
               How is it calculated? →

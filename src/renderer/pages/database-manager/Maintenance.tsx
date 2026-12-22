@@ -92,10 +92,7 @@ export default function Maintenance() {
         <Link to="/data" className="text-body text-lol-crimson-bright hover:underline">
           Storage ›
         </Link>
-        <Link
-          to="/wip/database-manager/scanner"
-          className="text-body text-lol-crimson-bright hover:underline"
-        >
+        <Link to="/tools/scanner" className="text-body text-lol-crimson-bright hover:underline">
           Full file check in the Scanner ›
         </Link>
         {message && <span className="text-body text-lol-loss-text">{message}</span>}

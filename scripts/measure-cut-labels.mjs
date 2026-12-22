@@ -17,7 +17,7 @@ const SCREENS = [
   "#/misc",
   "#/data",
   "#/settings",
-  "#/wip/database-manager",
+  "#/tools",
 ];
 
 const list = await (await fetch("http://127.0.0.1:9222/json/list")).json();

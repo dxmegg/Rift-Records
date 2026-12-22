@@ -51,6 +51,7 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: ReactN
   return (
     <button
       type="button"
+      role="menuitem"
       onClick={onClick}
       className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-body text-lol-text-bright hover:bg-white/5"
     >
@@ -172,7 +173,7 @@ export default function MatchHistoryTab() {
       toast("Downloading the game again", {
         action: {
           label: "Jobs",
-          onClick: () => navigate("/wip/database-manager/jobs"),
+          onClick: () => navigate("/tools/jobs"),
         },
       });
     } else if (result.reason !== "cancelled") {
@@ -523,9 +524,7 @@ export default function MatchHistoryTab() {
           >
             Copy match ID
           </MenuItem>
-          <MenuItem
-            onClick={() => navigate(`/wip/database-manager/game/${contextMenu.match.game_id}`)}
-          >
+          <MenuItem onClick={() => navigate(`/tools/game/${contextMenu.match.game_id}`)}>
             Open in Game Inspector
           </MenuItem>
           <MenuItem
