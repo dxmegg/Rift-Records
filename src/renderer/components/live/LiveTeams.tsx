@@ -69,30 +69,27 @@ export function LiveTeamStrip({
           Scoreboard · structures and objectives from available events
         </p>
       </div>
-      <div className="grid gap-x-6 @min-[420px]:grid-cols-2 @min-[680px]:grid-cols-3">
-        {metrics.map(([label, left, right, format = String]) => {
-          const valueSize = "text-title";
-          return (
-            <div
-              key={label}
-              className={`grid grid-cols-[1fr_auto_1fr] items-baseline gap-2 self-end border-t border-line py-1 text-body ${map === 12 && label === "Inhibitors" ? "@min-[420px]:col-start-1 @min-[680px]:col-start-auto" : ""}`}
-            >
-              <span
-                className={`text-right font-semibold tabular-nums ${valueSize} ${SIDE.ally.text}`}
-                aria-label={`Your team: ${left ?? "unavailable"}`}
-              >
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(136px,1fr))] gap-2">
+        {metrics.map(([label, left, right, format = String]) => (
+          <div
+            key={label}
+            className="flex flex-col items-center rounded-tile border border-line px-2 py-2"
+          >
+            <span className="text-caption text-lol-text">{label}</span>
+            <span className="flex items-baseline gap-1.5 text-title font-semibold tabular-nums">
+              <span className={SIDE.ally.text} aria-label={`Your team: ${left ?? "unavailable"}`}>
                 {left === null ? "—" : format(left)}
               </span>
-              <span className="text-lol-text">{label}</span>
+              <span className="text-body text-lol-text">/</span>
               <span
-                className={`font-semibold tabular-nums ${valueSize} ${SIDE.enemy.text}`}
+                className={SIDE.enemy.text}
                 aria-label={`Enemy team: ${right ?? "unavailable"}`}
               >
                 {right === null ? "—" : format(right)}
               </span>
-            </div>
-          );
-        })}
+            </span>
+          </div>
+        ))}
       </div>
     </Panel>
   );

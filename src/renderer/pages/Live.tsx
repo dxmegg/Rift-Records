@@ -12,6 +12,7 @@ import { FilterChip } from "../components/FilterChip";
 import { ClientStatePanel } from "../components/live/ClientState";
 import { LiveData } from "../components/live/LiveData";
 import { LiveEvents } from "../components/live/LiveEvents";
+import { LiveOrder } from "../components/live/LiveGameData";
 import { LiveMe, LiveMeSummary } from "../components/live/LiveMe";
 import { LivePulse } from "../components/live/LivePulse";
 import { LiveScouting } from "../components/live/LiveScouting";
@@ -350,8 +351,24 @@ export default function Live() {
         // both columns dissolve so the teams come right after your summary
         <div
           key={viewKey}
-          className="flex flex-col gap-3 @min-[1000px]:grid @min-[1000px]:grid-cols-[clamp(340px,32%,540px)_minmax(0,1fr)] @min-[1000px]:items-start"
+          className={`flex flex-col gap-3 @min-[1000px]:grid @min-[1000px]:grid-cols-[clamp(340px,32%,540px)_minmax(0,1fr)] @min-[1000px]:has-[[data-full-stats]]:items-start ${view === "Overview" ? "" : "@min-[1000px]:items-start"}`}
         >
+          <div
+            className="order-2 flex w-fit flex-wrap gap-1 rounded-full border border-line bg-lol-card/95 p-1 @min-[1000px]:-order-1 @min-[1000px]:col-span-2"
+            role="group"
+            aria-label="Live game view"
+          >
+            {["Overview", ...sections.map((section) => section.name)].map((name) => (
+              <FilterChip
+                key={name}
+                active={view === name}
+                className={`!px-4 !py-2 !text-body ${view === name ? "" : "!border-transparent !bg-transparent"}`}
+                onClick={() => show(name)}
+              >
+                {name}
+              </FilterChip>
+            ))}
+          </div>
           <div className="contents min-w-0 @min-[1000px]:flex @min-[1000px]:flex-col @min-[1000px]:gap-3 @min-[1000px]:self-stretch">
             <div className="@container order-1 min-w-0">
               <LiveMeSummary
@@ -363,7 +380,9 @@ export default function Live() {
                 showCs={showCs}
               />
             </div>
-            <div className="@container order-3 min-w-0 empty:hidden">
+            <div
+              className={`@container order-3 min-w-0 empty:hidden ${view === "Overview" ? "@min-[1000px]:flex-1 @min-[1000px]:[&>*]:h-full" : ""}`}
+            >
               {snapshot.me ? (
                 <LiveMe
                   me={snapshot.me}
@@ -379,24 +398,8 @@ export default function Live() {
               )}
             </div>
           </div>
-          <div className="@container order-2 flex min-w-0 flex-col gap-3 @min-[1000px]:col-start-2">
-            <div
-              className="flex w-fit flex-wrap gap-1 rounded-full border border-line bg-lol-card/95 p-1"
-              role="group"
-              aria-label="Live game view"
-            >
-              {["Overview", ...sections.map((section) => section.name)].map((name) => (
-                <FilterChip
-                  key={name}
-                  active={view === name}
-                  className={`!px-4 !py-2 !text-body ${view === name ? "" : "!border-transparent !bg-transparent"}`}
-                  onClick={() => show(name)}
-                >
-                  {name}
-                </FilterChip>
-              ))}
-            </div>
-            <div className={view === "Overview" ? "flex flex-col gap-3" : "hidden"}>
+          <div className="@container order-2 flex min-w-0 flex-col gap-3">
+            <div className={view === "Overview" ? "flex flex-1 flex-col gap-3" : "hidden"}>
               {ally && enemy && (
                 <LiveTeamStrip
                   ally={ally}
@@ -405,7 +408,7 @@ export default function Live() {
                   eventsReported={snapshot.eventsAvailable ?? snapshot.events.length > 0}
                 />
               )}
-              <div className="grid gap-3 @min-[1150px]:grid-cols-2">
+              <div className="grid flex-1 gap-3 @min-[1150px]:grid-cols-2">
                 {orderedTeams.map((team) => (
                   <LiveTeamTable
                     key={team.team}
@@ -427,6 +430,11 @@ export default function Live() {
                 </div>
               ))}
           </div>
+          {view === "Overview" && (
+            <div className="order-4 min-w-0 empty:hidden @min-[1000px]:col-span-2">
+              <LiveOrder log={live.log} />
+            </div>
+          )}
         </div>
       )}
     </div>
