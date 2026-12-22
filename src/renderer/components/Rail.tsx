@@ -279,8 +279,8 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
           className={`shrink-0 ${compact ? "size-11 [@media(max-height:745px)]:size-9" : "size-10"}`}
         />
         {!compact && (
-          <span className="whitespace-nowrap text-[22px] font-bold tracking-[-0.05em]">
-            Rift <span className="text-brand">Records</span>
+          <span className="text-[19px] font-extrabold leading-none tracking-[-0.04em]">
+            Rift <span className="block text-brand">Records</span>
           </span>
         )}
       </div>
