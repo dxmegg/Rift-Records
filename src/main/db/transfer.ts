@@ -38,6 +38,10 @@ const LOCAL_SETTINGS = new Set([
   "vacuum_pending",
   // Set by the repairs on this database; the file's value says nothing about the one here
   "puuid_reconciled_v1",
+  // Error reporting is consented to on this computer, under this computer's id
+  "report_enabled",
+  "report_notice_seen",
+  "report_install_id",
 ]);
 // Rough cost of importing one record, for the progress bar: a game costs far more than an event
 const IMPORT_WEIGHTS: Record<string, number> = {

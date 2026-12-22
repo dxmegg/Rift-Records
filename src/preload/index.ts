@@ -10,14 +10,9 @@ import type {
   BackfillProgress,
   GamesUpdate,
   BackfillResult,
-  ChampionChallengeAggregates,
   ChampionDetailStats,
   ActivityHeatmapDay,
-  ChampionStatBaseline,
-  ChampionKillDeathPosition,
   ChampionRoleStat,
-  ChampionTimelineAverages,
-  ChampionWeeklyMetrics,
   ElectronAPI,
   LcuStatus,
   MatchFilters,
@@ -27,7 +22,6 @@ import type {
   ImportProgress,
   OwnedItemStats,
   OwnedItemStatsResult,
-  ChampionTeamObjectives,
   TrendsRange,
   EditCommand,
   EditMenuRequest,
@@ -56,21 +50,6 @@ const api: ElectronAPI = {
     ipcRenderer.invoke("db:match-detail", gameId, account),
 
   getTimeline: (gameId: number) => ipcRenderer.invoke("db:timeline-get", gameId),
-
-  getChampionTimelineAverages: (
-    championId: number | null,
-    patch?: string,
-    queue?: number,
-    account?: string,
-  ): Promise<ChampionTimelineAverages> =>
-    ipcRenderer.invoke("db:champion-timeline-averages", championId, patch, queue, account),
-
-  getChampionKillDeathPositions: (
-    championId: number,
-    limit?: number,
-    account?: string,
-  ): Promise<ChampionKillDeathPosition[]> =>
-    ipcRenderer.invoke("db:champion-kill-death-positions", championId, limit, account),
 
   onExportProgress: (callback: (progress: ExportProgress) => void) => {
     const handler = (_event: unknown, progress: ExportProgress) => callback(progress);
@@ -109,23 +88,6 @@ const api: ElectronAPI = {
   ): Promise<ChampionDetailStats> =>
     ipcRenderer.invoke("db:champion-detail-stats", championId, patch, queue, account, timePeriod),
 
-  getChampionChallengeAggregates: (
-    puuid: string,
-    championId: number,
-  ): Promise<ChampionChallengeAggregates> =>
-    ipcRenderer.invoke("db:get-champion-challenge-aggregates", puuid, championId),
-
-  getChampionTeamObjectives: (puuid: string, championId: number): Promise<ChampionTeamObjectives> =>
-    ipcRenderer.invoke("db:get-champion-team-objectives", puuid, championId),
-
-  getChampionStatBaseline: (
-    championId: number,
-    patch?: string,
-    queue?: number,
-    account?: string,
-  ): Promise<ChampionStatBaseline> =>
-    ipcRenderer.invoke("db:champion-stat-baseline", championId, patch, queue, account),
-
   getChampionQueueStats: (
     championId: number | null,
     account?: string,
@@ -151,13 +113,6 @@ const api: ElectronAPI = {
     patch?: string,
   ) => ipcRenderer.invoke("db:champion-keystones", championId, account, timePeriod, queue, patch),
 
-  getChampionRuneStats: (
-    championId: number | null,
-    patch?: string,
-    queue?: number,
-    account?: string,
-  ) => ipcRenderer.invoke("db:champion-rune-stats", championId, patch, queue, account),
-
   getChampionWeeklyWinRate: (
     championId: number | null,
     account?: string,
@@ -166,14 +121,6 @@ const api: ElectronAPI = {
     timePeriod?: HomeTimePeriod,
   ) =>
     ipcRenderer.invoke("db:champion-weekly-winrate", championId, account, queue, patch, timePeriod),
-
-  getChampionWeeklyMetrics: (
-    championId: number,
-    patch?: string,
-    queue?: string,
-    account?: string,
-  ): Promise<ChampionWeeklyMetrics[]> =>
-    ipcRenderer.invoke("db:champion-weekly-metrics", championId, patch, queue, account),
 
   getChampionMatchupList: (
     championId: number | null,

@@ -79,7 +79,7 @@ export function useAccountSettings() {
         setSummonerStatus("Working...");
         const result = await window.api.deleteSummoner(puuid);
         if ("cancelled" in result) {
-          setSummonerStatus(null);
+          setSummonerStatus(result.error ?? null);
           return;
         }
         setSummonerStatus(

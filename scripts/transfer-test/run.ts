@@ -7,7 +7,9 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import Database from "better-sqlite3";
-import { BrowserWindow } from "electron";
+import { BrowserWindow, dialog, ipcMain } from "electron";
+import { registerIpcHandlers } from "../../src/main/ipc-handlers";
+import { setOutsideWriter, writeBlocker } from "../../src/main/jobs";
 import { standoutStat } from "../../src/shared/lastGame";
 import { changeDbFolder, ensureDbFolderAvailable } from "../../src/main/storage";
 import {
@@ -650,6 +652,70 @@ setSetting("auto_start", "false");
 for (const file of [oldFile, oldJson]) await importData(file);
 assert.equal(getSetting("auto_start"), "false");
 assert.equal(getSetting("hide_remakes"), "true");
+// Consent to error reporting never travels with a file
+await openDb("consent-source");
+const consent = ["report_enabled", "report_notice_seen", "report_install_id"];
+for (const key of consent) setSetting(key, "x");
+const consentFile = path.join(base, "export-consent.json.gz");
+await writeExportTo(consentFile);
+await openDb("consent-imported");
+await importData(consentFile);
+assert.deepEqual(
+  consent.map((key) => getSetting(key)),
+  [null, null, null],
+);
+
+// ---- an older file never erases account data nor rolls a newer account back ----
+await openDb("stale-summoner");
+const current = {
+  puuid: ALICE,
+  game_name: "New",
+  tag_line: "EUNE",
+  summoner_id: null,
+  account_id: null,
+  profile_icon: 2,
+  updated_at: 100,
+  platform: "eun1",
+  summoner_level: 200,
+  ranked_solo_json: '{"tier":"GOLD"}',
+  ranked_flex_json: null,
+  mastery_json: null,
+  last_seen: 100,
+  mastery_full_json: "[]",
+  riot_data_at: 90,
+};
+restoreSummonerFull(current);
+restoreSummonerFull({
+  ...current,
+  game_name: "Old",
+  profile_icon: 1,
+  updated_at: 1,
+  ranked_solo_json: '{"tier":"IRON"}',
+  ranked_flex_json: '{"tier":"IRON"}',
+  last_seen: 1,
+  mastery_full_json: undefined,
+  riot_data_at: undefined,
+});
+const stale = () =>
+  db
+    .prepare(
+      "SELECT game_name, profile_icon, ranked_solo_json, ranked_flex_json, mastery_full_json, riot_data_at, updated_at FROM summoner WHERE puuid = ? LIMIT 1",
+    )
+    .get(ALICE);
+const kept = {
+  game_name: "New",
+  profile_icon: 2,
+  ranked_solo_json: '{"tier":"GOLD"}',
+  // Filled from the old file: this database had nothing there
+  ranked_flex_json: '{"tier":"IRON"}',
+  mastery_full_json: "[]",
+  riot_data_at: 90,
+  updated_at: 100,
+};
+assert.deepEqual(stale(), kept);
+// A newer file wins, but a value it lacks leaves the stored one
+restoreSummonerFull({ ...current, game_name: null, updated_at: 200, mastery_full_json: undefined });
+assert.deepEqual(stale(), { ...kept, updated_at: 200 });
 
 // ---- a game owned by an unsaved account goes to the saved one that played it ----
 await openDb("orphan-source");
@@ -1837,6 +1903,68 @@ assert.equal(
   0,
 );
 
+// ---- import, restore and account deletion never run beside another writer ----
+const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
+ipcMain.handle = (channel, listener) => {
+  handlers.set(channel, listener as (...args: unknown[]) => Promise<unknown>);
+};
+registerIpcHandlers();
+await openDb("guards");
+await seed();
+const invoke = (channel: string, ...args: unknown[]) =>
+  handlers.get(channel)!({ sender: {} }, ...args);
+const during: Promise<unknown>[] = [];
+const fakeWindow = {
+  isDestroyed: () => false,
+  webContents: {
+    id: 1,
+    send: (channel: string) => {
+      if (channel !== "data:import-progress" || during.length) return;
+      during.push(invoke("backup:restore", "none"), invoke("db:delete-summoner", BOB));
+    },
+  },
+};
+BrowserWindow.fromWebContents = () => fakeWindow as unknown as BrowserWindow;
+dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [exportFile] });
+let onQuestion = () => {};
+dialog.showMessageBox = async () => {
+  onQuestion();
+  // "Continue without backup"
+  return { response: 1, checkboxChecked: false };
+};
+const refused = (what: string, by: string) => `${what} is unavailable while ${by} is running`;
+assert.equal(((await invoke("data:import")) as { success: boolean }).success, true);
+assert.deepEqual(await Promise.all(during), [
+  { success: false, error: refused("Restore", "Import") },
+  { cancelled: true, error: refused("Delete", "Import") },
+]);
+assert.equal(writeBlocker(), null);
+// A writer that starts while the backup question is open
+const questionBackup = await createBackup("manual");
+// A restore holds the database the same way, until it is done
+const held: (string | null)[] = [];
+fakeWindow.webContents.send = (channel) => {
+  if (channel === "lcu:games-updated") held.push(writeBlocker());
+};
+const swapped = (await invoke("backup:restore", questionBackup.file)) as { success: boolean };
+assert.equal(swapped.success, true);
+assert.deepEqual(held, ["Restore"]);
+assert.equal(writeBlocker(), null);
+for (const [what, channel, arg, extra] of [
+  ["Import", "data:import", undefined, { success: false }],
+  ["Restore", "backup:restore", questionBackup.file, { success: false }],
+  ["Delete", "db:delete-summoner", BOB, { cancelled: true }],
+] as const) {
+  let writer: string | null = null;
+  setOutsideWriter(() => writer);
+  onQuestion = () => {
+    writer = "Other job";
+  };
+  assert.deepEqual(await invoke(channel, arg), { ...extra, error: refused(what, "Other job") });
+}
+assert.ok(listAccountsWithData().some((a) => a.puuid === BOB));
+// The sections below start with nobody writing
+setOutsideWriter(() => null);
 closeDatabase();
 
 // The reader thread's connection: every query in its list exists, and it can run one
@@ -1845,19 +1973,12 @@ openReadOnly(getDbPath());
 const readArgs: Partial<Record<keyof typeof reads, unknown[]>> = {
   getMatchHistory: [1, 0],
   getChampionDetailStats: [1],
-  getChampionChallengeAggregates: ["x", 1],
-  getChampionTeamObjectives: ["x", 1],
-  getChampionStatBaseline: [1],
   getChampionSkillOrders: [1],
   getChampionRecords: [1],
-  getChampionTimelineAverages: [1],
-  getChampionKillDeathPositions: [1],
   getChampionQueueStats: [1],
   getChampionRoleStats: [1],
   getChampionKeystones: [1],
-  getChampionRuneStats: [1],
   getChampionWeeklyWinRate: [1],
-  getChampionWeeklyMetrics: [1],
   getChampionMatchupList: [1],
   getChampionAllyStats: [1],
   getAugmentDetail: [1],

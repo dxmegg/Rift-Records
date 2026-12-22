@@ -8,6 +8,12 @@ export const app = {
   quit: () => {},
 };
 export class BrowserWindow {
+  static getAllWindows(): BrowserWindow[] {
+    return [];
+  }
+  static fromWebContents(): unknown {
+    return null;
+  }
   isDestroyed() {
     return true;
   }
@@ -17,5 +23,21 @@ export const dialog = {
     response: buttons.length === 3 ? 2 : 0,
   }),
 };
-export const ipcMain = { handle: () => {} };
+export const ipcMain = { handle: () => {}, on: () => {} };
+// Imported by the main process modules behind the IPC handlers; nothing here calls them
+export const shell = {};
+export const clipboard = {};
+export const session = {};
+export const screen = {};
+export const Menu = {};
+export const Tray = {};
+export const nativeImage = {};
+export const Notification = {};
+export const net = {};
+export const powerMonitor = {};
+export const globalShortcut = {};
+export const nativeTheme = {};
+export const utilityProcess = {};
+export const safeStorage = {};
+export const webContents = {};
 export const protocol = { registerSchemesAsPrivileged: () => {}, handle: () => {} };

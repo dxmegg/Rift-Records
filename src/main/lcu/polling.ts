@@ -1,5 +1,6 @@
 import { BrowserWindow } from "electron";
 import { setStatus, connect, fetchGameflowPhase, friendlyErrorMessage } from "./connection";
+import { currentTransfer } from "../activity";
 import { backfillRunning, syncGames } from "./backfill";
 import { eogSocket, attachEogListener, stopEogListener } from "./capture";
 import { persistRecording, recordTick } from "./live";
@@ -49,6 +50,10 @@ export async function pollTick(win: BrowserWindow): Promise<string | undefined> 
       // Next tick tries again
     });
   }
+
+  // An import or a restore has the database: a later tick picks the games up
+  const transfer = currentTransfer();
+  if (transfer) return `Sync is paused while ${transfer} is running`;
 
   // A manual backfill is already covering everything this would fetch
   if (backfillRunning || syncing) return;

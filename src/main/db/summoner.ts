@@ -144,28 +144,6 @@ export function upsertSummoner(
   return puuid;
 }
 
-export function getResolvedPlatform(): string | null {
-  const candidates = [
-    getSetting("riot_platform"),
-    getSetting("platform"),
-    (
-      db
-        .prepare(
-          "SELECT platform FROM riot_sync_state WHERE TRIM(platform) <> '' ORDER BY last_sync_at DESC LIMIT 1",
-        )
-        .get() as { platform?: string } | undefined
-    )?.platform,
-    (
-      db
-        .prepare(
-          "SELECT platform FROM summoner WHERE TRIM(platform) <> '' ORDER BY updated_at DESC LIMIT 1",
-        )
-        .get() as { platform?: string } | undefined
-    )?.platform,
-  ];
-  return candidates.find((value): value is string => Boolean(value?.trim()))?.trim() ?? null;
-}
-
 export function restoreSummonerFull(row: {
   puuid: string;
   game_name: string | null;
@@ -187,28 +165,34 @@ export function restoreSummonerFull(row: {
   riot_data_at?: number | null;
   client_data_at?: number | null;
 }): void {
+  const columns = [
+    "game_name",
+    "tag_line",
+    "summoner_id",
+    "account_id",
+    "profile_icon",
+    "updated_at",
+    "platform",
+    "summoner_level",
+    "ranked_solo_json",
+    "ranked_flex_json",
+    "mastery_json",
+    "last_seen",
+    "mastery_full_json",
+    "challenges_json",
+    "honor_json",
+    "riot_data_at",
+    "client_data_at",
+  ];
+  // The newer side (updated_at) wins; a value it lacks never erases the other side's
+  const merge = columns.map(
+    (c) => `${c} = CASE WHEN excluded.updated_at >= summoner.updated_at
+      THEN COALESCE(excluded.${c}, summoner.${c}) ELSE COALESCE(summoner.${c}, excluded.${c}) END`,
+  );
   db.prepare(`
-    INSERT OR REPLACE INTO summoner (
-      puuid,
-      game_name,
-      tag_line,
-      summoner_id,
-      account_id,
-      profile_icon,
-      updated_at,
-      platform,
-      summoner_level,
-      ranked_solo_json,
-      ranked_flex_json,
-      mastery_json,
-      last_seen,
-      mastery_full_json,
-      challenges_json,
-      honor_json,
-      riot_data_at,
-      client_data_at
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO summoner (puuid, ${columns.join(", ")})
+    VALUES (?, ${columns.map(() => "?").join(", ")})
+    ON CONFLICT(puuid) DO UPDATE SET ${merge.join(", ")}
   `).run(
     row.puuid,
     row.game_name,

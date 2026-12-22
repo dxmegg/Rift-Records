@@ -9,7 +9,7 @@ import * as updater from "./updater";
 import * as backup from "./backup";
 import * as dataDownload from "./data-download";
 import { attachJobsWindow, jobs, setOutsideWriter, writeBlocker } from "./jobs";
-import { isBusy, onBusyChange, tracked } from "./activity";
+import { currentTransfer, isBusy, onBusyChange, setTransfer, tracked } from "./activity";
 import {
   checkSteps,
   preflightBlocks,
@@ -249,39 +249,6 @@ export function registerIpcHandlers() {
   );
 
   ipcMain.handle(
-    "db:get-champion-challenge-aggregates",
-    (_event, puuid: string, championId: number) => {
-      if (typeof puuid !== "string" || !Number.isInteger(championId) || championId <= 0) {
-        throw new TypeError("puuid and championId are required");
-      }
-      return read("getChampionChallengeAggregates", puuid, championId);
-    },
-  );
-
-  ipcMain.handle("db:get-champion-team-objectives", (_event, puuid: string, championId: number) => {
-    if (typeof puuid !== "string" || !Number.isInteger(championId) || championId <= 0) {
-      throw new TypeError("puuid and championId are required");
-    }
-    return read("getChampionTeamObjectives", puuid, championId);
-  });
-
-  ipcMain.handle(
-    "db:champion-stat-baseline",
-    (_event, championId: number, patch?: string, queue?: number, account?: string) => {
-      if (!Number.isInteger(championId) || championId <= 0) {
-        throw new TypeError("championId must be a positive integer");
-      }
-      return read(
-        "getChampionStatBaseline",
-        championId,
-        patch,
-        queue == null ? undefined : String(queue),
-        account,
-      );
-    },
-  );
-
-  ipcMain.handle(
     "db:champion-skill-orders",
     (_event, championId: number, patch?: string, queue?: number, account?: string) => {
       return read("getChampionSkillOrders", championId, patch, queue, account);
@@ -299,26 +266,6 @@ export function registerIpcHandlers() {
       timePeriod?: HomeTimePeriod,
     ) => {
       return read("getChampionRecords", championId, patch, queue, account, timePeriod);
-    },
-  );
-
-  ipcMain.handle(
-    "db:champion-timeline-averages",
-    (_event, championId: number | null, patch?: string, queue?: number, account?: string) => {
-      if (championId !== null && (!Number.isInteger(championId) || championId <= 0)) {
-        throw new TypeError("championId must be a positive integer");
-      }
-      return read("getChampionTimelineAverages", championId, patch, queue, account);
-    },
-  );
-
-  ipcMain.handle(
-    "db:champion-kill-death-positions",
-    (_event, championId: number, limit = 500, account?: string) => {
-      if (!Number.isInteger(championId) || championId <= 0) {
-        throw new TypeError("championId must be a positive integer");
-      }
-      return read("getChampionKillDeathPositions", championId, limit, account);
     },
   );
 
@@ -365,13 +312,6 @@ export function registerIpcHandlers() {
   );
 
   ipcMain.handle(
-    "db:champion-rune-stats",
-    (_event, championId: number | null, patch?: string, queue?: number, account?: string) => {
-      return read("getChampionRuneStats", championId, patch, queue, account);
-    },
-  );
-
-  ipcMain.handle(
     "db:champion-weekly-winrate",
     (
       _event,
@@ -382,13 +322,6 @@ export function registerIpcHandlers() {
       timePeriod?: HomeTimePeriod,
     ) => {
       return read("getChampionWeeklyWinRate", championId, account, queue, patch, timePeriod);
-    },
-  );
-
-  ipcMain.handle(
-    "db:champion-weekly-metrics",
-    async (_event, championId: number, patch?: string, queue?: string, account?: string) => {
-      return read("getChampionWeeklyMetrics", championId, patch, queue, account);
     },
   );
 
@@ -599,7 +532,7 @@ export function registerIpcHandlers() {
 
   setOutsideWriter(() => {
     if (lcu.isBackfillRunning()) return "Match history backfill";
-    return null;
+    return currentTransfer();
   });
 
   ipcMain.handle("jobs:state", (event) => {
@@ -909,6 +842,12 @@ export function registerIpcHandlers() {
   });
 
   ipcMain.handle("db:delete-summoner", async (event, puuid: string) => {
+    const blocked = (by: string) => ({
+      cancelled: true,
+      error: `Delete is unavailable while ${by} is running`,
+    });
+    const before = writeBlocker();
+    if (before) return blocked(before);
     const go = await askBackupFirst(
       senderWindow(event),
       "deleting this account",
@@ -916,6 +855,9 @@ export function registerIpcHandlers() {
       false,
     );
     if (!go) return { cancelled: true };
+    // A writer may have started while the question was open
+    const by = writeBlocker();
+    if (by) return blocked(by);
     const result = db.deleteSavedSummoner(puuid);
     invalidateDashboardCacheForAccount(puuid);
     invalidateAllCaches();
@@ -1088,13 +1030,17 @@ export function registerIpcHandlers() {
       if (!(await askBackupFirst(win, "importing", "pre-import", true))) return { success: false };
       // The import ends by rescoring everything, which needs the champion classes
       await dragon.waitForChampionData();
+      // A writer may have started while the questions were open
+      const now = writeBlocker();
+      if (now) return { success: false, error: `Import is unavailable while ${now} is running` };
+      setTransfer("Import");
       const result = await tracked(
         db.importData(dialogResult.filePaths[0], (progress) => {
           if (win && !win.isDestroyed()) {
             win.webContents.send("data:import-progress", progress);
           }
         }),
-      );
+      ).finally(() => setTransfer(null));
       invalidateDashboardCache();
       return {
         success: true,
@@ -1162,12 +1108,23 @@ export function registerIpcHandlers() {
     // The restore closes the database under anything still writing to it
     const by = writeBlocker();
     if (by) return { success: false, error: `Restore is unavailable while ${by} is running` };
+    let late: string | null = null;
+    let mine = false;
     try {
       const result = await tracked(
-        backup.restoreBackup(file, () =>
-          askBackupFirst(senderWindow(event), "restoring", "pre-restore", true),
-        ),
+        backup.restoreBackup(file, async () => {
+          if (!(await askBackupFirst(senderWindow(event), "restoring", "pre-restore", true))) {
+            return false;
+          }
+          // A writer may have started while the question was open
+          late = writeBlocker();
+          if (late) return false;
+          setTransfer("Restore");
+          mine = true;
+          return true;
+        }),
       );
+      if (late) return { success: false, error: `Restore is unavailable while ${late} is running` };
       if (!result) return { success: false, cancelled: true };
       // Everything on screen was read from the database that just got replaced
       invalidateDashboardCache();
@@ -1175,6 +1132,8 @@ export function registerIpcHandlers() {
       return { success: true, games: result.games };
     } catch (err: any) {
       return { success: false, error: err.message };
+    } finally {
+      if (mine) setTransfer(null);
     }
   });
 
