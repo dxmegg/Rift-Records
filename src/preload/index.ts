@@ -72,9 +72,6 @@ const api: ElectronAPI = {
   ): Promise<ChampionKillDeathPosition[]> =>
     ipcRenderer.invoke("db:champion-kill-death-positions", championId, limit, account),
 
-  reparseTimelines: (limit: number): Promise<number> =>
-    ipcRenderer.invoke("db:timeline-reparse", limit),
-
   onExportProgress: (callback: (progress: ExportProgress) => void) => {
     const handler = (_event: unknown, progress: ExportProgress) => callback(progress);
     ipcRenderer.on("data:export-progress", handler);
@@ -269,8 +266,6 @@ const api: ElectronAPI = {
 
   refreshGames: () => ipcRenderer.invoke("lcu:refresh"),
 
-  getProfileData: (gameName: string, tagLine: string, platform: string, force = false) =>
-    ipcRenderer.invoke("riot:profile", gameName, tagLine, platform, force),
   startDataDownload: (options: DataDownloadOptions) =>
     ipcRenderer.invoke("data-download:start", options),
   continueDataDownload: () => ipcRenderer.invoke("data-download:continue"),
@@ -437,7 +432,6 @@ const api: ElectronAPI = {
   getCurrentSummoner: () => ipcRenderer.invoke("lcu:current-summoner"),
   getProfileExtras: () => ipcRenderer.invoke("lcu:profile-extras"),
   getDebugEnabled: () => ipcRenderer.invoke("dbg:get"),
-  setDebugEnabled: (enabled: boolean) => ipcRenderer.invoke("dbg:set", enabled),
 
   onStatusChanged: (callback: (status: LcuStatus) => void) => {
     const handler = (_event: unknown, status: LcuStatus) => callback(status);

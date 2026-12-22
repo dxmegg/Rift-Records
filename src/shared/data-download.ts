@@ -337,9 +337,6 @@ export type DataDownloadState = {
   canContinue: boolean;
 };
 
-// What changed since the last update: the progress, plus rows that are new
-export type DataDownloadUpdate = DataDownloadState;
-
 export const MAX_ROWS = 500;
 
 // Games that failed since `since`, once each, in row order

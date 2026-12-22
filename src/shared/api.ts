@@ -2473,7 +2473,6 @@ export interface ElectronAPI {
   getStoredQueues: () => Promise<number[]>;
   getMatchDetail: (gameId: number, account?: string) => Promise<MatchDetail>;
   getTimeline: (gameId: number) => Promise<TimelineData | null>;
-  reparseTimelines: (limit: number) => Promise<number>;
   toggleFavorite: (gameId: number) => Promise<boolean>;
   getChampionStats: (
     patch?: string,
@@ -2722,13 +2721,6 @@ export interface ElectronAPI {
   getCurrentSummoner: () => Promise<CurrentSummoner>;
   getProfileExtras: () => Promise<ProfileExtras>;
   getDebugEnabled: () => Promise<boolean>;
-  setDebugEnabled: (enabled: boolean) => Promise<void>;
-  getProfileData: (
-    gameName: string,
-    tagLine: string,
-    platform: string,
-    force?: boolean,
-  ) => Promise<ProfileData | { error: string } | null>;
   refreshGames: () => Promise<{ newGames: number; totalGames: number } | { error: string }>;
   startDataDownload: (options: DataDownloadOptions) => Promise<
     | { started: true }

@@ -4,7 +4,6 @@ import fs from "fs";
 import path from "path";
 import * as db from "./db";
 import * as lcu from "./lcu";
-import * as riot from "./riot-api";
 import * as dragon from "./dragon";
 import * as updater from "./updater";
 import * as backup from "./backup";
@@ -175,20 +174,6 @@ function askBackupFirst(
   );
 }
 
-const inFlightRequests = new Map<string, Promise<unknown>>();
-
-function dedupe<T>(key: string, factory: () => Promise<T>): Promise<T> {
-  const existing = inFlightRequests.get(key) as Promise<T> | undefined;
-  if (existing) return existing;
-  const promise = factory();
-  inFlightRequests.set(key, promise);
-  const cleanup = () => {
-    if (inFlightRequests.get(key) === promise) inFlightRequests.delete(key);
-  };
-  promise.then(cleanup, cleanup);
-  return promise;
-}
-
 function assertQueueFilter(queue: number | number[] | undefined) {
   if (queue === undefined) return;
   const values = Array.isArray(queue) ? queue : [queue];
@@ -230,8 +215,6 @@ export function registerIpcHandlers() {
   });
 
   ipcMain.handle("db:timeline-get", (_event, gameId: number) => db.getTimeline(gameId));
-
-  ipcMain.handle("db:timeline-reparse", (_event, limit: number) => db.reparsedTimelines(limit));
 
   ipcMain.handle("db:toggle-favorite", (_event, gameId: number) => {
     return db.toggleFavorite(gameId);
@@ -562,21 +545,6 @@ export function registerIpcHandlers() {
     return { newGames: 0, totalGames: 0 };
   });
 
-  ipcMain.handle(
-    "riot:profile",
-    async (_event, gameName: string, tagLine: string, platform: string, force = false) => {
-      const key = `profile:${platform.toLowerCase()}:${gameName.toLowerCase()}:${tagLine.toLowerCase()}:${force}`;
-      return dedupe(key, async () => {
-        try {
-          return await riot.getProfileDataByRiotId(gameName, tagLine, platform, force);
-        } catch (err) {
-          if (err instanceof riot.RiotApiError && err.status === 404) return null;
-          console.error("Failed to load profile:", riot.friendlyRiotError(err, "account"));
-          return { error: riot.friendlyRiotError(err, "account") };
-        }
-      });
-    },
-  );
   ipcMain.handle("data-download:start", async (event, raw: unknown) => {
     const checked = downloadOptions(raw);
     if (!checked) return { started: false, reason: "unsupported" as const };
@@ -982,11 +950,6 @@ export function registerIpcHandlers() {
     const enabled = db.getSetting("debug_enabled") === "true";
     dbg.setEnabled(enabled);
     return enabled;
-  });
-  ipcMain.handle("dbg:set", (_event, enabled: boolean) => {
-    const value = enabled === true;
-    db.setSetting("debug_enabled", String(value));
-    dbg.setEnabled(value);
   });
 
   // Auto-start registers the app by its own path, which an unpackaged run does
