@@ -15,6 +15,19 @@ interface ChampionComboboxProps {
   showControls?: boolean;
 }
 
+// Every champion by name, one entry each: the mode copies share the champion's name
+export function useAllChampions() {
+  const champData = useChampionData();
+  return useMemo(
+    () =>
+      Object.entries(champData)
+        .map(([id, c]) => ({ id: Number(id), name: c.name }))
+        .filter((c) => c.id < MODE_CHAMPION_OFFSET)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [champData],
+  );
+}
+
 export function ChampionCombobox({
   value,
   onChange,
@@ -31,20 +44,12 @@ export function ChampionCombobox({
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const allChampions = useMemo(() => {
-    return (
-      Object.entries(champData)
-        .map(([id, c]) => ({ id: Number(id), name: c.name }))
-        // The mode copies share the champion's name: one entry per champion
-        .filter((c) => c.id < MODE_CHAMPION_OFFSET)
-        .sort((a, b) => a.name.localeCompare(b.name))
-    );
-  }, [champData]);
+  const allChampions = useAllChampions();
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return allChampions.slice(0, 40);
-    return allChampions.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 40);
+    if (!q) return allChampions;
+    return allChampions.filter((c) => c.name.toLowerCase().includes(q));
   }, [allChampions, query]);
 
   useEffect(() => {

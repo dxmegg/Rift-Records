@@ -27,7 +27,6 @@ import {
 } from "../hooks/useChampions";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useScopedIpc } from "../hooks/useIpc";
-import { useSplashSrc } from "../hooks/useSplashSrc";
 import { CHAMPION_CENTERED_URL, CHAMPION_SPLASH_URL } from "../lib/constants";
 import {
   formatCompact,
@@ -567,13 +566,7 @@ export function HomeDashboard({
   const lastMatchKey = lastMatch ? champData[lastMatch.champion_id]?.key : undefined;
   const coverKey = lastMatchKey ?? heroKey;
   const shownKey = shown ? champData[shown.champion_id]?.key : undefined;
-  const coverSkin = coverKey === "Ahri" ? 27 : 0;
-  const header = useHeaderArt(coverKey, coverSkin);
-  const coverSrc = useSplashSrc(
-    coverKey,
-    coverKey && CHAMPION_SPLASH_URL(coverKey, coverSkin),
-    coverSkin === 0,
-  );
+  const header = useHeaderArt(coverKey);
   const recentGames = form.slice(0, 24).reverse();
   const counted = recentGames.filter((g) => !g.is_remake);
   const recentWins = counted.filter((g) => g.win).length;
@@ -606,17 +599,15 @@ export function HomeDashboard({
           {header.art && (
             <div className="absolute inset-0 bg-no-repeat" style={artStyle(header.art)} />
           )}
-          {!header.art && coverKey && coverSrc && (
+          {!header.art && header.place && (
             <img
-              key={coverSrc}
-              src={coverSrc}
+              key={header.place}
+              src={header.place}
               alt=""
               decoding="async"
-              className="absolute inset-0 h-full w-full object-cover object-[50%_24%]"
+              className="absolute inset-0 h-full w-full object-cover"
               onError={(e) => {
-                if (coverSkin !== 0 && e.currentTarget.src !== CHAMPION_SPLASH_URL(coverKey)) {
-                  e.currentTarget.src = CHAMPION_SPLASH_URL(coverKey);
-                } else e.currentTarget.style.display = "none";
+                e.currentTarget.style.display = "none";
               }}
             />
           )}

@@ -25,18 +25,18 @@ const PAGES: [segment: string, name: string, artKey?: string][] = [
 ];
 
 function HeaderRow({ segment, name, artKey }: { segment: string; name: string; artKey?: string }) {
-  const { art, pref, reset, picker } = useHeaderArt(artKey, 0, segment);
+  const { art, place, pref, reset, picker } = useHeaderArt(artKey, segment);
+  const shown = art ?? (place ? { src: place, x: 50, y: 50, zoom: 100, cover: true } : null);
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      {art ? (
-        <div
-          className="rr-art h-12 w-36 shrink-0 rounded-inner bg-no-repeat"
-          style={artStyle(art)}
-        />
+      {shown ? (
+        <div className="h-12 w-36 shrink-0 overflow-hidden rounded-inner">
+          <div className="rr-art h-full w-full bg-no-repeat" style={artStyle(shown)} />
+        </div>
       ) : (
         <div className="flex h-12 w-36 shrink-0 items-center justify-center rounded-inner border border-line text-caption text-lol-text">
-          Original art
+          Last champion
         </div>
       )}
       <span className="min-w-0 flex-1 font-display font-semibold text-lol-text-bright">{name}</span>

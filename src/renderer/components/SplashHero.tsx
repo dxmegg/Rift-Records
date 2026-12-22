@@ -10,6 +10,7 @@ export function SplashHero({
   championId,
   artKey,
   art,
+  place,
   picker,
   children,
   backdrop = "detail",
@@ -17,6 +18,8 @@ export function SplashHero({
 }: {
   // The player's own pick, drawn instead of the champion's default splash
   art?: SplashArt | null;
+  // A landscape drawn instead of champion art
+  place?: string;
   // Art picker, pinned to the top right corner
   picker?: ReactNode;
   backdrop?: "detail" | "page" | "live";
@@ -28,7 +31,8 @@ export function SplashHero({
 }) {
   const champData = useChampionData();
   const key = (championId != null ? champData[championId]?.key : undefined) ?? artKey;
-  const src = useSplashSrc(key, key && CHAMPION_SPLASH_URL(key));
+  const splash = useSplashSrc(place ? undefined : key, key && CHAMPION_SPLASH_URL(key));
+  const src = place ?? splash;
   return (
     <section className="on-art relative -mx-[var(--rr-gutter)] shrink-0 first:-mt-6">
       <div className={`hero-art ${backdrop === "page" ? "" : `hero-art-${backdrop}`}`}>
@@ -39,7 +43,7 @@ export function SplashHero({
             src={src}
             alt=""
             decoding="async"
-            className="absolute inset-0 h-full w-full object-cover object-[50%_24%]"
+            className={`absolute inset-0 h-full w-full object-cover ${place ? "" : "object-[50%_24%]"}`}
             onError={(e) => {
               e.currentTarget.style.display = "none";
             }}
@@ -91,6 +95,7 @@ export function PageHeader({
   return (
     <SplashHero
       art={pickable ? header.art : null}
+      place={pickable && artKey ? header.place : undefined}
       picker={pickable && header.picker}
       championId={championId}
       artKey={artKey}
