@@ -133,8 +133,8 @@ export default function HoverCard({
             }}
             className={
               rich
-                ? "fixed z-50 pointer-events-none overflow-hidden rounded-card border border-lol-border bg-bg-deep shadow-[0_18px_40px_-12px_rgb(0_0_0/0.85)] animate-in fade-in-0 zoom-in-95 duration-150"
-                : "fixed z-50 pointer-events-none rounded-tile border border-lol-border bg-lol-card px-3 py-2 text-caption leading-relaxed text-lol-text animate-in fade-in-0 duration-150"
+                ? "fixed z-50 pointer-events-none overflow-hidden rounded-card border border-lol-border bg-bg-deep shadow-[0_18px_40px_-12px_rgb(0_0_0/0.85)] animate-in fade-in-0 zoom-in-95 duration-150 transition-none"
+                : "fixed z-50 pointer-events-none rounded-tile border border-lol-border bg-lol-card px-3 py-2 text-caption leading-relaxed text-lol-text animate-in fade-in-0 duration-150 transition-none"
             }
           >
             {content}

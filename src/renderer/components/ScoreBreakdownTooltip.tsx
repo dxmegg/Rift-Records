@@ -48,11 +48,14 @@ export function ScoreBreakdownTrigger({
   score,
   badge,
   compact = false,
+  plain = false,
   ...target
 }: {
   score: number | null;
   badge?: ScoreBreakdown["badge"];
   compact?: boolean;
+  /** Bare number, for places that already frame the score */
+  plain?: boolean;
 } & ScoreTarget) {
   const [open, setOpen] = useState(false);
   if (score == null) return <span className="text-center text-lol-text">—</span>;
@@ -80,11 +83,15 @@ export function ScoreBreakdownTrigger({
             onClick={() => setOpen(true)}
           >
             <span
-              className={`rounded-tile text-center font-display font-bold tabular-nums ring-1 ring-lol-text-bright/25 transition-colors group-hover:ring-lol-text-bright/70 ${compact ? "w-11 py-0.5 text-title" : "w-14 py-1.5 text-section"} ${scorePillClass(score)}`}
+              className={
+                plain
+                  ? "tabular-nums"
+                  : `rounded-tile text-center font-display font-bold tabular-nums ring-1 ring-lol-text-bright/25 transition-colors group-hover:ring-lol-text-bright/70 ${compact ? "w-11 py-0.5 text-title" : "w-14 py-1.5 text-section"} ${scorePillClass(score)}`
+              }
             >
               {score.toFixed(0)}
             </span>
-            {badge && <Badge badge={badge} />}
+            {badge && !plain && <Badge badge={badge} />}
           </button>
         </HoverCard>
         {open && (

@@ -97,7 +97,7 @@ export function MatchHero({
                   {kdaRatio(focus.kills, focus.deaths, focus.assists)} KDA
                 </QualityValue>
               </div>
-              <div className="mt-1 text-[clamp(26px,2.3vw,44px)] font-[615] leading-none tracking-[-0.04em] tabular-nums text-lol-text-bright">
+              <div className="mt-1 min-w-[12ch] text-[clamp(26px,2.3vw,44px)] font-[615] leading-none tracking-[-0.04em] tabular-nums text-lol-text-bright">
                 {focus.kills} / <span className="text-lol-loss-text">{focus.deaths}</span> /{" "}
                 {focus.assists}
               </div>
@@ -112,6 +112,7 @@ export function MatchHero({
                 <span className="grid size-[48px] place-items-center rounded-full bg-bg-base">
                   {own ? (
                     <ScoreBreakdownTrigger
+                      plain
                       score={score}
                       badge={focus.score_badge ?? null}
                       gameId={detail.game.game_id}
