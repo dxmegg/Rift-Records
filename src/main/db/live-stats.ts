@@ -55,7 +55,12 @@ export function saveLiveStatPeaks(rec: LiveStatRecording): void {
 }
 
 // One row per game, overwritten by every checkpoint so the last write is the final state
-export function saveLiveGameData(gameId: number, puuid: string, data: StoredLiveBody): void {
+export function saveLiveGameData(
+  gameId: number,
+  puuid: string,
+  data: StoredLiveBody,
+  final = false,
+): void {
   const payload = gzipSync(JSON.stringify(data));
   db.prepare(
     `INSERT INTO live_game_data (game_id, puuid, duration_s, payload, recorded_at)
@@ -65,7 +70,8 @@ export function saveLiveGameData(gameId: number, puuid: string, data: StoredLive
      payload = excluded.payload,
      recorded_at = excluded.recorded_at`,
   ).run(gameId, puuid, Math.round(data.snapshot.game?.timeSec ?? 0), payload, Date.now());
-  invalidateDashboardCache();
+  // Only Records reads what a recording writes (the peaks), and only needs it once the game is over
+  if (final) invalidateDashboardCache();
 }
 
 export function getLiveGameData(gameId: number): StoredLiveGame | null {
@@ -145,7 +151,10 @@ export function savePostGameData(gameId: number, puuid: string, kind: string, da
     gzipSync(JSON.stringify(kind === "eog" ? stripEogSecrets(data) : data)),
     Date.now(),
   );
-  if (kind === "eog") applyEogTelemetry(gameId);
+  if (kind === "eog") {
+    applyEogTelemetry(gameId);
+    invalidateDashboardCache();
+  }
 }
 
 // Whole answers and files kept for later use: large, and no view reads them yet

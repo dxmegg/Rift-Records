@@ -1,5 +1,5 @@
 import { db } from "../../db";
-import { cachedQuery } from "../cache";
+import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import type { TrendsAugments, TrendsRange } from "../../../shared/api";
 import { TRENDS_RANGE_DAYS as RANGE_DAYS } from "../../../shared/trendsRange";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../../shared/queues";
@@ -17,7 +17,7 @@ export function getTrendsAugments(
   account?: string,
   timePeriod: TrendsRange = "all",
 ): TrendsAugments {
-  return cachedQuery("getTrendsAugments", [queue, account, timePeriod], 60_000, () => {
+  return cachedQuery("getTrendsAugments", [queue, account, timePeriod], DEFAULT_TTL_MS, () => {
     const source = statsSource(account);
     const where = ["g.is_remake = 0", source.accountFilter];
     const params: Array<string | number> = account && account !== "all" ? [account] : [];

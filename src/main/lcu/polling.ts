@@ -4,6 +4,7 @@ import { currentTransfer } from "../activity";
 import { backfillRunning, syncGames } from "./backfill";
 import { eogSocket, attachEogListener, stopEogListener } from "./capture";
 import { persistRecording, recordTick } from "./live";
+import { connectSkips } from "../../shared/schedule";
 
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -38,11 +39,22 @@ const POLL_INTERVAL_MS = 60_000;
 // insert the same games twice over.
 let syncing = false;
 
+let connectFailures = 0;
+let ticksToSkip = 0;
+
+function resetConnectBackoff() {
+  connectFailures = 0;
+  ticksToSkip = 0;
+}
+
 // Everything the poll does on a tick, also used for the first pass right after
 // connecting. Errors are handled here rather than by the caller, so a failure
 // costs a reconnect instead of the timers that drive the app. The message goes back for the
 // Check button.
 export async function pollTick(win: BrowserWindow): Promise<string | undefined> {
+  // Also the Check button: whoever presses it expects the next connect attempt right away
+  resetConnectBackoff();
+
   // A socket that dropped on its own doesn't fail the poll, so without this the
   // instant capture would stay down for the rest of the session
   if (!eogSocket) {
@@ -85,13 +97,19 @@ export function startPolling(win: BrowserWindow, firstAttempt = true) {
   // nothing left holding a handle to cancel it.
   let connecting = false;
 
+  resetConnectBackoff();
   connectTimer = setInterval(async () => {
     if (connecting) return;
+    if (ticksToSkip > 0) {
+      ticksToSkip--;
+      return;
+    }
     connecting = true;
     try {
       await connect();
     } catch {
       // Client not found yet — after first attempt, show disconnected
+      ticksToSkip = connectSkips(++connectFailures);
       if (firstAttempt) {
         firstAttempt = false;
         setStatus("disconnected", win);

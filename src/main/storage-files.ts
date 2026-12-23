@@ -19,20 +19,53 @@ export function backupSlot(reason: string): "monthly" | "auto" | "manual" {
 }
 
 // The newest snapshot of each slot is kept. Names carry the time, so they sort by age. `written`
-// is the snapshot just taken: it keeps its slot even if the clock moved back. Plain .db files from
-// older versions are never removed: they can be the only copy that far back.
+// is the snapshot just taken: it keeps its slot even if the clock moved back. A slot also keeps its
+// fullest snapshot while that holds over twice the games of the newest, so data lost by accident
+// (or deleted on purpose) does not rotate out the only full copy: two files per slot at most.
+// Plain .db files from older versions are never removed: they can be the only copy that far back.
 export function staleBackups(names: string[], written: string): string[] {
   const backups = names.filter((name) => BACKUP_FILE_RE.test(name) && name.endsWith(".gz"));
-  const slot = (name: string) => backupSlot(BACKUP_FILE_RE.exec(name)![2]);
+  const part = (name: string, group: number) => BACKUP_FILE_RE.exec(name)?.[group] ?? "";
+  const games = (name: string) => Number(part(name, 3));
   const kept = new Set([written]);
-  for (const other of ["monthly", "auto", "manual"].filter((s) => s !== slot(written))) {
-    const newest = backups
-      .filter((name) => slot(name) === other)
-      .sort()
-      .at(-1);
-    if (newest) kept.add(newest);
+  for (const slot of ["monthly", "auto", "manual"]) {
+    const own = backups.filter((name) => backupSlot(part(name, 2)) === slot).sort();
+    const newest = own.includes(written) ? written : own.at(-1);
+    if (!newest) continue;
+    kept.add(newest);
+    const fullest = own.reduce((best, name) => (games(name) >= games(best) ? name : best));
+    if (games(fullest) > 2 * games(newest)) kept.add(fullest);
   }
   return backups.filter((name) => !kept.has(name));
+}
+
+// Only these mean the database itself is damaged and an older snapshot may take its place
+export function isDamagedDatabase(err: unknown): boolean {
+  return /^SQLITE_(CORRUPT|NOTADB)/.test((err as { code?: string }).code ?? "");
+}
+
+// The disk or the system failed, which says nothing about the snapshot being read
+export function isStorageFailure(err: unknown): boolean {
+  return /^(E(?!NOENT$)[A-Z]+$|SQLITE_(FULL|IOERR|BUSY|LOCKED|CANTOPEN|READONLY|PERM|NOMEM))/.test(
+    (err as { code?: string }).code ?? "",
+  );
+}
+
+// Moves a database out of the way together with its -wal and -shm: the -wal can hold the latest
+// games, and SQLite finds it again by the matching name
+export function setAside(dbPath: string, target: string): void {
+  const moved: string[] = [];
+  try {
+    for (const suffix of ["", "-wal", "-shm"]) {
+      if (suffix && !fs.existsSync(dbPath + suffix)) continue;
+      fs.renameSync(dbPath + suffix, target + suffix);
+      moved.push(suffix);
+    }
+  } catch (err) {
+    // A locked -wal left behind would be deleted by the restore that follows on the next start
+    for (const suffix of moved) fs.renameSync(target + suffix, dbPath + suffix);
+    throw err;
+  }
 }
 
 // Puts `incoming` in place of the closed database and opens it. The old file stays aside until that

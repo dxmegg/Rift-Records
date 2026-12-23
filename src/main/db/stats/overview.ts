@@ -1,5 +1,5 @@
 import { db } from "../../db";
-import { cachedQuery } from "../cache";
+import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import { NO_STATS_QUEUE_IDS } from "../../../shared/queues";
 import type { OtherPlayersStats, RecordsData, StatRecord } from "../../../shared/api";
 import { ARENA_QUEUE_IDS, QUEUE_LABELS } from "../../../shared/queues";
@@ -53,7 +53,7 @@ export function getActivityHeatmap(
       SELECT ${
         hourly
           ? "strftime('%Y-%m-%dT%H:%M:%SZ', g.game_creation / 1000, 'unixepoch') AS day, 1 AS games"
-          : "strftime('%Y-%m-%d', g.game_creation / 1000, 'unixepoch') AS day, COUNT(*) AS games"
+          : "strftime('%Y-%m-%d', g.game_creation / 1000, 'unixepoch', 'localtime') AS day, COUNT(*) AS games"
       }
       FROM match_participants mp
       JOIN games g ON g.game_id = mp.game_id
@@ -66,11 +66,14 @@ export function getActivityHeatmap(
 // What everyone else in the user's games picked and built. Every saved account counts as "the user",
 // matched by Riot ID too because the client and the Riot API can give one account different ids.
 export function getOtherPlayersStats(queue?: number): OtherPlayersStats {
-  return cachedQuery("getOtherPlayersStats", [queue], 60_000, () => {
+  return cachedQuery("getOtherPlayersStats", [queue], DEFAULT_TTL_MS, () => {
     const filter = participantFilter(undefined, queue, "mp");
     const others = `
       WITH others AS MATERIALIZED (
-        SELECT mp.* FROM match_participants mp
+        -- Only what is read below: copying every column made the page twice as slow
+        SELECT mp.game_id, mp.participant_id, mp.champion_id, mp.win,
+          ${[0, 1, 2, 3, 4, 5, 6].map((i) => `mp.item${i}`).join(", ")}
+        FROM match_participants mp
         WHERE ${filter.sql}
           AND NOT EXISTS (
             SELECT 1 FROM summoner s
@@ -438,7 +441,7 @@ export function getRecords(
   return cachedQuery(
     "getRecords",
     [Array.isArray(queue) ? queue.join(",") : queue, account, timePeriod],
-    30_000,
+    DEFAULT_TTL_MS,
     () => {
       if (account === undefined) account = "all";
       const source = statsSource(account);

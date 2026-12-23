@@ -1,5 +1,6 @@
 import { db } from "../db";
 import { getSetting } from "./settings";
+import { invalidateAllCaches } from "./cache";
 import { identityFromGame } from "./matches";
 import type { HomeTimePeriod, MasteryChampion, RankEntry } from "../../shared/api";
 import { applyQueueFilter, applyTimeFilter } from "./filters";
@@ -141,6 +142,8 @@ export function upsertSummoner(
     summonerLevel,
     now,
   );
+  // A new account changes who counts as a teammate
+  if (!known) invalidateAllCaches();
   return puuid;
 }
 
@@ -726,22 +729,21 @@ export function deleteSavedSummoner(puuid: string): {
     console.log("[db] delete tracked_game_stats", deletedTrackedRows);
 
     if (ids.length > 0) {
-      const placeholders = ids.map(() => "?").join(", ");
       const orphanIds = (
         db
           .prepare(
             `SELECT g.game_id
              FROM games g
-             WHERE g.game_id IN (${placeholders})
+             WHERE g.game_id IN (SELECT value FROM json_each(?))
                AND NOT EXISTS (
                  SELECT 1 FROM tracked_game_stats tgs WHERE tgs.game_id = g.game_id
                )`,
           )
-          .all(...ids) as { game_id: number }[]
+          .all(JSON.stringify(ids)) as { game_id: number }[]
       ).map((row) => row.game_id);
 
       if (orphanIds.length > 0) {
-        const orphanPlaceholders = orphanIds.map(() => "?").join(", ");
+        const orphanList = JSON.stringify(orphanIds);
         // match_teams, match_bans and challenges follow through ON DELETE CASCADE
         for (const table of [
           "player_stats",
@@ -757,8 +759,8 @@ export function deleteSavedSummoner(puuid: string): {
           "games",
         ]) {
           const removed = db
-            .prepare(`DELETE FROM ${table} WHERE game_id IN (${orphanPlaceholders})`)
-            .run(...orphanIds).changes;
+            .prepare(`DELETE FROM ${table} WHERE game_id IN (SELECT value FROM json_each(?))`)
+            .run(orphanList).changes;
           console.log(`[db] delete ${table}`, removed);
         }
       }

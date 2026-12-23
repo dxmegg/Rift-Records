@@ -325,22 +325,27 @@ let recording: Recording | null = null;
 
 let recordBusy = false;
 
-export function persistRecording() {
+export function persistRecording(final = false) {
   if (!recording) return;
   try {
     db.saveLiveStatPeaks(recording);
     if (recording.snapshot)
-      db.saveLiveGameData(recording.gameId, recording.puuid, {
-        snapshot: recording.snapshot,
-        series: recording.series,
-        firstSampleSec: recording.firstSampleSec ?? undefined,
-        playerIds: recording.playerIds,
-        itemLog: recording.itemLog,
-        skillLog: recording.skillLog,
-        statSeries: recording.statSeries,
-        spellLog: recording.spellLog,
-        champSelect: recording.champSelect,
-      });
+      db.saveLiveGameData(
+        recording.gameId,
+        recording.puuid,
+        {
+          snapshot: recording.snapshot,
+          series: recording.series,
+          firstSampleSec: recording.firstSampleSec ?? undefined,
+          playerIds: recording.playerIds,
+          itemLog: recording.itemLog,
+          skillLog: recording.skillLog,
+          statSeries: recording.statSeries,
+          spellLog: recording.spellLog,
+          champSelect: recording.champSelect,
+        },
+        final,
+      );
     recording.dirty = false;
     recording.lastSave = Date.now();
   } catch (err) {
@@ -444,14 +449,14 @@ export async function recordTick() {
       )
         return;
       if (recording && ++recording.misses >= MISSES_BEFORE_END) {
-        persistRecording();
+        persistRecording(true);
         recording = null;
       }
       return;
     }
 
     if (recording && recording.gameId !== gameId) {
-      persistRecording();
+      persistRecording(true);
       recording = null;
     }
     if (!recording) {

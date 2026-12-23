@@ -1,5 +1,10 @@
 import { db } from "../../db";
-import { cachedQuery, getCachedOwnedItemStats, setCachedOwnedItemStats } from "../cache";
+import {
+  cachedQuery,
+  getCachedOwnedItemStats,
+  setCachedOwnedItemStats,
+  DEFAULT_TTL_MS,
+} from "../cache";
 import zlib from "zlib";
 import type {
   HomeTimePeriod,
@@ -169,7 +174,7 @@ export function getOwnedItemDetail(
   account?: string,
 ) {
   const key = [itemIds.join(), patch, queue, account];
-  return cachedQuery("getOwnedItemDetail", key, 30_000, () => {
+  return cachedQuery("getOwnedItemDetail", key, DEFAULT_TTL_MS, () => {
     const itemId = Number(itemIds[0]) || 0;
     // Integers only, so the list is safe to put into the SQL
     const ids = [itemId, ...itemIds.map(Number).filter(Number.isInteger)].join(", ");

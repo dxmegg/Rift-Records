@@ -6,6 +6,9 @@ import {
   deleteDataFiles,
   dueBackup,
   staleBackups,
+  isDamagedDatabase,
+  isStorageFailure,
+  setAside,
   swapAndOpen,
   moveBackupFiles,
   readLocations,
@@ -48,6 +51,34 @@ assert.deepEqual(staleBackups([month, week, name(5, "monthly")], name(5, "monthl
 assert.deepEqual(staleBackups([name(5, "manual"), manual], manual), [name(5, "manual")]); // clock moved back
 const migration = name(1, "pre-migration-20");
 assert.deepEqual(staleBackups([migration, manual], manual), [migration]);
+
+// A slot's much fuller snapshot survives the near-empty ones written after data loss
+const sized = (day, reason, games) => name(day, reason, `-${games}g.db.gz`);
+for (const [files, written, stale] of [
+  [[sized(1, "auto", 100), sized(2, "auto", 10)], 1, []],
+  [[sized(1, "auto", 100), sized(2, "auto", 10), sized(3, "auto", 12)], 2, [1]],
+  [[sized(1, "auto", 100), sized(2, "auto", 50)], 1, [0]], // exactly twice is not "much fuller"
+  [[sized(1, "auto", 100), sized(2, "auto", 10), sized(3, "manual", 10)], 2, []], // other slot
+  [[sized(1, "auto", 100), sized(2, "auto", 90), sized(3, "auto", 10)], 2, [1]], // bounded
+]) {
+  assert.deepEqual(
+    staleBackups(files, files[written]),
+    stale.map((i) => files[i]),
+  );
+}
+
+for (const [code, damaged, storage] of [
+  ["SQLITE_CORRUPT_VTAB", true, false],
+  ["SQLITE_NOTADB", true, false],
+  ["SQLITE_ERROR", false, false],
+  ["SQLITE_IOERR_WRITE", false, true],
+  ["ENOSPC", false, true],
+  ["ENOENT", false, false],
+  ["Z_DATA_ERROR", false, false],
+  [undefined, false, false],
+]) {
+  assert.deepEqual([isDamagedDatabase({ code }), isStorageFailure({ code })], [damaged, storage]);
+}
 
 const DAY = 24 * 60 * 60 * 1000;
 const at = (reason, daysAgo) => ({ reason, created: 100 * DAY - daysAgo * DAY });
@@ -95,6 +126,14 @@ put("shared", "notes.txt");
 put("shared", "backups", backup);
 deleteDataFiles(path.join(root, "shared"), path.join(root, "shared", "backups"));
 assert.deepEqual(names("shared"), ["my-matches.db", "notes.txt"]);
+
+for (const file of ["matches.db", "matches.db-wal", "matches.db-shm"]) put("aside", file);
+setAside(path.join(root, "aside", "matches.db"), path.join(root, "aside", "matches.db.corrupt-1"));
+assert.deepEqual(names("aside"), [
+  "matches.db.corrupt-1",
+  "matches.db.corrupt-1-shm",
+  "matches.db.corrupt-1-wal",
+]);
 
 // Profile folder rename
 const appData = path.join(root, "appdata");

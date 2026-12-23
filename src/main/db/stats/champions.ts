@@ -1,5 +1,5 @@
 import { db } from "../../db";
-import { cachedQuery } from "../cache";
+import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import zlib from "zlib";
 import { NO_STATS_QUEUE_IDS } from "../../../shared/queues";
 import type {
@@ -48,7 +48,7 @@ export function getChampionStatsAll(
   return cachedQuery(
     "getChampionStatsAll",
     [patch, Array.isArray(queue) ? queue.join(",") : queue, account, timePeriod],
-    60_000,
+    DEFAULT_TTL_MS,
     () => {
       const source = statsSource(account);
       const where = ["g.is_remake = 0"];
@@ -351,7 +351,7 @@ export function getChampionWeeklyWinRate(
   return db
     .prepare(`
         SELECT
-          CAST(strftime('%s', date(g.game_creation / 1000, 'unixepoch', 'weekday 0', '-6 days')) AS INTEGER) * 1000 as weekStart,
+          CAST(strftime('%s', date(g.game_creation / 1000, 'unixepoch', 'localtime', 'weekday 0', '-6 days')) AS INTEGER) * 1000 as weekStart,
           COUNT(*) as games,
           SUM(${source.alias}.win) as wins
         FROM ${source.table} ${source.alias}
@@ -387,7 +387,7 @@ export function getChampionMatchupList(
   return cachedQuery(
     "getChampionMatchupList",
     [championId, patch, queue, account, timePeriod, days],
-    30_000,
+    DEFAULT_TTL_MS,
     () => {
       const since = days ? Date.now() - days * 86400000 : undefined;
       const participant = participantFilter(patch, undefined, "owner", timePeriod, since);
@@ -660,7 +660,7 @@ export function getGlobalChampionDetail(
   return cachedQuery(
     "getGlobalChampionDetail",
     [championId, patch, queue, account, timePeriod],
-    60_000,
+    DEFAULT_TTL_MS,
     () => {
       const mp = participantFilter(patch, queue, "mp", timePeriod);
       const mpa = participantFilter(patch, queue, "mpa", timePeriod);

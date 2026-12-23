@@ -26,7 +26,7 @@ import { RuneCompact } from "./RuneSetup";
 // Keep loadouts in the row at desktop widths. At narrower list widths they wrap below
 // the metrics without shifting the column labels.
 const GRID =
-  "grid-cols-[72px_minmax(138px,1.3fr)_60px_minmax(95px,0.8fr)_minmax(75px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(43px,0.5fr)] @min-[1100px]:grid-cols-[70px_minmax(140px,1.3fr)_60px_minmax(87px,0.8fr)_minmax(80px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(43px,0.5fr)_152px_74px_minmax(112px,0.9fr)] @min-[1400px]:grid-cols-[86px_minmax(185px,1.4fr)_72px_minmax(110px,1fr)_repeat(3,minmax(95px,1fr))_minmax(87px,0.85fr)_64px_180px_100px_minmax(148px,1.1fr)]";
+  "grid-cols-[72px_minmax(138px,1.3fr)_60px_minmax(95px,0.8fr)_minmax(75px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(43px,0.5fr)] @min-[1100px]:grid-cols-[70px_minmax(128px,1.3fr)_60px_minmax(82px,0.8fr)_minmax(72px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(46px,0.5fr)_152px_84px_minmax(93px,0.9fr)] @min-[1400px]:grid-cols-[86px_minmax(185px,1.4fr)_72px_minmax(110px,1fr)_repeat(3,minmax(95px,1fr))_minmax(87px,0.85fr)_64px_180px_100px_minmax(148px,1.1fr)]";
 
 export const MATCH_LIST_CLASS = "@container min-w-[790px]";
 

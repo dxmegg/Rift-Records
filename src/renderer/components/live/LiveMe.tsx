@@ -386,7 +386,7 @@ export function LiveMe({
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-1 @min-[360px]:grid-cols-5">
+        <div className="grid grid-cols-3 gap-1 @min-[440px]:grid-cols-5">
           {me.abilities.map((ability) => (
             <AbilityTile
               key={ability.key}

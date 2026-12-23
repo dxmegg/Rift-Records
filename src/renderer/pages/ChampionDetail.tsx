@@ -486,8 +486,11 @@ export default function ChampionDetail() {
   );
   const { data: keystones } = tracked(
     useIpc<ChampionKeystoneStat[]>(
-      () => window.api.getChampionKeystones(id, account, timePeriod, scopedQueue, patch),
-      [id, account, timePeriod, scopedQueue, patch],
+      () =>
+        dataMode === "mayhem"
+          ? Promise.resolve([])
+          : window.api.getChampionKeystones(id, account, timePeriod, scopedQueue, patch),
+      [id, account, timePeriod, scopedQueue, patch, dataMode],
     ),
   );
   const { data: augments } = tracked(

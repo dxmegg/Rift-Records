@@ -442,6 +442,20 @@ await openDb("imported");
 const imported = await importData(exportFile);
 assert.equal(imported.imported, 4);
 assert.deepEqual(fingerprint(), original);
+// A favorite added after the export survives importing it again, in both formats
+const oldFavorites = path.join(base, "export-v4-favorite.json");
+fs.writeFileSync(
+  oldFavorites,
+  JSON.stringify({ version: 4, games: [{ gameId: 1001, _ownerPuuid: ALICE }] }),
+);
+for (const file of [exportFile, oldFavorites]) {
+  db.prepare("UPDATE games SET favorite = 1 WHERE game_id = 1001").run();
+  await importData(file);
+  assert.deepEqual(db.prepare("SELECT favorite FROM games WHERE game_id = 1001").get(), {
+    favorite: 1,
+  });
+}
+db.prepare("UPDATE games SET favorite = 0 WHERE game_id = 1001").run();
 
 // ---- a whole timeline already stored is kept, a damaged one is rewritten ----
 const gold = (gameId: number) =>
@@ -791,15 +805,16 @@ deleteSavedSummoner(ALICE);
 assert.equal(await restoreBackup(snapshot.file, async () => false), null);
 assert.equal((db.prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }).n, 1);
 
-// The "before restore" snapshot replaces the very file being restored
+// The "before restore" snapshot shares the slot of the file being restored, which stays because it
+// holds over twice the games
 const restored = await restoreBackup(snapshot.file, async () => {
   await createBackup("pre-restore");
   return true;
 });
 assert.deepEqual(restored, { games: 4 });
 assert.deepEqual(fingerprint(), original);
-assert.ok(!files().includes(snapshot.file));
-assert.equal(files().length, 3); // pre-restore, monthly and the plain .db
+assert.ok(files().includes(snapshot.file));
+assert.equal(files().length, 4); // pre-restore, the fuller manual one, monthly and the plain .db
 
 // ---- recovery from a damaged database, from either kind of snapshot ----
 // The one-game "before restore" snapshot is the newest whenever a second ticks over before it
@@ -818,6 +833,15 @@ for (const kind of [".db.gz", ".db"]) {
   assert.ok(report?.restoredFrom?.endsWith(kind), JSON.stringify(report));
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }).n, 4);
 }
+
+// A deleted file with snapshots on disk is restored, not started empty
+closeDatabase();
+for (const suffix of ["", "-wal", "-shm"]) {
+  fs.rmSync(path.join(getDbDir(), `matches.db${suffix}`), { force: true });
+}
+await initDatabaseWithRecovery();
+assert.equal(getRecoveryReport()?.problem, "missing");
+assert.equal((db.prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }).n, 4);
 
 // A snapshot taken with automatic backups off doesn't switch them off again
 setSetting("auto_backup", "false");
@@ -1048,7 +1072,10 @@ const livePayload = {
 };
 setCachedDashboard("live-test", getDashboardData());
 assert.ok(getCachedDashboard("live-test"));
+// A checkpoint keeps the cache, the save at game end clears it
 saveLiveGameData(liveId, ALICE, livePayload);
+assert.ok(getCachedDashboard("live-test"));
+saveLiveGameData(liveId, ALICE, livePayload, true);
 assert.equal(getCachedDashboard("live-test"), undefined);
 
 // Both source shapes report independent CC counters. Only an explicit zero normalizes to zero.

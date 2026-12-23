@@ -41,7 +41,7 @@ const SECTIONS: { title: string; items: [question: string, answer: string][] }[]
       ],
       [
         "Are backups made automatically?",
-        "With automatic backups turned on, a weekly and a monthly snapshot are taken. Before risky steps such as an import or a delete, Rift Records asks about a backup. The newest snapshot of each kind is kept.",
+        "With automatic backups turned on, a weekly and a monthly snapshot are taken. Before risky steps such as an import or a delete, Rift Records asks about a backup. The newest snapshot of each kind is kept, and so is an older one that holds more than twice as many games.",
       ],
       [
         "How do I move my data to another computer?",

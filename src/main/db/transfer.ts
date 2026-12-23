@@ -410,10 +410,14 @@ export async function writeExportTo(
         data: { ...row, payload: row.payload.toString("base64") },
       });
     }
-    const postGame = db
-      .prepare(`SELECT * FROM post_game_data WHERE 1=1${timelineWhere}`)
-      .all() as Array<{ payload: Buffer }>;
-    for (const row of postGame) {
+    const postGames = db
+      .prepare(`SELECT game_id, puuid, kind FROM post_game_data WHERE 1=1${timelineWhere}`)
+      .all() as Array<{ game_id: number; puuid: string; kind: string }>;
+    const postGame = db.prepare(
+      "SELECT * FROM post_game_data WHERE game_id = ? AND puuid = ? AND kind = ?",
+    );
+    for (const key of postGames) {
+      const row = postGame.get(key.game_id, key.puuid, key.kind) as { payload: Buffer };
       await write({
         type: "postGameData",
         data: { ...row, payload: row.payload.toString("base64") },
@@ -510,7 +514,8 @@ function importLegacyData(data: any): ImportResult {
         if (!puuid) continue;
         const source: GameSource = game._source ?? "lcu";
         if (insertGameFull(game, puuid, source, source === "search-import")) imported++;
-        restoreFavorite.run(game._favorite ?? 0, game.gameId);
+        // Only ever sets it: an older file must not clear a favorite added since
+        if (game._favorite) restoreFavorite.run(game._favorite, game.gameId);
       } catch (err: unknown) {
         console.warn("[db] v4 game restore failed:", {
           gameId: game?.gameId,
@@ -726,8 +731,9 @@ export async function importData(
           imported++;
           rescore.add(game.gameId);
         }
-        const favorite = game._favorite ?? 0;
-        restoreFavorite.run(favorite, game.gameId, favorite);
+        // Only ever sets it: an older file must not clear a favorite added since
+        const favorite = game._favorite;
+        if (favorite) restoreFavorite.run(favorite, game.gameId, favorite);
       } catch (err: unknown) {
         console.warn("[db] game restore failed:", {
           gameId: game?.gameId,

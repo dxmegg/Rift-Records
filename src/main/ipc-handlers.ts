@@ -42,7 +42,7 @@ import { openExternalUrl } from "./security";
 import { applyAutoStart, isAutoStartSupported } from "./autostart";
 import { dbg } from "../shared/debug";
 import type { BrowseQuery } from "../shared/table-browser";
-import { invalidateDashboardCache, invalidateDashboardCacheForAccount } from "./db/dashboard-cache";
+import { invalidateDashboardCache } from "./db/dashboard-cache";
 import { invalidateAllCaches } from "./db/cache";
 import type {
   DeathSummaryFilter,
@@ -217,7 +217,9 @@ export function registerIpcHandlers() {
   ipcMain.handle("db:timeline-get", (_event, gameId: number) => db.getTimeline(gameId));
 
   ipcMain.handle("db:toggle-favorite", (_event, gameId: number) => {
-    return db.toggleFavorite(gameId);
+    const favorite = db.toggleFavorite(gameId);
+    invalidateDashboardCache();
+    return favorite;
   });
 
   ipcMain.handle(
@@ -859,7 +861,6 @@ export function registerIpcHandlers() {
     const by = writeBlocker();
     if (by) return blocked(by);
     const result = db.deleteSavedSummoner(puuid);
-    invalidateDashboardCacheForAccount(puuid);
     invalidateAllCaches();
     senderWindow(event)?.webContents.send("lcu:games-updated");
     return result;

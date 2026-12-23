@@ -1,6 +1,6 @@
 import { db } from "../../db";
 import { getVisiblePuuids } from "../summoner";
-import { cachedQuery } from "../cache";
+import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import { computeMatchScores } from "../../../shared/opScore";
 import { groupTeammates, type TeammateGroup } from "../../../shared/groups";
 import type { HomeTimePeriod, TeammateChampionStats } from "../../../shared/api";
@@ -101,7 +101,7 @@ export function getTeammateStats(
   relation: "friends" | "enemies" = "friends",
   timePeriod?: HomeTimePeriod,
 ): any[] {
-  return cachedQuery("getTeammateStats", [queue, relation, timePeriod], 60_000, () => {
+  return cachedQuery("getTeammateStats", [queue, relation, timePeriod], DEFAULT_TTL_MS, () => {
     const puuids = getVisiblePuuids();
     if (puuids.length === 0) return [];
 
@@ -197,7 +197,7 @@ export function getTeammateStats(
 }
 
 export function getTeammateGroups(queue?: number): TeammateGroup[] {
-  return cachedQuery("getTeammateGroups", [queue], 60_000, () => {
+  return cachedQuery("getTeammateGroups", [queue], DEFAULT_TTL_MS, () => {
     const puuids = getVisiblePuuids();
     if (puuids.length === 0) return [];
     return groupTeammates(
@@ -213,7 +213,7 @@ export function getTeammateChampions(
   queue?: number,
   relation: "friends" | "enemies" = "friends",
 ): TeammateChampionStats[] {
-  return cachedQuery("getTeammateChampions", [queue, relation], 60_000, () => {
+  return cachedQuery("getTeammateChampions", [queue, relation], DEFAULT_TTL_MS, () => {
     const puuids = getVisiblePuuids();
     if (puuids.length === 0) {
       console.warn("[db] getTeammateChampions empty:", { reason: "no owned accounts" });
@@ -264,7 +264,7 @@ export function getTeammateDetail(
   queue?: number,
   relation: "friends" | "enemies" = "friends",
 ): { player: any; matches: any[] } | null {
-  return cachedQuery("getTeammateDetail", [key, queue, relation], 30_000, () => {
+  return cachedQuery("getTeammateDetail", [key, queue, relation], DEFAULT_TTL_MS, () => {
     const puuids = getVisiblePuuids();
     if (puuids.length === 0) return null;
 

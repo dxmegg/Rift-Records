@@ -1,6 +1,7 @@
 import { db, type GameSource } from "../db";
 import type { PlayerScore } from "../../shared/opScore";
 import { setSetting } from "./settings";
+import { invalidateAllCaches } from "./cache";
 import { invalidateDashboardCache } from "./dashboard-cache";
 import {
   packRaw,
@@ -332,7 +333,10 @@ export function insertGameFull(
     return true;
   });
 
-  return tx() as boolean;
+  const inserted = tx() as boolean;
+  // Inside a caller's transaction the rows are not committed yet; that caller invalidates
+  if (inserted && !db.inTransaction) invalidateAllCaches();
+  return inserted;
 }
 
 export function refreshParticipantTelemetry(gameData: any): number {
