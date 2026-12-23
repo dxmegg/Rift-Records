@@ -20,7 +20,7 @@ import RiotText from "../components/RiotText";
 import { Button } from "../components/ui/button";
 import { Panel } from "../components/Panel";
 import { SplashHero } from "../components/SplashHero";
-import { formatDuration, formatNumber, kdaRatio } from "../lib/format";
+import { formatDuration, formatNumber, formatPatch, kdaRatio } from "../lib/format";
 import { QUEUE_LABELS } from "../../shared/queues";
 
 export default function ItemDetail() {
@@ -36,7 +36,7 @@ export default function ItemDetail() {
   const [zoomOpen, setZoomOpen] = useState(false);
   // The page has no filter controls of its own, so it names the ones it took from the list
   const filters = [
-    patch && `Patch ${patch}`,
+    patch && `Patch ${formatPatch(patch)}`,
     listQueue != null && queue === listQueue && (QUEUE_LABELS[listQueue] ?? "One queue"),
   ].filter(Boolean);
   // Every mode's id of this item, the one in the address first

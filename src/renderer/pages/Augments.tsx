@@ -25,7 +25,7 @@ import { SearchInput } from "../components/SearchInput";
 import { QualityValue } from "../components/QualityValue";
 import RiotText from "../components/RiotText";
 import { Button } from "../components/ui/button";
-import { formatNumber } from "../lib/format";
+import { formatNumber, formatPatch } from "../lib/format";
 import { qualityTier } from "../lib/quality";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { augmentRarities, onTheme } from "../lib/gamePalettes";
@@ -356,8 +356,8 @@ export default function Augments() {
             },
             {
               label: "Patch",
-              value: patch ?? currentPatch ?? "All",
-              sub: previousPatch ? `trend vs ${previousPatch}` : undefined,
+              value: formatPatch(patch ?? currentPatch ?? "All"),
+              sub: previousPatch ? `trend vs ${formatPatch(previousPatch)}` : undefined,
             },
           ]}
         />

@@ -1,5 +1,5 @@
 import { useViewState } from "../hooks/useViewState";
-import { useState, useEffect, useCallback, type ReactNode } from "react";
+import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useIpc } from "../hooks/useIpc";
 import { useChampionData, getChampionName, useItemData } from "../hooks/useChampions";
@@ -71,22 +71,33 @@ export default function FriendDetail() {
   );
 
   useEffect(() => {
-    window.api.getAllSummonerPuuids().then(setPuuids);
+    window.api
+      .getAllSummonerPuuids()
+      .then(setPuuids)
+      .catch((err: unknown) => console.warn("Could not load the saved accounts:", err));
   }, []);
 
+  // The game whose details were asked for last; a late answer for another one is dropped
+  const openId = useRef<number | null>(null);
   const toggleExpand = useCallback(
     async (gameId: number) => {
       if (expandedId === gameId) {
+        openId.current = null;
         setExpandedId(null);
         setDetail(null);
         return;
       }
+      openId.current = gameId;
       setExpandedId(gameId);
+      setDetail(null);
       setDetailLoading(true);
       try {
-        setDetail(await window.api.getMatchDetail(gameId));
+        const next = await window.api.getMatchDetail(gameId);
+        if (openId.current === gameId) setDetail(next);
+      } catch (err) {
+        console.error("Could not load the match:", err);
       } finally {
-        setDetailLoading(false);
+        if (openId.current === gameId) setDetailLoading(false);
       }
     },
     [expandedId],

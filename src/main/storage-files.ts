@@ -81,15 +81,21 @@ export async function swapAndOpen(
   const dropSidecars = () => {
     for (const suffix of ["-wal", "-shm"]) fs.rmSync(dbPath + suffix, { force: true });
   };
-  dropSidecars();
-  fs.renameSync(dbPath, previous);
+  let aside = false;
   try {
+    dropSidecars();
+    fs.renameSync(dbPath, previous);
+    aside = true;
     fs.renameSync(incoming, dbPath);
     await open();
   } catch (err) {
     close();
-    dropSidecars();
-    fs.renameSync(previous, dbPath);
+    // Windows refuses the first rename while another handle is open; the database is then still in
+    // place, and an older .previous must not replace it
+    if (aside) {
+      dropSidecars();
+      fs.renameSync(previous, dbPath);
+    }
     await open();
     throw err;
   }

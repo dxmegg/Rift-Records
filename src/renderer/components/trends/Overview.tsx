@@ -145,7 +145,10 @@ function OverTime({
   const margin = metric === "winRate" ? 10 : 1;
   const yMin = values.length ? Math.max(0, Math.floor(Math.min(...values) - margin)) : 0;
   const yMax = values.length
-    ? Math.min(metric === "winRate" ? 100 : 30, Math.ceil(Math.max(...values) + margin))
+    ? Math.min(
+        metric === "winRate" || metric === "score" ? 100 : 30,
+        Math.ceil(Math.max(...values) + margin),
+      )
     : 1;
 
   const counted = periods.filter((p) => p.games > 0 && valueOf(p) != null).length;

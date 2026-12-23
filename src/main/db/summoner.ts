@@ -244,8 +244,10 @@ export function saveAccountSnapshot(snapshot: {
 
     const rankedSoloJson = snapshot.rankedSolo == null ? null : JSON.stringify(snapshot.rankedSolo);
     const rankedFlexJson = snapshot.rankedFlex == null ? null : JSON.stringify(snapshot.rankedFlex);
-    const masteryJson =
-      snapshot.topMasteryChampions == null ? null : JSON.stringify(snapshot.topMasteryChampions);
+    // An empty list is what a failed request leaves behind
+    const masteryJson = snapshot.topMasteryChampions?.length
+      ? JSON.stringify(snapshot.topMasteryChampions)
+      : null;
 
     db.prepare(`
       UPDATE summoner

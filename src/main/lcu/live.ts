@@ -50,6 +50,8 @@ function liveClientGet(path: string): Promise<string> {
         res.setEncoding("utf8");
         res.on("data", (chunk) => (body += chunk));
         res.on("end", () => resolve(body));
+        // A connection cut halfway through the body is reported here, not on the request
+        res.on("error", reject);
       },
     );
     req.on("error", reject);

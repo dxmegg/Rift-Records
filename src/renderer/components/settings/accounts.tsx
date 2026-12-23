@@ -82,6 +82,7 @@ export function useAccountSettings() {
           setSummonerStatus(result.error ?? null);
           return;
         }
+        if (puuid === activeAccount) setActiveAccount(ALL_ACCOUNTS_SENTINEL);
         setSummonerStatus(
           `Deleted account: ${result.deletedGames} game(s) removed, ${result.deletedTrackedRows} tracked row(s) removed`,
         );
@@ -91,7 +92,7 @@ export function useAccountSettings() {
         setSummonerStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
-    [refreshSavedSummoners],
+    [refreshSavedSummoners, activeAccount, setActiveAccount],
   );
 
   const handleAccountToggle = useCallback(

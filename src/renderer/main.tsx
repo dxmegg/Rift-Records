@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { initAppearance } from "./hooks/useAppearance";
+import { invalidateAccountsCache } from "./hooks/useChampions";
 import { initShowAllMode } from "./hooks/useShowAllMode";
 import { APPEARANCE_KEYS } from "./lib/appearance";
 import { initViewState } from "./lib/viewState";
@@ -31,6 +32,9 @@ window.api
   ?.getQueueNames?.()
   .then(addQueueLabels)
   .catch(() => {});
+
+// Before any page listens, so the reload that follows asks for the accounts again
+window.api?.onGamesUpdated?.(invalidateAccountsCache);
 
 // Pages read their remembered filters as they mount, so whether to remember at
 // all has to be settled before the first render.

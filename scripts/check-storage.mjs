@@ -176,6 +176,30 @@ for (const broken of [false, true]) {
   assert.deepEqual(names(`swap-${broken}`), ["matches.db"]);
 }
 
+// The old file cannot be moved (another handle holds it): it stays in place and opens again, and
+// a .previous left by an earlier crash does not replace it
+{
+  const live = put("swap-locked", "matches.db");
+  fs.writeFileSync(live, "old");
+  fs.writeFileSync(put("swap-locked", "matches.db.previous"), "stale");
+  const incoming = put("swap-locked", "matches.db.incoming");
+  const rename = fs.renameSync;
+  fs.renameSync = () => {
+    throw Object.assign(new Error("locked"), { code: "EBUSY" });
+  };
+  const opened = [];
+  const open = async () => void opened.push(fs.readFileSync(live, "utf8"));
+  try {
+    await assert.rejects(
+      swapAndOpen(live, incoming, open, () => {}),
+      /locked/,
+    );
+  } finally {
+    fs.renameSync = rename;
+  }
+  assert.deepEqual(opened, ["old"]);
+}
+
 fs.rmSync(root, { recursive: true, force: true });
 
 // Backup comparison

@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "timers/promises";
 import * as db from "../db";
 import { frameCount, parseTimeline } from "../timeline";
 import { retryAfterMs, type BulkBatch } from "../../shared/bulk-download";
@@ -12,17 +13,8 @@ const MAX_RATE_LIMIT_RETRIES = 5;
 
 // Ends early when the run is stopped
 export function sleepUnlessAborted(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
+  // It rejects only when aborted, and every caller checks the signal next
+  return sleep(ms, undefined, { signal }).catch(() => undefined);
 }
 
 export type SgpSession = { host: string; token: string };

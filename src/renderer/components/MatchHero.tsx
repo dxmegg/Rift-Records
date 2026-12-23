@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { MatchDetail, ParsedParticipant } from "../../shared/api";
 import { qualityMode } from "../../shared/queues";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { formatDuration, formatFullDate, kdaRatio } from "../lib/format";
+import { formatDuration, formatFullDate, formatPatch, kdaRatio } from "../lib/format";
 import { heroSentence, scoreOf, sidesOf, sum, teamOf } from "../lib/matchPlayers";
 import { kdaValue, qualityTier } from "../lib/quality";
 import { CountUp } from "./CountUp";
@@ -56,7 +56,7 @@ export function MatchHero({
         </button>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-lol-text-bright">
           <span>{queueLabel(detail.game.queue_id)}</span>
-          {detail.game.game_version && <span>· Patch {detail.game.game_version}</span>}
+          {detail.game.game_version && <span>· Patch {formatPatch(detail.game.game_version)}</span>}
           <span className="tabular-nums">· {formatDuration(detail.game.game_duration)}</span>
           <span>· {formatFullDate(detail.game.game_creation)}</span>
         </div>

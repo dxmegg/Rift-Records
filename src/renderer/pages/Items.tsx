@@ -21,7 +21,7 @@ import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useViewState } from "../hooks/useViewState";
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
 import { isAugmentQueue, qualityMode } from "../../shared/queues";
-import { formatNumber } from "../lib/format";
+import { formatNumber, formatPatch } from "../lib/format";
 import { PageHeader } from "../components/SplashHero";
 
 type ItemClass = "All" | "AD" | "AP" | "Tank" | "Boots" | "Other";
@@ -463,7 +463,7 @@ export default function Items() {
               {scopeGames != null && ` across ${formatNumber(scopeGames)} games`}
             </span>
             <i aria-hidden className="h-[1em] w-px bg-white/25" />
-            <span>{patch ? `Patch ${patch}` : "All patches"}</span>
+            <span>{patch ? `Patch ${formatPatch(patch)}` : "All patches"}</span>
           </span>
         }
         actions={

@@ -756,7 +756,9 @@ export function getTrendsData(
     let previousDay: Date | null = null;
     for (const row of daily) {
       const day = new Date(`${row.day}T00:00:00`);
-      if (previousDay && day.getTime() - previousDay.getTime() === 86400000) activeStreak++;
+      // Rounded: a day is 23 or 25 hours long when the clocks change
+      if (previousDay && Math.round((day.getTime() - previousDay.getTime()) / 86400000) === 1)
+        activeStreak++;
       else activeStreak = 1;
       longestActiveStreak = Math.max(longestActiveStreak, activeStreak);
       previousDay = day;

@@ -725,8 +725,9 @@ export function getGlobalChampionDetail(
       const itemCols = [0, 1, 2, 3, 4, 5, 6];
       const excludedList = EXCLUDED_ITEM_IDS.join(", ");
       // UNION, not UNION ALL: two copies of an item in one inventory are one game
-      const items = db
-        .prepare(`
+      const items = (
+        db
+          .prepare(`
       SELECT item_id, COUNT(*) as picks, SUM(win) as wins
       FROM (
         ${itemCols
@@ -741,13 +742,17 @@ export function getGlobalChampionDetail(
       GROUP BY item_id
       ORDER BY picks DESC
     `)
-        .all(
-          ...itemCols.flatMap(() => [...mpParams, ...(championId !== null ? [championId] : [])]),
-        ) as {
-        item_id: number;
-        picks: number;
-        wins: number;
-      }[];
+          .all(
+            ...itemCols.flatMap(() => [...mpParams, ...(championId !== null ? [championId] : [])]),
+          ) as {
+          item_id: number;
+          picks: number;
+          wins: number;
+        }[]
+      ).map((row) => ({
+        ...row,
+        isTrinket: TRINKET_ITEM_IDS.includes(row.item_id as (typeof TRINKET_ITEM_IDS)[number]),
+      }));
 
       const augments = db
         .prepare(`

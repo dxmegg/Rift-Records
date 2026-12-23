@@ -340,10 +340,13 @@ async function runGames(
 let sgpSession: SgpSession | null = null;
 
 async function sgp(puuid: string): Promise<SgpSession> {
-  if (!sgpSession) {
-    const token = await fetchSgpToken();
-    sgpSession = { token, host: await resolveSgpHost(puuid, token) };
-  }
+  const last = sgpSession;
+  // The token lives an hour, so each listing asks again; the last one serves if the client has closed
+  const token = await fetchSgpToken().catch((err: unknown) => {
+    if (!last) throw err;
+    return last.token;
+  });
+  sgpSession = { token, host: last?.host ?? (await resolveSgpHost(puuid, token)) };
   return sgpSession;
 }
 
