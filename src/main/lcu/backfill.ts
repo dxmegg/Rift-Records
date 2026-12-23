@@ -278,33 +278,6 @@ export async function backfillHistory(
   }
 }
 
-export async function backfillHistoryForAccount(
-  account: { puuid: string; gameName: string; tagLine: string; platform: string },
-  win?: BrowserWindow | null,
-  forceFull = false,
-): Promise<BackfillResult> {
-  if (backfillRunning) throw new Error("A backfill is already running");
-  backfillRunning = true;
-  backfillCancelled = false;
-
-  try {
-    const result = await runBackfillForAccount(account, win, forceFull);
-    console.log("[lcu] backfillHistoryForAccount done:", {
-      puuid: account.puuid,
-      added: result.added,
-    });
-    return result;
-  } catch (err) {
-    if (win && !win.isDestroyed()) {
-      win.webContents.send("lcu:backfill-done", { error: friendlyErrorMessage(err) });
-    }
-    throw err;
-  } finally {
-    backfillRunning = false;
-    backfillCancelled = false;
-  }
-}
-
 export async function fetchNewGames(
   win?: BrowserWindow | null,
   knownSummoner?: any,

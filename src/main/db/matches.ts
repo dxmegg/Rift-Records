@@ -108,11 +108,7 @@ function matchScope(
     where.push("g.game_version = ?");
     params.push(filters.patch);
   }
-  if (filters?.ignoreHiddenQueues) {
-    if (filters.queue != null) applyQueueFilter(where, params, filters.queue);
-  } else {
-    applyQueueFilter(where, params, filters?.queue);
-  }
+  applyQueueFilter(where, params, filters?.queue);
   if (filters?.multikills && filters.multikills.length > 0) {
     const cols = filters.multikills
       .map((k) => MULTIKILL_COLUMNS[k])
@@ -149,7 +145,6 @@ export function getMatchHistory(
     multikills?: string[];
     favorites?: boolean;
     result?: "win" | "loss";
-    ignoreHiddenQueues?: boolean;
     fromMs?: number;
     untilMs?: number;
     // Skips unpacking the stored payload, so cs and runes come back empty
@@ -191,21 +186,9 @@ export function getMatchHistory(
            ${statsAlias}.double_kills, ${statsAlias}.triple_kills, ${statsAlias}.quadra_kills, ${statsAlias}.penta_kills,
            ${statsAlias}.total_damage_dealt, ${statsAlias}.total_damage_taken, ${statsAlias}.total_heal, ${statsAlias}.gold_earned,
            ${statsAlias}.score, ${statsAlias}.score_badge, ${statsAlias}.score_breakdown_json,
-           COALESCE(${statsAlias}.spell1, (
-             SELECT mp.spell1 FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${matchPuuid}
-           )) as spell1,
-           COALESCE(${statsAlias}.spell2, (
-             SELECT mp.spell2 FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${matchPuuid}
-           )) as spell2,
            ${statsAlias}.item0, ${statsAlias}.item1, ${statsAlias}.item2, ${statsAlias}.item3, ${statsAlias}.item4, ${statsAlias}.item5, ${statsAlias}.item6,
            ${augmentIdsSql} as augment_ids,
            ${filters?.lean ? "NULL" : "g.raw_gz"} as raw_gz,
-           (SELECT mp.team_position FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${matchPuuid}) as team_position,
-           (SELECT mp.player_subteam_placement FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${matchPuuid}) as player_subteam_placement,
 ${GAME_MAX_STATS_SQL}
     FROM games g
     JOIN ${statsTable} ${statsAlias} ON g.game_id = ${statsAlias}.game_id
@@ -774,86 +757,8 @@ export function getChampionMatchHistory(
            ps.double_kills, ps.triple_kills, ps.quadra_kills, ps.penta_kills,
            ps.total_damage_dealt, ps.total_damage_taken, ps.total_heal, ps.gold_earned, ps.cs,
            ps.score, ps.score_badge, ps.score_breakdown_json,
-           (SELECT mp.physical_damage_dealt FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS physical_damage_dealt,
-           (SELECT mp.magic_damage_dealt FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS magic_damage_dealt,
-           (SELECT mp.physical_damage_taken FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS physical_damage_taken,
-           (SELECT mp.magic_damage_taken FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS magic_damage_taken,
-           (SELECT mp.true_damage_taken FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS true_damage_taken,
-           (SELECT mp.damage_self_mitigated FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS damage_self_mitigated,
-           (SELECT mp.damage_to_objectives FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS damage_to_objectives,
-           (SELECT mp.damage_to_turrets FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS damage_to_turrets,
-           (SELECT mp.time_cc_others FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS time_cc_others,
-           (SELECT mp.total_cc_dealt FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS total_cc_dealt,
-           (SELECT mp.longest_alive FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS longest_alive,
-           (SELECT mp.killing_sprees FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS killing_sprees,
-           (SELECT mp.first_blood_kill FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS first_blood_kill,
-           (SELECT mp.first_blood_assist FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS first_blood_assist,
-           (SELECT mp.gold_spent FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS gold_spent,
-           (SELECT mp.champ_level FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS champ_level,
-           (SELECT mp.total_minions_killed FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS total_minions_killed,
-           (SELECT mp.neutral_minions_killed FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS neutral_minions_killed,
-           (SELECT mp.neutral_minions_enemy_jungle FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS neutral_minions_enemy_jungle,
-           (SELECT mp.neutral_minions_team_jungle FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS neutral_minions_team_jungle,
-           (SELECT mp.turret_kills FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS turret_kills,
-           (SELECT mp.inhibitor_kills FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS inhibitor_kills,
-           (SELECT mp.turret_plates_taken FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS turret_plates_taken,
-           (SELECT mp.first_tower_kill FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS first_tower_kill,
-           (SELECT mp.first_tower_assist FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS first_tower_assist,
-           (SELECT mp.first_inhibitor_kill FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS first_inhibitor_kill,
-           (SELECT mp.first_inhibitor_assist FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS first_inhibitor_assist,
-           (SELECT mp.baron_kills FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS baron_kills,
-           (SELECT mp.objectives_stolen FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS objectives_stolen,
-           (SELECT mp.objectives_stolen_assists FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS objectives_stolen_assists,
-           (SELECT mp.total_units_healed FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS total_units_healed,
            (SELECT mp.vision_score FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS vision_score,
-           (SELECT mp.wards_placed FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS wards_placed,
-           (SELECT mp.wards_killed FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS wards_killed,
-           (SELECT mp.vision_wards_bought FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS vision_wards_bought,
-           (SELECT mp.sight_wards_bought FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS sight_wards_bought,
-           COALESCE(ps.spell1, (
-             SELECT mp.spell1 FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}
-           )) as spell1,
-           COALESCE(ps.spell2, (
-             SELECT mp.spell2 FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}
-           )) as spell2,
            ps.item0, ps.item1, ps.item2, ps.item3, ps.item4, ps.item5, ps.item6,
            (SELECT GROUP_CONCAT(mp.rune0 || ',' || mp.rune1 || ',' || mp.rune2 || ',' || mp.rune3 || ',' || mp.rune4 || ',' || mp.rune5)
              FROM match_participants mp
@@ -864,10 +769,6 @@ export function getChampionMatchHistory(
            (SELECT mp.secondary_style FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) as secondary_style,
            ${augmentIdsSql} as augment_ids,
-           (SELECT mp.team_position FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = g.puuid) as team_position,
-           (SELECT mp.player_subteam_placement FROM match_participants mp
-             WHERE mp.game_id = g.game_id AND mp.puuid = g.puuid) as player_subteam_placement,
 ${GAME_MAX_STATS_SQL}
     FROM games g
     JOIN ${source.table} ps ON g.game_id = ps.game_id

@@ -55,8 +55,7 @@ export function getOwnedItemStats(
           .map(
             (
               i,
-            ) => `SELECT ps.game_id, ps.rowid AS row_id, ${player} AS puuid, ps.item${i} AS item_id, ps.win, ps.kills, ps.deaths, ps.assists,
-                           ${i} AS purchase_slot
+            ) => `SELECT ps.game_id, ps.rowid AS row_id, ${player} AS puuid, ps.item${i} AS item_id, ps.win, ps.kills, ps.deaths, ps.assists
                     FROM ${source.table} ps JOIN games g ON g.game_id = ps.game_id
                     WHERE ${where.join(" AND ")}
                       AND ps.item${i} > 0 AND ps.item${i} NOT IN (${excluded})`,
@@ -97,24 +96,6 @@ export function getOwnedItemStats(
         CROSS JOIN item_games ig ON ig.row_id = o.row_id AND ig.item_id = e.item_id
         GROUP BY ig.row_id, ig.item_id
       ),
-      slot_counts AS (
-        SELECT io.item_id, io.purchase_slot, COUNT(*) AS slot_count
-        FROM item_occurrences io
-        JOIN top_items ti ON ti.item_id = io.item_id
-        GROUP BY io.item_id, io.purchase_slot
-      ),
-      common_slots AS (
-        SELECT item_id, purchase_slot
-        FROM (
-          SELECT item_id, purchase_slot,
-                 ROW_NUMBER() OVER (
-                   PARTITION BY item_id
-                   ORDER BY slot_count DESC, purchase_slot ASC
-                 ) AS slot_rank
-          FROM slot_counts
-        )
-        WHERE slot_rank = 1
-      ),
       purchase_averages AS (
         SELECT item_id, AVG(first_purchase_ms) AS avg_buy_time_ms
         FROM purchase_times
@@ -124,11 +105,9 @@ export function getOwnedItemStats(
              summary.picks,
              summary.wins, summary.kills, summary.deaths, summary.assists,
              summary.item_id IN (${TRINKET_ITEM_IDS.join(", ")}) AS isTrinket,
-             averages.avg_buy_time_ms AS avgBuyTimeMs,
-             cs.purchase_slot AS commonPurchaseSlot
+             averages.avg_buy_time_ms AS avgBuyTimeMs
       FROM item_summary summary
       LEFT JOIN purchase_averages averages ON averages.item_id = summary.item_id
-      LEFT JOIN common_slots cs ON cs.item_id = summary.item_id
       ORDER BY picks DESC
     `)
     .all(...columns.flatMap(() => params)) as Array<
@@ -145,22 +124,13 @@ export function getOwnedItemStats(
        WHERE ${where.join(" AND ")}`,
     )
     .get(...params) as { totalGames: number };
-  const totalBuilds = normalizedRows.reduce((sum, row) => sum + row.picks, 0);
-  const totalWins = normalizedRows.reduce((sum, row) => sum + row.wins, 0);
   const result = normalizedRows as OwnedItemStatsResult & OwnedItemStats[];
   for (const row of normalizedRows) {
     row.scopeTotalGames = scope.totalGames;
-    row.scopeTotalBuilds = totalBuilds;
-    row.scopeAvgWinRate = totalBuilds > 0 ? (totalWins / totalBuilds) * 100 : 0;
   }
   Object.defineProperties(result, {
     rows: { value: rows, enumerable: true },
     totalGames: { value: scope.totalGames, enumerable: true },
-    totalBuilds: { value: totalBuilds, enumerable: true },
-    avgWinRate: {
-      value: totalBuilds > 0 ? (totalWins / totalBuilds) * 100 : 0,
-      enumerable: true,
-    },
   });
   setCachedOwnedItemStats(cacheKey, result);
   return result;

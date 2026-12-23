@@ -25,32 +25,17 @@ function normalizeEmblemTier(tier: string | null | undefined): string {
   return RANK_TIERS.has(baseTier) ? baseTier : "unranked";
 }
 
-export function RankCard({
-  title,
-  entry,
-  compact = false,
-}: {
-  title: string;
-  entry: ProfileRankedEntry | null;
-  // Small variant that fits inside a header bar
-  compact?: boolean;
-}) {
+export function RankCard({ title, entry }: { title: string; entry: ProfileRankedEntry | null }) {
   const emblemTier = normalizeEmblemTier(entry?.tier);
   const unranked = !entry || !entry.tier || emblemTier === "unranked";
   const fallbackEmblemUrl = `${RANKED_EMBLEM_BASE_URL}/unranked.png`;
 
   return (
-    <div
-      className={
-        compact
-          ? "flex min-w-[205px] items-center gap-3 rounded-card border border-lol-border bg-black/75 px-4 py-2.5"
-          : "flex items-center gap-4 rounded-card border border-lol-border bg-[linear-gradient(180deg,var(--theme-card-hover),var(--theme-card))] p-5"
-      }
-    >
+    <div className="flex min-w-[205px] items-center gap-3 rounded-card border border-lol-border bg-black/75 px-4 py-2.5">
       <img
         src={`${RANKED_EMBLEM_BASE_URL}/${emblemTier}.png`}
         alt={unranked ? "Unranked emblem" : `${entry.tier} ${entry.rank} emblem`}
-        className={`shrink-0 object-contain ${compact ? "h-12 w-12" : "h-16 w-16"}`}
+        className="h-12 w-12 shrink-0 object-contain"
         onError={(event) => {
           if (event.currentTarget.src !== fallbackEmblemUrl) {
             event.currentTarget.src = fallbackEmblemUrl;
@@ -64,9 +49,7 @@ export function RankCard({
         </b>
         <span className="text-body text-lol-text">
           {unranked
-            ? compact
-              ? "No ranked games"
-              : "Your rank appears here once you play ranked."
+            ? "No ranked games"
             : `${entry.leaguePoints ?? 0} LP · ${formatNumber(entry.wins ?? 0)}W ${formatNumber(entry.losses ?? 0)}L`}
         </span>
       </div>

@@ -14,26 +14,6 @@ import { loadItemData, refreshStaticSet } from "../dragon";
 import { status, isClientConnected, lcuRequest, getCurrentSummoner } from "./connection";
 import { fetchClientProfile } from "./profile";
 
-let matchmakingStartedAt: number | null = null;
-
-let lastTrackedPhase: string = "None";
-
-export interface LiveGameData {
-  gameTimeSec: number;
-  gameMode: string;
-  items: Array<{ itemId: number; slot: number; displayName: string; count: number }>;
-  activePlayer: {
-    summonerName: string;
-    level: number;
-    currentGold: number;
-    championName: string;
-    kills: number;
-    deaths: number;
-    assists: number;
-    creepScore: number;
-  };
-}
-
 // Live Client Data API on 127.0.0.1:2999 uses a self-signed cert. This is a
 // localhost-only service so skipping verification here is acceptable.
 function liveClientGet(path: string): Promise<string> {
@@ -59,84 +39,6 @@ function liveClientGet(path: string): Promise<string> {
       req.destroy(new Error("timeout"));
     });
   });
-}
-
-export async function fetchLiveGameData(): Promise<LiveGameData | null> {
-  const get = liveClientGet;
-  try {
-    const allRaw = await get("/liveclientdata/allgamedata");
-    const all = JSON.parse(allRaw) as {
-      activePlayer?: {
-        summonerName?: string;
-        level?: number;
-        currentGold?: number;
-        championStats?: { creepScore?: number; kills?: number; deaths?: number; assists?: number };
-      };
-      allPlayers?: Array<{
-        summonerName?: string;
-        riotId?: string;
-        championName?: string;
-        level?: number;
-        isBot?: boolean;
-        scores?: { kills?: number; deaths?: number; assists?: number; creepScore?: number };
-        items?: Array<{
-          itemID?: number;
-          slot?: number;
-          displayName?: string;
-          count?: number;
-        }>;
-      }>;
-      gameData?: { gameTime?: number; gameMode?: string };
-    };
-
-    const active = all.activePlayer ?? {};
-    const game = all.gameData ?? {};
-    const players = Array.isArray(all.allPlayers) ? all.allPlayers : [];
-
-    const activeName = String(active.summonerName ?? "").trim();
-    const activeLower = activeName.toLowerCase();
-
-    // Match the active player against the player list. Modern clients return
-    // `riotId` (GameName#TAG); older ones return `summonerName`.
-    const me =
-      players.find((p) => p.summonerName && p.summonerName === activeName) ??
-      players.find((p) => p.summonerName?.toLowerCase() === activeLower) ??
-      players.find((p) => p.riotId?.toLowerCase() === activeLower) ??
-      players.find((p) => p.riotId?.toLowerCase().split("#")[0] === activeLower) ??
-      null;
-
-    // Prefer the player-list scores — activePlayer.championStats misses CS in
-    // some modes. Fall back to championStats only if the playerlist didn't match.
-    const scores = me?.scores ?? active.championStats ?? {};
-
-    const items = (me?.items ?? [])
-      .filter((it) => Number(it.itemID ?? 0) > 0)
-      .map((it) => ({
-        itemId: Number(it.itemID ?? 0),
-        slot: Number(it.slot ?? 0),
-        displayName: String(it.displayName ?? ""),
-        count: Number(it.count ?? 1),
-      }));
-
-    return {
-      gameTimeSec: Number(game.gameTime ?? 0),
-      gameMode: String(game.gameMode ?? ""),
-      items,
-      activePlayer: {
-        summonerName: activeName,
-        level: Number(active.level ?? me?.level ?? 0),
-        currentGold: Number(active.currentGold ?? 0),
-        championName: String(me?.championName ?? ""),
-        kills: Number(scores.kills ?? 0),
-        deaths: Number(scores.deaths ?? 0),
-        assists: Number(scores.assists ?? 0),
-        creepScore: Number(scores.creepScore ?? 0),
-      },
-    };
-  } catch {
-    // Not in a match, or the game client hasn't opened the port yet.
-    return null;
-  }
 }
 
 // ---- Full live snapshot ----
@@ -585,14 +487,6 @@ export async function fetchLiveSessionData(): Promise<LiveSessionData | null> {
     phase = "None";
   }
 
-  if (phase === "Matchmaking" && lastTrackedPhase !== "Matchmaking") {
-    matchmakingStartedAt = Date.now();
-  }
-  if (phase !== "Matchmaking" && phase !== "ReadyCheck") {
-    matchmakingStartedAt = null;
-  }
-  lastTrackedPhase = phase;
-
   let queueId: number | null = null;
   try {
     const session = (await lcuRequest("/lol-gameflow/v1/session")) as {
@@ -751,7 +645,6 @@ export async function fetchLiveSessionData(): Promise<LiveSessionData | null> {
         : null,
     lobbySize,
     lobbyMaxSize,
-    queueStartedAt: matchmakingStartedAt,
     gameMode,
     mapId,
     isCustom,

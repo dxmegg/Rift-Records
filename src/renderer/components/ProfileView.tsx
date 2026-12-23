@@ -167,8 +167,8 @@ export function ProfileHeader({
             </div>
             {mode === "single" && (
               <div className="ml-auto flex shrink-0 flex-wrap gap-2">
-                <RankCard compact title="Ranked Solo" entry={rankedSolo} />
-                <RankCard compact title="Ranked Flex" entry={rankedFlex} />
+                <RankCard title="Ranked Solo" entry={rankedSolo} />
+                <RankCard title="Ranked Flex" entry={rankedFlex} />
               </div>
             )}
             <div

@@ -121,10 +121,6 @@ export interface MatchListItem {
   total_heal: number;
   gold_earned: number;
   vision_score: number | null;
-  wards_placed: number | null;
-  wards_killed: number | null;
-  vision_wards_bought: number | null;
-  sight_wards_bought: number | null;
   item0: number | null;
   item1: number | null;
   item2: number | null;
@@ -134,8 +130,6 @@ export interface MatchListItem {
   item6: number | null;
   score: number | null;
   score_badge: "MVP" | "ACE" | null;
-  spell1: number | null;
-  spell2: number | null;
   augment_ids: string | null;
   rune_ids?: string | null;
   primary_style?: number | null;
@@ -143,11 +137,6 @@ export interface MatchListItem {
   stat_shard_ids?: string | null;
   cs?: number;
   game_version: string | null;
-  // Riot's lane for this participant in this game: "TOP" | "JUNGLE" | "MIDDLE" |
-  // "BOTTOM" | "UTILITY", or null for queues that do not have lanes (ARAM,
-  // Arena, Mayhem, co-op, tutorials).
-  team_position: string | null;
-  player_subteam_placement: number | null;
   game_max_dmg: number;
   game_max_taken: number;
   game_max_heal: number;
@@ -182,7 +171,6 @@ export interface MatchFilters {
   patch?: string;
   queue?: number;
   account?: string;
-  ignoreHiddenQueues?: boolean;
   // Skips unpacking the stored payload, so cs and runes come back empty
   lean?: boolean;
   sort?: MatchSort;
@@ -757,8 +745,6 @@ export interface ChampionMatchupRow {
   assists: number;
   cs: number;
   goldEarned: number;
-  avgCsDiffAt15?: number | null;
-  avgGoldDiffAt15?: number | null;
 }
 
 export interface OtherPlayersRow {
@@ -805,16 +791,11 @@ export interface OwnedItemStats extends ItemStats {
   deaths?: number;
   assists?: number;
   avgBuyTimeMs?: number | null;
-  commonPurchaseSlot?: number | null;
   scopeTotalGames?: number;
-  scopeTotalBuilds?: number;
-  scopeAvgWinRate?: number;
 }
 export interface OwnedItemStatsResult {
   rows: OwnedItemStats[];
   totalGames: number;
-  totalBuilds: number;
-  avgWinRate: number;
 }
 export interface RuneStats {
   rune_id: number;
@@ -964,10 +945,6 @@ export interface DashboardData {
   teamAvgScore: number;
   mvps: number;
   aces: number;
-  // MVP is only awarded on a win and ACE only on a loss, so those are the
-  // denominators for their rates — and only over games that have a score at all
-  scoredWins: number;
-  scoredLosses: number;
   // Tracked accounts these totals pool together, under the current filters
   accounts: number;
   // Newest first
@@ -1001,7 +978,6 @@ export interface DashboardData {
       Array<{ champion_id: number; count: number }>
     >;
   };
-  topAugments: AugmentStats[];
 }
 
 export type HomeTimePeriod = "24h" | "7d" | "30d" | "full";
@@ -1344,21 +1320,8 @@ export interface TrendsSession {
 export interface TrendsData {
   daily: TrendsDay[];
   summaryStats: {
-    avgKills: number;
-    avgDeaths: number;
-    avgAssists: number;
-    peakKdaGame: { kills: number; deaths: number; assists: number } | null;
-    totalGames: number;
-    mostActiveDay: string;
     longestActiveStreak: number;
     lastPlayed: number;
-    peakWr: number;
-    lowestWr: number;
-    currentWlStreak: string;
-    avgKdaAll: number;
-    kdaOver3Percent: number;
-    trend30dKda: number;
-    trendKdaAll: number;
   };
   combatEconomy?: {
     dpm: number;
@@ -1412,15 +1375,9 @@ export interface TrendsData {
     assists: number;
     score: number | null;
   } | null;
-  insights: {
-    winRateDiff: number;
-    bestDay: { day: string; wr: number } | null;
-    peakWindow: { startHour: number; endHour: number; wr: number } | null;
-  };
   streaks: {
     maxWinStreak: number;
     maxLossStreak: number;
-    avgSessionKda: number;
     // Oldest first
     recentGames: {
       gameId: number;
@@ -1568,14 +1525,6 @@ export interface RecordsData {
     gameCreation: number;
     gameId?: string;
   }>;
-  achievements?: Array<{
-    key: string;
-    label: string;
-    description: string;
-    current: number;
-    target: number;
-    unlocked: boolean;
-  }>;
   winStreak: StreakRecord | null;
   lossStreak: StreakRecord | null;
   visionScore?: StatRecord;
@@ -1592,16 +1541,8 @@ export interface RecordsData {
   extras?: Record<string, StatRecord>;
   // Highest value of each champion stat reached in a game, keyed like the live tab's peak stats
   rawStats?: Record<string, StatRecord>;
-  topDamageGames?: Array<{
-    gameId: string;
-    championId: number;
-    damage: number;
-    win: boolean;
-    gameCreation: number;
-  }>;
   bestByQueue?: Array<{
     queueLabel: string;
-    queueIds: number[];
     mostKills: StatRecord;
     highestKda: StatRecord;
     mostDamage: StatRecord;
@@ -1633,29 +1574,9 @@ export interface ChampionRecordsResult {
 
 // One champion across every stored game, counting all ten players per game.
 export interface GlobalChampionDetail {
-  champion_id: number;
   games: number;
   wins: number;
-  kills: number;
-  deaths: number;
-  assists: number;
-  totalKills: number;
-  totalDeaths: number;
-  totalAssists: number;
-  avgDamage: number;
-  avgDamageTaken: number;
-  avgGold: number;
-  avgHeal: number;
-  // Averaged per-game ratios, 0-1
-  damageShare: number;
-  killParticipation: number;
-  doubleKills: number;
-  tripleKills: number;
-  quadraKills: number;
-  pentaKills: number;
-  totalParticipantSlots: number;
   items: ItemStats[];
-  augments: AugmentStats[];
 }
 
 export interface ParsedParticipant extends ParticipantDetailStats {
@@ -1724,22 +1645,6 @@ export interface ParsedParticipant extends ParticipantDetailStats {
 
 export type LcuStatus = "disconnected" | "connecting" | "connected" | "ingame";
 
-export interface LiveGameData {
-  gameTimeSec: number;
-  gameMode: string;
-  items: Array<{ itemId: number; slot: number; displayName: string; count: number }>;
-  activePlayer: {
-    summonerName: string;
-    level: number;
-    currentGold: number;
-    championName: string;
-    kills: number;
-    deaths: number;
-    assists: number;
-    creepScore: number;
-  };
-}
-
 // Client data captured around the end of a game, keyed by kind (see main/post-game.ts)
 export interface PostGameRecord {
   gameId: number;
@@ -1793,7 +1698,6 @@ export interface LiveSessionData {
   queueLabel: string | null;
   lobbySize: number | null;
   lobbyMaxSize: number | null;
-  queueStartedAt: number | null;
   gameMode: string | null;
   mapId: number | null;
   isCustom: boolean;
@@ -2692,7 +2596,6 @@ export interface ElectronAPI {
   onBackfillProgress: (callback: (progress: BackfillProgress) => void) => () => void;
   onBackfillDone: (result: (result: BackfillResult | { error: string }) => void) => () => void;
   getLcuStatus: () => Promise<LcuStatus>;
-  getLiveGame: () => Promise<LiveGameData | null>;
   getLiveSession: () => Promise<LiveSessionData | null>;
   getStatRecords: (filters?: {
     championId?: number;

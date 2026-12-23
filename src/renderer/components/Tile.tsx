@@ -7,7 +7,6 @@ export function Tile({
   tier,
   trackValue,
   trackColor,
-  onClick,
   accent,
 }: {
   icon: ReactNode;
@@ -17,7 +16,6 @@ export function Tile({
   trackValue?: number;
   // Bar colour from the quality ladder (qualityColor); without it the bar is neutral
   trackColor?: string;
-  onClick?: () => void;
   accent?: string;
 }) {
   const tileAccent =
@@ -55,18 +53,6 @@ export function Tile({
       )}
     </>
   );
-  if (onClick) {
-    return (
-      <button
-        type="button"
-        onClick={onClick}
-        className="tile cursor-pointer text-left transition-[background-color,border-color,box-shadow] hover:border-lavender/40"
-        style={{ "--tile-accent": tileAccent } as CSSProperties}
-      >
-        {content}
-      </button>
-    );
-  }
   return (
     <div
       className="tile transition-[background-color,border-color,box-shadow] hover:border-lavender/40"

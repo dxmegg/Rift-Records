@@ -1,7 +1,4 @@
-import { useMemo } from "react";
 import type { ParsedParticipant } from "../../shared/api";
-import { formatCompact, formatNumber } from "../lib/format";
-import ChampionIcon from "./ChampionIcon";
 
 export type Row = {
   label: string;
@@ -236,13 +233,6 @@ export const GROUPS: Array<{ title: string; rows: Row[] }> = [
   },
 ];
 
-function show(v: number | null, fmt?: "k") {
-  if (v == null) return "—";
-  return fmt === "k" ? formatCompact(v) : formatNumber(v);
-}
-
-// One column per player; the best value in each row is bright, the viewer's own column is gold,
-// the rest are dimmed. Rows are grouped in their own boxed sections.
 // A row nobody recorded is left out. On the Howling Abyss so is one that is zero for everyone:
 // barons, wards and the rest of Summoner's Rift do not exist there.
 export function hasData(
@@ -251,115 +241,4 @@ export function hasData(
   abyss: boolean,
 ) {
   return players.some((p) => (abyss ? !!value(p) : value(p) != null));
-}
-
-export function MatchCompareTable({
-  players,
-  abyss,
-}: {
-  players: ParsedParticipant[];
-  abyss: boolean;
-}) {
-  const ordered = useMemo(
-    () => [...players].sort((a, b) => a.teamId - b.teamId || a.participantId - b.participantId),
-    [players],
-  );
-  const cols = ordered.length + 1;
-
-  const cell = (p: ParsedParticipant, content: string, best: boolean) => (
-    <td
-      key={p.participantId}
-      className={`px-2 py-1.5 text-center font-mono tabular-nums ${
-        p.isSelf
-          ? "font-bold text-lol-crimson-bright"
-          : best
-            ? "font-bold text-lol-text-bright"
-            : "text-fg-subtle"
-      }`}
-    >
-      {content}
-    </td>
-  );
-
-  return (
-    <div className="app-tile shrink-0 overflow-x-auto p-3">
-      <table className="w-full min-w-[900px] border-separate border-spacing-y-2 text-body">
-        <thead>
-          <tr>
-            <th className="w-[210px] px-3 text-left text-section font-semibold tracking-[-0.03em] text-lol-text-bright">
-              <span className="flex items-center gap-2">Comparison</span>
-            </th>
-            {ordered.map((p) => (
-              <th key={p.participantId} className="px-2 pb-1" title={p.summonerName}>
-                <div
-                  className={`mx-auto w-fit border-b-2 pb-1 ${
-                    p.win ? "border-lol-win" : "border-lol-loss"
-                  }`}
-                >
-                  <ChampionIcon
-                    championId={p.championId}
-                    size={44}
-                    className="h-11 w-11 rounded-tile"
-                  />
-                </div>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr className="bg-black/20">
-            <td className="rounded-l-card px-3 py-2 font-semibold text-lol-text-bright">KDA</td>
-            {ordered.map((p, i) => (
-              <td
-                key={p.participantId}
-                className={`px-2 py-2 text-center font-mono tabular-nums ${
-                  i === ordered.length - 1 ? "rounded-r-card" : ""
-                } ${p.isSelf ? "font-bold text-lol-crimson-bright" : "text-lol-text-bright"}`}
-              >
-                {p.kills}/{p.deaths}/{p.assists}
-              </td>
-            ))}
-          </tr>
-        </tbody>
-        {GROUPS.map((group) => ({
-          title: group.title,
-          rows: group.rows.filter((row) => hasData(row.value, ordered, abyss)),
-        }))
-          .filter((group) => group.rows.length > 0)
-          .map((group) => (
-            <tbody key={group.title}>
-              <tr>
-                <td
-                  colSpan={cols}
-                  className="rounded-t-card border border-b-0 border-lol-border/50 bg-black/25 px-3 py-2 font-display text-caption font-bold text-lol-text-bright"
-                >
-                  {group.title}
-                </td>
-              </tr>
-              {group.rows.map((row, ri) => {
-                const values = ordered.map(row.value);
-                const max = Math.max(...values.map((v) => v ?? -Infinity));
-                const last = ri === group.rows.length - 1;
-                return (
-                  <tr key={row.label} className="bg-black/20 hover:bg-white/[0.04]">
-                    <td
-                      className={`px-3 py-1.5 text-lol-text ${last ? "rounded-bl-card" : ""}`}
-                      style={{
-                        borderBottom: last ? undefined : "1px solid var(--theme-border)",
-                      }}
-                    >
-                      {row.label}
-                    </td>
-                    {ordered.map((p, i) => {
-                      const v = values[i];
-                      return cell(p, show(v, row.fmt), v != null && v === max && max > 0);
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          ))}
-      </table>
-    </div>
-  );
 }

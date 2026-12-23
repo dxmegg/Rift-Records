@@ -294,11 +294,7 @@ function Summary({ scan }: { scan: MissingDataScan }) {
         value={formatNumber(scan.games)}
         subtext={`in ${scan.tookMs} ms`}
       />
-      <StatCard
-        label="Checks with gaps"
-        value={`${withGaps.length} of ${scan.checks.length}`}
-        accent={withGaps.length === 0 ? "win" : undefined}
-      />
+      <StatCard label="Checks with gaps" value={`${withGaps.length} of ${scan.checks.length}`} />
       <StatCard
         label="Most serious"
         value={worst ? worst.label : "Nothing"}

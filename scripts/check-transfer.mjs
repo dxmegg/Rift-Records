@@ -34,9 +34,8 @@ try {
       emptyOutDir: true,
       target: "node22",
       minify: false,
-      // The banner stops the backfill modules taking the bundle for their own command line run
       rollupOptions: {
-        output: { format: "es", entryFileNames: "run.mjs", banner: "process.argv[1] = '';" },
+        output: { format: "es", entryFileNames: "run.mjs" },
       },
     },
   });

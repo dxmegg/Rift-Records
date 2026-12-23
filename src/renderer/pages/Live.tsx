@@ -89,7 +89,7 @@ export default function Live() {
   const live = useLiveFull({ paused, demo });
   const { snapshot, status, history, peaks, generation } = live;
   const game = snapshot?.game;
-  const { session } = useLiveGame(false, !demo && !snapshot);
+  const { session } = useLiveGame(!demo && !snapshot);
   const phase = live.phase ?? session?.phase;
   const client = useLcuStatus();
   const clientText =

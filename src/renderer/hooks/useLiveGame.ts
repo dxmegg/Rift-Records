@@ -1,39 +1,27 @@
 import { useEffect, useState } from "react";
-import type { LiveGameData, LiveSessionData } from "../../shared/api";
+import type { LiveSessionData } from "../../shared/api";
 import { useLcuStatus } from "./useLcuStatus";
 
 const POLL_MS = 2_000;
 
-export function useLiveGame(
-  includeScoreboard = true,
-  enabled = true,
-): {
-  game: LiveGameData | null;
-  session: LiveSessionData | null;
-} {
+export function useLiveGame(enabled = true): { session: LiveSessionData | null } {
   const status = useLcuStatus();
-  const [data, setData] = useState<{
-    game: LiveGameData | null;
-    session: LiveSessionData | null;
-  }>({ game: null, session: null });
+  const [session, setSession] = useState<LiveSessionData | null>(null);
 
   useEffect(() => {
     if (!enabled || status === "disconnected" || status === "connecting") {
-      setData({ game: null, session: null });
+      setSession(null);
       return;
     }
 
     let cancelled = false;
     const tick = async () => {
       try {
-        const [game, session] = await Promise.all([
-          includeScoreboard ? window.api.getLiveGame() : null,
-          window.api.getLiveSession(),
-        ]);
-        if (!cancelled) setData({ game, session });
+        const next = await window.api.getLiveSession();
+        if (!cancelled) setSession(next);
       } catch {
         // The client can leave a phase while its endpoint is still in flight.
-        if (!cancelled) setData({ game: null, session: null });
+        if (!cancelled) setSession(null);
       }
     };
 
@@ -43,7 +31,7 @@ export function useLiveGame(
       cancelled = true;
       window.clearInterval(handle);
     };
-  }, [status, includeScoreboard, enabled]);
+  }, [status, enabled]);
 
-  return data;
+  return { session };
 }

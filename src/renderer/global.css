@@ -204,7 +204,6 @@ html:not([data-art="off"]) .on-art {
   --theme-gold: #e6bc63;
   --theme-gold-light: #f5e0a8;
   --theme-accent: #e6bc63;
-  --theme-accent-bright: #f5e0a8;
   --theme-win: #5ed8aa;
   --theme-loss: #cc4a55;
   /* Loss red for small text: #cc4a55 is 4.2:1 on a card; fills and edges keep it */
@@ -298,7 +297,6 @@ html[data-theme="light"] {
   --theme-gold: #8a6100;
   --theme-gold-light: #b07d0a;
   --theme-accent: #8a6100;
-  --theme-accent-bright: #b07d0a;
   --theme-win: #0f7a58;
   --theme-loss: #c02d3c;
   --theme-loss-text: #b8283a;

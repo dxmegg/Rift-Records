@@ -457,7 +457,6 @@ export default function FriendDetail() {
               label="Avg KDA"
               value={kdaRatio(totalKills, totalDeaths, totalAssists)}
               subtext={`${(totalKills / matches.length).toFixed(1)} / ${(totalDeaths / matches.length).toFixed(1)} / ${(totalAssists / matches.length).toFixed(1)} per game`}
-              accent="gold"
             />
             <StatCard
               label="Avg CS/min"
@@ -478,7 +477,6 @@ export default function FriendDetail() {
                     ? `${csMatches.length} games with CS data`
                     : "CS data unavailable"
               }
-              accent="sky"
             />
             <StatCard
               label="Avg vision"
@@ -495,13 +493,11 @@ export default function FriendDetail() {
                   ? `${visionMatches.length} games with vision data`
                   : "No vision data tracked for these games."
               }
-              accent="purple"
             />
             <StatCard
               label="Avg damage"
               value={formatNumber(Math.round(avgDamage))}
               subtext="Damage dealt per game"
-              accent="win"
             />
           </div>
         </div>

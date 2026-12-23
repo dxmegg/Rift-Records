@@ -7,6 +7,7 @@ import type {
   ChampionSkillOrder,
   ChampionSkillOrdersResult,
   ChampionQueueStat,
+  GlobalChampionDetail,
 } from "../../../shared/api";
 import {
   applyQueueFilter,
@@ -411,9 +412,7 @@ export function getChampionMatchupList(
         .prepare(`
       WITH owner_rows AS (
         SELECT owner.game_id,
-               owner.participant_id AS ownerParticipantId,
                owner.team_id AS ownerTeamId,
-               owner.team_position AS ownerPosition,
                owner.win,
                owner.kills,
                owner.deaths,
@@ -424,66 +423,6 @@ export function getChampionMatchupList(
         JOIN games g ON g.game_id = owner.game_id
         WHERE ${where.join(" AND ")}
       ),
-      lane_opponents AS (
-        SELECT owner.game_id,
-               owner.ownerParticipantId,
-               (
-                 SELECT lane_enemy.participant_id
-                 FROM match_participants lane_enemy
-                 WHERE lane_enemy.game_id = owner.game_id
-                   AND lane_enemy.team_id != owner.ownerTeamId
-                   AND lane_enemy.team_position = owner.ownerPosition
-                   AND owner.ownerPosition IS NOT NULL
-                   AND owner.ownerPosition != ''
-                 ORDER BY lane_enemy.participant_id
-                 LIMIT 1
-               ) AS enemyParticipantId
-        FROM owner_rows owner
-      ),
-      timeline_diffs AS (
-        SELECT lane.game_id,
-               (
-                 SELECT lane_enemy.champion_id
-                 FROM match_participants lane_enemy
-                 WHERE lane_enemy.game_id = lane.game_id
-                   AND lane_enemy.participant_id = lane.enemyParticipantId
-               ) AS enemyChampionId,
-               (
-                 SELECT owner_frame.cs
-                 FROM match_timeline_frames owner_frame
-                 WHERE owner_frame.game_id = lane.game_id
-                   AND owner_frame.participant_id = lane.ownerParticipantId
-                   AND ABS(owner_frame.timestamp_ms - 900000) <= 60000
-                 ORDER BY ABS(owner_frame.timestamp_ms - 900000)
-                 LIMIT 1
-               ) - (
-                 SELECT enemy_frame.cs
-                 FROM match_timeline_frames enemy_frame
-                 WHERE enemy_frame.game_id = lane.game_id
-                   AND enemy_frame.participant_id = lane.enemyParticipantId
-                   AND ABS(enemy_frame.timestamp_ms - 900000) <= 60000
-                 ORDER BY ABS(enemy_frame.timestamp_ms - 900000)
-                 LIMIT 1
-               ) AS csDiff15,
-               (
-                 SELECT owner_frame.gold
-                 FROM match_timeline_frames owner_frame
-                 WHERE owner_frame.game_id = lane.game_id
-                   AND owner_frame.participant_id = lane.ownerParticipantId
-                   AND ABS(owner_frame.timestamp_ms - 900000) <= 60000
-                 ORDER BY ABS(owner_frame.timestamp_ms - 900000)
-                 LIMIT 1
-               ) - (
-                 SELECT enemy_frame.gold
-                 FROM match_timeline_frames enemy_frame
-                 WHERE enemy_frame.game_id = lane.game_id
-                   AND enemy_frame.participant_id = lane.enemyParticipantId
-                   AND ABS(enemy_frame.timestamp_ms - 900000) <= 60000
-                 ORDER BY ABS(enemy_frame.timestamp_ms - 900000)
-                 LIMIT 1
-               ) AS goldDiff15
-        FROM lane_opponents lane
-      ),
       matchup_rows AS (
         SELECT owner.game_id,
                enemy.champion_id AS championId,
@@ -492,16 +431,11 @@ export function getChampionMatchupList(
                MAX(owner.deaths) AS deaths,
                MAX(owner.assists) AS assists,
                MAX(owner.cs) AS cs,
-               MAX(owner.gold_earned) AS goldEarned,
-               MAX(timeline.csDiff15) AS csDiff15,
-               MAX(timeline.goldDiff15) AS goldDiff15
+               MAX(owner.gold_earned) AS goldEarned
         FROM owner_rows owner
         JOIN match_participants enemy
           ON enemy.game_id = owner.game_id
          AND enemy.team_id != owner.ownerTeamId
-        LEFT JOIN timeline_diffs timeline
-          ON timeline.game_id = owner.game_id
-         AND timeline.enemyChampionId = enemy.champion_id
         WHERE enemy.champion_id > 0
         GROUP BY owner.game_id, enemy.champion_id
       )
@@ -512,9 +446,7 @@ export function getChampionMatchupList(
              COALESCE(SUM(deaths), 0) AS deaths,
              COALESCE(SUM(assists), 0) AS assists,
              COALESCE(SUM(cs), 0) AS cs,
-             COALESCE(SUM(goldEarned), 0) AS goldEarned,
-             AVG(csDiff15) AS avgCsDiffAt15,
-             AVG(goldDiff15) AS avgGoldDiffAt15
+             COALESCE(SUM(goldEarned), 0) AS goldEarned
       FROM matchup_rows
       GROUP BY championId
       HAVING games >= 1
@@ -640,94 +572,28 @@ export function getGlobalChampionDetail(
   queue?: number,
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
-): {
-  champion_id: number;
-  games: number;
-  wins: number;
-  kills: number;
-  deaths: number;
-  assists: number;
-  totalKills: number;
-  totalDeaths: number;
-  totalAssists: number;
-  avgDamage: number;
-  avgDamageTaken: number;
-  avgGold: number;
-  avgHeal: number;
-  damageShare: number;
-  killParticipation: number;
-  doubleKills: number;
-  tripleKills: number;
-  quadraKills: number;
-  pentaKills: number;
-  totalParticipantSlots: number;
-  items: { item_id: number; picks: number; wins: number }[];
-  augments: { augment_id: number; picks: number; wins: number }[];
-} {
+): GlobalChampionDetail {
   return cachedQuery(
     "getGlobalChampionDetail",
     [championId, patch, queue, account, timePeriod],
     DEFAULT_TTL_MS,
     () => {
       const mp = participantFilter(patch, queue, "mp", timePeriod);
-      const mpa = participantFilter(patch, queue, "mpa", timePeriod);
-      const accountSql = (alias: string) =>
+      const accountSql =
         account && account !== "all"
-          ? alias === "mp"
-            ? ` AND ${alias}.puuid = ?`
-            : ` AND EXISTS (SELECT 1 FROM match_participants owner WHERE owner.game_id = ${alias}.game_id AND owner.puuid = ?)`
-          : alias === "mp"
-            ? ` AND ${alias}.puuid IN (SELECT puuid FROM visible_summoner)`
-            : ` AND EXISTS (SELECT 1 FROM match_participants owner WHERE owner.game_id = ${alias}.game_id AND owner.puuid IN (SELECT puuid FROM visible_summoner))`;
-      const mpSql = `${mp.sql}${accountSql("mp")}`;
-      const mpaSql = `${mpa.sql}${accountSql("mpa")}`;
+          ? " AND mp.puuid = ?"
+          : " AND mp.puuid IN (SELECT puuid FROM visible_summoner)";
+      const mpSql = `${mp.sql}${accountSql}`;
       const mpParams = account && account !== "all" ? [...mp.params, account] : mp.params;
-      const mpaParams = account && account !== "all" ? [...mpa.params, account] : mpa.params;
-
-      // Shares are per-game ratios averaged over the games they're defined in, so
-      // a game with no team damage/kills recorded can't drag the average to zero —
-      // which is what AVG over a NULLable expression does.
       const championFilter = championId !== null ? " AND mp.champion_id = ?" : "";
       const totals = db
         .prepare(`
-      WITH teams AS (
-        SELECT mp.game_id, mp.team_id,
-               SUM(mp.total_damage_dealt) as team_damage,
-               SUM(mp.kills) as team_kills
-        FROM match_participants mp
-        WHERE ${mpSql}
-        GROUP BY mp.game_id, mp.team_id
-      )
       SELECT COUNT(*) as games,
-             SUM(mp.win) as wins,
-             SUM(mp.kills) as kills,
-             SUM(mp.deaths) as deaths,
-             SUM(mp.assists) as assists,
-             SUM(mp.total_damage_dealt) as damage,
-             SUM(mp.total_damage_taken) as damageTaken,
-             SUM(mp.gold_earned) as gold,
-             SUM(mp.total_heal) as heal,
-             SUM(mp.double_kills) as doubleKills,
-             SUM(mp.triple_kills) as tripleKills,
-             SUM(mp.quadra_kills) as quadraKills,
-             SUM(mp.penta_kills) as pentaKills,
-             AVG(CASE WHEN t.team_damage > 0
-                      THEN mp.total_damage_dealt * 1.0 / t.team_damage END) as damageShare,
-             AVG(CASE WHEN t.team_kills > 0
-                      THEN (mp.kills + mp.assists) * 1.0 / t.team_kills END) as killParticipation
+             SUM(mp.win) as wins
       FROM match_participants mp
-      JOIN teams t ON t.game_id = mp.game_id AND t.team_id = mp.team_id
       WHERE ${mpSql}${championFilter}
     `)
-        .get(...mpParams, ...mpParams, ...(championId !== null ? [championId] : [])) as any;
-
-      const slots = db
-        .prepare(`
-      SELECT COUNT(*) as count
-      FROM match_participants mp
-      WHERE ${mpSql} AND mp.champion_id > 0
-    `)
-        .get(...mpParams) as { count: number };
+        .get(...mpParams, ...(championId !== null ? [championId] : [])) as any;
 
       const itemCols = [0, 1, 2, 3, 4, 5, 6];
       const excludedList = EXCLUDED_ITEM_IDS.join(", ");
@@ -761,47 +627,7 @@ export function getGlobalChampionDetail(
         isTrinket: TRINKET_ITEM_IDS.includes(row.item_id as (typeof TRINKET_ITEM_IDS)[number]),
       }));
 
-      const augments = db
-        .prepare(`
-      SELECT mpa.augment_id, COUNT(*) as picks, SUM(mpa.win) as wins
-      FROM match_participant_augments mpa
-      WHERE ${mpaSql}${championId !== null ? " AND mpa.champion_id = ?" : ""}
-      GROUP BY mpa.augment_id
-      ORDER BY picks DESC
-    `)
-        .all(...mpaParams, ...(championId !== null ? [championId] : [])) as {
-        augment_id: number;
-        picks: number;
-        wins: number;
-      }[];
-
-      const games = totals?.games ?? 0;
-      const avg = (total: number | null) => (games > 0 ? Math.round((total ?? 0) / games) : 0);
-
-      return {
-        champion_id: championId ?? 0,
-        games,
-        wins: totals?.wins ?? 0,
-        kills: totals?.kills ?? 0,
-        deaths: totals?.deaths ?? 0,
-        assists: totals?.assists ?? 0,
-        totalKills: totals?.kills ?? 0,
-        totalDeaths: totals?.deaths ?? 0,
-        totalAssists: totals?.assists ?? 0,
-        avgDamage: avg(totals?.damage),
-        avgDamageTaken: avg(totals?.damageTaken),
-        avgGold: avg(totals?.gold),
-        avgHeal: avg(totals?.heal),
-        damageShare: totals?.damageShare ?? 0,
-        killParticipation: totals?.killParticipation ?? 0,
-        doubleKills: totals?.doubleKills ?? 0,
-        tripleKills: totals?.tripleKills ?? 0,
-        quadraKills: totals?.quadraKills ?? 0,
-        pentaKills: totals?.pentaKills ?? 0,
-        totalParticipantSlots: slots.count,
-        items,
-        augments,
-      };
+      return { games: totals?.games ?? 0, wins: totals?.wins ?? 0, items };
     },
   );
 }

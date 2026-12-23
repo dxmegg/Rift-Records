@@ -168,8 +168,6 @@ export function getDashboardData(
            MIN(CASE WHEN g.queue_id NOT IN (${EXCLUDED_STATS_SQL}) THEN ps.score END) as worstScore,
            SUM(CASE WHEN g.queue_id NOT IN (${EXCLUDED_STATS_SQL}) AND ps.score_badge = 'MVP' THEN 1 ELSE 0 END) as mvps,
            SUM(CASE WHEN g.queue_id NOT IN (${EXCLUDED_STATS_SQL}) AND ps.score_badge = 'ACE' THEN 1 ELSE 0 END) as aces,
-           SUM(CASE WHEN ps.score IS NOT NULL AND ps.win = 1 THEN 1 ELSE 0 END) as scoredWins,
-           SUM(CASE WHEN ps.score IS NOT NULL AND ps.win = 0 THEN 1 ELSE 0 END) as scoredLosses,
            -- Every total here pools all tracked accounts; games whose owner was
            -- never resolved carry an empty puuid and aren't an account
            COUNT(DISTINCT NULLIF(${filters?.account ? "ps.puuid" : "g.puuid"}, '')) as accounts
@@ -242,18 +240,6 @@ export function getDashboardData(
   `)
     .all(...queryParams);
 
-  const augmentId = filters?.account ? "mpa.augment_id" : "ga.augment_id";
-  const augmentSource = filters?.account
-    ? `FROM match_participant_augments mpa
-     JOIN match_participants mp
-       ON mp.game_id = mpa.game_id
-      AND mp.participant_id = mpa.participant_id
-      AND mp.puuid = ps.puuid
-     JOIN ${source.table} ${source.alias} ON mpa.game_id = ps.game_id
-     JOIN games g ON mpa.game_id = g.game_id`
-    : `FROM game_augments ga
-     JOIN ${source.table} ${source.alias} ON ga.game_id = ps.game_id
-     JOIN games g ON ga.game_id = g.game_id`;
   // Five champions with the most of each multikill
   const mkRows = db
     .prepare(`
@@ -278,17 +264,6 @@ export function getDashboardData(
       .sort((a, b) => b[col] - a[col])
       .slice(0, 8)
       .map((r) => ({ champion_id: r.champion_id, count: r[col] }));
-
-  const topAugments = db
-    .prepare(`
-  SELECT ${augmentId} as augment_id, COUNT(*) as picks, SUM(ps.win) as wins
-  ${augmentSource}
-  ${whereSql} AND g.queue_id NOT IN (${EXCLUDED_STATS_SQL})
-  GROUP BY ${augmentId}
-    ORDER BY picks DESC
-    LIMIT 5
-  `)
-    .all(...queryParams);
 
   const teamAvgScoreRow = db
     .prepare(`
@@ -404,8 +379,6 @@ export function getDashboardData(
     teamAvgScore: teamAvgScoreRow?.teamAvgScore ?? 0,
     mvps: totals.mvps ?? 0,
     aces: totals.aces ?? 0,
-    scoredWins: totals.scoredWins ?? 0,
-    scoredLosses: totals.scoredLosses ?? 0,
     accounts: totals.accounts ?? 0,
     recentForm,
     topChampions,
@@ -425,7 +398,6 @@ export function getDashboardData(
         penta: topFor("p"),
       },
     },
-    topAugments,
   };
 }
 
@@ -570,11 +542,9 @@ export function getRecords(
         quadras: 0,
         pentakills: 0,
       };
-      const topDamageGames: NonNullable<RecordsData["topDamageGames"]> = [];
       type QueueRecord = NonNullable<RecordsData["bestByQueue"]>[number];
       interface QueueState {
         queueLabel: string;
-        queueIds: number[];
         mostKills: StatRecord | null;
         highestKda: StatRecord | null;
         mostDamage: StatRecord | null;
@@ -586,10 +556,6 @@ export function getRecords(
       let cumulativeKills = 0;
       let cumulativeWins = 0;
       let trackedGames = 0;
-      let pentakillCount = 0;
-      let hasMarathonGame = false;
-      let untouchableWins = 0;
-      const championWins = new Map<number, number>();
       const queueKey = (queueId: number) =>
         ARENA_QUEUE_IDS.includes(queueId) ? "arena" : String(queueId);
       const queueStateFor = (row: any): QueueState => {
@@ -599,7 +565,6 @@ export function getRecords(
         const state: QueueState = {
           queueLabel:
             key === "arena" ? "Arena" : (QUEUE_LABELS[row.queue_id] ?? `Queue ${row.queue_id}`),
-          queueIds: key === "arena" ? [...ARENA_QUEUE_IDS] : [row.queue_id],
           mostKills: null,
           highestKda: null,
           mostDamage: null,
@@ -646,10 +611,6 @@ export function getRecords(
         if (r.win) track("fastestWin", r.game_duration, r, lower);
         else track("fastestLoss", r.game_duration, r, lower);
         track("longestGame", r.game_duration, r);
-        pentakillCount += r.penta_kills ?? 0;
-        hasMarathonGame ||= r.game_duration >= 55 * 60;
-        if (r.win && r.deaths === 0) untouchableWins++;
-        if (r.win) championWins.set(r.champion_id, (championWins.get(r.champion_id) ?? 0) + 1);
         multikillTotals.doubles += r.double_kills ?? 0;
         multikillTotals.triples += r.triple_kills ?? 0;
         multikillTotals.quadras += r.quadra_kills ?? 0;
@@ -690,14 +651,6 @@ export function getRecords(
           bestDeathlessRaw = r.score_raw;
           flawlessAce = { value: r.score, match: matchOf(r) };
         }
-        topDamageGames.push({
-          gameId: String(r.game_id),
-          championId: r.champion_id,
-          damage: r.total_damage_dealt,
-          win: Boolean(r.win),
-          gameCreation: r.game_creation,
-        });
-
         const queueState = queueStateFor(r);
         queueState.mostKills = trackExtra(queueState.mostKills ?? undefined, r.kills, r) ?? null;
         queueState.highestKda =
@@ -805,7 +758,6 @@ export function getRecords(
         }
       }
 
-      topDamageGames.sort((a, b) => b.damage - a.damage);
       if (winStreak) {
         milestones.push({
           key: "longestWinStreak",
@@ -829,7 +781,6 @@ export function getRecords(
         .map(
           (state): QueueRecord => ({
             queueLabel: state.queueLabel,
-            queueIds: state.queueIds,
             mostKills: state.mostKills,
             highestKda: state.highestKda,
             mostDamage: state.mostDamage,
@@ -898,63 +849,11 @@ export function getRecords(
         });
       }
       recentlyBrokenCandidates.sort((a, b) => b.gameCreation - a.gameCreation);
-      const longestChampionWinCount = Math.max(0, ...championWins.values());
-      const achievements: NonNullable<RecordsData["achievements"]> = [
-        {
-          key: "pentakillHunter",
-          label: "Pentakill Hunter",
-          description: "Score 10 pentakills",
-          current: pentakillCount,
-          target: 10,
-          unlocked: pentakillCount >= 10,
-        },
-        {
-          key: "marathonRunner",
-          label: "Marathon Runner",
-          description: "Play a game lasting 55+ minutes",
-          current: hasMarathonGame ? 1 : 0,
-          target: 1,
-          unlocked: hasMarathonGame,
-        },
-        {
-          key: "untouchable",
-          label: "Untouchable",
-          description: "Win 25 games without dying",
-          current: untouchableWins,
-          target: 25,
-          unlocked: untouchableWins >= 25,
-        },
-        {
-          key: "hotStreak",
-          label: "Hot Streak",
-          description: "Win 12 games in a row",
-          current: winStreak?.length ?? 0,
-          target: 12,
-          unlocked: (winStreak?.length ?? 0) >= 12,
-        },
-        {
-          key: "centurion",
-          label: "Centurion",
-          description: "Win 100 games with one champion",
-          current: longestChampionWinCount,
-          target: 100,
-          unlocked: longestChampionWinCount >= 100,
-        },
-        {
-          key: "thousandClub",
-          label: "Thousand Club",
-          description: "Record 1,000 games",
-          current: rows.length,
-          target: 1000,
-          unlocked: rows.length >= 1000,
-        },
-      ];
       return {
         totalGames: rows.length,
         bests,
         multikillTotals,
         recentlyBroken: recentlyBrokenCandidates.slice(0, 5),
-        achievements,
         winStreak,
         lossStreak,
         visionScore,
@@ -969,7 +868,6 @@ export function getRecords(
         flawlessAce,
         extras,
         rawStats,
-        topDamageGames: topDamageGames.slice(0, 5),
         bestByQueue,
         milestones,
       };

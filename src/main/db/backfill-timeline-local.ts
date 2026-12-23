@@ -1,12 +1,7 @@
-import { pathToFileURL } from "url";
-import { closeDatabase, getDatabase, initDatabase } from "./index";
+import { getDatabase } from "./index";
 import { parseTimeline } from "../timeline";
 import { insertTimeline } from "./timeline";
 import zlib from "zlib";
-
-export interface BackfillTimelineLocalOptions {
-  limit?: number;
-}
 
 export interface BackfillTimelineLocalResult {
   total: number;
@@ -16,13 +11,7 @@ export interface BackfillTimelineLocalResult {
   errors: number;
 }
 
-export function backfillTimelineLocal({
-  limit = 0,
-}: BackfillTimelineLocalOptions = {}): BackfillTimelineLocalResult {
-  if (!Number.isInteger(limit) || limit < 0) {
-    throw new TypeError("limit must be a non-negative integer");
-  }
-
+export function backfillTimelineLocal(): BackfillTimelineLocalResult {
   const database = getDatabase();
   const rows = database
     .prepare(`
@@ -30,9 +19,8 @@ export function backfillTimelineLocal({
       FROM match_timeline_status
       WHERE raw_gz IS NOT NULL
       ORDER BY game_id
-      ${limit > 0 ? "LIMIT ?" : ""}
     `)
-    .all(...(limit > 0 ? [limit] : [])) as Array<{
+    .all() as Array<{
     game_id: number;
     raw_gz: Buffer;
   }>;
@@ -91,15 +79,4 @@ export function backfillTimelineLocal({
 
   console.log("[db] backfillTimelineLocal done:", result);
   return result;
-}
-
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  void (async () => {
-    await initDatabase();
-    try {
-      console.log(backfillTimelineLocal());
-    } finally {
-      closeDatabase();
-    }
-  })();
 }

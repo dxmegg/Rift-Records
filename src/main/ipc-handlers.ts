@@ -573,10 +573,6 @@ export function registerIpcHandlers() {
 
   ipcMain.handle("lcu:live-history", () => lcu.getLiveHistory());
 
-  ipcMain.handle("lcu:live-game", async () => {
-    return lcu.fetchLiveGameData();
-  });
-
   ipcMain.handle("lcu:live-session", async () => {
     return lcu.fetchLiveSessionData();
   });

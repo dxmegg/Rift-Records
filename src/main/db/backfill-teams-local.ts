@@ -1,10 +1,5 @@
-import { pathToFileURL } from "url";
-import { closeDatabase, getDatabase, initDatabase } from "./index";
+import { getDatabase } from "./index";
 import { unpackRaw, writeTeamsAndBans } from "./payloads";
-
-export interface BackfillTeamsLocalOptions {
-  limit?: number;
-}
 
 export interface BackfillTeamsLocalResult {
   total: number;
@@ -14,13 +9,7 @@ export interface BackfillTeamsLocalResult {
   errors: number;
 }
 
-export function backfillTeamsLocal({
-  limit = 0,
-}: BackfillTeamsLocalOptions = {}): BackfillTeamsLocalResult {
-  if (!Number.isInteger(limit) || limit < 0) {
-    throw new TypeError("limit must be a non-negative integer");
-  }
-
+export function backfillTeamsLocal(): BackfillTeamsLocalResult {
   const database = getDatabase();
   const rows = database
     .prepare(`
@@ -28,9 +17,8 @@ export function backfillTeamsLocal({
       FROM games
       WHERE raw_gz IS NOT NULL
       ORDER BY game_id
-      ${limit > 0 ? "LIMIT ?" : ""}
     `)
-    .all(...(limit > 0 ? [limit] : [])) as Array<{
+    .all() as Array<{
     game_id: number;
     raw_gz: Buffer;
   }>;
@@ -72,15 +60,4 @@ export function backfillTeamsLocal({
 
   console.log("[db] backfillTeamsLocal done:", result);
   return result;
-}
-
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  void (async () => {
-    await initDatabase();
-    try {
-      console.log(backfillTeamsLocal());
-    } finally {
-      closeDatabase();
-    }
-  })();
 }
