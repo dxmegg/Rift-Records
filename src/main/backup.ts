@@ -33,6 +33,8 @@ import {
 // The scheduler only checks what is due, so this is a resolution, not a rate
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const QUICK_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+// While the app runs the check is renewed well before it runs out, so the next start need not wait
+const QUICK_CHECK_RENEW_MS = 4 * 60 * 60 * 1000;
 // Keeps the first snapshot check clear of the busy first seconds after launch
 const FIRST_TICK_DELAY_MS = 90_000;
 
@@ -94,10 +96,9 @@ function countGames(db: Database.Database): number {
   return (db.prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }).n;
 }
 
-// quick_check reads the whole file, so it runs in a thread and the app keeps answering. Anything but
-// a clean answer is checked again here, where a failure keeps its SQLite error code.
-async function quickCheck(file: string): Promise<string> {
-  const clean = await new Promise<boolean>((resolve) => {
+// quick_check reads the whole file, so it runs in a thread and the app keeps answering
+function passesQuickCheck(file: string): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
     try {
       const worker = createDeepWorker({ workerData: { task: "quick-check", dbPath: file } });
       worker.on("message", (message) => {
@@ -106,11 +107,15 @@ async function quickCheck(file: string): Promise<string> {
       worker.on("error", () => resolve(false));
       worker.on("exit", () => resolve(false));
     } catch {
-      // No thread to be had: the check below still runs
+      // No thread to be had, so nothing is known about the file
       resolve(false);
     }
   });
-  if (clean) return "ok";
+}
+
+// Anything but a clean answer is checked again here, where a failure keeps its SQLite error code
+async function quickCheck(file: string): Promise<string> {
+  if (await passesQuickCheck(file)) return "ok";
   const conn = new Database(file, { readonly: true, fileMustExist: true });
   try {
     const result = conn.pragma("quick_check") as { quick_check: string }[];
@@ -314,9 +319,22 @@ export async function backupQuietly(reason: BackupReason): Promise<void> {
   }
 }
 
+// The daily check of initDatabaseWithRecovery, done ahead of time. Only a clean result counts: after
+// any other the next start checks for itself, and recovers if the file is damaged.
+export async function renewQuickCheck(): Promise<void> {
+  if (Date.now() - Number(getSetting("last_quick_check") ?? 0) < QUICK_CHECK_RENEW_MS) return;
+  const checked = getDatabase();
+  const clean = await passesQuickCheck(getDbPath());
+  // Closed or replaced by a restore in the meantime: the answer is about another file
+  if (!checked.open || getDatabase() !== checked) return;
+  if (!clean) console.warn("Background database check was not clean; the next start checks again");
+  setSetting("last_quick_check", clean ? String(Date.now()) : "0");
+}
+
 export function startBackupSchedule(): void {
   if (scheduleTimer) return;
   const tick = () => {
+    void renewQuickCheck().catch((err) => console.error("Background database check failed:", err));
     if (!autoBackupOn()) return;
     const packed = readBackups().filter((backup) => backup.file.endsWith(".gz"));
     const due = dueBackup(packed, Date.now());

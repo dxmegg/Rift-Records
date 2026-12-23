@@ -84,6 +84,7 @@ import {
   getRecoveryReport,
   initDatabaseWithRecovery,
   listBackups,
+  renewQuickCheck,
   restoreBackup,
 } from "../../src/main/backup";
 import {
@@ -842,6 +843,21 @@ for (const suffix of ["", "-wal", "-shm"]) {
 await initDatabaseWithRecovery();
 assert.equal(getRecoveryReport()?.problem, "missing");
 assert.equal((db.prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }).n, 4);
+
+// The background check leaves a recent result alone. Without a clean answer (no thread can start in
+// this test) the next start checks for itself.
+for (const [hoursAgo, checksAtStart] of [
+  [1, false],
+  [5, true],
+] as const) {
+  setSetting("last_quick_check", String(Date.now() - hoursAgo * 3_600_000));
+  await renewQuickCheck();
+  closeDatabase();
+  let checkedAtStart = false;
+  await initDatabaseWithRecovery(undefined, () => (checkedAtStart = true));
+  assert.equal(checkedAtStart, checksAtStart, `checked ${hoursAgo} h ago`);
+  assert.equal(getRecoveryReport(), null);
+}
 
 // A snapshot taken with automatic backups off doesn't switch them off again
 setSetting("auto_backup", "false");
