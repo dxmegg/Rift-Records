@@ -2015,7 +2015,6 @@ export interface BackfillResult {
   added: number;
   scanned: number;
   checked: number;
-  totalGames: number;
   truncated: boolean;
   cancelled: boolean;
 }

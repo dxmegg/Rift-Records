@@ -65,7 +65,6 @@ export type BackfillResult = {
   added: number;
   scanned: number;
   checked: number;
-  totalGames: number;
   truncated: boolean;
   cancelled: boolean;
 };
@@ -228,12 +227,10 @@ async function runBackfillForAccount(
     db.runScoreBackfillIfNeeded();
   }
 
-  const dashboard = db.getDashboardData();
   const result: BackfillResult = {
     added,
     scanned: ids.length,
     checked: pending.length,
-    totalGames: dashboard.totalGames,
     truncated,
     cancelled,
   };
@@ -311,7 +308,7 @@ export async function backfillHistoryForAccount(
 export async function fetchNewGames(
   win?: BrowserWindow | null,
   knownSummoner?: any,
-): Promise<{ newGames: number; totalGames: number }> {
+): Promise<void> {
   await connect();
 
   const summoner = knownSummoner ?? (await getCurrentSummoner());
@@ -361,9 +358,6 @@ export async function fetchNewGames(
     notifyGamesUpdated(win, added);
     db.runScoreBackfillIfNeeded();
   }
-
-  const dashboard = db.getDashboardData();
-  return { newGames: newGamesCount, totalGames: dashboard.totalGames };
 }
 
 // Accounts whose full history has been checked since launch

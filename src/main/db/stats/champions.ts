@@ -207,124 +207,131 @@ export function getChampionKeystones(
   assists: number;
   avgScore: number | null;
 }> {
-  const source = statsSource(account);
-  const ownerPuuidSql = account ? "ps.puuid" : "g.puuid";
-  const where = ["g.is_remake = 0", "g.raw_gz IS NOT NULL"];
-  where.push(source.accountFilter);
-  if (championId !== null) where.push(`${source.alias}.champion_id = ?`);
-  where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
-  const params: any[] = account && account !== "all" ? [account] : [];
-  if (championId !== null) params.push(championId);
-  if (patch) {
-    where.push("g.game_version = ?");
-    params.push(patch);
-  }
-  pushTimeFilter(where, params, timePeriod);
-  applyQueueFilter(where, params, queue);
+  return cachedQuery(
+    "getChampionKeystones",
+    [championId, account, timePeriod, queue, patch],
+    DEFAULT_TTL_MS,
+    () => {
+      const source = statsSource(account);
+      const ownerPuuidSql = account ? "ps.puuid" : "g.puuid";
+      const where = ["g.is_remake = 0", "g.raw_gz IS NOT NULL"];
+      where.push(source.accountFilter);
+      if (championId !== null) where.push(`${source.alias}.champion_id = ?`);
+      where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
+      const params: any[] = account && account !== "all" ? [account] : [];
+      if (championId !== null) params.push(championId);
+      if (patch) {
+        where.push("g.game_version = ?");
+        params.push(patch);
+      }
+      pushTimeFilter(where, params, timePeriod);
+      applyQueueFilter(where, params, queue);
 
-  const rows = db
-    .prepare(`
-        SELECT g.raw_gz,
-               ${ownerPuuidSql} as puuid,
-               ${source.alias}.win as win,
-               ${source.alias}.champion_id as champion_id,
-               ${source.alias}.kills as kills,
-               ${source.alias}.deaths as deaths,
-               ${source.alias}.assists as assists,
-               ${source.alias}.score as score
-        FROM games g
-        JOIN ${source.table} ${source.alias} ON ${source.alias}.game_id = g.game_id
-        WHERE ${where.join(" AND ")}
-      `)
-    .all(...params) as Array<{
-    raw_gz: Buffer;
-    puuid: string;
-    win: number;
-    champion_id: number;
-    kills: number;
-    deaths: number;
-    assists: number;
-    score: number | null;
-  }>;
+      const rows = db
+        .prepare(`
+          SELECT g.raw_gz,
+                 ${ownerPuuidSql} as puuid,
+                 ${source.alias}.win as win,
+                 ${source.alias}.champion_id as champion_id,
+                 ${source.alias}.kills as kills,
+                 ${source.alias}.deaths as deaths,
+                 ${source.alias}.assists as assists,
+                 ${source.alias}.score as score
+          FROM games g
+          JOIN ${source.table} ${source.alias} ON ${source.alias}.game_id = g.game_id
+          WHERE ${where.join(" AND ")}
+        `)
+        .iterate(...params) as IterableIterator<{
+        raw_gz: Buffer;
+        puuid: string;
+        win: number;
+        champion_id: number;
+        kills: number;
+        deaths: number;
+        assists: number;
+        score: number | null;
+      }>;
 
-  const totals = new Map<
-    number,
-    {
-      picks: number;
-      wins: number;
-      kills: number;
-      deaths: number;
-      assists: number;
-      scoreTotal: number;
-      scoreCount: number;
-    }
-  >();
+      const totals = new Map<
+        number,
+        {
+          picks: number;
+          wins: number;
+          kills: number;
+          deaths: number;
+          assists: number;
+          scoreTotal: number;
+          scoreCount: number;
+        }
+      >();
 
-  for (const row of rows) {
-    let raw: any;
-    try {
-      raw = JSON.parse(zlib.gunzipSync(row.raw_gz).toString("utf8"));
-    } catch {
-      continue;
-    }
+      for (const row of rows) {
+        let raw: any;
+        try {
+          raw = JSON.parse(zlib.gunzipSync(row.raw_gz).toString("utf8"));
+        } catch {
+          continue;
+        }
 
-    // participantRowsFromRaw handles every rune layout we have ever seen
-    // (perks.styles[0].selections[0].perk, participant.perk0, and the
-    // participant.stats.perk0 fallback). The keystone lands in `rune0`.
-    let participantRows: any[];
-    try {
-      participantRows = participantRowsFromRaw(raw);
-    } catch {
-      continue;
-    }
+        // participantRowsFromRaw handles every rune layout we have ever seen
+        // (perks.styles[0].selections[0].perk, participant.perk0, and the
+        // participant.stats.perk0 fallback). The keystone lands in `rune0`.
+        let participantRows: any[];
+        try {
+          participantRows = participantRowsFromRaw(raw);
+        } catch {
+          continue;
+        }
 
-    // Match the owner the same way the write path does: exact PUUID first,
-    // then champion + KDA fallback for payloads that lack a matching UUID.
-    const owner =
-      participantRows.find((p) => p.puuid === row.puuid) ??
-      participantRows.find(
-        (p) =>
-          p.champion_id === row.champion_id &&
-          p.kills === row.kills &&
-          p.deaths === row.deaths &&
-          p.assists === row.assists,
-      );
+        // Match the owner the same way the write path does: exact PUUID first,
+        // then champion + KDA fallback for payloads that lack a matching UUID.
+        const owner =
+          participantRows.find((p) => p.puuid === row.puuid) ??
+          participantRows.find(
+            (p) =>
+              p.champion_id === row.champion_id &&
+              p.kills === row.kills &&
+              p.deaths === row.deaths &&
+              p.assists === row.assists,
+          );
 
-    if (!owner || !owner.rune0) continue;
+        if (!owner || !owner.rune0) continue;
 
-    const current = totals.get(owner.rune0) ?? {
-      picks: 0,
-      wins: 0,
-      kills: 0,
-      deaths: 0,
-      assists: 0,
-      scoreTotal: 0,
-      scoreCount: 0,
-    };
-    current.picks++;
-    current.wins += row.win;
-    current.kills += row.kills;
-    current.deaths += row.deaths;
-    current.assists += row.assists;
-    if (row.score != null) {
-      current.scoreTotal += row.score;
-      current.scoreCount++;
-    }
-    totals.set(owner.rune0, current);
-  }
+        const current = totals.get(owner.rune0) ?? {
+          picks: 0,
+          wins: 0,
+          kills: 0,
+          deaths: 0,
+          assists: 0,
+          scoreTotal: 0,
+          scoreCount: 0,
+        };
+        current.picks++;
+        current.wins += row.win;
+        current.kills += row.kills;
+        current.deaths += row.deaths;
+        current.assists += row.assists;
+        if (row.score != null) {
+          current.scoreTotal += row.score;
+          current.scoreCount++;
+        }
+        totals.set(owner.rune0, current);
+      }
 
-  return [...totals.entries()]
-    .map(([runeId, v]) => ({
-      runeId,
-      picks: v.picks,
-      wins: v.wins,
-      kills: v.kills / v.picks,
-      deaths: v.deaths / v.picks,
-      assists: v.assists / v.picks,
-      avgScore: v.scoreCount > 0 ? v.scoreTotal / v.scoreCount : null,
-    }))
-    .sort((a, b) => b.picks - a.picks)
-    .slice(0, 15);
+      return [...totals.entries()]
+        .map(([runeId, v]) => ({
+          runeId,
+          picks: v.picks,
+          wins: v.wins,
+          kills: v.kills / v.picks,
+          deaths: v.deaths / v.picks,
+          assists: v.assists / v.picks,
+          avgScore: v.scoreCount > 0 ? v.scoreTotal / v.scoreCount : null,
+        }))
+        .sort((a, b) => b.picks - a.picks)
+        .slice(0, 15);
+    },
+  );
 }
 
 export function getChampionWeeklyWinRate(

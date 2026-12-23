@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { getChampionDataVersion, useItemData } from "../hooks/useChampions";
 import { CDRAGON_ASSET_URL } from "../lib/constants";
+import { knownAsset, loadAsset } from "../lib/dragonAsset";
 import { formatNumber } from "../lib/format";
 import GameTooltip from "./GameTooltip";
 import HoverCard from "./HoverCard";
@@ -25,8 +26,7 @@ function stripIconVariant(iconPath: string): string | null {
 export default function ItemIcon({ itemId, size = 32, patch }: ItemIconProps) {
   const navigate = useNavigate();
   const items = useItemData(patch);
-  const [src, setSrc] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState<string | null>(null);
 
   const item = items[itemId];
   const sources = useMemo(() => {
@@ -42,40 +42,31 @@ export default function ItemIcon({ itemId, size = 32, patch }: ItemIconProps) {
     }
     return urls;
   }, [item?.iconPath, item?.branch]);
+  const src = knownAsset(sources) ?? loaded;
 
   useEffect(() => {
     let cancelled = false;
-    setSrc(null);
-    setLoading(itemId > 0);
-
-    if (!itemId || itemId === 0) {
-      setLoading(false);
-      return () => {
-        cancelled = true;
-      };
-    }
+    setLoaded(null);
+    if (!itemId || knownAsset(sources)) return;
 
     void (async () => {
-      const candidates = [...sources];
+      let cached: string | null = null;
+      for (const source of sources) {
+        cached = await loadAsset(source);
+        if (cached) break;
+      }
       const isAbsolute =
         item?.iconPath?.startsWith("http://") || item?.iconPath?.startsWith("https://");
-      if (!isAbsolute) {
+      // Asked last: the version waits for the network, the icons above may be on disk
+      if (!cached && !isAbsolute) {
         const version = await getChampionDataVersion();
         if (!cancelled && version && version !== "none") {
-          candidates.push(
+          cached = await loadAsset(
             `https://ddragon.leagueoflegends.com/cdn/${version}/img/item/${itemId}.png`,
           );
         }
       }
-
-      for (const candidate of candidates) {
-        const cached = await window.api.cacheDragonAsset(candidate);
-        if (cached) {
-          if (!cancelled) setSrc(cached);
-          break;
-        }
-      }
-      if (!cancelled) setLoading(false);
+      if (!cancelled) setLoaded(cached);
     })();
 
     return () => {
@@ -83,7 +74,7 @@ export default function ItemIcon({ itemId, size = 32, patch }: ItemIconProps) {
     };
   }, [item?.iconPath, itemId, sources]);
 
-  if (loading || !src) {
+  if (!src) {
     return (
       <div
         className="rounded-tile bg-white/5 border border-white/10"

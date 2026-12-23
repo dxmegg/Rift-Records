@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAugmentData } from "../hooks/useChampions";
 import { CDRAGON_ASSET_URL } from "../lib/constants";
+import { knownAsset, loadAsset } from "../lib/dragonAsset";
 import GameTooltip from "./GameTooltip";
 import HoverCard from "./HoverCard";
 import RiotText from "./RiotText";
@@ -63,8 +64,7 @@ export default function AugmentIcon({
   const navigate = useNavigate();
   const augmentData = useAugmentData(patch);
   const aug = augmentData[augmentId];
-  const [src, setSrc] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState<string | null>(null);
 
   const sources = useMemo(() => {
     if (!aug?.iconPath) return [];
@@ -76,18 +76,18 @@ export default function AugmentIcon({
     const small = CDRAGON_ASSET_URL(branch, aug.iconPath);
     return [...new Set([large, small])];
   }, [aug?.iconPath, aug?.branch]);
+  const src = knownAsset(sources) ?? loaded;
 
   useEffect(() => {
     let cancelled = false;
-    setSrc(null);
-    setLoading(sources.length > 0);
+    setLoaded(null);
+    if (knownAsset(sources)) return;
 
     void (async () => {
       for (const candidate of sources) {
-        const cached = await window.api.cacheDragonAsset(candidate);
+        const cached = await loadAsset(candidate);
         if (cached) {
-          if (!cancelled) setSrc(cached);
-          if (!cancelled) setLoading(false);
+          if (!cancelled) setLoaded(cached);
           return;
         }
       }
@@ -95,10 +95,9 @@ export default function AugmentIcon({
       const fallbackUrl =
         fallbackResults.get(augmentId) ?? (await lookupFallbackIcon(augmentId, patch));
       if (fallbackUrl) {
-        const cached = await window.api.cacheDragonAsset(fallbackUrl);
-        if (cached && !cancelled) setSrc(cached);
+        const cached = await loadAsset(fallbackUrl);
+        if (cached && !cancelled) setLoaded(cached);
       }
-      if (!cancelled) setLoading(false);
     })();
 
     return () => {
@@ -146,7 +145,7 @@ export default function AugmentIcon({
           navigate(`/augments/${augmentId}`);
         }}
       >
-        {!loading && src ? (
+        {src ? (
           <img
             src={src}
             alt={name}

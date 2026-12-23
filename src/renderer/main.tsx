@@ -8,7 +8,9 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { initAppearance } from "./hooks/useAppearance";
 import { invalidateAccountsCache } from "./hooks/useChampions";
 import { initShowAllMode } from "./hooks/useShowAllMode";
+import { ACTIVE_ACCOUNT_KEY, ALL_ACCOUNTS_SENTINEL, applyAccount } from "./lib/accountsEvent";
 import { APPEARANCE_KEYS } from "./lib/appearance";
+import { ACTIVE_MODE_KEY, applyMode, parseMode } from "./lib/dataMode";
 import { initViewState } from "./lib/viewState";
 import { fadeInImages } from "./lib/motion";
 import { dbg } from "../shared/debug";
@@ -45,15 +47,19 @@ Promise.resolve(window.api?.getDebugEnabled?.())
     return Promise.all([
       window.api?.getSetting?.("remember_filters"),
       window.api?.getSetting?.("show_all_mode"),
+      window.api?.getSetting?.(ACTIVE_MODE_KEY),
+      window.api?.getSetting?.(ACTIVE_ACCOUNT_KEY),
       ...APPEARANCE_KEYS.map((key) => window.api?.getSetting?.(key)),
     ]);
   })
   .catch(() => null)
   .then((settings) => {
-    const [remember, showAll, ...appearance] = settings ?? [];
+    const [remember, showAll, mode, account, ...appearance] = settings ?? [];
     initViewState(remember !== "false");
     initShowAllMode(showAll);
     initAppearance(appearance);
+    applyMode(parseMode(mode));
+    applyAccount(account ?? ALL_ACCOUNTS_SENTINEL);
     root.render(
       <ErrorBoundary>
         <App />

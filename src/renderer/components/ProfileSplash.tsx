@@ -67,10 +67,15 @@ export function artStyle(art: SplashArt): CSSProperties {
   };
 }
 
+// As last read or saved, so a header mounting later starts with its own picture, not the default
+let lastPrefs: Record<string, SplashPref | null> = {};
+
 async function readAll(): Promise<Record<string, SplashPref>> {
   try {
     const raw = await window.api.getSetting(SETTING_KEY);
-    return raw ? (JSON.parse(raw) as Record<string, SplashPref>) : {};
+    const all = raw ? (JSON.parse(raw) as Record<string, SplashPref>) : {};
+    lastPrefs = { ...all };
+    return all;
   } catch {
     return {};
   }
@@ -81,20 +86,22 @@ const PREF_EVENT = "rr:splash-pref";
 type PrefChange = { scope: string; pref: SplashPref | null };
 
 // Shared by all hooks, because every scope lives in the same setting
-const saver = createEntrySaver<SplashPref>(readAll, (all) =>
-  window.api.setSetting(SETTING_KEY, JSON.stringify(all)),
-);
+const saver = createEntrySaver<SplashPref>(readAll, (all) => {
+  lastPrefs = { ...all };
+  return window.api.setSetting(SETTING_KEY, JSON.stringify(all));
+});
 
 function savePref(scope: string, pref: SplashPref | null) {
   saver.save(scope, pref);
+  lastPrefs[scope] = pref;
   window.dispatchEvent(new CustomEvent<PrefChange>(PREF_EVENT, { detail: { scope, pref } }));
 }
 
 // One saved look per account scope ("all" for the combined view), kept in a single setting.
 export function useSplashPref(scope: string) {
-  const [pref, setPref] = useState<SplashPref | null>(null);
+  const [pref, setPref] = useState<SplashPref | null>(() => lastPrefs[scope] ?? null);
   // Read by update(), which may run several times before a render
-  const latest = useRef<SplashPref | null>(null);
+  const latest = useRef<SplashPref | null>(pref);
 
   useEffect(() => {
     let stale = false;
@@ -110,7 +117,7 @@ export function useSplashPref(scope: string) {
     };
     window.addEventListener(PREF_EVENT, onChange);
     const waiting = saver.waiting(scope);
-    apply(waiting?.value ?? null);
+    apply((waiting ? waiting.value : lastPrefs[scope]) ?? null);
     if (!waiting) {
       void readAll().then((all) => {
         if (!stale) apply(all[scope] ?? null);

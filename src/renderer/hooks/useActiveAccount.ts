@@ -3,11 +3,13 @@ import {
   ACTIVE_ACCOUNT_EVENT,
   ACTIVE_ACCOUNT_KEY,
   ALL_ACCOUNTS_SENTINEL,
+  applyAccount,
   broadcastActiveAccount,
+  getLastAccount,
 } from "../lib/accountsEvent";
 
 export function useActiveAccount(): [string, (puuid: string) => void] {
-  const [puuid, setPuuid] = useState<string>(ALL_ACCOUNTS_SENTINEL);
+  const [puuid, setPuuid] = useState<string>(getLastAccount);
 
   useEffect(() => {
     // `cancelled` starts as a mount-race guard and doubles as an event latch:
@@ -29,6 +31,7 @@ export function useActiveAccount(): [string, (puuid: string) => void] {
 
     initialRead.then((value) => {
       if (cancelled) return;
+      applyAccount(value);
       setPuuid(value);
     });
 

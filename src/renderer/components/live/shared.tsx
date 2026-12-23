@@ -7,6 +7,7 @@ import {
   useRuneData,
   useSummonerSpellData,
 } from "../../hooks/useChampions";
+import { loadAsset } from "../../lib/dragonAsset";
 import { STAT_ITEM_ICONS, spellIdByName, STAT_SPRITE_RATIOS, statIconUrl } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import RuneIcon from "../RuneIcon";
@@ -118,7 +119,7 @@ function StatItemIcon({ itemId, label, size }: { itemId: number; label: string; 
     void (async () => {
       const version = await getChampionDataVersion();
       if (!version || version === "none") return;
-      const cached = await window.api.cacheDragonAsset(
+      const cached = await loadAsset(
         `https://ddragon.leagueoflegends.com/cdn/${version}/img/item/${itemId}.png`,
       );
       if (!cancelled && cached) setSrc(cached);

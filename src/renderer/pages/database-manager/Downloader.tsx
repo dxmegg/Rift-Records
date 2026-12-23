@@ -218,10 +218,7 @@ function RowsPanel({ rows, retry }: { rows: DataDownloadRow[]; retry?: ReactNode
             </thead>
             <tbody className="font-mono tabular-nums text-lol-text-bright">
               {shown.map((row, index) => (
-                <tr
-                  key={`${row.at}-${row.gameId}-${index}`}
-                  className="border-t border-white/[0.05]"
-                >
+                <tr key={shown.length - index} className="border-t border-white/[0.05]">
                   <td className="whitespace-nowrap px-2 py-1">{clock(row.at)}</td>
                   <td className="px-2 py-1">{row.gameId}</td>
                   <td className="max-w-[140px] truncate px-2 py-1" title={queueTitle(row.queueId)}>
@@ -331,6 +328,7 @@ export default function Downloader() {
     let pending: DataDownloadState[] = [];
     let loaded = false;
     const apply = (base: DataDownloadState, update: DataDownloadState): DataDownloadState => {
+      if (update.rows.length === 0) return { ...update, rows: base.rows };
       const rows = [...base.rows];
       pushCapped(rows, update.rows, MAX_ROWS);
       return { ...update, rows };

@@ -364,7 +364,7 @@ export function getOwnedRuneStats(queue?: number, patch?: string, account?: stri
        FROM games g JOIN ${source.table} ${source.alias} ON g.game_id = ${source.alias}.game_id
        WHERE ${where.join(" AND ")}`,
       )
-      .all(...params) as {
+      .iterate(...params) as IterableIterator<{
       raw_gz: Buffer;
       puuid: string;
       win: number;
@@ -372,7 +372,7 @@ export function getOwnedRuneStats(queue?: number, patch?: string, account?: stri
       kills: number;
       deaths: number;
       assists: number;
-    }[];
+    }>;
     const totals = new Map<number, { picks: number; wins: number }>();
     const champions = new Map<number, { games: number; keystones: Map<number, number> }>();
     for (const row of rows) {

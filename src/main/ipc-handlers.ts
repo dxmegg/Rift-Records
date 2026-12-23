@@ -432,7 +432,7 @@ export function registerIpcHandlers() {
       if (!Number.isInteger(limit) || limit < 1) {
         throw new RangeError("limit must be a positive integer");
       }
-      return read("getMatchHistory", limit, 0, { account, queue });
+      return read("getMatchHistory", limit, 0, { account, queue, lean: true });
     },
   );
 
@@ -672,7 +672,7 @@ export function registerIpcHandlers() {
     try {
       const items = await dragon.loadItemData(patch);
       // A patch's own data already holds what that patch had
-      return patch ? items : await dragon.withRemovedItems(items, db.listUsedItemIds());
+      return patch ? items : await dragon.withRemovedItems(items, await read("listUsedItemIds"));
     } catch {
       return {};
     }
@@ -689,7 +689,7 @@ export function registerIpcHandlers() {
     await db.fillTimelineDeaths((done, total) => {
       if (!event.sender.isDestroyed()) event.sender.send("db:death-progress", { done, total });
     });
-    return db.getDeathSummary(filter);
+    return read("getDeathSummary", filter);
   });
   ipcMain.handle("dragon:champion-abilities", async (_event, championIds: number[]) => {
     const ids = championIds.filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, 20);

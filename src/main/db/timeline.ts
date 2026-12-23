@@ -310,17 +310,19 @@ export function reparsedTimelines(limit: number, gameIds?: readonly number[]): n
     game_id: number;
     raw_gz: Buffer;
   }>;
+  const write = createTimelineWriter();
   let updated = 0;
   for (const row of rows) {
     try {
       const raw = JSON.parse(zlib.gunzipSync(row.raw_gz).toString("utf8"));
       const parsed = parseTimeline(raw);
-      insertTimeline(row.game_id, parsed, raw);
+      write(row.game_id, parsed, row.raw_gz, Date.now());
       updated++;
     } catch (err) {
       console.warn(`[db] reparsedTimelines failed for ${row.game_id}:`, err);
     }
   }
+  invalidateDashboardCache();
   console.log(`[db] reparsedTimelines: ${updated}/${rows.length} timelines rewritten`);
   return updated;
 }

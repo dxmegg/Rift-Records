@@ -2010,6 +2010,7 @@ const readArgs: Partial<Record<keyof typeof reads, unknown[]>> = {
   getChampionAllyStats: [1],
   getAugmentDetail: [1],
   getLastGame: ["all"],
+  getDeathSummary: [{}],
   getChampionMatchHistory: [1, 1, 0],
   getChampionItemStats: [1],
   getScoreSpread: [2400, 1],
