@@ -1,3 +1,4 @@
+import { SESSION_GAP_MS } from "../../../shared/session.ts";
 import { db } from "../../db";
 import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import type { TrendsData, TrendsMultikills, TrendsRange, TrendsSession } from "../../../shared/api";
@@ -279,7 +280,7 @@ export function getTrendsData(
     for (const game of [...recentSessionGames].reverse()) {
       const current = sessionGroups[sessionGroups.length - 1];
       const previousGame = current?.games[current.games.length - 1];
-      if (!current || !previousGame || game.date - previousGame.date > 2 * 60 * 60 * 1000) {
+      if (!current || !previousGame || game.date - previousGame.date > SESSION_GAP_MS) {
         sessionGroups.push({ games: [game] });
       } else {
         current.games.push(game);

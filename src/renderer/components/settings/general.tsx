@@ -1,3 +1,4 @@
+import { Slider } from "@/components/ui/slider";
 import { House, Minus, RefreshCw, Trophy } from "lucide-react";
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { queueLabel } from "../QueueSelect";
@@ -311,14 +312,13 @@ export function AppearanceSections() {
                 alt=""
                 className="rr-art h-14 w-28 rounded-tile object-cover object-[50%_24%]"
               />
-              <input
-                type="range"
+              <Slider
                 min={BRIGHTNESS_MIN}
                 max={BRIGHTNESS_MAX}
                 step={5}
                 value={appearance.brightness}
-                onChange={(e) => setAppearance({ brightness: Number(e.target.value) })}
-                className="h-1.5 w-40 cursor-pointer accent-[var(--theme-crimson)]"
+                onChange={(brightness) => setAppearance({ brightness })}
+                className="w-40"
               />
               <span className="w-12 text-right font-mono text-body tabular-nums text-lol-text-bright">
                 {appearance.brightness}%

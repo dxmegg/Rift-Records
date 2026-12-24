@@ -44,8 +44,8 @@ export function getActivityHeatmap(
 
   where.push(ownerFilter("mp", account));
   if (account && account !== "all") params.push(account);
-  // Only when a queue is chosen: with none, applyQueueFilter would also drop hidden queues and change the unfiltered counts.
-  if (queue != null) applyQueueFilter(where, params, queue);
+  // With no queue chosen this leaves out the hidden ones, like every other view
+  applyQueueFilter(where, params, queue);
 
   // Hourly tiles are bucketed in the renderer's local time, so 24h returns one
   // ISO timestamp per game instead of UTC-day counts.

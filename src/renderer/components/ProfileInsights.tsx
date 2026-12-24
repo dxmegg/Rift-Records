@@ -1,3 +1,4 @@
+import { SESSION_GAP_MS } from "../../shared/session.ts";
 import { useViewState } from "../hooks/useViewState";
 import { QualityValue } from "./QualityValue";
 import { rateColor, rateTier, WinRate } from "./TrendRate";
@@ -25,7 +26,6 @@ import { SectionTitle } from "./SectionTitle";
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 // A pause longer than this ends a session
-const SESSION_GAP_MS = 90 * 60_000;
 const SESSIONS_SHOWN = 5;
 const SESSION_ICONS = 14;
 const AUGMENTS_COLLAPSED = 5;
