@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.3 (2026-12-24)
+
+- The mode switch under the logo now has ARAM, Summoner's Rift, Ranked and Arena next to ARAM Mayhem and All matches. The whole app follows the mode you pick.
+- Runes, augments, roles and CS show only in modes that have them.
+- Exports leave games out only in ARAM Mayhem mode; every other mode saves all games.
+- Deleted games no longer come back with an import, and rebuilt games get their rating again.
+- Restoring a backup and moving the data folder are safer, and the League client is found more reliably.
+
 ## 1.3.2 (2026-12-24)
 
 - Help, Others' picks, Masteries, Live Game without League open and three Tools pages now show more and use the space better. Masteries has a new tile view.

@@ -19,6 +19,11 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.3**
+
+- **(NEW)** ARAM, Summoner's Rift, Ranked and Arena modes in the switch under the logo
+- Various small fixes
+
 **1.3.2**
 
 - **(IMPROVED)** Help, Others' picks, Masteries, Live Game and Tools pages; safer backups, imports and repairs
@@ -42,12 +47,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(NEW)** Live Game: your usual on the champion, mastery, skill and build order
 - **(IMPROVED)** Safer backups, restores, imports and account merges; faster pages
 - Various small fixes
-
-**1.2.0**
-
-- **(NEW)** Redesigned interface, collapsible rail, Masteries and Tools pages
-- **(IMPROVED)** Rebuilt match page and expanded match cards
-- **(CHANGED)** "After the game" moved to developer mode
 
 ## Features
 
