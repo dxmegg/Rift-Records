@@ -19,6 +19,8 @@ import {
   getDbPath,
   db,
   insertGameFull,
+  backfillMissingTrackedRows,
+  setRiotSyncState,
   refreshParticipantTelemetry,
   writeExportTo,
   importData,
@@ -2565,5 +2567,30 @@ assert.equal(getTeammateDetail("x1", undefined, "enemies", "full", "nobody"), nu
 assert.deepEqual(getTeammateStats(undefined, "friends", "full", "nobody"), []);
 assert.deepEqual(getTeammateChampions(undefined, "friends", "full", "nobody"), []);
 assert.deepEqual(getTeammateGroups(undefined, "full", "nobody"), []);
+// A second saved account gets its own row for a game only the first one stored
+await openDb("shared-game");
+await seed();
+assert.ok(insertGameFull(game(1005, ALICE, BOB), ALICE, "lcu"));
+const bobRow = () =>
+  db
+    .prepare(
+      "SELECT champion_id FROM tracked_game_stats WHERE game_id = 1005 AND puuid = ? LIMIT 1",
+    )
+    .get(BOB);
+assert.equal(bobRow(), undefined);
+assert.equal(backfillMissingTrackedRows(), 1);
+assert.deepEqual(bobRow(), { champion_id: 15 });
+assert.equal(backfillMissingTrackedRows(), 0);
+
+// Only a history download moves the last sync time; reading the client keeps it
+const syncedAt = () =>
+  db.prepare("SELECT last_sync_at FROM riot_sync_state WHERE puuid = ? LIMIT 1").get(BOB);
+setRiotSyncState(BOB, "eun1", false);
+assert.deepEqual(syncedAt(), { last_sync_at: null });
+setRiotSyncState(BOB, "eun1", true);
+const first = syncedAt();
+setRiotSyncState(BOB, "euw1", false);
+assert.deepEqual(syncedAt(), first);
+
 closeDatabase();
 console.log("transfer checks passed");

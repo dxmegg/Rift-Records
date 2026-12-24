@@ -194,7 +194,7 @@ export async function getCurrentSummoner(): Promise<CurrentSummoner> {
       summoner.puuid = savedPuuid;
     }
     if (summoner.platform) {
-      db.setRiotSyncState(summoner.puuid, summoner.platform, null, false);
+      db.setRiotSyncState(summoner.puuid, summoner.platform, false);
     }
   }
   return summoner;

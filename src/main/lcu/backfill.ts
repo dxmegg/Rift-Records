@@ -228,7 +228,12 @@ async function runBackfillForAccount(
     autoBackfillPausedUntil = Infinity;
   }
 
-  if (added > announced) {
+  if (!cancelled && failed === 0) db.setRiotSyncState(account.puuid, platform, true);
+
+  // Games another account already stored were skipped above, but still need this account's row
+  const shared = db.backfillMissingTrackedRows();
+
+  if (added > announced || shared > 0) {
     notifyGamesUpdated(win);
     db.runScoreBackfillIfNeeded();
   }

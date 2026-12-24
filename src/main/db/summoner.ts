@@ -780,15 +780,13 @@ export function deleteSavedSummoner(puuid: string): {
   return { deletedGames, deletedTrackedRows };
 }
 
-export function setRiotSyncState(
-  puuid: string,
-  platform: string,
-  lastMatchId: number | null,
-  complete: boolean,
-): void {
+// `synced` is true only after a history download: reading the client names the platform
+// without moving the "Last Riot sync" time
+export function setRiotSyncState(puuid: string, platform: string, synced: boolean): void {
   db.prepare(`
-    INSERT OR REPLACE INTO riot_sync_state
-      (puuid, platform, last_sync_at, last_match_id, complete)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(puuid, platform, Date.now(), lastMatchId, complete ? 1 : 0);
+    INSERT INTO riot_sync_state (puuid, platform, last_sync_at) VALUES (?, ?, ?)
+    ON CONFLICT(puuid) DO UPDATE SET
+      platform = excluded.platform,
+      last_sync_at = COALESCE(excluded.last_sync_at, riot_sync_state.last_sync_at)
+  `).run(puuid, platform, synced ? Date.now() : null);
 }
