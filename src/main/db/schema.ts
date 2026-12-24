@@ -286,6 +286,8 @@ export function createTables() {
 
     ${CHALLENGE_TABLES_SQL}
 
+    ${LADDER_UPLOADS_SQL}
+
     CREATE TABLE IF NOT EXISTS match_teams (
       game_id INTEGER NOT NULL,
       team_id INTEGER NOT NULL,
@@ -548,11 +550,18 @@ export function createIndexes() {
 
 // ---- Migrations ----
 //
+const LADDER_UPLOADS_SQL = `
+    CREATE TABLE IF NOT EXISTS ladder_uploads (
+      game_id INTEGER PRIMARY KEY,
+      done_at INTEGER NOT NULL,
+      result  TEXT NOT NULL
+    );`;
+
 // Stamped in PRAGMA user_version. Version 0 means the database predates
 // versioning, so it could be missing any subset of the columns v1 adds — which
 // is why each step checks for its column rather than assuming. A database that
 // createTables just built is also version 0, and lands on the same no-op path.
-export const SCHEMA_VERSION = 38;
+export const SCHEMA_VERSION = 39;
 
 const ratingTables = ["player_stats", "tracked_game_stats", "match_participants"] as const;
 
@@ -1897,6 +1906,11 @@ export function migrateToV38(): void {
   )`);
 }
 
+// Games already answered by the online ranking
+export function migrateToV39(): void {
+  db.exec(LADDER_UPLOADS_SQL);
+}
+
 export type MigrationProgress = (text: string) => void;
 
 // Lets the progress window repaint and the system see the program is alive
@@ -2257,13 +2271,13 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
     return;
   }
 
-  if (current < 37 && backupFirst && gamesCount.n > 0) {
-    onProgress?.("Backing up before the Rift Rating upgrade…");
+  if (current < 39 && backupFirst && gamesCount.n > 0) {
+    onProgress?.("Backing up before the database upgrade…");
     try {
-      await backup.createBackup("pre-migration-37");
+      await backup.createBackup(current < 37 ? "pre-migration-37" : "pre-migration-39");
     } catch (err) {
       throw migrationFailed(
-        "The backup before the Rift Rating upgrade failed. The upgrade was stopped.",
+        "The backup before the database upgrade failed. The upgrade was stopped.",
         err,
       );
     }
@@ -2315,6 +2329,7 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
     }
   }
   if (current < 38) migrateToV38();
+  if (current < 39) migrateToV39();
 
   db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }

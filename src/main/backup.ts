@@ -30,6 +30,8 @@ import {
 // through the same connection everything else writes on — SQLite applies those
 // writes to the copy in flight instead of leaving it torn across versions.
 
+const LADDER_SETTINGS = ["ladder_enabled", "ladder_notice_seen", "ladder_since", "ladder_token"];
+
 // The scheduler only checks what is due, so this is a resolution, not a rate
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const QUICK_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -51,7 +53,8 @@ export type BackupReason =
   | "pre-migration-23"
   | "pre-migration-24"
   | "pre-migration-34"
-  | "pre-migration-37";
+  | "pre-migration-37"
+  | "pre-migration-39";
 
 export interface BackupInfo {
   file: string;
@@ -435,6 +438,8 @@ export async function restoreBackup(
     await waitForBackups();
     // The switch is the user's choice today, not part of the data being rolled back
     const autoBackup = autoBackupOn();
+    // So is the consent to the online ranking: an old file must not switch sending back on
+    const ladder = LADDER_SETTINGS.map((key) => [key, getSetting(key) ?? ""] as const);
     // The file set aside has to be whole without its -wal
     getDatabase().pragma("wal_checkpoint(TRUNCATE)");
     closeDatabase();
@@ -445,6 +450,9 @@ export async function restoreBackup(
       closeDatabase,
     );
     if (autoBackupOn() !== autoBackup) setSetting("auto_backup", String(autoBackup));
+    for (const [key, value] of ladder) {
+      if ((getSetting(key) ?? "") !== value) setSetting(key, value);
+    }
     return { games };
   } finally {
     fs.rmSync(incoming, { force: true });
@@ -484,6 +492,10 @@ async function recover(problem: "missing" | "corrupt", detail?: string): Promise
   const source = await newestUsableBackup();
   if (source) swapIn();
   await initDatabase({ backupBeforeMigration: false });
+  // The snapshot's answer about the online ranking may be out of date: ask again
+  for (const key of ["ladder_enabled", "ladder_notice_seen"]) {
+    if (getSetting(key)) setSetting(key, "");
+  }
 
   const report: RecoveryReport = {
     problem,

@@ -42,6 +42,11 @@ const LOCAL_SETTINGS = new Set([
   "report_enabled",
   "report_notice_seen",
   "report_install_id",
+  // The ranking is consented to on this computer, under this computer's token
+  "ladder_enabled",
+  "ladder_notice_seen",
+  "ladder_since",
+  "ladder_token",
 ]);
 // Rough cost of importing one record, for the progress bar: a game costs far more than an event
 const IMPORT_WEIGHTS: Record<string, number> = {
@@ -582,6 +587,9 @@ export async function importData(
   filePath: string,
   onProgress?: (progress: ImportProgress) => void,
 ): Promise<ImportDataResult> {
+  // A file may hold games from another computer or person: the online ranking gets only games
+  // played after this. Moved before the first record, so a running upload cannot pick one up
+  if (getSetting("ladder_since")) setSetting("ladder_since", String(Date.now()));
   const handle = await fs.promises.open(filePath, "r");
   const magic = Buffer.alloc(2);
   try {

@@ -4,6 +4,7 @@
 // src/renderer/lib/types.ts re-exports all of it, so renderer imports are
 // unchanged.
 
+import type { Leaderboard, LadderMode, LadderPeriod } from "./ladder";
 import type { LastGame } from "./lastGame";
 import type {
   DataDownloadOptions,
@@ -2639,6 +2640,8 @@ export interface ElectronAPI {
   setZoom: (factor: number) => void;
   getSetting: (key: string) => Promise<string | null>;
   isAutoStartSupported: () => Promise<boolean>;
+  isLadderAvailable: () => Promise<boolean>;
+  getLeaderboard: (period: LadderPeriod, mode: LadderMode) => Promise<Leaderboard | null>;
   setSetting: (key: string, value: string) => Promise<void>;
   exportData: () => Promise<{
     success: boolean;

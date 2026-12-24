@@ -48,6 +48,7 @@ const PAGE_TITLES: Record<string, string> = {
   runes: "Runes",
   friends: "Friends & Foes",
   trends: "Trends",
+  ladder: "Ladder",
   records: "Records",
   achievements: "Achievements",
   challenges: "Challenges",

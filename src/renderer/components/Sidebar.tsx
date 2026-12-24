@@ -3,6 +3,7 @@ import {
   CoinsIcon,
   CrosshairIcon,
   FlameIcon,
+  GlobeIcon,
   MedalIcon,
   ShieldIcon,
   SwordsIcon,
@@ -31,6 +32,7 @@ export const NAV_ICONS: Record<string, NavIcon> = {
   "/masteries": SwordsIcon,
   "/friends": UsersIcon,
   "/trends": TrendingUpIcon,
+  "/ladder": GlobeIcon,
   "/misc": LayersIcon,
   "/achievements": StarIcon,
   "/records": TrophyIcon,
@@ -49,6 +51,7 @@ export const TABS: Record<string, string> = {
   "/masteries": "Masteries",
   "/friends": "Friends & Foes",
   "/trends": "Trends",
+  "/ladder": "Ladder",
   "/misc": "Others’ picks",
   "/achievements": "Achievements",
   "/records": "Records",
@@ -79,7 +82,7 @@ export const NAV_GROUPS = [
   {
     id: "analytics",
     railLabel: "Analytics",
-    paths: ["/trends", "/misc"],
+    paths: ["/trends", "/misc", "/ladder"],
   },
   {
     id: "collectibles",

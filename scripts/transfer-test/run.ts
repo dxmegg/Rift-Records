@@ -103,6 +103,9 @@ import {
 } from "../../src/main/paths";
 import { reads } from "../../src/main/db/reads";
 import { getCachedDashboard, setCachedDashboard } from "../../src/main/db/dashboard-cache";
+import { ladderMatch, markLadderUpload, pendingLadderGames } from "../../src/main/db/ladder";
+import { sendPendingLadderGames } from "../../src/main/ladder";
+import { LADDER_BASE_URL } from "../../src/shared/ladder";
 
 const base = process.env.RR_TEST_DIR as string;
 const ALICE = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
@@ -671,12 +674,14 @@ fs.writeFileSync(
 );
 await openDb("local-imported");
 setSetting("auto_start", "false");
+setSetting("ladder_since", "1");
 for (const file of [oldFile, oldJson]) await importData(file);
+assert.ok(Number(getSetting("ladder_since")) > 1);
 assert.equal(getSetting("auto_start"), "false");
 assert.equal(getSetting("hide_remakes"), "true");
 // Consent to error reporting never travels with a file
 await openDb("consent-source");
-const consent = ["report_enabled", "report_notice_seen", "report_install_id"];
+const consent = ["report_enabled", "report_notice_seen", "report_install_id", "ladder_token"];
 for (const key of consent) setSetting(key, "x");
 const consentFile = path.join(base, "export-consent.json.gz");
 await writeExportTo(consentFile);
@@ -684,7 +689,7 @@ await openDb("consent-imported");
 await importData(consentFile);
 assert.deepEqual(
   consent.map((key) => getSetting(key)),
-  [null, null, null],
+  [null, null, null, null],
 );
 
 // ---- an older file never erases account data nor rolls a newer account back ----
@@ -2251,5 +2256,125 @@ try {
 } finally {
   globalThis.fetch = realFetch;
 }
+
+// ---- online ranking: which games are sent, and what each upload holds ----
+await openDb("ladder");
+restoreSummonerFull({
+  puuid: ALICE,
+  game_name: "Alice",
+  tag_line: "EUNE",
+  summoner_id: null,
+  account_id: null,
+  profile_icon: 1,
+  updated_at: 1,
+  platform: "EUN1",
+  summoner_level: null,
+  ranked_solo_json: null,
+  ranked_flex_json: null,
+  mastery_json: null,
+  last_seen: 1,
+});
+// The League client's ids are 36 characters long, the Riot API's 78
+const clientId = (i: number) => `cccccccc-1111-4111-8111-${String(i).padStart(12, "0")}`;
+const ladderGame = (gameId: number, queueId = 2400) => {
+  const data = game(gameId, ALICE, BOB, "Alice");
+  data.participants.forEach((p, i) => {
+    if (p.puuid !== ALICE && p.puuid !== BOB) p.puuid = clientId(i);
+  });
+  return { ...data, queueId };
+};
+for (const data of [
+  ladderGame(1),
+  ladderGame(2),
+  ladderGame(3, 3270),
+  ladderGame(4),
+  ladderGame(5),
+]) {
+  assert.ok(insertGameFull(data, ALICE, "lcu"));
+}
+db.prepare("UPDATE games SET is_remake = 1 WHERE game_id = 4").run();
+db.prepare("UPDATE games SET source = 'search-import' WHERE game_id = 5").run();
+const since = ladderGame(2).gameCreation;
+assert.deepEqual(pendingLadderGames(since, 10), [2]);
+assert.deepEqual(pendingLadderGames(0, 10), [1, 2]);
+// A game without a patch, or an account on an unknown platform, waits unmarked
+db.prepare("UPDATE games SET game_version = NULL WHERE game_id = 1").run();
+assert.deepEqual(pendingLadderGames(0, 10), [2]);
+db.prepare("UPDATE summoner SET platform = 'pbe1'").run();
+assert.deepEqual(pendingLadderGames(0, 10), []);
+db.prepare("UPDATE summoner SET platform = 'EUN1'").run();
+db.prepare("UPDATE games SET game_version = '15.20' WHERE game_id = 1").run();
+
+const upload = ladderMatch(2);
+assert.ok(upload);
+assert.equal(upload.uploaderPuuid, ALICE);
+assert.equal(upload.match.platform, "eun1");
+assert.deepEqual(Object.keys(upload.match).sort(), [
+  "gameCreation",
+  "gameDuration",
+  "gameId",
+  "gameVersion",
+  "participants",
+  "platform",
+  "queueId",
+]);
+assert.deepEqual(
+  Object.keys(upload.match.participants[0]).sort(),
+  (
+    "assists championId cs damageDealtToChampions damageDealtToTurrets damageSelfMitigated " +
+    "damageTaken deaths doubleKills gameName goldEarned item0 item1 item2 item3 item4 item5 " +
+    "item6 kills pentaKills playerAugment1 playerAugment2 playerAugment3 playerAugment4 " +
+    "playerAugment5 playerAugment6 profileIcon puuid quadraKills spell1 spell2 tagLine teamId " +
+    "timeCCingOthers totalDamageShieldedOnTeammates totalHeal totalHealOnTeammates " +
+    "tripleKills win"
+  ).split(" "),
+);
+
+// The account's games can be keyed by an older row's id: the uploader is then found by Riot ID
+db.prepare("UPDATE summoner SET puuid = ?").run("r".repeat(78));
+db.prepare("UPDATE games SET puuid = ?").run("r".repeat(78));
+assert.equal(ladderMatch(2)?.uploaderPuuid, ALICE);
+db.prepare("UPDATE summoner SET game_name = 'Renamed'").run();
+assert.deepEqual(pendingLadderGames(0, 10), []);
+assert.equal(ladderMatch(2), null);
+db.prepare("UPDATE summoner SET puuid = ?, game_name = 'Alice'").run(ALICE);
+db.prepare("UPDATE games SET puuid = ?").run(ALICE);
+
+// A Riot API id among the players: the game waits, unmarked, without blocking the others
+const setPuuid = db.prepare(
+  "UPDATE match_participants SET puuid = ? WHERE game_id = 2 AND participant_id = 3",
+);
+setPuuid.run("r".repeat(78));
+assert.deepEqual(pendingLadderGames(0, 1), [1]);
+assert.equal(ladderMatch(2), null);
+setPuuid.run(clientId(2));
+assert.deepEqual(pendingLadderGames(0, 10), [1, 2]);
+
+markLadderUpload(2, "created");
+assert.deepEqual(pendingLadderGames(0, 10), [1]);
+db.prepare("DELETE FROM match_participants WHERE game_id = 1 AND participant_id = 10").run();
+assert.deepEqual(pendingLadderGames(0, 10), []);
+assert.equal(ladderMatch(1), null);
+const fromSearch = ladderGame(6);
+fromSearch.participants.forEach((p, i) => (p.puuid = `${i}`.padEnd(78, "s")));
+assert.ok(insertGameFull(fromSearch, "0".padEnd(78, "s"), "search-import", true));
+assert.ok(insertGameFull(ladderGame(6), ALICE, "lcu"));
+assert.equal(ladderMatch(6)?.uploaderPuuid, ALICE);
+
+// Nothing leaves the computer without consent; game 6 is waiting to be sent
+const requests: string[] = [];
+globalThis.fetch = async (url) => {
+  requests.push(String(url));
+  return new Response("{}", { status: 503 });
+};
+setSetting("ladder_since", "1");
+for (const answer of ["", "false"]) {
+  setSetting("ladder_enabled", answer);
+  await sendPendingLadderGames();
+}
+assert.deepEqual(requests, []);
+setSetting("ladder_enabled", "true");
+await sendPendingLadderGames();
+assert.deepEqual(requests, [`${LADDER_BASE_URL}/api/register`]);
 closeDatabase();
 console.log("transfer checks passed");

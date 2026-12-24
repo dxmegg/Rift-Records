@@ -9,6 +9,7 @@ import {
 } from "../src/shared/log-format.ts";
 import { redactRiotPath } from "../src/shared/redact-riot-path.ts";
 import { anonymizeRaw } from "../src/shared/anonymize-raw.ts";
+import { isLeaderboard, ladderAction } from "../src/shared/ladder.ts";
 import { browseSql, maskPlayerIds, cellText } from "../src/shared/table-browser.ts";
 
 // Log formatting and redaction
@@ -338,4 +339,48 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
   );
   assert.equal(errorReportDue(0, ERROR_REPORT_GAP_MS), true);
   assert.equal(errorReportDue(1, ERROR_REPORT_GAP_MS), false);
+}
+
+// Online ranking: what an answer to an upload means
+{
+  const cases = [
+    [201, "created"],
+    [200, "duplicate"],
+    [400, "rejected"],
+    [413, "rejected"],
+    [401, "reset-token"],
+    [403, "stop"],
+    [429, "stop"],
+    [500, "skip"],
+    [503, "skip"],
+  ];
+  for (const [status, action] of cases) assert.equal(ladderAction(status), action, `${status}`);
+}
+
+// Online ranking: only a well formed leaderboard reaches the page
+{
+  const player = {
+    gameName: "Player",
+    tagLine: "TAG",
+    profileIcon: 1,
+    games: 1,
+    totalGames: 1,
+    score: 1,
+    winRate: 1,
+    kda: 1,
+    kp: 1,
+    dpm: 1,
+    damageShare: 1,
+    multikills: { double: 0, triple: 0, quadra: 0, penta: 0 },
+  };
+  const board = { minGames: 10, players: [player], pending: [] };
+  const cases = [
+    [board, true],
+    [null, false],
+    [{ error: "invalid parameter" }, false],
+    [{ ...board, pending: undefined }, false],
+    [{ ...board, players: [{ ...player, score: "1" }] }, false],
+    [{ ...board, players: [{ ...player, multikills: null }] }, false],
+  ];
+  for (const [body, ok] of cases) assert.equal(isLeaderboard(body), ok, JSON.stringify(body));
 }

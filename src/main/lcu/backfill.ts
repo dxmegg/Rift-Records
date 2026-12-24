@@ -4,6 +4,7 @@ import * as db from "../db";
 import { invalidateDashboardCache } from "../db/dashboard-cache";
 import type { CurrentSummoner, GamesUpdate } from "../../shared/api";
 import { accountByRiotId, regionalRoute } from "../riot-api";
+import { sendPendingLadderGames } from "../ladder";
 import {
   friendlyErrorMessage,
   connect,
@@ -51,6 +52,7 @@ export function notifyGamesUpdated(win?: BrowserWindow | null, added: number[] =
     const update: GamesUpdate = { added };
     win.webContents.send("lcu:games-updated", update);
   }
+  void sendPendingLadderGames();
 }
 
 export function cancelBackfill(): void {

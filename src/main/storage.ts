@@ -123,6 +123,18 @@ function recoverFolderReplacement(file: string): void {
   fs.renameSync(snapshot, file);
 }
 
+// The database found there may hold an older answer about the online ranking: ask again
+function forgetLadderConsent(file: string): void {
+  const found = new Database(file, { fileMustExist: true });
+  try {
+    found
+      .prepare("DELETE FROM settings WHERE key IN ('ladder_enabled', 'ladder_notice_seen')")
+      .run();
+  } finally {
+    found.close();
+  }
+}
+
 async function exclusive(task: () => Promise<StorageResult>): Promise<StorageResult> {
   if (busy) return { status: "error", message: "Another folder change is still running" };
   busy = true;
@@ -215,6 +227,7 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
       }
     } else {
       countGames(dest);
+      forgetLadderConsent(dest);
     }
 
     const locations = getLocations();

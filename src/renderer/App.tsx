@@ -23,6 +23,7 @@ import MiscData from "./pages/MiscData";
 import Trends from "./pages/Trends";
 import SeasonRecap from "./pages/SeasonRecap";
 import Records from "./pages/Records";
+import Ladder from "./pages/Ladder";
 import Achievements from "./pages/Achievements";
 import Challenges from "./pages/Challenges";
 import MatchDetailPage from "./pages/MatchDetailPage";
@@ -107,6 +108,7 @@ export default function App() {
             }
           />
           <Route path="/records" element={<Records />} />
+          <Route path="/ladder" element={<Ladder />} />
           <Route path="/achievements" element={<Achievements />} />
           <Route
             path="/challenges"

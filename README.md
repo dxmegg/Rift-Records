@@ -88,6 +88,10 @@ The executable is not signed by a trusted certificate authority, so Windows may 
 
 Match history is stored in `%APPDATA%\rift-records`; the database and backup folders can be changed in Settings. Uninstalling keeps your data unless you choose to delete it. There is no Rift Records account. The app talks to the League client, the Riot Games API (through a small proxy that holds the API key), Data Dragon, CommunityDragon, the League of Legends wiki and Riot's Universe site (game art) and GitHub (update checks).
 
+### Online ranking
+
+If you agree when the app asks, or turn it on in Settings → General, each ARAM Mayhem game you play from then on is sent to the public [Rift Ladder ranking](https://rift-ladder.dxmegg.workers.dev). A sent game holds the Riot IDs, player IDs and stats of all ten players. Nothing is sent before you agree, and earlier games are never sent. Turning it off stops new uploads; games already sent stay. See the ranking's [privacy page](https://rift-ladder.dxmegg.workers.dev/#privacy).
+
 ### Diagnostic reports
 
 Rift Records sends a diagnostic report to its author, through the same proxy, at start, after an error and when you press the button in Settings → Diagnostics. A report holds the app, Windows, Electron and League client versions, recent error, app, network and performance logs, the database size, the number of games, the champion, mode, result and length of your last 10 games, and a random installation ID. It never holds Riot IDs or player names. Reports are on by default, but nothing is sent automatically until you answer the notice the app shows about them; turn them off in that notice or in Settings → Diagnostics.

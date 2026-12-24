@@ -40,6 +40,13 @@ import { getLogsDir } from "./logger";
 import { changeBackupFolder, changeDbFolder, getStorageInfo } from "./storage";
 import { openExternalUrl } from "./security";
 import { applyAutoStart, isAutoStartSupported } from "./autostart";
+import {
+  fetchLeaderboard,
+  ladderAvailable,
+  sendPendingLadderGames,
+  setLadderEnabled,
+} from "./ladder";
+import type { LadderMode, LadderPeriod } from "../shared/ladder";
 import { dbg } from "../shared/debug";
 import type { BrowseQuery } from "../shared/table-browser";
 import { invalidateDashboardCache } from "./db/dashboard-cache";
@@ -61,6 +68,7 @@ import type {
 const RENDERER_SETTINGS = new Set([
   "auto_start",
   "report_enabled",
+  "ladder_enabled",
   "minimize_to_tray",
   "hidden_queues",
   "hidden_accounts",
@@ -877,6 +885,12 @@ export function registerIpcHandlers() {
       console.warn("Refused to write non-renderer setting:", key);
       return;
     }
+    // Turning the ranking on also marks from when games are sent
+    if (key === "ladder_enabled") {
+      setLadderEnabled(value === "true");
+      void sendPendingLadderGames();
+      return;
+    }
     db.setSetting(key, value);
 
     // The one setting with a home outside the database: the login item has to be
@@ -899,6 +913,10 @@ export function registerIpcHandlers() {
   // not have — the Settings page reads this to say so rather than offering a
   // switch that would quietly do nothing.
   ipcMain.handle("autostart:supported", () => isAutoStartSupported());
+  ipcMain.handle("ladder:available", () => ladderAvailable());
+  ipcMain.handle("ladder:leaderboard", (_event, period: LadderPeriod, mode: LadderMode) =>
+    fetchLeaderboard(period, mode),
+  );
 
   // Window controls (custom title bar). The maximize/unmaximize events that
   // pair with these are wired up in createWindow, where the window lives.
