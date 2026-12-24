@@ -161,7 +161,10 @@ test("header art saves: scopes written close together keep each other", async ()
   saver.save("b", 5);
   saver.save("gone", null);
   assert.equal(saver.waiting("a").value, 4);
-  await wait(80);
+  // Until all are written, not a fixed time: a busy computer needs longer
+  for (let i = 0; i < 200 && ["a", "b", "gone"].some((scope) => saver.waiting(scope)); i++) {
+    await wait(10);
+  }
   assert.deepEqual(stored, { old: 1, a: 4, b: 5 });
   assert.equal(saver.waiting("a"), undefined);
 });
