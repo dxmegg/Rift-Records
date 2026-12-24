@@ -74,8 +74,10 @@ export default function Achievements() {
           data && (
             <div className="mt-5 grid gap-4 lg:grid-cols-[1.16fr_1fr] lg:grid-rows-3">
               {milestones.map(({ key, label, art, value, steps }, index) => {
-                const goal = steps[0];
-                const done = value >= goal;
+                const next = steps.find((step) => value < step);
+                const goal = next ?? steps[steps.length - 1];
+                const done = next === undefined;
+                const passed = steps.filter((step) => value >= step).length;
                 return (
                   <div
                     key={key}
@@ -94,7 +96,11 @@ export default function Achievements() {
                         <div
                           className={`text-caption ${done ? "text-lol-win" : "text-lavender"} ${index === 0 ? "absolute top-0 rounded-item bg-black/70 px-3 py-1" : ""}`}
                         >
-                          {done ? "• Completed" : "• In progress"}
+                          {done
+                            ? "• Completed"
+                            : passed > 0
+                              ? `• ${TIERS[passed - 1].name} reached`
+                              : "• In progress"}
                         </div>
                       </div>
                       <strong

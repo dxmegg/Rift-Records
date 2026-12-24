@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import type {
   ActivityHeatmapDay,
   ChampionData,
+  ChampionWeeklyWinRate,
   HomeDashboardPayload,
   HomeTimePeriod,
 } from "../../shared/api";
@@ -21,6 +22,7 @@ import { MatchCard, MatchCardHeader } from "./MatchCard";
 import { Panel } from "./Panel";
 import { ProfileAugments, ProfilePlayInsights } from "./ProfileInsights";
 import { SectionTitle } from "./SectionTitle";
+import { SmoothChart } from "./ui/chart";
 import { useScopedQueue } from "../lib/historyScope";
 
 // The full list, with its filters, lives in the Match History tab
@@ -95,6 +97,55 @@ function StatTiles({ dashboard, tiles }: { dashboard: DashboardData; tiles: "sco
       bestScore={dashboard.bestScore}
       worstScore={dashboard.worstScore}
     />
+  );
+}
+
+// Weeks start on local Monday; the database sends that date as UTC midnight
+const weekLabel = (t: number) =>
+  new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+function WinRateTrend({ weeks }: { weeks: ChampionWeeklyWinRate[] | null }) {
+  // The database sends the newest week first, at most 24 of them
+  const ordered = [...(weeks ?? [])].reverse();
+  const games = ordered.reduce((sum, w) => sum + w.games, 0);
+  return (
+    <Panel variant="tile" className="flex flex-col">
+      <SectionTitle
+        aside={
+          games > 0 && (
+            <span className="text-body text-lol-text">
+              {formatNumber(games)} {games === 1 ? "game" : "games"} · last {ordered.length}{" "}
+              {ordered.length === 1 ? "week" : "weeks"} played · dashed line is 50%
+            </span>
+          )
+        }
+      >
+        Win rate trend
+      </SectionTitle>
+      {games === 0 ? (
+        <p className="py-8 text-center text-body text-lol-text">
+          {weeks ? "No games in this selection." : "Loading…"}
+        </p>
+      ) : (
+        <SmoothChart
+          points={ordered.map((w) => ({
+            label: weekLabel(w.weekStart),
+            long: `Week of ${weekLabel(w.weekStart)}`,
+            games: w.games,
+            value: (w.wins / w.games) * 100,
+            detail: `${w.wins}W ${w.games - w.wins}L · ${w.games} ${w.games === 1 ? "game" : "games"}`,
+          }))}
+          yMin={0}
+          yMax={100}
+          ticks={[0, 25, 50, 75, 100]}
+          refValue={50}
+          format={(v) => `${v.toFixed(0)}%`}
+          tipFormat={(v) => `${v.toFixed(1)}%`}
+          height={220}
+          area
+        />
+      )}
+    </Panel>
   );
 }
 
@@ -185,9 +236,14 @@ export function YourProfileSections({
     [account, timePeriod, queue],
   );
 
+  const { data: weeks, error: weeksError } = useIpc<ChampionWeeklyWinRate[]>(
+    () => window.api.getChampionWeeklyWinRate(null, account, queue, undefined, timePeriod),
+    [account, timePeriod, queue],
+  );
+
   const hasTiles = dashboard !== null && dashboard.totalGames > 0;
   // A failed panel says so instead of vanishing or staying dimmed
-  const loadError = dashboardError ?? chartError ?? activityError;
+  const loadError = dashboardError ?? chartError ?? activityError ?? weeksError;
 
   return (
     <div className="flex flex-col gap-5">
@@ -225,6 +281,8 @@ export function YourProfileSections({
           chartOnly
         />
       </Panel>
+
+      {!weeksError && <WinRateTrend weeks={weeks} />}
 
       <div
         className={`grid grid-cols-1 gap-3 ${hasTiles ? "xl:grid-cols-[minmax(0,0.9fr)_minmax(0,2fr)]" : ""}`}

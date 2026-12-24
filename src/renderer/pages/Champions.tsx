@@ -14,7 +14,7 @@ import { StatHeader } from "../components/StatHeader";
 import { Title } from "../components/live/shared";
 import { ChampionCombobox } from "../components/ChampionCombobox";
 import QueueSelect from "../components/QueueSelect";
-import { Hint } from "../components/Hint";
+import { HoverTipsContext } from "../components/HoverTips";
 import PatchSelect from "../components/PatchSelect";
 import { Button } from "../components/ui/button";
 import {
@@ -321,12 +321,6 @@ export default function Champions() {
   const roster = Object.keys(champData)
     .map(Number)
     .filter((id) => id < 1000);
-  const playedIds = new Set(data?.map((c) => c.champion_id));
-  const unplayed = roster
-    .filter((id) => !playedIds.has(id))
-    .map((id) => getChampionName(champData, id))
-    .sort();
-
   const roles = [
     "All",
     ...[...new Set((data ?? []).map((c) => champData[c.champion_id]?.class))]
@@ -345,12 +339,7 @@ export default function Champions() {
     {
       label: "Champions shown",
       value: formatNumber(filtered.length),
-      caption:
-        data && roster.length > 0 ? (
-          <Hint text={unplayed.length > 0 ? `Not played: ${unplayed.join(", ")}` : null}>
-            <span>of {roster.length} champions</span>
-          </Hint>
-        ) : undefined,
+      caption: data && roster.length > 0 ? <span>of {roster.length} champions</span> : undefined,
     },
     {
       label: "Total games",
@@ -360,7 +349,7 @@ export default function Champions() {
     {
       label: "Average win rate",
       value: totalGames > 0 ? `${((totalWins / totalGames) * 100).toFixed(1)}%` : "—",
-      caption: "among shown champions",
+      caption: `over ${formatNumber(totalGames)} games shown`,
     },
     {
       label: "Most played",
@@ -375,407 +364,415 @@ export default function Champions() {
       : "No champions match your filters";
 
   return (
-    <QualityModeContext.Provider value={qualityMode(scopedQueue)}>
-      <div
-        ref={place.ref}
-        className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)] [&>*]:shrink-0 [&>section:first-child_dl]:mt-4 [&>section:first-child_dl]:py-6"
-      >
-        <StatHeader
-          title="Champions"
-          titleSpacing="normal"
-          subtitle={`${accountLabel} · ${periodLabel}`}
-          artKey="Katarina"
-          busy={loading}
-          large
-          aboveStats={
-            data && leadCards.length > 0 ? (
-              <LeadCards cards={leadCards} onOpen={(id) => navigate(`/champions/${id}`)} />
-            ) : undefined
-          }
-          stats={kpis.map((k) => ({
-            label: k.label,
-            value: data ? k.value : "—",
-            sub: k.caption,
-          }))}
-        />
-        <div className="flex flex-wrap items-center gap-2 [&_button[aria-pressed]]:h-[27px] [&_button[aria-pressed]]:text-[14px] [&_button[aria-pressed]]:font-[540]">
-          <div className="min-w-64 max-w-[23rem] flex-1 [&_input]:h-[34px] [&_input]:w-full [&_input]:rounded-item [&_input]:border-line [&_input]:bg-white/[0.04] [&_input]:px-[14px] [&_input]:text-[15px]">
-            <ChampionCombobox
-              key={searchReset}
-              value={championFilter}
-              onChange={setChampionFilter}
-              onQueryChange={setSearchText}
-              initialQuery={searchText}
-              placeholder="Search champion"
-            />
-          </div>
-          <QueueSelect value={queue} onChange={setQueue} />
-          <div className="[&_button]:h-[34px] [&_button]:px-[14px] [&_button]:text-[13px]">
-            <PatchSelect value={patch} onChange={setPatch} />
-          </div>
-          <Segmented
-            items={(["24h", "7d", "30d", "full"] as const).map((p) => ({
-              name: p,
-              label: p === "full" ? "Full" : p,
+    <HoverTipsContext.Provider value={false}>
+      <QualityModeContext.Provider value={qualityMode(scopedQueue)}>
+        <div
+          ref={place.ref}
+          className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)] [&>*]:shrink-0 [&>section:first-child_dl]:mt-4 [&>section:first-child_dl]:py-6"
+        >
+          <StatHeader
+            title="Champions"
+            titleSpacing="normal"
+            subtitle={`${accountLabel} · ${periodLabel}`}
+            artKey="Katarina"
+            busy={loading}
+            large
+            aboveStats={
+              data && leadCards.length > 0 ? (
+                <LeadCards cards={leadCards} onOpen={(id) => navigate(`/champions/${id}`)} />
+              ) : undefined
+            }
+            stats={kpis.map((k) => ({
+              label: k.label,
+              value: data ? k.value : "—",
+              sub: k.caption,
             }))}
-            value={timePeriod}
-            onChange={(v) => setTimePeriod(v as HomeTimePeriod)}
           />
-          <button
-            type="button"
-            onClick={() => navigate("/champions/all")}
-            className="ml-auto inline-flex h-[34px] items-center gap-2 rounded-item bg-button px-4 text-[14px] font-[540] tracking-[-0.012em] text-on-button transition-colors hover:bg-white/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
-          >
-            <ListOrdered size={14} />
-            All champions summary
-          </button>
-        </div>
-
-        {data && data.length > 1 && (
-          <section className="flex flex-col gap-4">
-            <h2 className="mt-6 text-[clamp(30px,calc(var(--cw,1200px)*0.034),64px)] font-semibold leading-[1.05] tracking-[-0.065em] text-lol-text-bright">
-              Your meta <span className="text-lol-text">at a glance.</span>
-            </h2>
-            <MetaBoard
-              rows={filtered}
-              view={metaView}
-              onView={setMetaView}
-              onOpen={(id) => navigate(`/champions/${id}`)}
+          <div className="flex flex-wrap items-center gap-2 [&_button[aria-pressed]]:h-[27px] [&_button[aria-pressed]]:text-[14px] [&_button[aria-pressed]]:font-[540]">
+            <div className="min-w-64 max-w-[23rem] flex-1 [&_input]:h-[34px] [&_input]:w-full [&_input]:rounded-item [&_input]:border-line [&_input]:bg-white/[0.04] [&_input]:px-[14px] [&_input]:text-[15px]">
+              <ChampionCombobox
+                key={searchReset}
+                value={championFilter}
+                onChange={setChampionFilter}
+                onQueryChange={setSearchText}
+                initialQuery={searchText}
+                placeholder="Search champion"
+              />
+            </div>
+            <QueueSelect value={queue} onChange={setQueue} />
+            <div className="[&_button]:h-[34px] [&_button]:px-[14px] [&_button]:text-[13px]">
+              <PatchSelect value={patch} onChange={setPatch} />
+            </div>
+            <Segmented
+              items={(["24h", "7d", "30d", "full"] as const).map((p) => ({
+                name: p,
+                label: p === "full" ? "Full" : p,
+              }))}
+              value={timePeriod}
+              onChange={(v) => setTimePeriod(v as HomeTimePeriod)}
             />
-          </section>
-        )}
-        <div className={data ? "flex flex-col gap-4" : "hidden"}>
-          <h2 className="mt-6 text-[clamp(30px,calc(var(--cw,1200px)*0.034),64px)] font-semibold leading-[1.05] tracking-[-0.065em] text-lol-text-bright">
-            Your records. <span className="text-lol-text">Who leads in what.</span>
-          </h2>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {leaderTiles.map((t) => (
-              <LeaderTile
-                key={t.title}
-                title={t.title}
-                rows={t.rows}
-                empty={t.empty}
+            <button
+              type="button"
+              onClick={() => navigate("/champions/all")}
+              className="ml-auto inline-flex h-[34px] items-center gap-2 rounded-item bg-button px-4 text-[14px] font-[540] tracking-[-0.012em] text-on-button transition-colors hover:bg-white/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+            >
+              <ListOrdered size={14} />
+              All champions summary
+            </button>
+          </div>
+
+          {data && data.length > 1 && (
+            <section className="flex flex-col gap-4">
+              <h2 className="mt-6 text-[clamp(30px,calc(var(--cw,1200px)*0.034),64px)] font-semibold leading-[1.05] tracking-[-0.065em] text-lol-text-bright">
+                Your meta <span className="text-lol-text">at a glance.</span>
+              </h2>
+              <MetaBoard
+                rows={filtered}
+                view={metaView}
+                onView={setMetaView}
                 onOpen={(id) => navigate(`/champions/${id}`)}
               />
-            ))}
+            </section>
+          )}
+          <div className={data ? "flex flex-col gap-4" : "hidden"}>
+            <h2 className="mt-6 text-[clamp(30px,calc(var(--cw,1200px)*0.034),64px)] font-semibold leading-[1.05] tracking-[-0.065em] text-lol-text-bright">
+              Your records. <span className="text-lol-text">Who leads in what.</span>
+            </h2>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+              {leaderTiles.map((t) => (
+                <LeaderTile
+                  key={t.title}
+                  title={t.title}
+                  rows={t.rows}
+                  empty={t.empty}
+                  onOpen={(id) => navigate(`/champions/${id}`)}
+                />
+              ))}
+            </div>
+            <p className="text-caption text-lol-text">
+              Win rate, KDA and score records need 10+ games, damage 5+ games; bars compare each
+              place with the leader.
+            </p>
           </div>
-          <p className="text-caption text-lol-text">
-            Win rate, KDA and score records need 10+ games, damage 5+ games; bars compare each place
-            with the leader.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="mt-6 text-[clamp(30px,calc(var(--cw,1200px)*0.034),64px)] font-semibold leading-[1.05] tracking-[-0.065em] text-lol-text-bright">
-            Every champion. <span className="text-lol-text">Pick one to look closer.</span>
-          </h2>
-          <span className="text-caption tabular-nums text-lol-text">
-            {formatNumber(sorted.length)} shown
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Segmented
-            items={roles.map((r) => ({
-              name: r,
-              count:
-                r === "All"
-                  ? (data ?? []).length
-                  : (data ?? []).filter((c) => champData[c.champion_id]?.class === r).length,
-            }))}
-            value={role}
-            onChange={setRole}
-          />
-          <SortBar
-            keys={view === "cards" ? CARD_SORTS : null}
-            sortKey={sortKey}
-            onKey={(v) => {
-              setSortKey(v);
-              setSortDir(v === "champion" ? "asc" : "desc");
-            }}
-            desc={sortDir === "desc"}
-            onDir={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-            view={view}
-            onView={setView}
-          />
-        </div>
-        {view === "cards" ? (
-          <div className="flex flex-col gap-3">
-            {error && (
-              <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">
-                <p role="status">
-                  {data
-                    ? "Could not refresh champions. Showing last loaded results."
-                    : "Could not load champion statistics."}
-                </p>
-                <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
-                  Retry
-                </Button>
-              </div>
-            )}
-            {sorted.length === 0 ? (
-              !(error && !data) && (
-                <p role="status" className="py-8 text-center text-body text-lol-text">
-                  {emptyTableMessage}
-                </p>
-              )
-            ) : (
-              <div className="grid grid-cols-2 gap-3 md:grid-cols-4 min-[90rem]:grid-cols-6 min-[110rem]:grid-cols-7">
-                {sorted.slice(0, place.shown).map((r, i) => (
-                  <ChampionCard
-                    key={r.champion_id}
-                    champion={r}
-                    rank={i + 1}
-                    sortedBy={sortKey}
-                    onOpen={() => navigate(`/champions/${r.champion_id}`)}
-                  />
-                ))}
-              </div>
-            )}
-            {sorted.length > place.shown && <ScrollMore onMore={place.showMore} />}
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 className="mt-6 text-[clamp(30px,calc(var(--cw,1200px)*0.034),64px)] font-semibold leading-[1.05] tracking-[-0.065em] text-lol-text-bright">
+              Every champion. <span className="text-lol-text">Pick one to look closer.</span>
+            </h2>
+            <span className="text-caption tabular-nums text-lol-text">
+              {formatNumber(sorted.length)} shown
+            </span>
           </div>
-        ) : (
-          <div className="app-tile min-w-0">
-            <Title
-              aside={
-                <span className="text-body text-lol-text">Click a champion for the details</span>
-              }
-            >
-              All champions
-            </Title>
-            {error && (
-              <div className="mb-3 flex flex-wrap items-center gap-2 text-body text-lol-text">
-                <p role="status">
-                  {data
-                    ? "Could not refresh champions. Showing last loaded results."
-                    : "Could not load champion statistics."}
-                </p>
-                <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
-                  Retry
-                </Button>
-              </div>
-            )}
-            <div className="@container">
-              <div
-                role="table"
-                // Scales the table down in narrow windows instead of cutting columns off
-                className="tbl ct !text-[16px] @max-[1175px]:[zoom:0.88] @max-[1035px]:[zoom:0.78] @max-[1175px]:overflow-x-auto"
-              >
-                {/* Stays in view while the rows scroll; only possible when nothing scrolls sideways */}
-                <div
-                  role="rowgroup"
-                  className="sticky -top-6 z-10 bg-[var(--theme-bg-elevated)] pt-3 @max-[1175px]:static"
-                >
-                  <div role="row" className={CHAMP_GRID}>
-                    {COLUMNS.map(({ key, label, align }) => (
-                      <div
-                        key={label}
-                        role="columnheader"
-                        data-k={key ?? undefined}
-                        aria-sort={
-                          key === sortKey
-                            ? sortDir === "asc"
-                              ? "ascending"
-                              : "descending"
-                            : undefined
-                        }
-                        className={`text-label font-semibold text-fg-subtle ${align}`}
-                      >
-                        {key ? (
-                          <button
-                            type="button"
-                            onClick={() => handleSort(key)}
-                            className="block w-full cursor-pointer select-none rounded-item px-2.5 pb-3 [text-align:inherit] hover:text-lol-text-bright focus-visible:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                          >
-                            {label}
-                            {key === sortKey && (
-                              <span aria-hidden="true" className="ml-1">
-                                {sortDir === "asc" ? "▴" : "▾"}
-                              </span>
-                            )}
-                          </button>
-                        ) : (
-                          <span className="block px-2.5 pb-3">{label}</span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmented
+              items={roles.map((r) => ({
+                name: r,
+                count:
+                  r === "All"
+                    ? (data ?? []).length
+                    : (data ?? []).filter((c) => champData[c.champion_id]?.class === r).length,
+              }))}
+              value={role}
+              onChange={setRole}
+            />
+            <SortBar
+              keys={view === "cards" ? CARD_SORTS : null}
+              sortKey={sortKey}
+              onKey={(v) => {
+                setSortKey(v);
+                setSortDir(v === "champion" ? "asc" : "desc");
+              }}
+              desc={sortDir === "desc"}
+              onDir={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+              view={view}
+              onView={setView}
+            />
+          </div>
+          {view === "cards" ? (
+            <div className="flex flex-col gap-3">
+              {error && (
+                <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">
+                  <p role="status">
+                    {data
+                      ? "Could not refresh champions. Showing last loaded results."
+                      : "Could not load champion statistics."}
+                  </p>
+                  <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+                    Retry
+                  </Button>
                 </div>
-                <div role="rowgroup" className="flex flex-col gap-1.5">
-                  {error && !data ? null : sorted.length === 0 ? (
+              )}
+              {sorted.length === 0 ? (
+                !(error && !data) && (
+                  <p role="status" className="py-8 text-center text-body text-lol-text">
+                    {emptyTableMessage}
+                  </p>
+                )
+              ) : (
+                <div className="grid grid-cols-2 gap-3 md:grid-cols-4 min-[90rem]:grid-cols-6 min-[110rem]:grid-cols-7">
+                  {sorted.slice(0, place.shown).map((r, i) => (
+                    <ChampionCard
+                      key={r.champion_id}
+                      champion={r}
+                      rank={i + 1}
+                      sortedBy={sortKey}
+                      onOpen={() => navigate(`/champions/${r.champion_id}`)}
+                    />
+                  ))}
+                </div>
+              )}
+              {sorted.length > place.shown && <ScrollMore onMore={place.showMore} />}
+            </div>
+          ) : (
+            <div className="app-tile min-w-0">
+              <Title
+                aside={
+                  <span className="text-body text-lol-text">Click a champion for the details</span>
+                }
+              >
+                All champions
+              </Title>
+              {error && (
+                <div className="mb-3 flex flex-wrap items-center gap-2 text-body text-lol-text">
+                  <p role="status">
+                    {data
+                      ? "Could not refresh champions. Showing last loaded results."
+                      : "Could not load champion statistics."}
+                  </p>
+                  <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+                    Retry
+                  </Button>
+                </div>
+              )}
+              <div className="@container">
+                <div
+                  role="table"
+                  // Scales the table down in narrow windows instead of cutting columns off
+                  className="tbl ct !text-[16px] @max-[1175px]:[zoom:0.88] @max-[1035px]:[zoom:0.78] @max-[1175px]:overflow-x-auto"
+                >
+                  {/* Stays in view while the rows scroll; only possible when nothing scrolls sideways */}
+                  <div
+                    role="rowgroup"
+                    className="sticky -top-6 z-10 bg-[var(--theme-bg-elevated)] pt-3 @max-[1175px]:static"
+                  >
                     <div role="row" className={CHAMP_GRID}>
-                      <div role="cell" className="col-span-full px-2.5 py-2 text-left">
-                        <p role="status">{emptyTableMessage}</p>
-                        {!loading && !!data?.length && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="mt-2"
-                            onClick={() => {
-                              setChampionFilter(null);
-                              setSearchText("");
-                              // The search box keeps its own text, so it is redrawn
-                              setSearchReset((n) => n + 1);
+                      {COLUMNS.map(({ key, label, align }) => (
+                        <div
+                          key={label}
+                          role="columnheader"
+                          data-k={key ?? undefined}
+                          aria-sort={
+                            key === sortKey
+                              ? sortDir === "asc"
+                                ? "ascending"
+                                : "descending"
+                              : undefined
+                          }
+                          className={`text-label font-semibold text-fg-subtle ${align}`}
+                        >
+                          {key ? (
+                            <button
+                              type="button"
+                              onClick={() => handleSort(key)}
+                              className="block w-full cursor-pointer select-none rounded-item px-2.5 pb-3 [text-align:inherit] hover:text-lol-text-bright focus-visible:text-lol-text-bright focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            >
+                              {label}
+                              {key === sortKey && (
+                                <span aria-hidden="true" className="ml-1">
+                                  {sortDir === "asc" ? "▴" : "▾"}
+                                </span>
+                              )}
+                            </button>
+                          ) : (
+                            <span className="block px-2.5 pb-3">{label}</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div role="rowgroup" className="flex flex-col gap-1.5">
+                    {error && !data ? null : sorted.length === 0 ? (
+                      <div role="row" className={CHAMP_GRID}>
+                        <div role="cell" className="col-span-full px-2.5 py-2 text-left">
+                          <p role="status">{emptyTableMessage}</p>
+                          {!loading && !!data?.length && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="mt-2"
+                              onClick={() => {
+                                setChampionFilter(null);
+                                setSearchText("");
+                                // The search box keeps its own text, so it is redrawn
+                                setSearchReset((n) => n + 1);
+                              }}
+                            >
+                              Clear search
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      sorted.slice(0, place.shown).map((r, i) => {
+                        const wr = r.games > 0 ? (r.wins / r.games) * 100 : 0;
+                        const kda = r.deaths > 0 ? (r.kills + r.assists) / r.deaths : null;
+                        return (
+                          <div
+                            key={r.champion_id}
+                            role="row"
+                            className={`${CHAMP_GRID} cursor-pointer tabular-nums transition-colors rounded-card border border-transparent bg-black/25 hover:border-lavender/30 hover:bg-white/[0.06]`}
+                            tabIndex={0}
+                            data-champion-id={r.champion_id}
+                            onClick={() => navigate(`/champions/${r.champion_id}`)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") navigate(`/champions/${r.champion_id}`);
                             }}
                           >
-                            Clear search
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    sorted.slice(0, place.shown).map((r, i) => {
-                      const wr = r.games > 0 ? (r.wins / r.games) * 100 : 0;
-                      const kda = r.deaths > 0 ? (r.kills + r.assists) / r.deaths : null;
-                      return (
-                        <div
-                          key={r.champion_id}
-                          role="row"
-                          className={`${CHAMP_GRID} cursor-pointer tabular-nums transition-colors rounded-card border border-transparent bg-black/25 hover:border-lavender/30 hover:bg-white/[0.06]`}
-                          tabIndex={0}
-                          data-champion-id={r.champion_id}
-                          onClick={() => navigate(`/champions/${r.champion_id}`)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter") navigate(`/champions/${r.champion_id}`);
-                          }}
-                        >
-                          <div
-                            role="cell"
-                            className={`px-2.5 py-[18px] ${COLUMNS[0].align} ${
-                              i < 3 ? "font-bold text-lol-text-bright" : "text-fg-subtle"
-                            }`}
-                          >
-                            {i + 1}
-                          </div>
-                          <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[1].align}`}>
-                            <div className="nm">
-                              <ChampionIcon
-                                championId={r.champion_id}
-                                size={42}
-                                className="rounded-tile"
-                              />
-                              <span className="font-[620] tracking-[-0.025em]">
-                                {getChampionName(champData, r.champion_id)}
+                            <div
+                              role="cell"
+                              className={`px-2.5 py-[18px] ${COLUMNS[0].align} ${
+                                i < 3 ? "font-bold text-lol-text-bright" : "text-fg-subtle"
+                              }`}
+                            >
+                              {i + 1}
+                            </div>
+                            <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[1].align}`}>
+                              <div className="nm">
+                                <ChampionIcon
+                                  championId={r.champion_id}
+                                  size={42}
+                                  className="rounded-tile"
+                                />
+                                <span className="font-[620] tracking-[-0.025em]">
+                                  {getChampionName(champData, r.champion_id)}
+                                </span>
+                              </div>
+                            </div>
+                            <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[2].align}`}>
+                              {formatNumber(r.games)}
+                            </div>
+                            <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[3].align}`}>
+                              <span className="text-lol-win">{formatNumber(r.wins)}</span>
+                            </div>
+                            <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[4].align}`}>
+                              <span className="text-lol-loss-text">
+                                {formatNumber(r.games - r.wins)}
                               </span>
                             </div>
-                          </div>
-                          <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[2].align}`}>
-                            {formatNumber(r.games)}
-                          </div>
-                          <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[3].align}`}>
-                            <span className="text-lol-win">{formatNumber(r.wins)}</span>
-                          </div>
-                          <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[4].align}`}>
-                            <span className="text-lol-loss-text">
-                              {formatNumber(r.games - r.wins)}
-                            </span>
-                          </div>
-                          <div
-                            role="cell"
-                            className={`flex items-center justify-end gap-2 px-2.5 py-[18px] ${COLUMNS[5].align}`}
-                          >
-                            <QualityValue
-                              tier={qualityTier("winRate", wr, qualityMode(scopedQueue), r.games)}
-                              games={r.games}
+                            <div
+                              role="cell"
+                              className={`flex items-center justify-end gap-2 px-2.5 py-[18px] ${COLUMNS[5].align}`}
                             >
-                              {wr.toFixed(1)}%
-                            </QualityValue>
-                            <span className="h-1.5 w-12 overflow-hidden rounded-full bg-white/10">
-                              <i
-                                className="grow-x block h-full rounded-item"
-                                style={{
-                                  width: `${wr}%`,
-                                  backgroundColor: rateBarColor(
-                                    wr,
-                                    r.games,
-                                    qualityMode(scopedQueue),
-                                  ),
-                                }}
-                              />
-                            </span>
-                          </div>
-                          <div
-                            role="cell"
-                            className={`px-2.5 py-[18px] ${COLUMNS[6].align} text-fg-subtle whitespace-nowrap`}
-                          >
-                            <>
-                              <span className="text-lol-text-bright">{r.avg_kills.toFixed(1)}</span>
-                              <span className="text-fg-subtle"> / </span>
-                              <span className="text-lol-loss-text">{r.avg_deaths.toFixed(1)}</span>
-                              <span className="text-fg-subtle"> / </span>
-                              <span className="text-lol-assist">{r.avg_assists.toFixed(1)}</span>
-                            </>
-                          </div>
-                          <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[7].align}`}>
-                            <QualityValue
-                              tier={qualityTier(
-                                "kda",
-                                kdaValue(r.kills, r.deaths, r.assists),
-                                qualityMode(scopedQueue),
-                              )}
-                            >
-                              {kda != null ? kda.toFixed(2) : "Perfect"}
-                            </QualityValue>
-                          </div>
-                          <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[8].align}`}>
-                            {r.avg_cs_per_min?.toFixed(1) ?? "—"}
-                          </div>
-                          <div
-                            role="cell"
-                            className={`px-2.5 py-[18px] ${COLUMNS[9].align} ${
-                              r.avg_score != null
-                                ? `${scoreClass(r.avg_score)} font-semibold`
-                                : "text-lol-text"
-                            }`}
-                          >
-                            {r.avg_score?.toFixed(0) ?? "—"}
-                          </div>
-                          <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[10].align}`}>
-                            <>
-                              <span className={r.mvps > 0 ? "text-lol-gold" : "text-fg-subtle"}>
-                                {formatNumber(r.mvps)}
-                              </span>
-                              <span className="text-fg-subtle"> / </span>
-                              <span
-                                className={r.aces > 0 ? "text-lol-text-bright" : "text-fg-subtle"}
+                              <QualityValue
+                                tier={qualityTier("winRate", wr, qualityMode(scopedQueue), r.games)}
+                                games={r.games}
                               >
-                                {formatNumber(r.aces)}
-                              </span>
-                            </>
-                          </div>
-                          <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[11].align}`}>
-                            {formatNumber(r.avg_damage)}
-                          </div>
-                          <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[12].align}`}>
-                            <span className="text-lol-text-bright">{formatNumber(r.avg_gold)}</span>
-                          </div>
-                          <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[13].align}`}>
-                            <div className="ml-auto grid w-max grid-cols-2 gap-x-2 text-[12px] leading-[1.45] font-mono tabular-nums">
-                              <span className="mk0 whitespace-nowrap" title="Double kills">
-                                D {formatNumber(r.double_kills)}
-                              </span>
-                              <span className="mk1 whitespace-nowrap" title="Triple kills">
-                                T {formatNumber(r.triple_kills)}
-                              </span>
-                              <span className="mk2 whitespace-nowrap" title="Quadra kills">
-                                Q {formatNumber(r.quadra_kills)}
-                              </span>
-                              <span className="mk3 whitespace-nowrap" title="Penta kills">
-                                P {formatNumber(r.penta_kills)}
+                                {wr.toFixed(1)}%
+                              </QualityValue>
+                              <span className="h-1.5 w-12 overflow-hidden rounded-full bg-white/10">
+                                <i
+                                  className="grow-x block h-full rounded-item"
+                                  style={{
+                                    width: `${wr}%`,
+                                    backgroundColor: rateBarColor(
+                                      wr,
+                                      r.games,
+                                      qualityMode(scopedQueue),
+                                    ),
+                                  }}
+                                />
                               </span>
                             </div>
+                            <div
+                              role="cell"
+                              className={`px-2.5 py-[18px] ${COLUMNS[6].align} text-fg-subtle whitespace-nowrap`}
+                            >
+                              <>
+                                <span className="text-lol-text-bright">
+                                  {r.avg_kills.toFixed(1)}
+                                </span>
+                                <span className="text-fg-subtle"> / </span>
+                                <span className="text-lol-loss-text">
+                                  {r.avg_deaths.toFixed(1)}
+                                </span>
+                                <span className="text-fg-subtle"> / </span>
+                                <span className="text-lol-assist">{r.avg_assists.toFixed(1)}</span>
+                              </>
+                            </div>
+                            <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[7].align}`}>
+                              <QualityValue
+                                tier={qualityTier(
+                                  "kda",
+                                  kdaValue(r.kills, r.deaths, r.assists),
+                                  qualityMode(scopedQueue),
+                                )}
+                              >
+                                {kda != null ? kda.toFixed(2) : "Perfect"}
+                              </QualityValue>
+                            </div>
+                            <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[8].align}`}>
+                              {r.avg_cs_per_min?.toFixed(1) ?? "—"}
+                            </div>
+                            <div
+                              role="cell"
+                              className={`px-2.5 py-[18px] ${COLUMNS[9].align} ${
+                                r.avg_score != null
+                                  ? `${scoreClass(r.avg_score)} font-semibold`
+                                  : "text-lol-text"
+                              }`}
+                            >
+                              {r.avg_score?.toFixed(0) ?? "—"}
+                            </div>
+                            <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[10].align}`}>
+                              <>
+                                <span className={r.mvps > 0 ? "text-lol-gold" : "text-fg-subtle"}>
+                                  {formatNumber(r.mvps)}
+                                </span>
+                                <span className="text-fg-subtle"> / </span>
+                                <span
+                                  className={r.aces > 0 ? "text-lol-text-bright" : "text-fg-subtle"}
+                                >
+                                  {formatNumber(r.aces)}
+                                </span>
+                              </>
+                            </div>
+                            <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[11].align}`}>
+                              {formatNumber(r.avg_damage)}
+                            </div>
+                            <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[12].align}`}>
+                              <span className="text-lol-text-bright">
+                                {formatNumber(r.avg_gold)}
+                              </span>
+                            </div>
+                            <div role="cell" className={`px-2.5 py-[18px] ${COLUMNS[13].align}`}>
+                              <div className="ml-auto grid w-max grid-cols-2 gap-x-2 text-[12px] leading-[1.45] font-mono tabular-nums">
+                                <span className="mk0 whitespace-nowrap">
+                                  D {formatNumber(r.double_kills)}
+                                </span>
+                                <span className="mk1 whitespace-nowrap">
+                                  T {formatNumber(r.triple_kills)}
+                                </span>
+                                <span className="mk2 whitespace-nowrap">
+                                  Q {formatNumber(r.quadra_kills)}
+                                </span>
+                                <span className="mk3 whitespace-nowrap">
+                                  P {formatNumber(r.penta_kills)}
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })
-                  )}
+                        );
+                      })
+                    )}
+                  </div>
+                  {sorted.length > place.shown && <ScrollMore onMore={place.showMore} />}
                 </div>
-                {sorted.length > place.shown && <ScrollMore onMore={place.showMore} />}
               </div>
             </div>
-          </div>
-        )}
-      </div>
-    </QualityModeContext.Provider>
+          )}
+        </div>
+      </QualityModeContext.Provider>
+    </HoverTipsContext.Provider>
   );
 }

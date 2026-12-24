@@ -1,6 +1,6 @@
 // Which games go to the online ranking, and what each upload holds
 import { LADDER_PLATFORMS, type LadderResult } from "../../shared/ladder";
-import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM } from "../../shared/queues";
+import { MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM } from "../../shared/queues";
 import { db } from "../db";
 import { HAS_FULL_DATA } from "./timeline";
 
@@ -44,26 +44,26 @@ const SHOWN = `NOT EXISTS (SELECT 1 FROM summoner h
         OR (LOWER(TRIM(h.game_name)) = LOWER(TRIM(s.game_name))
           AND LOWER(TRIM(h.tag_line)) = LOWER(TRIM(s.tag_line)))))`;
 
-// Only games the League client reported
-export function pendingLadderGames(since: number, limit: number): number[] {
+// Only games the League client reported. aramSince: left out, no ARAM game is pending
+export function pendingLadderGames(since: number, limit: number, aramSince = Infinity): number[] {
   const rows = db
     .prepare(
       `SELECT g.game_id AS gameId
          FROM games g
          JOIN summoner s ON s.puuid = g.puuid
-        WHERE g.queue_id IN (${MAYHEM_QUEUE_IDS.join(",")})
+        WHERE g.queue_id IN (${[...MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM].join(",")})
           AND g.is_remake = 0 AND g.source = 'lcu' AND g.puuid <> ''
           AND g.game_version <> ''
           AND ${SENDABLE} AND ${SHOWN} AND ${UPLOADER} IS NOT NULL
           AND LOWER(s.platform) IN (${LADDER_PLATFORMS.map((p) => `'${p}'`).join(",")})
           AND g.game_creation >= ?
-          -- the history service holds no custom Mayhem games
-          AND (g.game_creation < ? OR g.queue_id = ${QUEUE_ID_MAYHEM_CUSTOM} OR ${HAS_FULL_DATA})
+          AND (g.queue_id <> ${QUEUE_ID_ARAM} OR g.game_creation >= ?)
+          AND (g.game_creation < ? OR ${HAS_FULL_DATA})
           AND NOT EXISTS (SELECT 1 FROM ladder_uploads u WHERE u.game_id = g.game_id)
         ORDER BY g.game_creation
         LIMIT ?`,
     )
-    .all(since, Date.now() - FULL_DATA_WAIT_MS, limit) as { gameId: number }[];
+    .all(since, aramSince, Date.now() - FULL_DATA_WAIT_MS, limit) as { gameId: number }[];
   return rows.map((row) => row.gameId);
 }
 

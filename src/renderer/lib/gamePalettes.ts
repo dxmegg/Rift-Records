@@ -22,6 +22,19 @@ export const achievementTiers = {
   // Emblem before the first tier is reached; not the same shade as slate
   none: "#3a4152",
 } as const;
+// The online ranking's rank ladder, the same colours as on its website
+export const rankTiers = {
+  scrap: "#a89a8c",
+  copper: "#e08a5b",
+  pewter: "#b9c4cf",
+  brass: "#e2bd55",
+  cobalt: "#5b8cff",
+  jade: "#4fd6a0",
+  obsidian: "#b184ff",
+  mythic: "#ff6fd0",
+  sovereign: "#ff6b6b",
+  ascendant: "#7df3ff",
+} as const;
 export const augmentRarities = {
   gold: "#E0B65C",
   prismatic: "#B07CFF",

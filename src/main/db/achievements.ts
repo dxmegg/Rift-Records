@@ -1,5 +1,5 @@
 import { db } from "../db";
-import { applyQueueFilter, statsSource } from "./filters";
+import { applyQueueFilter, EXCLUDED_STATS_SQL, statsSource } from "./filters";
 import { cachedQuery, DEFAULT_TTL_MS } from "./cache";
 import type { AchievementTotals } from "../../shared/api";
 
@@ -7,7 +7,12 @@ import type { AchievementTotals } from "../../shared/api";
 export function getAchievementTotals(queue?: number, account?: string): AchievementTotals {
   return cachedQuery("getAchievementTotals", [queue, account], DEFAULT_TTL_MS, () => {
     const source = statsSource(account);
-    const where = ["g.is_remake = 0", source.accountFilter];
+    // Custom and practice games would hand out achievements for free
+    const where = [
+      "g.is_remake = 0",
+      `g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`,
+      source.accountFilter,
+    ];
     const params: unknown[] = account && account !== "all" ? [account] : [];
     applyQueueFilter(where, params, queue);
     const from = `FROM games g JOIN ${source.table} ps ON ps.game_id = g.game_id
@@ -41,7 +46,11 @@ export function getAchievementTotals(queue?: number, account?: string): Achievem
            TOTAL(ps.win = 1 AND ps.deaths = 0) AS deathlessWins,
            TOTAL(ps.score >= 90) AS greatScores,
            TOTAL(ps.score_badge = 'MVP') AS mvps,
-           TOTAL(g.favorite) AS favorites
+           TOTAL(g.favorite) AS favorites,
+           TOTAL(ps.true_damage_dealt) AS trueDamage,
+           COUNT(DISTINCT CASE WHEN ps.penta_kills > 0 THEN ps.champion_id END) AS pentaChampions,
+           TOTAL(ps.kills >= 20) AS rampageGames,
+           TOTAL(ps.win = 1 AND g.game_duration < 780) AS quickWins
          ${from}`,
       )
       .get(...params) as Record<string, number | null>;
@@ -60,7 +69,22 @@ export function getAchievementTotals(queue?: number, account?: string): Achievem
       .prepare(`SELECT COUNT(*) AS games ${from} GROUP BY ps.champion_id ORDER BY games DESC`)
       .all(...params) as { games: number }[];
 
+    // Same augment sources as the Augments page: the local player's own picks, or a saved account's
+    const augmentSource = account
+      ? `SELECT COUNT(DISTINCT mpa.augment_id) AS n FROM match_participant_augments mpa
+         JOIN ${source.table} ps ON ps.game_id = mpa.game_id
+         JOIN match_participants mp ON mp.game_id = mpa.game_id
+          AND mp.participant_id = mpa.participant_id AND mp.puuid = ps.puuid
+         JOIN games g ON g.game_id = mpa.game_id`
+      : `SELECT COUNT(DISTINCT ga.augment_id) AS n FROM game_augments ga
+         JOIN ${source.table} ps ON ps.game_id = ga.game_id
+         JOIN games g ON g.game_id = ga.game_id`;
+    const augments = db.prepare(`${augmentSource} WHERE ${where.join(" AND ")}`).get(...params) as {
+      n: number;
+    };
+
     return {
+      augmentsPicked: augments.n,
       ...Object.fromEntries(Object.entries(totals).map(([key, value]) => [key, value ?? 0])),
       bestStreak,
       mainGames: mains[0]?.games ?? 0,

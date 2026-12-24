@@ -1,6 +1,7 @@
 import { recentTeammates } from "../lib/matchSessions";
 
-import { rateColor, WinRate } from "../components/TrendRate";
+import { rateColor, rateTier } from "../components/TrendRate";
+import { QualityValue } from "../components/QualityValue";
 import { qualityMode } from "../../shared/queues";
 import { useViewState } from "../hooks/useViewState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -11,6 +12,10 @@ import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 import { formatDate, formatNumber, formatTimeAgo } from "../lib/format";
 import { QueueFilterChips } from "../components/QueueFilterChips";
+import { PeriodButtons } from "../components/PeriodButtons";
+import { useActiveAccount } from "../hooks/useActiveAccount";
+import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
+import type { HomeTimePeriod } from "../../shared/api";
 import ChampionIcon from "../components/ChampionIcon";
 import SummonerIcon from "../components/SummonerIcon";
 import { FilterChip } from "../components/FilterChip";
@@ -88,7 +93,6 @@ function LeaderTile({ row, caption, big }: { row: Row; caption: string; big?: bo
               className={`block truncate font-[650] leading-tight tracking-[-0.044em] text-lol-text-bright ${
                 big ? "text-[1.875rem] leading-[1.1]" : "text-[1.625rem]"
               }`}
-              title={row.name}
             >
               {row.name.split("#")[0]}
               {row.name.includes("#") && (
@@ -192,9 +196,14 @@ export default function Friends() {
   });
   const [visible, setVisible] = useState(SCROLL_PAGE);
 
+  // Shared with a player's page, so both show the same games
+  const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("friends.timePeriod", "full");
+  const [activeAccount] = useActiveAccount();
+  const account = activeAccount === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccount;
+
   const players = useScopedIpc<TeammateStats[]>(
-    () => window.api.getTeammateStats(queue, relation),
-    [queue, relation],
+    () => window.api.getTeammateStats(queue, relation, timePeriod, account),
+    [queue, relation, timePeriod, account],
   );
   // Only your own side forms groups
   const shownSubject: Subject =
@@ -204,18 +213,24 @@ export default function Friends() {
   const wantGroups = shownSubject === "groups";
   const champions = useScopedIpc<TeammateChampionStats[] | null>(
     () =>
-      wantChampions ? window.api.getTeammateChampions(queue, relation) : Promise.resolve(null),
-    [queue, relation, wantChampions ? 1 : 0],
+      wantChampions
+        ? window.api.getTeammateChampions(queue, relation, timePeriod, account)
+        : Promise.resolve(null),
+    [queue, relation, timePeriod, account, wantChampions ? 1 : 0],
   );
   const groups = useScopedIpc<TeammateGroup[] | null>(
-    () => (wantGroups ? window.api.getTeammateGroups(queue) : Promise.resolve(null)),
-    [queue, wantGroups ? 1 : 0],
+    () =>
+      wantGroups ? window.api.getTeammateGroups(queue, timePeriod, account) : Promise.resolve(null),
+    [queue, timePeriod, account, wantGroups ? 1 : 0],
   );
 
   useEffect(() => {
     if (scopedQueue !== undefined) setQueue(scopedQueue);
   }, [scopedQueue, setQueue]);
-  useEffect(() => setVisible(SCROLL_PAGE), [queue, relation, subject, minGames, search, sort]);
+  useEffect(
+    () => setVisible(SCROLL_PAGE),
+    [queue, relation, subject, minGames, search, sort, timePeriod, account],
+  );
 
   const rows = useMemo<Row[]>(() => {
     const mine = (wins: number, games: number) => (relation === "enemies" ? games - wins : wins);
@@ -343,6 +358,7 @@ export default function Friends() {
     <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)]">
       <PageHeader
         artKey="Thresh"
+        tip={false}
         title="Friends & Foes"
         subtitle={
           relation === "friends"
@@ -369,6 +385,7 @@ export default function Friends() {
         }
       >
         <QueueFilterChips value={queue} onChange={setQueue} />
+        <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
       </PageHeader>
       <div
         className={`relative -mt-7 grid grid-cols-1 gap-[var(--theme-space-gap)] ${
@@ -403,10 +420,7 @@ export default function Friends() {
                       {row?.icon(48)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span
-                        className="block truncate text-[1.25rem] font-semibold leading-tight text-lol-text-bright group-hover:text-lavender"
-                        title={row?.name}
-                      >
+                      <span className="block truncate text-[1.25rem] font-semibold leading-tight text-lol-text-bright group-hover:text-lavender">
                         {row?.name ?? "—"}
                       </span>
                       <span className="block text-caption text-lol-text">
@@ -433,8 +447,9 @@ export default function Friends() {
             })}
           </div>
           <p className="-mx-[var(--theme-space-panel)] mt-4 border-t border-line px-[var(--theme-space-panel)] pt-3 text-caption text-lol-text">
-            The cards count the selected queue and {relation === "friends" ? "Friends" : "Foes"}.
-            Search and Min games narrow only the list below.
+            The cards count the selected queue, period, account and{" "}
+            {relation === "friends" ? "Friends" : "Foes"}. Search and Min games narrow only the list
+            below.
           </p>
         </section>
       </div>
@@ -542,7 +557,10 @@ export default function Friends() {
                   </span>
                   <span className="flex items-center gap-2">
                     <span className="w-14 text-title font-bold tabular-nums">
-                      <WinRate rate={rate} games={row.games} mode={qualityMode(queue)} />
+                      {/* No `games`: that is what adds the hover legend */}
+                      <QualityValue tier={rateTier(rate, row.games, qualityMode(queue))}>
+                        {rate.toFixed(1)}%
+                      </QualityValue>
                     </span>
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
                       <span

@@ -142,8 +142,9 @@ export function getOwnedItemDetail(
   patch?: string,
   queue?: number,
   account?: string,
+  timePeriod?: HomeTimePeriod,
 ) {
-  const key = [itemIds.join(), patch, queue, account];
+  const key = [itemIds.join(), patch, queue, account, timePeriod];
   return cachedQuery("getOwnedItemDetail", key, DEFAULT_TTL_MS, () => {
     const itemId = Number(itemIds[0]) || 0;
     // Integers only, so the list is safe to put into the SQL
@@ -160,6 +161,7 @@ export function getOwnedItemDetail(
       totalParams.push(patch);
     }
     applyQueueFilter(totalWhere, totalParams, queue);
+    pushTimeFilter(totalWhere, totalParams, timePeriod);
     totalWhere.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
     const where = [...totalWhere, holds("ps")];
     const rows = db

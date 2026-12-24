@@ -8,6 +8,7 @@ import { useUpdater } from "../hooks/useUpdater";
 import { formatTimeAgo } from "../lib/format";
 import {
   clearNotifications,
+  hasNotification,
   markNotificationsRead,
   notify,
   onNotificationAdded,
@@ -53,15 +54,18 @@ function useUpdateNotification() {
   useEffect(() => {
     if (!info?.hasUpdate || !info.latest || told.current === info.latest) return;
     told.current = info.latest;
+    const title = `Version ${info.latest} is available`;
+    // Saved from an earlier start
+    if (hasNotification(title)) return;
     notify({
       icon: "update",
-      title: `Version ${info.latest} is available`,
+      title,
       description: "Install it with the download button in the top bar.",
     });
   }, [info]);
 }
 
-// The bell in the top bar: what happened while the program was open, newest first
+// The bell in the top bar: what happened, newest first
 export function NotificationCenter() {
   const navigate = useNavigate();
   const { list, unread } = useNotifications();

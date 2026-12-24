@@ -9,12 +9,36 @@ import type { QualityMode } from "../../lib/quality";
 import { useQualityMode } from "../QualityValue";
 import { rateColor } from "../TrendRate";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
+import { EmptyState } from "../EmptyState";
+import { Button } from "../ui/button";
 
 export const ROW = "rounded-card border border-lol-border/40 bg-black/25";
 
 export { rate };
 export const kdaOf = (kills: number, deaths: number, assists: number) =>
   (kills + assists) / Math.max(deaths, 1);
+
+// The loading, empty and failed state of every Trends tab
+export function TrendsState({
+  text,
+  error,
+  onRetry,
+}: {
+  text: string;
+  error?: string | null;
+  onRetry?: () => unknown;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <EmptyState variant="roomy" text={error ? `${text} ${error}` : text} className="w-full" />
+      {error && onRetry && (
+        <Button type="button" size="sm" variant="outline" onClick={() => void onRetry()}>
+          Retry
+        </Button>
+      )}
+    </div>
+  );
+}
 
 // A small "?" whose hover carries the explanation a panel would otherwise print as fine text
 export function InfoTip({ children }: { children: ReactNode }) {

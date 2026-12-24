@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ArrowDownIcon } from "./icons";
+import { useHoverTips } from "./HoverTips";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
 type FilterOption<T extends string | number> = {
@@ -21,6 +22,7 @@ type NewFilterSelectProps<T extends string | number> = {
 
 export function FilterSelect<T extends string | number>(props: NewFilterSelectProps<T>) {
   const [open, setOpen] = useState(false);
+  const tips = useHoverTips();
   const selectedLabel =
     props.value === undefined
       ? props.placeholder
@@ -43,7 +45,7 @@ export function FilterSelect<T extends string | number>(props: NewFilterSelectPr
         <PopoverTrigger asChild>
           <button
             type="button"
-            title={props.title}
+            title={tips ? props.title : undefined}
             disabled={props.disabled}
             className={`inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--theme-bg-deep)] disabled:cursor-not-allowed disabled:opacity-50 ${
               props.variant === "segmented"

@@ -84,6 +84,7 @@ export default defineConfig({
       alias: { "@": resolve("src/renderer") },
     },
     build: {
+      minify: true,
       rollupOptions: {
         input: resolve("src/renderer/index.html"),
       },

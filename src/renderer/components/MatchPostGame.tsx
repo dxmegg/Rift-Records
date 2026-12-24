@@ -8,20 +8,47 @@ import { getChampionName, useChampionData } from "../hooks/useChampions";
 
 type Data = Record<string, any>;
 
-function Block({ title, children }: { title: string; children: ReactNode }) {
+// Renders nothing without rows, so an empty table never shows
+function Table({
+  title,
+  columns,
+  rows,
+}: {
+  title: string;
+  columns: string[];
+  rows: { key: string; cells: ReactNode[] }[];
+}) {
+  if (rows.length === 0) return null;
   return (
-    <div className="min-w-0 rounded-panel bg-lol-card px-6 py-10 [overflow-wrap:anywhere]">
-      <div className="mb-4 text-[clamp(18px,1.1vw,22px)] font-semibold text-lol-text-bright">
-        {title}
-      </div>
-      <div className="space-y-3 text-[clamp(16px,0.93vw,19px)] leading-relaxed tabular-nums text-lol-text-bright">
-        {children}
-      </div>
+    <div className="min-w-0 overflow-x-auto rounded-panel bg-lol-card px-6 py-4 [overflow-wrap:anywhere]">
+      <table className="w-full text-body">
+        <caption className="mb-2 text-left text-title font-semibold text-lol-text-bright">
+          {title}
+        </caption>
+        <thead className="text-caption text-lol-text">
+          <tr>
+            {columns.map((column, i) => (
+              <th key={column} className={`py-1 ${i === 0 ? "text-left" : "pl-3 text-right"}`}>
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="tabular-nums text-lol-text-bright">
+          {rows.map((row) => (
+            <tr key={row.key} className="border-t border-lol-border/40">
+              {row.cells.map((cell, i) => (
+                <td key={columns[i]} className={`py-2 ${i === 0 ? "" : "pl-3 text-right"}`}>
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
-
-const CHALLENGES_SHOWN = 5;
 
 // What the client only offers after a game: grades, mastery, honor, challenges
 export function MatchPostGame({
@@ -32,7 +59,7 @@ export function MatchPostGame({
   players: ParsedParticipant[];
 }) {
   const champData = useChampionData();
-  const [showAll, setShowAll] = useState(false);
+  const [open, setOpen] = useState(false);
   const post = (data ?? {}) as Data;
   const mastery = post.mastery_updates;
   const honor: Data[] = post.honor ?? [];
@@ -41,75 +68,81 @@ export function MatchPostGame({
   const statstones = Object.entries((post.statstones ?? {}) as Data).filter(
     ([, v]) => Array.isArray(v) && v.length > 0,
   );
-  const name = (puuid: string) =>
-    players.find((p) => p.puuid === puuid)?.summonerName ?? "Unknown player";
-  if (Object.keys(post).length === 0) return null;
+
+  const summary: string[] = [];
+  if (mastery) {
+    summary.push(
+      `Grade ${mastery.grade || "—"}`,
+      `+${formatNumber(mastery.pointsGained ?? 0)} points`,
+      `Mastery level ${mastery.level}`,
+      `Marks earned: ${mastery.tokensEarned ?? 0}`,
+      `Points to next level: ${mastery.pointsUntilNextLevelAfterGame}`,
+    );
+  }
+  if (post.honor_profile) summary.push(`Honor level ${post.honor_profile.honorLevel}`);
+
+  // Everyone with a team grade, plus anyone who honored you
+  const grades = new Map<string, Data>(
+    (mastery?.memberGrades ?? []).map((g: Data) => [g.puuid, g]),
+  );
+  const honored = new Set<string>(honor.map((h) => h.puuid));
+  const playerRows = [...new Set([...grades.keys(), ...honored])].map((puuid) => {
+    const player = players.find((p) => p.puuid === puuid);
+    const championId = grades.get(puuid)?.championId ?? player?.championId;
+    return {
+      key: puuid,
+      cells: [
+        player?.summonerName ?? "Unknown player",
+        championId == null ? "—" : getChampionName(champData, championId),
+        grades.get(puuid)?.grade || "—",
+        honored.has(puuid) ? "✓" : "",
+      ],
+    };
+  });
+  const progressRows = [
+    ...challenges.map((c) => ({
+      key: `challenge-${c.id}`,
+      cells: [
+        c.name,
+        `+${formatNumber(c.after - c.before)}`,
+        c.level !== c.levelBefore ? `${c.level} (new)` : c.level,
+      ],
+    })),
+    ...counters.map((c) => ({
+      key: `counter-${c.name}`,
+      cells: [c.name.replace("KIWI ", ""), formatNumber(c.value), "—"],
+    })),
+    ...statstones.map(([key, value]) => ({
+      key: `statstone-${key}`,
+      cells: [`Statstones: ${key}`, (value as unknown[]).length, "—"],
+    })),
+  ];
+
+  if (summary.length === 0 && playerRows.length === 0 && progressRows.length === 0) return null;
 
   return (
     <section className="flex flex-col gap-3">
-      <MatchHeading title="After the game." />
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-5">
-        {mastery && (
-          <Block title="Grade and mastery">
-            <div className="text-section font-semibold text-lavender">
-              Grade {mastery.grade || "—"}
-            </div>
-            <div>+{formatNumber(mastery.pointsGained ?? 0)} points</div>
-            <div>Mastery level {mastery.level}</div>
-            <div>Marks earned: {mastery.tokensEarned ?? 0}</div>
-            <div>Points to next level: {mastery.pointsUntilNextLevelAfterGame}</div>
-          </Block>
-        )}
-        {mastery?.memberGrades?.length > 0 && (
-          <Block title="Team grades">
-            {mastery.memberGrades.map((g: Data) => (
-              <div key={g.puuid}>
-                {name(g.puuid)} ({getChampionName(champData, g.championId)}): {g.grade}
-              </div>
-            ))}
-          </Block>
-        )}
-        {(honor.length > 0 || post.honor_profile) && (
-          <Block title="Honor">
-            {post.honor_profile && <div>Honor level {post.honor_profile.honorLevel}</div>}
-            {honor.map((h) => (
-              <div key={h.puuid}>Honored by {name(h.puuid)}</div>
-            ))}
-          </Block>
-        )}
-        {challenges.length > 0 && (
-          <Block title="Challenges">
-            {(showAll ? challenges : challenges.slice(0, CHALLENGES_SHOWN)).map((c) => (
-              <div key={c.id}>
-                {c.name}: +{formatNumber(c.after - c.before)}
-                {c.level !== c.levelBefore ? ` (now ${c.level})` : ""}
-              </div>
-            ))}
-          </Block>
-        )}
-        {showAll && statstones.length > 0 && (
-          <Block title="Statstones">
-            {statstones.map(([key, value]) => (
-              <div key={key}>
-                {key}: {(value as unknown[]).length}
-              </div>
-            ))}
-          </Block>
-        )}
-        {showAll && counters.length > 0 && (
-          <Block title="Mayhem counters after the game">
-            {counters.map((c) => (
-              <div key={c.name}>
-                {c.name.replace("KIWI ", "")}: {formatNumber(c.value)}
-              </div>
-            ))}
-          </Block>
-        )}
-      </div>
-      {(challenges.length > CHALLENGES_SHOWN || statstones.length > 0 || counters.length > 0) && (
-        <FilterChip className="w-full !rounded-inner" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? "Show less" : "Show all"}
-        </FilterChip>
+      <MatchHeading title="After the game.">
+        <FilterChip onClick={() => setOpen((v) => !v)}>{open ? "Hide" : "Show"}</FilterChip>
+      </MatchHeading>
+      {open && (
+        <>
+          {summary.length > 0 && (
+            <p className="text-body font-semibold tabular-nums text-lol-text-bright">
+              {summary.join(" · ")}
+            </p>
+          )}
+          <Table
+            title="Players"
+            columns={["Player", "Champion", "Team grade", "Honored you"]}
+            rows={playerRows}
+          />
+          <Table
+            title="Challenges and Mayhem counters"
+            columns={["Name", "Gain / value", "Level"]}
+            rows={progressRows}
+          />
+        </>
       )}
     </section>
   );

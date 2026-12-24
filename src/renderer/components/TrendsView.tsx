@@ -22,7 +22,7 @@ import { Habits } from "./trends/Habits";
 import { History } from "./trends/History";
 import { Overview, type Takeaway } from "./trends/Overview";
 import { Performance } from "./trends/Performance";
-import { InfoTip, kdaOf, rate } from "./trends/shared";
+import { InfoTip, kdaOf, rate, TrendsState } from "./trends/shared";
 import { WhenYouPlay } from "./trends/WhenYouPlay";
 
 export type TimeRange = TrendsRange;
@@ -298,29 +298,17 @@ export function TrendsView({
 
   if (!ready) {
     return frame(
-      <>
-        <div className="app-tile text-center">
-          <p className="text-body font-semibold text-lol-text-bright">
-            {error
-              ? "Failed to load trends."
-              : data
-                ? "No trend data for this scope"
-                : "Loading trends…"}
-          </p>
-          {error && (
-            <>
-              <p className="mt-1 text-caption text-lol-text">{error}</p>
-              <button
-                type="button"
-                onClick={() => void onRetry()}
-                className="mt-4 rounded-tile border border-lol-border px-3 py-1.5 text-caption font-semibold text-lol-text transition-colors hover:border-line-hover hover:text-lol-text-bright"
-              >
-                Retry
-              </button>
-            </>
-          )}
-        </div>
-      </>,
+      <TrendsState
+        text={
+          error
+            ? "Failed to load trends."
+            : data
+              ? "No trend data for this scope"
+              : "Loading trends…"
+        }
+        error={error}
+        onRetry={onRetry}
+      />,
     );
   }
 

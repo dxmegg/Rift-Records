@@ -9,7 +9,13 @@ import {
 } from "../src/shared/log-format.ts";
 import { redactRiotPath } from "../src/shared/redact-riot-path.ts";
 import { anonymizeRaw } from "../src/shared/anonymize-raw.ts";
-import { isLeaderboard, ladderAction } from "../src/shared/ladder.ts";
+import {
+  isLadderRecords,
+  isLeaderboard,
+  ladderAction,
+  ownStandings,
+  riotIdKey,
+} from "../src/shared/ladder.ts";
 import { browseSql, maskPlayerIds, cellText } from "../src/shared/table-browser.ts";
 
 // Log formatting and redaction
@@ -385,4 +391,84 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
     [{ ...board, players: [{ ...player, multikills: null }] }, false],
   ];
   for (const [body, ok] of cases) assert.equal(isLeaderboard(body), ok, JSON.stringify(body));
+
+  // Fields a newer server adds: absent passes (above), present must have the right shape
+  const breakdown = Object.fromEntries(
+    "win kda kp damage frontline support cc turrets multikills".split(" ").map((key) => [key, 1]),
+  );
+  const extra = [
+    [
+      {
+        valor: 1,
+        rank: { tier: "GOLD", division: 2 },
+        wins: 1,
+        streak: -2,
+        championId: 1,
+        lastGameMs: 1,
+        recent: [{ win: false, rv: -3 }],
+        breakdown,
+      },
+      true,
+    ],
+    [{ rank: null, recent: [] }, true],
+    [{ rank: { tier: "NEW", division: null } }, true],
+    [{ rank: { tier: "GOLD", division: 5 } }, false],
+    [{ rank: { division: 1 } }, false],
+    [{ lastGameMs: "1" }, false],
+    [{ streak: null }, false],
+    [{ recent: [{ win: 1, rv: 1 }] }, false],
+    [{ recent: {} }, false],
+    [{ breakdown: { ...breakdown, cc: undefined } }, false],
+  ];
+  for (const [fields, ok] of extra) {
+    const body = { ...board, pending: [{ ...player, ...fields }] };
+    assert.equal(isLeaderboard(body), ok, JSON.stringify(fields));
+  }
+
+  const entry = {
+    gameName: "Player",
+    tagLine: "TAG",
+    profileIcon: 1,
+    championId: 1,
+    value: 1.5,
+    playedMs: 1,
+  };
+  const records = [
+    [{ records: {} }, true],
+    [{ records: { points: [entry], pentas: [] } }, true],
+    [null, false],
+    [{ error: "invalid parameter" }, false],
+    [{ records: { points: {} } }, false],
+    [{ records: { cc: [{ ...entry, value: "1" }] } }, false],
+    [{ records: { gold: [{ ...entry, tagLine: undefined }] } }, false],
+  ];
+  for (const [body, ok] of records) assert.equal(isLadderRecords(body), ok, JSON.stringify(body));
+}
+
+// Own places on the ladder
+{
+  const p = (gameName, score, totalGames = 20) => ({ gameName, tagLine: "EUW", score, totalGames });
+  const board = {
+    minGames: 10,
+    players: [p("Ann", 90), p("Bob", 70), p("Cid", 70)],
+    pending: [p("Dee", 5, 9)],
+  };
+  for (const [names, expected] of [
+    [["ann"], [{ place: 1, gap: 20 }]],
+    [
+      ["BOB", "Cid"],
+      [
+        { place: 2, gap: 20 },
+        { place: 3, gap: 0 },
+      ],
+    ],
+    [["dee"], [{ gamesNeeded: 1 }]],
+    [["nobody"], []],
+  ]) {
+    const own = new Set(names.map((name) => riotIdKey(name, "euw")));
+    const found = ownStandings(board, own).map(({ player: _player, ...rest }) => rest);
+    assert.deepEqual(found, expected, names.join());
+  }
+  const alone = { minGames: 10, players: [p("Ann", 90)], pending: [] };
+  assert.equal(ownStandings(alone, new Set(["ann#euw"]))[0].gap, null);
 }

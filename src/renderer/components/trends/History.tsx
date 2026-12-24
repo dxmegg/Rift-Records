@@ -127,7 +127,7 @@ function Sessions({ data }: { data: TrendsData }) {
                 key={s.date}
                 className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 ${ROW}`}
               >
-                <div className="min-w-0 flex-1 @2xl:w-40 @2xl:flex-none">
+                <div className="min-w-0 flex-1 @2xl:w-44 @2xl:flex-none">
                   <div className="font-display text-title font-bold text-lol-text-bright">
                     {dayOf(s.date)}
                   </div>

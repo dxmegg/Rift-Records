@@ -8,10 +8,14 @@ import { EmptyState } from "../components/EmptyState";
 import { Panel } from "../components/Panel";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { useIpc } from "../hooks/useIpc";
+import { useIpc, useScopedIpc } from "../hooks/useIpc";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatNumber, formatTimeAgo } from "../lib/format";
 import { PageHeader } from "../components/SplashHero";
+import { FilterChip } from "../components/FilterChip";
+import { Button } from "../components/ui/button";
+import { useViewState } from "../hooks/useViewState";
+import type { ChampionStats } from "../../shared/api";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 
 // Riot's mastery for every champion, from the data saved with each account (Database Manager
@@ -36,6 +40,9 @@ function combine(accounts: SavedAccountData[]): MasteryChampion[] {
   return [...byChampion.values()].sort((a, b) => b.points - a.points);
 }
 
+const COLUMNS =
+  "grid grid-cols-[40px_36px_minmax(120px,1fr)_56px_minmax(140px,2fr)_56px_96px_100px] items-center gap-3";
+
 // Memoized: the page redraws when the saved data is read again, usually with nothing changed
 const MasteryRow = memo(function MasteryRow({
   championId,
@@ -44,6 +51,8 @@ const MasteryRow = memo(function MasteryRow({
   points,
   share,
   rank,
+  games,
+  wins,
   navigate,
 }: {
   championId: number;
@@ -52,13 +61,16 @@ const MasteryRow = memo(function MasteryRow({
   points: number;
   share: number;
   rank: number | undefined;
+  // From the games saved on this computer; points are Riot's
+  games: number | undefined;
+  wins: number;
   navigate: NavigateFunction;
 }) {
   return (
     <button
       type="button"
       onClick={() => navigate(`/champions/${championId}`)}
-      className="grid grid-cols-[40px_36px_minmax(140px,1fr)_72px_minmax(160px,2fr)_110px] items-center gap-3 border-t border-lol-border/40 px-2 py-3.5 text-left transition-colors hover:bg-lavender/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+      className={`${COLUMNS} border-t border-lol-border/40 px-2 py-3.5 text-left transition-colors hover:bg-lavender/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender`}
     >
       <span className="text-body tabular-nums text-lol-text">{rank}</span>
       <ChampionIcon championId={championId} size={40} className="rounded-tile" />
@@ -77,6 +89,10 @@ const MasteryRow = memo(function MasteryRow({
           {share.toFixed(1)}%
         </span>
       </span>
+      <span className="text-right text-body tabular-nums text-lol-text">{games ?? "—"}</span>
+      <span className="text-right text-body tabular-nums text-lol-text">
+        {games ? `${((wins / games) * 100).toFixed(0)}% (${games})` : "—"}
+      </span>
       <span className="text-right text-title font-bold tracking-[-0.02em] tabular-nums text-lol-text-bright">
         {formatNumber(points)}
       </span>
@@ -89,11 +105,18 @@ export default function Masteries() {
   const champData = useChampionData();
   const [account] = useActiveAccount();
   const [championFilter, setChampionFilter] = useState<number | null>(null);
-  const { data, loading, error } = useIpc<SavedAccountData[]>(
+  const { data, loading, error, refetch } = useIpc<SavedAccountData[]>(
     () => window.api.getAccountData(),
     [],
     false,
   );
+  const scope = account === ALL_ACCOUNTS_SENTINEL ? "all" : account;
+  const stats = useScopedIpc<ChampionStats[]>(
+    () => window.api.getChampionStats(undefined, undefined, scope, "full"),
+    [scope],
+  );
+  const played = new Map((stats.data ?? []).map((row) => [row.champion_id, row]));
+  const [sort, setSort] = useViewState<"points" | "level" | "name">("masteries.sort", "points");
 
   const scoped = useMemo(
     () =>
@@ -106,8 +129,19 @@ export default function Masteries() {
   const rows = useMemo(() => combine(withMastery), [withMastery]);
   const rankOf = new Map(rows.map((row, i) => [row.championId, i + 1]));
   const total = rows.reduce((sum, row) => sum + row.points, 0);
+  // rows come sorted by points, which also breaks ties here
+  const sorted =
+    sort === "points"
+      ? rows
+      : [...rows].sort((a, b) =>
+          sort === "level"
+            ? b.level - a.level || b.points - a.points
+            : getChampionName(champData, a.championId).localeCompare(
+                getChampionName(champData, b.championId),
+              ),
+        );
   const visible =
-    championFilter === null ? rows : rows.filter((r) => r.championId === championFilter);
+    championFilter === null ? sorted : sorted.filter((r) => r.championId === championFilter);
   const newest = Math.max(0, ...withMastery.map((saved) => saved.riotDataAt ?? 0));
 
   return (
@@ -152,7 +186,14 @@ export default function Masteries() {
       )}
       <Panel variant="featured">
         {loading && !data && <EmptyState variant="roomy" text="Loading masteries..." />}
-        {error && !data && <EmptyState variant="roomy" text="Masteries could not be loaded." />}
+        {error && !data && (
+          <>
+            <EmptyState variant="roomy" text="Masteries could not be loaded." />
+            <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </>
+        )}
         {data && rows.length === 0 && (
           <EmptyState
             variant="roomy"
@@ -177,6 +218,26 @@ export default function Masteries() {
                     : ""}
                   Riot data from {newest > 0 ? formatTimeAgo(newest) : "an unknown date"}.
                 </p>
+                {stats.error && (
+                  <div className="mt-1 flex items-center gap-2 text-caption text-lol-text">
+                    <span role="status">Games and win rates could not be loaded.</span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void stats.refetch()}
+                    >
+                      Retry
+                    </Button>
+                  </div>
+                )}
+              </div>
+              <div className="ml-auto flex items-center gap-1">
+                {(["points", "level", "name"] as const).map((key) => (
+                  <FilterChip key={key} active={sort === key} onClick={() => setSort(key)}>
+                    {{ points: "Points", level: "Level", name: "Name" }[key]}
+                  </FilterChip>
+                ))}
               </div>
               <div className="w-56 max-w-full">
                 <ChampionCombobox
@@ -188,12 +249,16 @@ export default function Masteries() {
               </div>
             </div>
             <div className="flex flex-col">
-              <div className="grid grid-cols-[40px_36px_minmax(140px,1fr)_72px_minmax(160px,2fr)_110px] items-center gap-3 rounded-tile bg-white/[0.03] px-2 py-2.5 text-caption font-bold text-lol-text">
+              <div
+                className={`${COLUMNS} rounded-tile bg-white/[0.03] px-2 py-2.5 text-caption font-bold text-lol-text`}
+              >
                 <span>#</span>
                 <span />
                 <span>Champion</span>
                 <span>Level</span>
                 <span>Share of points</span>
+                <span className="text-right">Games</span>
+                <span className="text-right">Win rate</span>
                 <span className="text-right">Points</span>
               </div>
               {visible.map((row) => (
@@ -205,6 +270,8 @@ export default function Masteries() {
                   points={row.points}
                   share={total > 0 ? (row.points / total) * 100 : 0}
                   rank={rankOf.get(row.championId)}
+                  games={stats.data ? (played.get(row.championId)?.games ?? 0) : undefined}
+                  wins={played.get(row.championId)?.wins ?? 0}
                   navigate={navigate}
                 />
               ))}

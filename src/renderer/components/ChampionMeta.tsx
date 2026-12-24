@@ -7,7 +7,6 @@ import { CHAMPION_CENTERED_URL, CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatNumber } from "../lib/format";
 import { useChampionData, getChampionName } from "../hooks/useChampions";
 import ChampionIcon from "./ChampionIcon";
-import HoverCard from "./HoverCard";
 
 const winRate = (c: ChampionStats) => (c.games > 0 ? (c.wins / c.games) * 100 : 0);
 
@@ -100,8 +99,6 @@ export function LeadCards({ cards, onOpen }: { cards: LeadCard[]; onOpen: (id: n
           key={c.label}
           type="button"
           onClick={() => onOpen(c.champion.champion_id)}
-          // The caption (games behind the number) stays in the tooltip, as on the art cards of the design
-          title={`${c.label}: ${getChampionName(champData, c.champion.champion_id)} · ${c.sub}`}
           className="on-art relative isolate flex h-[clamp(180px,calc(var(--cw,1200px)*0.17),345px)] min-w-0 flex-col justify-between overflow-hidden rounded-panel border border-white/[0.06] p-[18px] text-left transition-colors hover:border-white/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
         >
           <ArtBackdrop championId={c.champion.champion_id} strong />
@@ -114,6 +111,9 @@ export function LeadCards({ cards, onOpen }: { cards: LeadCard[]; onOpen: (id: n
             </span>
             <span className="mt-[3px] block truncate text-[clamp(14px,1.02vw,18px)] font-[550] leading-[1.2] text-lol-text-bright">
               {getChampionName(champData, c.champion.champion_id)}
+            </span>
+            <span className="mt-[3px] block truncate text-caption text-lol-text-bright/85">
+              {c.sub}
             </span>
           </span>
         </button>
@@ -253,51 +253,6 @@ const WALL_BANDS = [
   { title: "Occasional", note: "3-9 games", min: 0, size: 46 },
 ] as const;
 
-function WallCard({ champion }: { champion: ChampionStats }) {
-  const mode = useQualityMode();
-  const champData = useChampionData();
-  const wr = winRate(champion);
-  const kda = (champion.kills + champion.assists) / Math.max(1, champion.deaths);
-  return (
-    <div className="flex w-56 flex-col gap-3 p-3">
-      <div className="flex items-center gap-3">
-        <ChampionIcon championId={champion.champion_id} size={52} className="rounded-card" />
-        <div className="min-w-0">
-          <div className="truncate text-section font-bold text-lol-text-bright">
-            {getChampionName(champData, champion.champion_id)}
-          </div>
-          <div className="text-caption text-lol-text">{formatNumber(champion.games)} games</div>
-        </div>
-      </div>
-      <div>
-        <div className="mb-1 flex items-baseline justify-between">
-          <span className="text-label font-bold text-lol-text">Win rate</span>
-          <span className="text-title font-bold tabular-nums">
-            <WinRate rate={wr} games={champion.games} mode={mode} />
-          </span>
-        </div>
-        <span className="block h-1.5 overflow-hidden rounded-full bg-white/10">
-          <i
-            className="block h-full"
-            style={{ width: `${wr}%`, backgroundColor: rateBarColor(wr, champion.games, mode) }}
-          />
-        </span>
-      </div>
-      <div className="flex justify-between text-caption tabular-nums text-lol-text">
-        <span>
-          KDA <b className="text-lol-text-bright">{kda.toFixed(2)}</b>
-        </span>
-        <span>
-          Score{" "}
-          <b className="text-lol-text-bright">
-            {champion.avg_score != null ? champion.avg_score.toFixed(0) : "—"}
-          </b>
-        </span>
-      </div>
-    </div>
-  );
-}
-
 function IconWall({ rows, onOpen }: { rows: ChampionStats[]; onOpen: (id: number) => void }) {
   const mode = useQualityMode();
   const champData = useChampionData();
@@ -343,40 +298,34 @@ function IconWall({ rows, onOpen }: { rows: ChampionStats[]; onOpen: (id: number
                   </span>
                 );
                 return (
-                  <HoverCard
+                  <button
                     key={c.champion_id}
-                    content={<WallCard champion={c} />}
-                    rich
-                    width={224}
+                    type="button"
+                    onClick={() => onOpen(c.champion_id)}
+                    aria-label={`${getChampionName(champData, c.champion_id)}, ${formatNumber(c.games)} games, ${wr.toFixed(1)}% win rate`}
+                    className={`flex items-center gap-3 rounded-card border border-transparent transition-colors hover:border-lol-border-hover hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender ${
+                      i === 0
+                        ? "w-[clamp(152px,calc(var(--cw,1200px)*0.116),238px)] gap-2.5 bg-black/20 p-1.5 pr-2"
+                        : "flex-col gap-1 p-1"
+                    }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => onOpen(c.champion_id)}
-                      aria-label={`${getChampionName(champData, c.champion_id)}, ${formatNumber(c.games)} games, ${wr.toFixed(1)}% win rate`}
-                      className={`flex items-center gap-3 rounded-card border border-transparent transition-colors hover:border-lol-border-hover hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender ${
-                        i === 0
-                          ? "w-[clamp(152px,calc(var(--cw,1200px)*0.116),238px)] gap-2.5 bg-black/20 p-1.5 pr-2"
-                          : "flex-col gap-1 p-1"
-                      }`}
-                    >
-                      {icon}
-                      {i === 0 ? (
-                        <span className="min-w-0 text-left">
-                          <span className="block truncate text-[13px] font-semibold text-lol-text-bright">
-                            {getChampionName(champData, c.champion_id)}
-                          </span>
-                          <span className="block text-[14px] tabular-nums text-lol-text-bright/85">
-                            <WinRate rate={wr} games={c.games} mode={mode} /> ·{" "}
-                            {formatNumber(c.games)}
-                          </span>
+                    {icon}
+                    {i === 0 ? (
+                      <span className="min-w-0 text-left">
+                        <span className="block truncate text-[13px] font-semibold text-lol-text-bright">
+                          {getChampionName(champData, c.champion_id)}
                         </span>
-                      ) : i === 1 ? (
-                        <span className="text-caption font-semibold tabular-nums">
-                          <WinRate rate={wr} games={c.games} mode={mode} digits={0} />
+                        <span className="block text-[14px] tabular-nums text-lol-text-bright/85">
+                          <WinRate rate={wr} games={c.games} mode={mode} /> ·{" "}
+                          {formatNumber(c.games)}
                         </span>
-                      ) : null}
-                    </button>
-                  </HoverCard>
+                      </span>
+                    ) : i === 1 ? (
+                      <span className="text-caption font-semibold tabular-nums">
+                        <WinRate rate={wr} games={c.games} mode={mode} digits={0} />
+                      </span>
+                    ) : null}
+                  </button>
                 );
               })}
             </div>
@@ -761,7 +710,6 @@ export function SortBar<K extends string>({
           <button
             type="button"
             onClick={onDir}
-            title={desc ? "Descending" : "Ascending"}
             aria-label={desc ? "Sort descending" : "Sort ascending"}
             className={`${box} h-10 w-10 justify-center text-lol-text transition-colors hover:text-lol-text-bright`}
           >

@@ -26,7 +26,7 @@ import { TipBody } from "../TimeSeriesChart";
 import { useQualityMode } from "../QualityValue";
 import { rateColor, TrendRate } from "../TrendRate";
 import { Figure, unitOf } from "../TrendsView";
-import { Empty, Hover, ROW, Tile, WinLoss, rate } from "./shared";
+import { Empty, Hover, ROW, Tile, TrendsState, WinLoss, rate } from "./shared";
 
 const ROWS = 10;
 const MOVES = 5;
@@ -394,18 +394,10 @@ export function Augments({
   const groupOf = (id: number) => rarityGroup(augmentData[id]?.rarity);
   const figures = useMemo(() => (data ? augmentFigures(data) : []), [data]);
 
-  if (error)
-    return (
-      <div className="app-tile text-center">
-        <p className="text-body font-semibold text-lol-text-bright">Failed to load augments.</p>
-        <button type="button" onClick={refetch} className="mt-2 text-body text-lol-crimson-bright">
-          Try again
-        </button>
-      </div>
-    );
-  if (!data) return <div className="app-tile text-center text-body text-lol-text">Loading…</div>;
+  if (error) return <TrendsState text="Failed to load augments." error={error} onRetry={refetch} />;
+  if (!data) return <TrendsState text="Loading augments…" />;
   if (data.games === 0 || figures.every((f) => f.picks === 0))
-    return <Empty text="No augment games in this range" />;
+    return <TrendsState text="No augment games in this range" />;
 
   const picked = figures.reduce((sum, f) => sum + f.picks, 0);
   const minPicks = MIN_AUGMENT_PICKS[range];

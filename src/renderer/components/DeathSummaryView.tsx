@@ -6,6 +6,7 @@ import { useIpc } from "../hooks/useIpc";
 import { formatNumber } from "../lib/format";
 import ChampionIcon from "./ChampionIcon";
 import { EmptyState } from "./EmptyState";
+import { TrendsState } from "./trends/shared";
 import { FilterSelect } from "./FilterSelect";
 import { LineChart } from "./LineChart";
 import { SplitRow } from "./MatchDeaths";
@@ -35,18 +36,7 @@ export function DeathSummaryView({
   );
 
   if (error)
-    return (
-      <Panel variant="tile">
-        <p className="text-body text-lol-text">Could not load your deaths.</p>
-        <button
-          type="button"
-          onClick={refetch}
-          className="text-body text-lol-crimson-bright underline"
-        >
-          Try again
-        </button>
-      </Panel>
-    );
+    return <TrendsState text="Could not load your deaths." error={error} onRetry={refetch} />;
   if (!data)
     return (
       <EmptyState
@@ -73,7 +63,7 @@ export function DeathSummaryView({
     />
   );
   const summary = [
-    `${formatNumber(data.games)} games`,
+    `${formatNumber(data.games)} ${data.games === 1 ? "game" : "games"}`,
     `${formatNumber(data.deaths)} deaths`,
     data.games > 0 && `${(data.deaths / data.games).toFixed(1)} per game`,
     data.withoutTimeline > 0 && `${formatNumber(data.withoutTimeline)} games have no timeline`,

@@ -4,6 +4,8 @@ import { qualityClass, qualityTier } from "../lib/quality";
 import { qualityMode } from "../../shared/queues";
 import { Link, useParams } from "react-router-dom";
 import type { ItemDetail as ItemDetailData } from "../lib/types";
+import type { HomeTimePeriod } from "../../shared/api";
+import { scopeLabel } from "../components/QueueSelect";
 import { useIpc } from "../hooks/useIpc";
 import { useScopedQueue } from "../lib/historyScope";
 import { useActiveAccount } from "../hooks/useActiveAccount";
@@ -21,7 +23,6 @@ import { Button } from "../components/ui/button";
 import { Panel } from "../components/Panel";
 import { SplashHero } from "../components/SplashHero";
 import { formatDuration, formatNumber, formatPatch, kdaRatio } from "../lib/format";
-import { QUEUE_LABELS } from "../../shared/queues";
 
 export default function ItemDetail() {
   const { itemId } = useParams<{ itemId: string }>();
@@ -29,6 +30,7 @@ export default function ItemDetail() {
   // The filters of the Items list, so the numbers here match the row that led here
   const [listQueue] = useViewState<number | undefined>("items.queue", undefined);
   const [patch] = useViewState<string | undefined>("items.patch", undefined);
+  const [timePeriod] = useViewState<HomeTimePeriod>("items.timePeriod", "full");
   const queue = useScopedQueue(listQueue);
   const [activeAccountRaw] = useActiveAccount();
   const account = activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
@@ -37,7 +39,8 @@ export default function ItemDetail() {
   // The page has no filter controls of its own, so it names the ones it took from the list
   const filters = [
     patch && `Patch ${formatPatch(patch)}`,
-    listQueue != null && queue === listQueue && (QUEUE_LABELS[listQueue] ?? "One queue"),
+    listQueue != null && queue === listQueue && scopeLabel(listQueue),
+    timePeriod !== "full" && `Last ${timePeriod}`,
   ].filter(Boolean);
   // Every mode's id of this item, the one in the address first
   const name = items[id]?.name;
@@ -45,8 +48,8 @@ export default function ItemDetail() {
     (other, index) => index === 0 || (other !== id && name && items[other].name === name),
   );
   const { data, loading, error, refetch } = useIpc<ItemDetailData>(
-    () => window.api.getOwnedItemDetail(ids, patch, queue, account),
-    [ids.join(), patch, queue, account],
+    () => window.api.getOwnedItemDetail(ids, patch, queue, account, timePeriod),
+    [ids.join(), patch, queue, account, timePeriod],
   );
   const games = data?.champions.flatMap((row) => row.matches) ?? [];
   const total = (pick: (g: (typeof games)[number]) => number) =>
@@ -124,7 +127,7 @@ export default function ItemDetail() {
                   {getItemName(items, id)}
                 </h1>
                 <p className="mt-2 text-[length:var(--rr-context)] font-semibold text-lol-text">
-                  Built in {formatNumber(data.picks)} games ·{" "}
+                  Built in {formatNumber(data.picks)} {data.picks === 1 ? "game" : "games"} ·{" "}
                   <span className="text-positive">{data.wins}W</span>{" "}
                   <span className="text-negative">{data.picks - data.wins}L</span>
                   {filters.length > 0 && ` · ${filters.join(" · ")} only`}
@@ -194,7 +197,7 @@ export default function ItemDetail() {
                 <span className="mr-1 text-label font-bold text-lol-text">Components</span>
                 {item.from.map((component, index) => (
                   <span
-                    key={component}
+                    key={index}
                     className="flex items-center gap-1 rounded-tile border border-lol-border/60 bg-black/25 p-1"
                   >
                     {index > 0 && <span className="text-caption font-bold text-lol-gold">+</span>}
@@ -222,7 +225,7 @@ export default function ItemDetail() {
                       {getItemName(items, pairing.item_id)}
                     </div>
                     <div className="mt-3 text-label text-lol-text">
-                      {pairing.games} games,{" "}
+                      {pairing.games} {pairing.games === 1 ? "game" : "games"},{" "}
                       {pairing.games ? ((pairing.wins / pairing.games) * 100).toFixed(1) : "—"}% win
                     </div>
                   </Link>

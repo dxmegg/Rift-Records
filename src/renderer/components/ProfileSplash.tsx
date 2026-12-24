@@ -141,7 +141,7 @@ export function useSplashPref(scope: string) {
 }
 
 // The art button of a page header: one saved choice per page, nothing changes until one is made
-export function useHeaderArt(autoKey: string | undefined, page?: string) {
+export function useHeaderArt(autoKey: string | undefined, page?: string, tip = true) {
   const { pathname } = useLocation();
   const champData = useChampionData();
   const { pref, update, reset } = useSplashPref(`page:${page ?? pathname.split("/")[1]}`);
@@ -165,6 +165,7 @@ export function useHeaderArt(autoKey: string | undefined, page?: string) {
         pref={pref}
         onChange={update}
         onReset={reset}
+        tip={tip}
       />
     ),
   };
@@ -207,6 +208,7 @@ export function SplashPicker({
   pref,
   onChange,
   onReset,
+  tip = true,
 }: {
   // The champion currently on screen, picked or automatic
   championId: number | null;
@@ -215,6 +217,8 @@ export function SplashPicker({
   pref: SplashPref | null;
   onChange: (patch: Partial<SplashPref>) => void;
   onReset: () => void;
+  // false: no hover text on the button
+  tip?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [list, setList] = useState<{ championId: number; skins: ChampionSkin[] } | null>(null);
@@ -280,7 +284,7 @@ export function SplashPicker({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        title="Change header art"
+        title={tip ? "Change header art" : undefined}
         aria-label="Change header art"
         aria-expanded={open}
         className={`flex h-7 w-7 items-center justify-center rounded-item border transition-colors ${

@@ -11,15 +11,28 @@ export type AppNotification = {
   at: number;
 };
 
-// Kept until the program closes, newest first
+// The newest 50, newest first, kept over a restart
 const MAX = 50;
-let list: AppNotification[] = [];
+const KEY = "notifications";
+
+function load(): AppNotification[] {
+  try {
+    const saved: unknown = JSON.parse(globalThis.localStorage?.getItem(KEY) ?? "[]");
+    return Array.isArray(saved) ? saved.slice(0, MAX).filter((item) => item?.title) : [];
+  } catch {
+    // A damaged entry only costs old notes
+    return [];
+  }
+}
+
+let list: AppNotification[] = load();
 let unread = 0;
-let nextId = 1;
+let nextId = Math.max(0, ...list.map((item) => item.id)) + 1;
 const listeners = new Set<() => void>();
 const addedListeners = new Set<(item: AppNotification) => void>();
 
 function changed() {
+  globalThis.localStorage?.setItem(KEY, JSON.stringify(list));
   listeners.forEach((listener) => listener());
 }
 
@@ -30,6 +43,10 @@ export function notify(item: Omit<AppNotification, "id" | "at">, toast = true): 
   unread++;
   changed();
   if (toast) addedListeners.forEach((listener) => listener(added));
+}
+
+export function hasNotification(title: string): boolean {
+  return list.some((item) => item.title === title);
 }
 
 export function removeNotification(id: number): void {

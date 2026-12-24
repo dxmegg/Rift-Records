@@ -8,6 +8,7 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { AccountMenu } from "./AccountMenu";
 import { UpdateButton } from "./UpdateButton";
 import { NotificationCenter } from "./NotificationCenter";
+import { RunningJobs } from "./jobs/RunningJobs";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useBackfill } from "../hooks/useBackfill";
 import { useAppBusy } from "../hooks/useAppBusy";
@@ -41,8 +42,10 @@ const PAGE_TITLES: Record<string, string> = {
   runes: "Runes",
   friends: "Friends & Foes",
   trends: "Trends",
-  ladder: "Ladder",
-  records: "Records",
+  ranking: "Ranking",
+  "online-records": "Records",
+  "tier-list": "Tier List",
+  records: "Personal Best",
   achievements: "Achievements",
   challenges: "Challenges",
   misc: "Others’ picks",
@@ -195,6 +198,7 @@ export function TopBar({
 
       <div className="titlebar-no-drag ml-auto flex items-center gap-2 pr-2">
         <AccountMenu />
+        <RunningJobs />
         <NotificationCenter />
         <UpdateButton />
         <Popover open={moreOpen} onOpenChange={setMoreOpen}>

@@ -7,17 +7,24 @@ import type { ChallengesData } from "../../shared/api";
 import { useIpc } from "../hooks/useIpc";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { formatNumber, formatTimeAgo } from "../lib/format";
-import { onTheme } from "../lib/gamePalettes";
+import { achievementTiers, onTheme } from "../lib/gamePalettes";
 import { FilterChip } from "../components/FilterChip";
 import { SearchInput } from "../components/SearchInput";
-import { TIERS } from "../lib/achievements";
 import ScrollMore, { SCROLL_PAGE } from "../components/ScrollMore";
 
 const SORTS = ["Closest to next tier", "Highest tier", "Name"] as const;
 const KINDS = ["Any tiers", "Single tier", "Tiered"] as const;
 
+const title = (text: string) => text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
+// Challenges are League's own, so they keep League's tiers; Achievements use the ranking's
+const TIERS = Object.entries(achievementTiers)
+  .filter(([name]) => name !== "none")
+  .map(([name, color]) => ({ name: title(name), color }));
 const tierIndex = (level: string) => TIERS.findIndex((t) => t.name.toUpperCase() === level);
-const title = (text: string) => text.charAt(0) + text.slice(1).toLowerCase();
+// The client can count past the next threshold before it awards the tier
+const passed = (c: { value: number; nextThreshold: number | null; reverse: boolean }) =>
+  c.nextThreshold != null && // For a reverse one 0 means no attempt yet
+  (c.reverse ? c.value > 0 && c.value <= c.nextThreshold : c.value >= c.nextThreshold);
 
 export default function Challenges() {
   const status = useLcuStatus();
@@ -37,9 +44,10 @@ export default function Challenges() {
 
   const challenges = data?.challenges ?? [];
   const categories = ["All", ...[...new Set(challenges.map((c) => c.category))].sort()];
-  // -1 for finished challenges, so they sort after everything still in progress
+  // Negative for thresholds already passed and finished challenges: they sort after the rest
   const fraction = (c: (typeof challenges)[number]) => {
     if (c.nextThreshold == null) return -1;
+    if (passed(c)) return -0.5;
     const [done, goal] = c.reverse ? [c.nextThreshold, c.value] : [c.value, c.nextThreshold];
     return goal > 0 ? Math.min(1, done / goal) : 0;
   };
@@ -171,7 +179,7 @@ export default function Challenges() {
                       <div
                         className="h-full rounded-item"
                         style={{
-                          width: `${complete ? 100 : fraction(c) * 100}%`,
+                          width: `${complete || passed(c) ? 100 : fraction(c) * 100}%`,
                           backgroundColor: color,
                         }}
                       />
@@ -182,9 +190,11 @@ export default function Challenges() {
                           ? single
                             ? "Earned"
                             : `${formatNumber(c.value)} · complete`
-                          : c.reverse
-                            ? `${formatNumber(c.value)} · next at ${formatNumber(c.nextThreshold!)} or lower`
-                            : `${formatNumber(c.value)} / ${formatNumber(c.nextThreshold!)}`}
+                          : passed(c)
+                            ? `${formatNumber(c.value)} · ${formatNumber(c.nextThreshold!)} reached`
+                            : c.reverse
+                              ? `${formatNumber(c.value)} · next at ${formatNumber(c.nextThreshold!)} or lower`
+                              : `${formatNumber(c.value)} / ${formatNumber(c.nextThreshold!)}`}
                       </span>
                       {c.percentile != null && (
                         <span>top {c.percentile.toFixed(1)}% of players</span>

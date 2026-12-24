@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { QualityModeContext } from "../components/QualityValue";
 import { qualityClass, qualityTier } from "../lib/quality";
 import { qualityMode } from "../../shared/queues";
-import type { AugmentDetail } from "../../shared/api";
+import type { AugmentDetail, HomeTimePeriod } from "../../shared/api";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { getAugmentName, getItemName, useAugmentData, useItemData } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
@@ -48,7 +48,9 @@ function PairCard({
           >
             {name}
           </div>
-          <div className="mt-2 text-caption text-lol-text">{games} games</div>
+          <div className="mt-2 text-caption text-lol-text">
+            {games} {games === 1 ? "game" : "games"}
+          </div>
         </div>
       </div>
       <div className="mt-3">
@@ -64,14 +66,15 @@ export default function AugmentDetail() {
   // The filters chosen on the Augments list carry over
   const [patch] = useViewState<string | undefined>("augments.patch", undefined);
   const [queue] = useViewState<number | undefined>("augments.queue", undefined);
+  const [timePeriod] = useViewState<HomeTimePeriod>("augments.timePeriod", "full");
   const scopedQueue = useScopedQueue(queue);
   const [accountRaw] = useActiveAccount();
   const account = accountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : accountRaw;
   const augments = useAugmentData(patch);
   const items = useItemData(patch);
   const { data, loading, error, refetch } = useIpc<AugmentDetail>(
-    () => window.api.getAugmentDetail(id, patch, scopedQueue, account),
-    [id, patch, scopedQueue, account],
+    () => window.api.getAugmentDetail(id, patch, scopedQueue, account, timePeriod),
+    [id, patch, scopedQueue, account, timePeriod],
   );
 
   // Back from a match returns to the same place on this page
@@ -147,9 +150,10 @@ export default function AugmentDetail() {
                       {rarity.label}
                     </span>
                   )}
-                  Taken in {formatNumber(data.picks)} games ·{" "}
+                  Taken in {formatNumber(data.picks)} {data.picks === 1 ? "game" : "games"} ·{" "}
                   <span className="text-positive">{data.wins}W</span>{" "}
                   <span className="text-negative">{data.picks - data.wins}L</span>
+                  {timePeriod !== "full" && ` · Last ${timePeriod} only`}
                 </p>
               </div>
             </div>

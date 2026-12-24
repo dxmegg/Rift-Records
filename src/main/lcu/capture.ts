@@ -75,10 +75,19 @@ function applyPhase(win: BrowserWindow | null | undefined, phase: string | null)
 // safety net, and one missed capture only costs the delay we had before.
 const EOG_RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 60_000, 120_000, 120_000];
 
+// The client is often already closing while a game's post-game data is still being saved
+let lastPuuid: string | null = null;
+
 const postGame = createPostGameCapture({
   get: (url) => lcuRequest(url),
   save: async (gameId, kind, data) => {
-    const { puuid } = await getCurrentSummoner();
+    const puuid = await getCurrentSummoner().then(
+      (summoner) => (lastPuuid = summoner.puuid),
+      (err) => {
+        if (lastPuuid) return lastPuuid;
+        throw err;
+      },
+    );
     db.savePostGameData(gameId, puuid, kind, data);
     console.log(`[post-game] stored ${kind} for game ${gameId}`);
   },
@@ -116,6 +125,7 @@ async function captureEogGame(
     const savedPuuid = db.upsertSummoner(summoner, "lcu");
     const trackedSummoner =
       savedPuuid === summoner.puuid ? summoner : { ...summoner, puuid: savedPuuid };
+    lastPuuid = summoner.puuid;
 
     const game = await fetchGameDetails(gameId);
 

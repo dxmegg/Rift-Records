@@ -4,11 +4,13 @@ import {
   Backpack,
   BadgeCheck,
   Component,
+  Crown,
   Flag,
   Handshake,
   Hexagon,
   History,
   ListOrdered,
+  Medal,
   Radio,
   Shuffle,
   Swords,
@@ -30,7 +32,9 @@ export const NAV_ICONS: Record<string, NavIcon> = {
   "/masteries": Award,
   "/friends": Handshake,
   "/trends": TrendingUpIcon,
-  "/ladder": ListOrdered,
+  "/ranking": Crown,
+  "/online-records": Medal,
+  "/tier-list": ListOrdered,
   "/misc": Shuffle,
   "/achievements": BadgeCheck,
   "/records": TrophyIcon,
@@ -49,10 +53,12 @@ export const TABS: Record<string, string> = {
   "/masteries": "Masteries",
   "/friends": "Friends & Foes",
   "/trends": "Trends",
-  "/ladder": "Ladder",
+  "/ranking": "Ranking",
+  "/online-records": "Records",
+  "/tier-list": "Tier List",
   "/misc": "Others’ picks",
   "/achievements": "Achievements",
-  "/records": "Records",
+  "/records": "Personal Best",
   "/challenges": "Challenges",
 };
 
@@ -80,11 +86,18 @@ export const NAV_GROUPS = [
   {
     id: "analytics",
     railLabel: "Analytics",
-    paths: ["/trends", "/misc", "/ladder"],
+    paths: ["/trends", "/misc", "/tier-list"],
+  },
+  {
+    id: "leaderboards",
+    railLabel: "Leaderboards",
+    // The collapsed rail is too narrow for the full name
+    shortLabel: "Boards",
+    paths: ["/ranking", "/online-records"],
   },
   {
     id: "collectibles",
-    railLabel: "Collect",
+    railLabel: "Collection",
     paths: ["/achievements", "/records", "/challenges"],
   },
 ] as const;
@@ -92,7 +105,7 @@ export const NAV_GROUPS = [
 export const LIVE_PATH = "/test";
 
 // Pages that exist only in the dev build; Runes also has no meaning in Mayhem (see App.tsx)
-export const DEV_ONLY_PATHS = ["/runes", "/challenges"];
+export const DEV_ONLY_PATHS = ["/runes"];
 
 // The pages reached through the Dev tab keep its top bar button lit
 export const WIP_PATHS = ["/wip", "/debug", "/season-recap"];

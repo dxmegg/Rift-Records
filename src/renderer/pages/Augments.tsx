@@ -26,6 +26,10 @@ import { QualityValue } from "../components/QualityValue";
 import RiotText from "../components/RiotText";
 import { Button } from "../components/ui/button";
 import { formatNumber, formatPatch } from "../lib/format";
+import type { HomeTimePeriod } from "../../shared/api";
+import { PeriodButtons } from "../components/PeriodButtons";
+import { StatTable, type StatColumn } from "../components/StatTable";
+import { HoverTipsContext } from "../components/HoverTips";
 import { qualityTier } from "../lib/quality";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { augmentRarities, onTheme } from "../lib/gamePalettes";
@@ -40,6 +44,8 @@ type Row = {
   games: number;
   wins: number;
   trend?: number;
+  kda: number;
+  score: number | null;
   champions: { champion_id: number; picks: number; wins: number }[];
 };
 type SortKey = "games" | "winRate" | "trend" | "name";
@@ -114,10 +120,7 @@ function AugmentLeaderTile({
               <AugmentIcon augmentId={first.row.id} size={56} patch={patch} />
             </span>
             <span className="min-w-0 flex-1">
-              <span
-                title={first.row.name}
-                className="block truncate text-name font-semibold text-lol-text-bright"
-              >
+              <span className="block truncate text-name font-semibold text-lol-text-bright">
                 {first.row.name}
               </span>
               <span className="block truncate text-caption" style={{ color: first.row.color }}>
@@ -144,9 +147,7 @@ function AugmentLeaderTile({
                   <AugmentIcon augmentId={r.row.id} size={32} patch={patch} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span title={r.row.name} className="block truncate text-lol-text-bright">
-                    {r.row.name}
-                  </span>
+                  <span className="block truncate text-lol-text-bright">{r.row.name}</span>
                   <span className="mt-1 block h-[3px] overflow-hidden rounded-full bg-white/10">
                     <i
                       className="block h-full rounded-item bg-lavender/70"
@@ -156,6 +157,11 @@ function AugmentLeaderTile({
                 </span>
                 <span className="shrink-0 text-right text-[clamp(14px,1vw,20px)] font-semibold tabular-nums text-lol-text-bright">
                   {r.value}
+                  {title !== "Most picked" && (
+                    <span className="block text-label font-normal text-lol-text">
+                      {formatNumber(r.row.games)} picks
+                    </span>
+                  )}
                 </span>
               </button>
             ))}
@@ -172,6 +178,7 @@ export default function Augments() {
   const [queue, setQueue] = useViewState<number | undefined>("augments.queue", undefined);
   const scopedQueue = useScopedQueue(queue);
   const mode = qualityMode(scopedQueue);
+  const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("augments.timePeriod", "full");
   const [group, setGroup] = useViewState("augments.group", "All");
   const [minGames, setMinGames] = useViewState("augments.minGames", 0);
   const [search, setSearch] = useViewState("augments.search", "");
@@ -185,8 +192,8 @@ export default function Augments() {
   const augmentData = useAugmentData(patch);
   const champData = useChampionData();
   const { data, loading, error, refetch } = useScopedIpc(
-    () => window.api.getAugmentStatsDetailed(patch, scopedQueue, account),
-    [patch, scopedQueue, account],
+    () => window.api.getAugmentStatsDetailed(patch, scopedQueue, account, timePeriod),
+    [patch, scopedQueue, account, timePeriod],
   );
   const { data: patchOptions } = useIpc<{ patches: string[] }>(
     () => window.api.getMatchFilterOptions(),
@@ -199,18 +206,18 @@ export default function Augments() {
   const { data: previousData, error: previousError } = useScopedIpc(
     () =>
       previousPatch
-        ? window.api.getAugmentStatsDetailed(previousPatch, scopedQueue, account)
+        ? window.api.getAugmentStatsDetailed(previousPatch, scopedQueue, account, timePeriod)
         : Promise.resolve(null),
-    [previousPatch, scopedQueue, account],
+    [previousPatch, scopedQueue, account, timePeriod],
   );
 
   // With all patches selected the table is all-time, but the trend still compares two patches
   const { data: newestData, error: newestError } = useScopedIpc(
     () =>
       !patch && currentPatch
-        ? window.api.getAugmentStatsDetailed(currentPatch, scopedQueue, account)
+        ? window.api.getAugmentStatsDetailed(currentPatch, scopedQueue, account, timePeriod)
         : Promise.resolve(null),
-    [patch, currentPatch, scopedQueue, account],
+    [patch, currentPatch, scopedQueue, account, timePeriod],
   );
 
   const rows = useMemo<Row[]>(() => {
@@ -234,6 +241,8 @@ export default function Augments() {
         games: row.picks,
         wins: row.wins,
         trend: patchTrend(newest.get(row.augment_id), previous.get(row.augment_id)),
+        kda: (row.kills + row.assists) / Math.max(row.deaths, 1),
+        score: row.avgScore,
         champions: row.champions,
       };
     });
@@ -335,418 +344,481 @@ export default function Augments() {
   const rankShown = ranked.slice(rankAt * RANK_PAGE, (rankAt + 1) * RANK_PAGE);
   const place = useListPlace(
     "augments",
-    JSON.stringify([account, scopedQueue, patch, minGames, search, sort, group]),
+    JSON.stringify([account, scopedQueue, patch, timePeriod, minGames, search, sort, group]),
     data != null,
   );
+  // The table has its own rarity buttons, so it takes the other filters only
+  const query = search.trim().toLowerCase();
+  const tableRows = rows.filter(
+    (r) => r.games >= minGames && (!query || r.name.toLowerCase().includes(query)),
+  );
+  const openAugment = (id: number) => navigate(`/augments/${id}`);
+  const columns: StatColumn<Row>[] = [
+    {
+      key: "name",
+      label: "Augment",
+      left: true,
+      value: (r) => r.name,
+      render: (r) => (
+        <span className="flex items-center gap-2 font-semibold text-lol-text-bright">
+          <AugmentIcon augmentId={r.id} size={32} patch={patch} />
+          {r.name}
+        </span>
+      ),
+    },
+    {
+      key: "rarity",
+      label: "Rarity",
+      left: true,
+      value: (r) => RARITIES.findIndex((x) => x.label === r.group),
+      render: (r) => <span style={{ color: r.color }}>{r.group}</span>,
+    },
+    { key: "games", label: "Games", value: (r) => r.games, render: (r) => formatNumber(r.games) },
+    { key: "winRate", label: "Win rate", value: winRate, render: rated },
+    { key: "kda", label: "KDA", value: (r) => r.kda, render: (r) => r.kda.toFixed(2) },
+    {
+      key: "score",
+      label: "Rating",
+      value: (r) => r.score,
+      render: (r) => r.score?.toFixed(0) ?? "—",
+    },
+    {
+      key: "trend",
+      label: "Trend",
+      value: (r) => r.trend,
+      render: (r) =>
+        r.trend == null ? "—" : <span className={tone(r.trend)}>{signed(r.trend)}</span>,
+    },
+  ];
   return (
-    <QualityModeContext.Provider value={mode}>
-      <div ref={place.ref} className="flex min-h-full w-full flex-col gap-6">
-        <StatHeader
-          title="Augments"
-          variant="inline"
-          subtitle="Compare effects and win rates by tier."
-          artKey="Senna"
-          busy={loading}
-          stats={[
-            { label: "Augments", value: loading ? "—" : formatNumber(rows.length) },
-            { label: "Picks", value: loading ? "—" : formatNumber(totals.games) },
-            {
-              label: "Average win rate",
-              value: loading || totals.games === 0 ? "—" : `${totals.average.toFixed(1)}%`,
-            },
-            {
-              label: "Patch",
-              value: formatPatch(patch ?? currentPatch ?? "All"),
-              sub: previousPatch ? `trend vs ${formatPatch(previousPatch)}` : undefined,
-            },
-          ]}
-        />
-        {!loading && totals.games > 0 && (
-          <section className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-section font-semibold tracking-[-0.044em] text-lol-text-bright">
-                Augment rankings
-              </h2>
-              <div className="flex items-center gap-1 rounded-tile border border-line bg-lol-card p-1">
-                {(
-                  [
-                    ["games", "Most played"],
-                    ["winRate", "Win rate"],
-                  ] as const
-                ).map(([key, label]) => (
+    <HoverTipsContext.Provider value={false}>
+      <QualityModeContext.Provider value={mode}>
+        <div ref={place.ref} className="flex min-h-full w-full flex-col gap-6">
+          <StatHeader
+            title="Augments"
+            variant="inline"
+            subtitle="Compare effects and win rates by tier."
+            artKey="Senna"
+            busy={loading}
+            stats={[
+              { label: "Augments", value: loading ? "—" : formatNumber(rows.length) },
+              { label: "Picks", value: loading ? "—" : formatNumber(totals.games) },
+              {
+                label: "Average win rate",
+                value: loading || totals.games === 0 ? "—" : `${totals.average.toFixed(1)}%`,
+              },
+              {
+                label: "Patch",
+                value: formatPatch(patch ?? currentPatch ?? "All"),
+                sub: previousPatch ? `trend vs ${formatPatch(previousPatch)}` : undefined,
+              },
+            ]}
+          />
+          {!loading && totals.games > 0 && (
+            <section className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-section font-semibold tracking-[-0.044em] text-lol-text-bright">
+                  Augment rankings
+                </h2>
+                <div className="flex items-center gap-1 rounded-tile border border-line bg-lol-card p-1">
+                  {(
+                    [
+                      ["games", "Most played"],
+                      ["winRate", "Win rate"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={rankBy === key}
+                      onClick={() => {
+                        setRankBy(key);
+                        setRankPage(0);
+                      }}
+                      className={`rounded-item px-3 py-1 text-caption font-semibold transition-colors ${
+                        rankBy === key
+                          ? "bg-button text-on-button"
+                          : "text-lol-text hover:text-lol-text-bright"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <div className="ml-auto flex items-center gap-2">
+                  {[-1, 1].map((dir) => (
+                    <button
+                      key={dir}
+                      type="button"
+                      aria-label={dir < 0 ? "Previous augments" : "Next augments"}
+                      disabled={dir < 0 ? rankAt === 0 : rankAt >= rankPages - 1}
+                      onClick={() => setRankPage(rankAt + dir)}
+                      className="flex h-9 w-9 items-center justify-center rounded-item border border-line bg-black/45 text-section text-lol-text-bright backdrop-blur transition-colors hover:bg-card-active disabled:opacity-40"
+                    >
+                      {dir < 0 ? "‹" : "›"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 min-[75rem]:grid-cols-5">
+                {rankShown.map((r) => (
                   <button
-                    key={key}
+                    key={r.id}
                     type="button"
-                    aria-pressed={rankBy === key}
-                    onClick={() => {
-                      setRankBy(key);
-                      setRankPage(0);
+                    onClick={() => navigate(`/augments/${r.id}`)}
+                    style={{
+                      background: `linear-gradient(180deg, color-mix(in srgb, ${r.color} 16%, var(--theme-card)) 0%, var(--theme-card) 70%)`,
                     }}
-                    className={`rounded-item px-3 py-1 text-caption font-semibold transition-colors ${
-                      rankBy === key
-                        ? "bg-button text-on-button"
-                        : "text-lol-text hover:text-lol-text-bright"
-                    }`}
+                    className="flex min-w-0 flex-col items-center gap-3 rounded-panel border border-line p-[var(--theme-space-panel)] text-center outline-none transition-colors hover:border-line-hover focus-visible:ring-2 focus-visible:ring-lavender"
                   >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="ml-auto flex items-center gap-2">
-                {[-1, 1].map((dir) => (
-                  <button
-                    key={dir}
-                    type="button"
-                    aria-label={dir < 0 ? "Previous augments" : "Next augments"}
-                    disabled={dir < 0 ? rankAt === 0 : rankAt >= rankPages - 1}
-                    onClick={() => setRankPage(rankAt + dir)}
-                    className="flex h-9 w-9 items-center justify-center rounded-item border border-line bg-black/45 text-section text-lol-text-bright backdrop-blur transition-colors hover:bg-card-active disabled:opacity-40"
-                  >
-                    {dir < 0 ? "‹" : "›"}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3 min-[75rem]:grid-cols-5">
-              {rankShown.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => navigate(`/augments/${r.id}`)}
-                  style={{
-                    background: `linear-gradient(180deg, color-mix(in srgb, ${r.color} 16%, var(--theme-card)) 0%, var(--theme-card) 70%)`,
-                  }}
-                  className="flex min-w-0 flex-col items-center gap-3 rounded-panel border border-line p-[var(--theme-space-panel)] text-center outline-none transition-colors hover:border-line-hover focus-visible:ring-2 focus-visible:ring-lavender"
-                >
-                  <span className="text-caption font-medium" style={{ color: r.color }}>
-                    {formatNumber(r.games)} games · {r.group}
-                  </span>
-                  <span
-                    className="overflow-hidden rounded-full border-2 shadow-lg"
-                    style={{ borderColor: r.color }}
-                  >
-                    <AugmentIcon augmentId={r.id} size={80} patch={patch} />
-                  </span>
-                  <span className="max-w-full break-words text-[clamp(15px,1.12vw,22px)] font-semibold leading-tight tracking-[-0.044em] text-lol-text-bright">
-                    {r.name}
-                  </span>
-                  <span className="line-clamp-2 min-h-[2.8em] text-body text-lol-text-bright">
-                    <RiotText markup={r.desc || "No description available."} />
-                  </span>
-                  <span className="mt-auto flex items-baseline gap-2">
-                    <span className="text-[clamp(24px,calc(var(--cw,1200px)*0.022),40px)] font-semibold leading-none tabular-nums text-lol-text-bright">
-                      {winRate(r).toFixed(1)}%
+                    <span className="text-caption font-medium" style={{ color: r.color }}>
+                      {formatNumber(r.games)} games · {r.group}
                     </span>
-                    <span className="text-caption text-lol-text">win rate</span>
-                  </span>
-                </button>
-              ))}
+                    <span
+                      className="overflow-hidden rounded-full border-2 shadow-lg"
+                      style={{ borderColor: r.color }}
+                    >
+                      <AugmentIcon augmentId={r.id} size={80} patch={patch} />
+                    </span>
+                    <span className="max-w-full break-words text-[clamp(15px,1.12vw,22px)] font-semibold leading-tight tracking-[-0.044em] text-lol-text-bright">
+                      {r.name}
+                    </span>
+                    <span className="line-clamp-2 min-h-[2.8em] text-body text-lol-text-bright">
+                      <RiotText markup={r.desc || "No description available."} />
+                    </span>
+                    <span className="mt-auto flex items-baseline gap-2">
+                      <span className="text-[clamp(24px,calc(var(--cw,1200px)*0.022),40px)] font-semibold leading-none tabular-nums text-lol-text-bright">
+                        {winRate(r).toFixed(1)}%
+                      </span>
+                      <span className="text-caption text-lol-text">win rate</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {!loading && totals.games > 0 && (
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 min-[77rem]:grid-cols-4">
+                {leaderTiles.map((t) => (
+                  <AugmentLeaderTile
+                    key={t.title}
+                    title={t.title}
+                    rows={t.rows}
+                    patch={patch}
+                    onPick={setPicked}
+                  />
+                ))}
+              </div>
+              <p className="text-caption text-lol-text">
+                Best, worst and rising need {HIGHLIGHT_MIN_PICKS}+ picks; rising also needs 10+
+                picks on both compared patches.
+              </p>
             </div>
-          </section>
-        )}
-        {!loading && totals.games > 0 && (
-          <div className="flex flex-col gap-2">
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 min-[77rem]:grid-cols-4">
-              {leaderTiles.map((t) => (
-                <AugmentLeaderTile
-                  key={t.title}
-                  title={t.title}
-                  rows={t.rows}
-                  patch={patch}
-                  onPick={setPicked}
+          )}
+          <section className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-[clamp(26px,2.1vw,44px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
+                Every augment. <span className="text-lol-text">Pick one to look closer.</span>
+              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <QueueSelect
+                  value={queue}
+                  onChange={setQueue}
+                  filter={(id) => isAugmentQueue(id)}
                 />
-              ))}
+                <PatchSelect value={patch} onChange={setPatch} />
+                <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
+                <SearchInput
+                  className="h-10 w-52 !rounded-item !px-4 !font-normal !tracking-normal"
+                  placeholder="Search augments"
+                  aria-label="Search augments"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
             </div>
-            <p className="text-caption text-lol-text">
-              Best, worst and rising need {HIGHLIGHT_MIN_PICKS}+ picks; rising also needs 10+ picks
-              on both compared patches.
-            </p>
-          </div>
-        )}
-        <section className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[clamp(26px,2.1vw,44px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
-              Every augment. <span className="text-lol-text">Pick one to look closer.</span>
-            </h2>
             <div className="flex flex-wrap items-center gap-2">
-              <QueueSelect value={queue} onChange={setQueue} filter={(id) => isAugmentQueue(id)} />
-              <PatchSelect value={patch} onChange={setPatch} />
-              <SearchInput
-                className="h-10 w-52 !rounded-item !px-4 !font-normal !tracking-normal"
-                placeholder="Search augments"
-                aria-label="Search augments"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+              <Segmented
+                items={[
+                  { name: "All", count: rows.length },
+                  ...RARITIES.map((r) => ({
+                    name: r.label,
+                    color: r.color,
+                    count: rows.filter((row) => row.group === r.label).length,
+                  })),
+                ]}
+                value={group}
+                onChange={setGroup}
+              />
+              <Segmented
+                label="Min picks"
+                items={[0, 10, 25, 50].map((n) => ({
+                  name: String(n),
+                  label: n ? `${n}+` : "Any",
+                }))}
+                value={String(minGames)}
+                onChange={(v) => setMinGames(Number(v))}
+              />
+              <Segmented
+                label="Sort"
+                items={SORTS.map((o) => ({ name: o.value, label: o.label }))}
+                value={sort}
+                onChange={(v) => setSort(v as SortKey)}
               />
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Segmented
-              items={[
-                { name: "All", count: rows.length },
-                ...RARITIES.map((r) => ({
-                  name: r.label,
-                  color: r.color,
-                  count: rows.filter((row) => row.group === r.label).length,
-                })),
-              ]}
-              value={group}
-              onChange={setGroup}
-            />
-            <Segmented
-              label="Min picks"
-              items={[0, 10, 25, 50].map((n) => ({ name: String(n), label: n ? `${n}+` : "Any" }))}
-              value={String(minGames)}
-              onChange={(v) => setMinGames(Number(v))}
-            />
-            <Segmented
-              label="Sort"
-              items={SORTS.map((o) => ({ name: o.value, label: o.label }))}
-              value={sort}
-              onChange={(v) => setSort(v as SortKey)}
-            />
-          </div>
-          {!loading && error && (
-            <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">
-              <p role="status">
-                {hasRows
-                  ? "Could not refresh augments. Showing last loaded results."
-                  : "Could not load augments."}
-              </p>
-              <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
-                Retry
-              </Button>
-            </div>
-          )}
-          {loading || visible.length === 0 ? (
-            (loading || !error || hasRows) && (
-              <div className="py-10 text-center text-body text-lol-text" role="status">
-                {loading
-                  ? "Loading…"
-                  : hasRows
-                    ? "No augments match these filters."
-                    : "No augments recorded for this selection."}
+            {!loading && error && (
+              <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">
+                <p role="status">
+                  {hasRows
+                    ? "Could not refresh augments. Showing last loaded results."
+                    : "Could not load augments."}
+                </p>
+                <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+                  Retry
+                </Button>
               </div>
-            )
-          ) : (
-            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_clamp(285px,calc(var(--cw,1200px)*0.245),445px)]">
-              <div className="flex min-w-0 flex-col gap-5">
-                {sectionRows.map((s) => {
-                  const all = open.includes(s.label);
-                  return (
-                    <div key={s.label} className="flex flex-col gap-2">
-                      <div
-                        className="flex items-baseline gap-3 border-b pb-2"
-                        style={{ borderColor: s.color ?? "var(--theme-slate)" }}
-                      >
-                        <h3 className="flex items-center gap-2 text-section font-bold text-lol-text-bright">
-                          <span
-                            className="h-3 w-3 rounded-full"
-                            style={{ backgroundColor: s.color ?? "var(--theme-slate)" }}
-                          />
-                          {s.label} <span className="text-lol-text">{s.list.length}</span>
-                        </h3>
-                        <span className="ml-auto text-caption tabular-nums text-lol-text">
-                          {formatNumber(s.list.reduce((n, r) => n + r.games, 0))} picks · avg{" "}
-                          {(
-                            (s.list.reduce((n, r) => n + r.wins, 0) /
-                              Math.max(
-                                1,
-                                s.list.reduce((n, r) => n + r.games, 0),
-                              )) *
-                            100
-                          ).toFixed(1)}
-                          %
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,285px),1fr))] xl:grid-cols-3 gap-3 compact:gap-1.5">
-                        {(all ? s.list : s.list.slice(0, PREVIEW)).map((r) => (
+            )}
+            {loading || visible.length === 0 ? (
+              (loading || !error || hasRows) && (
+                <div className="py-10 text-center text-body text-lol-text" role="status">
+                  {loading
+                    ? "Loading…"
+                    : hasRows
+                      ? "No augments match these filters."
+                      : "No augments recorded for this selection."}
+                </div>
+              )
+            ) : (
+              <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_clamp(285px,calc(var(--cw,1200px)*0.245),445px)]">
+                <div className="flex min-w-0 flex-col gap-5">
+                  {sectionRows.map((s) => {
+                    const all = open.includes(s.label);
+                    return (
+                      <div key={s.label} className="flex flex-col gap-2">
+                        <div
+                          className="flex items-baseline gap-3 border-b pb-2"
+                          style={{ borderColor: s.color ?? "var(--theme-slate)" }}
+                        >
+                          <h3 className="flex items-center gap-2 text-section font-bold text-lol-text-bright">
+                            <span
+                              className="h-3 w-3 rounded-full"
+                              style={{ backgroundColor: s.color ?? "var(--theme-slate)" }}
+                            />
+                            {s.label} <span className="text-lol-text">{s.list.length}</span>
+                          </h3>
+                          <span className="ml-auto text-caption tabular-nums text-lol-text">
+                            {formatNumber(s.list.reduce((n, r) => n + r.games, 0))} picks · avg{" "}
+                            {(
+                              (s.list.reduce((n, r) => n + r.wins, 0) /
+                                Math.max(
+                                  1,
+                                  s.list.reduce((n, r) => n + r.games, 0),
+                                )) *
+                              100
+                            ).toFixed(1)}
+                            %
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,285px),1fr))] xl:grid-cols-3 gap-3 compact:gap-1.5">
+                          {(all ? s.list : s.list.slice(0, PREVIEW)).map((r) => (
+                            <button
+                              type="button"
+                              key={r.id}
+                              onClick={() => setPicked(r.id)}
+                              onDoubleClick={() => navigate(`/augments/${r.id}`)}
+                              style={{
+                                contentVisibility: "auto",
+                                containIntrinsicSize: "auto 78px",
+                              }}
+                              className={`group flex min-w-0 animate-in fade-in-0 flex-col gap-3 overflow-hidden rounded-panel border border-line bg-lol-card p-[15px] compact:gap-1.5 compact:p-2.5 text-left duration-300 hover:border-line-hover ${
+                                selected?.id === r.id ? "!border-white/45 bg-card-active" : ""
+                              }`}
+                            >
+                              <span className="flex min-w-0 items-center gap-3">
+                                <span
+                                  className="shrink-0 overflow-hidden rounded-full border transition-transform group-hover:scale-105"
+                                  style={{ borderColor: r.color }}
+                                >
+                                  <AugmentIcon augmentId={r.id} size={40} patch={patch} />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="flex items-start gap-2">
+                                    <span className="line-clamp-2 min-w-0 flex-1 text-body font-semibold leading-tight text-lol-text-bright">
+                                      {r.name}
+                                    </span>
+                                    {r.trend != null && (
+                                      <span
+                                        className={`shrink-0 text-caption font-semibold tabular-nums ${tone(r.trend)}`}
+                                      >
+                                        {r.trend >= 0 ? "▲" : "▼"} {Math.abs(r.trend).toFixed(1)}
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="block text-caption text-lol-text">
+                                    {formatNumber(r.games)} picks · {rated(r)}
+                                  </span>
+                                </span>
+                              </span>
+                              <span className="h-1 overflow-hidden rounded-full bg-white/10">
+                                <i
+                                  className="block h-full"
+                                  style={{
+                                    width: `${winRate(r)}%`,
+                                    backgroundColor: rateColor(winRate(r), r.games, mode),
+                                  }}
+                                />
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                        {s.list.length > PREVIEW && (
                           <button
                             type="button"
-                            key={r.id}
-                            onClick={() => setPicked(r.id)}
-                            onDoubleClick={() => navigate(`/augments/${r.id}`)}
-                            style={{
-                              contentVisibility: "auto",
-                              containIntrinsicSize: "auto 78px",
-                            }}
-                            className={`group flex min-w-0 animate-in fade-in-0 flex-col gap-3 overflow-hidden rounded-panel border border-line bg-lol-card p-[15px] compact:gap-1.5 compact:p-2.5 text-left duration-300 hover:border-line-hover ${
-                              selected?.id === r.id ? "!border-white/45 bg-card-active" : ""
-                            }`}
+                            className="rounded-inner border border-dashed border-line py-2 text-caption font-semibold text-lol-text transition-colors hover:border-line-hover hover:text-lol-text-bright"
+                            onClick={() =>
+                              setOpen((o) =>
+                                all ? o.filter((l) => l !== s.label) : [...o, s.label],
+                              )
+                            }
                           >
-                            <span className="flex min-w-0 items-center gap-3">
-                              <span
-                                className="shrink-0 overflow-hidden rounded-full border transition-transform group-hover:scale-105"
-                                style={{ borderColor: r.color }}
-                              >
-                                <AugmentIcon augmentId={r.id} size={40} patch={patch} />
-                              </span>
-                              <span className="min-w-0 flex-1">
-                                <span className="flex items-start gap-2">
-                                  <span
-                                    title={r.name}
-                                    className="line-clamp-2 min-w-0 flex-1 text-body font-semibold leading-tight text-lol-text-bright"
-                                  >
-                                    {r.name}
-                                  </span>
-                                  {r.trend != null && (
-                                    <span
-                                      className={`shrink-0 text-caption font-semibold tabular-nums ${tone(r.trend)}`}
-                                      title="Win rate change since the previous patch"
-                                    >
-                                      {r.trend >= 0 ? "▲" : "▼"} {Math.abs(r.trend).toFixed(1)}
-                                    </span>
-                                  )}
-                                </span>
-                                <span className="block text-caption text-lol-text">
-                                  {formatNumber(r.games)} picks · {rated(r)}
-                                </span>
-                              </span>
-                            </span>
-                            <span className="h-1 overflow-hidden rounded-full bg-white/10">
-                              <i
-                                className="block h-full"
-                                style={{
-                                  width: `${winRate(r)}%`,
-                                  backgroundColor: rateColor(winRate(r), r.games, mode),
-                                }}
-                              />
-                            </span>
+                            {all ? "Show fewer" : `Show all ${s.list.length}`}
                           </button>
-                        ))}
+                        )}
                       </div>
-                      {s.list.length > PREVIEW && (
-                        <button
-                          type="button"
-                          className="rounded-inner border border-dashed border-line py-2 text-caption font-semibold text-lol-text transition-colors hover:border-line-hover hover:text-lol-text-bright"
-                          onClick={() =>
-                            setOpen((o) => (all ? o.filter((l) => l !== s.label) : [...o, s.label]))
-                          }
-                        >
-                          {all ? "Show fewer" : `Show all ${s.list.length}`}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              {selected && (
-                <aside className="flex min-w-0 flex-col gap-4 overflow-hidden rounded-panel border border-line bg-lol-card pb-4 xl:sticky xl:top-0">
-                  <div className="flex items-center gap-3 px-4 pt-4">
-                    <span
-                      className="shrink-0 overflow-hidden rounded-full border-2"
-                      style={{ borderColor: selected.color }}
-                    >
-                      <AugmentIcon augmentId={selected.id} size={64} patch={patch} />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-[clamp(22px,1.7vw,34px)] font-semibold tracking-[-0.04em] leading-tight text-lol-text-bright [overflow-wrap:anywhere]">
-                        {selected.name}
-                      </div>
-                      <div className="text-caption font-semibold" style={{ color: selected.color }}>
-                        {selected.group}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="px-4 text-[clamp(14px,1.04vw,19px)] leading-normal text-lol-text">
-                    <RiotText markup={selected.desc || "No description available."} />
-                  </div>
-                  <div className="grid grid-cols-2 border-y border-line">
-                    {[
-                      {
-                        label: "Picks",
-                        value: formatNumber(selected.games),
-                        cls: "text-lol-text-bright",
-                      },
-                      {
-                        label: "Win rate",
-                        value: `${winRate(selected).toFixed(1)}%`,
-                        cls: "text-lol-text-bright",
-                      },
-                      {
-                        label: "Vs average",
-                        value: signed(winRate(selected) - totals.average),
-                        cls: tone(winRate(selected) - totals.average),
-                      },
-                      {
-                        label: "Trend",
-                        value: selected.trend == null ? "—" : signed(selected.trend),
-                        cls: selected.trend == null ? "text-fg-subtle" : tone(selected.trend),
-                      },
-                    ].map((cell, i) => (
-                      <div
-                        key={cell.label}
-                        className={`px-4 py-3 ${i % 2 === 1 ? "border-l border-line" : ""} ${i > 1 ? "border-t border-line" : ""}`}
+                    );
+                  })}
+                </div>
+                {selected && (
+                  <aside className="flex min-w-0 flex-col gap-4 overflow-hidden rounded-panel border border-line bg-lol-card pb-4 xl:sticky xl:top-0">
+                    <div className="flex items-center gap-3 px-4 pt-4">
+                      <span
+                        className="shrink-0 overflow-hidden rounded-full border-2"
+                        style={{ borderColor: selected.color }}
                       >
-                        <div className="text-caption font-medium text-lol-text">{cell.label}</div>
+                        <AugmentIcon augmentId={selected.id} size={64} patch={patch} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[clamp(22px,1.7vw,34px)] font-semibold tracking-[-0.04em] leading-tight text-lol-text-bright [overflow-wrap:anywhere]">
+                          {selected.name}
+                        </div>
                         <div
-                          className={`mt-1 text-section font-semibold tracking-[-0.044em] leading-none tabular-nums ${cell.cls}`}
+                          className="text-caption font-semibold"
+                          style={{ color: selected.color }}
                         >
-                          {cell.value}
+                          {selected.group}
                         </div>
                       </div>
-                    ))}
-                  </div>
-                  <div className="px-4">
-                    <div className="relative h-2 overflow-hidden rounded-full bg-lol-loss/25">
-                      <i
-                        className="block h-full bg-lol-win"
-                        style={{ width: `${winRate(selected)}%` }}
-                      />
-                      <span
-                        className="absolute inset-y-0 w-0.5 bg-white/70"
-                        style={{ left: `${totals.average}%` }}
-                        title={`Average ${totals.average.toFixed(1)}%`}
-                      />
                     </div>
-                    <div className="mt-1 text-caption text-lol-text">
-                      Win rate against the average of all augments (white mark)
+                    <div className="px-4 text-[clamp(14px,1.04vw,19px)] leading-normal text-lol-text">
+                      <RiotText markup={selected.desc || "No description available."} />
                     </div>
-                  </div>
-                  {selected.champions.length > 0 && (
-                    <div className="px-4">
-                      <div className="mb-2 text-caption font-medium text-lol-text">Mostly on</div>
-                      <div className="flex flex-col gap-1.5">
-                        {selected.champions.slice(0, 6).map((c) => (
-                          <button
-                            type="button"
-                            key={c.champion_id}
-                            onClick={() => navigate(`/champions/${c.champion_id}`)}
-                            className="flex items-center gap-2.5 rounded-inner border border-line bg-black/25 px-2.5 py-1.5 text-left transition-colors hover:border-line-hover"
+                    <div className="grid grid-cols-2 border-y border-line">
+                      {[
+                        {
+                          label: "Picks",
+                          value: formatNumber(selected.games),
+                          cls: "text-lol-text-bright",
+                        },
+                        {
+                          label: "Win rate",
+                          value: `${winRate(selected).toFixed(1)}%`,
+                          cls: "text-lol-text-bright",
+                        },
+                        {
+                          label: "Vs average",
+                          value: signed(winRate(selected) - totals.average),
+                          cls: tone(winRate(selected) - totals.average),
+                        },
+                        {
+                          label: "Trend",
+                          value: selected.trend == null ? "—" : signed(selected.trend),
+                          cls: selected.trend == null ? "text-fg-subtle" : tone(selected.trend),
+                        },
+                      ].map((cell, i) => (
+                        <div
+                          key={cell.label}
+                          className={`px-4 py-3 ${i % 2 === 1 ? "border-l border-line" : ""} ${i > 1 ? "border-t border-line" : ""}`}
+                        >
+                          <div className="text-caption font-medium text-lol-text">{cell.label}</div>
+                          <div
+                            className={`mt-1 text-section font-semibold tracking-[-0.044em] leading-none tabular-nums ${cell.cls}`}
                           >
-                            <ChampionIcon
-                              championId={c.champion_id}
-                              size={38}
-                              className="rounded-tile"
-                            />
-                            <span className="min-w-0 flex-1 truncate text-body font-semibold text-lol-text-bright">
-                              {getChampionName(champData, c.champion_id)}
-                            </span>
-                            <span className="shrink-0 text-caption tabular-nums text-lol-text">
-                              {formatNumber(c.picks)}x
-                            </span>
-                            <WinRateBar wins={c.wins} total={c.picks} />
-                          </button>
-                        ))}
+                            {cell.value}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="px-4">
+                      <div className="relative h-2 overflow-hidden rounded-full bg-lol-loss/25">
+                        <i
+                          className="block h-full bg-lol-win"
+                          style={{ width: `${winRate(selected)}%` }}
+                        />
+                        <span
+                          className="absolute inset-y-0 w-0.5 bg-white/70"
+                          style={{ left: `${totals.average}%` }}
+                        />
+                      </div>
+                      <div className="mt-1 text-caption text-lol-text">
+                        Win rate against the average of all augments (white mark)
                       </div>
                     </div>
-                  )}
-                  <div className="px-4 pb-4">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => navigate(`/augments/${selected.id}`)}
-                    >
-                      Open augment page
-                    </Button>
-                  </div>
-                </aside>
-              )}
-            </div>
+                    {selected.champions.length > 0 && (
+                      <div className="px-4">
+                        <div className="mb-2 text-caption font-medium text-lol-text">Mostly on</div>
+                        <div className="flex flex-col gap-1.5">
+                          {selected.champions.slice(0, 6).map((c) => (
+                            <button
+                              type="button"
+                              key={c.champion_id}
+                              onClick={() => navigate(`/champions/${c.champion_id}`)}
+                              className="flex items-center gap-2.5 rounded-inner border border-line bg-black/25 px-2.5 py-1.5 text-left transition-colors hover:border-line-hover"
+                            >
+                              <ChampionIcon
+                                championId={c.champion_id}
+                                size={38}
+                                className="rounded-tile"
+                              />
+                              <span className="min-w-0 flex-1 truncate text-body font-semibold text-lol-text-bright">
+                                {getChampionName(champData, c.champion_id)}
+                              </span>
+                              <span className="shrink-0 text-caption tabular-nums text-lol-text">
+                                {formatNumber(c.picks)}x
+                              </span>
+                              <WinRateBar wins={c.wins} total={c.picks} />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <div className="px-4 pb-4">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => navigate(`/augments/${selected.id}`)}
+                      >
+                        Open augment page
+                      </Button>
+                    </div>
+                  </aside>
+                )}
+              </div>
+            )}
+          </section>
+          {!loading && tableRows.length > 0 && (
+            <StatTable
+              storageKey="augments"
+              title="All augments"
+              rows={tableRows}
+              groups={RARITIES.map((r) => r.label)}
+              columns={columns}
+              onOpen={openAugment}
+            />
           )}
-        </section>
-      </div>
-    </QualityModeContext.Provider>
+        </div>
+      </QualityModeContext.Provider>
+    </HoverTipsContext.Provider>
   );
 }

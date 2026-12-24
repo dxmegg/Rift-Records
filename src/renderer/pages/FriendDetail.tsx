@@ -1,7 +1,7 @@
 import { useViewState } from "../hooks/useViewState";
 import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { useChampionData, getChampionName, useItemData } from "../hooks/useChampions";
 import type {
   TeammateChampionStats,
@@ -11,6 +11,7 @@ import type {
 } from "../lib/types";
 import ChampionIcon from "../components/ChampionIcon";
 import { EmptyState } from "../components/EmptyState";
+import { Button } from "../components/ui/button";
 import ItemIcon from "../components/ItemIcon";
 import { MatchRow } from "../components/MatchRow";
 import { Panel } from "../components/Panel";
@@ -26,6 +27,11 @@ import { QualityValue } from "../components/QualityValue";
 import { rateBarColor } from "../components/TrendRate";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 import { isArenaQueue, qualityMode } from "../../shared/queues";
+import { PeriodButtons } from "../components/PeriodButtons";
+import { FilterChip } from "../components/FilterChip";
+import { useActiveAccount } from "../hooks/useActiveAccount";
+import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
+import type { HomeTimePeriod } from "../../shared/api";
 
 export default function FriendDetail() {
   const { key = "" } = useParams();
@@ -35,9 +41,20 @@ export default function FriendDetail() {
   const scopedQueue = useHistoryScopeQueue();
   const champData = useChampionData();
   const itemData = useItemData();
-  const { data, loading, error } = useIpc<TeammateDetail | null>(
-    () => window.api.getTeammateDetail(key, scopedQueue, enemies ? "enemies" : "friends"),
-    [key, scopedQueue, enemies],
+  const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("friends.timePeriod", "full");
+  const [activeAccount] = useActiveAccount();
+  const account = activeAccount === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccount;
+  const [compare, setCompare] = useViewState("friendDetail.compare", false);
+  const { data, loading, error, refetch } = useScopedIpc<TeammateDetail | null>(
+    () =>
+      window.api.getTeammateDetail(
+        key,
+        scopedQueue,
+        enemies ? "enemies" : "friends",
+        timePeriod,
+        account,
+      ),
+    [key, scopedQueue, enemies ? 1 : 0, timePeriod, account],
   );
   const [puuids, setPuuids] = useState<string[] | null>(null);
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -50,12 +67,18 @@ export default function FriendDetail() {
   );
   const [showAllChampions, setShowAllChampions] = useState(false);
   const [visibleMatches, setVisibleMatches] = useState(SCROLL_PAGE);
-  useEffect(() => setVisibleMatches(SCROLL_PAGE), [key, scopedQueue, enemies]);
+  useEffect(() => setVisibleMatches(SCROLL_PAGE), [key, scopedQueue, enemies, timePeriod, account]);
 
   const switchRelation = useCallback(
     async (target: "friends" | "enemies") => {
       if ((enemies && target === "enemies") || (!enemies && target === "friends")) return;
-      const result = await window.api.getTeammateDetail(key, scopedQueue, target);
+      const result = await window.api.getTeammateDetail(
+        key,
+        scopedQueue,
+        target,
+        timePeriod,
+        account,
+      );
       if (!result) {
         setSwitchMessage("This player has no games in the other relation.");
         window.setTimeout(() => setSwitchMessage(null), 2200);
@@ -67,7 +90,7 @@ export default function FriendDetail() {
           : `/friends/${encodeURIComponent(key)}`,
       );
     },
-    [enemies, key, navigate, scopedQueue],
+    [enemies, key, navigate, scopedQueue, timePeriod, account],
   );
 
   useEffect(() => {
@@ -104,7 +127,7 @@ export default function FriendDetail() {
   );
 
   if (loading) {
-    return <div className="text-lol-text text-center mt-20">Loading...</div>;
+    return <EmptyState variant="roomy" text="Loading player..." />;
   }
 
   if (!data) {
@@ -118,6 +141,7 @@ export default function FriendDetail() {
             ← {enemies ? "Enemies" : "Friends"}
           </Link>
           <RelationChips enemies={enemies} onSelect={switchRelation} />
+          <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
           {switchMessage && (
             <span className="rounded-tile border border-lol-border bg-card-active text-lol-text-bright px-3 py-1.5 text-caption">
               {switchMessage}
@@ -128,9 +152,16 @@ export default function FriendDetail() {
           <EmptyState
             variant="roomy"
             text={
-              error ? `Could not load this player: ${error}` : "No games found with this player."
+              error
+                ? `Could not load this player: ${error}`
+                : "No games with this player for this queue, period and account."
             }
           />
+          {error && (
+            <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          )}
         </Panel>
       </div>
     );
@@ -144,15 +175,14 @@ export default function FriendDetail() {
     player.deaths > 0
       ? (player.kills + player.assists) / player.deaths
       : player.kills + player.assists;
-  // Their score is computed per game rather than stored, so average what we have
-  const selectedStats = (m: TeammateMatch) => (enemies ? m.score : m.friend.score);
-  const selectedBadge = (m: TeammateMatch) => (enemies ? m.score_badge : m.friend.score_badge);
-  const scored = matches.filter((m) => selectedStats(m) != null);
-  const avgScore = scored.length
-    ? scored.reduce((sum, m) => sum + (selectedStats(m) ?? 0), 0) / scored.length
-    : null;
-  const mvps = matches.filter((m) => selectedBadge(m) === "MVP").length;
-  const aces = matches.filter((m) => selectedBadge(m) === "ACE").length;
+  // The row holds one side and `friend` the other: theirs is the row among enemies
+  const theirs = (m: TeammateMatch) => (enemies ? m : m.friend);
+  const yours = (m: TeammateMatch) => (enemies ? m.friend : m);
+  const their = sideTotals(matches, theirs);
+  const your = sideTotals(matches, yours);
+  const mvps = matches.filter((m) => theirs(m).score_badge === "MVP").length;
+  const aces = matches.filter((m) => theirs(m).score_badge === "ACE").length;
+  const yourChampions = championTotals(matches, yours);
   const displayWinRate = player.games > 0 ? (displayWins / player.games) * 100 : 0;
   const sortedChampions = [...player.champions].sort((a, b) => {
     if (championSort === "winRate") {
@@ -179,12 +209,18 @@ export default function FriendDetail() {
             kills: 0,
             deaths: 0,
             assists: 0,
+            yourKills: 0,
+            yourDeaths: 0,
+            yourAssists: 0,
           };
           current.games += 1;
           current.wins += match.win ? 1 : 0;
-          current.kills += match.kills;
-          current.deaths += match.deaths;
-          current.assists += match.assists;
+          current.kills += theirs(match).kills;
+          current.deaths += theirs(match).deaths;
+          current.assists += theirs(match).assists;
+          current.yourKills += yours(match).kills;
+          current.yourDeaths += yours(match).deaths;
+          current.yourAssists += yours(match).assists;
           groups.set(match.queue_id, current);
           return groups;
         },
@@ -197,55 +233,17 @@ export default function FriendDetail() {
             kills: number;
             deaths: number;
             assists: number;
+            yourKills: number;
+            yourDeaths: number;
+            yourAssists: number;
           }
         >(),
       )
       .values(),
   ).sort((a, b) => b.games - a.games);
-  const multikills = matches.reduce(
-    (totals, match) => ({
-      double: totals.double + match.double_kills,
-      triple: totals.triple + match.triple_kills,
-      quadra: totals.quadra + match.quadra_kills,
-      penta: totals.penta + match.penta_kills,
-    }),
-    { double: 0, triple: 0, quadra: 0, penta: 0 },
-  );
-  const totalKills = matches.reduce((sum, match) => sum + match.kills, 0);
-  const totalDeaths = matches.reduce((sum, match) => sum + match.deaths, 0);
-  const totalAssists = matches.reduce((sum, match) => sum + match.assists, 0);
-  const arenaMatches = matches.filter((match) => isArenaQueue(match.queue_id));
-  const isArenaOnly = matches.length > 0 && arenaMatches.length === matches.length;
-  const csMatches = matches.filter(
-    (match) => !isArenaQueue(match.queue_id) && typeof match.cs === "number",
-  );
-  const csDuration = csMatches.reduce((sum, match) => sum + match.game_duration, 0);
-  const visionMatches = matches.filter((match) => match.vision_score != null);
-  const avgDamage =
-    matches.length > 0
-      ? matches.reduce(
-          (sum, match) =>
-            sum + (enemies ? match.total_damage_dealt : match.friend.total_damage_dealt),
-          0,
-        ) / matches.length
-      : 0;
-  const itemCounts = new Map<number, number>();
-  for (const match of matches) {
-    for (const itemId of [
-      match.item0,
-      match.item1,
-      match.item2,
-      match.item3,
-      match.item4,
-      match.item5,
-      match.item6,
-    ]) {
-      if (itemId && itemId > 0) itemCounts.set(itemId, (itemCounts.get(itemId) ?? 0) + 1);
-    }
-  }
-  const topItems = Array.from(itemCounts.entries())
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, 8);
+  const isArenaOnly = matches.length > 0 && matches.every((m) => isArenaQueue(m.queue_id));
+  // No wards in ARAM, so the card shows only when some game has a vision score
+  const hasVision = matches.some((m) => (theirs(m).vision_score ?? 0) > 0);
 
   const topChampionId = player.champions.reduce<TeammateChampionStats | null>(
     (best, c) => (!best || c.games > best.games ? c : best),
@@ -253,7 +251,7 @@ export default function FriendDetail() {
   )?.champion_id;
   const metrics: { label: string; value: ReactNode; sub: string }[] = [
     {
-      label: "Record",
+      label: enemies ? "Your record" : "Record together",
       value: `${displayWins}W / ${displayLosses}L`,
       sub: `${displayWinRate.toFixed(1)}% win rate`,
     },
@@ -264,12 +262,14 @@ export default function FriendDetail() {
           {kdaRatio(player.kills, player.deaths, player.assists)}
         </QualityValue>
       ),
-      sub: `${avg(player.kills)} / ${avg(player.deaths)} / ${avg(player.assists)} per game`,
+      sub: compare
+        ? `You: ${kdaRatio(your.kills, your.deaths, your.assists)}`
+        : `${avg(player.kills)} / ${avg(player.deaths)} / ${avg(player.assists)} per game`,
     },
     {
-      label: "Avg score",
-      value: avgScore != null ? avgScore.toFixed(0) : "—",
-      sub: `${mvps} MVP · ${aces} ACE`,
+      label: "Their avg score",
+      value: their.score != null ? their.score.toFixed(0) : "—",
+      sub: compare ? `You: ${your.score?.toFixed(0) ?? "—"}` : `${mvps} MVP · ${aces} ACE`,
     },
     {
       label: enemies ? "Games against" : "Games together",
@@ -344,6 +344,17 @@ export default function FriendDetail() {
         </div>
       </SplashHero>
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1 rounded-tile border border-line bg-lol-card p-1">
+          <FilterChip active={!compare} onClick={() => setCompare(false)}>
+            Theirs
+          </FilterChip>
+          <FilterChip active={compare} onClick={() => setCompare(true)}>
+            Compare with yours
+          </FilterChip>
+        </div>
+        <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
+      </div>
       <SectionHeading title="Their champions" aside={`${player.champions.length} champions`} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-caption text-lol-text">
@@ -392,17 +403,47 @@ export default function FriendDetail() {
         </button>
       )}
 
+      {compare && (
+        <>
+          <SectionHeading
+            title="Your champions"
+            aside={
+              yourChampions.length > 8
+                ? `top 8 of ${yourChampions.length}`
+                : `${yourChampions.length} champions`
+            }
+          />
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {yourChampions.slice(0, 8).map((c) => (
+              <ChampionRow
+                key={c.champion_id}
+                champ={c}
+                champData={champData}
+                mode={qualityMode(scopedQueue)}
+              />
+            ))}
+          </div>
+        </>
+      )}
+
       <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-2">
-        <div>
+        <div className={compare ? "lg:col-span-2" : ""}>
           <SectionHeading title="Queue breakdown" source="MATCH-V5" />
           <Panel>
             <div className="space-y-2">
+              <div className={`${queueColumns(compare)} text-caption font-bold text-lol-text`}>
+                <span>Queue</span>
+                <span className="text-right">Games</span>
+                <span className="text-right">{enemies ? "You win" : "Win rate"}</span>
+                <span className="text-right">Their KDA</span>
+                {compare && <span className="text-right">Your KDA</span>}
+              </div>
               {queueBreakdown.map((queue) => {
                 const relationWins = enemies ? queue.games - queue.wins : queue.wins;
                 return (
                   <div
                     key={queue.queueId}
-                    className="grid grid-cols-[minmax(0,1fr)_48px_72px_72px] items-center gap-2 border-b border-white/[0.04] py-2 last:border-b-0"
+                    className={`${queueColumns(compare)} border-b border-white/[0.04] py-2 last:border-b-0`}
                   >
                     <span className="truncate text-caption font-semibold text-lol-text-bright">
                       {queueLabel(queue.queueId)}
@@ -416,6 +457,11 @@ export default function FriendDetail() {
                     <span className="text-right text-caption font-mono tabular-nums text-lol-text">
                       {kdaRatio(queue.kills, queue.deaths, queue.assists)}
                     </span>
+                    {compare && (
+                      <span className="text-right text-caption font-mono tabular-nums text-lol-text">
+                        {kdaRatio(queue.yourKills, queue.yourDeaths, queue.yourAssists)}
+                      </span>
+                    )}
                   </div>
                 );
               })}
@@ -424,23 +470,28 @@ export default function FriendDetail() {
         </div>
 
         <div>
-          <SectionHeading title="Multikills" source="MATCH-V5" />
+          <SectionHeading title="Their multikills" source="MATCH-V5" />
           <Panel>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[
-                ["Double", multikills.double],
-                ["Triple", multikills.triple],
-                ["Quadra", multikills.quadra],
-                ["Penta", multikills.penta],
-              ].map(([label, value]) => (
+              {(
+                [
+                  ["Double", "double"],
+                  ["Triple", "triple"],
+                  ["Quadra", "quadra"],
+                  ["Penta", "penta"],
+                ] as const
+              ).map(([label, kind]) => (
                 <div
                   key={label}
                   className="rounded-tile border border-lol-border/60 bg-black/10 p-3"
                 >
                   <div className="text-label font-bold text-lol-text">{label}</div>
                   <div className="mt-1 text-section font-bold font-mono tabular-nums text-lol-text-bright">
-                    {value}
+                    {their.multikills[kind]}
                   </div>
+                  {compare && (
+                    <div className="text-caption text-lol-text">You: {your.multikills[kind]}</div>
+                  )}
                 </div>
               ))}
             </div>
@@ -449,81 +500,77 @@ export default function FriendDetail() {
 
         <div>
           <SectionHeading
-            title={enemies ? "Avg performance against" : "Avg performance together"}
+            title={enemies ? "Their average against you" : "Their average with you"}
             source="MATCH-V5"
           />
           <div className="grid grid-cols-2 gap-3">
             <StatCard
               label="Avg KDA"
-              value={kdaRatio(totalKills, totalDeaths, totalAssists)}
-              subtext={`${(totalKills / matches.length).toFixed(1)} / ${(totalDeaths / matches.length).toFixed(1)} / ${(totalAssists / matches.length).toFixed(1)} per game`}
+              value={kdaRatio(their.kills, their.deaths, their.assists)}
+              subtext={
+                compare
+                  ? `You: ${kdaRatio(your.kills, your.deaths, your.assists)}`
+                  : `${avg(their.kills)} / ${avg(their.deaths)} / ${avg(their.assists)} per game`
+              }
             />
             <StatCard
               label="Avg CS/min"
-              value={
-                isArenaOnly
-                  ? "—"
-                  : csMatches.length > 0 && csDuration > 0
-                    ? (
-                        (csMatches.reduce((sum, match) => sum + (match.cs ?? 0), 0) * 60) /
-                        csDuration
-                      ).toFixed(1)
-                    : "—"
-              }
+              value={isArenaOnly ? "—" : (their.csPerMin?.toFixed(1) ?? "—")}
               subtext={
                 isArenaOnly
                   ? "Not applicable (Arena)"
-                  : csMatches.length > 0
-                    ? `${csMatches.length} games with CS data`
-                    : "CS data unavailable"
+                  : compare
+                    ? `You: ${your.csPerMin?.toFixed(1) ?? "—"}`
+                    : their.csPerMin != null
+                      ? `Games counted: ${their.csGames}`
+                      : "CS unavailable"
               }
             />
-            <StatCard
-              label="Avg vision"
-              value={
-                visionMatches.length > 0
-                  ? (
-                      visionMatches.reduce((sum, match) => sum + (match.vision_score ?? 0), 0) /
-                      visionMatches.length
-                    ).toFixed(1)
-                  : "—"
-              }
-              subtext={
-                visionMatches.length > 0
-                  ? `${visionMatches.length} games with vision data`
-                  : "No vision data tracked for these games."
-              }
-            />
+            {hasVision && (
+              <StatCard
+                label="Avg vision"
+                value={their.vision?.toFixed(1) ?? "—"}
+                subtext={compare ? `You: ${your.vision?.toFixed(1) ?? "—"}` : "Per game"}
+              />
+            )}
             <StatCard
               label="Avg damage"
-              value={formatNumber(Math.round(avgDamage))}
-              subtext="Damage dealt per game"
+              value={formatNumber(Math.round(their.damage))}
+              subtext={
+                compare ? `You: ${formatNumber(Math.round(your.damage))}` : "Damage dealt per game"
+              }
             />
           </div>
         </div>
 
-        {topItems.length > 0 && (
-          <div>
-            <SectionHeading title="Top items built" source="MATCH-V5" />
-            <Panel>
-              <div className="space-y-2">
-                {topItems.map(([itemId, picks]) => (
-                  <div
-                    key={itemId}
-                    className="flex items-center gap-3 border-b border-white/[0.04] py-2 last:border-b-0"
-                  >
-                    <ItemIcon itemId={itemId} size={36} />
-                    <span className="min-w-0 flex-1 truncate text-caption font-semibold text-lol-text-bright">
-                      {itemData[itemId]?.name ?? `Item ${itemId}`}
-                    </span>
-                    <span className="text-caption font-mono tabular-nums text-lol-text">
-                      {picks}x
-                    </span>
+        {(compare ? [their, your] : [their]).map(
+          (side, i) =>
+            side.topItems.length > 0 && (
+              <div key={i}>
+                <SectionHeading
+                  title={i === 0 ? "Their top items" : "Your top items"}
+                  source="MATCH-V5"
+                />
+                <Panel>
+                  <div className="space-y-2">
+                    {side.topItems.map(([itemId, picks]) => (
+                      <div
+                        key={itemId}
+                        className="flex items-center gap-3 border-b border-white/[0.04] py-2 last:border-b-0"
+                      >
+                        <ItemIcon itemId={itemId} size={36} />
+                        <span className="min-w-0 flex-1 truncate text-caption font-semibold text-lol-text-bright">
+                          {itemData[itemId]?.name ?? `Item ${itemId}`}
+                        </span>
+                        <span className="text-caption font-mono tabular-nums text-lol-text">
+                          {picks}x
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                </Panel>
               </div>
-            </Panel>
-          </div>
+            ),
         )}
       </div>
       <SectionHeading title={enemies ? "Match history against them" : "Match history together"} />
@@ -562,6 +609,78 @@ export default function FriendDetail() {
       </Panel>
     </div>
   );
+}
+
+const queueColumns = (compare: boolean) =>
+  `grid items-center gap-2 ${compare ? "grid-cols-[minmax(0,1fr)_48px_72px_72px_72px]" : "grid-cols-[minmax(0,1fr)_48px_72px_72px]"}`;
+
+type ChampionTotals = Pick<
+  TeammateChampionStats,
+  "champion_id" | "games" | "wins" | "kills" | "deaths" | "assists"
+>;
+
+type SideOf = (m: TeammateMatch) => TeammateMatch | TeammateMatch["friend"];
+
+// One side's numbers over the shared games
+function sideTotals(matches: TeammateMatch[], side: SideOf) {
+  const sum = (list: TeammateMatch[], pick: (m: TeammateMatch) => number) =>
+    list.reduce((total, m) => total + pick(m), 0);
+  const scored = matches.filter((m) => side(m).score != null);
+  const csMatches = matches.filter(
+    (m) => !isArenaQueue(m.queue_id) && typeof side(m).cs === "number",
+  );
+  const csDuration = sum(csMatches, (m) => m.game_duration);
+  const visionMatches = matches.filter((m) => side(m).vision_score != null);
+  const items = new Map<number, number>();
+  for (const match of matches) {
+    const s = side(match);
+    for (const id of [s.item0, s.item1, s.item2, s.item3, s.item4, s.item5, s.item6]) {
+      if (id && id > 0) items.set(id, (items.get(id) ?? 0) + 1);
+    }
+  }
+  return {
+    kills: sum(matches, (m) => side(m).kills),
+    deaths: sum(matches, (m) => side(m).deaths),
+    assists: sum(matches, (m) => side(m).assists),
+    score: scored.length ? sum(scored, (m) => side(m).score ?? 0) / scored.length : null,
+    multikills: {
+      double: sum(matches, (m) => side(m).double_kills ?? 0),
+      triple: sum(matches, (m) => side(m).triple_kills ?? 0),
+      quadra: sum(matches, (m) => side(m).quadra_kills ?? 0),
+      penta: sum(matches, (m) => side(m).penta_kills ?? 0),
+    },
+    csGames: csMatches.length,
+    csPerMin: csDuration > 0 ? (sum(csMatches, (m) => side(m).cs ?? 0) * 60) / csDuration : null,
+    vision: visionMatches.length
+      ? sum(visionMatches, (m) => side(m).vision_score ?? 0) / visionMatches.length
+      : null,
+    damage: matches.length ? sum(matches, (m) => side(m).total_damage_dealt) / matches.length : 0,
+    topItems: Array.from(items.entries())
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 8),
+  };
+}
+
+function championTotals(matches: TeammateMatch[], side: SideOf): ChampionTotals[] {
+  const totals = new Map<number, ChampionTotals>();
+  for (const match of matches) {
+    const s = side(match);
+    const champ = totals.get(s.champion_id) ?? {
+      champion_id: s.champion_id,
+      games: 0,
+      wins: 0,
+      kills: 0,
+      deaths: 0,
+      assists: 0,
+    };
+    champ.games++;
+    if (s.win) champ.wins++;
+    champ.kills += s.kills;
+    champ.deaths += s.deaths;
+    champ.assists += s.assists;
+    totals.set(s.champion_id, champ);
+  }
+  return Array.from(totals.values()).sort((a, b) => b.games - a.games);
 }
 
 function SectionHeading({
@@ -625,7 +744,7 @@ function ChampionRow({
   mode,
   featured = false,
 }: {
-  champ: TeammateChampionStats;
+  champ: ChampionTotals;
   champData: any;
   invertWinRate?: boolean;
   mode: QualityMode | null;
@@ -694,7 +813,7 @@ function ChampionRow({
         <div className="truncate text-body font-semibold text-lol-text-bright">{name}</div>
         <div className="truncate text-caption text-lol-text">{stats}</div>
       </div>
-      <span className="hidden h-1 w-12 shrink-0 overflow-hidden rounded-full bg-white/10 2xl:block">
+      <span className="hidden h-1 w-12 shrink-0 overflow-hidden rounded-full bg-white/10 min-[120rem]:block">
         <span className="block h-full" style={barStyle} />
       </span>
       <QualityValue

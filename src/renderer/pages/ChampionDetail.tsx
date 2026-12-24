@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { QualityModeContext, QualityValue, useQualityMode } from "../components/QualityValue";
 import { rateColor, rateTier, WinRate } from "../components/TrendRate";
-import { qualityMode } from "../../shared/queues";
+import { modeLabel, qualityMode, QUEUE_SCOPE_MAYHEM } from "../../shared/queues";
 import { scoreClass } from "../lib/quality";
 import { ChevronDown, History } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -31,7 +31,9 @@ import {
   useItemData,
   useRuneData,
 } from "../hooks/useChampions";
-import { useIpc } from "../hooks/useIpc";
+import { useIpc, useScopedIpc } from "../hooks/useIpc";
+import { Segmented } from "../components/ChampionMeta";
+import { TIER_MIN_GAMES } from "../../shared/tiers";
 import { useViewState } from "../hooks/useViewState";
 import { useListPlace } from "../hooks/useListPlace";
 import { BackLink } from "../components/BackLink";
@@ -324,12 +326,14 @@ function WeeklyBars({
   total,
   won,
   overall,
+  overallGames,
 }: {
   entries: ChampionWeeklyWinRate[];
   total: number;
   won: number;
   // Win rate of the whole selected period, drawn as a dashed reference line
   overall: number | null;
+  overallGames: number;
 }) {
   const fmt = (t: number) =>
     new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
@@ -352,7 +356,7 @@ function WeeklyBars({
         {overall != null && (
           <span className="flex items-center gap-2 text-[11px] text-lol-text-bright/85">
             <span className="block w-5 border-t-2 border-dashed border-lavender" />
-            Selected period {overall.toFixed(1)}%
+            Selected period {overall.toFixed(1)}% · {overallGames} games
           </span>
         )}
       </div>
@@ -423,6 +427,109 @@ function WeeklyBars({
   );
 }
 
+// The same champion over every participant of the saved games, not just the user
+function EveryoneBuild({
+  championId,
+  queue,
+  patch,
+}: {
+  championId: number;
+  queue: number;
+  patch?: string;
+}) {
+  const augmentData = useAugmentData(patch);
+  const itemData = useItemData(patch);
+  const { data, loading, error, refetch } = useScopedIpc(
+    () => window.api.getChampionMeta(championId, queue, patch),
+    [championId, queue, patch],
+  );
+  if (error) {
+    return (
+      <div className="flex flex-wrap items-center justify-center gap-2 text-body text-lol-text">
+        <p role="status">Everyone's builds could not be loaded.</p>
+        <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+  if (loading || !data) return <Empty text="Loading…" />;
+  if (data.games === 0) return <Empty text="No saved games with this champion" />;
+
+  const mode = qualityMode(queue);
+  const hasAugments = mode === "mayhem" || mode === "arena";
+  const hint = `${formatNumber(data.games)} saved picks · all players · ${queue === QUEUE_SCOPE_MAYHEM ? "Mayhem" : modeLabel(queue)} · ${patch ? `patch ${patch}` : "all time"}`;
+  const best = `Best win rate, at least ${TIER_MIN_GAMES} games`;
+  return (
+    <div
+      className={`grid grid-cols-1 gap-[var(--theme-space-gap)] ${hasAugments ? "xl:grid-cols-3" : "xl:grid-cols-2"}`}
+    >
+      <Section title="Most common build" hint={hint}>
+        {data.build ? (
+          <div className="grid grid-cols-1 gap-2">
+            {data.build.items.map((itemId) => (
+              <Link
+                key={itemId}
+                to={`/items/${itemId}`}
+                className="flex items-center gap-3 rounded-card bg-white/[0.035] px-2 py-2"
+              >
+                <ItemIcon itemId={itemId} size={38} patch={patch} />
+                <span className="truncate text-body text-lol-text-bright">
+                  {getItemName(itemData, itemId)}
+                </span>
+              </Link>
+            ))}
+            <p className="text-caption tabular-nums text-lol-text">
+              {formatNumber(data.build.games)}x together
+            </p>
+            <WinRateBar wins={data.build.wins} total={data.build.games} />
+          </div>
+        ) : (
+          <Empty />
+        )}
+      </Section>
+      <Section title="Items by win rate" hint={best}>
+        {data.items.length > 0 ? (
+          <div className="grid grid-cols-1 gap-2">
+            {data.items.map((item) => (
+              <RateTile
+                key={item.id}
+                to={`/items/${item.id}`}
+                icon={<ItemIcon itemId={item.id} size={38} patch={patch} />}
+                name={getItemName(itemData, item.id)}
+                games={item.games}
+                wins={item.wins}
+              />
+            ))}
+          </div>
+        ) : (
+          <Empty />
+        )}
+      </Section>
+      {hasAugments && (
+        <Section title="Augments by win rate" hint={best}>
+          {data.augments.length > 0 ? (
+            <div className="grid grid-cols-1 gap-2">
+              {data.augments.map((augment) => (
+                <RateTile
+                  key={augment.id}
+                  to={`/augments/${augment.id}`}
+                  icon={<AugmentIcon augmentId={augment.id} size={38} />}
+                  name={getAugmentName(augmentData, augment.id)}
+                  games={augment.games}
+                  wins={augment.wins}
+                />
+              ))}
+            </div>
+          ) : (
+            <Empty />
+          )}
+        </Section>
+      )}
+    </div>
+  );
+}
+
 export default function ChampionDetail() {
   const { championId = "" } = useParams<{ championId: string }>();
   // "/champions/all" is the same page over every champion; the queries read null as "no champion filter"
@@ -434,6 +541,9 @@ export default function ChampionDetail() {
   const [queue, setQueue] = useViewState<number | undefined>("champions.queue", undefined);
   const scopedQueue = useScopedQueue(queue);
   const [dataMode] = useActiveMode();
+  const [buildScope, setBuildScope] = useViewState("champions.buildScope", "mine");
+  // Modes are never mixed; with no single mode picked it is Mayhem, as on the tier list
+  const everyoneQueue = scopedQueue ?? QUEUE_SCOPE_MAYHEM;
   const [activeAccountRaw] = useActiveAccount();
   const account = activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
 
@@ -619,6 +729,7 @@ export default function ChampionDetail() {
             {id === null ? "No games" : "No games with this champion"} for the selected filters.
           </p>
         )}
+        {id !== null && <EveryoneBuild championId={id} queue={everyoneQueue} patch={patch} />}
       </div>
     );
   }
@@ -709,7 +820,8 @@ export default function ChampionDetail() {
                   </QualityValue>
                 </span>
                 <span className="text-lol-text-bright/80">
-                  {formatNumber(games)} games · {formatNumber(wins)}W {formatNumber(games - wins)}L
+                  {formatNumber(games)} {games === 1 ? "game" : "games"} · {formatNumber(wins)}W{" "}
+                  {formatNumber(games - wins)}L
                 </span>
                 {id !== null && champData[id]?.class && (
                   <span className="rounded-tile bg-white/[0.08] px-2 py-0.5 text-[12px] font-semibold text-lol-text-bright">
@@ -797,6 +909,7 @@ export default function ChampionDetail() {
                 entries={weeks.entries}
                 total={weeks.total}
                 won={weeks.won}
+                overallGames={globalDetail?.games ?? 0}
                 overall={
                   globalDetail && globalDetail.games > 0
                     ? (globalDetail.wins / globalDetail.games) * 100
@@ -924,50 +1037,66 @@ export default function ChampionDetail() {
           </div>
         )}
 
-        <h2
-          id="champion-build"
-          className="scroll-mt-4 text-section font-semibold tracking-[-0.044em] text-lol-text-bright"
-        >
-          How {name} <span className="text-lol-text">is built.</span>
-        </h2>
-        <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-2">
-          <Section title="Most built items">
-            {topItems.length > 0 ? (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {topItems.map((item) => (
-                  <RateTile
-                    key={item.item_id}
-                    to={`/items/${item.item_id}`}
-                    icon={<ItemIcon itemId={item.item_id} size={38} patch={patch} />}
-                    name={getItemName(itemData, item.item_id)}
-                    games={item.picks}
-                    wins={item.wins}
-                  />
-                ))}
-              </div>
-            ) : (
-              <Empty />
-            )}
-          </Section>
-          <Section title="Most picked augments">
-            {topAugments.length > 0 ? (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {topAugments.map((a) => (
-                  <RateTile
-                    key={a.augment_id}
-                    to={`/augments/${a.augment_id}`}
-                    icon={<AugmentIcon augmentId={a.augment_id} size={38} />}
-                    name={getAugmentName(augmentData, a.augment_id)}
-                    games={a.picks}
-                    wins={a.wins}
-                  />
-                ))}
-              </div>
-            ) : (
-              <Empty />
-            )}
-          </Section>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2
+            id="champion-build"
+            className="scroll-mt-4 text-section font-semibold tracking-[-0.044em] text-lol-text-bright"
+          >
+            How {name} <span className="text-lol-text">is built.</span>
+          </h2>
+          {id !== null && (
+            <Segmented
+              items={[
+                { name: "mine", label: "Mine" },
+                { name: "everyone", label: "Everyone" },
+              ]}
+              value={buildScope}
+              onChange={setBuildScope}
+            />
+          )}
         </div>
+        {id !== null && buildScope === "everyone" ? (
+          <EveryoneBuild championId={id} queue={everyoneQueue} patch={patch} />
+        ) : (
+          <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-2">
+            <Section title="Most built items">
+              {topItems.length > 0 ? (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {topItems.map((item) => (
+                    <RateTile
+                      key={item.item_id}
+                      to={`/items/${item.item_id}`}
+                      icon={<ItemIcon itemId={item.item_id} size={38} patch={patch} />}
+                      name={getItemName(itemData, item.item_id)}
+                      games={item.picks}
+                      wins={item.wins}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <Empty />
+              )}
+            </Section>
+            <Section title="Most picked augments">
+              {topAugments.length > 0 ? (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {topAugments.map((a) => (
+                    <RateTile
+                      key={a.augment_id}
+                      to={`/augments/${a.augment_id}`}
+                      icon={<AugmentIcon augmentId={a.augment_id} size={38} />}
+                      name={getAugmentName(augmentData, a.augment_id)}
+                      games={a.picks}
+                      wins={a.wins}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <Empty />
+              )}
+            </Section>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-3">
           {(

@@ -2,6 +2,10 @@ import { useListPlace } from "../hooks/useListPlace";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ItemData, OwnedItemStats, OwnedItemStatsResult } from "../lib/types";
+import type { HomeTimePeriod } from "../../shared/api";
+import { PeriodButtons } from "../components/PeriodButtons";
+import { StatTable, type StatColumn } from "../components/StatTable";
+import { HoverTipsContext } from "../components/HoverTips";
 import ItemIcon from "../components/ItemIcon";
 import { mergeItemsByName } from "../../shared/item-merge";
 import QueueSelect from "../components/QueueSelect";
@@ -20,7 +24,7 @@ import { useScopedQueue } from "../lib/historyScope";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useViewState } from "../hooks/useViewState";
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
-import { isAugmentQueue, qualityMode } from "../../shared/queues";
+import { qualityMode } from "../../shared/queues";
 import { formatNumber, formatPatch } from "../lib/format";
 import { PageHeader } from "../components/SplashHero";
 
@@ -250,6 +254,7 @@ export default function Items() {
   const [queue, setQueue] = useViewState<number | undefined>("items.queue", undefined);
   const [patch, setPatch] = useViewState<string | undefined>("items.patch", undefined);
   const scopedQueue = useScopedQueue(queue);
+  const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("items.timePeriod", "full");
   const [activeAccountRaw] = useActiveAccount();
   const account = activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
   const itemData = useItemData(patch);
@@ -263,8 +268,8 @@ export default function Items() {
     error,
     refetch,
   } = useScopedIpc(
-    () => window.api.getOwnedItemStats(patch, scopedQueue, account),
-    [patch, scopedQueue, account],
+    () => window.api.getOwnedItemStats(patch, scopedQueue, account, timePeriod),
+    [patch, scopedQueue, account, timePeriod],
   );
   const patches = patchOptions?.patches ?? [];
   const currentPatch = patch ?? patches[0];
@@ -273,18 +278,18 @@ export default function Items() {
   const { data: previousResult, error: previousError } = useScopedIpc(
     () =>
       previousPatch
-        ? window.api.getOwnedItemStats(previousPatch, scopedQueue, account)
+        ? window.api.getOwnedItemStats(previousPatch, scopedQueue, account, timePeriod)
         : Promise.resolve(null),
-    [previousPatch, scopedQueue, account],
+    [previousPatch, scopedQueue, account, timePeriod],
   );
 
   // With all patches selected the list is all-time, but the trend still compares two patches
   const { data: newestResult, error: newestError } = useScopedIpc(
     () =>
       !patch && currentPatch
-        ? window.api.getOwnedItemStats(currentPatch, scopedQueue, account)
+        ? window.api.getOwnedItemStats(currentPatch, scopedQueue, account, timePeriod)
         : Promise.resolve(null),
-    [patch, currentPatch, scopedQueue, account],
+    [patch, currentPatch, scopedQueue, account, timePeriod],
   );
 
   const rows = useMemo<Row[]>(() => {
@@ -384,10 +389,10 @@ export default function Items() {
               .map(Number)
               .filter((other) => other !== id && name && itemData[other].name === name),
           ];
-          return window.api.getOwnedItemDetail(ids, patch, scopedQueue, account);
+          return window.api.getOwnedItemDetail(ids, patch, scopedQueue, account, timePeriod);
         }),
       ),
-    [detailIds.join(), patch, scopedQueue, account],
+    [detailIds.join(), patch, scopedQueue, account, timePeriod],
   );
   const details = new Map(
     (detailList ?? []).map(
@@ -445,317 +450,372 @@ export default function Items() {
 
   const place = useListPlace(
     "items",
-    JSON.stringify([account, scopedQueue, patch, minGames, search, sort]),
+    JSON.stringify([account, scopedQueue, patch, timePeriod, minGames, search, sort]),
     statsResult != null,
   );
+  const columns: StatColumn<Row>[] = [
+    {
+      key: "name",
+      label: "Item",
+      left: true,
+      value: (r) => r.name,
+      render: (r) => (
+        <span className="flex items-center gap-2 font-semibold text-lol-text-bright">
+          <ItemIcon itemId={r.id} size={32} patch={patch} />
+          {r.name}
+        </span>
+      ),
+    },
+    { key: "games", label: "Games", value: (r) => r.games, render: (r) => formatNumber(r.games) },
+    { key: "winRate", label: "Win rate", value: winRate, render: rated },
+    { key: "kda", label: "KDA", value: (r) => r.kda, render: (r) => r.kda?.toFixed(2) ?? "—" },
+    {
+      key: "trend",
+      label: "Trend",
+      value: (r) => r.trend,
+      render: (r) => (r.trend == null ? "—" : trended(r)),
+    },
+    {
+      key: "buy",
+      label: "Avg. buy",
+      value: (r) => r.buyMs,
+      render: (r) => (r.buyMs != null ? formatBuyTime(r.buyMs) : "—"),
+    },
+    {
+      key: "price",
+      label: "Price",
+      value: (r) => r.price,
+      render: (r) => (r.price ? `${formatNumber(r.price)} g` : "—"),
+    },
+  ];
   return (
-    <div
-      ref={place.ref}
-      className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)] [&>*]:shrink-0"
-    >
-      <PageHeader
-        artKey="Garen"
-        title="Items"
-        subtitle={
-          <span className="flex flex-wrap items-center gap-x-3">
-            <span>
-              {loading ? "…" : formatNumber(pool.length)} items
-              {scopeGames != null && ` across ${formatNumber(scopeGames)} games`}
+    <HoverTipsContext.Provider value={false}>
+      <div
+        ref={place.ref}
+        className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)] [&>*]:shrink-0"
+      >
+        <PageHeader
+          artKey="Garen"
+          title="Items"
+          subtitle={
+            <span className="flex flex-wrap items-center gap-x-3">
+              <span>
+                {loading ? "…" : formatNumber(pool.length)} items
+                {scopeGames != null && ` across ${formatNumber(scopeGames)} games`}
+              </span>
+              <i aria-hidden className="h-[1em] w-px bg-white/25" />
+              <span>{patch ? `Patch ${formatPatch(patch)}` : "All patches"}</span>
+              <i aria-hidden className="h-[1em] w-px bg-white/25" />
+              <span>{timePeriod === "full" ? "All time" : `Last ${timePeriod}`}</span>
             </span>
-            <i aria-hidden className="h-[1em] w-px bg-white/25" />
-            <span>{patch ? `Patch ${formatPatch(patch)}` : "All patches"}</span>
-          </span>
-        }
-        actions={
-          <>
-            <QueueSelect value={queue} onChange={setQueue} filter={(id) => !isAugmentQueue(id)} />
-            <PatchSelect value={patch} onChange={setPatch} />
-          </>
-        }
-      />
-      {!loading && error && (
-        <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">
-          <p role="status">
-            {hasRows
-              ? "Could not refresh items. Showing last loaded results."
-              : "Could not load items."}
-          </p>
-          <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
-            Retry
-          </Button>
-        </div>
-      )}
-      {!loading && !query && hero && heroText && (
-        <section className="relative -mt-7 flex flex-col gap-4">
-          <h2 className="text-[length:clamp(24px,calc(var(--cw,1200px)*0.0185),37px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
-            Top of the patch <span className="text-lol-text">›</span>
-          </h2>
-          <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] min-[75rem]:grid-cols-[minmax(0,2.05fr)_minmax(0,1fr)]">
-            <div className="on-art relative flex min-h-[23rem] flex-col overflow-hidden rounded-panel border border-line bg-lol-card px-[var(--theme-space-panel)] py-5">
-              {heroSplash && (
-                <img
-                  src={CHAMPION_SPLASH_URL(heroSplash)}
-                  alt=""
-                  decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover object-[70%_20%]"
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
-                />
-              )}
-              <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--theme-card)_4%,color-mix(in_srgb,var(--theme-card)_70%,transparent)_42%,transparent_85%),linear-gradient(0deg,var(--theme-card)_0%,transparent_60%)]" />
-              <div className="relative flex flex-1 flex-col">
-                <div className="flex items-start gap-4">
-                  <span className="shrink-0 overflow-hidden rounded-inner border border-white/15">
-                    <ItemIcon itemId={hero.id} size={88} patch={patch} />
-                  </span>
-                  <div className="min-w-0 pt-1">
-                    <p className="text-body font-semibold text-lol-text-bright">
-                      Most built · {hero.group}
-                    </p>
-                    <h3 className="mt-2 break-words text-[clamp(2rem,3.1vw,4rem)] font-[650] leading-none tracking-[-0.05em] text-lol-text-bright">
-                      {hero.name}
-                    </h3>
-                    {playedWith(hero) && (
-                      <p className="mt-3 text-body text-lol-text-bright/90">{playedWith(hero)}</p>
-                    )}
-                  </div>
-                </div>
-                <dl className="mt-5 grid w-full max-w-[760px] grid-cols-5 divide-x divide-white/10 py-4 tabular-nums">
-                  {[
-                    { k: "Win rate", v: rated(hero) },
-                    { k: "Games", v: formatNumber(hero.games) },
-                    { k: "Avg. buy", v: hero.buyMs != null ? formatBuyTime(hero.buyMs) : "—" },
-                    { k: "Price", v: hero.price ? `${formatNumber(hero.price)} g` : "—" },
-                    {
-                      k: "vs. average",
-                      v: (
-                        <span className={tone(winRate(hero) - totals.average)}>
-                          {signed(winRate(hero) - totals.average)}
-                        </span>
-                      ),
-                    },
-                  ].map((x) => (
-                    <div
-                      key={x.k}
-                      className="flex min-w-0 flex-col items-center px-1 text-center [overflow-wrap:anywhere]"
-                    >
-                      <dd className="text-[length:var(--rr-context)] font-semibold leading-tight text-lol-text-bright">
-                        {x.v}
-                      </dd>
-                      <dt className="mt-1 text-caption text-lol-text-bright/80">{x.k}</dt>
-                    </div>
-                  ))}
-                </dl>
-                <div className="mt-auto flex flex-col gap-2 pt-5">
-                  {heroText.stats.length > 0 && (
-                    <p className="flex flex-wrap gap-x-4 text-[clamp(14px,0.95vw,18px)] font-semibold text-lol-text-bright">
-                      {heroText.stats.map((s) => (
-                        <span key={s.label}>
-                          <span className="text-lavender">{s.value}</span> {s.label}
-                        </span>
-                      ))}
-                    </p>
-                  )}
-                  {heroText.text && (
-                    <p className="line-clamp-2 max-w-[44rem] text-[clamp(14px,0.95vw,18px)] leading-snug text-lol-text-bright/90">
-                      {heroText.passive && (
-                        <b className="font-semibold text-lol-text-bright">{heroText.passive} · </b>
+          }
+          actions={
+            <>
+              <QueueSelect value={queue} onChange={setQueue} />
+              <PatchSelect value={patch} onChange={setPatch} />
+              <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
+            </>
+          }
+        />
+        {!loading && error && (
+          <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">
+            <p role="status">
+              {hasRows
+                ? "Could not refresh items. Showing last loaded results."
+                : "Could not load items."}
+            </p>
+            <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </div>
+        )}
+        {!loading && !query && hero && heroText && (
+          <section className="relative -mt-7 flex flex-col gap-4">
+            <h2 className="text-[length:clamp(24px,calc(var(--cw,1200px)*0.0185),37px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
+              Top of the patch <span className="text-lol-text">›</span>
+            </h2>
+            <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] min-[75rem]:grid-cols-[minmax(0,2.05fr)_minmax(0,1fr)]">
+              <div className="on-art relative flex min-h-[23rem] flex-col overflow-hidden rounded-panel border border-line bg-lol-card px-[var(--theme-space-panel)] py-5">
+                {heroSplash && (
+                  <img
+                    src={CHAMPION_SPLASH_URL(heroSplash)}
+                    alt=""
+                    decoding="async"
+                    className="absolute inset-0 h-full w-full object-cover object-[70%_20%]"
+                    onError={(e) => {
+                      e.currentTarget.style.display = "none";
+                    }}
+                  />
+                )}
+                <div className="absolute inset-0 bg-[linear-gradient(90deg,var(--theme-card)_4%,color-mix(in_srgb,var(--theme-card)_70%,transparent)_42%,transparent_85%),linear-gradient(0deg,var(--theme-card)_0%,transparent_60%)]" />
+                <div className="relative flex flex-1 flex-col">
+                  <div className="flex items-start gap-4">
+                    <span className="shrink-0 overflow-hidden rounded-inner border border-white/15">
+                      <ItemIcon itemId={hero.id} size={88} patch={patch} />
+                    </span>
+                    <div className="min-w-0 pt-1">
+                      <p className="text-body font-semibold text-lol-text-bright">
+                        Most built · {hero.group}
+                      </p>
+                      <h3 className="mt-2 break-words text-[clamp(2rem,3.1vw,4rem)] font-[650] leading-none tracking-[-0.05em] text-lol-text-bright">
+                        {hero.name}
+                      </h3>
+                      {playedWith(hero) && (
+                        <p className="mt-3 text-body text-lol-text-bright/90">{playedWith(hero)}</p>
                       )}
-                      {heroText.text}
-                    </p>
-                  )}
-                  <Button
-                    type="button"
-                    className="mt-3 w-fit rounded-item bg-button px-4 text-on-button hover:bg-white/85"
-                    onClick={() => open(hero.id)}
-                  >
-                    Open item page
-                  </Button>
+                    </div>
+                  </div>
+                  <dl className="mt-5 grid w-full max-w-[760px] grid-cols-5 divide-x divide-white/10 py-4 tabular-nums">
+                    {[
+                      { k: "Win rate", v: rated(hero) },
+                      { k: "Games", v: formatNumber(hero.games) },
+                      { k: "Avg. buy", v: hero.buyMs != null ? formatBuyTime(hero.buyMs) : "—" },
+                      { k: "Price", v: hero.price ? `${formatNumber(hero.price)} g` : "—" },
+                      {
+                        k: "vs. average",
+                        v: (
+                          <span className={tone(winRate(hero) - totals.average)}>
+                            {signed(winRate(hero) - totals.average)}
+                          </span>
+                        ),
+                      },
+                    ].map((x) => (
+                      <div
+                        key={x.k}
+                        className="flex min-w-0 flex-col items-center px-1 text-center [overflow-wrap:anywhere]"
+                      >
+                        <dd className="text-[length:var(--rr-context)] font-semibold leading-tight text-lol-text-bright">
+                          {x.v}
+                        </dd>
+                        <dt className="mt-1 text-caption text-lol-text-bright/80">{x.k}</dt>
+                      </div>
+                    ))}
+                  </dl>
+                  <div className="mt-auto flex flex-col gap-2 pt-5">
+                    {heroText.stats.length > 0 && (
+                      <p className="flex flex-wrap gap-x-4 text-[clamp(14px,0.95vw,18px)] font-semibold text-lol-text-bright">
+                        {heroText.stats.map((s) => (
+                          <span key={s.label}>
+                            <span className="text-lavender">{s.value}</span> {s.label}
+                          </span>
+                        ))}
+                      </p>
+                    )}
+                    {heroText.text && (
+                      <p className="line-clamp-2 max-w-[44rem] text-[clamp(14px,0.95vw,18px)] leading-snug text-lol-text-bright/90">
+                        {heroText.passive && (
+                          <b className="font-semibold text-lol-text-bright">
+                            {heroText.passive} ·{" "}
+                          </b>
+                        )}
+                        {heroText.text}
+                      </p>
+                    )}
+                    <Button
+                      type="button"
+                      className="mt-3 w-fit rounded-item bg-button px-4 text-on-button hover:bg-white/85"
+                      onClick={() => open(hero.id)}
+                    >
+                      Open item page
+                    </Button>
+                  </div>
                 </div>
               </div>
+              <div className="grid grid-rows-4 gap-2">
+                {sideRows.map((c) =>
+                  c.row ? (
+                    <button
+                      key={c.label}
+                      type="button"
+                      onClick={() => c.row && open(c.row.id)}
+                      className="flex min-h-[clamp(5.25rem,calc(var(--cw,1200px)*0.066),8rem)] items-center gap-3.5 rounded-panel bg-lol-card px-[var(--theme-space-panel)] py-3 text-left outline-none transition-colors hover:bg-card-active focus-visible:ring-2 focus-visible:ring-lavender"
+                    >
+                      <ItemIcon itemId={c.row.id} size={48} patch={patch} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-caption text-lol-text">{c.label}</span>
+                        <span className="block truncate text-title font-semibold text-lol-text-bright">
+                          {c.row.name}
+                        </span>
+                        <span className="block min-h-[1.25em] truncate text-caption text-lol-text">
+                          {playedWith(c.row)}
+                        </span>
+                      </span>
+                      {c.tagged && (
+                        <span className="-mt-7 shrink-0 text-label font-semibold text-lavender">
+                          {c.row.group}
+                        </span>
+                      )}
+                      <span className="shrink-0 text-right tabular-nums">
+                        <span className="block text-[length:var(--rr-context)] font-semibold leading-tight text-lol-text-bright">
+                          {c.big(c.row)}
+                        </span>
+                        <span className="mt-1 block text-caption text-lol-text">
+                          {c.sub(c.row)}
+                        </span>
+                      </span>
+                    </button>
+                  ) : (
+                    <div
+                      key={c.label}
+                      className="flex min-h-[clamp(5.25rem,calc(var(--cw,1200px)*0.066),8rem)] flex-col justify-center rounded-panel bg-lol-card px-[var(--theme-space-panel)] py-3"
+                    >
+                      <span className="text-caption text-lol-text">{c.label}</span>
+                      <span className="text-caption text-fg-subtle">
+                        {detailList ? "Not enough data" : "Loading…"}
+                      </span>
+                    </div>
+                  ),
+                )}
+              </div>
             </div>
-            <div className="grid grid-rows-4 gap-2">
-              {sideRows.map((c) =>
-                c.row ? (
-                  <button
-                    key={c.label}
-                    type="button"
-                    onClick={() => c.row && open(c.row.id)}
-                    className="flex min-h-[clamp(5.25rem,calc(var(--cw,1200px)*0.066),8rem)] items-center gap-3.5 rounded-panel bg-lol-card px-[var(--theme-space-panel)] py-3 text-left outline-none transition-colors hover:bg-card-active focus-visible:ring-2 focus-visible:ring-lavender"
-                  >
-                    <ItemIcon itemId={c.row.id} size={48} patch={patch} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-caption text-lol-text">{c.label}</span>
-                      <span className="block truncate text-title font-semibold text-lol-text-bright">
-                        {c.row.name}
-                      </span>
-                      <span className="block min-h-[1.25em] truncate text-caption text-lol-text">
-                        {playedWith(c.row)}
-                      </span>
-                    </span>
-                    {c.tagged && (
-                      <span className="-mt-7 shrink-0 text-label font-semibold text-lavender">
-                        {c.row.group}
-                      </span>
-                    )}
-                    <span className="shrink-0 text-right tabular-nums">
-                      <span className="block text-[length:var(--rr-context)] font-semibold leading-tight text-lol-text-bright">
-                        {c.big(c.row)}
-                      </span>
-                      <span className="mt-1 block text-caption text-lol-text">{c.sub(c.row)}</span>
-                    </span>
-                  </button>
-                ) : (
-                  <div
-                    key={c.label}
-                    className="flex min-h-[clamp(5.25rem,calc(var(--cw,1200px)*0.066),8rem)] flex-col justify-center rounded-panel bg-lol-card px-[var(--theme-space-panel)] py-3"
-                  >
-                    <span className="text-caption text-lol-text">{c.label}</span>
-                    <span className="text-caption text-fg-subtle">
-                      {detailList ? "Not enough data" : "Loading…"}
-                    </span>
-                  </div>
-                ),
-              )}
-            </div>
+          </section>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-[length:clamp(24px,calc(var(--cw,1200px)*0.0185),37px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
+              {loading ? "…" : formatNumber(pool.length)} items
+            </h2>
+            <Segmented
+              items={[
+                { name: "games", label: "Most played" },
+                { name: "wr", label: "Win rate" },
+              ]}
+              value={sort}
+              onChange={(v) => setSort(v === "wr" ? "wr" : "games")}
+            />
           </div>
-        </section>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-[length:clamp(24px,calc(var(--cw,1200px)*0.0185),37px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
-            {loading ? "…" : formatNumber(pool.length)} items
-          </h2>
-          <Segmented
-            items={[
-              { name: "games", label: "Most played" },
-              { name: "wr", label: "Win rate" },
-            ]}
-            value={sort}
-            onChange={(v) => setSort(v === "wr" ? "wr" : "games")}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Segmented
+              label="Min games"
+              items={[0, 10, 25, 50].map((n) => ({ name: String(n), label: n ? `${n}+` : "Any" }))}
+              value={String(minGames)}
+              onChange={(v) => setMinGames(Number(v))}
+            />
+            <SearchInput
+              className="h-9 w-44 !rounded-item !px-4 !font-normal !tracking-normal"
+              placeholder="Search items"
+              aria-label="Search items"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {!query && pool.length > 0 && (
+              <div className="ml-2 flex gap-1">
+                {[-1, 1].map((dir) => (
+                  <button
+                    key={dir}
+                    type="button"
+                    aria-label={dir < 0 ? "Scroll items left" : "Scroll items right"}
+                    onClick={() => scrollStrip(dir)}
+                    className={arrow}
+                  >
+                    {dir < 0 ? "‹" : "›"}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Segmented
-            label="Min games"
-            items={[0, 10, 25, 50].map((n) => ({ name: String(n), label: n ? `${n}+` : "Any" }))}
-            value={String(minGames)}
-            onChange={(v) => setMinGames(Number(v))}
-          />
-          <SearchInput
-            className="h-9 w-44 !rounded-item !px-4 !font-normal !tracking-normal"
-            placeholder="Search items"
-            aria-label="Search items"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          {!query && pool.length > 0 && (
-            <div className="ml-2 flex gap-1">
-              {[-1, 1].map((dir) => (
+        {loading || pool.length === 0 ? (
+          (loading || !error || hasRows) && (
+            <div className="py-16 text-center text-body text-lol-text" role="status">
+              {loading
+                ? "Loading…"
+                : hasRows
+                  ? "No items match these filters."
+                  : "No items recorded for this selection."}
+            </div>
+          )
+        ) : query ? (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4 min-[90rem]:grid-cols-6">
+            {pool.map((r) => (
+              <Poster
+                key={r.id}
+                row={r}
+                patch={patch}
+                rate={rated}
+                onOpen={open}
+                className="aspect-[3/4]"
+              />
+            ))}
+          </div>
+        ) : (
+          <>
+            <div
+              ref={stripRef}
+              className="flex min-w-0 snap-x overflow-x-auto rounded-panel border border-line bg-lol-card py-4 [scrollbar-width:none]"
+            >
+              {stripRows.length === 0 && (
+                <p className="px-5 text-caption text-lol-text">No items with 25+ games.</p>
+              )}
+              {stripRows.slice(0, RAIL_SIZE).map((r) => (
                 <button
-                  key={dir}
+                  key={r.id}
                   type="button"
-                  aria-label={dir < 0 ? "Scroll items left" : "Scroll items right"}
-                  onClick={() => scrollStrip(dir)}
-                  className={arrow}
+                  onClick={() => open(r.id)}
+                  className="flex w-1/4 min-w-[15rem] shrink-0 snap-start items-center gap-3.5 border-l border-line px-4 py-1 text-left outline-none transition-colors first:border-l-0 hover:bg-card-active focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lavender"
                 >
-                  {dir < 0 ? "‹" : "›"}
+                  <ItemIcon itemId={r.id} size={60} patch={patch} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-title font-semibold text-lol-text-bright">
+                      {r.name}
+                    </span>
+                    <span className="mt-0.5 block truncate text-caption text-lol-text">
+                      {formatNumber(r.games)} games
+                      {r.buyMs != null ? ` · ${formatBuyTime(r.buyMs)} avg buy` : ""}
+                    </span>
+                    <span className="mt-0.5 block truncate text-caption font-semibold tabular-nums text-lol-text-bright">
+                      {winRate(r).toFixed(1)}% WR
+                      {r.kda != null && ` · ${r.kda?.toFixed(2) ?? "—"} KDA`}
+                    </span>
+                  </span>
                 </button>
               ))}
             </div>
-          )}
-        </div>
-      </div>
-      {loading || pool.length === 0 ? (
-        (loading || !error || hasRows) && (
-          <div className="py-16 text-center text-body text-lol-text" role="status">
-            {loading
-              ? "Loading…"
-              : hasRows
-                ? "No items match these filters."
-                : "No items recorded for this selection."}
-          </div>
-        )
-      ) : query ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 min-[90rem]:grid-cols-6">
-          {pool.map((r) => (
-            <Poster
-              key={r.id}
-              row={r}
-              patch={patch}
-              rate={rated}
-              onOpen={open}
-              className="aspect-[3/4]"
-            />
-          ))}
-        </div>
-      ) : (
-        <>
-          <div
-            ref={stripRef}
-            className="flex min-w-0 snap-x overflow-x-auto rounded-panel border border-line bg-lol-card py-4 [scrollbar-width:none]"
-          >
-            {stripRows.length === 0 && (
-              <p className="px-5 text-caption text-lol-text">No items with 25+ games.</p>
-            )}
-            {stripRows.slice(0, RAIL_SIZE).map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => open(r.id)}
-                className="flex w-1/4 min-w-[15rem] shrink-0 snap-start items-center gap-3.5 border-l border-line px-4 py-1 text-left outline-none transition-colors first:border-l-0 hover:bg-card-active focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-lavender"
-              >
-                <ItemIcon itemId={r.id} size={60} patch={patch} />
-                <span className="min-w-0">
-                  <span className="block truncate text-title font-semibold text-lol-text-bright">
-                    {r.name}
-                  </span>
-                  <span className="mt-0.5 block truncate text-caption text-lol-text">
-                    {formatNumber(r.games)} games
-                    {r.buyMs != null ? ` · ${formatBuyTime(r.buyMs)} avg buy` : ""}
-                  </span>
-                  <span className="mt-0.5 block truncate text-caption font-semibold tabular-nums text-lol-text-bright">
-                    {winRate(r).toFixed(1)}% WR
-                    {r.kda != null && ` · ${r.kda?.toFixed(2) ?? "—"} KDA`}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
-          <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] min-[75rem]:grid-cols-2">
-            <ListPanel
-              title="Best win rate"
-              rows={bestRated}
-              patch={patch}
-              rate={rated}
-              onOpen={open}
-            />
-            <ListPanel
-              title="Rising since last patch"
-              rows={rising}
-              patch={patch}
-              rate={trended}
-              onOpen={open}
-            />
-            {GROUPS.map((g) => (
+            <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] min-[75rem]:grid-cols-2">
               <ListPanel
-                key={g}
-                title={g}
-                rows={pool.filter((r) => r.group === g)}
+                title="Best win rate"
+                rows={bestRated}
                 patch={patch}
                 rate={rated}
                 onOpen={open}
               />
-            ))}
-          </div>
-          <p className="text-caption text-lol-text">
-            Best win rate and rising need {RANK_MIN_PICKS}+ games; rising also needs 10+ games on
-            both compared patches. Most kills and best KDA compare all matching items. Trinkets are
-            left out. Average win rate {totals.average.toFixed(1)}%.
-          </p>
-        </>
-      )}
-    </div>
+              <ListPanel
+                title="Rising since last patch"
+                rows={rising}
+                patch={patch}
+                rate={trended}
+                onOpen={open}
+              />
+              {GROUPS.map((g) => (
+                <ListPanel
+                  key={g}
+                  title={g}
+                  rows={pool.filter((r) => r.group === g)}
+                  patch={patch}
+                  rate={rated}
+                  onOpen={open}
+                />
+              ))}
+            </div>
+            <p className="text-caption text-lol-text">
+              Best win rate and rising need {RANK_MIN_PICKS}+ games; rising also needs 10+ games on
+              both compared patches. Most kills and best KDA compare all matching items. Trinkets
+              are left out. Average win rate {totals.average.toFixed(1)}% over{" "}
+              {formatNumber(totals.games)} item picks.
+            </p>
+          </>
+        )}
+        {!loading && pool.length > 0 && (
+          <StatTable
+            storageKey="items"
+            title="All items"
+            rows={pool}
+            groups={GROUPS}
+            columns={columns}
+            onOpen={open}
+          />
+        )}
+      </div>
+    </HoverTipsContext.Provider>
   );
 }

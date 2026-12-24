@@ -495,7 +495,7 @@ export function RecordsView({
       <StatHeader
         large
         variant="inline"
-        title="Records"
+        title="Personal Best"
         titleSpacing="normal"
         compactSubtitle
         artKey="Jhin"

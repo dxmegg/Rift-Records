@@ -3,7 +3,8 @@ import { getVisiblePuuids } from "../summoner";
 import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import { computeMatchScores } from "../../../shared/opScore";
 import { groupTeammates, type TeammateGroup } from "../../../shared/groups";
-import type { HomeTimePeriod, TeammateChampionStats } from "../../../shared/api";
+import type { HomeTimePeriod, TeammateChampionStats, TeammatePick } from "../../../shared/api";
+import { riotIdKey } from "../../../shared/live-identity";
 import { getChampionData } from "../../dragon";
 import {
   applyQueueFilter,
@@ -13,6 +14,26 @@ import {
 } from "../filters";
 import { displayName } from "../payloads";
 import { groupByGame, scoreInputsFromRows, SCORE_ROW_COLUMNS, type ScoreRow } from "../scoring";
+
+const THEIR_COLUMNS = [
+  "cs",
+  "gold_earned",
+  "vision_score",
+  "double_kills",
+  "triple_kills",
+  "quadra_kills",
+  "penta_kills",
+  "spell1",
+  "spell2",
+  "item0",
+  "item1",
+  "item2",
+  "item3",
+  "item4",
+  "item5",
+  "item6",
+] as const;
+type TheirBuild = Partial<Record<(typeof THEIR_COLUMNS)[number], number | null>>;
 
 // The id the Friends list keys a teammate on — puuid when we know it, so name
 // changes don't split a player in two.
@@ -44,6 +65,13 @@ interface TeammateRow {
   deaths: number;
   assists: number;
   total_games: number;
+}
+
+// Our visible accounts, or just the one picked in the app
+function scopedPuuids(account?: string): string[] {
+  const puuids = getVisiblePuuids();
+  if (!account || account === "all") return puuids;
+  return puuids.filter((puuid) => puuid === account);
 }
 
 // Every participant who shared a team with one of our accounts, one row per
@@ -100,9 +128,12 @@ export function getTeammateStats(
   queue?: number,
   relation: "friends" | "enemies" = "friends",
   timePeriod?: HomeTimePeriod,
+  account?: string,
+  pick?: TeammatePick,
 ): any[] {
-  return cachedQuery("getTeammateStats", [queue, relation, timePeriod], DEFAULT_TTL_MS, () => {
-    const puuids = getVisiblePuuids();
+  const cacheKey = [queue, relation, timePeriod, account];
+  const all: any[] = cachedQuery("getTeammateStats", cacheKey, DEFAULT_TTL_MS, () => {
+    const puuids = scopedPuuids(account);
     if (puuids.length === 0) return [];
 
     const playerMap = new Map<
@@ -194,14 +225,30 @@ export function getTeammateStats(
       }))
       .sort((a, b) => b.games - a.games);
   });
+  return pickTeammates(all, pick);
 }
 
-export function getTeammateGroups(queue?: number): TeammateGroup[] {
-  return cachedQuery("getTeammateGroups", [queue], DEFAULT_TTL_MS, () => {
-    const puuids = getVisiblePuuids();
+// The full list weighs megabytes on a big library, so it is cut before it crosses IPC.
+// A name shared by two players keeps both, so the caller still sees that it is ambiguous.
+function pickTeammates(rows: any[], pick?: TeammatePick): any[] {
+  if (!pick) return rows;
+  const wanted = pick.players && new Set(pick.players);
+  const found = wanted
+    ? rows.filter((row) => wanted.has(row.puuid) || wanted.has(riotIdKey(row.name)))
+    : rows;
+  return found.slice(0, pick.limit);
+}
+
+export function getTeammateGroups(
+  queue?: number,
+  timePeriod?: HomeTimePeriod,
+  account?: string,
+): TeammateGroup[] {
+  return cachedQuery("getTeammateGroups", [queue, timePeriod, account], DEFAULT_TTL_MS, () => {
+    const puuids = scopedPuuids(account);
     if (puuids.length === 0) return [];
     return groupTeammates(
-      teammateRows(puuids, queue).map((row) => {
+      teammateRows(puuids, queue, "friends", timePeriod).map((row) => {
         const name = teammateName(row.game_name, row.tag_line, row.participant_id);
         return { ...row, name, key: teammateKey(row.puuid, name) };
       }),
@@ -212,18 +259,26 @@ export function getTeammateGroups(queue?: number): TeammateGroup[] {
 export function getTeammateChampions(
   queue?: number,
   relation: "friends" | "enemies" = "friends",
+  timePeriod?: HomeTimePeriod,
+  account?: string,
 ): TeammateChampionStats[] {
-  return cachedQuery("getTeammateChampions", [queue, relation], DEFAULT_TTL_MS, () => {
-    const puuids = getVisiblePuuids();
+  const cacheKey = [queue, relation, timePeriod, account];
+  return cachedQuery("getTeammateChampions", cacheKey, DEFAULT_TTL_MS, () => {
+    const puuids = scopedPuuids(account);
     if (puuids.length === 0) {
       console.warn("[db] getTeammateChampions empty:", { reason: "no owned accounts" });
       return [];
     }
 
     const ours = puuids.map(() => "?").join(", ");
-    const where = ["o.is_remake = 0", `(o.puuid IS NULL OR o.puuid NOT IN (${ours}))`];
-    const params: any[] = [...puuids];
+    // Our other accounts are not teammates either, whichever one is picked
+    const where = [
+      "o.is_remake = 0",
+      "(o.puuid IS NULL OR o.puuid NOT IN (SELECT puuid FROM summoner))",
+    ];
+    const params: any[] = [];
     applyQueueFilter(where, params, queue, "o");
+    pushTimeFilter(where, params, timePeriod);
     where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`, "o.champion_id > 0");
 
     return db
@@ -263,9 +318,12 @@ export function getTeammateDetail(
   key: string,
   queue?: number,
   relation: "friends" | "enemies" = "friends",
+  timePeriod?: HomeTimePeriod,
+  account?: string,
 ): { player: any; matches: any[] } | null {
-  return cachedQuery("getTeammateDetail", [key, queue, relation], DEFAULT_TTL_MS, () => {
-    const puuids = getVisiblePuuids();
+  const cacheKey = [key, queue, relation, timePeriod, account];
+  return cachedQuery("getTeammateDetail", cacheKey, DEFAULT_TTL_MS, () => {
+    const puuids = scopedPuuids(account);
     if (puuids.length === 0) return null;
 
     // Rows are newest-first, so the first hit carries the current name and icon.
@@ -273,7 +331,7 @@ export function getTeammateDetail(
     // those on name too — the same merge the Friends list does.
     const theirs: TeammateRow[] = [];
     let name: string | null = null;
-    for (const row of teammateRows(puuids, queue, relation)) {
+    for (const row of teammateRows(puuids, queue, relation, timePeriod)) {
       const rowName = teammateName(row.game_name, row.tag_line, row.participant_id);
       if (teammateKey(row.puuid, rowName) === key) {
         name ??= rowName;
@@ -288,7 +346,8 @@ export function getTeammateDetail(
     const gameIds = Array.from(byGame.keys());
     const idList = gameIds.map(() => "?").join(", ");
 
-    // Our own row for each shared game — the same columns the match list shows.
+    // Each shared game with its owner's saved row: the same columns the match list shows.
+    // An imported game has none.
     const ourMatches = db
       .prepare(`
       SELECT g.game_id, g.queue_id, g.game_creation, g.game_duration, g.is_remake, g.favorite,
@@ -298,13 +357,15 @@ export function getTeammateDetail(
              ps.total_damage_dealt, ps.total_damage_taken, ps.total_heal, ps.gold_earned,
              ps.score, ps.score_badge, ps.spell1, ps.spell2, ps.cs,
              ps.item0, ps.item1, ps.item2, ps.item3, ps.item4, ps.item5, ps.item6,
+             (SELECT mp.vision_score FROM match_participants mp
+               WHERE mp.game_id = g.game_id AND mp.puuid = g.puuid) AS vision_score,
              (SELECT GROUP_CONCAT(augment_id, ',')
               FROM (SELECT augment_id FROM game_augments
                     WHERE game_id = g.game_id
                     ORDER BY slot)) as augment_ids,
 ${GAME_MAX_STATS_SQL}
       FROM games g
-      JOIN player_stats ps ON g.game_id = ps.game_id
+      LEFT JOIN player_stats ps ON g.game_id = ps.game_id
       WHERE g.game_id IN (${idList})
       ORDER BY g.game_creation DESC
     `)
@@ -315,10 +376,24 @@ ${GAME_MAX_STATS_SQL}
     const scoreRows = groupByGame(
       db
         .prepare(
-          `SELECT game_id, ${SCORE_ROW_COLUMNS}, cs FROM match_participants WHERE game_id IN (${idList})`,
+          `SELECT game_id, ${SCORE_ROW_COLUMNS}, spell1, spell2 FROM match_participants WHERE game_id IN (${idList})`,
         )
-        .all(...gameIds) as (ScoreRow & { game_id: number; cs: number })[],
+        .all(...gameIds) as (ScoreRow & TheirBuild & { game_id: number })[],
     );
+    const augmentRows = groupByGame(
+      db
+        .prepare(
+          `SELECT game_id, participant_id, augment_id FROM match_participant_augments
+           WHERE game_id IN (${idList}) ORDER BY game_id, participant_id, slot`,
+        )
+        .all(...gameIds) as { game_id: number; participant_id: number; augment_id: number }[],
+    );
+    const augmentsOf = (gameId: number, participantId: number) =>
+      augmentRows
+        .get(gameId)
+        ?.filter((a) => a.participant_id === participantId)
+        .map((a) => a.augment_id)
+        .join(",") || null;
 
     interface ChampionTotals {
       games: number;
@@ -346,9 +421,44 @@ ${GAME_MAX_STATS_SQL}
       lastGameId: first.game_id,
     };
 
-    for (const row of ourMatches) {
+    for (let row of ourMatches) {
       const friend = byGame.get(row.game_id);
       if (!friend) continue;
+      const gameRows = scoreRows.get(row.game_id) ?? [];
+      const scores = computeMatchScores(scoreInputsFromRows(gameRows), getChampionData());
+
+      // "Our" row is the account of ours on the right side of the game, the owner first. The
+      // owner's saved row describes only the owner.
+      const theirTeam = gameRows.find((p) => p.participant_id === friend.participant_id)?.team_id;
+      const onOurSide = gameRows.filter(
+        (p) =>
+          p.puuid != null &&
+          puuids.includes(p.puuid) &&
+          (p.team_id === theirTeam) === (relation === "friends"),
+      );
+      const us = onOurSide.find((p) => p.puuid === row.puuid) ?? onOurSide[0];
+      if (!us) continue;
+      if (us.puuid !== row.puuid || row.champion_id == null) {
+        const own: TheirBuild = {};
+        for (const column of THEIR_COLUMNS) own[column] = us[column] ?? null;
+        row = {
+          ...row,
+          ...own,
+          // Opening the row reads the match as this account
+          puuid: us.puuid,
+          champion_id: us.champion_id,
+          win: us.win,
+          kills: us.kills,
+          deaths: us.deaths,
+          assists: us.assists,
+          total_damage_dealt: us.total_damage_dealt,
+          total_damage_taken: us.total_damage_taken,
+          total_heal: us.total_heal,
+          augment_ids: augmentsOf(row.game_id, us.participant_id),
+          score: scores.get(us.participant_id)?.score ?? null,
+          score_badge: scores.get(us.participant_id)?.badge ?? null,
+        };
+      }
 
       if (player.profileIcon == null) player.profileIcon = friend.profile_icon;
 
@@ -368,12 +478,11 @@ ${GAME_MAX_STATS_SQL}
       champ.deaths += friend.deaths;
       champ.assists += friend.assists;
 
-      const gameRows = scoreRows.get(row.game_id) ?? [];
-      const friendScore = computeMatchScores(scoreInputsFromRows(gameRows), getChampionData()).get(
-        friend.participant_id,
-      );
+      const friendScore = scores.get(friend.participant_id);
       const friendStats = gameRows.find((p) => p.participant_id === friend.participant_id);
 
+      const build: TheirBuild = {};
+      for (const column of THEIR_COLUMNS) build[column] = friendStats?.[column] ?? null;
       const base = {
         ...row,
         friend: {
@@ -387,11 +496,15 @@ ${GAME_MAX_STATS_SQL}
           total_heal: friendStats?.total_heal ?? 0,
           score: friendScore?.score ?? null,
           score_badge: friendScore?.badge ?? null,
+          ...build,
         },
       };
       if (relation === "enemies") {
         const enemy = base.friend;
+        const ourBuild: TheirBuild = {};
+        for (const column of THEIR_COLUMNS) ourBuild[column] = row[column] ?? null;
         base.friend = {
+          ...ourBuild,
           champion_id: row.champion_id,
           win: row.win,
           kills: row.kills,
@@ -404,7 +517,9 @@ ${GAME_MAX_STATS_SQL}
           score_badge: row.score_badge,
         };
         base.champion_id = enemy.champion_id;
-        base.cs = (friendStats as { cs?: number } | undefined)?.cs;
+        // The row is theirs here, so the build, multikills and farm must be too
+        Object.assign(base, build);
+        base.augment_ids = augmentsOf(row.game_id, friend.participant_id);
         base.win = enemy.win;
         base.kills = enemy.kills;
         base.deaths = enemy.deaths;

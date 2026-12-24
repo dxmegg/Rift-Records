@@ -26,7 +26,7 @@ import {
   isPathActive,
 } from "./Sidebar";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
-import { Check, ChevronDown, CircleHelp } from "lucide-react";
+import { Check, ChevronDown, CircleHelp, Crown } from "lucide-react";
 import die from "../../../assets/die.png";
 
 const COLLAPSED_KEY = "rr-sidebar-collapsed";
@@ -73,6 +73,7 @@ const GROUP_ICONS = {
   live: ZapIcon,
   account: UserIcon,
   analytics: TrendingUpIcon,
+  leaderboards: Crown,
   collectibles: TrophyIcon,
 };
 
@@ -185,12 +186,14 @@ function Item({
 // One group of the collapsed rail; its pages open in a flyout beside it
 function GroupFlyout({
   label,
+  shortLabel = label,
   Icon,
   paths,
   isActive,
   dot,
 }: {
   label: string;
+  shortLabel?: string;
   Icon: NavIcon;
   paths: string[];
   isActive: (to: string) => boolean;
@@ -204,7 +207,7 @@ function GroupFlyout({
         className={rowClass(paths.some(isActive), true)}
       >
         <Icon />
-        <span>{label}</span>
+        <span>{shortLabel}</span>
         {dot && (
           <span
             aria-hidden
@@ -273,7 +276,7 @@ function ModeMenu() {
   );
 }
 
-// The permanent left column: brand, scope, every page in four groups, and the utilities at the bottom
+// The permanent left column: brand, scope, every page in five groups, and the utilities at the bottom
 export function Rail({ collapsed }: { collapsed: boolean }) {
   const { pathname } = useLocation();
   const [devMode] = useDevMode();
@@ -327,7 +330,8 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
           active={isPathActive(pathname, "/home")}
           compact={compact}
         />
-        {NAV_GROUPS.map(({ id, railLabel, paths }) => {
+        {NAV_GROUPS.map((group) => {
+          const { id, railLabel, paths } = group;
           const live = inGame && (paths as readonly string[]).includes(LIVE_PATH);
           const visible = paths.filter(
             (to) =>
@@ -338,6 +342,7 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
               <GroupFlyout
                 key={id}
                 label={railLabel}
+                shortLabel={"shortLabel" in group ? group.shortLabel : undefined}
                 Icon={GROUP_ICONS[id]}
                 paths={visible}
                 isActive={isPageActive}

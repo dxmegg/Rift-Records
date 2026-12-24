@@ -40,12 +40,10 @@ import {
   kdaRatio,
 } from "../lib/format";
 import { breakdown, latestSession, uniqueGames } from "../lib/matchSessions";
-import { Hint } from "./Hint";
 import { type QualityTier, qualityTier, scoreClass } from "../lib/quality";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { parseAugmentIds } from "./AugmentGrid";
 import AugmentIcon from "./AugmentIcon";
 import ChampionIcon from "./ChampionIcon";
@@ -70,6 +68,8 @@ const MODES: Array<{ label: string; queue: number | undefined }> = [
 const LINK_BUTTON =
   "h-auto border-lol-border py-1 text-caption font-semibold text-lol-text-bright hover:border-lol-crimson/50 hover:bg-transparent";
 
+const ROW_LINK =
+  "flex items-center gap-2.5 border-b border-line pb-1.5 transition-colors last:border-0 last:pb-0 hover:bg-white/[0.05]";
 const TRACK_GAMES = 30;
 const MIN_CHAMPION_GAMES = 5;
 const MIN_AUGMENT_PICKS = 5;
@@ -178,22 +178,17 @@ function OverviewRow({
   label,
   value,
   quality,
-  hover,
   action,
   children,
 }: {
   label: string;
   value: string;
   quality?: QualityTier | null;
-  hover?: string;
   action?: ReactNode;
   children?: ReactNode;
 }) {
   return (
-    <div
-      title={hover}
-      className="flex items-center justify-between gap-4 border-b border-line py-1.5 last:border-0"
-    >
+    <div className="flex items-center justify-between gap-4 border-b border-line py-1.5 last:border-0">
       <dt className="flex items-center gap-1.5 text-body font-medium text-lol-text-bright">
         {label}
         {action}
@@ -295,34 +290,30 @@ function FormTrack({
           const v = value(game);
           const label = `${getChampionName(champData, game.champion_id)} · ${game.win ? "Win" : "Loss"} · ${game.kills}/${game.deaths}/${game.assists} · ${metric} ${v == null ? "n/a" : format(v)} · ${formatTimeAgo(gameEndedAt(game))}${recordIds.has(game.game_id) ? " · New record" : ""}`;
           return (
-            <Tooltip key={game.game_id}>
-              <TooltipTrigger asChild>
-                <Link
-                  to={`/match/${game.game_id}`}
-                  aria-label={label}
-                  className={`group flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-tile px-0.5 py-1 transition-colors hover:bg-white/[0.12] ${shaded && sessionIds.has(game.game_id) ? "bg-white/[0.06]" : ""}`}
-                >
-                  <span className="flex h-32 w-full items-end justify-center">
-                    <i
-                      className={`grow-y block w-full max-w-4 rounded-t-tile ${
-                        v == null
-                          ? "border border-dashed border-lol-border"
-                          : game.win
-                            ? "bg-positive"
-                            : "bg-lol-loss-text"
-                      }`}
-                      style={{ height: v == null ? "12%" : `${Math.max(3, (v / max) * 100)}%` }}
-                    />
-                  </span>
-                  <ChampionIcon
-                    championId={game.champion_id}
-                    size={36}
-                    className={`max-w-full rounded-tile ${recordIds.has(game.game_id) ? "record-frame-ring" : ""}`}
-                  />
-                </Link>
-              </TooltipTrigger>
-              <TooltipContent>{label}</TooltipContent>
-            </Tooltip>
+            <Link
+              key={game.game_id}
+              to={`/match/${game.game_id}`}
+              aria-label={label}
+              className={`group flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-tile px-0.5 py-1 transition-colors hover:bg-white/[0.12] ${shaded && sessionIds.has(game.game_id) ? "bg-white/[0.06]" : ""}`}
+            >
+              <span className="flex h-32 w-full items-end justify-center">
+                <i
+                  className={`grow-y block w-full max-w-4 rounded-t-tile ${
+                    v == null
+                      ? "border border-dashed border-lol-border"
+                      : game.win
+                        ? "bg-positive"
+                        : "bg-lol-loss-text"
+                  }`}
+                  style={{ height: v == null ? "12%" : `${Math.max(3, (v / max) * 100)}%` }}
+                />
+              </span>
+              <ChampionIcon
+                championId={game.champion_id}
+                size={36}
+                className={`max-w-full rounded-tile ${recordIds.has(game.game_id) ? "record-frame-ring" : ""}`}
+              />
+            </Link>
           );
         })}
       </div>
@@ -377,15 +368,13 @@ function ChampionRows({
         {rows.map((champion) => {
           const name = getChampionName(champData, champion.championId);
           return (
-            <div
+            <Link
               key={champion.championId}
-              className="flex items-center gap-2.5 border-b border-line pb-1.5 last:border-0 last:pb-0"
+              to={`/champions/${champion.championId}`}
+              className={ROW_LINK}
             >
               <ChampionIcon championId={champion.championId} size={32} className="rounded-tile" />
-              <span
-                title={name}
-                className="min-w-0 flex-1 truncate text-body font-semibold text-lol-text-bright"
-              >
+              <span className="min-w-0 flex-1 truncate text-body font-semibold text-lol-text-bright">
                 {name}
               </span>
               <span className="w-[4.5rem] whitespace-nowrap text-right text-body tabular-nums text-lol-text">
@@ -393,12 +382,11 @@ function ChampionRows({
               </span>
               <QualityValue
                 tier={qualityTier("winRate", champion.winRate * 100, mode, champion.games)}
-                games={champion.games}
                 className="w-16 text-right text-body font-bold tabular-nums"
               >
                 {(champion.winRate * 100).toFixed(1)}%
               </QualityValue>
-            </div>
+            </Link>
           );
         })}
       </div>
@@ -509,10 +497,7 @@ export function HomeDashboard({
     error: friendsError,
     refetch: refetchFriends,
   } = useScopedIpc(
-    async () =>
-      [...(await window.api.getTeammateStats(queue, "friends", timePeriod))]
-        .sort((a, b) => b.games - a.games)
-        .slice(0, 6),
+    () => window.api.getTeammateStats(queue, "friends", timePeriod, undefined, { limit: 6 }),
     [queue, timePeriod],
   );
 
@@ -524,7 +509,6 @@ export function HomeDashboard({
   const games = summary?.totalGames ?? 0;
   const wins = summary?.wins ?? 0;
   const losses = summary?.losses ?? 0;
-  const remakes = summary?.remakes ?? 0;
   const winRate = games > 0 ? (wins / games) * 100 : 0;
   const avgKda = summary?.avgKda ?? 0;
   const score = summary?.avgScore ?? null;
@@ -565,7 +549,7 @@ export function HomeDashboard({
   const lastMatchKey = lastMatch ? champData[lastMatch.champion_id]?.key : undefined;
   const coverKey = lastMatchKey ?? heroKey;
   const shownKey = shown ? champData[shown.champion_id]?.key : undefined;
-  const header = useHeaderArt(coverKey);
+  const header = useHeaderArt(coverKey, undefined, false);
   const recentGames = form.slice(0, 24).reverse();
   const counted = recentGames.filter((g) => !g.is_remake);
   const recentWins = counted.filter((g) => g.win).length;
@@ -628,7 +612,8 @@ export function HomeDashboard({
               </span>
               <span className="whitespace-nowrap text-lol-text">
                 {account === "all"
-                  ? `${savedAccounts.length} ${savedAccounts.length === 1 ? "account" : "accounts"} tracked`
+                  ? savedAccounts.length > 0 &&
+                    `${savedAccounts.length} ${savedAccounts.length === 1 ? "account" : "accounts"} tracked`
                   : selectedAccount?.tagLine && `#${selectedAccount.tagLine}`}
               </span>
             </div>
@@ -767,9 +752,7 @@ export function HomeDashboard({
                         tier={qualityTier("score", row.avgScore, null)}
                         className="min-w-6 text-right font-semibold tabular-nums"
                       >
-                        <span title="Average Rift Rating">
-                          {row.avgScore === null ? "—" : row.avgScore.toFixed(0)}
-                        </span>
+                        {row.avgScore === null ? "—" : row.avgScore.toFixed(0)}
                       </QualityValue>
                     </li>
                   ))}
@@ -893,7 +876,13 @@ export function HomeDashboard({
                         shown.item5,
                       ].map((id, i) =>
                         id ? (
-                          <ItemIcon key={i} itemId={id} size={34} patch={shown.game_version} />
+                          <ItemIcon
+                            key={i}
+                            itemId={id}
+                            size={34}
+                            patch={shown.game_version}
+                            tip={false}
+                          />
                         ) : null,
                       )}
                       {parseAugmentIds(shown.augment_ids).map((augmentId) => (
@@ -902,6 +891,7 @@ export function HomeDashboard({
                           augmentId={augmentId}
                           size={40}
                           patch={shown.game_version}
+                          tip={false}
                         />
                       ))}
                     </div>
@@ -959,41 +949,34 @@ export function HomeDashboard({
                           const result = game.is_remake ? "Remake" : game.win ? "Win" : "Loss";
                           const best = game.score != null && game.score === recentBest;
                           return (
-                            <li
-                              key={game.game_id}
-                              className="flex min-w-0 flex-1 justify-center [&>span]:w-full"
-                            >
-                              <Hint
-                                text={`${name} · ${result} · ${game.kills}/${game.deaths}/${game.assists}`}
+                            <li key={game.game_id} className="flex min-w-0 flex-1 justify-center">
+                              <Link
+                                to={`/match/${game.game_id}`}
+                                aria-label={`${name}, ${result}`}
+                                onMouseEnter={() => setPreviewId(game.game_id)}
+                                onFocus={() => setPreviewId(game.game_id)}
+                                className={`flex w-full flex-col items-center gap-1 rounded-tile px-0.5 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-lavender ${shown?.game_id === game.game_id ? "bg-white/10" : ""}`}
                               >
-                                <Link
-                                  to={`/match/${game.game_id}`}
-                                  aria-label={`${name}, ${result}`}
-                                  onMouseEnter={() => setPreviewId(game.game_id)}
-                                  onFocus={() => setPreviewId(game.game_id)}
-                                  className={`flex w-full flex-col items-center gap-1 rounded-tile px-0.5 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-lavender ${shown?.game_id === game.game_id ? "bg-white/10" : ""}`}
-                                >
-                                  <span className="flex h-20 flex-col items-center justify-end gap-1">
-                                    <span
-                                      className={`text-caption tabular-nums ${best ? `font-bold ${scoreClass(game.score ?? 0)}` : "text-lol-text"}`}
-                                    >
-                                      {game.score == null ? "—" : game.score.toFixed(0)}
-                                    </span>
-                                    <span
-                                      aria-hidden
-                                      className={`w-2.5 rounded-t-full ${game.is_remake ? "bg-white/30" : game.win ? "bg-positive" : "bg-lol-loss-text"}`}
-                                      style={{
-                                        height: Math.max(4, Math.round((game.score ?? 0) * 0.56)),
-                                      }}
-                                    />
+                                <span className="flex h-20 flex-col items-center justify-end gap-1">
+                                  <span
+                                    className={`text-caption tabular-nums ${best ? `font-bold ${scoreClass(game.score ?? 0)}` : "text-lol-text"}`}
+                                  >
+                                    {game.score == null ? "—" : game.score.toFixed(0)}
                                   </span>
-                                  <ChampionIcon
-                                    championId={game.champion_id}
-                                    size={36}
-                                    className="aspect-square h-auto! w-full! max-w-9 rounded-tile"
+                                  <span
+                                    aria-hidden
+                                    className={`w-2.5 rounded-t-full ${game.is_remake ? "bg-white/30" : game.win ? "bg-positive" : "bg-lol-loss-text"}`}
+                                    style={{
+                                      height: Math.max(4, Math.round((game.score ?? 0) * 0.56)),
+                                    }}
                                   />
-                                </Link>
-                              </Hint>
+                                </span>
+                                <ChampionIcon
+                                  championId={game.champion_id}
+                                  size={36}
+                                  className="aspect-square h-auto! w-full! max-w-9 rounded-tile"
+                                />
+                              </Link>
                             </li>
                           );
                         })}
@@ -1023,15 +1006,7 @@ export function HomeDashboard({
             <span className="text-caption text-lol-text">{periodText}</span>
           </div>
           <dl className="flex flex-col justify-between">
-            <OverviewRow
-              label="Matches"
-              value={dashboard ? formatNumber(games) : "—"}
-              hover={
-                remakes > 0
-                  ? `+${formatNumber(remakes)} ${remakes === 1 ? "remake" : "remakes"} not counted`
-                  : undefined
-              }
-            >
+            <OverviewRow label="Matches" value={dashboard ? formatNumber(games) : "—"}>
               {base && <span>of {formatNumber(base.totalGames)} all time</span>}
             </OverviewRow>
             <OverviewRow
@@ -1138,7 +1113,6 @@ export function HomeDashboard({
                         {champion.games} games
                         <QualityValue
                           tier={qualityTier("winRate", rate, winRateMode, champion.games)}
-                          games={champion.games}
                           className="font-semibold"
                         >
                           {rate.toFixed(1)}%
@@ -1154,7 +1128,7 @@ export function HomeDashboard({
           )}
         </HubCard>
 
-        <HubCard title="Session best" to="/records" linkLabel="Records">
+        <HubCard title="Session best" to="/records" linkLabel="Personal Best">
           {sessionBest.length > 0 ? (
             <ol className="flex flex-col gap-4">
               {sessionBest.map((game) => (
@@ -1242,15 +1216,16 @@ export function HomeDashboard({
                         const name =
                           augmentData[aug.augment_id]?.name ?? `Augment ${aug.augment_id}`;
                         return (
-                          <div
+                          <Link
                             key={aug.augment_id}
-                            className="flex items-center gap-2.5 border-b border-line pb-1.5 last:border-0 last:pb-0"
+                            to={`/augments/${aug.augment_id}`}
+                            className={ROW_LINK}
                           >
-                            <AugmentIcon augmentId={aug.augment_id} size={28} />
-                            <span
-                              title={name}
-                              className="min-w-0 flex-1 text-body font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
-                            >
+                            {/* The row is the link: the icon must not take the click */}
+                            <span className="pointer-events-none flex">
+                              <AugmentIcon augmentId={aug.augment_id} size={28} tip={false} />
+                            </span>
+                            <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]">
                               {name}
                             </span>
                             <span className="w-[4.5rem] whitespace-nowrap text-right text-body tabular-nums text-lol-text">
@@ -1258,12 +1233,11 @@ export function HomeDashboard({
                             </span>
                             <QualityValue
                               tier={qualityTier("winRate", rate, winRateMode, aug.picks)}
-                              games={aug.picks}
                               className="w-16 text-right text-body font-bold tabular-nums"
                             >
                               {rate.toFixed(1)}%
                             </QualityValue>
-                          </div>
+                          </Link>
                         );
                       })}
                     </div>
@@ -1287,15 +1261,11 @@ export function HomeDashboard({
                 const rate = (row.wins / Math.max(1, row.picks)) * 100;
                 const name = itemData[row.item_id]?.name ?? `Item ${row.item_id}`;
                 return (
-                  <div
-                    key={row.item_id}
-                    className="flex items-center gap-2.5 border-b border-line pb-1.5 last:border-0 last:pb-0"
-                  >
-                    <ItemIcon itemId={row.item_id} size={28} />
-                    <span
-                      title={name}
-                      className="min-w-0 flex-1 text-body font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
-                    >
+                  <Link key={row.item_id} to={`/items/${row.item_id}`} className={ROW_LINK}>
+                    <span className="pointer-events-none flex">
+                      <ItemIcon itemId={row.item_id} size={28} tip={false} />
+                    </span>
+                    <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]">
                       {name}
                     </span>
                     <span className="w-[4.5rem] whitespace-nowrap text-right text-body tabular-nums text-lol-text">
@@ -1303,12 +1273,11 @@ export function HomeDashboard({
                     </span>
                     <QualityValue
                       tier={qualityTier("winRate", rate, winRateMode, row.picks)}
-                      games={row.picks}
                       className="w-16 text-right text-body font-bold tabular-nums"
                     >
                       {rate.toFixed(1)}%
                     </QualityValue>
-                  </div>
+                  </Link>
                 );
               })}
             </div>
@@ -1340,10 +1309,7 @@ export function HomeDashboard({
                   className="flex min-w-0 items-center gap-2 rounded-tile px-1.5 py-1 transition-colors hover:bg-white/[0.05]"
                 >
                   <SummonerIcon iconId={friend.profileIcon} size={40} className="rounded-tile" />
-                  <span
-                    title={friend.name}
-                    className="min-w-0 flex-1 text-body font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
-                  >
+                  <span className="min-w-0 flex-1 text-body font-semibold leading-tight text-lol-text-bright [overflow-wrap:anywhere]">
                     {friend.name}
                   </span>
                   <span className="whitespace-nowrap text-right text-body tabular-nums text-lol-text">
@@ -1351,7 +1317,6 @@ export function HomeDashboard({
                   </span>
                   <QualityValue
                     tier={qualityTier("winRate", rate, winRateMode, friend.games)}
-                    games={friend.games}
                     className="w-16 text-right text-body font-bold tabular-nums"
                   >
                     {rate.toFixed(1)}%

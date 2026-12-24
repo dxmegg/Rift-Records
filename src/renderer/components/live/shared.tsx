@@ -55,7 +55,7 @@ export function Title({
   headingId?: string;
 }) {
   return (
-    <div className="mb-4 flex h-8 flex-wrap items-center justify-between gap-3">
+    <div className="mb-4 flex min-h-8 flex-wrap items-center justify-between gap-3">
       <h2
         id={headingId}
         tabIndex={headingId ? -1 : undefined}

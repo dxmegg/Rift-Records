@@ -71,6 +71,7 @@ export function PageHeader({
   artKey,
   chips,
   children,
+  tip,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -87,8 +88,10 @@ export function PageHeader({
   // Replaces the account and mode pills for pages that are not about the saved history
   chips?: ReactNode;
   children?: ReactNode;
+  // false: the header art button shows no hover text
+  tip?: boolean;
 }) {
-  const header = useHeaderArt(artKey);
+  const header = useHeaderArt(artKey, undefined, tip);
   // A header showing a match or a champion keeps that art
   const pickable = championId == null;
   return (

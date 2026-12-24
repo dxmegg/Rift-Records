@@ -77,22 +77,32 @@ export function LiveScouting({
   const me = players.find((p) => p.isMe);
   const myChampion = me ? championId(me) : null;
   const scope = queue === undefined ? undefined : modeScope(queue);
+  const lobby = players
+    .flatMap((p) => [p.puuid, scoutingIdentity(p)])
+    .filter(Boolean)
+    .sort()
+    .join("|");
   const [results, setResults] = useState<{
     scope?: number;
     champion: number | null;
+    lobby: string;
     friends: Result<TeammateStats[]>;
     enemies: Result<TeammateStats[]>;
     allies: Result<ChampionAllyRow[]>;
     matchups: Result<ChampionMatchupRow[]>;
   } | null>(null);
-  const history = results?.scope === scope && results?.champion === myChampion ? results : null;
+  const history =
+    results?.scope === scope && results?.champion === myChampion && results?.lobby === lobby
+      ? results
+      : null;
 
   useEffect(() => {
     if (demo || !active || history) return;
     let activeRead = true;
+    const pick = { players: lobby.split("|") };
     void Promise.all([
-      read(window.api.getTeammateStats(scope, "friends")),
-      read(window.api.getTeammateStats(scope, "enemies")),
+      read(window.api.getTeammateStats(scope, "friends", undefined, undefined, pick)),
+      read(window.api.getTeammateStats(scope, "enemies", undefined, undefined, pick)),
       read(
         myChampion === null
           ? Promise.resolve([])
@@ -105,12 +115,12 @@ export function LiveScouting({
       ),
     ]).then(([friends, enemies, allies, matchups]) => {
       if (activeRead)
-        setResults({ scope, champion: myChampion, friends, enemies, allies, matchups });
+        setResults({ scope, champion: myChampion, lobby, friends, enemies, allies, matchups });
     });
     return () => {
       activeRead = false;
     };
-  }, [scope, myChampion, active, history, demo]);
+  }, [scope, myChampion, lobby, active, history, demo]);
 
   const failed =
     history !== null &&

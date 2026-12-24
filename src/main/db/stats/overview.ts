@@ -75,11 +75,12 @@ export function getOtherPlayersStats(queue?: number): OtherPlayersStats {
           ${[0, 1, 2, 3, 4, 5, 6].map((i) => `mp.item${i}`).join(", ")}
         FROM match_participants mp
         WHERE ${filter.sql}
-          AND NOT EXISTS (
-            SELECT 1 FROM summoner s
-            WHERE s.puuid = mp.puuid
-               OR (LOWER(s.game_name) = LOWER(mp.game_name) AND LOWER(s.tag_line) = LOWER(mp.tag_line))
-          )
+          -- Two list lookups: one correlated subquery with an OR ran twice as long
+          AND (mp.puuid IS NULL OR mp.puuid NOT IN (SELECT puuid FROM summoner))
+          AND (mp.game_name IS NULL OR mp.tag_line IS NULL
+            OR (LOWER(mp.game_name), LOWER(mp.tag_line)) NOT IN (
+              SELECT LOWER(game_name), LOWER(tag_line) FROM summoner
+              WHERE game_name IS NOT NULL AND tag_line IS NOT NULL))
       )`;
     const rows = (select: string) =>
       db.prepare(`${others} ${select}`).all(...filter.params) as OtherPlayersStats["champions"];

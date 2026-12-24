@@ -10,6 +10,7 @@ import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { useScopedQueue } from "../lib/historyScope";
 import { getAccountsWithData } from "../hooks/useChampions";
 import { scopeLabel } from "./QueueSelect";
+import { useHoverTips } from "./HoverTips";
 
 // Id of the champion with the most games, for pages whose art follows the player's main
 export function useMostPlayedChampionId(): number | undefined {
@@ -65,6 +66,7 @@ export function StatHeader({
   // Between the title and the numbers, e.g. a row of art cards
   aboveStats?: ReactNode;
 }) {
+  const tips = useHoverTips();
   const champData = useChampionData();
   const key = artKey ?? (championId != null ? champData[championId]?.key : undefined);
   const header = useHeaderArt(key);
@@ -136,7 +138,7 @@ export function StatHeader({
               >
                 <dd
                   className="text-[length:var(--rr-context)] font-semibold leading-none tabular-nums text-lol-text-bright"
-                  title={s.value}
+                  title={tips ? s.value : undefined}
                 >
                   {s.display ?? s.value}
                 </dd>
@@ -168,7 +170,7 @@ export function StatHeader({
                 </dt>
                 <dd
                   className={`truncate font-semibold tabular-nums text-lol-text-bright ${large ? "mt-[7px] text-[clamp(22px,1.8vw,37px)] font-[615] leading-[1.12] tracking-[-0.047em]" : "mt-1.5 text-[length:var(--rr-context)] leading-none"}`}
-                  title={s.value}
+                  title={tips ? s.value : undefined}
                 >
                   {s.display ?? s.value}
                 </dd>

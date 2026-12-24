@@ -7,11 +7,14 @@ import { formatNumber } from "../lib/format";
 import GameTooltip from "./GameTooltip";
 import HoverCard from "./HoverCard";
 import RiotText from "./RiotText";
+import { useHoverTips } from "./HoverTips";
 
 interface ItemIconProps {
   itemId: number;
   size?: number;
   patch?: string | null;
+  // false: no hover card
+  tip?: boolean;
 }
 
 // Some Mayhem item icons carry a texture-variant suffix that CommunityDragon
@@ -23,7 +26,8 @@ function stripIconVariant(iconPath: string): string | null {
   return stripped === iconPath ? null : stripped;
 }
 
-export default function ItemIcon({ itemId, size = 32, patch }: ItemIconProps) {
+export default function ItemIcon({ itemId, size = 32, patch, tip = true }: ItemIconProps) {
+  const tips = useHoverTips();
   const navigate = useNavigate();
   const items = useItemData(patch);
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -87,7 +91,7 @@ export default function ItemIcon({ itemId, size = 32, patch }: ItemIconProps) {
       rich
       width={360}
       content={
-        item?.name ? (
+        tips && tip && item?.name ? (
           <GameTooltip
             icon={src}
             title={item.name}
@@ -103,6 +107,7 @@ export default function ItemIcon({ itemId, size = 32, patch }: ItemIconProps) {
       <img
         src={src}
         alt=""
+        loading="lazy"
         // No title= — the browser's own tooltip would surface a second later
         // and sit on top of the card showing the same name.
         width={size}

@@ -1,20 +1,11 @@
-import { Download, Upload, Camera } from "lucide-react";
 import { PageHeader } from "../components/SplashHero";
 import { ScopeChips } from "../components/StatHeader";
-// The Storage tab: what is on disk, how big it is, and the ways to copy it out or back in
-import { useEffect, useState, type ReactNode } from "react";
+// The Storage tab: what is on disk and how big it is. The actions live in Settings and Tools.
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type {
-  AccountListItem,
-  BackupInfo,
-  DbStats,
-  ExportProgress,
-  ImportProgress,
-} from "../../shared/api";
+import type { AccountListItem, BackupInfo, DbStats } from "../../shared/api";
 import { useIpc } from "../hooks/useIpc";
 import { useViewState } from "../hooks/useViewState";
-import { useActiveMode } from "../hooks/useActiveMode";
-import { notify } from "../lib/notifications";
 import {
   formatBytes,
   formatDate,
@@ -26,7 +17,6 @@ import SummonerIcon from "../components/SummonerIcon";
 import { SearchInput } from "../components/SearchInput";
 import { ACCOUNT_SEARCH_FROM } from "../components/settings/accounts";
 import { Title } from "../components/live/shared";
-import { TransferProgress } from "../components/TransferProgress";
 
 const TABLE_LABELS: Record<string, string> = {
   games: "Matches",
@@ -96,111 +86,6 @@ export default function Storage() {
   const stats = useIpc<DbStats>(() => window.api.getDbStats(), [], false);
   const accounts = useIpc<AccountListItem[]>(() => window.api.listAccountsWithData(), []);
   const backups = useIpc<BackupInfo[]>(() => window.api.listBackups(), []);
-  const [busy, setBusy] = useState<string | null>(null);
-  // The export follows the mode switch, so the button says which games it takes
-  const [mode] = useActiveMode();
-  const exportScope = mode === "mayhem" ? "Mayhem games only" : "all modes";
-  const [message, setMessage] = useState<string | null>(null);
-  const [progress, setProgress] = useState<ExportProgress | ImportProgress | null>(null);
-
-  const refetchStats = stats.refetch;
-  const refetchAccounts = accounts.refetch;
-  const refetchBackups = backups.refetch;
-  const refresh = () => {
-    refetchStats();
-    refetchAccounts();
-    refetchBackups();
-  };
-
-  useEffect(() => {
-    // Cleared on "done" too: the export or import may have been started from Settings
-    const show = (p: ExportProgress | ImportProgress) => setProgress(p.phase === "done" ? null : p);
-    const offExport = window.api.onExportProgress(show);
-    const offImport = window.api.onImportProgress(show);
-    return () => {
-      offExport();
-      offImport();
-    };
-  }, []);
-
-  const run = async (name: string, action: () => Promise<string | null>) => {
-    setBusy(name);
-    setMessage(null);
-    try {
-      setMessage(await action());
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(null);
-      setProgress(null);
-      refresh();
-    }
-  };
-
-  // The one a new snapshot replaces: manual and safety copies share a slot (see backupSlot in
-  // main/storage-files.ts). The list is newest first; plain .db files are never removed.
-  const replaced = backups.data?.find(
-    (b) => b.reason !== "monthly" && b.reason !== "auto" && b.file.endsWith(".gz"),
-  );
-  const snapshotHint = !backups.data
-    ? "A copy of the whole database. Replaces the previous manual or safety copy."
-    : replaced
-      ? `A copy of the whole database. Replaces the “${replaced.reason}” copy from ${formatFullDate(replaced.created)}.`
-      : "A copy of the whole database. No manual or safety copy yet, so nothing is replaced.";
-
-  const actions = [
-    {
-      name: "export",
-      label: `Export matches to a file (${exportScope})`,
-      hint:
-        mode === "mayhem"
-          ? "Only ARAM Mayhem games go into the file. Switch the mode to All to export every game."
-          : "Every game of every mode in one portable file.",
-      run: async () => {
-        const r = await window.api.exportData();
-        const text = r.success
-          ? `Exported ${formatNumber(r.games ?? 0)} games (${exportScope}) to ${r.path}`
-          : (r.error ?? null);
-        if (text)
-          notify({
-            icon: "transfer",
-            title: r.success ? "Export finished" : "Export failed",
-            description: text,
-            path: "/data",
-          });
-        return text;
-      },
-    },
-    {
-      name: "import",
-      label: "Import matches from a file",
-      hint: "Adds the games from an export file. Asks about a snapshot first.",
-      run: async () => {
-        const r = await window.api.importData();
-        const text = r.success
-          ? `Imported ${formatNumber(r.imported ?? 0)} of ${formatNumber(r.total ?? 0)} games, ${formatNumber(r.skipped ?? 0)} already stored or skipped`
-          : (r.error ?? null);
-        if (text)
-          notify({
-            icon: "transfer",
-            title: r.success ? "Import finished" : "Import failed",
-            description: text,
-            path: "/data",
-          });
-        return text;
-      },
-    },
-    {
-      name: "snapshot",
-      label: "Take snapshot now",
-      hint: snapshotHint,
-      run: async () => {
-        const r = await window.api.createBackup();
-        return r.success ? `Snapshot saved: ${r.backup?.file}` : (r.error ?? "Snapshot failed");
-      },
-    },
-  ];
-
   const s = stats.data;
   const day = (time: number | null) => (time ? formatDate(time) : "—");
   const maxRows = s?.tables[0]?.rows || 1;
@@ -254,46 +139,32 @@ export default function Storage() {
         />
       </div>
 
-      <div className="grid shrink-0 grid-cols-1 gap-2 rounded-panel bg-lol-card p-2 md:grid-cols-3">
-        {actions.map((action) => (
-          <button
-            key={action.name}
-            type="button"
-            disabled={busy !== null}
-            onClick={() => run(action.name, action.run)}
-            className="rounded-card border border-transparent p-5 text-left transition-colors hover:border-lavender/60 hover:bg-card-active disabled:opacity-50"
+      <div className="grid shrink-0 grid-cols-1 gap-2 rounded-panel bg-lol-card p-2 md:grid-cols-2">
+        {[
+          {
+            to: "/settings",
+            state: { tab: "data" },
+            label: "Export and import",
+            hint: "Copy your matches to a file or add them from one, in Settings → Backups.",
+          },
+          {
+            to: "/tools/backups",
+            state: null,
+            label: "Snapshots and restore",
+            hint: "Take a copy of the whole database, check it or restore it, in Tools → Backups.",
+          },
+        ].map((link) => (
+          <Link
+            key={link.to}
+            to={link.to}
+            state={link.state}
+            className="rounded-card border border-transparent p-5 transition-colors hover:border-lavender/60 hover:bg-card-active"
           >
-            <div className="flex items-center gap-2 text-title font-semibold text-lol-text-bright">
-              {action.name === "export" ? (
-                <Download size={18} />
-              ) : action.name === "import" ? (
-                <Upload size={18} />
-              ) : (
-                <Camera size={18} />
-              )}
-              {busy === action.name ? "Working…" : action.label}
-            </div>
-            <div className="mt-1 text-body text-lol-text">{action.hint}</div>
-          </button>
+            <div className="text-title font-semibold text-lol-text-bright">{link.label}</div>
+            <div className="mt-1 text-body text-lol-text">{link.hint}</div>
+          </Link>
         ))}
       </div>
-      {progress ? (
-        <TransferProgress
-          label={progress.label}
-          percent={progress.percent}
-          detail={
-            progress.total
-              ? `${formatNumber(progress.current)} / ${formatNumber(progress.total)}`
-              : undefined
-          }
-        />
-      ) : (
-        message && (
-          <p role="status" className="text-body text-lol-text-bright">
-            {message}
-          </p>
-        )
-      )}
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <div className="app-tile min-w-0">
@@ -338,18 +209,7 @@ export default function Storage() {
 
         <div className="flex min-w-0 flex-col gap-3">
           <div className="app-tile">
-            <Title
-              aside={
-                <Link
-                  to="/tools/backups"
-                  className="text-caption text-lol-crimson-bright hover:underline"
-                >
-                  Restore a snapshot
-                </Link>
-              }
-            >
-              Snapshots
-            </Title>
+            <Title>Snapshots</Title>
             {backups.data?.length === 0 && (
               <p className="text-body text-lol-text">No snapshots yet.</p>
             )}
