@@ -129,8 +129,9 @@ export function createJobEngine(deps: EngineDeps) {
   }
 
   function start(spec: JobSpec): StartResult {
-    // A job that only reads never waits
-    const by = spec.writes ? (deps.busy() ?? writer()) : null;
+    // A job that only reads waits for nothing but a restore, which closes the database under it
+    const outside = deps.busy();
+    const by = spec.writes ? (outside ?? writer()) : outside === "Restore" ? outside : null;
     if (by) return { started: false, reason: "busy", by };
 
     const snap: JobSnapshot = {

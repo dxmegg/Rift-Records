@@ -6,46 +6,30 @@ import { StatIcon } from "./shared";
 // Sustain has only a few rows, so it shares its column: the four columns end up about equally long
 const COLUMNS = [["offense"], ["defense"], ["sustain", "utility"], ["score"]];
 
-// A game that ended longer ago has its stats saved already, or never will
-const STATS_WAIT_MS = 2 * 60_000;
-
 // The stats you ended one game with, the peak where it was higher, and your best peak on that champion
 // so a new record stands out.
-export function PeakStats({
-  gameId,
-  championId,
-  endedAt,
-}: {
-  gameId: number;
-  championId: number;
-  endedAt: number;
-}) {
+export function PeakStats({ gameId, championId }: { gameId: number; championId: number }) {
   const [peaks, setPeaks] = useState<Array<{ stat: string; peak: number; final: number }>>([]);
   const [loaded, setLoaded] = useState(false);
   const [records, setRecords] = useState<Map<string, LiveStatRecord>>(new Map());
 
   useEffect(() => {
     let cancelled = false;
-    let tries = 0;
-    let timer: number | undefined;
-    // The stats are written a few seconds after the game ends, so an empty answer is retried for a while
-    const load = async () => {
-      const rows = await window.api.getGameStatPeaks(gameId).catch(() => []);
-      if (cancelled) return;
-      setPeaks(rows);
-      const recent = Date.now() - endedAt < STATS_WAIT_MS;
-      if (rows.length === 0 && recent && ++tries < 6) timer = window.setTimeout(load, 10_000);
-      // "Not recorded" is said only once the last retry came back empty
-      else setLoaded(true);
-    };
     setPeaks([]);
     setLoaded(false);
-    void load();
+    // Saved from the first sample of the game on, so an empty answer after it is final
+    window.api
+      .getGameStatPeaks(gameId)
+      .catch(() => [])
+      .then((rows) => {
+        if (cancelled) return;
+        setPeaks(rows);
+        setLoaded(true);
+      });
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
     };
-  }, [gameId, endedAt]);
+  }, [gameId]);
 
   useEffect(() => {
     let cancelled = false;
