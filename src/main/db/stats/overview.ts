@@ -12,6 +12,7 @@ import {
   EXCLUDED_STATS_SQL,
   EXCLUDED_CS_SQL,
   ownerFilter,
+  firstAugmentSlot,
 } from "../filters";
 import { TRINKET_ITEM_IDS } from "./items";
 import { pentakillMs } from "../../../shared/match-insights";
@@ -95,7 +96,9 @@ export function getOtherPlayersStats(queue?: number): OtherPlayersStats {
         FROM others o
         JOIN match_participant_augments a
           ON a.game_id = o.game_id AND a.participant_id = o.participant_id
-        WHERE a.augment_id > 0 GROUP BY a.augment_id`),
+        WHERE a.augment_id > 0
+          AND ${firstAugmentSlot("match_participant_augments", "a", ["game_id", "participant_id"])}
+        GROUP BY a.augment_id`),
       items: rows(`
         SELECT id, COUNT(*) AS count, SUM(win) AS wins FROM (
           ${[0, 1, 2, 3, 4, 5, 6].map((i) => `SELECT game_id, participant_id, item${i} AS id, win FROM others`).join(" UNION ")}
@@ -128,6 +131,7 @@ export function getDashboardData(
     params.push(filters.patch);
   }
   applyQueueFilter(where, params, filters?.queue);
+  where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
   const timeFilter = applyTimeFilter(timePeriod);
   const whereSql = `WHERE ${where.join(" AND ")} ${timeFilter.sql}`;
   const queryParams = [...params, ...timeFilter.params];
@@ -274,10 +278,7 @@ export function getDashboardData(
   JOIN ${source.table} ${source.alias} ON g.game_id = ${source.alias}.game_id
   JOIN match_participants owner
     ON owner.game_id = g.game_id
-    AND owner.champion_id = ${source.alias}.champion_id
-    AND owner.kills = ${source.alias}.kills
-    AND owner.deaths = ${source.alias}.deaths
-    AND owner.assists = ${source.alias}.assists
+    AND owner.puuid = ${filters?.account ? "ps.puuid" : "g.puuid"}
   JOIN match_participants mp
     ON mp.game_id = g.game_id
     AND mp.team_id = owner.team_id
@@ -418,7 +419,7 @@ export function getRecords(
     DEFAULT_TTL_MS,
     () => {
       if (account === undefined) account = "all";
-      const source = statsSource(account);
+      const source = statsSource(account, true);
       const where = ["g.is_remake = 0"];
       where.push(source.accountFilter);
       const params: any[] = account && account !== "all" ? [account] : [];
@@ -708,6 +709,33 @@ export function getRecords(
           };
         }
 
+        // Remakes never make it into rows, so they can't break a streak
+        if (!run || run.win !== r.win || lastPuuid !== r.puuid) {
+          run = { win: r.win, length: 0, start: r.game_creation };
+        }
+        lastPuuid = r.puuid;
+        run.length++;
+        const record: Streak = {
+          length: run.length,
+          start: run.start,
+          end: r.game_creation,
+          match: matchOf(r),
+        };
+        if (r.win) {
+          if (!winStreak || run.length > winStreak.length) winStreak = record;
+        } else {
+          if (!lossStreak || run.length > lossStreak.length) lossStreak = record;
+        }
+      }
+
+      // The rows come account by account for the streaks; a milestone is the first game by date
+      const byDate = [...rows].sort(
+        (a, b) => a.game_creation - b.game_creation || a.game_id - b.game_id,
+      );
+      const counted = new Set<number>();
+      for (const r of byDate) {
+        if (NO_STATS_QUEUE_IDS.includes(r.queue_id) || counted.has(r.game_id)) continue;
+        counted.add(r.game_id);
         trackedGames++;
         cumulativeKills += r.kills;
         cumulativeWins += Number(r.win);
@@ -761,24 +789,6 @@ export function getRecords(
             label: "Game #2 000",
             ...milestoneContext,
           });
-        }
-
-        // Remakes never make it into rows, so they can't break a streak
-        if (!run || run.win !== r.win || lastPuuid !== r.puuid) {
-          run = { win: r.win, length: 0, start: r.game_creation };
-        }
-        lastPuuid = r.puuid;
-        run.length++;
-        const record: Streak = {
-          length: run.length,
-          start: run.start,
-          end: r.game_creation,
-          match: matchOf(r),
-        };
-        if (r.win) {
-          if (!winStreak || run.length > winStreak.length) winStreak = record;
-        } else {
-          if (!lossStreak || run.length > lossStreak.length) lossStreak = record;
         }
       }
 

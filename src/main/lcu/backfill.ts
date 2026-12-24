@@ -67,6 +67,7 @@ export type BackfillResult = {
   added: number;
   scanned: number;
   checked: number;
+  failed: number;
   truncated: boolean;
   cancelled: boolean;
 };
@@ -242,6 +243,7 @@ async function runBackfillForAccount(
     added,
     scanned: ids.length,
     checked: pending.length,
+    failed,
     truncated,
     cancelled,
   };
@@ -327,7 +329,8 @@ export async function fetchNewGames(
     // Deleted while its details were fetched
     if (isDeletedGame(game.gameId)) continue;
     try {
-      if (db.insertGameFull(fullGame, trackedSummoner.puuid, "lcu")) {
+      const names = { gameName: summoner.gameName ?? "", tagLine: summoner.tagLine ?? "" };
+      if (db.insertGameFull(fullGame, trackedSummoner.puuid, "lcu", false, names)) {
         newGamesCount++;
         added.push(fullGame.gameId);
         console.log(`Stored League game ${fullGame.gameId}`);
@@ -367,8 +370,13 @@ export async function syncGames(win: BrowserWindow) {
   if (wantsBackfill && !(await isInGame())) {
     const { puuid } = summoner!;
     try {
-      await backfillHistory(win, true);
-      caughtUp.add(puuid);
+      const result = await backfillHistory(win, true);
+      // Games that could not be read are asked for again, not only after a restart
+      if (result.failed && !result.cancelled && !result.truncated) {
+        autoBackfillPausedUntil = Date.now() + AUTO_BACKFILL_RETRY_DELAY;
+      } else {
+        caughtUp.add(puuid);
+      }
       return;
     } catch (err) {
       console.log("Automatic backfill failed, falling back to recent games:", err);

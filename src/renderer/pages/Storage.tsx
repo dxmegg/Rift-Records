@@ -112,6 +112,11 @@ export default function Storage() {
           </button>
         }
       />
+      {stats.error && !s && (
+        <p role="status" className="text-body text-lol-text">
+          The database size and counts could not be read.
+        </p>
+      )}
       <div className="grid shrink-0 grid-cols-2 divide-line rounded-panel bg-lol-card/85 p-[var(--theme-space-panel)] backdrop-blur-[20px] xl:grid-cols-4 xl:divide-x">
         <Stat
           label="Matches"

@@ -27,6 +27,7 @@ import {
   hideRemakes,
   statsSource,
   GAME_MAX_STATS_SQL,
+  oneRowPerGame,
 } from "./filters";
 import { extractRunes, displayName, reportedDamageSelfMitigated } from "./payloads";
 
@@ -94,7 +95,7 @@ function matchScope(
   }
   if (filters?.account) {
     if (filters.account === "all") {
-      where.push("tgs.puuid IN (SELECT puuid FROM visible_summoner)");
+      where.push(oneRowPerGame("tgs"));
     } else {
       where.push("tgs.puuid = ?");
       params.push(filters.account);

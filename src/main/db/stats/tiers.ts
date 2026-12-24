@@ -2,7 +2,12 @@ import { db } from "../../db";
 import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import type { ChampionMeta, ChampionMetaRow, TierListRow } from "../../../shared/api";
 import { TIER_MIN_GAMES, tierPoints } from "../../../shared/tiers";
-import { applyQueueFilter, EXCLUDED_ITEM_IDS, EXCLUDED_STATS_SQL } from "../filters";
+import {
+  applyQueueFilter,
+  EXCLUDED_ITEM_IDS,
+  EXCLUDED_STATS_SQL,
+  firstAugmentSlot,
+} from "../filters";
 import { TRINKET_ITEM_IDS } from "./items";
 
 const SHOWN = 6;
@@ -104,6 +109,7 @@ export function getChampionMeta(
            JOIN match_participant_augments a
              ON a.game_id = mp.game_id AND a.participant_id = mp.participant_id
            WHERE mp.champion_id = ? AND ${sql}
+             AND ${firstAugmentSlot("match_participant_augments", "a", ["game_id", "participant_id"])}
            GROUP BY a.augment_id
            LIMIT 2000`,
         )

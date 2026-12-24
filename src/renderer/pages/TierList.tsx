@@ -153,7 +153,7 @@ export default function TierList() {
           />
         </div>
 
-        {error ? (
+        {error && !data ? (
           <div className="flex flex-wrap items-center justify-center gap-2 text-body text-lol-text">
             <p role="status">The tier list could not be loaded.</p>
             <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>

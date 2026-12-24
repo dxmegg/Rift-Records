@@ -212,7 +212,9 @@ export function computeOwnerScore(
 
 export function getMissingScoreCount(): number {
   const row = db
-    .prepare("SELECT COUNT(*) as n FROM match_participants WHERE score IS NULL AND is_remake = 0")
+    .prepare(
+      "SELECT COUNT(*) as n FROM match_participants WHERE score IS NULL AND is_remake = 0 AND queue_id IS NOT 0",
+    )
     .get() as { n: number };
   return row.n;
 }
@@ -229,7 +231,7 @@ export async function backfillParticipantScores(
         .prepare(
           `SELECT COUNT(*) as n
          FROM games g
-         WHERE g.is_remake = 0
+         WHERE g.is_remake = 0 AND g.queue_id <> 0
            AND EXISTS (
              SELECT 1 FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.score IS NULL
@@ -248,7 +250,7 @@ export async function backfillParticipantScores(
         .prepare(
           `SELECT g.game_id
          FROM games g
-         WHERE g.is_remake = 0 AND g.game_id > ?
+         WHERE g.is_remake = 0 AND g.queue_id <> 0 AND g.game_id > ?
            AND EXISTS (
              SELECT 1 FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.score IS NULL

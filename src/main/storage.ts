@@ -183,6 +183,8 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
     // Jobs, imports and the League sync hold back; every other write throws until the restart.
     // A game finished meanwhile stays in the client's history and is synced after the restart.
     persistRecording();
+    // A backup may have started while the questions were open
+    await waitForBackups();
     setTransfer("Folder move");
     let moved = false;
     try {

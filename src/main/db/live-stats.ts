@@ -3,6 +3,7 @@ import { db } from "../db";
 import { invalidateDashboardCache } from "./dashboard-cache";
 import { applyQueueFilter } from "./filters";
 import { applyEogTelemetry, getEogBlock } from "./eog";
+import { backfillScores } from "./scoring";
 import { stripEogSecrets, withGameEnd } from "../../shared/eog";
 import { QUEUE_ID_MAYHEM_CUSTOM } from "../../shared/queues";
 import type {
@@ -153,6 +154,8 @@ export function savePostGameData(gameId: number, puuid: string, kind: string, da
   );
   if (kind === "eog") {
     applyEogTelemetry(gameId);
+    // The healing and shielding it fills in count towards the score
+    backfillScores([gameId]);
     invalidateDashboardCache();
   }
 }

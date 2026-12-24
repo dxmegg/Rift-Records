@@ -5,6 +5,7 @@ import { pipeline as pipelineDone } from "stream/promises";
 import { db, type GameSource } from "../db";
 import { unpackRaw } from "./payloads";
 import { insertGameFull, insertTrackedStatsOnly } from "./ingest";
+import { isDeletedGame } from "./matches";
 import { TELEMETRY_COLUMNS } from "./payload-parse";
 import { upsertSummoner, restoreSummonerFull, getAllPuuids, handOverOwnedGames } from "./summoner";
 import { getSetting, setSetting } from "./settings";
@@ -120,7 +121,12 @@ export async function writeExportTo(
     const summoners = db.prepare("SELECT * FROM summoner").all();
     const settings = (
       db.prepare("SELECT key, value FROM settings").all() as { key: string; value: string }[]
-    ).filter((setting) => !LOCAL_SETTINGS.has(setting.key));
+    ).filter(
+      (setting) =>
+        !LOCAL_SETTINGS.has(setting.key) &&
+        // A one-mode file does not hold the whole history, so it must not claim so
+        !(mayhemOnly && setting.key.startsWith("backfill_complete_")),
+    );
     const ignoredGames = db.prepare("SELECT game_id FROM ignored_games").all();
     const deletedGames = db.prepare("SELECT game_id FROM deleted_games").all();
     const riotSyncState = db
@@ -514,7 +520,7 @@ function importLegacyData(data: any): ImportResult {
       total++;
       try {
         const puuid = game._ownerPuuid || data.summoners?.[0]?.puuid;
-        if (!puuid) continue;
+        if (!puuid || isDeletedGame(game.gameId)) continue;
         const source: GameSource = game._source ?? "lcu";
         if (insertGameFull(game, puuid, source, source === "search-import")) imported++;
         // Only ever sets it: an older file must not clear a favorite added since
@@ -538,7 +544,7 @@ function importLegacyData(data: any): ImportResult {
     for (const game of data.games ?? []) {
       total++;
       const puuid = game._ownerPuuid || data.summoners?.[0]?.puuid;
-      if (!puuid) continue;
+      if (!puuid || isDeletedGame(game.gameId)) continue;
       if (insertGameFull(game, puuid, "lcu")) imported++;
     }
     return { imported, total, skipped: total - imported };
@@ -552,7 +558,7 @@ function importLegacyData(data: any): ImportResult {
   let total = 0;
   for (const game of games) {
     total++;
-    if (insertGameFull(game, puuid, "lcu")) imported++;
+    if (!isDeletedGame(game.gameId) && insertGameFull(game, puuid, "lcu")) imported++;
   }
   return { imported, total, skipped: total - imported };
 }
@@ -762,7 +768,8 @@ async function importFile(
       const game = record.data;
       try {
         const puuid = game?._ownerPuuid;
-        if (!puuid) continue;
+        // A game deleted on this computer stays deleted
+        if (!puuid || isDeletedGame(game.gameId)) continue;
         const source: GameSource = game._source ?? "lcu";
         // A Riot API payload keeps the API's id for the owner after the database moved the
         // account to the client's one, so the owner is also found by Riot ID
@@ -1045,7 +1052,21 @@ export function repairPuuids(): {
   // that missed normalization, rows lost to a half-finished write — no later
   // step could see it, let alone fix it. The payloads are kept precisely so
   // this is recoverable, and Repair is where that recovery belongs.
+  // A rename leaves the old name in the payloads, so the rows already given to a saved account
+  // are remembered: matching by name alone would turn them into a new account in step 3
+  const owned = db
+    .prepare(
+      `SELECT game_id, participant_id, puuid FROM match_participants
+        WHERE puuid IN (SELECT puuid FROM summoner)`,
+    )
+    .all() as { game_id: number; participant_id: number; puuid: string }[];
   const { unusable } = rebuildParticipantsFromPayloads();
+  const restore = db.prepare(
+    "UPDATE match_participants SET puuid = ? WHERE game_id = ? AND participant_id = ?",
+  );
+  db.transaction(() => {
+    for (const row of owned) restore.run(row.puuid, row.game_id, row.participant_id);
+  })();
   // Otherwise the owner's other id would pass for a new account in step 3
   alignOwnerPuuids();
   if (unusable > 0) {
@@ -1229,10 +1250,14 @@ export function reconcileOwnerPuuids(): number {
   const summoners = db
     .prepare("SELECT puuid, game_name, tag_line FROM summoner WHERE game_name IS NOT NULL")
     .all() as { puuid: string; game_name: string; tag_line: string | null }[];
+  // Two saved accounts with one Riot ID (two servers): a name says nothing about whose row it is
+  const riotId = (s: (typeof summoners)[number]) => JSON.stringify([s.game_name, s.tag_line]);
+  const shared = new Set(summoners.map(riotId).filter((id, i, all) => all.indexOf(id) !== i));
 
   let updated = 0;
   const tx = db.transaction(() => {
     for (const s of summoners) {
+      if (shared.has(riotId(s))) continue;
       const result = db
         .prepare(`
           UPDATE match_participants
@@ -1247,6 +1272,8 @@ export function reconcileOwnerPuuids(): number {
     }
   });
   tx();
+  // Those are told apart by who owns the game
+  updated += alignOwnerPuuids();
 
   setSetting("puuid_reconciled_v1", "1");
   if (updated > 0) {

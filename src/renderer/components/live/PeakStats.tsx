@@ -22,8 +22,9 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
       const rows = await window.api.getGameStatPeaks(gameId).catch(() => []);
       if (cancelled) return;
       setPeaks(rows);
-      setLoaded(true);
       if (rows.length === 0 && ++tries < 6) timer = window.setTimeout(load, 10_000);
+      // "Not recorded" is said only once the last retry came back empty
+      else setLoaded(true);
     };
     setPeaks([]);
     setLoaded(false);

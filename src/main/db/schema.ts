@@ -52,6 +52,18 @@ export function purgeForeignOwnedGames(): number {
       ...gameIds,
     );
     db.prepare(`DELETE FROM match_participants WHERE game_id IN (${placeholders})`).run(...gameIds);
+    // The later per-game tables, where this database already has them
+    const later = db
+      .prepare(
+        `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN
+           ('match_timeline_status', 'match_timeline_frames', 'match_timeline_events',
+            'live_stat_peaks', 'live_game_data', 'post_game_data')`,
+      )
+      .pluck()
+      .all() as string[];
+    for (const table of later) {
+      db.prepare(`DELETE FROM ${table} WHERE game_id IN (${placeholders})`).run(...gameIds);
+    }
     db.prepare(`DELETE FROM games WHERE game_id IN (${placeholders})`).run(...gameIds);
   });
   purgeTx();
@@ -701,9 +713,10 @@ export function rebuildParticipantsFromPayloads(gameIds?: readonly number[]): No
 // the saved account's id (as reconcileOwnerPuuids does), so the views find it. A row that already
 // names a saved account stays. The same Riot ID on two servers is two accounts: only the game's
 // owner counts then.
-export function alignOwnerPuuids(gameIds?: readonly number[]): void {
-  db.prepare(
-    `UPDATE match_participants SET puuid = s.puuid
+export function alignOwnerPuuids(gameIds?: readonly number[]): number {
+  return db
+    .prepare(
+      `UPDATE match_participants SET puuid = s.puuid
        FROM summoner s
       WHERE s.game_name IS NOT NULL
         ${gameIds ? "AND match_participants.game_id IN (SELECT value FROM json_each(?))" : ""}
@@ -714,7 +727,8 @@ export function alignOwnerPuuids(gameIds?: readonly number[]): void {
         AND (s.puuid = (SELECT puuid FROM games WHERE games.game_id = match_participants.game_id)
           OR NOT EXISTS (SELECT 1 FROM summoner other WHERE other.puuid <> s.puuid
             AND other.game_name = s.game_name AND other.tag_line IS s.tag_line))`,
-  ).run(...(gameIds ? [JSON.stringify(gameIds)] : []));
+    )
+    .run(...(gameIds ? [JSON.stringify(gameIds)] : [])).changes;
 }
 
 // Compresses the raw payloads, normalizes them into match_participants, and
@@ -2230,7 +2244,12 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
     migrateToV26();
   }
 
-  if (current >= SCHEMA_VERSION) return;
+  if (current > SCHEMA_VERSION) {
+    throw migrationFailed(
+      "This database was written by a newer version of Rift Records. Install the newer version.",
+    );
+  }
+  if (current === SCHEMA_VERSION) return;
 
   // A freshly created database already has every column the migrations would
   // add, so the migrations that only ALTER TABLE and backfill are no-ops. The
@@ -2274,7 +2293,9 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
   if (current < 39 && backupFirst && gamesCount.n > 0) {
     onProgress?.("Backing up before the database upgrade…");
     try {
-      await backup.createBackup(current < 37 ? "pre-migration-37" : "pre-migration-39");
+      await backup.createBackup(
+        current < 34 ? "pre-migration-34" : current < 37 ? "pre-migration-37" : "pre-migration-39",
+      );
     } catch (err) {
       throw migrationFailed(
         "The backup before the database upgrade failed. The upgrade was stopped.",
@@ -2316,7 +2337,8 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
   if (current < 31) migrateToV31();
   if (current < 32) migrateToV32();
   if (current < 33) migrateToV33();
-  if (current < 34) await migrateToV34(onProgress, backupFirst);
+  // The backup above already covers v34; a second one would rotate the untouched copy away
+  if (current < 34) await migrateToV34(onProgress, false);
   if (current < 35) migrateToV35();
   if (current < 36) migrateToV36();
   if (current < 37) {

@@ -309,6 +309,14 @@ async function runGames(
           if (signal.aborted) return;
           continue;
         }
+        // Only the history server's answer sets a game aside: a source without it, such as a
+        // client with no timeline, must not stop another one from being asked
+        if (notFound(err) && !(err instanceof SgpHttpError)) {
+          current.skipped++;
+          addRow(run, game.gameId, game.queueId, "skipped", "", `Not there: ${errorText(err)}`);
+          streak = 0;
+          break;
+        }
         if (notFound(err)) {
           current.skipped++;
           // Set aside so later gap fills don't ask again; Refresh stored still includes it

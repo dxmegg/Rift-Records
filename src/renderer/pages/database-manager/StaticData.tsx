@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { invalidateStaticCaches } from "../../hooks/useChampions";
 import type { StaticDataState } from "../../../shared/api";
 import type { StaticSet } from "../../../shared/static-data";
 import { isActive } from "../../../shared/jobs";
@@ -63,7 +64,8 @@ export default function StaticData() {
     setMessage(null);
     try {
       const result = await window.api.refreshStaticData();
-      if (!result.ok) setMessage(`Busy: ${result.message}`);
+      if (result.ok) invalidateStaticCaches();
+      else setMessage(`Busy: ${result.message}`);
     } catch (err: unknown) {
       setMessage(err instanceof Error ? err.message : String(err));
     }

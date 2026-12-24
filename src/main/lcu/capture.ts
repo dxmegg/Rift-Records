@@ -130,7 +130,11 @@ async function captureEogGame(
     const game = await fetchGameDetails(gameId);
 
     // Asked again: it may have been deleted while the client answered
-    if (!isDeletedGame(gameId) && db.insertGameFull(game, trackedSummoner.puuid, "lcu")) {
+    const names = { gameName: summoner.gameName ?? "", tagLine: summoner.tagLine ?? "" };
+    if (
+      !isDeletedGame(gameId) &&
+      db.insertGameFull(game, trackedSummoner.puuid, "lcu", false, names)
+    ) {
       console.log(`Stored League game ${gameId} from the post-game screen`);
       // Before the notify, which would otherwise send the game to the ranking right away
       void autoFetchTimelineQuiet(gameId, game.queueId, () => notifyGamesUpdated(win));

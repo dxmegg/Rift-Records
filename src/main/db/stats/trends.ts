@@ -428,6 +428,7 @@ export function getTrendsData(
      AND teammate.team_id = mp.team_id
      AND teammate.puuid IS NOT NULL
      AND teammate.puuid != mp.puuid
+     AND teammate.puuid NOT IN (SELECT puuid FROM summoner)
     LEFT JOIN summoner account ON account.puuid = teammate.puuid
     ${whereSql}
     -- One row per player: a changed icon or name must not split them in two

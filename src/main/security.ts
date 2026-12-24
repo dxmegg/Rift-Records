@@ -1,4 +1,6 @@
 import { app, session, shell } from "electron";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 // A URL reaching the main process can name any protocol the OS is willing to
 // launch — file:, a UNC path, ms-msdt:. Everything this app opens is a web
@@ -26,13 +28,18 @@ export function openExternalUrl(url: string): boolean {
 // fragment rather than navigating, so nothing legitimate ever triggers a real
 // navigation — treat every one as an escape attempt.
 function isInternalUrl(url: string): boolean {
-  const devUrl = process.env.ELECTRON_RENDERER_URL;
+  // An installed program never takes its page from the environment
+  const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
   if (devUrl && url.startsWith(devUrl)) return true;
   try {
     const { protocol } = new URL(url);
     // devtools: is Electron's own inspector, which this policy has no business
     // interfering with; about:blank is the empty document, not a destination.
-    return protocol === "file:" || protocol === "devtools:" || url === "about:blank";
+    if (protocol === "file:") {
+      const own = pathToFileURL(path.join(__dirname, "../renderer/index.html")).href;
+      return url.split(/[?#]/)[0] === own;
+    }
+    return protocol === "devtools:" || url === "about:blank";
   } catch {
     return false;
   }

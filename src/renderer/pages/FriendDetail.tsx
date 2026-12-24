@@ -72,6 +72,7 @@ export default function FriendDetail() {
   const switchRelation = useCallback(
     async (target: "friends" | "enemies") => {
       if ((enemies && target === "enemies") || (!enemies && target === "friends")) return;
+      const asked = window.location.hash;
       const result = await window.api.getTeammateDetail(
         key,
         scopedQueue,
@@ -79,6 +80,8 @@ export default function FriendDetail() {
         timePeriod,
         account,
       );
+      // Left the page while it was being asked: do not pull the user back
+      if (window.location.hash !== asked) return;
       if (!result) {
         setSwitchMessage("This player has no games in the other relation.");
         window.setTimeout(() => setSwitchMessage(null), 2200);

@@ -225,6 +225,8 @@ async function seed(): Promise<void> {
   const aliceGames = (scope?: { queue: number; timePeriod?: "24h" }) =>
     listAccountsWithData(scope).find((a) => a.puuid === ALICE)?.gameCount ?? 0;
   assert.equal(listAccountsWithData()[0].uniqueGameCount, 4);
+  // 1003 has a row for both accounts and still counts once
+  assert.equal(getMatchSummary({ account: "all" }).games, 4);
   const scope = { queue: 450, fromMs: 1_760_000_001_002, untilMs: 1_760_000_001_003 };
   assert.deepEqual(
     getMatchHistory(10, 0, { ...scope, lean: true }).matches.map((m) => m.game_id),
@@ -1916,6 +1918,9 @@ await writeExportTo(deletedFile);
 await openDb("deleted-imported");
 await importData(deletedFile);
 assert.equal(isDeletedGame(1001), true);
+// An older file that still holds the game does not bring it back
+await importData(exportFile);
+assert.equal(db.prepare("SELECT 1 FROM games WHERE game_id = 1001").get(), undefined);
 assert.equal(isDeletedGame(1999), false);
 
 // Late summary data rescores the lobby, including both tracked accounts.
@@ -2325,18 +2330,26 @@ const apiUrl = "https://api.github.com/repos/dxmegg/Rift-Records/releases?per_pa
 const updaterWindow = new BrowserWindow() as never;
 try {
   serve({});
-  const foreign = await downloadAndInstall(updaterWindow, "https://evil.example/setup.exe");
+  const foreign = await downloadAndInstall(
+    updaterWindow,
+    "https://evil.example/setup.exe",
+    () => null,
+  );
   assert.deepEqual([foreign.success, requested.length], [false, 0]);
 
+  const busy = await downloadAndInstall(updaterWindow, releaseUrl, () => "Import");
+  assert.match(busy.error ?? "", /while Import is running/);
+  assert.equal(requested.length, 0);
+
   serve({ [apiUrl]: releases() });
-  const unsigned = await downloadAndInstall(updaterWindow, releaseUrl);
+  const unsigned = await downloadAndInstall(updaterWindow, releaseUrl, () => null);
   assert.match(unsigned.error ?? "", /no checksum/);
   assert.deepEqual(requested, [apiUrl]);
 
   const wrongDigest = `sha256:${"0".repeat(64)}`;
   serve({ [apiUrl]: releases(wrongDigest), [releaseUrl]: () => new Response(Buffer.from("abc")) });
   await checkForUpdate();
-  const tampered = await downloadAndInstall(updaterWindow, releaseUrl);
+  const tampered = await downloadAndInstall(updaterWindow, releaseUrl, () => null);
   assert.match(tampered.error ?? "", /integrity check/);
 } finally {
   globalThis.fetch = realFetch;
@@ -2452,6 +2465,15 @@ for (const hidden of [ALICE, "alice-old"]) {
 }
 setSetting("hidden_accounts", "[]");
 db.prepare("DELETE FROM summoner WHERE puuid = 'alice-old'").run();
+
+// A hidden account that only played in the game holds it back too
+db.prepare(
+  "INSERT INTO summoner (puuid, game_name, tag_line, updated_at) VALUES (?, NULL, NULL, 1)",
+).run(clientId(2));
+setSetting("hidden_accounts", JSON.stringify([clientId(2)]));
+assert.equal(ladderMatch(2), null);
+setSetting("hidden_accounts", "[]");
+db.prepare("DELETE FROM summoner WHERE puuid = ?").run(clientId(2));
 assert.deepEqual(pendingLadderGames(0, 10), [1, 2]);
 
 markLadderUpload(2, "created");

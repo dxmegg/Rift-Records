@@ -1957,6 +1957,7 @@ export interface BackfillResult {
   added: number;
   scanned: number;
   checked: number;
+  failed: number;
   truncated: boolean;
   cancelled: boolean;
 }

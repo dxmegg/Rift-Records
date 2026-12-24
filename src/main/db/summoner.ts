@@ -776,6 +776,13 @@ export function deleteSavedSummoner(puuid: string): {
       .prepare("DELETE FROM summoner WHERE puuid = ?")
       .run(puuid).changes;
     console.log("[db] delete summoner", deletedSummonerRows);
+    // Added again, the account starts over: a full history walk, and shown
+    db.prepare("DELETE FROM settings WHERE key = ?").run(`backfill_complete_${puuid}`);
+    db.prepare(
+      `UPDATE settings SET value =
+         (SELECT json_group_array(j.value) FROM json_each(settings.value) j WHERE j.value <> ?)
+       WHERE key = 'hidden_accounts' AND json_valid(value)`,
+    ).run(puuid);
     handOverOwnedGames();
   });
   tx();

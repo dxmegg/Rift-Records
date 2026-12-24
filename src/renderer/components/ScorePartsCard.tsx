@@ -71,7 +71,8 @@ export default function ScorePartsCard({
     [gameId, participantId, account],
   );
   const champions = useChampionData();
-  if (!data) {
+  // While another player loads, the previous one's numbers are not shown
+  if (!data || loading) {
     const text = loading && !error ? "Loading..." : "Comparison unavailable.";
     return page ? <EmptyState text={text} /> : <p className="p-1">{text}</p>;
   }
