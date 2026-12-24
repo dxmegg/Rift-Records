@@ -51,6 +51,7 @@ The result is `dist/Rift Records Setup.exe` (unsigned). Check that its time is f
 - Commit `package.json`, `package-lock.json`, `CHANGELOG.md`, `README.md` as `chore — release: vX.Y.Z`.
 - Tag `vX.Y.Z` (lightweight) only when the user explicitly asks for tagging.
 - Push `redesign`, the tag, or `main` only after a separate explicit push/merge command. If a push is rejected, stop and ask; never force.
+- If the release depends on unreleased ladder server changes (`../rift-ladder`), the server goes first: export the D1 database, apply migrations, deploy the Worker and site (each on the user's command). The server rejects what it does not know yet, so matches sent by a newer app would be lost.
 - Write the new CHANGELOG section to a file in the scratchpad, then:
 
 ```powershell
