@@ -11,6 +11,7 @@ import type {
 } from "../../shared/api";
 import {
   modeLabel,
+  qualityMode,
   QUEUE_SCOPE_ARAM,
   QUEUE_SCOPE_ARENA,
   QUEUE_SCOPE_MAYHEM,
@@ -39,6 +40,7 @@ import {
   gameEndedAt,
   kdaRatio,
 } from "../lib/format";
+import { MODES, modeHasAugments } from "../lib/dataMode";
 import { breakdown, latestSession, uniqueGames } from "../lib/matchSessions";
 import { type QualityTier, qualityTier, scoreClass } from "../lib/quality";
 import { Button } from "@/components/ui/button";
@@ -56,7 +58,7 @@ import SummonerIcon from "./SummonerIcon";
 
 const TIME_PERIODS: HomeTimePeriod[] = ["24h", "7d", "30d", "full"];
 
-const MODES: Array<{ label: string; queue: number | undefined }> = [
+const QUEUE_FILTERS: Array<{ label: string; queue: number | undefined }> = [
   { label: "All", queue: undefined },
   { label: "Ranked", queue: QUEUE_SCOPE_RANKED },
   { label: "Normal", queue: QUEUE_SCOPE_NORMAL },
@@ -106,7 +108,7 @@ const TRACK_METRICS = {
   Damage: { value: (g: FormGame) => g.total_damage_dealt, floor: 1, format: formatCompact },
 };
 
-// Win rate steps follow the Mayhem view; ALL mixes modes and gets no colour
+// Only Mayhem has win rate steps; other modes get no colour
 function useWinRateMode(): "mayhem" | null {
   return useActiveMode()[0] === "mayhem" ? "mayhem" : null;
 }
@@ -453,7 +455,7 @@ export function HomeDashboard({
   const champData = useChampionData();
   const augmentData = useAugmentData(undefined);
   const itemData = useItemData(undefined);
-  const isMayhem = useActiveMode()[0] === "mayhem";
+  const [mode] = useActiveMode();
   const winRateMode = useWinRateMode();
 
   // The session, the form track, records and the deltas ignore the period toggle
@@ -573,7 +575,8 @@ export function HomeDashboard({
   const worst = ranked.slice(Math.max(4, ranked.length - 4)).reverse();
   const topItems = mergeItemsByName(itemRows ?? [], (id) => getItemName(itemData, id)).slice(0, 10);
   // Only Mayhem and Arena have augments
-  const showAugments = isMayhem || augments === null || augments.length > 0;
+  const showAugments =
+    modeHasAugments(mode) && (mode !== "all" || augments === null || augments.length > 0);
 
   return (
     <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)] [--theme-space-gap:12px] [--theme-space-panel:16px] [--tile-padding:14px] [--tile-radius:var(--theme-radius-card)] [&>*]:shrink-0">
@@ -652,16 +655,16 @@ export function HomeDashboard({
                     {period === "full" ? "Full" : period}
                   </button>
                 ))}
-                {/* Mayhem pins the queue for the whole app, so there is nothing to choose */}
-                {isMayhem ? (
+                {/* A single mode pins the queue for the whole app, so there is nothing to choose */}
+                {mode !== "all" ? (
                   <span className="px-3 text-nav font-semibold text-lol-text-bright">
-                    ARAM Mayhem
+                    {MODES[mode].label}
                   </span>
                 ) : (
                   <span className="mx-1 h-5 w-px bg-line" aria-hidden />
                 )}
-                {!isMayhem &&
-                  MODES.map((m) => (
+                {mode === "all" &&
+                  QUEUE_FILTERS.map((m) => (
                     <button
                       key={m.label}
                       type="button"
@@ -791,7 +794,7 @@ export function HomeDashboard({
           ) : (
             <div className="text-body text-lol-text" role="status">
               {full
-                ? "No matches yet. Your first game shows up here when it ends."
+                ? `No ${mode === "all" ? "" : `${MODES[mode].label} `}matches yet. Your first game shows up here when it ends.`
                 : fullError
                   ? "Could not load your last session."
                   : "Loading your last session…"}
@@ -1032,7 +1035,7 @@ export function HomeDashboard({
             <OverviewRow
               label="Avg KDA"
               value={games > 0 ? avgKda.toFixed(2) : "—"}
-              quality={games > 0 ? qualityTier("kda", avgKda, isMayhem ? "mayhem" : null) : null}
+              quality={games > 0 ? qualityTier("kda", avgKda, qualityMode(queue)) : null}
             >
               <Delta diff={base ? avgKda - base.avgKda : null} format={(v) => v.toFixed(2)} />
               {summary && games > 0 && (

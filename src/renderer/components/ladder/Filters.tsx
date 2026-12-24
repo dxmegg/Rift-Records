@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import type { LadderMode, LadderPeriod } from "../../../shared/ladder";
+import { useActiveMode } from "../../hooks/useActiveMode";
 import { FilterChip } from "../FilterChip";
 
 const PERIODS: [LadderPeriod, string][] = [
@@ -11,6 +13,14 @@ const MODES: [LadderMode, string][] = [
   ["mayhem", "ARAM Mayhem"],
   ["aram", "ARAM"],
 ];
+
+// The board of the app's mode, until another is picked; modes without a board open Mayhem
+export function useLadderMode() {
+  const [appMode] = useActiveMode();
+  const [mode, setMode] = useState<LadderMode>(appMode === "aram" ? "aram" : "mayhem");
+  useEffect(() => setMode(appMode === "aram" ? "aram" : "mayhem"), [appMode]);
+  return [mode, setMode] as const;
+}
 
 // The mode and period switches shared by the online pages
 export function LadderFilters({

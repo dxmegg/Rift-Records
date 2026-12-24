@@ -4,10 +4,10 @@ import {
   isArenaQueue,
   QUEUE_GROUP_ARENA,
   QUEUE_LABELS,
-  QUEUE_SCOPE_MAYHEM,
 } from "../../shared/queues";
 import { FilterSelect } from "./FilterSelect";
 import { useActiveMode } from "../hooks/useActiveMode";
+import { MODE_IDS, MODES } from "../lib/dataMode";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 
 export function queueLabel(queueId: number): string {
@@ -15,9 +15,11 @@ export function queueLabel(queueId: number): string {
   return QUEUE_LABELS[queueId] ?? `Queue ${queueId}`;
 }
 
-// A queue id, or QUEUE_SCOPE_MAYHEM for every Mayhem queue together
-export const scopeLabel = (queue: number) =>
-  queue === QUEUE_SCOPE_MAYHEM ? "ARAM Mayhem" : queueLabel(queue);
+// A queue id, or the QUEUE_SCOPE_* of a mode for all its queues together
+export function scopeLabel(queue: number): string {
+  const mode = MODE_IDS.find((id) => MODES[id].queue === queue);
+  return mode ? MODES[mode].label : queueLabel(queue);
+}
 
 export default function QueueSelect({
   value,
@@ -54,8 +56,8 @@ export default function QueueSelect({
     }
   }, [visibleQueues, value, onChange]);
 
-  // Mayhem mode pins the queue globally, so a queue picker would only mislead.
-  if (mode === "mayhem" || visibleQueues.length < 2) return null;
+  // Every mode but All pins the queue globally, so a queue picker would only mislead.
+  if (mode !== "all" || visibleQueues.length < 2) return null;
 
   return (
     <FilterSelect

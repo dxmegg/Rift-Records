@@ -7,15 +7,12 @@ import { useScopedIpc } from "../hooks/useIpc";
 import { useViewState } from "../hooks/useViewState";
 import { TRENDS_RANGE_DAYS } from "../../shared/trendsRange";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
+import { modeHasAugments } from "../lib/dataMode";
+import { useActiveMode } from "../hooks/useActiveMode";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 import type { TrendsData } from "../lib/types";
 import { QualityModeContext } from "../components/QualityValue";
-import {
-  isAugmentQueue,
-  qualityMode,
-  QUEUE_SCOPE_ARENA,
-  QUEUE_SCOPE_MAYHEM,
-} from "../../shared/queues";
+import { qualityMode } from "../../shared/queues";
 
 export default function Trends() {
   const [activeAccountRaw] = useActiveAccount();
@@ -23,6 +20,7 @@ export default function Trends() {
   const [storedRange, setTimeRange] = useViewState<TimeRange>("trends.timeRange", "90d");
   // A range remembered from an older version no longer exists
   const timeRange = TIME_RANGES.some((range) => range.value === storedRange) ? storedRange : "90d";
+  const [mode] = useActiveMode();
   const scopedQueue = useHistoryScopeQueue();
   // undefined is "all": a remembered choice comes back that way
   const [deathChampion, setDeathChampion] = useViewState<number | undefined>(
@@ -34,13 +32,6 @@ export default function Trends() {
     [scopedQueue, account, timeRange],
   );
 
-  // Every scope with augments: all games, Mayhem, Arena or one of their queues
-  const hasAugments =
-    scopedQueue == null ||
-    scopedQueue === QUEUE_SCOPE_MAYHEM ||
-    scopedQueue === QUEUE_SCOPE_ARENA ||
-    isAugmentQueue(scopedQueue);
-
   return (
     <div className="flex flex-col gap-3">
       <QualityModeContext.Provider value={qualityMode(scopedQueue)}>
@@ -51,7 +42,7 @@ export default function Trends() {
           timeRange={timeRange}
           setTimeRange={setTimeRange}
           augments={
-            hasAugments ? (
+            modeHasAugments(mode) ? (
               <Augments queue={scopedQueue} account={account} range={timeRange} />
             ) : null
           }

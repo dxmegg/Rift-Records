@@ -11,6 +11,9 @@ import {
   getAugmentName,
   getChampionName,
 } from "../hooks/useChampions";
+import { useActiveMode } from "../hooks/useActiveMode";
+import { MODES, modeHasAugments } from "../lib/dataMode";
+import { EmptyState } from "../components/EmptyState";
 import { useScopedQueue } from "../lib/historyScope";
 import { useViewState } from "../hooks/useViewState";
 import AugmentIcon from "../components/AugmentIcon";
@@ -179,6 +182,7 @@ export default function Augments() {
   const [patch, setPatch] = useViewState<string | undefined>("augments.patch", undefined);
   const [queue, setQueue] = useViewState<number | undefined>("augments.queue", undefined);
   const scopedQueue = useScopedQueue(queue);
+  const [dataMode] = useActiveMode();
   const mode = qualityMode(scopedQueue);
   const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("augments.timePeriod", "full");
   const [group, setGroup] = useViewState("augments.group", "All");
@@ -395,6 +399,13 @@ export default function Augments() {
         r.trend == null ? "—" : <span className={tone(r.trend)}>{signed(r.trend)}</span>,
     },
   ];
+  if (!modeHasAugments(dataMode))
+    return (
+      <EmptyState
+        variant="roomy"
+        text={`${MODES[dataMode].label} has no augments. Switch to ARAM Mayhem, Arena or All matches.`}
+      />
+    );
   return (
     <HoverTipsContext.Provider value={false}>
       <QualityModeContext.Provider value={mode}>

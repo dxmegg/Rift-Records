@@ -19,7 +19,7 @@ import QueueSelect, { queueLabel, scopeLabel } from "./QueueSelect";
 import { StatHeader, CHIP } from "./StatHeader";
 import { Title } from "./live/shared";
 import { PEAK_ROWS, formatPeak } from "../lib/liveStats";
-import { hasVision } from "../../shared/queues";
+import { hasVision, qualityMode } from "../../shared/queues";
 import { recordCategories } from "../lib/gamePalettes";
 
 const ROW = "rounded-card border border-lol-border/40 bg-black/25";
@@ -73,8 +73,11 @@ function formatValue(key: string, value: number): string {
 
 // Vision records mean nothing where the mode has no vision game (Mayhem, ARAM, Arena)
 const VISION_KEYS = new Set(["visionScore", "wardsPlaced", "wardsKilled"]);
+// Arena has no minions
+const CS_KEYS = new Set(["cs", "csPerMinute"]);
 const shownIn = (key: string, scopedQueue: number | undefined) =>
-  hasVision(scopedQueue) || !VISION_KEYS.has(key);
+  (hasVision(scopedQueue) || !VISION_KEYS.has(key)) &&
+  (qualityMode(scopedQueue) !== "arena" || !CS_KEYS.has(key));
 
 type Entry = {
   key: string;

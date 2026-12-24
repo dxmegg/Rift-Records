@@ -449,16 +449,19 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                       </span>
                     </div>
                   )}
-                  <div>
-                    <b className="block font-display text-title font-semibold text-lol-text-bright">
-                      {props.avgCs.toFixed(1)}
-                    </b>
-                    <span className="block text-caption leading-snug text-lol-text">
-                      CS per game
-                      <br />
-                      {props.csPerMin?.toFixed(1) ?? "—"} per minute
-                    </span>
-                  </div>
+                  {/* Null when no game has minions, as in Arena */}
+                  {props.csPerMin != null && (
+                    <div>
+                      <b className="block font-display text-title font-semibold text-lol-text-bright">
+                        {props.avgCs.toFixed(1)}
+                      </b>
+                      <span className="block text-caption leading-snug text-lol-text">
+                        CS per game
+                        <br />
+                        {props.csPerMin.toFixed(1)} per minute
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
               <div>

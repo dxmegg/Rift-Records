@@ -4,6 +4,7 @@ import type { ChampionStats, ClientProfile, LiveSessionData } from "../../../sha
 import { MAYHEM_QUEUE_IDS, QUEUE_SCOPE_MAYHEM, qualityMode } from "../../../shared/queues";
 import { useActiveAccount } from "../../hooks/useActiveAccount";
 import { useActiveMode } from "../../hooks/useActiveMode";
+import { MODES } from "../../lib/dataMode";
 import { useChampionData } from "../../hooks/useChampions";
 import { useScopedIpc } from "../../hooks/useIpc";
 import { Button } from "@/components/ui/button";
@@ -367,15 +368,15 @@ function Preparation({ s }: { s: LiveSessionData | null }) {
       ? MAYHEM_QUEUE_IDS.includes(s.queueId)
         ? QUEUE_SCOPE_MAYHEM
         : s.queueId
-      : mode === "mayhem"
-        ? QUEUE_SCOPE_MAYHEM
-        : undefined;
+      : MODES[mode].queue;
   const label =
-    queue === QUEUE_SCOPE_MAYHEM
-      ? "ARAM Mayhem"
-      : queue === undefined
+    s?.queueId == null
+      ? mode === "all"
         ? "All modes"
-        : (s?.queueLabel ?? "This queue");
+        : MODES[mode].label
+      : queue === QUEUE_SCOPE_MAYHEM
+        ? "ARAM Mayhem"
+        : (s.queueLabel ?? "This queue");
   const picking = s?.phase === "ChampSelect" ? s.champSelect : null;
   const dashboard = useScopedIpc(
     () => window.api.getDashboard({ account, queue }),

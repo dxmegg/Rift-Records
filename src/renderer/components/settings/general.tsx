@@ -365,9 +365,11 @@ function Choice<T extends string | number>({
 // Which games count and how match lists look
 export function MatchSections({
   settings,
+  mode,
   setMode,
 }: {
   settings: ReturnType<typeof useGeneralSettings>;
+  mode: ReturnType<typeof useActiveMode>[0];
   setMode: ReturnType<typeof useActiveMode>[1];
 }) {
   const {
@@ -422,7 +424,7 @@ export function MatchSections({
             <div>
               <p className="text-body text-lol-text-bright">All matches mode</p>
               <p className="text-body text-lol-text">
-                Offer All next to Mayhem in the left bar's mode menu. Off: the app shows ARAM Mayhem
+                Offer All matches in the left bar's mode menu. Off: the menu lists the single modes
                 only.
               </p>
             </div>
@@ -431,7 +433,7 @@ export function MatchSections({
               checked={showAllMode}
               onChange={() => {
                 // Nothing could switch back from All once its button is gone
-                if (showAllMode) setMode("mayhem");
+                if (showAllMode && mode === "all") setMode("mayhem");
                 setShowAllMode(!showAllMode);
               }}
             />
@@ -443,8 +445,9 @@ export function MatchSections({
       {queues.length > 1 && (
         <Section title="Queues to include">
           <p className="text-body text-lol-text">
-            Stats and match history only count the queues switched on here. Games from the others
-            are still recorded, and can be counted again by switching their queue back on.
+            In All matches, stats and match history only count the queues switched on here. Games
+            from the others are still recorded, and can be counted again by switching their queue
+            back on. A single mode picked in the left bar always counts all of its own queues.
           </p>
           <div className="mt-1 grid grid-cols-1 gap-x-6 xl:grid-cols-2">
             {queues.map((q, _i, all) => {

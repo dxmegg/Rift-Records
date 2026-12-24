@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { LADDER_SITE_URL, riotIdKey } from "../../shared/ladder";
-import type { LadderMode, LadderPeriod } from "../../shared/ladder";
+import type { LadderPeriod } from "../../shared/ladder";
 import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
-import { LadderFilters } from "../components/ladder/Filters";
+import { LadderFilters, useLadderMode } from "../components/ladder/Filters";
 import { Records } from "../components/ladder/Records";
 import { PageHeader } from "../components/SplashHero";
 import { getAccountsWithData } from "../hooks/useChampions";
@@ -11,7 +11,7 @@ import { useIpc } from "../hooks/useIpc";
 
 // Records of every player in the online ranking; Personal Best (/records) is the local page
 export default function OnlineRecords() {
-  const [mode, setMode] = useState<LadderMode>("mayhem");
+  const [mode, setMode] = useLadderMode();
   const [period, setPeriod] = useState<LadderPeriod>("all");
   // Scoped to the filters, so one selection's numbers never show under another's label
   const { data, loading, error, refetch } = useIpc(

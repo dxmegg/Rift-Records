@@ -1,6 +1,7 @@
 import { PageHeader } from "../components/SplashHero";
 import { Link } from "react-router-dom";
 import { ModePicker } from "../components/ModePicker";
+import { modeHasRunes } from "../lib/dataMode";
 import { Panel } from "../components/Panel";
 
 import { useActiveMode } from "../hooks/useActiveMode";
@@ -32,6 +33,8 @@ const FOLDERS = [
 
 export default function Wip() {
   const [mode] = useActiveMode();
+  // Mayhem and Arena have no runes
+  const noRunes = !modeHasRunes(mode);
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
       <PageHeader titleStyle="utility" artKey="Ekko" title="Dev tab">
@@ -41,10 +44,9 @@ export default function Wip() {
         </div>
       </PageHeader>
       <div
-        className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${mode === "mayhem" ? "xl:grid-cols-5" : "xl:grid-cols-6"}`}
+        className={`grid grid-cols-2 gap-3 md:grid-cols-3 ${noRunes ? "xl:grid-cols-5" : "xl:grid-cols-6"}`}
       >
-        {/* Mayhem has no runes */}
-        {FOLDERS.filter((folder) => !(mode === "mayhem" && folder.to === "/runes")).map(
+        {FOLDERS.filter((folder) => !(noRunes && folder.to === "/runes")).map(
           ({ to, name, kind, text }) => (
             <Link
               key={to}

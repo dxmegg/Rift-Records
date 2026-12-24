@@ -11,7 +11,7 @@ import { useLcuStatus } from "../hooks/useLcuStatus";
 import { startUpdater } from "../hooks/useUpdater";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useActiveMode } from "../hooks/useActiveMode";
-import { QUEUE_SCOPE_MAYHEM } from "../../shared/queues";
+import { MODES } from "../lib/dataMode";
 
 export function AppShell() {
   const { pathname } = useLocation();
@@ -54,9 +54,8 @@ export function AppShell() {
     () =>
       window.api.onGamesUpdated(({ added }) => {
         if (!awaitingGame.current || added.length === 0 || pathname !== "/test") return;
-        const queue = mode === "mayhem" ? QUEUE_SCOPE_MAYHEM : undefined;
         window.api
-          .getLastGame(account || "all", queue)
+          .getLastGame(account || "all", MODES[mode].queue)
           .then((last) => {
             // Not when the game just played is outside the picked mode or account
             if (!last || !added.includes(last.gameId)) return;

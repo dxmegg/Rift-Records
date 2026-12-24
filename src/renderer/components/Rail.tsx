@@ -4,7 +4,7 @@ import { useActiveMode } from "../hooks/useActiveMode";
 import { useDevMode } from "../hooks/useDevMode";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { useShowAllMode } from "../hooks/useShowAllMode";
-import type { DataMode } from "../lib/dataMode";
+import { MODE_IDS, MODES, modeHasAugments, modeHasRunes, type DataMode } from "../lib/dataMode";
 import {
   GlobeIcon,
   HomeIcon,
@@ -77,68 +77,56 @@ const GROUP_ICONS = {
   collectibles: TrophyIcon,
 };
 
-const MODES: Array<{ id: DataMode; label: string; title: string }> = [
-  { id: "all", label: "All matches", title: "All matches: every saved queue" },
-  { id: "mayhem", label: "Mayhem", title: "ARAM Mayhem only" },
-];
+const MODE_ART: Record<DataMode, string> = {
+  mayhem: "Jinx",
+  aram: "Braum",
+  sr: "Garen",
+  ranked: "Yasuo",
+  arena: "Draven",
+  all: "Ashe",
+};
 
-export function ModeTiles({ onPick }: { onPick?: () => void }) {
+export function ModeTiles({ onPick }: { onPick: () => void }) {
   const [mode, setMode] = useActiveMode();
   const [showAll] = useShowAllMode();
-  const modes = MODES.filter((m) => showAll || m.id === "mayhem");
-  if (onPick) modes.reverse();
   return (
-    <div
-      className={`grid gap-2 ${onPick || modes.length === 1 ? "grid-cols-1" : "grid-cols-2"}`}
-      role="group"
-      aria-label="Match scope"
-    >
-      {modes.map(({ id, label, title }) => {
+    <div className="grid grid-cols-1 gap-2" role="group" aria-label="Match scope">
+      {MODE_IDS.filter((id) => showAll || id !== "all").map((id) => {
         const active = mode === id;
         return (
           <button
             key={id}
             type="button"
-            title={title}
             aria-pressed={active}
             onClick={() => {
               setMode(id);
-              onPick?.();
+              onPick();
             }}
-            className={`on-art relative flex overflow-hidden flex-col items-start justify-end gap-1 rounded-inner border px-2.5 pb-2 text-left text-caption font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender ${
+            className={`on-art relative flex h-[66px] flex-col items-start justify-center gap-0.5 overflow-hidden rounded-inner border px-4 text-left text-caption font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender [@media(max-height:745px)]:h-[54px] ${
               active
                 ? "border-white/40 bg-card-active text-lol-text-bright"
                 : "border-line bg-lol-card text-lol-text hover:text-lol-text-bright"
-            } ${onPick ? "h-[98px] justify-center px-4 pb-0" : "h-[66px] [@media(max-height:900px)]:h-[54px]"}`}
+            }`}
           >
             <img
-              src={CHAMPION_SPLASH_URL(id === "mayhem" ? "Jinx" : "Ashe")}
+              src={CHAMPION_SPLASH_URL(MODE_ART[id])}
               alt=""
               className={`absolute inset-0 size-full object-cover object-[70%_18%] ${active ? "opacity-85" : "opacity-55"}`}
             />
-            <span
-              className={`absolute inset-0 ${onPick ? "bg-gradient-to-r" : "bg-gradient-to-t"} from-black/90 to-black/10`}
-            />
-            <span
-              className={`relative text-lol-text-bright ${onPick ? "text-title" : "text-caption"}`}
-            >
-              {onPick && id === "mayhem" ? "ARAM Mayhem" : label}
+            <span className="absolute inset-0 bg-gradient-to-r from-black/90 to-black/10" />
+            <span className="relative text-title text-lol-text-bright">{MODES[id].label}</span>
+            <span className="relative font-normal text-lol-text-bright">
+              {MODES[id].description}
             </span>
-            {onPick && (
-              <span className="relative font-normal text-lol-text-bright">
-                {id === "mayhem" ? "Mayhem games only" : "Every queue in your history"}
-              </span>
-            )}
-            {onPick && !active && (
+            {active ? (
+              <Check
+                aria-hidden
+                className="absolute right-4 top-1/2 size-5 -translate-y-1/2 rounded-full bg-lavender p-0.5 text-on-button"
+              />
+            ) : (
               <span
                 aria-hidden
                 className="absolute right-4 top-1/2 size-5 -translate-y-1/2 rounded-full border border-white/40"
-              />
-            )}
-            {active && (
-              <Check
-                aria-hidden
-                className={`absolute rounded-full bg-lavender p-0.5 text-on-button ${onPick ? "right-4 top-1/2 size-5 -translate-y-1/2" : "right-2 top-2 size-4"}`}
               />
             )}
           </button>
@@ -246,24 +234,20 @@ function GroupFlyout({
   );
 }
 
-// The rail shows the current scope only; the two tiles open from it
+// The rail shows the current scope only; the mode tiles open from it
 function ModeMenu() {
   const [mode] = useActiveMode();
-  const [showAll] = useShowAllMode();
   const [open, setOpen] = useState(false);
-  // One mode is nothing to choose from
-  if (!showAll) return <ModeTiles />;
-  const current = MODES.find((m) => m.id === mode) ?? MODES[1];
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger className="on-art relative flex h-[66px] w-full items-end justify-between overflow-hidden rounded-inner border border-line bg-lol-card px-3 pb-2 text-caption font-semibold text-lol-text-bright outline-none transition-colors hover:border-white/40 focus-visible:ring-2 focus-visible:ring-lavender data-[state=open]:border-white/40 [@media(max-height:900px)]:h-[54px]">
         <img
-          src={CHAMPION_SPLASH_URL(current.id === "mayhem" ? "Jinx" : "Ashe")}
+          src={CHAMPION_SPLASH_URL(MODE_ART[mode])}
           alt=""
           className="absolute inset-0 size-full object-cover object-[70%_18%] opacity-85"
         />
         <span className="absolute inset-0 bg-gradient-to-t from-black/90 to-black/10" />
-        <span className="relative">{current.label}</span>
+        <span className="relative">{MODES[mode].label}</span>
         <ChevronDown aria-hidden className="relative size-4" />
       </PopoverTrigger>
       <PopoverContent
@@ -335,7 +319,9 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
           const live = inGame && (paths as readonly string[]).includes(LIVE_PATH);
           const visible = paths.filter(
             (to) =>
-              (devMode || !DEV_ONLY_PATHS.includes(to)) && !(to === "/runes" && mode === "mayhem"),
+              (devMode || !DEV_ONLY_PATHS.includes(to)) &&
+              !(to === "/runes" && !modeHasRunes(mode)) &&
+              !(to === "/augments" && !modeHasAugments(mode)),
           );
           if (compact)
             return (

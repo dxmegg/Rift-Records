@@ -17,6 +17,7 @@ import {
   QUEUE_SCOPE_NORMAL,
   QUEUE_SCOPE_RANKED,
   QUEUE_SCOPE_REST,
+  QUEUE_SCOPE_SR,
 } from "../../../shared/queues";
 import { scanDelta } from "../../../shared/scan";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -70,6 +71,7 @@ const SCOPE_LABELS: Record<number, string> = {
   [QUEUE_SCOPE_NORMAL]: "Normal",
   [QUEUE_SCOPE_ARAM]: "ARAM",
   [QUEUE_SCOPE_ARENA]: "Arena",
+  [QUEUE_SCOPE_SR]: "Summoner's Rift",
   [QUEUE_GROUP_ARENA]: "Arena",
 };
 

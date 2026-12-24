@@ -7,6 +7,11 @@ import {
   hasVision,
   QUEUE_SCOPE_MAYHEM,
   QUEUE_SCOPE_RANKED,
+  QUEUE_SCOPE_SR,
+  RANKED_QUEUE_IDS,
+  QUEUE_SCOPE_IDS,
+  SR_QUEUE_IDS,
+  hasSavedStats,
   qualityMode,
 } from "../src/shared/queues.ts";
 import { qualityColor, qualityTier } from "../src/renderer/lib/quality.ts";
@@ -220,13 +225,25 @@ assert.equal(premadeGroups(undefined).size, 0);
   assert.equal(QUEUE_LABELS[450], "ARAM"); // the built-in name wins
   assert.equal(QUEUE_LABELS[999999], "New Mode");
 
+  // Summoner's Rift scope: holds ranked, rotating modes and bots; no other map, custom or tutorial
+  for (const queue of [...RANKED_QUEUE_IDS, 400, 490, 700, 900, 1900, 850])
+    assert.ok(SR_QUEUE_IDS.includes(queue), `SR has ${queue}`);
+  for (const queue of [0, 450, 1700, 2000, 2400, 3140])
+    assert.ok(!SR_QUEUE_IDS.includes(queue), `SR leaves out ${queue}`);
+  assert.ok(SR_QUEUE_IDS.every(hasSavedStats));
+  assert.equal(new Set(SR_QUEUE_IDS).size, SR_QUEUE_IDS.length);
+  assert.equal(QUEUE_SCOPE_IDS[QUEUE_SCOPE_SR], SR_QUEUE_IDS);
+  assert.equal(QUEUE_SCOPE_IDS[QUEUE_SCOPE_RANKED], RANKED_QUEUE_IDS);
+  assert.equal(QUEUE_SCOPE_IDS[420], undefined); // a plain queue id is no scope
+  assert.equal(qualityMode(QUEUE_SCOPE_SR), "sr");
+
   // Vision in records
   {
     // Records shows vision cards only where there is a vision game: not in Mayhem, ARAM or Arena
     for (const queue of [QUEUE_SCOPE_MAYHEM, 2400, 2450, 450, 1700]) {
       assert.equal(hasVision(queue), false, `vision in ${queue}`);
     }
-    for (const queue of [undefined, QUEUE_SCOPE_RANKED, 420, 400]) {
+    for (const queue of [undefined, QUEUE_SCOPE_RANKED, QUEUE_SCOPE_SR, 420, 400]) {
       assert.equal(hasVision(queue), true, `vision in ${queue}`);
     }
   }

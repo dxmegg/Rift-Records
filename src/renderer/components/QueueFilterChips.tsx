@@ -24,8 +24,8 @@ export function QueueFilterChips({
   onChange: (queue: number | undefined) => void;
 }) {
   const [mode] = useActiveMode();
-  // Mayhem mode pins the queue globally, so the per-page chips would be misleading.
-  if (mode === "mayhem") return null;
+  // Every mode but All pins the queue globally, so the per-page chips would be misleading.
+  if (mode !== "all") return null;
   return (
     <div className="ml-auto flex items-center gap-2">
       {QUEUE_FILTERS.map((filter) => {

@@ -10,6 +10,7 @@ import { UpdateButton } from "./UpdateButton";
 import { NotificationCenter } from "./NotificationCenter";
 import { RunningJobs } from "./jobs/RunningJobs";
 import { useActiveMode } from "../hooks/useActiveMode";
+import { MODES } from "../lib/dataMode";
 import { useBackfill } from "../hooks/useBackfill";
 import { useAppBusy } from "../hooks/useAppBusy";
 import { useLcuStatus } from "../hooks/useLcuStatus";
@@ -169,7 +170,7 @@ export function TopBar({
           aria-label="Match scope"
         >
           <span className="h-1.5 w-1.5 rounded-full bg-lavender" />
-          {mode === "mayhem" ? "ARAM Mayhem" : "All matches"}
+          {MODES[mode].label}
           <ChevronDown
             aria-hidden
             className={`size-3.5 text-lol-text transition-transform duration-200 ${scopeOpen ? "rotate-180" : ""}`}

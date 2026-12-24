@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { TrendsData } from "../../../shared/api";
 import { useActiveMode } from "../../hooks/useActiveMode";
+import { modeHasRoles } from "../../lib/dataMode";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import { formatCompact, formatNumber } from "../../lib/format";
 import { MIN_GAMES, per100 } from "../../lib/trendStats";
@@ -519,7 +520,17 @@ export function Performance({
     ? [
         { label: "Damage / min", value: combat.dpm, pick: (m) => m.dpm, format: whole },
         { label: "Gold / min", value: combat.gpm, pick: (m) => m.gpm, format: whole },
-        { label: "CS / min", value: combat.cspm, pick: (m) => m.cspm, format: decimal },
+        // Arena has no minions
+        ...(mode === "arena"
+          ? []
+          : [
+              {
+                label: "CS / min",
+                value: combat.cspm,
+                pick: (m: Month) => m.cspm,
+                format: decimal,
+              },
+            ]),
         {
           label: "Kill participation",
           value: combat.killParticipation,
@@ -556,8 +567,7 @@ export function Performance({
   const roleStats = new Map(
     data.roleBreakdown.map((r) => [r.role === "UTILITY" ? "SUPPORT" : r.role, r]),
   );
-  // ARAM Mayhem has no positions
-  const roles = (mode === "mayhem" ? [] : ROLE_ORDER).flatMap((role) => {
+  const roles = (modeHasRoles(mode) ? ROLE_ORDER : []).flatMap((role) => {
     const found = roleStats.get(role);
     return found && found.games > 0 ? [{ ...found, role }] : [];
   });
@@ -584,10 +594,12 @@ export function Performance({
         <Champions title="Most played" note="this period" rows={data.championMost} />
         <Champions title="Best win rate" note="min 10 games" rows={data.championTop} />
       </div>
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
+      <div
+        className={`grid grid-cols-1 gap-3 ${mode === "arena" ? "xl:grid-cols-2" : "xl:grid-cols-3"}`}
+      >
         <Duos duos={data.topDuos} average={average} />
         <Damage data={data} games={games} />
-        <Objectives data={data} />
+        {mode !== "arena" && <Objectives data={data} />}
       </div>
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-3">
         <Multikills data={data} className={roles.length > 0 ? "" : "xl:col-span-3"} />

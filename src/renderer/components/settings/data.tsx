@@ -268,7 +268,7 @@ export function DataSections({
               <p className="text-body text-lol-text">
                 {mode === "mayhem"
                   ? "Save Mayhem match data to a file for backup."
-                  : "Save all match data to a file for backup."}
+                  : "Save all match data to a file for backup, whichever mode is picked."}
               </p>
             </div>
             <Button

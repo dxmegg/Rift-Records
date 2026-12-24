@@ -12,11 +12,7 @@ import {
   ARENA_QUEUE_IDS,
   isArenaQueue,
   QUEUE_GROUP_ARENA,
-  QUEUE_SCOPE_NORMAL,
-  QUEUE_SCOPE_ARAM,
-  QUEUE_SCOPE_ARENA,
-  QUEUE_SCOPE_MAYHEM,
-  QUEUE_SCOPE_RANKED,
+  QUEUE_SCOPE_IDS,
   QUEUE_SCOPE_REST,
 } from "../../shared/queues";
 import {
@@ -366,12 +362,8 @@ export function getMatchFilterOptions(filters?: {
     queueParams.push(filters.patch);
   }
   if (
-    filters?.queue === QUEUE_SCOPE_MAYHEM ||
-    filters?.queue === QUEUE_SCOPE_REST ||
-    filters?.queue === QUEUE_SCOPE_RANKED ||
-    filters?.queue === QUEUE_SCOPE_NORMAL ||
-    filters?.queue === QUEUE_SCOPE_ARAM ||
-    filters?.queue === QUEUE_SCOPE_ARENA
+    filters?.queue != null &&
+    (filters.queue === QUEUE_SCOPE_REST || QUEUE_SCOPE_IDS[filters.queue])
   ) {
     applyQueueFilter(queueWhere, queueParams, filters.queue);
   }

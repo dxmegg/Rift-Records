@@ -1059,8 +1059,8 @@ export function registerIpcHandlers() {
     const by = writeBlocker();
     if (by) return { success: false, error: `Export is unavailable while ${by} is running` };
     const win = senderWindow(event);
-    // Mirrors parseMode in the renderer: anything but an explicit "all" means Mayhem
-    const mayhemOnly = db.getSetting("active_mode") !== "all";
+    // Only Mayhem mode (also the default, when none is saved) narrows the file; every other mode exports all games
+    const mayhemOnly = (db.getSetting("active_mode") ?? "mayhem") === "mayhem";
     const options = {
       title: mayhemOnly ? "Export Mayhem Games Only" : "Export All Games",
       defaultPath: `${mayhemOnly ? "mayhem" : "all"}-backup-${new Date().toISOString().slice(0, 10)}.json.gz`,

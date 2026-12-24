@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { HashRouter, Navigate, Routes, Route, useLocation } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { useActiveMode } from "./hooks/useActiveMode";
+import { modeHasRunes } from "./lib/dataMode";
 import { useDevMode } from "./hooks/useDevMode";
 
 import Settings from "./pages/Settings";
@@ -52,10 +53,10 @@ import Maintenance from "./pages/database-manager/Maintenance";
 import TableBrowser from "./pages/database-manager/TableBrowser";
 import WhatsNew from "./pages/WhatsNew";
 
-// Mayhem has no runes; a stale /runes URL or link falls back to Home in that mode
-function HiddenInMayhem({ children }: { children: ReactNode }) {
+// Mayhem and Arena have no runes; a stale /runes URL or link falls back to Home in those modes
+function HiddenWithoutRunes({ children }: { children: ReactNode }) {
   const [mode] = useActiveMode();
-  return mode === "mayhem" ? <Navigate to="/home" replace /> : children;
+  return modeHasRunes(mode) ? children : <Navigate to="/home" replace />;
 }
 
 // Testing pages exist only in developer mode
@@ -92,9 +93,9 @@ export default function App() {
             path="/runes"
             element={
               <DevOnly>
-                <HiddenInMayhem>
+                <HiddenWithoutRunes>
                   <Runes />
-                </HiddenInMayhem>
+                </HiddenWithoutRunes>
               </DevOnly>
             }
           />

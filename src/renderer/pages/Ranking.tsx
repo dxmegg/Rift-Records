@@ -3,7 +3,7 @@ import { ChevronDown } from "lucide-react";
 import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
 import { PlayerAvatar, RankLine, RecentLine, RvScore } from "../components/ladder/PlayerParts";
-import { LadderFilters } from "../components/ladder/Filters";
+import { LadderFilters, useLadderMode } from "../components/ladder/Filters";
 import { Panel } from "../components/Panel";
 import { PageHeader } from "../components/SplashHero";
 import { getAccountsWithData, useChampionData } from "../hooks/useChampions";
@@ -14,7 +14,6 @@ import {
   LADDER_SITE_URL,
   ownStandings,
   riotIdKey,
-  type LadderMode,
   type LadderPeriod,
   type LadderPlayer,
   type Standing,
@@ -141,7 +140,7 @@ function Row({
 }
 
 export default function Ranking() {
-  const [mode, setMode] = useState<LadderMode>("mayhem");
+  const [mode, setMode] = useLadderMode();
   const [period, setPeriod] = useState<LadderPeriod>("all");
   // Scoped to the filters, so one selection's numbers never show under another's label
   const { data, loading, error, refetch } = useIpc(
