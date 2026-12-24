@@ -44,6 +44,7 @@ import {
   repairDerivedScores,
   saveLiveGameData,
   getChampionStatsAll,
+  getChampionAllyStats,
   getDashboardData,
   getTrendsData,
   getTrendsAugments,
@@ -230,6 +231,10 @@ async function seed(): Promise<void> {
   assert.equal(getMatchSummary({ account: "all" }).games, 4);
   // 1003: the second account played another champion, which the champion views keep
   assert.ok(getChampionStatsAll(undefined, undefined, "all").some((c) => c.champion_id === 15));
+  // Hiding the account a shared game was recorded for leaves it to the other one
+  setSetting("hidden_accounts", JSON.stringify([BOB]));
+  assert.ok(getChampionAllyStats(15, undefined, undefined, ALICE).length > 0);
+  setSetting("hidden_accounts", "[]");
   const scope = { queue: 450, fromMs: 1_760_000_001_002, untilMs: 1_760_000_001_003 };
   assert.deepEqual(
     getMatchHistory(10, 0, { ...scope, lean: true }).matches.map((m) => m.game_id),

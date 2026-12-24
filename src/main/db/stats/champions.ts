@@ -161,7 +161,7 @@ export function getChampionRoleStats(
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): ChampionRoleStat[] {
-  const filter = participantFilter(patch, queue, "mp", timePeriod);
+  const filter = participantFilter(patch, queue, "mp", timePeriod, undefined, account);
   const roleOwner =
     account && account !== "all"
       ? "mp.puuid = ?"
@@ -397,7 +397,7 @@ export function getChampionMatchupList(
     DEFAULT_TTL_MS,
     () => {
       const since = days ? Date.now() - days * 86400000 : undefined;
-      const participant = participantFilter(patch, queue, "owner", timePeriod, since);
+      const participant = participantFilter(patch, queue, "owner", timePeriod, since, account);
       const owner = ownerFilter("owner", account, championId !== null);
       const where = [owner, participant.sql];
       if (championId !== null) where.push("owner.champion_id = ?");
@@ -462,7 +462,7 @@ export function getChampionAllyStats(
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): ChampionAllyRow[] {
-  const participant = participantFilter(patch, queue, "me", timePeriod);
+  const participant = participantFilter(patch, queue, "me", timePeriod, undefined, account);
   const owner = ownerFilter("me", account, championId !== null);
   const where = [owner, participant.sql];
   if (championId !== null) where.push("me.champion_id = ?");
@@ -575,7 +575,7 @@ export function getGlobalChampionDetail(
     [championId, patch, queue, account, timePeriod],
     DEFAULT_TTL_MS,
     () => {
-      const mp = participantFilter(patch, queue, "mp", timePeriod);
+      const mp = participantFilter(patch, queue, "mp", timePeriod, undefined, account);
       const accountSql =
         account && account !== "all"
           ? " AND mp.puuid = ?"
@@ -637,7 +637,7 @@ export function getChampionSkillOrders(
 ): ChampionSkillOrdersResult {
   const source = statsSource(account, "champion");
   const playerPuuidSql = account ? "ps.puuid" : "g.puuid";
-  const participant = participantFilter(patch, queue, "mp");
+  const participant = participantFilter(patch, queue, "mp", undefined, undefined, account);
   const where = ["ps.champion_id = ?", source.accountFilter, participant.sql];
   const params: any[] = [championId];
   if (account && account !== "all") params.push(account);
@@ -699,7 +699,7 @@ export function getChampionRecords(
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): ChampionRecordsResult {
   const source = statsSource(account, championId !== null ? "champion" : "game");
-  const participant = participantFilter(patch, queue, "mp", timePeriod);
+  const participant = participantFilter(patch, queue, "mp", timePeriod, undefined, account);
   const ownerPuuidSql = account ? "ps.puuid" : "g.puuid";
   const where = [
     source.accountFilter,

@@ -9,14 +9,24 @@ import {
 } from "../../shared/lastGame";
 import { MAYHEM_QUEUE_IDS, QUEUE_SCOPE_MAYHEM } from "../../shared/queues";
 import { cachedQuery, DEFAULT_TTL_MS } from "./cache";
-import { applyQueueFilter, localGamesFilter, statsSource, EXCLUDED_STATS_SQL } from "./filters";
+import {
+  applyQueueFilter,
+  localGamesFilter,
+  sharedGamesFilter,
+  statsSource,
+  EXCLUDED_STATS_SQL,
+} from "./filters";
 
 // The games one champion is compared over: in the mode of the given queue, or, with under
 // MIN_BASELINE_GAMES there, in the mode where the champion has the most games. Every player's
 // games in the visible accounts' matches, or only `puuid`'s ("all" = every visible account of
 // yours). `except` leaves one game out.
 function baselineSample(champion: number, queue: number, puuid: string | null, except?: number) {
-  const base = ["g.is_remake = 0", localGamesFilter("g"), "mp.champion_id = ?"];
+  const base = [
+    "g.is_remake = 0",
+    puuid ? sharedGamesFilter("g") : localGamesFilter("g"),
+    "mp.champion_id = ?",
+  ];
   const baseParams: unknown[] = [champion];
   if (puuid === "all") base.push("mp.puuid IN (SELECT puuid FROM visible_summoner)");
   else if (puuid) {

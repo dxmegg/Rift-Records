@@ -129,6 +129,14 @@ export function localGamesFilter(alias: string): string {
   return `${alias}.source != 'search-import' AND ${alias}.puuid IN (SELECT puuid FROM visible_summoner)`;
 }
 
+// For views that then pick a visible account's own row: a game recorded for a hidden account still
+// counts for another one that played in it
+export function sharedGamesFilter(alias: string): string {
+  return `${alias}.source != 'search-import' AND (${alias}.puuid IN (SELECT puuid FROM visible_summoner)
+    OR EXISTS (SELECT 1 FROM tracked_game_stats t
+      WHERE t.game_id = ${alias}.game_id AND t.puuid IN (SELECT puuid FROM visible_summoner)))`;
+}
+
 // Remakes are already left out of every stat; this setting takes them out of
 // the match list as well. An absent key means they stay visible.
 export function hideRemakes(): boolean {
@@ -222,6 +230,8 @@ export function participantFilter(
   timePeriod?: "24h" | "7d" | "30d" | "full",
   // A start in ms that replaces the period
   since?: number,
+  // The query reads this account's rows ("all": the visible ones); without it, the game owner's
+  account?: string,
 ) {
   const where = [`${alias}.is_remake = 0`];
   const params: any[] = [];
@@ -234,7 +244,7 @@ export function participantFilter(
   // patch and queue params because this clause is appended after them
   const start = since ?? periodStart(timePeriod);
   where.push(
-    `EXISTS (SELECT 1 FROM games g WHERE g.game_id = ${alias}.game_id AND ${localGamesFilter("g")} AND g.queue_id NOT IN (${EXCLUDED_STATS_SQL})${start != null ? " AND g.game_creation >= ?" : ""})`,
+    `EXISTS (SELECT 1 FROM games g WHERE g.game_id = ${alias}.game_id AND ${account ? sharedGamesFilter("g") : localGamesFilter("g")} AND g.queue_id NOT IN (${EXCLUDED_STATS_SQL})${start != null ? " AND g.game_creation >= ?" : ""})`,
   );
   if (start != null) params.push(start);
   return { where, params, sql: where.join(" AND ") };
