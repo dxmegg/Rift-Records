@@ -10,15 +10,12 @@ import { logNetwork } from "./logger";
 import {
   ladderAction,
   isLeaderboard,
-  isLadderRecords,
   LADDER_BASE_URL,
-  LADDER_RECORD_STATS,
   LADDER_SITE_URL,
   LADDER_MAX_SERVER_ERRORS,
   LADDER_RELEASED,
   type Leaderboard,
   type LadderPeriod,
-  type LadderRecords,
 } from "../shared/ladder";
 import { MAYHEM_QUEUE_IDS } from "../shared/queues";
 
@@ -66,31 +63,14 @@ async function request(
   }
 }
 
-// Read-only and without the token
-async function read<T>(
-  path: string,
-  period: LadderPeriod,
-  isValid: (body: unknown) => body is T,
-  missingIsNull = false,
-): Promise<T | null> {
+// Read-only and without the token. Null when this build has no server to read
+export async function fetchLeaderboard(period: LadderPeriod): Promise<Leaderboard | null> {
   if (!ladderAvailable()) return null;
   const query = new URLSearchParams({ period });
-  const response = await request(`${path}?${query}`, { method: "GET" });
-  if (missingIsNull && response?.status === 404) return null;
+  const response = await request(`/api/leaderboard?${query}`, { method: "GET" });
   if (!response?.ok) throw new Error("The ranking server did not answer");
   const body: unknown = await response.json();
-  if (!isValid(body)) throw new Error("The ranking server sent an unexpected answer");
-  return body;
-}
-
-// Null when this build has no server to read
-export const fetchLeaderboard = (period: LadderPeriod): Promise<Leaderboard | null> =>
-  read("/api/leaderboard", period, isLeaderboard);
-
-// Also null for a server that has no records yet
-export async function fetchLadderRecords(period: LadderPeriod): Promise<LadderRecords | null> {
-  const body = await read("/api/records", period, isLadderRecords, true);
-  if (body) for (const stat of LADDER_RECORD_STATS) body.records[stat] ??= [];
+  if (!isLeaderboard(body)) throw new Error("The ranking server sent an unexpected answer");
   return body;
 }
 
