@@ -1,6 +1,7 @@
 import { db } from "../../db";
 import { NO_STATS_QUEUE_IDS } from "../../../shared/queues";
 import { applyQueueFilter, pushTimeFilter, ownerFilter } from "../filters";
+import { CHAMPION_COUNTERS } from "../../../shared/champion-counters";
 
 export function getChampionDetailStats(
   championId: number | null,
@@ -112,6 +113,7 @@ export function getChampionDetailStats(
   avgGameLength: number;
   totalTimePlayed: number;
   longestWinStreak: number;
+  counters: { key: string; avg: number; games: number }[];
   avgVisionScore: number;
   maxVisionScore: number;
   totalVisionScore: number;
@@ -642,8 +644,34 @@ export function getChampionDetailStats(
     longestWinStreak: number | null;
   };
 
+  // Numeric challenges as stored; games without one do not count towards its average.
+  // Only a champion's page shows them
+  const counterKeys = Object.keys(CHAMPION_COUNTERS);
+  const counters =
+    championId === null
+      ? []
+      : (db
+          .prepare(`
+      SELECT c.challenge_key AS key, AVG(c.value) AS avg, COUNT(*) AS games
+      FROM match_participants mp
+      JOIN games g ON mp.game_id = g.game_id
+      JOIN match_participant_challenges c
+        ON c.game_id = mp.game_id AND c.participant_id = mp.participant_id
+      WHERE ${where.join(" AND ")} AND mp.champion_id = ?
+        AND c.challenge_key IN (${counterKeys.map(() => "?").join(",")})
+        AND c.value IS NOT NULL
+      GROUP BY c.challenge_key
+      LIMIT ${counterKeys.length}
+    `)
+          .all(...params, championId, ...counterKeys) as {
+          key: string;
+          avg: number;
+          games: number;
+        }[]);
+
   return {
     ...result,
+    counters,
     games: result?.games ?? 0,
     killParticipation: result?.killParticipation ?? 0,
     damageShare: result?.damageShare ?? 0,

@@ -33,6 +33,49 @@ const SECTIONS: { title: string; items: [question: string, answer: string][] }[]
     ],
   },
   {
+    title: "Tools",
+    items: [
+      [
+        "What is in Tools?",
+        "The list on the left of every Tools page. Get data: Data Downloader, Static data, Accounts. Fix: Database Scanner, Repair Center, Game Inspector. Keep safe: Backups, Maintenance. Advanced: Table Browser, Jobs & Logs. Score: Score simulator. Overview shows what the database holds and the state of each tool.",
+      ],
+      [
+        "Games are missing from my history",
+        "Open Tools → Data Downloader and press Check and plan to see what a source lists that is not stored yet.",
+      ],
+      [
+        "Can I leave a page while something is running?",
+        "Yes. Downloads, scans and repairs carry on, and the top bar shows their progress on every page. Click it to go back to the tool. The bell keeps a note of how each one ended.",
+      ],
+    ],
+  },
+  {
+    title: "Tier List",
+    items: [
+      [
+        "Whose games does the Tier List count?",
+        "Every player in your saved games, searched players included. Each mode is ranked on its own, and All matches shows Mayhem.",
+      ],
+      [
+        "How are champions placed in S to D?",
+        "By win rate pulled toward 50% with 20 extra games (10 wins, 10 losses), so a few lucky games do not put a champion on top. S is 4 points or more above 50%, A 1.5 or more, B within 1.5 either way, C down to 4 below, D lower. A champion needs at least 5 games to get a tier.",
+      ],
+    ],
+  },
+  {
+    title: "Collection",
+    items: [
+      [
+        "What is in Collection?",
+        "Achievements are personal milestones counted from your saved games. Personal Best holds your records: the highest and best figures from your own matches. Challenges are the League client's own challenges; with the client closed you see the last saved copy and its age.",
+      ],
+      [
+        "What is the difference from Leaderboards?",
+        "Collection is about you. Leaderboards compare players: Ranking by Rift Valor, and online records.",
+      ],
+    ],
+  },
+  {
     title: "Data and backups",
     items: [
       [

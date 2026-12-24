@@ -23,6 +23,9 @@ import MiscData from "./pages/MiscData";
 import Trends from "./pages/Trends";
 import SeasonRecap from "./pages/SeasonRecap";
 import Records from "./pages/Records";
+import Ranking from "./pages/Ranking";
+import OnlineRecords from "./pages/OnlineRecords";
+import TierList from "./pages/TierList";
 import Achievements from "./pages/Achievements";
 import Challenges from "./pages/Challenges";
 import MatchDetailPage from "./pages/MatchDetailPage";
@@ -36,6 +39,7 @@ import WipRandom from "./pages/WipRandom";
 import WipPostGame from "./pages/WipPostGame";
 import WipCollectedData from "./pages/WipCollectedData";
 import DatabaseManagerHome from "./pages/database-manager/DatabaseManagerHome";
+import ToolsLayout from "./pages/database-manager/ToolsLayout";
 import Downloader from "./pages/database-manager/Downloader";
 import Scanner from "./pages/database-manager/Scanner";
 import JobsPage from "./pages/database-manager/JobsPage";
@@ -107,29 +111,27 @@ export default function App() {
             }
           />
           <Route path="/records" element={<Records />} />
+          <Route path="/ranking" element={<Ranking />} />
+          <Route path="/online-records" element={<OnlineRecords />} />
+          <Route path="/tier-list" element={<TierList />} />
           <Route path="/achievements" element={<Achievements />} />
-          <Route
-            path="/challenges"
-            element={
-              <DevOnly>
-                <Challenges />
-              </DevOnly>
-            }
-          />
+          <Route path="/challenges" element={<Challenges />} />
           <Route path="/misc" element={<MiscData />} />
           <Route path="/data" element={<Storage />} />
-          <Route path="/tools" element={<DatabaseManagerHome />} />
-          <Route path="/tools/score" element={<ScoreSimulator />} />
-          <Route path="/tools/downloader" element={<Downloader />} />
-          <Route path="/tools/scanner" element={<Scanner />} />
-          <Route path="/tools/jobs" element={<JobsPage />} />
-          <Route path="/tools/game/:gameId?" element={<GameInspector />} />
-          <Route path="/tools/repair" element={<RepairCenter />} />
-          <Route path="/tools/backups" element={<Backups />} />
-          <Route path="/tools/accounts" element={<Accounts />} />
-          <Route path="/tools/static" element={<StaticData />} />
-          <Route path="/tools/maintenance" element={<Maintenance />} />
-          <Route path="/tools/tables" element={<TableBrowser />} />
+          <Route path="/tools" element={<ToolsLayout />}>
+            <Route index element={<DatabaseManagerHome />} />
+            <Route path="score" element={<ScoreSimulator />} />
+            <Route path="downloader" element={<Downloader />} />
+            <Route path="scanner" element={<Scanner />} />
+            <Route path="jobs" element={<JobsPage />} />
+            <Route path="game/:gameId?" element={<GameInspector />} />
+            <Route path="repair" element={<RepairCenter />} />
+            <Route path="backups" element={<Backups />} />
+            <Route path="accounts" element={<Accounts />} />
+            <Route path="static" element={<StaticData />} />
+            <Route path="maintenance" element={<Maintenance />} />
+            <Route path="tables" element={<TableBrowser />} />
+          </Route>
           <Route path="/help" element={<Help />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/whats-new" element={<WhatsNew />} />

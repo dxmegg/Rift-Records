@@ -357,7 +357,7 @@ function ActivityMap({ data, days }: { data: TrendsData; days: number | null }) 
                   className={`flex ${height} min-w-0 flex-col justify-between rounded-tile px-2 py-1.5 hover:ring-2 hover:ring-[var(--theme-text-bright)]/60`}
                   style={{ background: fill(cell.games) }}
                 >
-                  <span className="truncate text-caption text-lol-text">
+                  <span className="text-caption leading-tight text-lol-text">
                     {grid.unit === "month" ? "" : cell.short}
                   </span>
                   <b className="self-end font-display text-section leading-none tabular-nums text-lol-text-bright">

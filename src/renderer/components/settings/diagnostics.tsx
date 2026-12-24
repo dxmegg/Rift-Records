@@ -267,7 +267,7 @@ export function DiagnosticsSections() {
         className={`h-1 overflow-hidden rounded-full bg-white/[0.06] transition-opacity ${checking ? "opacity-100" : "opacity-0"}`}
       >
         {checking && (
-          <i className="progress-sweep block h-full w-1/3 rounded-full bg-lol-crimson" />
+          <i className="progress-sweep block h-full w-1/3 rounded-item bg-lol-crimson" />
         )}
       </div>
 

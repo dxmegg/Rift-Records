@@ -18,6 +18,7 @@ import {
 import { createTimelineImporter, TIMELINE_PAGE_SIZE } from "./transfer-timeline";
 import { invalidateDashboardCache } from "./dashboard-cache";
 import { alignOwnerPuuids, rebuildParticipantsFromPayloads } from "./schema";
+import { LADDER_SETTINGS } from "../../shared/ladder";
 import type { ExportProgress, ImportProgress } from "../../shared/api";
 import { MAYHEM_QUEUE_IDS } from "../../shared/queues";
 
@@ -42,6 +43,8 @@ const LOCAL_SETTINGS = new Set([
   "report_enabled",
   "report_notice_seen",
   "report_install_id",
+  // The ranking is consented to on this computer, under this computer's token
+  ...LADDER_SETTINGS,
 ]);
 // Rough cost of importing one record, for the progress bar: a game costs far more than an event
 const IMPORT_WEIGHTS: Record<string, number> = {
@@ -461,7 +464,7 @@ function importLegacyData(data: any): ImportResult {
     for (const setting of data.settings ?? []) {
       if (LOCAL_SETTINGS.has(setting?.key)) continue;
       try {
-        restoreSetting.run(setting.key, setting.value);
+        restoreSetting.run(setting.key, importedSetting(setting.key, setting.value));
       } catch (err: unknown) {
         console.warn("[db] v4 setting restore failed:", {
           key: setting?.key,
@@ -554,6 +557,34 @@ function importLegacyData(data: any): ImportResult {
   return { imported, total, skipped: total - imported };
 }
 
+// A file must not show an account hidden on this computer: the two lists are joined
+function importedSetting(key: string, value: unknown): unknown {
+  if (key !== "hidden_accounts") return value;
+  const list = (json: unknown): unknown[] => {
+    try {
+      const parsed: unknown = JSON.parse(String(json));
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return []; // not a list: it hides nothing
+    }
+  };
+  return JSON.stringify([...new Set([...list(getSetting(key)), ...list(value)])]);
+}
+
+// A file may hold games from another computer or person: none that an import adds goes to the
+// online ranking. Triggers cover every import path and commit together with the game itself
+// A game that ended after the import began is our own, stored while it runs: it still goes
+const markImported = (startedAt: number) =>
+  `INSERT OR IGNORE INTO ladder_uploads (game_id, done_at, result)
+  SELECT NEW.game_id, unixepoch() * 1000, 'imported'
+  WHERE NEW.game_creation + NEW.game_duration * 1000 < ${startedAt};`;
+const IMPORT_TRIGGERS = {
+  ladder_skip_added: "AFTER INSERT ON games",
+  // A match found by search that the file turns into an own one
+  ladder_skip_adopted:
+    "AFTER UPDATE OF source ON games WHEN OLD.source <> 'lcu' AND NEW.source = 'lcu'",
+};
+
 // Writes whichever of the table's columns the record carries. Column names come from the
 // database, never from the file, so older and newer backups both fit.
 type Statement = { run: (...values: any[]) => unknown };
@@ -579,6 +610,21 @@ function rowRestorer(table: string): (data: Record<string, unknown>) => void {
 const MAX_IMPORT_LINE_BYTES = 50 * 1024 * 1024;
 
 export async function importData(
+  filePath: string,
+  onProgress?: (progress: ImportProgress) => void,
+): Promise<ImportDataResult> {
+  const mark = markImported(Date.now());
+  for (const [name, when] of Object.entries(IMPORT_TRIGGERS)) {
+    db.exec(`CREATE TEMP TRIGGER IF NOT EXISTS ${name} ${when} BEGIN ${mark} END`);
+  }
+  try {
+    return await importFile(filePath, onProgress);
+  } finally {
+    for (const name of Object.keys(IMPORT_TRIGGERS)) db.exec(`DROP TRIGGER IF EXISTS ${name}`);
+  }
+}
+
+async function importFile(
   filePath: string,
   onProgress?: (progress: ImportProgress) => void,
 ): Promise<ImportDataResult> {
@@ -841,7 +887,7 @@ export async function importData(
         break;
       case "setting":
         if (!LOCAL_SETTINGS.has(record.data.key)) {
-          restoreSetting.run(record.data.key, record.data.value);
+          restoreSetting.run(record.data.key, importedSetting(record.data.key, record.data.value));
         }
         break;
       case "ignoredGame":

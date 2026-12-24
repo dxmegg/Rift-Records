@@ -70,9 +70,15 @@ export function browseSql(
 // Columns that name a player (checked against the real database, 2026-12-04)
 export const PLAYER_ID_COLUMNS = ["puuid", "game_name", "tag_line", "summoner_id", "account_id"];
 
-// Settings that hold account ids in their value (checked against the real database, 2026-12-04);
+// Settings that hold account ids or a secret (ladder_token) in their value (checked against the real database, 2026-12-04);
 // other keys can hold an account's id in the key itself (backfill_complete_<id>)
-const SETTINGS_WITH_IDS = ["active_account", "hidden_accounts", "riot_accounts", "riot_puuid"];
+const HIDDEN_SETTINGS = [
+  "active_account",
+  "hidden_accounts",
+  "ladder_token",
+  "riot_accounts",
+  "riot_puuid",
+];
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
 // "Player N" in place of each id, the same value the same number on the page
@@ -93,7 +99,7 @@ export function maskPlayerIds(
     if (table === "settings") {
       if (typeof row.key === "string") {
         masked.key = row.key.replace(UUID, (id) => player(id.toLowerCase()));
-        if (SETTINGS_WITH_IDS.includes(row.key) && row.value != null) masked.value = "hidden";
+        if (HIDDEN_SETTINGS.includes(row.key) && row.value != null) masked.value = "hidden";
       }
       if (typeof masked.value === "string") {
         masked.value = masked.value.replace(UUID, (id) => player(id.toLowerCase()));

@@ -98,7 +98,7 @@ export function AccountMenu() {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`flex h-[33px] max-w-[240px] items-center gap-2 rounded-full border pl-1 pr-2.5 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+        className={`flex h-[33px] max-w-[240px] items-center gap-2 rounded-item border pl-1 pr-2.5 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
           open
             ? "border-line-hover bg-card-active text-lol-text-bright"
             : "border-lol-border/60 bg-lol-card/60 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"

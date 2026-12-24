@@ -85,7 +85,7 @@ function Comparison({ data, games, noun }: { data: Insights; games: Games; noun:
     { label: "Gold earned", mine: average((g) => g.gold), other: base.gold, show: whole },
     { label: "Healing", mine: average((g) => g.heal), other: base.heal, show: whole },
     {
-      label: "Score",
+      label: "Rating",
       mine: scored.length ? scored.reduce((n, g) => n + g.score!, 0) / scored.length : null,
       other: base.score,
       show: (v) => v.toFixed(1),

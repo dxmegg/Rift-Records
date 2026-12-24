@@ -33,3 +33,21 @@ export function lastPublished<T extends { published_at?: string }>(releases: T[]
     (b.published_at ?? "").localeCompare(a.published_at ?? ""),
   )[0];
 }
+
+// Riot switched displayed patch numbers to year-based in 2025 (internal 15.x
+// shown as "25.x"), but match data and CDN branches still use the internal
+// season number. Shift the major version for display only.
+export function formatPatch(patch: string): string {
+  const m = patch.match(/^(\d+)\.(.+)$/);
+  if (!m) return patch;
+  const major = Number(m[1]);
+  return major >= 15 ? `${major + 10}.${m[2]}` : patch;
+}
+
+// A typed patch, "26.23" as shown or "16.23" as games store it, in the stored form; null if neither
+export function storedPatch(text: string): string | null {
+  const m = text.trim().match(/^(\d+)\.(\d+)$/);
+  if (!m) return null;
+  const major = Number(m[1]);
+  return `${major >= 25 ? major - 10 : major}.${Number(m[2])}`;
+}

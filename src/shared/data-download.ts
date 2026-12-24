@@ -1,5 +1,7 @@
+import { formatPatch, storedPatch } from "./version.ts";
+
 // The experimental download hub in the Dev tab: what it can run and what it reports.
-// No imports, so a script can test this.
+// No Electron or database imports, so a script can test this.
 
 export type DataSource =
   | "sgp-bulk"
@@ -243,7 +245,7 @@ export function describeFilter(filter: TargetFilter | undefined): string {
     parts.push(`${filter.gameIds.length} game ${filter.gameIds.length === 1 ? "id" : "ids"}`);
   if (filter?.from !== undefined) parts.push(`from ${localDay(filter.from)}`);
   if (filter?.to !== undefined) parts.push(`to ${localDay(filter.to)}`);
-  if (filter?.patch) parts.push(`patch ${filter.patch}`);
+  if (filter?.patch) parts.push(`patch ${formatPatch(filter.patch)}`);
   if (filter?.queueId !== undefined) parts.push(`queue ${filter.queueId}`);
   return `targets: ${parts.length ? parts.join(", ") : "all"}`;
 }
@@ -468,8 +470,9 @@ export function targetsFilter(
     }
     const patch = input.patch.trim();
     if (patch) {
-      if (/^\d+\.\d+$/.test(patch)) filter.patch = patch;
-      else error ??= "A patch looks like 16.23.";
+      const stored = storedPatch(patch);
+      if (stored) filter.patch = stored;
+      else error ??= "A patch looks like 26.23.";
     }
     if (input.queueId !== undefined) filter.queueId = input.queueId;
   }

@@ -4,6 +4,7 @@ import * as db from "../db";
 import { invalidateDashboardCache } from "../db/dashboard-cache";
 import type { CurrentSummoner, GamesUpdate } from "../../shared/api";
 import { accountByRiotId, regionalRoute } from "../riot-api";
+import { ladderAwaits, sendPendingLadderGames } from "../ladder";
 import {
   friendlyErrorMessage,
   connect,
@@ -51,6 +52,7 @@ export function notifyGamesUpdated(win?: BrowserWindow | null, added: number[] =
     const update: GamesUpdate = { added };
     win.webContents.send("lcu:games-updated", update);
   }
+  void sendPendingLadderGames();
 }
 
 export function cancelBackfill(): void {
@@ -193,6 +195,10 @@ async function runBackfillForAccount(
       ) {
         added++;
         console.log(`Backfilled League game ${gameId}`);
+        // One at a time, so a long absence does not flood the history service
+        if (ladderAwaits(game.queueId, game.gameCreation)) {
+          await autoFetchTimelineQuiet(gameId, game.queueId, () => {});
+        }
       }
     } catch (err) {
       failed++;
@@ -320,7 +326,9 @@ export async function fetchNewGames(
         newGamesCount++;
         added.push(fullGame.gameId);
         console.log(`Stored League game ${fullGame.gameId}`);
-        autoFetchTimelineQuiet(fullGame.gameId, fullGame.queueId, () => notifyGamesUpdated(win));
+        void autoFetchTimelineQuiet(fullGame.gameId, fullGame.queueId, () =>
+          notifyGamesUpdated(win),
+        );
       }
     } catch (err) {
       console.warn(`Could not store game ${fullGame.gameId}:`, err);

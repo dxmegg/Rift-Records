@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import { QualityModeContext } from "../components/QualityValue";
 import { qualityClass, qualityTier } from "../lib/quality";
 import { qualityMode } from "../../shared/queues";
-import type { AugmentDetail } from "../../shared/api";
+import type { AugmentDetail, HomeTimePeriod } from "../../shared/api";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { getAugmentName, getItemName, useAugmentData, useItemData } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
@@ -12,6 +12,7 @@ import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatDuration, formatNumber, kdaRatio } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import AugmentIcon from "../components/AugmentIcon";
+import { BentoStats } from "../components/BentoStats";
 import { BackLink } from "../components/BackLink";
 import { rarityOf } from "./Augments";
 import { ChampionBreakdown } from "../components/ChampionBreakdown";
@@ -48,7 +49,9 @@ function PairCard({
           >
             {name}
           </div>
-          <div className="mt-2 text-caption text-lol-text">{games} games</div>
+          <div className="mt-2 text-caption text-lol-text">
+            {games} {games === 1 ? "game" : "games"}
+          </div>
         </div>
       </div>
       <div className="mt-3">
@@ -64,14 +67,15 @@ export default function AugmentDetail() {
   // The filters chosen on the Augments list carry over
   const [patch] = useViewState<string | undefined>("augments.patch", undefined);
   const [queue] = useViewState<number | undefined>("augments.queue", undefined);
+  const [timePeriod] = useViewState<HomeTimePeriod>("augments.timePeriod", "full");
   const scopedQueue = useScopedQueue(queue);
   const [accountRaw] = useActiveAccount();
   const account = accountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : accountRaw;
   const augments = useAugmentData(patch);
   const items = useItemData(patch);
   const { data, loading, error, refetch } = useIpc<AugmentDetail>(
-    () => window.api.getAugmentDetail(id, patch, scopedQueue, account),
-    [id, patch, scopedQueue, account],
+    () => window.api.getAugmentDetail(id, patch, scopedQueue, account, timePeriod),
+    [id, patch, scopedQueue, account, timePeriod],
   );
 
   // Back from a match returns to the same place on this page
@@ -122,7 +126,7 @@ export default function AugmentDetail() {
               {back}
               <Button
                 type="button"
-                className="rounded-full bg-button px-4 text-on-button hover:bg-white/85"
+                className="rounded-item bg-button px-4 text-on-button hover:bg-white/85"
                 onClick={() =>
                   document.getElementById("recent-games")?.scrollIntoView({ behavior: "smooth" })
                 }
@@ -147,14 +151,15 @@ export default function AugmentDetail() {
                       {rarity.label}
                     </span>
                   )}
-                  Taken in {formatNumber(data.picks)} games ·{" "}
+                  Taken in {formatNumber(data.picks)} {data.picks === 1 ? "game" : "games"} ·{" "}
                   <span className="text-positive">{data.wins}W</span>{" "}
                   <span className="text-negative">{data.picks - data.wins}L</span>
+                  {timePeriod !== "full" && ` · Last ${timePeriod} only`}
                 </p>
               </div>
             </div>
-            <dl className="grid grid-cols-2 divide-line rounded-panel border border-line bg-lol-card/85 backdrop-blur-md md:grid-cols-3 md:divide-x xl:grid-cols-6">
-              {[
+            <BentoStats
+              stats={[
                 {
                   label: "Win rate",
                   value: `${winRate.toFixed(1)}%`,
@@ -184,21 +189,8 @@ export default function AugmentDetail() {
                   value: formatDuration(Math.round(total((g) => g.game_duration) / data.picks)),
                 },
                 { label: "Champions", value: String(data.champions.length), sub: "tried with it" },
-              ].map((t) => (
-                <div
-                  key={t.label}
-                  className="min-w-0 px-[clamp(12px,calc(var(--cw,1200px)*0.0131),27px)] py-[18px]"
-                >
-                  <dt className="text-caption font-medium text-lol-text-bright">{t.label}</dt>
-                  <dd
-                    className={`mt-2 text-[clamp(22px,calc(var(--cw,1200px)*0.0192),40px)] [overflow-wrap:anywhere] font-semibold leading-none tracking-[-0.04em] tabular-nums ${t.cls ?? "text-lol-text-bright"}`}
-                  >
-                    {t.value}
-                  </dd>
-                  <dd className="mt-1.5 min-h-4 text-[13px] text-lol-text">{t.sub}</dd>
-                </div>
-              ))}
-            </dl>
+              ]}
+            />
           </div>
         </SplashHero>
 

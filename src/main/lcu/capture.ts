@@ -1,4 +1,9 @@
-import { createWebSocketConnection, LeagueWebSocket } from "league-connect";
+import {
+  ClientNotFoundError,
+  createWebSocketConnection,
+  type Credentials,
+  LeagueWebSocket,
+} from "league-connect";
 import { BrowserWindow } from "electron";
 import * as db from "../db";
 import { isDeletedGame } from "../db/matches";
@@ -16,6 +21,7 @@ import {
 } from "./connection";
 import { autoFetchTimelineQuiet } from "./historyService";
 import { notifyGamesUpdated } from "./backfill";
+import { lockfileCredentials } from "./lockfile";
 import { restartConnectLoop } from "./polling";
 
 // --- Instant capture from the post-game screen ----------------------------
@@ -69,10 +75,19 @@ function applyPhase(win: BrowserWindow | null | undefined, phase: string | null)
 // safety net, and one missed capture only costs the delay we had before.
 const EOG_RETRY_DELAYS_MS = [2_000, 5_000, 15_000, 60_000, 120_000, 120_000];
 
+// The client is often already closing while a game's post-game data is still being saved
+let lastPuuid: string | null = null;
+
 const postGame = createPostGameCapture({
   get: (url) => lcuRequest(url),
   save: async (gameId, kind, data) => {
-    const { puuid } = await getCurrentSummoner();
+    const puuid = await getCurrentSummoner().then(
+      (summoner) => (lastPuuid = summoner.puuid),
+      (err) => {
+        if (lastPuuid) return lastPuuid;
+        throw err;
+      },
+    );
     db.savePostGameData(gameId, puuid, kind, data);
     console.log(`[post-game] stored ${kind} for game ${gameId}`);
   },
@@ -110,15 +125,17 @@ async function captureEogGame(
     const savedPuuid = db.upsertSummoner(summoner, "lcu");
     const trackedSummoner =
       savedPuuid === summoner.puuid ? summoner : { ...summoner, puuid: savedPuuid };
+    lastPuuid = summoner.puuid;
 
     const game = await fetchGameDetails(gameId);
 
     // Asked again: it may have been deleted while the client answered
     if (!isDeletedGame(gameId) && db.insertGameFull(game, trackedSummoner.puuid, "lcu")) {
       console.log(`Stored League game ${gameId} from the post-game screen`);
+      // Before the notify, which would otherwise send the game to the ranking right away
+      void autoFetchTimelineQuiet(gameId, game.queueId, () => notifyGamesUpdated(win));
       notifyGamesUpdated(win, [gameId]);
       db.runScoreBackfillIfNeeded();
-      autoFetchTimelineQuiet(gameId, game.queueId, () => notifyGamesUpdated(win));
     }
     eogPending.delete(gameId);
   } catch (err) {
@@ -136,6 +153,11 @@ async function captureEogGame(
     timer.unref?.();
     eogPending.set(gameId, timer);
   }
+}
+
+// The post-game screen is still being saved; the client does not offer most of it again
+export function postGamePending(): boolean {
+  return eogPending.size > 0 || postGame.pending();
 }
 
 function startCapture(win: BrowserWindow, gameId: number, _queueId: number): void {
@@ -196,12 +218,37 @@ function handleFrame(win: BrowserWindow, payload: any): void {
 // the in-game status down with it.
 const EOG_ATTACH_TIMEOUT_MS = 15_000;
 
+// league-connect only finds the client by its process, which is closed during a game, so
+// the lockfile needs a socket of its own
+function openLockfileSocket({
+  port,
+  password,
+  certificate,
+}: Credentials): Promise<LeagueWebSocket> {
+  return new Promise((resolve, reject) => {
+    const socket = new LeagueWebSocket(`wss://127.0.0.1:${port}`, {
+      headers: { Authorization: `Basic ${Buffer.from(`riot:${password}`).toString("base64")}` },
+      ca: certificate,
+      handshakeTimeout: EOG_ATTACH_TIMEOUT_MS,
+    });
+    socket.once("error", reject);
+    socket.once("open", () => {
+      socket.off("error", reject);
+      resolve(socket);
+    });
+  });
+}
+
 function connectEogSocket(): Promise<LeagueWebSocket> {
   const pending = createWebSocketConnection({
     authenticationOptions: { windowsShell: "powershell" },
     // The connect loop in startPolling is already the retry policy; a second
     // one inside the socket would stack reconnect attempts on top of it.
     maxRetries: 0,
+  }).catch((err: unknown) => {
+    const fallback = err instanceof ClientNotFoundError ? lockfileCredentials() : null;
+    if (!fallback) throw err;
+    return openLockfileSocket(fallback);
   });
 
   return new Promise<LeagueWebSocket>((resolve, reject) => {

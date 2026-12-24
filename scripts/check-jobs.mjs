@@ -381,3 +381,24 @@ const untilStopped = (ctx) =>
   reg.cancelAll(1);
   assert.equal(await dismissed.answer, -1);
 }
+
+// Notifications survive a restart, ids carry on and a damaged entry is dropped
+{
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, value),
+  };
+  store.set("notifications", JSON.stringify([{ id: 7, title: "Saved", at: 1 }, null]));
+  const first = await import("../src/renderer/lib/notifications.ts?saved");
+  assert.equal(first.hasNotification("Saved"), true);
+  first.notify({ title: "New" });
+  assert.deepEqual(
+    JSON.parse(store.get("notifications")).map((n) => n.id),
+    [8, 7],
+  );
+  store.set("notifications", "{broken");
+  const second = await import("../src/renderer/lib/notifications.ts?broken");
+  assert.equal(second.hasNotification("New"), false);
+  delete globalThis.localStorage;
+}

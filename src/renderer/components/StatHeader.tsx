@@ -10,6 +10,7 @@ import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { useScopedQueue } from "../lib/historyScope";
 import { getAccountsWithData } from "../hooks/useChampions";
 import { scopeLabel } from "./QueueSelect";
+import { useHoverTips } from "./HoverTips";
 
 // Id of the champion with the most games, for pages whose art follows the player's main
 export function useMostPlayedChampionId(): number | undefined {
@@ -65,6 +66,7 @@ export function StatHeader({
   // Between the title and the numbers, e.g. a row of art cards
   aboveStats?: ReactNode;
 }) {
+  const tips = useHoverTips();
   const champData = useChampionData();
   const key = artKey ?? (championId != null ? champData[championId]?.key : undefined);
   const header = useHeaderArt(key);
@@ -94,10 +96,10 @@ export function StatHeader({
         )}
       </div>
       <div
-        className={`relative flex flex-col px-[var(--rr-gutter)] pt-[calc(var(--rr-titlebar)*0.84)] ${large ? "gap-[18px] pb-0" : "gap-5 pb-8"}`}
+        className={`relative flex flex-col px-[var(--rr-gutter)] pt-8 ${large ? "gap-3 pb-0" : "gap-4 pb-4"}`}
       >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">{chips ?? <ScopeChips />}</div>
+        <div className="flex flex-wrap items-center justify-between gap-3 [&:not(:has(>div>*))]:hidden">
+          <div className="flex flex-wrap items-center gap-2">{chips}</div>
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
         </div>
         <div
@@ -112,9 +114,9 @@ export function StatHeader({
             <p
               className={
                 large && !compactSubtitle
-                  ? "mt-1 text-[clamp(29px,3.05vw,62px)] font-[590] leading-[1.08] tracking-[-0.055em] text-[color-mix(in_srgb,var(--theme-text-bright)_72%,var(--theme-text))]"
+                  ? "mt-1 text-[clamp(18px,1.6vw,28px)] font-[590] leading-[1.08] tracking-[-0.055em] text-[color-mix(in_srgb,var(--theme-text-bright)_72%,var(--theme-text))]"
                   : compactSubtitle
-                    ? "mt-3 text-[clamp(24px,1.8vw,40px)] font-semibold tracking-[-0.045em] text-lol-text"
+                    ? "mt-3 text-[clamp(18px,1.4vw,24px)] font-semibold tracking-[-0.045em] text-lol-text"
                     : "mt-2 text-title font-semibold text-lol-text"
               }
             >
@@ -136,7 +138,7 @@ export function StatHeader({
               >
                 <dd
                   className="text-[length:var(--rr-context)] font-semibold leading-none tabular-nums text-lol-text-bright"
-                  title={s.value}
+                  title={tips ? s.value : undefined}
                 >
                   {s.display ?? s.value}
                 </dd>
@@ -148,7 +150,7 @@ export function StatHeader({
         ) : (
           <dl
             style={large ? ({ "--n": stats.length } as CSSProperties) : undefined}
-            className={`grid grid-cols-2 divide-line border border-line backdrop-blur-[16px] lg:divide-x ${large ? "lg:[grid-template-columns:repeat(var(--n),minmax(0,1fr))]" : "lg:grid-cols-4"} ${large ? "rounded-[20px] bg-[color-mix(in_srgb,var(--theme-bg)_86%,transparent)] py-[19px]" : "rounded-panel bg-lol-card/85"}`}
+            className={`grid grid-cols-2 divide-line border border-line backdrop-blur-[16px] lg:divide-x ${large ? "lg:[grid-template-columns:repeat(var(--n),minmax(0,1fr))]" : "lg:grid-cols-4"} ${large ? "rounded-card bg-[color-mix(in_srgb,var(--theme-bg)_86%,transparent)] py-[19px]" : "rounded-panel bg-lol-card/85"}`}
             aria-busy={busy}
             aria-label={`${title} statistics`}
           >
@@ -168,7 +170,7 @@ export function StatHeader({
                 </dt>
                 <dd
                   className={`truncate font-semibold tabular-nums text-lol-text-bright ${large ? "mt-[7px] text-[clamp(22px,1.8vw,37px)] font-[615] leading-[1.12] tracking-[-0.047em]" : "mt-1.5 text-[length:var(--rr-context)] leading-none"}`}
-                  title={s.value}
+                  title={tips ? s.value : undefined}
                 >
                   {s.display ?? s.value}
                 </dd>
@@ -188,7 +190,7 @@ export function StatHeader({
 }
 
 export const CHIP =
-  "inline-flex max-w-full items-center gap-2 rounded-full border border-line bg-black/45 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur";
+  "inline-flex max-w-full items-center gap-2 rounded-item border border-line bg-black/45 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur";
 
 // Mode and account the page is showing, as the two small pills above a hero title
 // `label` replaces the mode name on pages that are about the program rather than one mode

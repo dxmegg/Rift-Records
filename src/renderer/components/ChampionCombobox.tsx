@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ChampionIcon from "./ChampionIcon";
 import { XIcon } from "./icons";
+import { useHoverTips } from "./HoverTips";
 import { MODE_CHAMPION_OFFSET } from "../../shared/static-data";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 
@@ -36,6 +37,7 @@ export function ChampionCombobox({
   placeholder = "Search champion",
   showControls = false,
 }: ChampionComboboxProps) {
+  const tips = useHoverTips();
   const champData = useChampionData();
   const [query, setQuery] = useState(initialQuery);
   const previousValue = useRef(value);
@@ -119,7 +121,7 @@ export function ChampionCombobox({
             <button
               type="button"
               aria-label="Clear champion"
-              title="Clear champion"
+              title={tips ? "Clear champion" : undefined}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 setQuery("");

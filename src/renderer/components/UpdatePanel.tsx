@@ -13,7 +13,7 @@ const PHASES: Record<UpdateProgress["phase"], string> = {
 };
 
 const BUTTON =
-  "h-9 rounded-full border px-3.5 text-caption font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson";
+  "h-9 rounded-item border px-3.5 text-caption font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson";
 
 const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
@@ -41,7 +41,7 @@ function ProgressBar({ progress }: { progress: UpdateProgress | null }) {
         className="h-2.5 overflow-hidden rounded-full bg-white/10"
       >
         <div
-          className="h-full rounded-full bg-lavender transition-[width] duration-200"
+          className="h-full rounded-item bg-lavender transition-[width] duration-200"
           style={{ width: `${percent}%` }}
         />
       </div>
@@ -121,7 +121,7 @@ export function UpdatePanel() {
       {status === "updating" && progress?.phase === "downloading" && (
         <button
           type="button"
-          className="mt-4 h-10 w-full rounded-card bg-button font-semibold text-on-button hover:opacity-90"
+          className="mt-4 h-10 w-full rounded-item bg-button font-semibold text-on-button hover:opacity-90"
           onClick={() => void window.api.cancelDownload()}
         >
           Cancel download

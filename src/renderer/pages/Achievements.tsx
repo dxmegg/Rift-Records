@@ -6,6 +6,7 @@ import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useScopedQueue } from "../lib/historyScope";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatCompact, formatNumber } from "../lib/format";
+import { Medal } from "../components/Medal";
 import { FilterChip } from "../components/FilterChip";
 import { Button } from "../components/ui/button";
 import { ACHIEVEMENTS, TIERS, UNITS, progressOf } from "../lib/achievements";
@@ -13,20 +14,9 @@ import { achievementTiers, onTheme } from "../lib/gamePalettes";
 
 const CATEGORIES = ["All", ...new Set(ACHIEVEMENTS.map((a) => a.category))];
 
-function Emblem({ tier, size = 52 }: { tier: number; size?: number }) {
+function Emblem({ tier, size }: { tier: number; size?: number }) {
   const color = tier < 0 ? achievementTiers.none : TIERS[tier].color;
-  return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="shrink-0">
-      <path
-        d="M24 2 43 13v22L24 46 5 35V13Z"
-        fill={color}
-        fillOpacity={0.18}
-        stroke={color}
-        strokeWidth="2.5"
-      />
-      <path d="M24 11 34 24 24 37 14 24Z" fill={color} fillOpacity={tier < 0 ? 0.35 : 0.9} />
-    </svg>
-  );
+  return <Medal color={color} earned={tier >= 0} size={size} />;
 }
 
 export default function Achievements() {
@@ -74,8 +64,10 @@ export default function Achievements() {
           data && (
             <div className="mt-5 grid gap-4 lg:grid-cols-[1.16fr_1fr] lg:grid-rows-3">
               {milestones.map(({ key, label, art, value, steps }, index) => {
-                const goal = steps[0];
-                const done = value >= goal;
+                const next = steps.find((step) => value < step);
+                const goal = next ?? steps[steps.length - 1];
+                const done = next === undefined;
+                const passed = steps.filter((step) => value >= step).length;
                 return (
                   <div
                     key={key}
@@ -92,9 +84,13 @@ export default function Achievements() {
                       <div className="text-panel font-semibold">
                         {label}
                         <div
-                          className={`text-caption ${done ? "text-lol-win" : "text-lavender"} ${index === 0 ? "absolute top-0 rounded-full bg-black/70 px-3 py-1" : ""}`}
+                          className={`text-caption ${done ? "text-lol-win" : "text-lavender"} ${index === 0 ? "absolute top-0 rounded-item bg-black/70 px-3 py-1" : ""}`}
                         >
-                          {done ? "• Completed" : "• In progress"}
+                          {done
+                            ? "• Completed"
+                            : passed > 0
+                              ? `• ${TIERS[passed - 1].name} reached`
+                              : "• In progress"}
                         </div>
                       </div>
                       <strong
@@ -106,7 +102,7 @@ export default function Achievements() {
                     </div>
                     <div className="relative mt-3 h-1 rounded-full bg-white/15">
                       <div
-                        className={`h-full rounded-full ${done ? "bg-lol-win" : "bg-lavender"}`}
+                        className={`h-full rounded-item ${done ? "bg-lol-win" : "bg-lavender"}`}
                         style={{ width: Math.min(100, (value / goal) * 100) + "%" }}
                       />
                     </div>
@@ -230,7 +226,7 @@ export default function Achievements() {
                   <div className="text-caption text-lol-text">{a.description}</div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                     <div
-                      className="h-full rounded-full"
+                      className="h-full rounded-item"
                       style={{
                         width: `${Math.min(100, a.fraction * 100)}%`,
                         backgroundColor: a.next === undefined ? color : TIERS[a.tier + 1].color,

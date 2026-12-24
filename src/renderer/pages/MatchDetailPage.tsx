@@ -19,7 +19,6 @@ import { MatchPlayerCards } from "../components/MatchPlayerCards";
 import { MatchTable } from "../components/MatchTable";
 import { MatchTimeline } from "../components/MatchTimeline";
 import { useChampionData } from "../hooks/useChampions";
-import { useDevMode } from "../hooks/useDevMode";
 import { useIpc } from "../hooks/useIpc";
 import { homeOf, teamOf } from "../lib/matchPlayers";
 import { parseParticipants } from "../lib/participants";
@@ -35,7 +34,6 @@ export default function MatchDetailPage() {
   const parsedGameId = Number(gameId);
   const validGameId = Number.isInteger(parsedGameId) && parsedGameId > 0;
   const champData = useChampionData();
-  const [devMode] = useDevMode();
   const [view, setView] = useState<MatchView>("overview");
   const [focusId, setFocusId] = useState<number | null>(null);
   const [puuids, setPuuids] = useState<string[] | null>(null);
@@ -160,8 +158,10 @@ export default function MatchDetailPage() {
                     durationSeconds={detail.game.game_duration}
                     timeline={timelineQuery.data}
                     timelineLoading={timelineQuery.loading}
+                    objectives={detail.teams}
+                    bans={detail.bans}
                   >
-                    {devMode && <MatchPostGame data={detail.postGame} players={players} />}
+                    <MatchPostGame data={detail.postGame} players={players} />
                   </MatchOverview>
                 )}
                 {active === "graphs" && (
@@ -216,7 +216,7 @@ export default function MatchDetailPage() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="w-fit rounded-full border border-line bg-lol-card px-3.5 py-1.5 text-nav font-medium text-lol-text-bright transition-colors hover:bg-card-active"
+            className="w-fit rounded-item border border-line bg-lol-card px-3.5 py-1.5 text-nav font-medium text-lol-text-bright transition-colors hover:bg-card-active"
           >
             ← Back
           </button>

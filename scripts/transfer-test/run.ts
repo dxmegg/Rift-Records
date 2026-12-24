@@ -47,6 +47,10 @@ import {
   getLastGame,
   getChampionSkillOrders,
   getChampionItemStats,
+  getTeammateDetail,
+  getTeammateStats,
+  getTeammateChampions,
+  getTeammateGroups,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
 import {
@@ -72,7 +76,8 @@ import {
   scoreInputsFromRows,
   type ScoreRow,
 } from "../../src/main/db/scoring";
-import { getOwnedItemStats } from "../../src/main/db/stats/items";
+import { getOwnedItemDetail, getOwnedItemStats } from "../../src/main/db/stats/items";
+import { getAugmentDetail, getAugmentStatsWithChampions } from "../../src/main/db/stats/augments";
 import {
   getAccountSnapshot,
   listAccountsWithData,
@@ -102,7 +107,13 @@ import {
   setLocations,
 } from "../../src/main/paths";
 import { reads } from "../../src/main/db/reads";
+import { invalidateAllCaches } from "../../src/main/db/cache";
+import { TIER_MIN_GAMES } from "../../src/shared/tiers";
 import { getCachedDashboard, setCachedDashboard } from "../../src/main/db/dashboard-cache";
+import { ladderMatch, markLadderUpload, pendingLadderGames } from "../../src/main/db/ladder";
+import { ladderAwaits, sendPendingLadderGames } from "../../src/main/ladder";
+import { autoFetchTimelineQuiet } from "../../src/main/lcu/historyService";
+import { LADDER_BASE_URL } from "../../src/shared/ladder";
 
 const base = process.env.RR_TEST_DIR as string;
 const ALICE = "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa";
@@ -292,7 +303,8 @@ const hash = (rows: unknown[]) =>
 // (an import rebuilds the rest from the game payloads, so those are compared by count)
 function fingerprint(): Record<string, unknown> {
   const result: Record<string, unknown> = {};
-  for (const name of tables()) {
+  // What the online ranking was sent stays with the computer: an import only marks its games there
+  for (const name of tables().filter((table) => table !== "ladder_uploads")) {
     result[name] = (db.prepare(`SELECT COUNT(*) AS n FROM ${name}`).get() as { n: number }).n;
   }
   result.challengeRows = hash(
@@ -671,12 +683,16 @@ fs.writeFileSync(
 );
 await openDb("local-imported");
 setSetting("auto_start", "false");
+setSetting("ladder_since", "1");
+await assert.rejects(importData(path.join(base, "missing.json.gz")));
+assert.equal(getSetting("ladder_since"), "1", "a failed import keeps the games waiting");
 for (const file of [oldFile, oldJson]) await importData(file);
+assert.equal(getSetting("ladder_since"), "1", "an import leaves the consent time alone");
 assert.equal(getSetting("auto_start"), "false");
 assert.equal(getSetting("hide_remakes"), "true");
 // Consent to error reporting never travels with a file
 await openDb("consent-source");
-const consent = ["report_enabled", "report_notice_seen", "report_install_id"];
+const consent = ["report_enabled", "report_notice_seen", "report_install_id", "ladder_token"];
 for (const key of consent) setSetting(key, "x");
 const consentFile = path.join(base, "export-consent.json.gz");
 await writeExportTo(consentFile);
@@ -684,8 +700,21 @@ await openDb("consent-imported");
 await importData(consentFile);
 assert.deepEqual(
   consent.map((key) => getSetting(key)),
-  [null, null, null],
+  [null, null, null, null],
 );
+
+// An import adds to the hidden accounts of this computer, it never shows one again
+setSetting("hidden_accounts", '["here"]');
+fs.writeFileSync(
+  oldJson,
+  JSON.stringify({
+    version: 4,
+    games: [],
+    settings: [{ key: "hidden_accounts", value: '["file"]' }],
+  }),
+);
+await importData(oldJson);
+assert.equal(getSetting("hidden_accounts"), '["here","file"]');
 
 // ---- an older file never erases account data nor rolls a newer account back ----
 await openDb("stale-summoner");
@@ -838,7 +867,9 @@ assert.deepEqual(deleted, { deletedGames: 3, deletedTrackedRows: 4 });
 assert.equal(db.prepare("SELECT 1 FROM summoner WHERE puuid = ?").get(ALICE), undefined);
 for (const name of tables()) {
   const columns = (db.pragma(`table_info(${name})`) as { name: string }[]).map((c) => c.name);
-  if (!columns.includes("game_id") || name === "ignored_games") continue;
+  // ladder_uploads only remembers ids, so a deleted match is never sent twice
+  if (!columns.includes("game_id") || name === "ignored_games" || name === "ladder_uploads")
+    continue;
   const left = db
     .prepare(`SELECT COUNT(*) AS n FROM ${name} WHERE game_id IN (1001, 1002, 1004)`)
     .get() as { n: number };
@@ -957,6 +988,13 @@ const switchedOff = await createBackup("manual");
 setSetting("auto_backup", "true");
 await restoreBackup(switchedOff.file);
 assert.equal(getSetting("auto_backup"), "true");
+
+// ...and an account hidden after the snapshot stays hidden
+const beforeHiding = await createBackup("manual");
+setSetting("hidden_accounts", '["hidden-later"]');
+await restoreBackup(beforeHiding.file);
+assert.equal(getSetting("hidden_accounts"), '["hidden-later"]');
+setSetting("hidden_accounts", "");
 
 // ---- a v33 database comes up to v34 with every row ----
 await openDb("v33");
@@ -1151,6 +1189,11 @@ assert.equal(getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, result: "win" }).t
 {
   const lean = getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, lean: true }).matches;
   const full = getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS }).matches;
+  // Stats-only rows drop payload and breakdown work, not games or the figures whole-history reads use
+  const slim = getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, statsOnly: true }).matches;
+  const figures = (m: (typeof slim)[number]) =>
+    [m.game_id, m.win, m.kills, m.deaths, m.assists, m.score, m.total_damage_dealt].join();
+  assert.deepEqual(slim.map(figures), full.map(figures));
   assert.deepEqual(
     lean.map((m) => m.game_id),
     full.map((m) => m.game_id),
@@ -1836,7 +1879,7 @@ const withGame = (gameId: number) =>
   (
     db
       .prepare(
-        "SELECT m.name FROM sqlite_master m WHERE m.type = 'table' AND m.name NOT IN ('ignored_games', 'deleted_games') AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) WHERE name = 'game_id')",
+        "SELECT m.name FROM sqlite_master m WHERE m.type = 'table' AND m.name NOT IN ('ignored_games', 'deleted_games', 'ladder_uploads') AND EXISTS (SELECT 1 FROM pragma_table_info(m.name) WHERE name = 'game_id')",
       )
       .pluck()
       .all() as string[]
@@ -1887,6 +1930,17 @@ assert.ok(insertGameFull(mayhem, ALICE, "lcu"));
 assert.ok(insertGameFull(mayhem, BOB, "lcu"));
 const item = getOwnedItemStats(undefined, 2400, ALICE).find((i) => i.item_id === 226617);
 assert.deepEqual([item?.picks, item?.kills, item?.deaths, item?.assists], [1, 0, 3, 7]);
+// The period reaches item and augment details and lists: full keeps the games, 24h drops old ones
+for (const [period, kept] of [
+  ["full", true],
+  ["24h", mayhem.gameCreation > Date.now() - 86_400_000],
+] as const) {
+  const detail = getOwnedItemDetail([226617], undefined, 2400, ALICE, period);
+  assert.equal(detail.picks > 0, kept);
+  const list = getAugmentStatsWithChampions(undefined, 2400, ALICE, period);
+  assert.equal(list.augments.length > 0, kept);
+  assert.equal(getAugmentDetail(25, undefined, 2400, ALICE, period).picks > 0, kept);
+}
 const championItem = getChampionItemStats(
   mayhem.participants[0].championId,
   undefined,
@@ -2131,6 +2185,37 @@ for (const [what, channel, arg, extra] of [
 assert.ok(listAccountsWithData().some((a) => a.puuid === BOB));
 // The sections below start with nobody writing
 setOutsideWriter(() => null);
+// A game that ends while an import runs is our own, so it is not held back from the ranking
+await openDb("during-import");
+const importing = importData(exportFile);
+assert.ok(insertGameFull({ ...game(9001, ALICE, "y1"), gameCreation: Date.now() }, ALICE, "lcu"));
+await importing;
+assert.deepEqual(
+  db.prepare("SELECT game_id FROM ladder_uploads ORDER BY game_id").pluck().all(),
+  [1001, 1002, 1003, 1004],
+);
+
+// Champion meta: two copies of an item are one game with it, and few games list no single items
+db.exec("BEGIN");
+const picked = db
+  .prepare(
+    "SELECT champion_id AS id, queue_id AS queue FROM match_participants WHERE is_remake = 0 AND champion_id > 0 LIMIT 1",
+  )
+  .get() as { id: number; queue: number };
+db.prepare(
+  "UPDATE match_participants SET item0 = 3001, item1 = 3001, item2 = 3002, item3 = 3003, item4 = 0, item5 = 0, item6 = 0 WHERE champion_id = ?",
+).run(picked.id);
+invalidateAllCaches();
+const meta = reads.getChampionMeta(picked.id, picked.queue, { 3001: 3001, 3002: 3002, 3003: 3003 });
+assert.deepEqual(meta.build, { items: [3001, 3002, 3003], games: meta.games, wins: meta.wins });
+assert.equal(meta.items.length, meta.games >= TIER_MIN_GAMES ? 3 : 0);
+assert.equal(
+  reads.getTierList(picked.queue).find((row) => row.championId === picked.id)?.games,
+  meta.games,
+);
+db.exec("ROLLBACK");
+invalidateAllCaches();
+
 closeDatabase();
 
 // The reader thread's connection: every query in its list exists, and it can run one
@@ -2139,6 +2224,7 @@ openReadOnly(getDbPath());
 const readArgs: Partial<Record<keyof typeof reads, unknown[]>> = {
   getMatchHistory: [1, 0],
   getChampionDetailStats: [1],
+  getChampionMeta: [1, 2400, {}],
   getChampionSkillOrders: [1],
   getChampionRecords: [1],
   getChampionQueueStats: [1],
@@ -2251,5 +2337,233 @@ try {
 } finally {
   globalThis.fetch = realFetch;
 }
+
+// ---- online ranking: which games are sent, and what each upload holds ----
+await openDb("ladder");
+restoreSummonerFull({
+  puuid: ALICE,
+  game_name: "Alice",
+  tag_line: "EUNE",
+  summoner_id: null,
+  account_id: null,
+  profile_icon: 1,
+  updated_at: 1,
+  platform: "EUN1",
+  summoner_level: null,
+  ranked_solo_json: null,
+  ranked_flex_json: null,
+  mastery_json: null,
+  last_seen: 1,
+});
+// The League client's ids are 36 characters long, the Riot API's 78
+const clientId = (i: number) => `cccccccc-1111-4111-8111-${String(i).padStart(12, "0")}`;
+const ladderGame = (gameId: number, queueId = 2400) => {
+  const data = game(gameId, ALICE, BOB, "Alice");
+  data.participants.forEach((p, i) => {
+    if (p.puuid !== ALICE && p.puuid !== BOB) p.puuid = clientId(i);
+  });
+  return { ...data, queueId };
+};
+for (const data of [
+  ladderGame(1),
+  ladderGame(2),
+  ladderGame(3, 3270),
+  ladderGame(4),
+  ladderGame(5),
+]) {
+  assert.ok(insertGameFull(data, ALICE, "lcu"));
+}
+db.prepare("UPDATE games SET is_remake = 1 WHERE game_id = 4").run();
+db.prepare("UPDATE games SET source = 'search-import' WHERE game_id = 5").run();
+const since = ladderGame(2).gameCreation;
+assert.deepEqual(pendingLadderGames(since, 10), [2]);
+assert.deepEqual(pendingLadderGames(0, 10), [1, 2]);
+// A game without a patch, or an account on an unknown platform, waits unmarked
+db.prepare("UPDATE games SET game_version = NULL WHERE game_id = 1").run();
+assert.deepEqual(pendingLadderGames(0, 10), [2]);
+db.prepare("UPDATE summoner SET platform = 'pbe1'").run();
+assert.deepEqual(pendingLadderGames(0, 10), []);
+db.prepare("UPDATE summoner SET platform = 'EUN1'").run();
+db.prepare("UPDATE games SET game_version = '15.20' WHERE game_id = 1").run();
+
+const upload = ladderMatch(2);
+assert.ok(upload);
+assert.equal(upload.uploaderPuuid, ALICE);
+assert.equal(upload.match.platform, "eun1");
+assert.deepEqual(Object.keys(upload.match).sort(), [
+  "gameCreation",
+  "gameDuration",
+  "gameId",
+  "gameVersion",
+  "participants",
+  "platform",
+  "queueId",
+]);
+assert.deepEqual(
+  Object.keys(upload.match.participants[0]).sort(),
+  (
+    "assists championId cs damageDealtToChampions damageDealtToTurrets damageSelfMitigated " +
+    "damageTaken deaths doubleKills gameName goldEarned item0 item1 item2 item3 item4 item5 " +
+    "item6 kills pentaKills playerAugment1 playerAugment2 playerAugment3 playerAugment4 " +
+    "playerAugment5 playerAugment6 profileIcon puuid quadraKills spell1 spell2 tagLine teamId " +
+    "timeCCingOthers totalDamageShieldedOnTeammates totalHeal totalHealOnTeammates " +
+    "tripleKills win"
+  ).split(" "),
+);
+
+// A recent game without its full stats waits for them
+db.prepare("UPDATE games SET game_creation = ? WHERE game_id = 2").run(Date.now());
+assert.deepEqual(pendingLadderGames(0, 10), [1]);
+db.prepare("UPDATE games SET game_creation = ? WHERE game_id = 2").run(since);
+
+// The account's games can be keyed by an older row's id: the uploader is then found by Riot ID
+db.prepare("UPDATE summoner SET puuid = ?").run("r".repeat(78));
+db.prepare("UPDATE games SET puuid = ?").run("r".repeat(78));
+assert.equal(ladderMatch(2)?.uploaderPuuid, ALICE);
+db.prepare("UPDATE summoner SET game_name = 'Renamed'").run();
+assert.deepEqual(pendingLadderGames(0, 10), []);
+assert.equal(ladderMatch(2), null);
+db.prepare("UPDATE summoner SET puuid = ?, game_name = 'Alice'").run(ALICE);
+db.prepare("UPDATE games SET puuid = ?").run(ALICE);
+
+// A Riot API id among the players: the game waits, unmarked, without blocking the others
+const setPuuid = db.prepare(
+  "UPDATE match_participants SET puuid = ? WHERE game_id = 2 AND participant_id = 3",
+);
+setPuuid.run("r".repeat(78));
+assert.deepEqual(pendingLadderGames(0, 1), [1]);
+assert.equal(ladderMatch(2), null);
+setPuuid.run(clientId(2));
+assert.deepEqual(pendingLadderGames(0, 10), [1, 2]);
+
+// A hidden account's games wait, also when the hidden row is another one with the same Riot ID
+db.prepare(
+  `INSERT INTO summoner (puuid, game_name, tag_line, updated_at)
+   VALUES ('alice-old', 'alice', 'eune', 1)`,
+).run();
+for (const hidden of [ALICE, "alice-old"]) {
+  setSetting("hidden_accounts", JSON.stringify([hidden]));
+  assert.deepEqual(pendingLadderGames(0, 10), []);
+  assert.equal(ladderMatch(2), null);
+}
+setSetting("hidden_accounts", "[]");
+db.prepare("DELETE FROM summoner WHERE puuid = 'alice-old'").run();
+assert.deepEqual(pendingLadderGames(0, 10), [1, 2]);
+
+markLadderUpload(2, "created");
+assert.deepEqual(pendingLadderGames(0, 10), [1]);
+db.prepare("DELETE FROM match_participants WHERE game_id = 1 AND participant_id = 10").run();
+assert.deepEqual(pendingLadderGames(0, 10), []);
+assert.equal(ladderMatch(1), null);
+const fromSearch = ladderGame(6);
+fromSearch.participants.forEach((p, i) => (p.puuid = `${i}`.padEnd(78, "s")));
+assert.ok(insertGameFull(fromSearch, "0".padEnd(78, "s"), "search-import", true));
+assert.ok(insertGameFull(ladderGame(6), ALICE, "lcu"));
+assert.equal(ladderMatch(6)?.uploaderPuuid, ALICE);
+
+// A game an import adds never goes to the ranking; one already waiting still does
+const ladderImportFile = path.join(base, "ladder-import.json");
+const ladderImportGame = { ...ladderGame(7), _ownerPuuid: ALICE };
+fs.writeFileSync(ladderImportFile, JSON.stringify({ version: 4, games: [ladderImportGame] }));
+assert.equal((await importData(ladderImportFile)).imported, 1);
+assert.deepEqual(pendingLadderGames(0, 10), [6]);
+
+// An ARAM game goes only when played from the ARAM consent time on; without one, never
+assert.ok(insertGameFull(ladderGame(8, 450), ALICE, "lcu"));
+const aramPlayed = ladderGame(8).gameCreation;
+for (const [aramSince, pending] of [
+  [undefined, [6]],
+  [aramPlayed, [6, 8]],
+  [aramPlayed + 1, [6]],
+] as const) {
+  assert.deepEqual(pendingLadderGames(0, 10, aramSince).sort(), pending);
+}
+
+// Nothing leaves the computer without consent; game 6 is waiting to be sent
+const requests: string[] = [];
+globalThis.fetch = async (url) => {
+  requests.push(String(url));
+  return new Response("{}", { status: 503 });
+};
+setSetting("ladder_since", "1");
+for (const answer of ["", "false"]) {
+  setSetting("ladder_enabled", answer);
+  await sendPendingLadderGames();
+}
+assert.deepEqual(requests, []);
+setSetting("ladder_enabled", "true");
+await sendPendingLadderGames();
+assert.deepEqual(requests, [`${LADDER_BASE_URL}/api/register`]);
+
+// A game whose full stats are still being fetched is not sent until the fetch ends, here in failure
+setSetting("ladder_token", "t");
+requests.length = 0;
+const ingest = `${LADDER_BASE_URL}/api/ingest`;
+// The asserts above narrow `requests` to an empty array
+const ingested = () => (requests as string[]).includes(ingest);
+assert.ok(ladderAwaits(2400, Date.now()));
+assert.ok(!ladderAwaits(2400, 0), "a game older than the consent is not waited for");
+assert.ok(!ladderAwaits(450, Date.now()), "an older Mayhem consent sends no ARAM game yet");
+setSetting("ladder_aram_since", "1000");
+assert.ok(ladderAwaits(450, 1000));
+assert.ok(!ladderAwaits(450, 999), "an ARAM game older than its consent time is not sent");
+assert.ok(!ladderAwaits(420, Date.now()), "other queues do not go to the ranking");
+// Cleared, so the held game below is the only one waiting
+setSetting("ladder_aram_since", "");
+void autoFetchTimelineQuiet(6, 2400, () => assert.fail("the fetch cannot succeed here"));
+await sendPendingLadderGames();
+assert.ok(!ingested());
+for (let i = 0; i < 600 && !ingested(); i++) {
+  await new Promise((resolve) => setTimeout(resolve, 100));
+}
+assert.ok(ingested());
+
+// In the foes view the row is the opponent's, so their build must not be ours
+await openDb("foes");
+await seed();
+db.prepare(
+  "UPDATE match_participants SET item0 = 1000 + participant_id, double_kills = participant_id, spell1 = participant_id WHERE game_id = 1001",
+).run();
+db.prepare(
+  "INSERT INTO match_participant_augments (game_id, participant_id, slot, augment_id) VALUES (1001, 6, 0, 77)",
+).run();
+db.prepare("UPDATE player_stats SET item0 = 9999 WHERE game_id = 1001").run();
+const [foeRow] = getTeammateDetail("x1", undefined, "enemies")?.matches ?? [];
+assert.deepEqual(
+  [foeRow.champion_id, foeRow.item0, foeRow.double_kills, foeRow.spell1, foeRow.augment_ids],
+  [15, 1006, 6, 6, "77"],
+);
+// Among friends the row stays ours and their build is on `friend`
+const [friendRow] = getTeammateDetail("p1001-1")?.matches ?? [];
+assert.deepEqual(
+  [friendRow.item0, friendRow.friend.item0, friendRow.friend.double_kills],
+  [9999, 1002, 2],
+);
+// For the comparison, the foes view also carries our build on `friend`
+assert.equal(foeRow.friend.item0, 9999);
+// With another account of ours picked, "you" is that account's line, not the game owner's
+db.prepare(
+  "INSERT INTO summoner (puuid, game_name, tag_line, updated_at) VALUES (?, 'Mine', 'EUNE', 0)",
+).run("p1001-6");
+invalidateAllCaches();
+const [altRow] = getTeammateDetail("x1", undefined, "friends", "full", "p1001-6")?.matches ?? [];
+assert.deepEqual([altRow.champion_id, altRow.item0, altRow.puuid], [16, 1007, "p1001-6"]);
+// A game without the owner's saved row (an imported one) still opens
+db.prepare("DELETE FROM player_stats WHERE game_id = 1001").run();
+invalidateAllCaches();
+assert.equal(getTeammateDetail("p1001-1", undefined, "friends", "full", ALICE)?.matches.length, 1);
+
+// Champ select and Home ask for their own slice of the list
+assert.equal(getTeammateStats(undefined, "friends", "full", undefined, { limit: 1 }).length, 1);
+assert.deepEqual(
+  getTeammateStats(undefined, "enemies", "full", undefined, { players: ["x1"] }).map((t) => t.key),
+  ["x1"],
+);
+
+// The account picked in the app limits every teammate list
+assert.equal(getTeammateDetail("x1", undefined, "enemies", "full", "nobody"), null);
+assert.deepEqual(getTeammateStats(undefined, "friends", "full", "nobody"), []);
+assert.deepEqual(getTeammateChampions(undefined, "friends", "full", "nobody"), []);
+assert.deepEqual(getTeammateGroups(undefined, "full", "nobody"), []);
 closeDatabase();
 console.log("transfer checks passed");

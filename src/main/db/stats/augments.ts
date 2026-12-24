@@ -1,6 +1,6 @@
 import { db } from "../../db";
 import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
-import type { AugmentDetail } from "../../../shared/api";
+import type { AugmentDetail, HomeTimePeriod } from "../../../shared/api";
 import {
   applyQueueFilter,
   pushTimeFilter,
@@ -83,18 +83,23 @@ export function getAugmentStatsWithChampions(
   patch?: string,
   queue?: number,
   account?: string,
+  timePeriod?: HomeTimePeriod,
 ): {
   totalGames: number;
   augments: {
     augment_id: number;
     picks: number;
     wins: number;
+    kills: number;
+    deaths: number;
+    assists: number;
+    avgScore: number | null;
     champions: { champion_id: number; picks: number; wins: number }[];
   }[];
 } {
   return cachedQuery(
     "getAugmentStatsWithChampions",
-    [patch, queue, account],
+    [patch, queue, account, timePeriod],
     DEFAULT_TTL_MS,
     () => {
       const source = statsSource(account);
@@ -106,6 +111,7 @@ export function getAugmentStatsWithChampions(
       }
       applyQueueFilter(where, params, queue);
       where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
+      pushTimeFilter(where, params, timePeriod);
       const augmentId = account ? "mpa.augment_id" : "ga.augment_id";
       const augmentSource = account
         ? `FROM match_participant_augments mpa
@@ -120,13 +126,23 @@ export function getAugmentStatsWithChampions(
        JOIN games g ON ga.game_id = g.game_id`;
       const augments = db
         .prepare(`
-    SELECT ${augmentId} as augment_id, COUNT(*) as picks, SUM(ps.win) as wins
+    SELECT ${augmentId} as augment_id, COUNT(*) as picks, SUM(ps.win) as wins,
+           SUM(ps.kills) as kills, SUM(ps.deaths) as deaths, SUM(ps.assists) as assists,
+           AVG(ps.score) as avgScore
     ${augmentSource}
     WHERE ${where.join(" AND ")}
     GROUP BY ${augmentId}
     ORDER BY picks DESC
   `)
-        .all(...params) as { augment_id: number; picks: number; wins: number }[];
+        .all(...params) as {
+        augment_id: number;
+        picks: number;
+        wins: number;
+        kills: number;
+        deaths: number;
+        assists: number;
+        avgScore: number | null;
+      }[];
 
       const champBreakdown = db
         .prepare(`
@@ -182,8 +198,10 @@ export function getAugmentDetail(
   patch?: string,
   queue?: number,
   account?: string,
+  timePeriod?: HomeTimePeriod,
 ): AugmentDetail {
-  return cachedQuery("getAugmentDetail", [augmentId, patch, queue, account], DEFAULT_TTL_MS, () => {
+  const key = [augmentId, patch, queue, account, timePeriod];
+  return cachedQuery("getAugmentDetail", key, DEFAULT_TTL_MS, () => {
     const source = statsSource(account);
     const where = ["g.is_remake = 0", source.accountFilter];
     const params: any[] = account && account !== "all" ? [account] : [];
@@ -193,6 +211,7 @@ export function getAugmentDetail(
     }
     applyQueueFilter(where, params, queue);
     where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
+    pushTimeFilter(where, params, timePeriod);
     const augmentColumn = account ? "mpa.augment_id" : "ga.augment_id";
     const augmentSource = account
       ? `FROM match_participant_augments mpa

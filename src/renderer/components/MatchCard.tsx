@@ -10,7 +10,13 @@ import { ChevronRightIcon } from "./icons";
 import { MatchCardDetails } from "./MatchCardDetails";
 import type { MatchSort } from "../lib/types";
 import { ScoreBreakdownTrigger } from "./ScoreBreakdownTooltip";
-import { formatDuration, formatNumber, formatTimeAgo, gameEndedAt, kdaRatio } from "../lib/format";
+import {
+  formatMatchLength,
+  formatNumber,
+  formatTimeAgo,
+  gameEndedAt,
+  kdaRatio,
+} from "../lib/format";
 import { parseRuneIds, splitRuneSelections } from "../lib/runes";
 import { parseAugmentIds } from "./AugmentGrid";
 import AugmentIcon from "./AugmentIcon";
@@ -36,7 +42,7 @@ const CENTERED_HEADERS = [2, 10, 11];
 const HEADERS = [
   "",
   "Champion",
-  "Score",
+  "Rating",
   "KDA",
   "Damage",
   "Healed",
@@ -93,7 +99,7 @@ export function MatchCardHeader({ sort }: { sort?: MatchSort }) {
   const sorted = sort ? SORT_COLUMN[sort] : undefined;
   return (
     <div
-      className={`mb-2 grid items-center gap-x-2 rounded-inner bg-lol-card py-2.5 pr-8 text-stat-label font-semibold text-lol-text ${GRID}`}
+      className={`mb-1.5 grid items-center gap-x-2 rounded-inner border-l-4 border-transparent bg-lol-card py-1.5 pr-8 text-stat-label font-semibold text-lol-text ${GRID}`}
     >
       {HEADERS.map((h, i) => (
         <span
@@ -128,8 +134,11 @@ function BarStat({
       <div className="font-display text-body @min-[1400px]:text-[17px] font-bold tabular-nums text-lol-text-bright">
         {formatNumber(total)}
       </div>
-      <div className="my-1.5 h-1 overflow-hidden rounded-full bg-white/[0.08]">
-        <div className={`h-full rounded-full ${barClass}`} style={{ width: `${pct}%` }} />
+      <div className="my-1 h-1 overflow-hidden rounded-full bg-white/[0.08]">
+        <div
+          className={`grow-x h-full origin-left rounded-item ${barClass}`}
+          style={{ width: `${pct}%` }}
+        />
       </div>
       <div className="text-caption tabular-nums text-lol-text">
         {perMin}
@@ -188,11 +197,16 @@ export const MatchCard = memo(function MatchCard({
     }
   };
 
-  // The pill and portrait frame mark the result
+  // The tinted row, its left edge and the result label mark the result
   const band = {
-    win: "bg-lol-win text-on-win",
-    loss: "keep-white bg-lol-loss text-white",
-    remake: "bg-white/10 text-lol-text",
+    win: "text-lol-win",
+    loss: "text-lol-loss-text",
+    remake: "text-lol-text",
+  }[tone];
+  const rowTone = {
+    win: "border-l-lol-win hover:border-l-lol-win bg-[color-mix(in_srgb,var(--theme-win)_13%,var(--theme-card))] hover:bg-[color-mix(in_srgb,var(--theme-win)_19%,var(--theme-card))]",
+    loss: "border-l-lol-loss hover:border-l-lol-loss bg-[color-mix(in_srgb,var(--theme-loss)_13%,var(--theme-card))] hover:bg-[color-mix(in_srgb,var(--theme-loss)_19%,var(--theme-card))]",
+    remake: "border-l-lol-border-hover bg-lol-card",
   }[tone];
   const iconFrame = {
     win: "border-2 border-lol-win",
@@ -215,7 +229,7 @@ export const MatchCard = memo(function MatchCard({
         onClick={activate}
         onKeyDown={onKeyDown}
         onContextMenu={onContextMenu && ((e) => onContextMenu(e, match))}
-        className={`group/card relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] light:[text-shadow:0_1px_8px_var(--theme-card)] items-center gap-x-2 gap-y-2 overflow-hidden rounded-panel border border-line bg-lol-card py-3 hover:border-line-hover @min-[1100px]:min-h-[94px] @min-[1400px]:min-h-[110px] @min-[1100px]:gap-y-0 @min-[1100px]:py-0 compact:gap-y-1 compact:py-1 compact:@min-[1100px]:min-h-[68px] compact:@min-[1400px]:min-h-[76px] compact:@min-[1100px]:py-0${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-8 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
+        className={`group/card relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] light:[text-shadow:0_1px_8px_var(--theme-card)] items-center gap-x-2 gap-y-2 overflow-hidden rounded-inner border border-l-4 border-line py-2 hover:border-line-hover ${rowTone} @min-[1100px]:min-h-[80px] @min-[1400px]:min-h-[92px] @min-[1100px]:gap-y-0 @min-[1100px]:py-0 compact:gap-y-1 compact:py-1 compact:@min-[1100px]:min-h-[64px] compact:@min-[1400px]:min-h-[72px] compact:@min-[1100px]:py-0${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-8 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
       >
         {splashKey && (
           // A scrim keeps the text readable; on hover it lifts and the art comes forward
@@ -237,21 +251,21 @@ export const MatchCard = memo(function MatchCard({
           </div>
         )}
         {/* The result remains aligned with both rows in the compact layout. */}
-        <div className="-my-3 compact:-my-1 compact:@min-[1100px]:my-0 row-span-2 flex flex-col items-center justify-center gap-0.5 self-stretch px-2 text-center @min-[1100px]:m-0 @min-[1100px]:row-span-1">
-          <span className={`rounded-full px-3 py-0.5 text-caption font-semibold ${band}`}>
+        <div className="-my-2 compact:-my-1 compact:@min-[1100px]:my-0 row-span-2 flex flex-col items-center justify-center gap-0.5 self-stretch px-2 text-center @min-[1100px]:m-0 @min-[1100px]:row-span-1">
+          <span className={`text-body font-bold ${band}`}>
             {isRemake ? "Remake" : isWin ? "Win" : "Loss"}
           </span>
-          <span className="font-display text-body font-semibold tabular-nums text-lol-text-bright">
-            {formatDuration(match.game_duration)}
+          <span className="whitespace-nowrap font-display text-caption font-semibold tabular-nums text-lol-text-bright">
+            {formatMatchLength(match.game_duration)}
           </span>
           <span className="text-[13px] text-lol-text">{formatTimeAgo(gameEndedAt(match))}</span>
         </div>
 
-        <div className="flex min-w-0 items-center gap-3 py-3 compact:py-1">
+        <div className="flex min-w-0 items-center gap-2.5 py-1 compact:py-0.5">
           <ChampionIcon
             championId={match.champion_id}
-            size={62}
-            className={`size-[50px]! @min-[1400px]:size-[62px]! compact:size-[42px]! compact:@min-[1400px]:size-[48px]! shrink-0 rounded-tile border object-cover ${iconFrame}`}
+            size={56}
+            className={`size-[46px]! @min-[1400px]:size-[56px]! compact:size-[42px]! compact:@min-[1400px]:size-[48px]! shrink-0 rounded-full border object-cover ${iconFrame}`}
           />
           <div className="min-w-0">
             <div
@@ -408,7 +422,7 @@ export const MatchCard = memo(function MatchCard({
             match[key] > 0 ? (
               <span
                 key={key}
-                className={`whitespace-nowrap rounded-full px-1.5 py-0.5 text-center text-caption font-semibold ${pill}`}
+                className={`whitespace-nowrap rounded-item px-1.5 py-0.5 text-center text-caption font-semibold ${pill}`}
               >
                 {label} ×{match[key]}
               </span>

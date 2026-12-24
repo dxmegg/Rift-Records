@@ -6,4 +6,5 @@ export * from "./stats/friends";
 export * from "./stats/trends";
 export * from "./stats/trendsAugments";
 export * from "./stats/overview";
+export * from "./stats/tiers";
 export type { ChampionSkillOrder, ChampionSkillOrdersResult } from "../../shared/api";

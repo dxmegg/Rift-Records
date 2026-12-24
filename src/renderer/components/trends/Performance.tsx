@@ -214,7 +214,7 @@ function Champions({
                   </span>
                   <div className="hidden h-2 w-24 overflow-hidden rounded-full bg-white/[0.08] sm:block">
                     <div
-                      className="h-full rounded-full"
+                      className="h-full rounded-item"
                       style={{
                         width: `${value}%`,
                         backgroundColor: rateColor(value, c.games, quality),

@@ -6,6 +6,7 @@ import { pipeline } from "stream/promises";
 import zlib from "zlib";
 import { closeDatabase, getDatabase, getDbPath, getSetting, initDatabase, setSetting } from "./db";
 import { getBackupDir } from "./paths";
+import { LADDER_CONSENT, LADDER_SETTINGS } from "../shared/ladder";
 // oxlint-disable-next-line import/default -- electron-vite turns this import into a worker factory
 import createDeepWorker from "./scan-deep-worker?nodeWorker";
 import { tracked } from "./activity";
@@ -30,6 +31,9 @@ import {
 // through the same connection everything else writes on — SQLite applies those
 // writes to the copy in flight instead of leaving it torn across versions.
 
+// An older file must neither switch sending back on nor show a since-hidden account to the ladder
+const KEPT_ON_RESTORE = [...LADDER_SETTINGS, "hidden_accounts"];
+
 // The scheduler only checks what is due, so this is a resolution, not a rate
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const QUICK_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -51,7 +55,8 @@ export type BackupReason =
   | "pre-migration-23"
   | "pre-migration-24"
   | "pre-migration-34"
-  | "pre-migration-37";
+  | "pre-migration-37"
+  | "pre-migration-39";
 
 export interface BackupInfo {
   file: string;
@@ -435,6 +440,8 @@ export async function restoreBackup(
     await waitForBackups();
     // The switch is the user's choice today, not part of the data being rolled back
     const autoBackup = autoBackupOn();
+    // So are the consent to the online ranking and the hidden accounts
+    const kept = KEPT_ON_RESTORE.map((key) => [key, getSetting(key) ?? ""] as const);
     // The file set aside has to be whole without its -wal
     getDatabase().pragma("wal_checkpoint(TRUNCATE)");
     closeDatabase();
@@ -445,6 +452,9 @@ export async function restoreBackup(
       closeDatabase,
     );
     if (autoBackupOn() !== autoBackup) setSetting("auto_backup", String(autoBackup));
+    for (const [key, value] of kept) {
+      if ((getSetting(key) ?? "") !== value) setSetting(key, value);
+    }
     return { games };
   } finally {
     fs.rmSync(incoming, { force: true });
@@ -484,6 +494,10 @@ async function recover(problem: "missing" | "corrupt", detail?: string): Promise
   const source = await newestUsableBackup();
   if (source) swapIn();
   await initDatabase({ backupBeforeMigration: false });
+  // The snapshot's answer about the online ranking may be out of date: ask again
+  for (const key of LADDER_CONSENT) {
+    if (getSetting(key)) setSetting(key, "");
+  }
 
   const report: RecoveryReport = {
     problem,

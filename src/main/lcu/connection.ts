@@ -9,6 +9,7 @@ import {
 import type { BrowserWindow } from "electron";
 import * as db from "../db";
 import { markSuccess } from "../last-success";
+import { lockfileCredentials } from "./lockfile";
 import { logNetwork } from "../logger";
 import type { CurrentSummoner, LcuStatus, RankEntry } from "../../shared/api";
 
@@ -47,7 +48,13 @@ export function friendlyErrorMessage(err: unknown): string {
 }
 
 export async function connect(): Promise<Credentials> {
-  credentials = await authenticate({ windowsShell: "powershell" });
+  try {
+    credentials = await authenticate({ windowsShell: "powershell" });
+  } catch (error) {
+    const fallback = error instanceof ClientNotFoundError ? lockfileCredentials() : null;
+    if (!fallback) throw error;
+    credentials = fallback;
+  }
   return credentials;
 }
 

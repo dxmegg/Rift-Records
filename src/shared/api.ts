@@ -4,6 +4,7 @@
 // src/renderer/lib/types.ts re-exports all of it, so renderer imports are
 // unchanged.
 
+import type { Leaderboard, LadderMode, LadderPeriod, LadderRecords } from "./ladder";
 import type { LastGame } from "./lastGame";
 import type {
   DataDownloadOptions,
@@ -173,6 +174,8 @@ export interface MatchFilters {
   account?: string;
   // Skips unpacking the stored payload, so cs and runes come back empty
   lean?: boolean;
+  // For whole-history reads: lean, and no rating breakdown, augments or game maxima
+  statsOnly?: boolean;
   sort?: MatchSort;
   sortDir?: MatchSortDir;
   multikills?: MultikillType[];
@@ -229,6 +232,7 @@ export interface ParticipantDetailStats {
   minionsKilled?: number | null;
   neutralMinionsKilled?: number | null;
   turretKills?: number | null;
+  turretPlatesTaken?: number | null;
   inhibitorKills?: number | null;
   champLevel?: number | null;
   totalCcDealt?: number | null;
@@ -320,7 +324,6 @@ export interface MatchParticipantRecord extends ParticipantDetailStats {
   damageToObjectives?: number | null;
   firstBloodKill?: boolean;
   objectivesStolen?: number | null;
-  turretPlatesTaken?: number | null;
   challenges?: Record<string, number>;
 }
 
@@ -335,6 +338,7 @@ export interface MatchDetail {
   augments: GameAugment[];
   participants: MatchParticipantRecord[];
   teams?: MatchTeamRecord[];
+  bans?: { team_id: number; champion_id: number }[];
   // Client data captured after the game, keyed by kind (see main/post-game.ts)
   postGame?: Record<string, unknown>;
 }
@@ -363,6 +367,8 @@ export interface ChampionStats {
 }
 
 export interface ChampionDetailStats {
+  // Averages of stored challenges; only the ones the games carry
+  counters?: { key: string; avg: number; games: number }[];
   games: number;
   killParticipation: number; // 0-1, averaged per-game ratio
   damageShare: number; // 0-1, averaged per-game ratio
@@ -895,6 +901,11 @@ export interface AugmentStatsDetailed {
   augment_id: number;
   picks: number;
   wins: number;
+  // Totals over the picks, not averages
+  kills: number;
+  deaths: number;
+  assists: number;
+  avgScore: number | null;
   champions: { champion_id: number; picks: number; wins: number }[];
 }
 
@@ -1183,6 +1194,12 @@ export interface SummonerSpellData {
   };
 }
 
+// Only these players (puuids or lowercase Riot IDs), and at most so many of them
+export interface TeammatePick {
+  players?: string[];
+  limit?: number;
+}
+
 export interface TeammateStats {
   // Stable id for routing — the teammate's puuid, or their name when unknown
   key: string;
@@ -1210,8 +1227,28 @@ export interface TeammateChampionStats {
 
 // A shared game, seen from both sides: our stats on the row itself, theirs
 // under `friend`.
+// Build and farm: the row holds one side's, `friend` the other's (ours among enemies)
+type TeammateBuild = Partial<
+  Pick<
+    MatchListItem,
+    | "cs"
+    | "vision_score"
+    | "double_kills"
+    | "triple_kills"
+    | "quadra_kills"
+    | "penta_kills"
+    | "item0"
+    | "item1"
+    | "item2"
+    | "item3"
+    | "item4"
+    | "item5"
+    | "item6"
+  >
+>;
+
 export interface TeammateMatch extends MatchListItem {
-  friend: {
+  friend: TeammateBuild & {
     champion_id: number;
     win: number;
     kills: number;
@@ -2263,7 +2300,12 @@ export type AchievementTotals = Record<
   | "favorites"
   | "bestStreak"
   | "mainGames"
-  | "masteredChampions",
+  | "masteredChampions"
+  | "trueDamage"
+  | "pentaChampions"
+  | "augmentsPicked"
+  | "rampageGames"
+  | "quickWins",
   number
 >;
 
@@ -2415,11 +2457,13 @@ export interface ElectronAPI {
     patch?: string,
     queue?: number,
     account?: string,
+    timePeriod?: HomeTimePeriod,
   ) => Promise<AugmentDetail>;
   getAugmentStatsDetailed: (
     patch?: string,
     queue?: number,
     account?: string,
+    timePeriod?: HomeTimePeriod,
   ) => Promise<AugmentStatsDetailedResult>;
   getDashboard: (
     filters?: Pick<MatchFilters, "championId" | "patch" | "queue" | "account" | "timePeriod">,
@@ -2461,6 +2505,8 @@ export interface ElectronAPI {
     queue?: number,
     account?: string,
   ) => Promise<ItemStats[]>;
+  getTierList: (queue: number, patch?: string) => Promise<TierListRow[]>;
+  getChampionMeta: (championId: number, queue: number, patch?: string) => Promise<ChampionMeta>;
   getChampionSkillOrders: (
     championId: number,
     patch?: string,
@@ -2471,8 +2517,14 @@ export interface ElectronAPI {
     queue?: number,
     relation?: "friends" | "enemies",
     timePeriod?: HomeTimePeriod,
+    account?: string,
+    pick?: TeammatePick,
   ) => Promise<TeammateStats[]>;
-  getTeammateGroups: (queue?: number) => Promise<import("./groups").TeammateGroup[]>;
+  getTeammateGroups: (
+    queue?: number,
+    timePeriod?: HomeTimePeriod,
+    account?: string,
+  ) => Promise<import("./groups").TeammateGroup[]>;
   getScoreSpread: (
     queue: number,
     champion: number,
@@ -2487,11 +2539,15 @@ export interface ElectronAPI {
   getTeammateChampions: (
     queue?: number,
     relation?: "friends" | "enemies",
+    timePeriod?: HomeTimePeriod,
+    account?: string,
   ) => Promise<TeammateChampionStats[]>;
   getTeammateDetail: (
     key: string,
     queue?: number,
     relation?: "friends" | "enemies",
+    timePeriod?: HomeTimePeriod,
+    account?: string,
   ) => Promise<TeammateDetail | null>;
   getOwnedItemStats: (
     patch?: string,
@@ -2507,6 +2563,7 @@ export interface ElectronAPI {
     patch?: string,
     queue?: number,
     account?: string,
+    timePeriod?: HomeTimePeriod,
   ) => Promise<ItemDetail>;
   getTrends: (
     queue?: number,
@@ -2639,6 +2696,9 @@ export interface ElectronAPI {
   setZoom: (factor: number) => void;
   getSetting: (key: string) => Promise<string | null>;
   isAutoStartSupported: () => Promise<boolean>;
+  isLadderAvailable: () => Promise<boolean>;
+  getLeaderboard: (period: LadderPeriod, mode: LadderMode) => Promise<Leaderboard | null>;
+  getLadderRecords: (period: LadderPeriod, mode: LadderMode) => Promise<LadderRecords | null>;
   setSetting: (key: string, value: string) => Promise<void>;
   exportData: () => Promise<{
     success: boolean;
@@ -2853,6 +2913,7 @@ export interface TimelineEvent {
   position_x: number | null;
   position_y: number | null;
   assisting_participant_ids: string | null;
+  shutdown_bounty?: number | null;
   // Champion kills only: what hit the victim before dying
   damage_received?: DeathHit[];
 }
@@ -2917,4 +2978,27 @@ export interface TimelineData {
   status: TimelineStatus | null;
   frames: TimelineFrame[];
   events: TimelineEvent[];
+}
+
+// One champion over every participant of the saved games
+export interface TierListRow {
+  championId: number;
+  games: number;
+  wins: number;
+}
+
+export interface ChampionMetaRow {
+  // Item or augment id
+  id: number;
+  games: number;
+  wins: number;
+}
+
+export interface ChampionMeta {
+  games: number;
+  wins: number;
+  // The most frequent trio of finished items
+  build: { items: number[]; games: number; wins: number } | null;
+  items: ChampionMetaRow[];
+  augments: ChampionMetaRow[];
 }

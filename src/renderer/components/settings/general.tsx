@@ -1,7 +1,8 @@
-import { House, Minus, RefreshCw } from "lucide-react";
+import { House, Minus, RefreshCw, Trophy } from "lucide-react";
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { queueLabel } from "../QueueSelect";
 import { QUEUE_LABELS } from "../../../shared/queues";
+import { LADDER_SITE_URL } from "../../../shared/ladder";
 import { setRemembering } from "../../lib/viewState";
 import { useAppearance } from "../../hooks/useAppearance";
 import { useChampionData } from "../../hooks/useChampions";
@@ -36,6 +37,8 @@ export function useGeneralSettings() {
   const [hiddenQueues, setHiddenQueues] = useState<Set<number>>(new Set());
   const [hideRemakes, setHideRemakes] = useState(false);
   const [rememberFilters, setRememberFilters] = useState(true);
+  // Null while this build cannot send to the ranking: no switch then
+  const [ladder, setLadder] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -56,6 +59,17 @@ export function useGeneralSettings() {
       setLoaded(true);
     });
   }, []);
+
+  useEffect(() => {
+    Promise.all([window.api.isLadderAvailable(), window.api.getSetting("ladder_enabled")]).then(
+      ([available, enabled]) => setLadder(available ? enabled === "true" : null),
+    );
+  }, []);
+
+  const handleLadderToggle = useCallback(async () => {
+    setLadder(!ladder);
+    await window.api.setSetting("ladder_enabled", String(!ladder));
+  }, [ladder]);
 
   // Kept current the same way the queue dropdown is: a game from a queue that
   // wasn't in the database yet adds a switch for it without a reload.
@@ -121,6 +135,8 @@ export function useGeneralSettings() {
     handleQueueToggle,
     handleHideRemakesToggle,
     handleRememberFiltersToggle,
+    ladder,
+    handleLadderToggle,
   };
 }
 
@@ -133,6 +149,8 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
     handleAutoStartToggle,
     handleToggle,
     handleRememberFiltersToggle,
+    ladder,
+    handleLadderToggle,
   } = settings;
 
   return (
@@ -191,6 +209,29 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
             </div>
             <Switch checked={rememberFilters} onChange={handleRememberFiltersToggle} />
           </div>
+
+          {ladder !== null && (
+            <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
+              <span className="grid size-11 shrink-0 place-items-center rounded-card bg-card-active text-lavender">
+                <Trophy size={19} />
+              </span>
+              <div className="flex-1 py-3 [&>p]:max-w-[85ch]">
+                <p className="mb-1 text-card font-semibold text-lol-text-bright">
+                  Share games with the online ranking
+                </p>
+                <p className="text-body text-lol-text">
+                  Sends each ARAM Mayhem and ARAM game you play from now on, with the Riot IDs,
+                  player IDs and stats of all ten players, to a public ranking at {LADDER_SITE_URL},
+                  where anyone can see it. Games already sent stay there when you turn this off.
+                </p>
+              </div>
+              <Switch
+                checked={ladder}
+                onChange={handleLadderToggle}
+                label="Share games with the online ranking"
+              />
+            </div>
+          )}
         </div>
       </Section>
     </>

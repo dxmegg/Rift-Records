@@ -1,7 +1,9 @@
 // Self-check for the Trends aggregations: node scripts/check-trend-stats.mjs
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import { byGameLength, byMonth, winRateBoost } from "../src/renderer/lib/itemStats.ts";
 import { mergeItemsByName } from "../src/shared/item-merge.ts";
+import { completedItemIds, tierOf } from "../src/shared/tiers.ts";
 import { unknownIds, withModeChampions } from "../src/shared/static-data.ts";
 import {
   buildPeriods,
@@ -496,3 +498,78 @@ assert.deepEqual(
   ),
   [{ item_id: 2, picks: 5, wins: 2, kills: 12, deaths: 2, assists: 11, avgBuyTimeMs: null }],
 );
+
+// Tier thresholds: [wins, games, tier]; (wins+10)/(games+20) in points around 50%
+for (const [wins, games, tier] of [
+  [4, 4, null],
+  [5, 5, "S"],
+  [17, 30, "S"], // exactly +4
+  [93, 180, "A"], // exactly +1.5
+  [15, 30, "B"],
+  [87, 180, "B"], // exactly -1.5
+  [13, 30, "C"], // exactly -4
+  [12, 30, "D"],
+]) {
+  assert.equal(tierOf(wins, games), tier, `${wins}/${games}`);
+}
+
+// Components, consumables and trinkets are out; upgraded boots and copies by name are in
+assert.deepEqual(
+  completedItemIds({
+    1: { name: "Sword", price: 350 },
+    2: { name: "Blade", from: [1], price: 3000 },
+    3: { name: "Boots", categories: ["Boots"], price: 300 },
+    4: { name: "Greaves", categories: ["Boots"], from: [3], price: 1100 },
+    5: { name: "Greaves+", categories: ["Boots"], from: [4], price: 1600 },
+    6: { name: "Potion", categories: ["Consumable"] },
+    7: { name: "Blade", price: 3000 },
+  }),
+  { 2: 2, 4: 4, 5: 5, 7: 2 },
+);
+
+// Achievement thresholds. The hook resolves the renderer's extensionless imports.
+registerHooks({
+  resolve: (specifier, context, next) =>
+    next(specifier === "./gamePalettes" ? "./gamePalettes.ts" : specifier, context),
+});
+const { ACHIEVEMENTS, UNITS, progressOf } = await import("../src/renderer/lib/achievements.ts");
+for (const a of ACHIEVEMENTS) {
+  assert.equal(a.steps.length, 10, a.key);
+  assert.ok(
+    a.steps.every((s, i) => i === 0 || s > a.steps[i - 1]),
+    a.key,
+  );
+  assert.ok(UNITS[a.key], a.key);
+}
+const pentas = ACHIEVEMENTS.find((a) => a.key === "pentas");
+for (const [value, tier, next] of [
+  [0, -1, 1],
+  [1, 0, 5],
+  [179, 5, 180],
+  [180, 6, 300],
+  [800, 9, undefined],
+]) {
+  const p = progressOf(pentas, { pentas: value });
+  assert.deepEqual([p.tier, p.next], [tier, next], `${value} pentas`);
+}
+// A total the main process does not send yet counts as zero
+assert.equal(progressOf(pentas, {}).tier, -1);
+
+// Play-style labels: strongest first, at most three, none on a tiny sample
+const { styleLabels } = await import("../src/renderer/lib/achievements.ts");
+const style = {
+  statsEligibleGames: 10,
+  damageShare: 0.23,
+  avgKills: 8,
+  avgDeaths: 5,
+  avgAssists: 12,
+  avgDamageDealt: 40_000,
+  avgDamageTaken: 60_000,
+  avgDamageHealed: 15_000,
+  avgGameLength: 1200,
+};
+assert.deepEqual(
+  styleLabels(style).map((l) => l.name),
+  ["Survivor", "Frontline", "Damage dealer"],
+);
+assert.deepEqual(styleLabels({ ...style, statsEligibleGames: 9 }), []);

@@ -1,4 +1,4 @@
-import { ChevronDown, FlaskConical } from "lucide-react";
+import { ChevronDown, Ellipsis, FlaskConical } from "lucide-react";
 import { ModeTiles } from "./Rail";
 import { WIP_PATHS, isPathActive } from "./Sidebar";
 import { Popover, PopoverTrigger, PopoverContent } from "./ui/popover";
@@ -8,20 +8,14 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { AccountMenu } from "./AccountMenu";
 import { UpdateButton } from "./UpdateButton";
 import { NotificationCenter } from "./NotificationCenter";
+import { RunningJobs } from "./jobs/RunningJobs";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useBackfill } from "../hooks/useBackfill";
 import { useAppBusy } from "../hooks/useAppBusy";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { useDevMode } from "../hooks/useDevMode";
 import type { LcuStatus } from "../lib/types";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  PanelLeftIcon,
-  RefreshIcon,
-  SettingsIcon,
-  SparklesIcon,
-} from "./icons";
+import { ChevronLeftIcon, PanelLeftIcon, RefreshIcon, SettingsIcon, SparklesIcon } from "./icons";
 import { WindowControls } from "./WindowControls";
 
 const STATUS_DOT: Record<LcuStatus, string> = {
@@ -48,7 +42,10 @@ const PAGE_TITLES: Record<string, string> = {
   runes: "Runes",
   friends: "Friends & Foes",
   trends: "Trends",
-  records: "Records",
+  ranking: "Ranking",
+  "online-records": "Records",
+  "tier-list": "Tier List",
+  records: "Personal Best",
   achievements: "Achievements",
   challenges: "Challenges",
   misc: "Others’ picks",
@@ -68,19 +65,21 @@ const PAGE_TITLES: Record<string, string> = {
   tools: "Tools",
 };
 
-// Round 33px controls: quiet at rest, white label when the page is open
+// Square 33px controls: quiet at rest, accent bar under the open page
 const ICON_BUTTON =
-  "titlebar-no-drag group flex h-[33px] w-[33px] shrink-0 items-center justify-center rounded-full border text-lol-text outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender";
+  "titlebar-no-drag group flex h-[33px] w-[33px] shrink-0 items-center justify-center rounded-item border text-lol-text outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender";
 const iconButtonClass = (active: boolean, error = false) =>
   `${ICON_BUTTON} ${
     error
       ? "border-lol-loss/60 bg-lol-card text-lol-loss-text"
       : active
-        ? "border-white/30 bg-card-active text-lol-text-bright"
+        ? "relative border-line bg-card-active text-lol-text-bright after:absolute after:inset-x-1.5 after:bottom-0 after:h-0.5 after:bg-brand"
         : "border-transparent bg-transparent hover:bg-card-active hover:text-lol-text-bright"
   }`;
+const MENU_ITEM =
+  "flex items-center gap-2 rounded-item px-2.5 py-2 text-caption font-semibold text-lol-text-bright outline-none hover:bg-card-active focus-visible:ring-2 focus-visible:ring-lavender";
 const PILL =
-  "titlebar-no-drag flex h-[33px] items-center gap-2 rounded-full border px-3.5 text-caption font-semibold text-lol-text-bright transition-colors duration-200";
+  "titlebar-no-drag flex h-[33px] items-center gap-2 whitespace-nowrap rounded-item border px-3 text-caption font-semibold text-lol-text-bright transition-colors duration-200";
 // The status pill takes a soft tint of its dot
 const STATUS_TINT: Record<LcuStatus, string> = {
   connected: "border-lol-win/30 bg-lol-win/10",
@@ -114,6 +113,7 @@ export function TopBar({
   const [checking, setChecking] = useState(false);
   // The check button doubles as the app's spinner while anything is being worked on
   const working = useAppBusy() || checking || backfilling;
+  const [moreOpen, setMoreOpen] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
 
   // Check: the client's 20 newest games, downloading the ones not stored yet
@@ -128,7 +128,7 @@ export function TopBar({
   }, []);
 
   return (
-    <header className="titlebar-drag relative z-30 flex h-[var(--rr-titlebar)] w-full shrink-0 items-center gap-2.5 bg-topbar pl-4">
+    <header className="titlebar-drag relative z-30 flex h-[var(--rr-titlebar)] w-full shrink-0 items-center gap-2 border-b border-line bg-topbar pl-3">
       <button
         type="button"
         onClick={onToggleSidebar}
@@ -156,7 +156,7 @@ export function TopBar({
           <button
             type="button"
             onClick={() => window.api.cancelBackfill()}
-            className="ml-1 rounded-full bg-button px-3 py-0.5 text-caption font-semibold text-on-button hover:opacity-90"
+            className="ml-1 rounded-item bg-button px-3 py-0.5 text-caption font-semibold text-on-button hover:opacity-90"
           >
             Cancel
           </button>
@@ -188,8 +188,8 @@ export function TopBar({
       </Popover>
 
       {title && (
-        <div className="hidden min-w-0 items-center gap-2 text-nav font-medium text-lol-text-bright md:flex">
-          <ChevronRightIcon className="size-3.5 shrink-0 text-fg-subtle" />
+        <div className="hidden min-w-0 items-center gap-2 text-caption font-bold uppercase tracking-wider text-lol-text-bright min-[1200px]:flex">
+          <span aria-hidden className="ml-1 h-4 w-[3px] shrink-0 bg-brand" />
           <span className="truncate" title={champion ?? title}>
             {champion ?? title}
           </span>
@@ -198,26 +198,30 @@ export function TopBar({
 
       <div className="titlebar-no-drag ml-auto flex items-center gap-2 pr-2">
         <AccountMenu />
+        <RunningJobs />
         <NotificationCenter />
         <UpdateButton />
-        <NavLink
-          to="/whats-new"
-          title="What's new"
-          aria-label="What's new"
-          className={({ isActive }) => iconButtonClass(isActive)}
-        >
-          <SparklesIcon className="h-[19px] w-[19px]" />
-        </NavLink>
-        {devMode && (
-          <NavLink
-            to="/wip"
-            title="Dev tab"
-            aria-label="Dev tab"
-            className={iconButtonClass(onDev)}
+        <Popover open={moreOpen} onOpenChange={setMoreOpen}>
+          <PopoverTrigger
+            title="More"
+            aria-label="More"
+            className={iconButtonClass(pathname === "/whats-new" || onDev)}
           >
-            <FlaskConical className="h-[19px] w-[19px]" />
-          </NavLink>
-        )}
+            <Ellipsis className="h-[19px] w-[19px]" />
+          </PopoverTrigger>
+          <PopoverContent align="end" className="flex w-44 flex-col gap-0.5 p-1">
+            <NavLink to="/whats-new" onClick={() => setMoreOpen(false)} className={MENU_ITEM}>
+              <SparklesIcon className="h-[17px] w-[17px]" />
+              What's new
+            </NavLink>
+            {devMode && (
+              <NavLink to="/wip" onClick={() => setMoreOpen(false)} className={MENU_ITEM}>
+                <FlaskConical className="h-[17px] w-[17px]" />
+                Dev tab
+              </NavLink>
+            )}
+          </PopoverContent>
+        </Popover>
         <NavLink
           to="/settings"
           title="Settings"

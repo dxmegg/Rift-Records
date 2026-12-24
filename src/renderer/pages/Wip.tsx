@@ -26,7 +26,6 @@ const FOLDERS = [
     text: "Raw data captured after each game",
   },
   { to: "/debug", name: "Your Profile Redesign", kind: "Demo", text: "Preview with template data" },
-  { to: "/challenges", name: "Challenges", kind: "Working page", text: "Your challenge progress" },
   { to: "/runes", name: "Runes", kind: "Working page", text: "Win rates of the runes you used" },
   { to: "/season-recap", name: "Season Recap", kind: "Empty draft", text: "No content yet" },
 ];

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ParsedParticipant, TimelineData } from "../../shared/api";
+import type { MatchDetail, ParsedParticipant, TimelineData } from "../../shared/api";
 import { deathInsights } from "../../shared/match-insights";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { formatNumber } from "../lib/format";
@@ -10,6 +10,7 @@ import { CountUp } from "./CountUp";
 import { EmptyState } from "./EmptyState";
 import { verdictParts } from "./MatchVerdict";
 import { Panel } from "./Panel";
+import { TeamObjectives } from "./TeamObjectives";
 import { ordinal } from "./ScoreBreakdownTooltip";
 
 type Card = { tone: "good" | "bad"; title: string; text: string };
@@ -94,6 +95,8 @@ export function MatchOverview({
   durationSeconds,
   timeline,
   timelineLoading,
+  objectives,
+  bans,
   children,
 }: {
   players: ParsedParticipant[];
@@ -102,6 +105,8 @@ export function MatchOverview({
   durationSeconds: number;
   timeline: TimelineData | null | undefined;
   timelineLoading: boolean;
+  objectives: MatchDetail["teams"];
+  bans: MatchDetail["bans"];
   // Post-game block of the match, when it has one
   children?: ReactNode;
 }) {
@@ -155,6 +160,7 @@ export function MatchOverview({
             )}
           </section>
 
+          {twoTeams && <TeamObjectives sides={sides} teams={objectives} bans={bans} />}
           {twoTeams && (
             <section className="flex flex-col gap-3">
               <MatchHeading title="Your team against theirs." note="Where it was won" />

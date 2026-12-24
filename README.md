@@ -19,6 +19,13 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.0**
+
+- **(NEW)** Online ranking (opt-in) and online records, Tier list page
+- **(IMPROVED)** Redesigned profile, champion, Challenges and match pages; faster pages
+- **(CHANGED)** New violet look; "After the game" shows without developer mode
+- Various small fixes
+
 **1.2.1**
 
 - **(NEW)** Light and system themes, Runeterra header art, Help page, score simulator
@@ -43,33 +50,28 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(IMPROVED)** Diagnostic reports: the notice appears inside the app, and reports hold less data
 - Various small fixes
 
-**1.1.5**
-
-- **(NEW)** Last Game: compare with all players on your champion, "Only you" switch, rating percentile tile
-- **(IMPROVED)** Much faster import; smaller exports that keep the raw timeline
-- **(IMPROVED)** Colours follow the theme across the app
-- **(NEW)** Optional diagnostic reports to the author (on by default, switch in Settings → Diagnostics)
-- Various small fixes
-
 ## Features
 
-|                                                   |                                                                                                                                                             |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Automatic tracking**                            | detects the League client and stores games as you play, also from the system tray                                                                           |
-| **Live Game**                                     | your stats, both teams, lead charts, events and peak stats while a match is running                                                                         |
-| **Last Game**                                     | the finished match compared with your average or with all players on the same champion, an "Only you" switch, a rating percentile tile, and what killed you |
-| **Match history**                                 | grouped by day and session, with a detailed page per match (items, runes, augments, per-player stats)                                                       |
-| **Champions, Items, Augments**                    | win rates, KDA, damage, gold, multikills and detailed breakdowns                                                                                            |
-| **Match timeline**                                | gold and XP lead and a kill map for ARAM Mayhem games                                                                                                       |
-| **Others' Picks**                                 | what the other players in your games picked and built                                                                                                       |
-| **Rift Rating**                                   | 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, rating percentile and MVP/ACE badges                             |
-| **Your Profile, Friends & Foes, Trends, Records** | habits, time-of-day patterns, who you play with and your best games                                                                                         |
-| **Achievements**                                  | tiers from Iron to Challenger                                                                                                                               |
-| **Appearance**                                    | dark, light or system theme, accent colour, list density, interface size, splash art and header art                                                         |
-| **Multiple accounts**                             | show, hide or merge them                                                                                                                                    |
-| **Your data stays yours**                         | local database, automatic backups, export and import                                                                                                        |
-| **Diagnostics**                                   | versions, connection states, database size and folders, with a report you can copy or export                                                                |
-| **Updates**                                       | checks GitHub Releases on start, can install automatically, with download progress                                                                          |
+|                                          |                                                                                                                                                             |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Automatic tracking**                   | detects the League client and stores games as you play, also from the system tray                                                                           |
+| **Live Game**                            | your stats, both teams, lead charts, events and peak stats while a match is running                                                                         |
+| **Last Game**                            | the finished match compared with your average or with all players on the same champion, an "Only you" switch, a rating percentile tile, and what killed you |
+| **Match history**                        | grouped by day and session, with a detailed page per match (items, runes, augments, per-player stats)                                                       |
+| **Champions, Items, Augments**           | win rates, KDA, damage, gold, multikills and detailed breakdowns                                                                                            |
+| **Match timeline**                       | gold and XP lead and a kill map for ARAM Mayhem games                                                                                                       |
+| **Others' Picks**                        | what the other players in your games picked and built                                                                                                       |
+| **Rift Rating**                          | 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, rating percentile and MVP/ACE badges                             |
+| **Your Profile, Friends & Foes, Trends** | habits, time-of-day patterns and who you play with                                                                                                          |
+| **Personal Best**                        | your best single games                                                                                                                                      |
+| **Tier List**                            | champion tiers and most common builds from every player in your saved games                                                                                 |
+| **Achievements**                         | tiers from Scrap to Ascendant                                                                                                                               |
+| **Challenges**                           | the League client's challenges, kept for when the client is closed                                                                                          |
+| **Appearance**                           | dark, light or system theme, accent colour, list density, interface size, splash art and header art                                                         |
+| **Multiple accounts**                    | show, hide or merge them                                                                                                                                    |
+| **Your data stays yours**                | local database, automatic backups, export and import                                                                                                        |
+| **Diagnostics**                          | versions, connection states, database size and folders, with a report you can copy or export                                                                |
+| **Updates**                              | checks GitHub Releases on start, can install automatically, with download progress                                                                          |
 
 ## Install
 
@@ -87,6 +89,10 @@ The executable is not signed by a trusted certificate authority, so Windows may 
 ## Data and network
 
 Match history is stored in `%APPDATA%\rift-records`; the database and backup folders can be changed in Settings. Uninstalling keeps your data unless you choose to delete it. There is no Rift Records account. The app talks to the League client, the Riot Games API (through a small proxy that holds the API key), Data Dragon, CommunityDragon, the League of Legends wiki and Riot's Universe site (game art) and GitHub (update checks).
+
+### Online ranking
+
+If you agree when the app asks, or turn it on in Settings → General, each ARAM Mayhem and ARAM game you play from then on is sent to the public [Rift Ladder ranking](https://rift-ladder.pages.dev/#ranking). A sent game holds the Riot IDs, player IDs and stats of all ten players. Nothing is sent before you agree, and earlier games are never sent. Turning it off stops new uploads; games already sent stay. See the ranking's [privacy page](https://rift-ladder.pages.dev/#privacy).
 
 ### Diagnostic reports
 

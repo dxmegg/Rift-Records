@@ -45,7 +45,7 @@ function HeaderRow({ segment, name, artKey }: { segment: string; name: string; a
         type="button"
         onClick={reset}
         disabled={!pref}
-        className="h-8 rounded-full border border-white/15 bg-black/40 px-3 font-display text-caption font-semibold text-lol-text transition-colors enabled:hover:text-lol-text-bright disabled:opacity-40"
+        className="h-8 rounded-item border border-white/15 bg-black/40 px-3 font-display text-caption font-semibold text-lol-text transition-colors enabled:hover:text-lol-text-bright disabled:opacity-40"
       >
         Reset
       </button>

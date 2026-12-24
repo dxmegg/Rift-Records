@@ -149,6 +149,8 @@ export function getMatchHistory(
     untilMs?: number;
     // Skips unpacking the stored payload, so cs and runes come back empty
     lean?: boolean;
+    // For whole-history reads: lean, and no rating breakdown, augments or game maxima
+    statsOnly?: boolean;
   },
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): { matches: any[]; total: number } {
@@ -185,11 +187,16 @@ export function getMatchHistory(
            ${statsAlias}.champion_id, ${statsAlias}.win, ${statsAlias}.kills, ${statsAlias}.deaths, ${statsAlias}.assists,
            ${statsAlias}.double_kills, ${statsAlias}.triple_kills, ${statsAlias}.quadra_kills, ${statsAlias}.penta_kills,
            ${statsAlias}.total_damage_dealt, ${statsAlias}.total_damage_taken, ${statsAlias}.total_heal, ${statsAlias}.gold_earned,
-           ${statsAlias}.score, ${statsAlias}.score_badge, ${statsAlias}.score_breakdown_json,
+           ${statsAlias}.score, ${statsAlias}.score_badge,
            ${statsAlias}.item0, ${statsAlias}.item1, ${statsAlias}.item2, ${statsAlias}.item3, ${statsAlias}.item4, ${statsAlias}.item5, ${statsAlias}.item6,
+           ${
+             filters?.statsOnly
+               ? "NULL as raw_gz"
+               : `${statsAlias}.score_breakdown_json,
            ${augmentIdsSql} as augment_ids,
            ${filters?.lean ? "NULL" : "g.raw_gz"} as raw_gz,
-${GAME_MAX_STATS_SQL}
+${GAME_MAX_STATS_SQL}`
+           }
     FROM games g
     JOIN ${statsTable} ${statsAlias} ON g.game_id = ${statsAlias}.game_id
     ${whereSql}
@@ -698,6 +705,10 @@ export function getMatchDetail(gameId: number, account?: string): any {
     viewPuuid: tracked ? account : game.puuid,
     participants: getMatchParticipants(gameId),
     teams: db.prepare("SELECT * FROM match_teams WHERE game_id = ? ORDER BY team_id").all(gameId),
+    bans: db
+      .prepare(`SELECT team_id, champion_id FROM match_bans
+        WHERE game_id = ? AND champion_id > 0 ORDER BY team_id, pick_turn LIMIT 40`)
+      .all(gameId),
     postGame: getPostGameKinds(gameId),
   };
 }
@@ -931,8 +942,10 @@ export function identityFromGame(
 }
 
 export function listUsedItemIds(): number[] {
-  const slots = [0, 1, 2, 3, 4, 5, 6].map(
-    (i) => `SELECT item${i} AS id FROM match_participants WHERE item${i} > 0`,
-  );
-  return db.prepare(slots.join(" UNION ")).pluck().all() as number[];
+  // One scan of the table; a UNION of the seven columns scans it seven times
+  const rows = db
+    .prepare("SELECT item0, item1, item2, item3, item4, item5, item6 FROM match_participants")
+    .raw()
+    .all() as (number | null)[][];
+  return [...new Set(rows.flat())].filter((id): id is number => id != null && id > 0);
 }

@@ -29,6 +29,7 @@ export function SmoothChart({
   height = 190,
   lines,
   area,
+  markers,
 }: {
   points: SeriesPoint[];
   yMin: number;
@@ -43,6 +44,8 @@ export function SmoothChart({
   lines?: { label: string; color: string; values: (number | null)[] }[];
   // A filled line with no dots until hovered
   area?: boolean;
+  // Vertical lines at points where something happened
+  markers?: { index: number; color: string }[];
 }) {
   const fill = useId();
   const ref = useRef<HTMLDivElement>(null);
@@ -142,6 +145,15 @@ export function SmoothChart({
                 strokeDasharray="4 4"
               />
             )}
+            {markers?.map((marker, k) => (
+              <ReferenceLine
+                key={k}
+                x={marker.index}
+                stroke={marker.color}
+                strokeOpacity={0.55}
+                strokeDasharray="2 3"
+              />
+            ))}
             <Tooltip
               content={() => null}
               cursor={{

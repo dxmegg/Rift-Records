@@ -148,7 +148,8 @@ export function getTimeline(gameId: number): TimelineData | null {
     .prepare(`
       SELECT event_index, timestamp_ms, event_type, participant_id, killer_id, victim_id,
              team_id, item_id, skill_slot, level_up_type, ward_type, building_type,
-             monster_type, monster_subtype, position_x, position_y, assisting_participant_ids
+             monster_type, monster_subtype, position_x, position_y, assisting_participant_ids,
+             shutdown_bounty
       FROM match_timeline_events
       WHERE game_id = ?
       ORDER BY event_index
@@ -330,6 +331,18 @@ export function reparsedTimelines(limit: number, gameIds?: readonly number[]): n
 // Own games of any queue still missing the full timeline or the extra match numbers, newest
 // first. Both halves are checked: Riot API imports have ARAM timelines without the numbers, and
 // the League client's Mayhem timelines have no skill order.
+// True for a game (aliased g) that has everything the history service gives
+export const HAS_FULL_DATA = `
+  CASE WHEN g.queue_id IN (${NO_CHALLENGES_QUEUE_IDS.join(", ")})
+    -- nothing more to expect than the timeline, and some modes have no skill events
+    THEN EXISTS (SELECT 1 FROM match_timeline_status s
+                 WHERE s.game_id = g.game_id AND s.frame_count > 0)
+    ELSE EXISTS (SELECT 1 FROM match_participant_challenges c
+                 WHERE c.game_id = g.game_id AND c.challenge_key = 'totalTimeSpentDead')
+      AND EXISTS (SELECT 1 FROM match_timeline_events e
+                  WHERE e.game_id = g.game_id AND e.event_type = 'SKILL_LEVEL_UP')
+  END`;
+
 export function listGamesMissingFullData(puuid?: string): Array<{
   game_id: number;
   game_creation: number;
@@ -344,17 +357,7 @@ export function listGamesMissingFullData(puuid?: string): Array<{
         -- the history service does not hold custom Mayhem games (0 ids for q_3270 and q_0)
         AND g.queue_id != ${QUEUE_ID_MAYHEM_CUSTOM}
         AND (? IS NULL OR g.puuid = ?)
-        AND NOT (
-          CASE WHEN g.queue_id IN (${NO_CHALLENGES_QUEUE_IDS.join(", ")})
-            -- nothing more to expect than the timeline, and some modes have no skill events
-            THEN EXISTS (SELECT 1 FROM match_timeline_status s
-                         WHERE s.game_id = g.game_id AND s.frame_count > 0)
-            ELSE EXISTS (SELECT 1 FROM match_participant_challenges c
-                         WHERE c.game_id = g.game_id AND c.challenge_key = 'totalTimeSpentDead')
-              AND EXISTS (SELECT 1 FROM match_timeline_events e
-                          WHERE e.game_id = g.game_id AND e.event_type = 'SKILL_LEVEL_UP')
-          END
-        )
+        AND NOT (${HAS_FULL_DATA})
       ORDER BY g.game_creation DESC
     `)
     .all(puuid ?? null, puuid ?? null) as Array<{

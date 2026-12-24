@@ -55,7 +55,7 @@ export function Title({
   headingId?: string;
 }) {
   return (
-    <div className="mb-4 flex h-8 flex-wrap items-center justify-between gap-3">
+    <div className="mb-4 flex min-h-8 flex-wrap items-center justify-between gap-3">
       <h2
         id={headingId}
         tabIndex={headingId ? -1 : undefined}
@@ -171,7 +171,7 @@ export function StatIcon({
 export function Pill({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-display text-label font-bold ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-item border px-2.5 py-0.5 font-display text-label font-bold ${className}`}
     >
       {children}
     </span>

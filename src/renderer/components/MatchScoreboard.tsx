@@ -648,7 +648,7 @@ function ScoreboardBar({ value, max, color }: { value: number; max: number; colo
         {formatNumber(value)}
       </span>
       <div className="h-1 overflow-hidden rounded-full bg-white/[0.07]">
-        <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
+        <div className={`h-full rounded-item ${color}`} style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -674,7 +674,7 @@ function BarStat({
         {formatNumber(total)}
       </div>
       <div className="my-1 h-1 overflow-hidden rounded-full bg-white/[0.08]">
-        <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
+        <div className={`h-full rounded-item ${color}`} style={{ width: `${pct}%` }} />
       </div>
       <div className="text-caption font-mono tabular-nums text-lol-text">
         {perMin}

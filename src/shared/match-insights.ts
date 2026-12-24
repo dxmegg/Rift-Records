@@ -11,6 +11,19 @@ const clock = (ms: number) =>
 
 const THIRDS = ["first", "middle", "last"] as const;
 
+// When one player's first pentakill happened, from their kill times: the second to fourth kill
+// follow within 10 s of the one before, the fifth within 30 s
+export function pentakillMs(killTimes: number[]): number | null {
+  let chain = 0;
+  let last = 0;
+  for (const ms of [...killTimes].sort((a, b) => a - b)) {
+    chain = chain > 0 && ms - last <= (chain === 4 ? 30_000 : 10_000) ? chain + 1 : 1;
+    last = ms;
+    if (chain === 5) return ms;
+  }
+  return null;
+}
+
 export function deathInsights(
   events: DeathSourceEvent[],
   participantId: number,

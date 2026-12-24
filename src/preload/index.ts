@@ -18,6 +18,7 @@ import type {
   MatchFilters,
   HomeAccountFilter,
   HomeTimePeriod,
+  TeammatePick,
   ExportProgress,
   ImportProgress,
   OwnedItemStats,
@@ -158,11 +159,20 @@ const api: ElectronAPI = {
     timePeriod?: HomeTimePeriod,
   ) => ipcRenderer.invoke("db:augment-stats", championId, patch, queue, account, timePeriod),
 
-  getAugmentDetail: (augmentId: number, patch?: string, queue?: number, account?: string) =>
-    ipcRenderer.invoke("db:augment-detail", augmentId, patch, queue, account),
+  getAugmentDetail: (
+    augmentId: number,
+    patch?: string,
+    queue?: number,
+    account?: string,
+    timePeriod?: HomeTimePeriod,
+  ) => ipcRenderer.invoke("db:augment-detail", augmentId, patch, queue, account, timePeriod),
 
-  getAugmentStatsDetailed: (patch?: string, queue?: number, account?: string) =>
-    ipcRenderer.invoke("db:augment-stats-detailed", patch, queue, account),
+  getAugmentStatsDetailed: (
+    patch?: string,
+    queue?: number,
+    account?: string,
+    timePeriod?: HomeTimePeriod,
+  ) => ipcRenderer.invoke("db:augment-stats-detailed", patch, queue, account, timePeriod),
 
   getDashboard: (
     filters?: Pick<MatchFilters, "championId" | "patch" | "queue" | "account" | "timePeriod">,
@@ -311,6 +321,11 @@ const api: ElectronAPI = {
   getChampionItemStats: (championId: number, patch?: string, queue?: number, account?: string) =>
     ipcRenderer.invoke("db:champion-item-stats", championId, patch, queue, account),
 
+  getTierList: (queue: number, patch?: string) => ipcRenderer.invoke("db:tier-list", queue, patch),
+
+  getChampionMeta: (championId: number, queue: number, patch?: string) =>
+    ipcRenderer.invoke("db:champion-meta", championId, queue, patch),
+
   getChampionSkillOrders: (championId: number, patch?: string, queue?: number, account?: string) =>
     ipcRenderer.invoke("db:champion-skill-orders", championId, patch, queue, account),
 
@@ -318,8 +333,11 @@ const api: ElectronAPI = {
     queue?: number,
     relation?: "friends" | "enemies",
     timePeriod?: HomeTimePeriod,
-  ) => ipcRenderer.invoke("db:teammate-stats", queue, relation, timePeriod),
-  getTeammateGroups: (queue?: number) => ipcRenderer.invoke("db:teammate-groups", queue),
+    account?: string,
+    pick?: TeammatePick,
+  ) => ipcRenderer.invoke("db:teammate-stats", queue, relation, timePeriod, account, pick),
+  getTeammateGroups: (queue?: number, timePeriod?: HomeTimePeriod, account?: string) =>
+    ipcRenderer.invoke("db:teammate-groups", queue, timePeriod, account),
   getScoreSpread: (queue: number, champion: number, puuid?: string) =>
     ipcRenderer.invoke("db:score-spread", queue, champion, puuid),
   getScoreParts: (gameId: number, participantId?: number, account?: string) =>
@@ -327,11 +345,20 @@ const api: ElectronAPI = {
   getMatchInsights: (queue?: number, account?: string, days?: number) =>
     ipcRenderer.invoke("db:match-insights", queue, account, days),
 
-  getTeammateChampions: (queue?: number, relation?: "friends" | "enemies") =>
-    ipcRenderer.invoke("db:get-teammate-champions", queue, relation),
+  getTeammateChampions: (
+    queue?: number,
+    relation?: "friends" | "enemies",
+    timePeriod?: HomeTimePeriod,
+    account?: string,
+  ) => ipcRenderer.invoke("db:get-teammate-champions", queue, relation, timePeriod, account),
 
-  getTeammateDetail: (key: string, queue?: number, relation?: "friends" | "enemies") =>
-    ipcRenderer.invoke("db:teammate-detail", key, queue, relation),
+  getTeammateDetail: (
+    key: string,
+    queue?: number,
+    relation?: "friends" | "enemies",
+    timePeriod?: HomeTimePeriod,
+    account?: string,
+  ) => ipcRenderer.invoke("db:teammate-detail", key, queue, relation, timePeriod, account),
   getOwnedItemStats: (
     patch?: string,
     queue?: number,
@@ -343,8 +370,13 @@ const api: ElectronAPI = {
     ipcRenderer.invoke("db:owned-rune-stats", queue, patch, account),
   getRuneData: () => ipcRenderer.invoke("dragon:runes"),
   getRuneTrees: () => ipcRenderer.invoke("dragon:rune-trees"),
-  getOwnedItemDetail: (itemIds: number[], patch?: string, queue?: number, account?: string) =>
-    ipcRenderer.invoke("db:owned-item-detail", itemIds, patch, queue, account),
+  getOwnedItemDetail: (
+    itemIds: number[],
+    patch?: string,
+    queue?: number,
+    account?: string,
+    timePeriod?: HomeTimePeriod,
+  ) => ipcRenderer.invoke("db:owned-item-detail", itemIds, patch, queue, account, timePeriod),
 
   getTrends: (queue?: number, account?: string, timePeriod?: TrendsRange, patch?: string) =>
     ipcRenderer.invoke("db:trends", queue, account, timePeriod, patch),
@@ -413,6 +445,11 @@ const api: ElectronAPI = {
   getSetting: (key: string) => ipcRenderer.invoke("settings:get", key),
 
   isAutoStartSupported: () => ipcRenderer.invoke("autostart:supported"),
+  isLadderAvailable: () => ipcRenderer.invoke("ladder:available"),
+  getLeaderboard: (period: string, mode: string) =>
+    ipcRenderer.invoke("ladder:leaderboard", period, mode),
+  getLadderRecords: (period: string, mode: string) =>
+    ipcRenderer.invoke("ladder:records", period, mode),
 
   setSetting: (key: string, value: string) => ipcRenderer.invoke("settings:set", key, value),
   setZoom: (factor: number) => webFrame.setZoomFactor(factor),

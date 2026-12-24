@@ -14,6 +14,7 @@ import {
   ownerFilter,
 } from "../filters";
 import { TRINKET_ITEM_IDS } from "./items";
+import { pentakillMs } from "../../../shared/match-insights";
 
 export interface ActivityHeatmapDay {
   day: string;
@@ -75,11 +76,12 @@ export function getOtherPlayersStats(queue?: number): OtherPlayersStats {
           ${[0, 1, 2, 3, 4, 5, 6].map((i) => `mp.item${i}`).join(", ")}
         FROM match_participants mp
         WHERE ${filter.sql}
-          AND NOT EXISTS (
-            SELECT 1 FROM summoner s
-            WHERE s.puuid = mp.puuid
-               OR (LOWER(s.game_name) = LOWER(mp.game_name) AND LOWER(s.tag_line) = LOWER(mp.tag_line))
-          )
+          -- Two list lookups: one correlated subquery with an OR ran twice as long
+          AND (mp.puuid IS NULL OR mp.puuid NOT IN (SELECT puuid FROM summoner))
+          AND (mp.game_name IS NULL OR mp.tag_line IS NULL
+            OR (LOWER(mp.game_name), LOWER(mp.tag_line)) NOT IN (
+              SELECT LOWER(game_name), LOWER(tag_line) FROM summoner
+              WHERE game_name IS NOT NULL AND tag_line IS NOT NULL))
       )`;
     const rows = (select: string) =>
       db.prepare(`${others} ${select}`).all(...filter.params) as OtherPlayersStats["champions"];
@@ -433,7 +435,7 @@ export function getRecords(
              ps.total_damage_dealt_all, ps.true_damage_dealt, ps.cs, ps.largest_critical_strike,
              ps.double_kills, ps.triple_kills, ps.quadra_kills, ps.penta_kills,
              mp.vision_score, mp.wards_placed, mp.damage_to_turrets, mp.damage_to_objectives,
-             mp.pentakill_time, mp.turret_kills, mp.time_cc_others,
+             mp.participant_id, mp.pentakill_time, mp.turret_kills, mp.time_cc_others,
              mp.damage_self_mitigated, mp.longest_alive, mp.wards_killed
       FROM games g
       JOIN ${source.table} ps ON g.game_id = ps.game_id
@@ -442,6 +444,23 @@ export function getRecords(
       ORDER BY ps.puuid ASC, g.game_creation ASC, g.game_id ASC
     `)
         .all(...params, ...timeFilter.params) as any[];
+
+      const killTimes = db.prepare(
+        `SELECT timestamp_ms FROM match_timeline_events
+         WHERE game_id = ? AND event_type = 'CHAMPION_KILL' AND killer_id = ?
+         ORDER BY timestamp_ms LIMIT 200`,
+      );
+      // Nothing fills pentakill_time, so it is read from the timeline; null without one
+      const pentakillSeconds = (r: {
+        game_id: number;
+        participant_id: number | null;
+        pentakill_time: number | null;
+      }): number | null => {
+        if (r.pentakill_time != null) return r.pentakill_time;
+        const kills = killTimes.all(r.game_id, r.participant_id) as { timestamp_ms: number }[];
+        const ms = pentakillMs(kills.map((k) => k.timestamp_ms));
+        return ms == null ? null : Math.round(ms / 1000);
+      };
 
       // Just enough of the game to render a record's context and open its match
       const matchOf = (r: any) => ({
@@ -644,8 +663,11 @@ export function getRecords(
         wardsPlaced = trackExtra(wardsPlaced, r.wards_placed, r);
         turretDamage = trackExtra(turretDamage, r.damage_to_turrets, r);
         objectiveDamage = trackExtra(objectiveDamage, r.damage_to_objectives, r);
-        if (r.penta_kills >= 1 && r.pentakill_time != null) {
-          fastestPentakill = trackExtra(fastestPentakill, r.pentakill_time, r, lower);
+        if (r.penta_kills >= 1) {
+          const seconds = pentakillSeconds(r);
+          if (seconds != null) {
+            fastestPentakill = trackExtra(fastestPentakill, seconds, r, lower);
+          }
         }
         if (!r.win && r.deaths === 0 && r.score_raw != null && r.score_raw > bestDeathlessRaw) {
           bestDeathlessRaw = r.score_raw;

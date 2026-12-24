@@ -14,7 +14,17 @@ import { TipBody } from "./TimeSeriesChart";
 import { useQualityMode } from "./QualityValue";
 import { rateColor, TrendRate } from "./TrendRate";
 import { Figure } from "./TrendsView";
-import { Delta, Empty, Hover, rate, RateColumns, ROW, Tile, WinLoss } from "./trends/shared";
+import {
+  Delta,
+  Empty,
+  Hover,
+  rate,
+  RateColumns,
+  ROW,
+  Tile,
+  TrendsState,
+  WinLoss,
+} from "./trends/shared";
 
 const LIST_SIZE = 10;
 const LEAD_STATES = [
@@ -338,7 +348,7 @@ function EconomyPanel({
                             </div>
                             <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
                               <div
-                                className="h-full rounded-full"
+                                className="h-full rounded-item"
                                 style={{
                                   width: `${((value ?? 0) / max) * 100}%`,
                                   backgroundColor: bar.previous
@@ -376,14 +386,16 @@ export function TrendsInsights({
 }) {
   const champData = useChampionData();
   const days = TRENDS_RANGE_DAYS[range] ?? undefined;
-  const { data } = useIpc<MatchInsights>(
+  const insights = useIpc<MatchInsights>(
     () => window.api.getMatchInsights(queue, account, days),
     [queue, account, days],
   );
-  const { data: matchups } = useIpc<ChampionMatchupRow[] | null>(
+  const opponents = useIpc<ChampionMatchupRow[] | null>(
     () => window.api.getChampionMatchupList(null, undefined, queue, account, undefined, days),
     [queue, account, days],
   );
+  const { data } = insights;
+  const { data: matchups } = opponents;
 
   const rows = matchups ?? [];
   // Real games, not one per enemy as in the matchup rows
@@ -404,10 +416,23 @@ export function TrendsInsights({
     .sort((a, b) => b.games - a.games);
   const judged = `Only champions you met at least ${minGames} times in this range count, and no champion is in both lists.`;
 
+  const error = insights.error ?? opponents.error;
+  if (error)
+    return (
+      <TrendsState
+        text="Failed to load matchups."
+        error={error}
+        onRetry={() => Promise.all([insights.refetch(), opponents.refetch()])}
+      />
+    );
+  if (!data || insights.loading || opponents.loading)
+    return <TrendsState text="Loading matchups…" />;
+  if (games === 0) return <TrendsState text="No games in this range" />;
+
   return (
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
       <Summary rows={rows} data={data} average={average} games={games} wins={wins} />
-      {data && <GoldLead leads={data.leads} average={average} />}
+      <GoldLead leads={data.leads} average={average} />
       <Classes classes={classRows} average={average} />
       <Opponents
         title="Hardest opponents"
@@ -427,7 +452,7 @@ export function TrendsInsights({
         rows={mostFaced}
         empty="No opponents yet"
       />
-      {data && <EconomyPanel queues={data.queues} previous={data.previousQueues} />}
+      <EconomyPanel queues={data.queues} previous={data.previousQueues} />
     </div>
   );
 }

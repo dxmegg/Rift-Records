@@ -16,7 +16,7 @@ export default function WinRateBar({ wins, total, showPercent = true }: WinRateB
     <div className="flex items-center gap-2">
       <div className="h-2.5 min-w-16 flex-1 overflow-hidden rounded-full bg-white/10">
         <div
-          className="grow-x h-full rounded-full transition-colors"
+          className="grow-x h-full rounded-item transition-colors"
           style={{
             width: `${rate}%`,
             backgroundColor: rateBarColor(rate, total, mode),

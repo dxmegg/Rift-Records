@@ -154,6 +154,7 @@ export const GROUPS: Array<{ title: string; rows: Row[] }> = [
     title: "Objectives",
     rows: [
       { label: "Towers destroyed", value: (p) => p.turretKills ?? null },
+      { label: "Turret plates taken", value: (p) => p.turretPlatesTaken ?? null },
       { label: "Inhibitors destroyed", value: (p) => p.inhibitorKills ?? null },
       ...rows([
         ["Damage to buildings", eog("damageDealtToBuildings")],

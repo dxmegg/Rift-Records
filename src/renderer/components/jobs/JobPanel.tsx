@@ -5,6 +5,18 @@ import { Panel } from "../Panel";
 import { TransferProgress } from "../TransferProgress";
 import { Button, formatDuration } from "../settings/parts";
 
+// The page that shows each kind of job; others are listed in Jobs & Logs
+export const JOB_PAGES: Record<string, string> = {
+  download: "/tools/downloader",
+  scan: "/tools/scanner",
+  repair: "/tools/repair",
+  backup: "/tools/backups",
+  accounts: "/tools/accounts",
+  static: "/tools/static",
+  maintenance: "/tools/maintenance",
+  tables: "/tools/tables",
+};
+
 export const STATE_LABELS: Record<JobState, string> = {
   queued: "Queued",
   running: "Running",

@@ -6,12 +6,15 @@ import { knownAsset, loadAsset } from "../lib/dragonAsset";
 import GameTooltip from "./GameTooltip";
 import HoverCard from "./HoverCard";
 import RiotText from "./RiotText";
+import { useHoverTips } from "./HoverTips";
 
 interface AugmentIconProps {
   augmentId: number;
   size?: number;
   showName?: boolean;
   patch?: string | null;
+  // false: no hover card
+  tip?: boolean;
 }
 
 const rarityBorder: Record<string, string> = {
@@ -62,7 +65,9 @@ export default function AugmentIcon({
   size = 36,
   showName = false,
   patch,
+  tip = true,
 }: AugmentIconProps) {
+  const tips = useHoverTips();
   const navigate = useNavigate();
   const augmentData = useAugmentData(patch);
   const aug = augmentData[augmentId];
@@ -117,7 +122,7 @@ export default function AugmentIcon({
       rich
       width={360}
       content={
-        aug ? (
+        tips && tip && aug ? (
           <GameTooltip
             icon={src}
             title={name}
@@ -139,7 +144,7 @@ export default function AugmentIcon({
       {/* The native tooltip stays for the moment before augment data lands. */}
       <div
         className="flex min-w-0 cursor-pointer items-center gap-1.5"
-        title={aug ? undefined : name}
+        title={aug || !tips || !tip ? undefined : name}
         // The icon opens its page instead of whatever row or card it sits in
         onClick={(e) => {
           e.stopPropagation();
@@ -150,6 +155,7 @@ export default function AugmentIcon({
           <img
             src={src}
             alt={name}
+            loading="lazy"
             width={size}
             height={size}
             className={`augment-art rounded-tile shrink-0 ${borderClass}`}

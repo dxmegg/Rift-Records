@@ -1,3 +1,5 @@
+import { memo } from "react";
+
 interface ActivityHeatmapProps {
   days: Array<{ day: string; games: number }>;
   colorPrimary?: string;
@@ -12,11 +14,11 @@ const mix = (pct: number) => `color-mix(in srgb, var(--theme-crimson) ${pct}%, t
 // Steps picked with a contrast check: each next step is about 1.4-2x brighter, in both modes
 const CELL_COLORS = ["rgba(255,255,255,0.05)", mix(35), mix(55), mix(76), mix(100)];
 
+// Shared: toLocaleDateString builds a new formatter per call, and the grid makes 182 of them
+const SHORT_DATE = new Intl.DateTimeFormat("en-GB", { month: "short", day: "numeric" });
+
 function formatDate(day: string): string {
-  return new Date(`${day}T00:00:00`).toLocaleDateString("en-GB", {
-    month: "short",
-    day: "numeric",
-  });
+  return SHORT_DATE.format(new Date(`${day}T00:00:00`));
 }
 
 interface HighlightPeriod {
@@ -375,4 +377,4 @@ function HistoryActivityHeatmap({
   );
 }
 
-export default HistoryActivityHeatmap;
+export default memo(HistoryActivityHeatmap);

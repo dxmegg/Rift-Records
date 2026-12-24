@@ -41,6 +41,7 @@ import { removeOldShortcut } from "./shortcut";
 import { syncAutoStart, takeStartHiddenNote, HIDDEN_FLAG } from "./autostart";
 import { removeUpdateLeftovers } from "./updater";
 import { startReports } from "./report";
+import { startLadder } from "./ladder";
 import { registerDragonAssetProtocol, registerDragonAssetScheme } from "./dragon-assets";
 import { invalidateDashboardCache } from "./db/dashboard-cache";
 
@@ -386,7 +387,8 @@ app
     startPolling(win);
     startAccountWatcher();
     startBackupSchedule();
-    void startReports(win);
+    // One notice after the other
+    void startReports(win).then(() => startLadder(win));
     setTimeout(() => {
       try {
         const result = reconcileAllParticipantNames();

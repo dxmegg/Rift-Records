@@ -58,16 +58,17 @@ const STYLE = `
 .match-row .m-res b { display: block; font-family: var(--theme-font-display); font-size: 20px; line-height: 1.1; font-weight: 700; }
 .match-row .m-res span { color: var(--theme-foreground-muted); font-size: 13px; }
 .match-row .m-champ { grid-area: champ; display: flex; align-items: center; gap: 12px; min-width: 0; }
-.match-row .m-champ.dual { gap: 6px; }
-.match-row .m-champ-player { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1; }
+/* Two players share the column: one above the other, so each name gets its full width */
+.match-row .m-champ.dual { flex-direction: column; align-items: stretch; gap: 2px; }
+.match-row .m-champ-player { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .match-row .m-champ .champ-icon-wrap {
   width: 52px; height: 52px; border-radius: 9999px; overflow: hidden; flex: none;
   box-shadow: 0 0 0 2px var(--edge), 0 0 0 4px var(--theme-card);
 }
-.match-row .m-champ.dual .champ-icon-wrap { width: 36px; height: 36px; }
+.match-row .m-champ.dual .champ-icon-wrap { width: 28px; height: 28px; }
 .match-row .m-champ strong { display: block; font-family: var(--theme-font-display); font-size: 15px; line-height: 1.2; font-weight: 600; }
 .match-row .m-champ.dual strong { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.match-row .m-vs { flex: none; color: var(--theme-foreground-muted); font-size: 11px; font-weight: 700; }
+.match-row .m-vs { width: 28px; text-align: center; color: var(--theme-foreground-muted); font-size: 10px; line-height: 1; font-weight: 700; }
 .match-row .m-kda { grid-area: kda; }
 .match-row .m-kda b { display: block; white-space: nowrap; font-family: var(--theme-font-display); font-size: 15px; font-weight: 600; }
 .match-row .m-kda > span { font-size: 13px; color: var(--theme-foreground-muted); }

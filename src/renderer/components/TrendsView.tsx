@@ -22,20 +22,20 @@ import { Habits } from "./trends/Habits";
 import { History } from "./trends/History";
 import { Overview, type Takeaway } from "./trends/Overview";
 import { Performance } from "./trends/Performance";
-import { InfoTip, kdaOf, rate } from "./trends/shared";
+import { InfoTip, kdaOf, rate, TrendsState } from "./trends/shared";
 import { WhenYouPlay } from "./trends/WhenYouPlay";
 
 export type TimeRange = TrendsRange;
 
 // `short` keeps the range on the tabs' line in a mid-width bar; a narrow bar gives it a full line
 export const TIME_RANGES: { value: TimeRange; label: string; short: string }[] = [
-  { value: "7d", label: "7 days", short: "7D" },
-  { value: "14d", label: "14 days", short: "14D" },
+  { value: "7d", label: "7 days", short: "7d" },
+  { value: "14d", label: "14 days", short: "14d" },
   { value: "30d", label: "1 month", short: "1M" },
   { value: "90d", label: "3 months", short: "3M" },
   { value: "180d", label: "6 months", short: "6M" },
   { value: "1y", label: "1 year", short: "1Y" },
-  { value: "all", label: "All time", short: "All" },
+  { value: "all", label: "All time", short: "Full" },
 ];
 const WEEKDAY_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const TABS = [
@@ -298,29 +298,17 @@ export function TrendsView({
 
   if (!ready) {
     return frame(
-      <>
-        <div className="app-tile text-center">
-          <p className="text-body font-semibold text-lol-text-bright">
-            {error
-              ? "Failed to load trends."
-              : data
-                ? "No trend data for this scope"
-                : "Loading trends…"}
-          </p>
-          {error && (
-            <>
-              <p className="mt-1 text-caption text-lol-text">{error}</p>
-              <button
-                type="button"
-                onClick={() => void onRetry()}
-                className="mt-4 rounded-tile border border-lol-border px-3 py-1.5 text-caption font-semibold text-lol-text transition-colors hover:border-line-hover hover:text-lol-text-bright"
-              >
-                Retry
-              </button>
-            </>
-          )}
-        </div>
-      </>,
+      <TrendsState
+        text={
+          error
+            ? "Failed to load trends."
+            : data
+              ? "No trend data for this scope"
+              : "Loading trends…"
+        }
+        error={error}
+        onRetry={onRetry}
+      />,
     );
   }
 

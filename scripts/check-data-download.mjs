@@ -169,7 +169,7 @@ assert.deepEqual(checkTargetFilter({ patch: "16.23", extra: 1 }), { patch: "16.2
 assert.equal(describeFilter(undefined), "targets: all");
 assert.equal(
   describeFilter({ gameIds: [1, 2, 3], patch: "16.23" }),
-  "targets: 3 game ids, patch 16.23",
+  "targets: 3 game ids, patch 26.23",
 );
 
 // One local day from-to covers the whole day (a day without a clock change)
@@ -233,8 +233,22 @@ assert.equal(targetsFilter({ ...NO_TARGETS, ids: tooMany }, false).error, "At mo
 assert.deepEqual(targetsFilter(typed, true).filter, { gameIds: [1] });
 assert.equal(
   targetsFilter({ ...NO_TARGETS, patch: "16" }, false).error,
-  "A patch looks like 16.23.",
+  "A patch looks like 26.23.",
 );
+// Typed as shown or as stored; 26.1 and 26.10 stay apart; before 2025 both forms are the same
+for (const [typedPatch, stored] of [
+  ["26.23", "16.23"],
+  [" 16.23 ", "16.23"],
+  ["26.1", "16.1"],
+  ["26.01", "16.1"],
+  ["26.10", "16.10"],
+  ["25.4", "15.4"],
+  ["14.23", "14.23"],
+  ["", undefined],
+  ["26.", undefined],
+]) {
+  assert.equal(targetsFilter({ ...NO_TARGETS, patch: typedPatch }, false).filter?.patch, stored);
+}
 assert.equal(
   targetsFilter({ ...NO_TARGETS, from: "2026-11-11", to: "2026-11-10" }, false).error,
   "The start date is after the end date.",
@@ -474,7 +488,7 @@ assert.equal(stepFailureEndsRun({ aborted: false, stepIndex: 0, stepCount: 1 }),
   assert.ok(report.includes("1. SGP single · Fill gaps: 1 saved, 2 skipped, 1 failed"), report);
   assert.ok(report.includes("Not there, set aside: SGP 404 · 2"), report);
   assert.ok(report.includes("Timeline 3 → 1"), report);
-  assert.ok(report.includes("targets: patch 16.23"), report);
+  assert.ok(report.includes("targets: patch 26.23"), report);
   assert.ok(report.includes("2 min 5 s"), report);
   assert.ok(report.includes("3.0 MB"), report);
   assert.ok(report.includes("Failed games: 14"), report);

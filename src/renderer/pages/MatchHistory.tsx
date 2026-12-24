@@ -35,6 +35,8 @@ import { useLcuStatus } from "../hooks/useLcuStatus";
 import { formatNumber, formatPatch, formatPlaytime } from "../lib/format";
 import { StatHeader } from "../components/StatHeader";
 import { useScopedQueue } from "../lib/historyScope";
+import { qualityClass, qualityTier } from "../lib/quality";
+import { qualityMode } from "../../shared/queues";
 import type { MatchFilterOptions, MatchSort, MatchSortDir } from "../lib/types";
 
 const PAGE_SIZE = 25;
@@ -61,7 +63,7 @@ function MenuItem({ onClick, children }: { onClick: () => void; children: ReactN
 }
 
 // Every toolbar control is 38px tall with the same radius as the search box and tabs
-const SELECT_CLASS = "h-[33px] rounded-full px-3.5";
+const SELECT_CLASS = "h-[33px] rounded-item px-3.5";
 
 const NO_OPTIONS: MatchFilterOptions = {
   patches: [],
@@ -315,9 +317,14 @@ export default function MatchHistoryTab() {
             ? [
                 {
                   label: `${formatNumber(summary.games)} games`,
+                  // Wins and losses leave remakes out, so say where the difference goes
+                  sub:
+                    summary.games > summary.wins + summary.losses
+                      ? `${formatNumber(summary.games - summary.wins - summary.losses)} remakes`
+                      : undefined,
                   value: `${formatNumber(summary.wins)} wins, ${formatNumber(summary.losses)} losses`,
                   display: (
-                    <span className="flex items-center gap-3 text-[22px]">
+                    <span className="flex items-center gap-2 text-[length:clamp(18px,1.6vw,22px)]">
                       <span className="text-lol-win">{formatNumber(summary.wins)}W</span>
                       <span className="text-lol-loss-text">{formatNumber(summary.losses)}L</span>
                       {summary.wins + summary.losses > 0 && (
@@ -342,6 +349,21 @@ export default function MatchHistoryTab() {
                     summary.wins + summary.losses > 0
                       ? `${Math.round((summary.wins / (summary.wins + summary.losses)) * 100)}%`
                       : "—",
+                  display:
+                    summary.wins + summary.losses > 0 ? (
+                      <span
+                        className={qualityClass(
+                          qualityTier(
+                            "winRate",
+                            (summary.wins / (summary.wins + summary.losses)) * 100,
+                            qualityMode(queueFilter),
+                            summary.wins + summary.losses,
+                          ),
+                        )}
+                      >
+                        {Math.round((summary.wins / (summary.wins + summary.losses)) * 100)}%
+                      </span>
+                    ) : undefined,
                 },
                 {
                   label: "KDA",
@@ -350,7 +372,7 @@ export default function MatchHistoryTab() {
                   ),
                 },
                 {
-                  label: "Avg. score",
+                  label: "Avg. rating",
                   value: summary.avgScore == null ? "—" : summary.avgScore.toFixed(0),
                 },
                 { label: "Time played", value: formatPlaytime(summary.playedSec) },
@@ -404,7 +426,7 @@ export default function MatchHistoryTab() {
               icon={
                 <StarIcon className="h-3.5 w-3.5" fill={favoritesOnly ? "currentColor" : "none"} />
               }
-              className={`!h-[33px] !rounded-full !px-3.5 ${favoritesOnly ? "!text-amber-400" : ""}`}
+              className={`!h-[33px] !rounded-item !px-3.5 ${favoritesOnly ? "!text-amber-400" : ""}`}
             >
               Favorites
             </FilterChip>
@@ -429,7 +451,7 @@ export default function MatchHistoryTab() {
                   className={`h-3.5 w-3.5 transition-transform ${sortDir === "asc" ? "rotate-180" : ""}`}
                 />
               }
-              className="!h-[33px] !w-[33px] !rounded-full !p-0"
+              className="!h-[33px] !w-[33px] !rounded-item !p-0"
             />
           </div>
         </div>
@@ -454,13 +476,15 @@ export default function MatchHistoryTab() {
             {matches.length > 0 && (
               <>
                 <div ref={headerSentinelRef} aria-hidden="true" className="h-px" />
-                <div className={`sticky top-0 z-10 pt-2 ${stuck ? "bg-[var(--theme-bg)]" : ""}`}>
+                <div
+                  className={`z-10 pt-2 ${openKey === null ? "sticky top-0" : "relative"} ${stuck ? "bg-[var(--theme-bg)]" : ""}`}
+                >
                   <MatchCardHeader sort={sort} />
                 </div>
               </>
             )}
             {days ? (
-              <div className="flex flex-col gap-6">
+              <div className="flex flex-col gap-4">
                 {days.map((day, dayIndex) => {
                   // The oldest day on screen may still have games to load: no totals yet
                   const partial = hasMore && dayIndex === days.length - 1;
@@ -476,7 +500,7 @@ export default function MatchHistoryTab() {
                               partialDay={partial}
                               cut={partial && i === day.sessions.length - 1}
                             />
-                            <div className="flex flex-col gap-2 compact:gap-1">
+                            <div className="rr-rows flex flex-col gap-1 compact:gap-0.5">
                               {session.matches.map(renderCard)}
                             </div>
                           </div>
@@ -487,7 +511,9 @@ export default function MatchHistoryTab() {
                 })}
               </div>
             ) : (
-              <div className="flex flex-col gap-2 compact:gap-1">{matches.map(renderCard)}</div>
+              <div className="rr-rows flex flex-col gap-1 compact:gap-0.5">
+                {matches.map(renderCard)}
+              </div>
             )}
           </div>
         </div>

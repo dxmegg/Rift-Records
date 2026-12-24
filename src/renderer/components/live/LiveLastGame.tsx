@@ -14,7 +14,7 @@ import { useActiveMode } from "../../hooks/useActiveMode";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import { useIpc, useScopedIpc } from "../../hooks/useIpc";
 import {
-  formatDuration,
+  formatMatchLength,
   formatNumber,
   formatTimeAgo,
   gameEndedAt,
@@ -109,7 +109,7 @@ function Metric({
         <div className="mt-2">
           <div className="h-1 overflow-hidden rounded-full bg-lol-border/60">
             <div
-              className={`h-full rounded-full ${colour.bar}`}
+              className={`h-full rounded-item ${colour.bar}`}
               style={{ width: `${standing.percent}%` }}
             />
           </div>
@@ -140,7 +140,7 @@ function HeaderTiles({ game }: { game: LastGame }) {
   const { current, baseline } = game;
   const extra = standoutStat(current, baseline);
   return (
-    <div className="grid grid-cols-2 gap-y-5 divide-line rounded-[20px] border border-line bg-[color-mix(in_srgb,var(--theme-bg)_86%,transparent)] py-[25px] backdrop-blur-md sm:grid-cols-3 xl:grid-cols-5 xl:divide-x">
+    <div className="grid grid-cols-2 gap-y-5 divide-line rounded-panel border border-line bg-[color-mix(in_srgb,var(--theme-bg)_86%,transparent)] py-[25px] backdrop-blur-md sm:grid-cols-3 xl:grid-cols-5 xl:divide-x">
       <Metric
         label="Rift Rating"
         value={whole(current.score)}
@@ -279,12 +279,12 @@ function Game({
         <div className="flex w-full flex-col gap-5">
           <div className="flex flex-wrap items-center gap-x-9 gap-y-4">
             <div className="flex items-center gap-4">
-              <ChampionIcon championId={game.championId} size={82} className="rounded-full" />
+              <ChampionIcon championId={game.championId} size={82} className="rounded-item" />
               <div>
                 <div
                   className={`text-body font-semibold ${win ? "text-lol-win" : "text-lol-loss-text"}`}
                 >
-                  {win ? "Victory" : "Defeat"} · {formatDuration(detail.game.game_duration)}
+                  {win ? "Victory" : "Defeat"} · {formatMatchLength(detail.game.game_duration)}
                 </div>
                 <div className="text-[clamp(22px,1.9vw,36px)] font-[615] leading-tight tracking-[-0.04em] text-lol-text-bright">
                   {champion}
@@ -335,7 +335,7 @@ function Game({
             <Link
               to={`/match/${game.gameId}`}
               state={{ account: game.puuid }}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-button px-4 py-2 text-nav font-medium text-on-button transition-opacity hover:opacity-90"
+              className="ml-auto inline-flex items-center gap-1.5 rounded-item bg-button px-4 py-2 text-nav font-medium text-on-button transition-opacity hover:opacity-90"
             >
               Full match <span aria-hidden>↗</span>
             </Link>

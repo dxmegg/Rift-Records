@@ -50,7 +50,7 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
         setSort(key);
       }}
       aria-pressed={sort === key}
-      className={`justify-self-end whitespace-nowrap rounded-full px-2 py-1 ${sort === key ? "bg-button text-on-button" : "hover:text-lol-text-bright"}`}
+      className={`justify-self-end whitespace-nowrap rounded-item px-2 py-1 ${sort === key ? "bg-button text-on-button" : "hover:text-lol-text-bright"}`}
     >
       {label}
       {sort === key ? (asc ? " ▴" : " ▾") : ""}
@@ -97,7 +97,7 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
             </span>
             {/* Count against the most picked entry of this table */}
             <span
-              className={`absolute left-2.5 h-0.5 rounded-full ${i === 0 ? "bottom-1 bg-white/45" : "bottom-0 bg-white/25"}`}
+              className={`absolute left-2.5 h-0.5 rounded-item ${i === 0 ? "bottom-1 bg-white/45" : "bottom-0 bg-white/25"}`}
               style={{ width: `calc((100% - 1.25rem) * ${r.count / maxCount})` }}
             />
           </div>

@@ -28,7 +28,7 @@ export function ModePicker() {
             title={title}
             aria-pressed={active}
             onClick={() => setMode(id)}
-            className={`group flex h-9 px-4 items-center justify-center gap-1.5 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+            className={`group flex h-9 px-4 items-center justify-center gap-1.5 rounded-item border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
               active
                 ? "border-transparent bg-button text-on-button"
                 : "border-lol-border/60 bg-lol-card/50 text-lol-text hover:border-lol-crimson/50 hover:text-lol-text-bright"

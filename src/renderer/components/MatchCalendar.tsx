@@ -49,7 +49,7 @@ function Month({ filters, selected, onChange }: CalendarProps) {
         <button
           type="button"
           aria-label="Previous month"
-          className="rounded-full p-2 hover:bg-card-active"
+          className="rounded-item p-2 hover:bg-card-active"
           onClick={() => setMonth(date(-1))}
         >
           <ChevronLeft size={16} />
@@ -58,7 +58,7 @@ function Month({ filters, selected, onChange }: CalendarProps) {
         <button
           type="button"
           aria-label="Next month"
-          className="rounded-full p-2 hover:bg-card-active disabled:opacity-30"
+          className="rounded-item p-2 hover:bg-card-active disabled:opacity-30"
           disabled={date(1) > now}
           onClick={() => setMonth(date(1))}
         >
@@ -123,7 +123,7 @@ export function MatchCalendar(props: CalendarProps) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger className="flex items-center gap-2 rounded-full bg-button px-4 py-2 text-caption font-semibold text-on-button">
+      <PopoverTrigger className="flex items-center gap-2 rounded-item bg-button px-4 py-2 text-caption font-semibold text-on-button">
         {props.selected == null
           ? "Calendar"
           : new Date(props.selected).toLocaleDateString("en-GB", { dateStyle: "medium" })}
@@ -132,7 +132,7 @@ export function MatchCalendar(props: CalendarProps) {
       {props.selected != null && (
         <button
           type="button"
-          className="rounded-full bg-lol-card p-2"
+          className="rounded-item bg-lol-card p-2"
           aria-label="Clear date"
           onClick={() => props.onChange(undefined)}
         >

@@ -7,7 +7,6 @@ import { CHAMPION_CENTERED_URL, CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatNumber } from "../lib/format";
 import { useChampionData, getChampionName } from "../hooks/useChampions";
 import ChampionIcon from "./ChampionIcon";
-import HoverCard from "./HoverCard";
 
 const winRate = (c: ChampionStats) => (c.games > 0 ? (c.wins / c.games) * 100 : 0);
 
@@ -37,9 +36,9 @@ function ChampionRow({
     <button
       type="button"
       onClick={() => onOpen(champion.champion_id)}
-      className={`flex w-full min-w-0 items-center gap-2.5 rounded-[8px] border border-transparent bg-white/[0.025] px-2.5 text-left transition-colors hover:border-lavender/60 ${detail ? "h-[clamp(2rem,calc(var(--cw,1200px)*0.025),3.25rem)]" : "min-h-9"}`}
+      className={`flex w-full min-w-0 items-center gap-2.5 rounded-tile border border-transparent bg-white/[0.025] px-2.5 text-left transition-colors hover:border-lavender/60 ${detail ? "h-[clamp(2rem,calc(var(--cw,1200px)*0.025),3.25rem)]" : "min-h-9"}`}
     >
-      <ChampionIcon championId={champion.champion_id} size={30} className="rounded-[5px]" />
+      <ChampionIcon championId={champion.champion_id} size={30} className="rounded-tile" />
       <span
         className={`truncate text-[clamp(13px,0.9vw,17px)] font-semibold tracking-[-0.01em] text-lol-text-bright ${detail ? "w-[7.5rem] shrink-0" : "min-w-0 flex-1"}`}
       >
@@ -100,12 +99,10 @@ export function LeadCards({ cards, onOpen }: { cards: LeadCard[]; onOpen: (id: n
           key={c.label}
           type="button"
           onClick={() => onOpen(c.champion.champion_id)}
-          // The caption (games behind the number) stays in the tooltip, as on the art cards of the design
-          title={`${c.label}: ${getChampionName(champData, c.champion.champion_id)} · ${c.sub}`}
-          className="on-art relative isolate flex h-[clamp(180px,calc(var(--cw,1200px)*0.17),345px)] min-w-0 flex-col justify-between overflow-hidden rounded-[18px] border border-white/[0.06] p-[18px] text-left transition-colors hover:border-white/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+          className="on-art relative isolate flex h-[clamp(180px,calc(var(--cw,1200px)*0.17),345px)] min-w-0 flex-col justify-between overflow-hidden rounded-panel border border-white/[0.06] p-[18px] text-left transition-colors hover:border-white/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
         >
           <ArtBackdrop championId={c.champion.champion_id} strong />
-          <span className="w-fit rounded-full border border-white/[0.12] bg-black/80 px-[10px] py-[5px] text-[13px] font-[535] leading-none tracking-[-0.016em] text-lol-text-bright backdrop-blur">
+          <span className="w-fit rounded-item border border-white/[0.12] bg-black/80 px-[10px] py-[5px] text-[13px] font-[535] leading-none tracking-[-0.016em] text-lol-text-bright backdrop-blur">
             {c.label}
           </span>
           <span className="min-w-0">
@@ -114,6 +111,9 @@ export function LeadCards({ cards, onOpen }: { cards: LeadCard[]; onOpen: (id: n
             </span>
             <span className="mt-[3px] block truncate text-[clamp(14px,1.02vw,18px)] font-[550] leading-[1.2] text-lol-text-bright">
               {getChampionName(champData, c.champion.champion_id)}
+            </span>
+            <span className="mt-[3px] block truncate text-caption text-lol-text-bright/85">
+              {c.sub}
             </span>
           </span>
         </button>
@@ -164,7 +164,7 @@ function QuadrantLead({
     <button
       type="button"
       onClick={() => onOpen(champion.champion_id)}
-      className="on-art relative isolate flex min-h-[clamp(10rem,calc(var(--cw,1200px)*0.14),19rem)] min-w-0 flex-col justify-end overflow-hidden rounded-[10px] border border-transparent px-2.5 pb-2 text-left transition-colors hover:border-lavender/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+      className="on-art relative isolate flex min-h-[clamp(10rem,calc(var(--cw,1200px)*0.14),19rem)] min-w-0 flex-col justify-end overflow-hidden rounded-card border border-transparent px-2.5 pb-2 text-left transition-colors hover:border-lavender/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
     >
       <ArtBackdrop championId={champion.champion_id} strong />
       <span className="truncate text-[clamp(20px,1.4vw,27px)] font-semibold tracking-[-0.05em] text-lol-text-bright">
@@ -216,7 +216,7 @@ function Quadrants({ rows, onOpen }: { rows: ChampionStats[]; onOpen: (id: numbe
               : winRate(a) - winRate(b) || b.games - a.games,
         );
         return (
-          <div key={q.key} className="rounded-[16px] bg-white/[0.03] px-4 pb-3 pt-2.5">
+          <div key={q.key} className="rounded-panel bg-white/[0.03] px-4 pb-3 pt-2.5">
             <div className="mb-2 flex items-baseline justify-between gap-2">
               <h3 className="flex items-center gap-1.5 text-[clamp(20px,1.4vw,27px)] font-bold tracking-[-0.04em] text-lol-text-bright">
                 <span className={`h-2.5 w-2.5 rounded-full ${q.dot}`} />
@@ -252,51 +252,6 @@ const WALL_BANDS = [
   { title: "Regular", note: "10-24 games", min: 10, size: 52 },
   { title: "Occasional", note: "3-9 games", min: 0, size: 46 },
 ] as const;
-
-function WallCard({ champion }: { champion: ChampionStats }) {
-  const mode = useQualityMode();
-  const champData = useChampionData();
-  const wr = winRate(champion);
-  const kda = (champion.kills + champion.assists) / Math.max(1, champion.deaths);
-  return (
-    <div className="flex w-56 flex-col gap-3 p-3">
-      <div className="flex items-center gap-3">
-        <ChampionIcon championId={champion.champion_id} size={52} className="rounded-card" />
-        <div className="min-w-0">
-          <div className="truncate text-section font-bold text-lol-text-bright">
-            {getChampionName(champData, champion.champion_id)}
-          </div>
-          <div className="text-caption text-lol-text">{formatNumber(champion.games)} games</div>
-        </div>
-      </div>
-      <div>
-        <div className="mb-1 flex items-baseline justify-between">
-          <span className="text-label font-bold text-lol-text">Win rate</span>
-          <span className="text-title font-bold tabular-nums">
-            <WinRate rate={wr} games={champion.games} mode={mode} />
-          </span>
-        </div>
-        <span className="block h-1.5 overflow-hidden rounded-full bg-white/10">
-          <i
-            className="block h-full"
-            style={{ width: `${wr}%`, backgroundColor: rateBarColor(wr, champion.games, mode) }}
-          />
-        </span>
-      </div>
-      <div className="flex justify-between text-caption tabular-nums text-lol-text">
-        <span>
-          KDA <b className="text-lol-text-bright">{kda.toFixed(2)}</b>
-        </span>
-        <span>
-          Score{" "}
-          <b className="text-lol-text-bright">
-            {champion.avg_score != null ? champion.avg_score.toFixed(0) : "—"}
-          </b>
-        </span>
-      </div>
-    </div>
-  );
-}
 
 function IconWall({ rows, onOpen }: { rows: ChampionStats[]; onOpen: (id: number) => void }) {
   const mode = useQualityMode();
@@ -343,40 +298,34 @@ function IconWall({ rows, onOpen }: { rows: ChampionStats[]; onOpen: (id: number
                   </span>
                 );
                 return (
-                  <HoverCard
+                  <button
                     key={c.champion_id}
-                    content={<WallCard champion={c} />}
-                    rich
-                    width={224}
+                    type="button"
+                    onClick={() => onOpen(c.champion_id)}
+                    aria-label={`${getChampionName(champData, c.champion_id)}, ${formatNumber(c.games)} games, ${wr.toFixed(1)}% win rate`}
+                    className={`flex items-center gap-3 rounded-card border border-transparent transition-colors hover:border-lol-border-hover hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender ${
+                      i === 0
+                        ? "w-[clamp(152px,calc(var(--cw,1200px)*0.116),238px)] gap-2.5 bg-black/20 p-1.5 pr-2"
+                        : "flex-col gap-1 p-1"
+                    }`}
                   >
-                    <button
-                      type="button"
-                      onClick={() => onOpen(c.champion_id)}
-                      aria-label={`${getChampionName(champData, c.champion_id)}, ${formatNumber(c.games)} games, ${wr.toFixed(1)}% win rate`}
-                      className={`flex items-center gap-3 rounded-card border border-transparent transition-colors hover:border-lol-border-hover hover:bg-white/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender ${
-                        i === 0
-                          ? "w-[clamp(152px,calc(var(--cw,1200px)*0.116),238px)] gap-2.5 bg-black/20 p-1.5 pr-2"
-                          : "flex-col gap-1 p-1"
-                      }`}
-                    >
-                      {icon}
-                      {i === 0 ? (
-                        <span className="min-w-0 text-left">
-                          <span className="block truncate text-[13px] font-semibold text-lol-text-bright">
-                            {getChampionName(champData, c.champion_id)}
-                          </span>
-                          <span className="block text-[14px] tabular-nums text-lol-text-bright/85">
-                            <WinRate rate={wr} games={c.games} mode={mode} /> ·{" "}
-                            {formatNumber(c.games)}
-                          </span>
+                    {icon}
+                    {i === 0 ? (
+                      <span className="min-w-0 text-left">
+                        <span className="block truncate text-[13px] font-semibold text-lol-text-bright">
+                          {getChampionName(champData, c.champion_id)}
                         </span>
-                      ) : i === 1 ? (
-                        <span className="text-caption font-semibold tabular-nums">
-                          <WinRate rate={wr} games={c.games} mode={mode} digits={0} />
+                        <span className="block text-[14px] tabular-nums text-lol-text-bright/85">
+                          <WinRate rate={wr} games={c.games} mode={mode} /> ·{" "}
+                          {formatNumber(c.games)}
                         </span>
-                      ) : null}
-                    </button>
-                  </HoverCard>
+                      </span>
+                    ) : i === 1 ? (
+                      <span className="text-caption font-semibold tabular-nums">
+                        <WinRate rate={wr} games={c.games} mode={mode} digits={0} />
+                      </span>
+                    ) : null}
+                  </button>
                 );
               })}
             </div>
@@ -506,7 +455,7 @@ export function LeaderTile({
   const [first, ...rest] = rows;
   const artKey = first ? champData[first.champion.champion_id]?.key : undefined;
   return (
-    <div className="on-art relative isolate flex min-w-0 flex-col overflow-hidden rounded-[18px] bg-[var(--theme-card)] px-3 pb-5 pt-4">
+    <div className="on-art relative isolate flex min-w-0 flex-col overflow-hidden rounded-panel bg-[var(--theme-card)] px-3 pb-5 pt-4">
       {artKey && (
         <>
           <img
@@ -534,7 +483,7 @@ export function LeaderTile({
             <ChampionIcon
               championId={first.champion.champion_id}
               size={50}
-              className="rounded-full border border-white/40"
+              className="rounded-item border border-white/40"
             />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[clamp(17px,1.4vw,26px)] font-semibold leading-[1.15] tracking-[-0.04em] text-lol-text-bright transition-colors group-hover:text-lavender">
@@ -561,14 +510,14 @@ export function LeaderTile({
                   <ChampionIcon
                     championId={r.champion.champion_id}
                     size={24}
-                    className="rounded-[4px]"
+                    className="rounded-tile"
                   />
                   <span className="min-w-0 flex-1 truncate">
                     {getChampionName(champData, r.champion.champion_id)}
                   </span>
                   <span className="h-[6px] w-[26%] shrink-0 overflow-hidden rounded-full bg-white/10">
                     <i
-                      className="block h-full rounded-full bg-lavender/70"
+                      className="block h-full rounded-item bg-lavender/70"
                       style={{ width: `${Math.max(4, r.ratio * 100)}%` }}
                     />
                   </span>
@@ -610,7 +559,7 @@ export function ChampionCard({
     sortedBy === "kda"
       ? `${kda.toFixed(2)} KDA`
       : sortedBy === "score"
-        ? `${champion.avg_score?.toFixed(0) ?? "—"} score`
+        ? `${champion.avg_score?.toFixed(0) ?? "—"} rating`
         : sortedBy === "dmg"
           ? `${formatNumber(champion.avg_damage)} damage`
           : null;
@@ -682,7 +631,7 @@ export function ChampionCard({
 }
 
 const segBtn =
-  "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-caption font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender";
+  "inline-flex h-8 items-center gap-1.5 rounded-item px-3 text-caption font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender";
 const segOn = "bg-button text-on-button";
 const segOff = "text-lol-text hover:bg-white/[0.05] hover:text-lol-text-bright";
 
@@ -699,7 +648,7 @@ export function Segmented({
   label?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-1 rounded-full border border-line bg-lol-card p-1">
+    <div className="rr-slide flex flex-wrap items-center gap-1 rounded-tile border border-line bg-lol-card p-1">
       {label && <span className="px-2 text-label font-semibold text-lol-text">{label}</span>}
       {items.map((i) => (
         <button
@@ -711,7 +660,7 @@ export function Segmented({
         >
           <span style={{ color: value === i.name ? undefined : i.color }}>{i.label ?? i.name}</span>
           {i.count != null && (
-            <span className="rounded-full bg-white/[0.08] px-1.5 text-label tabular-nums">
+            <span className="rounded-item bg-white/[0.08] px-1.5 text-label tabular-nums">
               {i.count}
             </span>
           )}
@@ -761,7 +710,6 @@ export function SortBar<K extends string>({
           <button
             type="button"
             onClick={onDir}
-            title={desc ? "Descending" : "Ascending"}
             aria-label={desc ? "Sort descending" : "Sort ascending"}
             className={`${box} h-10 w-10 justify-center text-lol-text transition-colors hover:text-lol-text-bright`}
           >

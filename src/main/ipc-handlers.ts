@@ -5,6 +5,7 @@ import path from "path";
 import * as db from "./db";
 import * as lcu from "./lcu";
 import * as dragon from "./dragon";
+import { completedItemIds } from "../shared/tiers";
 import * as updater from "./updater";
 import * as backup from "./backup";
 import * as dataDownload from "./data-download";
@@ -40,6 +41,14 @@ import { getLogsDir } from "./logger";
 import { changeBackupFolder, changeDbFolder, getStorageInfo } from "./storage";
 import { openExternalUrl } from "./security";
 import { applyAutoStart, isAutoStartSupported } from "./autostart";
+import {
+  fetchLadderRecords,
+  fetchLeaderboard,
+  ladderAvailable,
+  sendPendingLadderGames,
+  setLadderEnabled,
+} from "./ladder";
+import type { LadderMode, LadderPeriod } from "../shared/ladder";
 import { dbg } from "../shared/debug";
 import type { BrowseQuery } from "../shared/table-browser";
 import { invalidateDashboardCache } from "./db/dashboard-cache";
@@ -51,6 +60,7 @@ import type {
   AccountRefreshResult,
   HomeAccountFilter,
   HomeTimePeriod,
+  TeammatePick,
   TrendsRange,
 } from "../shared/api";
 
@@ -61,6 +71,7 @@ import type {
 const RENDERER_SETTINGS = new Set([
   "auto_start",
   "report_enabled",
+  "ladder_enabled",
   "minimize_to_tray",
   "hidden_queues",
   "hidden_accounts",
@@ -376,15 +387,22 @@ export function registerIpcHandlers() {
 
   ipcMain.handle(
     "db:augment-detail",
-    (_event, augmentId: number, patch?: string, queue?: number, account?: string) => {
-      return read("getAugmentDetail", augmentId, patch, queue, account);
+    (
+      _event,
+      augmentId: number,
+      patch?: string,
+      queue?: number,
+      account?: string,
+      timePeriod?: HomeTimePeriod,
+    ) => {
+      return read("getAugmentDetail", augmentId, patch, queue, account, timePeriod);
     },
   );
 
   ipcMain.handle(
     "db:augment-stats-detailed",
-    (_event, patch?: string, queue?: number, account?: string) => {
-      return read("getAugmentStatsWithChampions", patch, queue, account);
+    (_event, patch?: string, queue?: number, account?: string, timePeriod?: HomeTimePeriod) => {
+      return read("getAugmentStatsWithChampions", patch, queue, account, timePeriod);
     },
   );
 
@@ -721,10 +739,30 @@ export function registerIpcHandlers() {
     },
   );
 
+  ipcMain.handle("db:tier-list", (_event, queue: number, patch?: string) =>
+    read("getTierList", queue, patch),
+  );
+  ipcMain.handle(
+    "db:champion-meta",
+    async (_event, championId: number, queue: number, patch?: string) => {
+      const completed = completedItemIds(await dragon.loadItemData(patch));
+      // Without item data every build would read as empty; fail so the page offers a retry
+      if (Object.keys(completed).length === 0) throw new Error("Item data is unavailable");
+      return read("getChampionMeta", championId, queue, completed, patch);
+    },
+  );
+
   ipcMain.handle(
     "db:teammate-stats",
-    (_event, queue?: number, relation?: "friends" | "enemies", timePeriod?: HomeTimePeriod) => {
-      return read("getTeammateStats", queue, relation, timePeriod);
+    (
+      _event,
+      queue?: number,
+      relation?: "friends" | "enemies",
+      timePeriod?: HomeTimePeriod,
+      account?: string,
+      pick?: TeammatePick,
+    ) => {
+      return read("getTeammateStats", queue, relation, timePeriod, account, pick);
     },
   );
 
@@ -740,8 +778,10 @@ export function registerIpcHandlers() {
     },
   );
 
-  ipcMain.handle("db:teammate-groups", (_event, queue?: number) =>
-    read("getTeammateGroups", queue),
+  ipcMain.handle(
+    "db:teammate-groups",
+    (_event, queue?: number, timePeriod?: HomeTimePeriod, account?: string) =>
+      read("getTeammateGroups", queue, timePeriod, account),
   );
 
   ipcMain.handle("db:score-spread", (_event, queue: number, champion: number, puuid?: string) => {
@@ -756,17 +796,30 @@ export function registerIpcHandlers() {
 
   ipcMain.handle(
     "db:get-teammate-champions",
-    (_event, queue?: number, relation?: "friends" | "enemies") => {
-      return read("getTeammateChampions", queue, relation);
+    (
+      _event,
+      queue?: number,
+      relation?: "friends" | "enemies",
+      timePeriod?: HomeTimePeriod,
+      account?: string,
+    ) => {
+      return read("getTeammateChampions", queue, relation, timePeriod, account);
     },
   );
 
   ipcMain.handle(
     "db:teammate-detail",
-    async (_event, key: string, queue?: number, relation?: "friends" | "enemies") => {
+    async (
+      _event,
+      key: string,
+      queue?: number,
+      relation?: "friends" | "enemies",
+      timePeriod?: HomeTimePeriod,
+      account?: string,
+    ) => {
       // Teammate scores are computed on the fly and need champion classes
       await dragon.waitForChampionData();
-      return db.getTeammateDetail(key, queue, relation);
+      return db.getTeammateDetail(key, queue, relation, timePeriod, account);
     },
   );
   ipcMain.handle(
@@ -783,8 +836,15 @@ export function registerIpcHandlers() {
   );
   ipcMain.handle(
     "db:owned-item-detail",
-    (_event, itemIds: number[], patch?: string, queue?: number, account?: string) => {
-      return read("getOwnedItemDetail", itemIds, patch, queue, account);
+    (
+      _event,
+      itemIds: number[],
+      patch?: string,
+      queue?: number,
+      account?: string,
+      timePeriod?: HomeTimePeriod,
+    ) => {
+      return read("getOwnedItemDetail", itemIds, patch, queue, account, timePeriod);
     },
   );
 
@@ -877,6 +937,12 @@ export function registerIpcHandlers() {
       console.warn("Refused to write non-renderer setting:", key);
       return;
     }
+    // Turning the ranking on also marks from when games are sent
+    if (key === "ladder_enabled") {
+      setLadderEnabled(value === "true");
+      void sendPendingLadderGames();
+      return;
+    }
     db.setSetting(key, value);
 
     // The one setting with a home outside the database: the login item has to be
@@ -899,6 +965,20 @@ export function registerIpcHandlers() {
   // not have — the Settings page reads this to say so rather than offering a
   // switch that would quietly do nothing.
   ipcMain.handle("autostart:supported", () => isAutoStartSupported());
+  ipcMain.handle("ladder:available", () => ladderAvailable());
+  const checkLadderQuery = (period: LadderPeriod, mode: LadderMode) => {
+    if (!["all", "30d", "7d"].includes(period) || !["mayhem", "aram"].includes(mode)) {
+      throw new Error("Unknown ranking period or mode");
+    }
+  };
+  ipcMain.handle("ladder:leaderboard", (_event, period: LadderPeriod, mode: LadderMode) => {
+    checkLadderQuery(period, mode);
+    return fetchLeaderboard(period, mode);
+  });
+  ipcMain.handle("ladder:records", (_event, period: LadderPeriod, mode: LadderMode) => {
+    checkLadderQuery(period, mode);
+    return fetchLadderRecords(period, mode);
+  });
 
   // Window controls (custom title bar). The maximize/unmaximize events that
   // pair with these are wired up in createWindow, where the window lives.

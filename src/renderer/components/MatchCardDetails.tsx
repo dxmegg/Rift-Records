@@ -88,7 +88,7 @@ function TeamRows({
                 </span>
                 <span className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
                   <span
-                    className={`block h-full rounded-full ${bar}`}
+                    className={`block h-full rounded-item ${bar}`}
                     style={{
                       width: `${maxDamage > 0 ? (p.totalDamageDealtToChampions / maxDamage) * 100 : 0}%`,
                     }}
@@ -115,9 +115,9 @@ function TeamRows({
   );
 }
 
-// The part of a match card that opens in place, in three columns: the story of the match and the
-// picked player's build, both teams, and how the score was built. Mounted only while open, so a
-// closed list never fetches a match.
+// The part of a match card that opens in place: the story of the match and the picked player's
+// build, both teams, and how the score was built, in up to three columns. Mounted only while open,
+// so a closed list never fetches a match.
 export function MatchCardDetails({
   match,
   onOpenFull,
@@ -153,8 +153,9 @@ export function MatchCardDetails({
       {!loading && !detail && (
         <EmptyState variant="roomy" text={error ? "This match could not be loaded." : "No data."} />
       )}
+      {/* Two columns in between: story and score stacked on the left, both teams on the right */}
       {detail && (
-        <div className="grid gap-6 @min-[1400px]:grid-cols-[300px_minmax(0,1fr)_440px]">
+        <div className="grid gap-6 @min-[900px]:grid-cols-[320px_minmax(0,1fr)] @min-[900px]:grid-rows-[auto_1fr] @min-[1400px]:grid-cols-[300px_minmax(0,1fr)_440px] @min-[1400px]:grid-rows-none">
           <section aria-label="Match story" className="flex min-w-0 flex-col gap-4">
             <h3 className="font-display text-title font-semibold text-lol-text-bright">
               {owner ? `${owner.summonerName}'s game` : "The match"}
@@ -181,7 +182,10 @@ export function MatchCardDetails({
               </div>
             )}
           </section>
-          <section aria-label="Both teams" className="flex min-w-0 flex-col gap-5">
+          <section
+            aria-label="Both teams"
+            className="flex min-w-0 flex-col gap-5 @min-[900px]:col-start-2 @min-[900px]:row-span-2 @min-[900px]:row-start-1 @min-[1400px]:col-start-auto @min-[1400px]:row-span-1 @min-[1400px]:row-start-auto"
+          >
             {sides.map((side, i) => {
               const list = players.filter((p) => teamOf(p) === side);
               return (
@@ -199,7 +203,10 @@ export function MatchCardDetails({
             })}
           </section>
           {match.is_remake !== 1 && (
-            <section aria-label="Score" className="min-w-0 text-lol-text">
+            <section
+              aria-label="Score"
+              className="min-w-0 text-lol-text @min-[900px]:col-start-1 @min-[1400px]:col-start-auto"
+            >
               <ScorePartsCard page compact gameId={match.game_id} account={account} />
             </section>
           )}

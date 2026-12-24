@@ -279,7 +279,9 @@ export function DataSections({
             </Button>
           </div>
           {exportStatus && (
-            <p className={`text-caption ${exportStatus.error ? "text-red-300" : "text-green-300"}`}>
+            <p
+              className={`text-caption ${exportStatus.error ? "text-lol-loss-text" : "text-lol-win"}`}
+            >
               {exportStatus.message}
             </p>
           )}
@@ -319,7 +321,9 @@ export function DataSections({
             </Button>
           </div>
           {importStatus && (
-            <p className={`text-caption ${importStatus.error ? "text-red-300" : "text-green-300"}`}>
+            <p
+              className={`text-caption ${importStatus.error ? "text-lol-loss-text" : "text-lol-win"}`}
+            >
               {importStatus.message}
             </p>
           )}

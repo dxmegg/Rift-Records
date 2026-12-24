@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ProfileData, ProfileRankedEntry } from "../lib/types";
 import type {
   AccountListItem,
@@ -247,8 +247,9 @@ export default function Profile() {
   }, [selectedPuuid, loadLocalProfile, livePuuid]);
 
   const selectedAccount = accounts.find((account) => account.puuid === selectedPuuid);
-  const header = (stats: HeaderStat[]) => (
+  const header = (stats: HeaderStat[], styles: ComponentProps<typeof ProfileHeader>["styles"]) => (
     <ProfileHeader
+      styles={styles}
       mode={isAllAccounts ? "all" : "single"}
       gameName={selectedAccount?.gameName ?? profile?.gameName ?? "Unknown"}
       tagLine={selectedAccount?.tagLine ?? profile?.tagLine ?? null}

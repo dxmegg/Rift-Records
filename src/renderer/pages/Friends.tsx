@@ -1,6 +1,7 @@
 import { recentTeammates } from "../lib/matchSessions";
 
-import { rateColor, WinRate } from "../components/TrendRate";
+import { rateColor, rateTier } from "../components/TrendRate";
+import { QualityValue } from "../components/QualityValue";
 import { qualityMode } from "../../shared/queues";
 import { useViewState } from "../hooks/useViewState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -11,6 +12,10 @@ import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 import { formatDate, formatNumber, formatTimeAgo } from "../lib/format";
 import { QueueFilterChips } from "../components/QueueFilterChips";
+import { PeriodButtons } from "../components/PeriodButtons";
+import { useActiveAccount } from "../hooks/useActiveAccount";
+import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
+import type { HomeTimePeriod } from "../../shared/api";
 import ChampionIcon from "../components/ChampionIcon";
 import SummonerIcon from "../components/SummonerIcon";
 import { FilterChip } from "../components/FilterChip";
@@ -78,7 +83,7 @@ function LeaderTile({ row, caption, big }: { row: Row; caption: string; big?: bo
       )}
       <div className="absolute inset-0 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--theme-bg)_30%,transparent)_0%,transparent_35%,color-mix(in_srgb,var(--theme-bg)_90%,transparent)_100%)]" />
       <div className="relative flex w-full flex-col justify-between p-4">
-        <span className="w-fit rounded-full border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
+        <span className="w-fit rounded-item border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
           {caption} · {formatNumber(row.games)} games
         </span>
         <span className="flex items-center gap-3">
@@ -88,7 +93,6 @@ function LeaderTile({ row, caption, big }: { row: Row; caption: string; big?: bo
               className={`block truncate font-[650] leading-tight tracking-[-0.044em] text-lol-text-bright ${
                 big ? "text-[1.875rem] leading-[1.1]" : "text-[1.625rem]"
               }`}
-              title={row.name}
             >
               {row.name.split("#")[0]}
               {row.name.includes("#") && (
@@ -139,7 +143,7 @@ function RecentSession({ player }: { player: TeammateStats }) {
       to={`/match/${detail.game.game_id}`}
       className="flex min-w-0 items-center gap-3 rounded-panel bg-lol-card px-5 py-4 hover:bg-card-active"
     >
-      <ChampionIcon championId={match.champion_id} size={52} className="rounded-full" />
+      <ChampionIcon championId={match.champion_id} size={52} className="rounded-item" />
       <div className="min-w-0 flex-1">
         <div className="truncate text-title font-semibold text-lol-text-bright">{player.name}</div>
         <div className="text-caption tabular-nums text-lol-text">
@@ -192,24 +196,41 @@ export default function Friends() {
   });
   const [visible, setVisible] = useState(SCROLL_PAGE);
 
-  const players = useScopedIpc<TeammateStats[]>(
-    () => window.api.getTeammateStats(queue, relation),
-    [queue, relation],
-  );
-  const champions = useScopedIpc<TeammateChampionStats[]>(
-    () => window.api.getTeammateChampions(queue, relation),
-    [queue, relation],
-  );
+  // Shared with a player's page, so both show the same games
+  const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("friends.timePeriod", "full");
+  const [activeAccount] = useActiveAccount();
+  const account = activeAccount === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccount;
 
-  const groups = useScopedIpc<TeammateGroup[]>(() => window.api.getTeammateGroups(queue), [queue]);
+  const players = useScopedIpc<TeammateStats[]>(
+    () => window.api.getTeammateStats(queue, relation, timePeriod, account),
+    [queue, relation, timePeriod, account],
+  );
   // Only your own side forms groups
   const shownSubject: Subject =
     relation === "enemies" && subject === "groups" ? "players" : subject;
+  // Each list scans every stored game on the one reader thread, so only the one on screen is read
+  const wantChampions = shownSubject === "champions";
+  const wantGroups = shownSubject === "groups";
+  const champions = useScopedIpc<TeammateChampionStats[] | null>(
+    () =>
+      wantChampions
+        ? window.api.getTeammateChampions(queue, relation, timePeriod, account)
+        : Promise.resolve(null),
+    [queue, relation, timePeriod, account, wantChampions ? 1 : 0],
+  );
+  const groups = useScopedIpc<TeammateGroup[] | null>(
+    () =>
+      wantGroups ? window.api.getTeammateGroups(queue, timePeriod, account) : Promise.resolve(null),
+    [queue, timePeriod, account, wantGroups ? 1 : 0],
+  );
 
   useEffect(() => {
     if (scopedQueue !== undefined) setQueue(scopedQueue);
   }, [scopedQueue, setQueue]);
-  useEffect(() => setVisible(SCROLL_PAGE), [queue, relation, subject, minGames, search, sort]);
+  useEffect(
+    () => setVisible(SCROLL_PAGE),
+    [queue, relation, subject, minGames, search, sort, timePeriod, account],
+  );
 
   const rows = useMemo<Row[]>(() => {
     const mine = (wins: number, games: number) => (relation === "enemies" ? games - wins : wins);
@@ -337,6 +358,7 @@ export default function Friends() {
     <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)]">
       <PageHeader
         artKey="Thresh"
+        tip={false}
         title="Friends & Foes"
         subtitle={
           relation === "friends"
@@ -344,13 +366,13 @@ export default function Friends() {
             : "People on the other team and how often you beat them"
         }
         subtitleActions={
-          <div className="flex items-center gap-1 rounded-full border border-line bg-black/45 p-1 backdrop-blur">
+          <div className="flex items-center gap-1 rounded-tile border border-line bg-black/45 p-1 backdrop-blur">
             {(["friends", "enemies"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => setRelation(value)}
-                className={`rounded-full px-5 py-1.5 text-nav font-semibold transition-colors ${
+                className={`rounded-item px-5 py-1.5 text-nav font-semibold transition-colors ${
                   relation === value
                     ? "bg-button text-on-button"
                     : "text-lol-text hover:text-lol-text-bright"
@@ -363,6 +385,7 @@ export default function Friends() {
         }
       >
         <QueueFilterChips value={queue} onChange={setQueue} />
+        <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
       </PageHeader>
       <div
         className={`relative -mt-7 grid grid-cols-1 gap-[var(--theme-space-gap)] ${
@@ -397,10 +420,7 @@ export default function Friends() {
                       {row?.icon(48)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span
-                        className="block truncate text-[1.25rem] font-semibold leading-tight text-lol-text-bright group-hover:text-lavender"
-                        title={row?.name}
-                      >
+                      <span className="block truncate text-[1.25rem] font-semibold leading-tight text-lol-text-bright group-hover:text-lavender">
                         {row?.name ?? "—"}
                       </span>
                       <span className="block text-caption text-lol-text">
@@ -427,8 +447,9 @@ export default function Friends() {
             })}
           </div>
           <p className="-mx-[var(--theme-space-panel)] mt-4 border-t border-line px-[var(--theme-space-panel)] pt-3 text-caption text-lol-text">
-            The cards count the selected queue and {relation === "friends" ? "Friends" : "Foes"}.
-            Search and Min games narrow only the list below.
+            The cards count the selected queue, period, account and{" "}
+            {relation === "friends" ? "Friends" : "Foes"}. Search and Min games narrow only the list
+            below.
           </p>
         </section>
       </div>
@@ -455,7 +476,7 @@ export default function Friends() {
             </FilterChip>
           ))}
           <span className="ml-auto text-caption text-lol-text">
-            {formatNumber(shown.length)} {shownSubject}
+            {loading ? "" : `${formatNumber(shown.length)} ${shownSubject}`}
           </span>
           <SearchInput
             className="w-56 !bg-white/[0.065] !text-body"
@@ -536,7 +557,10 @@ export default function Friends() {
                   </span>
                   <span className="flex items-center gap-2">
                     <span className="w-14 text-title font-bold tabular-nums">
-                      <WinRate rate={rate} games={row.games} mode={qualityMode(queue)} />
+                      {/* No `games`: that is what adds the hover legend */}
+                      <QualityValue tier={rateTier(rate, row.games, qualityMode(queue))}>
+                        {rate.toFixed(1)}%
+                      </QualityValue>
                     </span>
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
                       <span

@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import { ManagerHelp } from "./ManagerHelp";
 
 const PANEL_HELP = {
@@ -48,22 +47,17 @@ const PANEL_HELP = {
 export function ManagerHeader({ title }: { title: keyof typeof PANEL_HELP | "Data Downloader" }) {
   const help = title === "Data Downloader" ? null : PANEL_HELP[title];
   return (
-    <div className="space-y-1.5">
-      <Link to="/tools" className="text-caption text-lol-text hover:text-lol-text-bright">
-        ← Tools
-      </Link>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
-          {title}
-        </h1>
-        {help && (
-          <ManagerHelp>
-            {help.map((paragraph) => (
-              <p key={paragraph}>{paragraph}</p>
-            ))}
-          </ManagerHelp>
-        )}
-      </div>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
+        {title}
+      </h1>
+      {help && (
+        <ManagerHelp>
+          {help.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </ManagerHelp>
+      )}
     </div>
   );
 }

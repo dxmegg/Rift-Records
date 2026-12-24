@@ -5,6 +5,7 @@ import path from "node:path";
 import {
   deleteDataFiles,
   dueBackup,
+  freezeWrites,
   staleBackups,
   isDamagedDatabase,
   isStorageFailure,
@@ -36,6 +37,18 @@ assert.deepEqual(await decide("backup"), [true, 1]);
 assert.deepEqual(await decide("skip"), [true, 0]);
 assert.deepEqual(await decide("cancel"), [false, 0]);
 assert.deepEqual(await decide("backup", true), [false, 1]);
+
+// Moving the database: writes stay blocked after the copy, and come back only if the move failed
+for (const fails of [false, true]) {
+  const seen = [];
+  const moved = freezeWrites({ pragma: (sql) => seen.push(sql) }, async () => {
+    seen.push("copy");
+    if (fails) throw new Error("disk full");
+  });
+  if (fails) await assert.rejects(moved, /disk full/);
+  else await moved;
+  assert.deepEqual(seen, ["query_only = ON", "copy", ...(fails ? ["query_only = OFF"] : [])]);
+}
 
 // Three slots, each replaced only by its own kind: monthly, weekly ("auto") and manual, which also
 // takes every "before ..." backup; plain .db files are never removed

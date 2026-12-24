@@ -1,4 +1,5 @@
 import * as db from "../db";
+import { holdLadderGame } from "../ladder";
 import { markFailure, markSuccess } from "../last-success";
 import { logNetwork } from "../logger";
 import { frameCount, parseTimeline } from "../timeline";
@@ -227,18 +228,26 @@ export async function syncMatchSummaries(): Promise<void> {
   }
 }
 
-// `stored` runs once the full data is in, so open views can show it
-export function autoFetchTimelineQuiet(gameId: number, queueId: number, stored: () => void): void {
+// `stored` runs once the full data is in, so open views can show it. The ranking waits for this
+// fetch, so call it right after the game is stored, before anything that sends.
+export async function autoFetchTimelineQuiet(
+  gameId: number,
+  queueId: number,
+  stored: () => void,
+): Promise<void> {
   if (queueId === QUEUE_ID_MAYHEM_CUSTOM) return;
 
   // Keep the post-game screen responsive; a failed timeline request must
   // not change the outcome of the match capture.
-  void fetchMatchData(gameId, queueId).then(stored, (err) => {
-    console.log(
-      `[timeline] auto-fetch failed for game ${gameId}:`,
-      err instanceof Error ? err.message : err,
-    );
-  });
+  const release = holdLadderGame(gameId);
+  await fetchMatchData(gameId, queueId)
+    .finally(release)
+    .then(stored, (err) => {
+      console.log(
+        `[timeline] auto-fetch failed for game ${gameId}:`,
+        err instanceof Error ? err.message : err,
+      );
+    });
 }
 
 function sgpMatchIdsUrl(host: string, puuid: string, startIndex: number, count: number) {

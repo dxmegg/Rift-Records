@@ -129,7 +129,18 @@ export async function readClientAccountData(): Promise<AccountFromClient | null>
   };
 }
 
-export async function collectAndSaveSnapshot(): Promise<void> {
+let snapshotRun: Promise<string | undefined> | null = null;
+
+// The profile page and the watcher ask at about the same time; one run answers them all
+export function collectAndSaveSnapshot(): Promise<string | undefined> {
+  snapshotRun ??= saveSnapshot().finally(() => {
+    snapshotRun = null;
+  });
+  return snapshotRun;
+}
+
+// The account saved, or undefined when the client gave none
+async function saveSnapshot(): Promise<string | undefined> {
   let summoner: CurrentSummoner;
   try {
     summoner = await getCurrentSummoner();
@@ -174,6 +185,7 @@ export async function collectAndSaveSnapshot(): Promise<void> {
     }
   }
   console.log(`[lcu-watcher] snapshot saved for ${summoner.puuid}`);
+  return summoner.puuid;
 }
 
 async function accountWatcherTick(): Promise<void> {
@@ -193,8 +205,8 @@ async function accountWatcherTick(): Promise<void> {
   if (!currentSummoner.puuid || currentSummoner.puuid === lastSyncedPuuid) return;
 
   try {
-    await collectAndSaveSnapshot();
-    lastSyncedPuuid = currentSummoner.puuid;
+    // A run joined mid-switch may have saved the previous account; then the next tick retries
+    lastSyncedPuuid = (await collectAndSaveSnapshot()) ?? null;
   } catch (err) {
     console.error("[lcu-watcher] snapshot save failed:", err);
   }

@@ -92,12 +92,12 @@ function Release({
           </h3>
           <span className="text-caption text-lol-text">{formatDate(release.date)}</span>
           {latest && (
-            <span className="rounded-full bg-lol-crimson px-2 py-0.5 text-label font-bold  text-on-accent">
+            <span className="rounded-item bg-lol-crimson px-2 py-0.5 text-label font-bold  text-on-accent">
               Latest
             </span>
           )}
           {installed && (
-            <span className="rounded-full border border-lol-border px-2 py-0.5 text-label font-bold  text-fg-subtle">
+            <span className="rounded-item border border-lol-border px-2 py-0.5 text-label font-bold  text-fg-subtle">
               Installed
             </span>
           )}
@@ -116,7 +116,7 @@ function Release({
           {release.changes.map(({ text, kind }) => (
             <li key={text} className="flex items-start gap-4 py-[18px]">
               <span
-                className={`mt-px w-[84px] shrink-0 rounded-full border py-0.5 text-center text-label font-bold  ${KINDS[kind].className}`}
+                className={`mt-px w-[84px] shrink-0 rounded-item border py-0.5 text-center text-label font-bold  ${KINDS[kind].className}`}
               >
                 {KINDS[kind].label}
               </span>

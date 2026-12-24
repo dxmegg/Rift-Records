@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 (2026-12-24)
+
+- New online ranking for ARAM Mayhem and ARAM, ranked by Rift Valor, with online records. Sharing your games is off until you turn it on.
+- New Tier list page built from your saved games, with champion search.
+- New look in near-black violet, with more motion.
+- Profile, champion and Challenges pages are redesigned: your most played champions and career leaders, wins against losses, and a detail panel for each challenge.
+- The match page shows team objectives and bans, marks key moments on the gold chart, and shows the after-game data to everyone again.
+- Many pages load faster.
+- The app now reaches the League client even while its window is closed during a game.
+- Fixed the fastest pentakill record, and patch numbers in the Downloader now read 26.x.
+
 ## 1.2.1 (2026-12-24)
 
 - Light, dark or system theme, plus accent colour, list density, interface size and header art settings.

@@ -1,40 +1,44 @@
-import type { SVGProps } from "react";
+import type { ComponentType } from "react";
 import {
-  CoinsIcon,
-  CrosshairIcon,
-  FlameIcon,
-  MedalIcon,
-  ShieldIcon,
-  SwordsIcon,
-  SparklesIcon,
-  TimerIcon,
-  TrendingUpIcon,
-  TrophyIcon,
-  StarIcon,
-  UserIcon,
-  UsersIcon,
-  LayersIcon,
-  ZapIcon,
-} from "./icons";
+  Award,
+  Backpack,
+  BadgeCheck,
+  Component,
+  Crown,
+  Flag,
+  Handshake,
+  Hexagon,
+  History,
+  ListOrdered,
+  Medal,
+  Radio,
+  Shuffle,
+  Swords,
+  Target,
+} from "lucide-react";
+import { TrendingUpIcon, TrophyIcon, UserIcon } from "./icons";
 
-export type NavIcon = (props: SVGProps<SVGSVGElement>) => React.JSX.Element;
+export type NavIcon = ComponentType<{ className?: string }>;
 
 export const NAV_ICONS: Record<string, NavIcon> = {
-  "/test": ZapIcon,
-  "/last-game": TimerIcon,
+  "/test": Radio,
+  "/last-game": Flag,
   "/profile": UserIcon,
-  "/match-history": MedalIcon,
-  "/champions": ShieldIcon,
-  "/items": CoinsIcon,
-  "/augments": SparklesIcon,
-  "/runes": FlameIcon,
-  "/masteries": SwordsIcon,
-  "/friends": UsersIcon,
+  "/match-history": History,
+  "/champions": Swords,
+  "/items": Backpack,
+  "/augments": Hexagon,
+  "/runes": Component,
+  "/masteries": Award,
+  "/friends": Handshake,
   "/trends": TrendingUpIcon,
-  "/misc": LayersIcon,
-  "/achievements": StarIcon,
+  "/ranking": Crown,
+  "/online-records": Medal,
+  "/tier-list": ListOrdered,
+  "/misc": Shuffle,
+  "/achievements": BadgeCheck,
   "/records": TrophyIcon,
-  "/challenges": CrosshairIcon,
+  "/challenges": Target,
 };
 
 export const TABS: Record<string, string> = {
@@ -49,9 +53,12 @@ export const TABS: Record<string, string> = {
   "/masteries": "Masteries",
   "/friends": "Friends & Foes",
   "/trends": "Trends",
+  "/ranking": "Ranking",
+  "/online-records": "Records",
+  "/tier-list": "Tier List",
   "/misc": "Others’ picks",
   "/achievements": "Achievements",
-  "/records": "Records",
+  "/records": "Personal Best",
   "/challenges": "Challenges",
 };
 
@@ -79,11 +86,18 @@ export const NAV_GROUPS = [
   {
     id: "analytics",
     railLabel: "Analytics",
-    paths: ["/trends", "/misc"],
+    paths: ["/trends", "/misc", "/tier-list"],
+  },
+  {
+    id: "leaderboards",
+    railLabel: "Leaderboards",
+    // The collapsed rail is too narrow for the full name
+    shortLabel: "Boards",
+    paths: ["/ranking", "/online-records"],
   },
   {
     id: "collectibles",
-    railLabel: "Collect",
+    railLabel: "Collection",
     paths: ["/achievements", "/records", "/challenges"],
   },
 ] as const;
@@ -91,7 +105,7 @@ export const NAV_GROUPS = [
 export const LIVE_PATH = "/test";
 
 // Pages that exist only in the dev build; Runes also has no meaning in Mayhem (see App.tsx)
-export const DEV_ONLY_PATHS = ["/runes", "/challenges"];
+export const DEV_ONLY_PATHS = ["/runes"];
 
 // The pages reached through the Dev tab keep its top bar button lit
 export const WIP_PATHS = ["/wip", "/debug", "/season-recap"];

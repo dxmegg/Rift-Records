@@ -14,6 +14,7 @@ import { useScopedIpc } from "../hooks/useIpc";
 import { formatNumber, formatPlaytimeExact, formatTimeAgo } from "../lib/format";
 import type { DashboardData, ProfileData, ProfileRankedEntry } from "../lib/types";
 import { useScopedQueue } from "../lib/historyScope";
+import { qualityClass, qualityTier } from "../lib/quality";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { ChampionMastery } from "./ChampionMastery";
@@ -25,6 +26,7 @@ import { SectionTitle } from "./SectionTitle";
 import { SplashPicker, useSplashArt, useSplashPref } from "./ProfileSplash";
 import SummonerIcon from "./SummonerIcon";
 import { YourProfileSections } from "./YourProfileSections";
+import { styleLabels } from "../lib/achievements";
 
 const TIME_PERIODS: HomeTimePeriod[] = ["24h", "7d", "30d", "full"];
 
@@ -46,7 +48,9 @@ export function ProfileHeader({
   timePeriod,
   onTimePeriodChange,
   stats,
+  styles = [],
 }: {
+  styles?: ReturnType<typeof styleLabels>;
   mode: "single" | "all";
   gameName: string;
   tagLine: string | null;
@@ -91,6 +95,7 @@ export function ProfileHeader({
     <div className="flex flex-col gap-3">
       <StatHeader
         large
+        variant="inline"
         title="Profile"
         artPicker={
           <SplashPicker
@@ -116,7 +121,7 @@ export function ProfileHeader({
                 />
                 <Badge
                   variant="outline"
-                  className="absolute -bottom-1 whitespace-nowrap left-1/2 -translate-x-1/2 rounded-full border-lol-border bg-lol-card px-2 text-caption font-semibold text-lol-text-bright"
+                  className="absolute -bottom-1 whitespace-nowrap left-1/2 -translate-x-1/2 rounded-item border-lol-border bg-lol-card px-2 text-caption font-semibold text-lol-text-bright"
                 >
                   Lv {level ?? "—"}
                 </Badge>
@@ -164,6 +169,20 @@ export function ProfileHeader({
                   </span>
                 )}
               </div>
+              {styles.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {styles.map((style) => (
+                    <Badge
+                      key={style.name}
+                      variant="outline"
+                      title={style.hint}
+                      className="rounded-item border-lol-border bg-lol-card px-2 text-caption font-semibold text-lol-text-bright"
+                    >
+                      {style.name}
+                    </Badge>
+                  ))}
+                </div>
+              )}
             </div>
             {mode === "single" && (
               <div className="ml-auto flex shrink-0 flex-wrap gap-2">
@@ -216,7 +235,7 @@ export function ProfileView({
   champData,
   accounts,
 }: {
-  header: (stats: HeaderStat[]) => ReactNode;
+  header: (stats: HeaderStat[], styles: ReturnType<typeof styleLabels>) => ReactNode;
   accounts: AccountListItem[];
   profile: ProfileData | null;
   error: string | null;
@@ -250,7 +269,20 @@ export function ProfileView({
           {
             label: "Win rate",
             value: winRate,
-            display: <span className="text-lavender">{winRate}</span>,
+            display: (
+              <span
+                className={qualityClass(
+                  qualityTier(
+                    "winRate",
+                    (dashboard.wins / decided) * 100,
+                    qualityMode(queue),
+                    decided,
+                  ),
+                )}
+              >
+                {winRate}
+              </span>
+            ),
           },
           {
             label: "Avg rating",
@@ -273,7 +305,11 @@ export function ProfileView({
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
-      {header(stats)}
+      {header(
+        stats,
+        // The labels' bars are for five-player teams, so Arena and mixed queues get none
+        dashboard && !["arena", null].includes(qualityMode(queue)) ? styleLabels(dashboard) : [],
+      )}
 
       {single && !profile && error && (
         <p className="rounded-tile border border-lol-crimson/40 bg-lol-crimson/10 p-3 text-body text-lol-crimson-bright">
@@ -385,7 +421,7 @@ export function ProfileView({
                           <Progress
                             value={(saved.gameCount / Math.max(1, top[0].gameCount)) * 100}
                             className="mt-2 h-1 bg-white/[0.06]"
-                            indicatorClassName="rounded-full bg-lavender"
+                            indicatorClassName="rounded-item bg-lavender"
                           />
                         </div>
                       );

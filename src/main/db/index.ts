@@ -16,6 +16,7 @@ import {
   runMigrations,
   vacuumIfPending,
 } from "./schema";
+import { cachedQuery, DEFAULT_TTL_MS } from "./cache";
 
 export { getDbPath } from "./connection";
 export {
@@ -119,6 +120,8 @@ export {
   getTrendsData,
   getTrendsAugments,
   getRecords,
+  getTierList,
+  getChampionMeta,
   getTeammateStats,
   getTeammateGroups,
   getTeammateChampions,
@@ -385,9 +388,16 @@ export function getDbStats(dbPath: string, backupDir: string, imageDir: string):
   const range = db
     .prepare("SELECT MIN(game_creation) AS oldest, MAX(game_creation) AS newest FROM games")
     .get() as { oldest: number | null; newest: number | null };
-  const tables = db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
-    .all() as { name: string }[];
+  // Counting every table is the slow part, and only a data change moves it
+  const tables = cachedQuery("getDbStats", [], DEFAULT_TTL_MS, () =>
+    (
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        .all() as { name: string }[]
+    )
+      .map(({ name }) => ({ name, rows: count(name) }))
+      .sort((a, b) => b.rows - a.rows),
+  );
 
   return {
     games: count("games"),
@@ -397,7 +407,7 @@ export function getDbStats(dbPath: string, backupDir: string, imageDir: string):
     imageBytes: folderBytes(imageDir),
     oldestGame: range.oldest,
     newestGame: range.newest,
-    tables: tables.map(({ name }) => ({ name, rows: count(name) })).sort((a, b) => b.rows - a.rows),
+    tables,
   };
 }
 
