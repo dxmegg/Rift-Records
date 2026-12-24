@@ -19,6 +19,13 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.2.1**
+
+- **(NEW)** Light and system themes, Runeterra header art, Help page, score simulator
+- **(NEW)** Live Game: your usual on the champion, mastery, skill and build order
+- **(IMPROVED)** Safer backups, restores, imports and account merges; faster pages
+- Various small fixes
+
 **1.2.0**
 
 - **(NEW)** Redesigned interface, collapsible rail, Masteries and Tools pages
@@ -42,11 +49,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(IMPROVED)** Much faster import; smaller exports that keep the raw timeline
 - **(IMPROVED)** Colours follow the theme across the app
 - **(NEW)** Optional diagnostic reports to the author (on by default, switch in Settings → Diagnostics)
-- Various small fixes
-
-**1.1.4**
-
-- **(IMPROVED)** Fixed empty statistics pages ("database reader stopped") in the installed app
 - Various small fixes
 
 ## Features
@@ -84,7 +86,7 @@ The executable is not signed by a trusted certificate authority, so Windows may 
 
 ## Data and network
 
-Match history is stored in `%APPDATA%\rift-records`; the database and backup folders can be changed in Settings. Uninstalling keeps your data unless you choose to delete it. There is no Rift Records account. The app talks to the League client, the Riot Games API (through a small proxy that holds the API key), Data Dragon, CommunityDragon and the League of Legends wiki (game art) and GitHub (update checks).
+Match history is stored in `%APPDATA%\rift-records`; the database and backup folders can be changed in Settings. Uninstalling keeps your data unless you choose to delete it. There is no Rift Records account. The app talks to the League client, the Riot Games API (through a small proxy that holds the API key), Data Dragon, CommunityDragon, the League of Legends wiki and Riot's Universe site (game art) and GitHub (update checks).
 
 ### Diagnostic reports
 
