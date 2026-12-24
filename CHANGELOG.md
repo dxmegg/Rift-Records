@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.1 (2026-12-24)
+
+- 30 new achievements, including new Objectives, Skill and Records groups.
+- The fastest pentakill record now counts only five different champions killed.
+- Shutdown markers on the match gold chart now show the right side.
+- Wins vs losses on champion pages shows how many games each side is based on.
+
 ## 1.3.0 (2026-12-24)
 
 - New online ranking for ARAM Mayhem and ARAM, ranked by Rift Valor, with online records. Sharing your games is off until you turn it on.
