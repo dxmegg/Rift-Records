@@ -19,6 +19,13 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.0**
+
+- **(NEW)** Online ranking (opt-in) and online records, Tier list page
+- **(IMPROVED)** Redesigned profile, champion, Challenges and match pages; faster pages
+- **(CHANGED)** New violet look; "After the game" shows without developer mode
+- Various small fixes
+
 **1.2.1**
 
 - **(NEW)** Light and system themes, Runeterra header art, Help page, score simulator
@@ -41,14 +48,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 **1.1.6**
 
 - **(IMPROVED)** Diagnostic reports: the notice appears inside the app, and reports hold less data
-- Various small fixes
-
-**1.1.5**
-
-- **(NEW)** Last Game: compare with all players on your champion, "Only you" switch, rating percentile tile
-- **(IMPROVED)** Much faster import; smaller exports that keep the raw timeline
-- **(IMPROVED)** Colours follow the theme across the app
-- **(NEW)** Optional diagnostic reports to the author (on by default, switch in Settings → Diagnostics)
 - Various small fixes
 
 ## Features
