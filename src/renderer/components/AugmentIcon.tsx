@@ -33,7 +33,6 @@ const rarityChip: Record<string, string> = {
 };
 
 const fallbackLookups = new Map<number, Promise<string | null>>();
-const fallbackResults = new Map<number, string | null>();
 
 function lookupFallbackIcon(augmentId: number, patch?: string | null): Promise<string | null> {
   let promise = fallbackLookups.get(augmentId);
@@ -41,7 +40,10 @@ function lookupFallbackIcon(augmentId: number, patch?: string | null): Promise<s
     promise = window.api.resolveAugmentIcon(augmentId, patch ?? undefined);
     fallbackLookups.set(augmentId, promise);
     promise.then(
-      (url) => fallbackResults.set(augmentId, url),
+      (url) => {
+        // The main process remembers a real miss; any other is worth asking again
+        if (!url) fallbackLookups.delete(augmentId);
+      },
       () => fallbackLookups.delete(augmentId),
     );
   }
@@ -92,8 +94,7 @@ export default function AugmentIcon({
         }
       }
 
-      const fallbackUrl =
-        fallbackResults.get(augmentId) ?? (await lookupFallbackIcon(augmentId, patch));
+      const fallbackUrl = await lookupFallbackIcon(augmentId, patch);
       if (fallbackUrl) {
         const cached = await loadAsset(fallbackUrl);
         if (cached && !cancelled) setLoaded(cached);

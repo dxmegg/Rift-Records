@@ -8,7 +8,7 @@ import { useChampionData } from "../../hooks/useChampions";
 import { useScopedIpc } from "../../hooks/useIpc";
 import { Button } from "@/components/ui/button";
 import type { LcuStatus } from "../../lib/types";
-import { formatNumber, winRatePercent } from "../../lib/format";
+import { formatNumber, formatPatch, winRatePercent } from "../../lib/format";
 import { fmtClock, mapLabel, modeLabel } from "../../lib/live";
 import { qualityClass, qualityTier } from "../../lib/quality";
 import ChampionIcon from "../ChampionIcon";
@@ -511,7 +511,7 @@ function AccountCard({ p, wide }: { p: ClientProfile; wide: boolean }) {
       <dl className="grid flex-1 grid-cols-2 content-between gap-x-4 gap-y-3 @min-[560px]:grid-cols-4">
         <Fact label="Presence">{PRESENCE_LABEL[p.presence] ?? (p.presence || "—")}</Fact>
         <Fact label="Region">{p.region || "—"}</Fact>
-        <Fact label="Client patch">{p.patch || "—"}</Fact>
+        <Fact label="Client patch">{formatPatch(p.patch) || "—"}</Fact>
         {p.honorLevel != null && <Fact label="Honor level">{p.honorLevel}</Fact>}
         {p.blueEssence != null && <Fact label="Blue Essence">{formatNumber(p.blueEssence)}</Fact>}
         {p.rp != null && <Fact label="Riot Points">{formatNumber(p.rp)}</Fact>}

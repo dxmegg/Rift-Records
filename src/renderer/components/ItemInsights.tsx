@@ -5,7 +5,14 @@ import { scoreClass } from "../lib/quality";
 import { Link } from "react-router-dom";
 import type { ItemDetail } from "../lib/types";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { formatDuration, formatNumber, formatTimeAgo, gameEndedAt, kdaRatio } from "../lib/format";
+import {
+  formatDuration,
+  formatNumber,
+  formatPatch,
+  formatTimeAgo,
+  gameEndedAt,
+  kdaRatio,
+} from "../lib/format";
 import { byGameLength, byMonth, byQueue, winRateBoost, type Bucket } from "../lib/itemStats";
 import ChampionIcon from "./ChampionIcon";
 import { Panel } from "./Panel";
@@ -439,7 +446,7 @@ export function ItemInsights({ data, noun = "item" }: { data: Insights; noun?: s
         <BucketList
           title="By patch"
           rows={data.patchBreakdown.map((row) => ({
-            label: row.patch.split(".").slice(0, 2).join("."),
+            label: formatPatch(row.patch.split(".").slice(0, 2).join(".")),
             games: row.games,
             wins: row.wins,
           }))}

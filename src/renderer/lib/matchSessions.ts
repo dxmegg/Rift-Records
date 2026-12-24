@@ -1,4 +1,5 @@
 import type { MatchListItem } from "../../shared/api";
+import { formatPatch } from "./format.ts";
 
 // A game played before this hour still belongs to the previous evening
 const DAY_START_HOUR = 5;
@@ -141,7 +142,7 @@ function weekStart(ms: number): number {
 }
 
 function groupLabels(grouping: SessionGrouping, id: number | string) {
-  if (grouping === "patch") return { label: `Patch ${id}`, dateLabel: "" };
+  if (grouping === "patch") return { label: `Patch ${formatPatch(String(id))}`, dateLabel: "" };
   if (grouping === "week") {
     const date = new Date(id as number).toLocaleDateString("en-GB", {
       day: "numeric",
