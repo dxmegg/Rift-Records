@@ -101,11 +101,13 @@ function passesQuickCheck(file: string): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
     try {
       const worker = createDeepWorker({ workerData: { task: "quick-check", dbPath: file } });
+      let clean = false;
       worker.on("message", (message) => {
-        if (message.type === "file") resolve(message.problems.length === 0);
+        if (message.type === "file") clean = message.problems.length === 0;
       });
       worker.on("error", () => resolve(false));
-      worker.on("exit", () => resolve(false));
+      // Not on the answer: the thread still has the file open then
+      worker.on("exit", () => resolve(clean));
     } catch {
       // No thread to be had, so nothing is known about the file
       resolve(false);
@@ -254,8 +256,8 @@ async function runBackup(reason: BackupReason): Promise<BackupInfo> {
   try {
     await db.backup(raw);
     const games = verifySnapshot(raw, false);
-    // The monthly snapshot is the long way back, so it alone pays for the full scan
-    if (reason === "monthly") {
+    // Scheduled snapshots push out older good ones, so they pay for the full scan
+    if (reason === "monthly" || reason === "auto") {
       const result = await quickCheck(raw);
       if (result !== "ok") throw new Error(`integrity check failed: ${result}`);
     }
@@ -295,8 +297,9 @@ export function createBackup(reason: BackupReason): Promise<BackupInfo> {
   return tracked(next);
 }
 
-// Lets a folder change wait for the snapshot being written right now
+// Lets a folder change or a restore wait for the snapshot being written and the check being run
 export async function waitForBackups(): Promise<void> {
+  await renewing;
   await inFlight?.catch(() => undefined);
 }
 
@@ -319,12 +322,19 @@ export async function backupQuietly(reason: BackupReason): Promise<void> {
   }
 }
 
+// Absolute, so a date saved while the clock ran ahead does not put the check off
+function sinceQuickCheck(): number {
+  return Math.abs(Date.now() - Number(getSetting("last_quick_check") ?? 0));
+}
+
+let renewing: Promise<boolean> | null = null;
+
 // The daily check of initDatabaseWithRecovery, done ahead of time. Only a clean result counts: after
 // any other the next start checks for itself, and recovers if the file is damaged.
 export async function renewQuickCheck(): Promise<void> {
-  if (Date.now() - Number(getSetting("last_quick_check") ?? 0) < QUICK_CHECK_RENEW_MS) return;
+  if (sinceQuickCheck() < QUICK_CHECK_RENEW_MS) return;
   const checked = getDatabase();
-  const clean = await passesQuickCheck(getDbPath());
+  const clean = await (renewing = passesQuickCheck(getDbPath()));
   // Closed or replaced by a restore in the meantime: the answer is about another file
   if (!checked.open || getDatabase() !== checked) return;
   if (!clean) console.warn("Background database check was not clean; the next start checks again");
@@ -335,7 +345,8 @@ export function startBackupSchedule(): void {
   if (scheduleTimer) return;
   const tick = () => {
     void renewQuickCheck().catch((err) => console.error("Background database check failed:", err));
-    if (!autoBackupOn()) return;
+    // "0" is a check that was not clean: a copy would fail the same check, every hour
+    if (!autoBackupOn() || getSetting("last_quick_check") === "0") return;
     const packed = readBackups().filter((backup) => backup.file.endsWith(".gz"));
     const due = dueBackup(packed, Date.now());
     if (due) void backupQuietly(due);
@@ -505,8 +516,7 @@ export async function initDatabaseWithRecovery(
     await initDatabase({ onMigrationProgress });
     // quick_check reads the whole file, which is seconds on a database of a gigabyte or more, so a
     // clean result is trusted for a day. A database that cannot even open still fails above.
-    const lastCheck = Number(getSetting("last_quick_check") ?? 0);
-    if (!missing && Date.now() - lastCheck > QUICK_CHECK_INTERVAL_MS) {
+    if (!missing && sinceQuickCheck() > QUICK_CHECK_INTERVAL_MS) {
       onCheck?.();
       const result = await quickCheck(getDbPath());
       if (result !== "ok") {

@@ -290,6 +290,8 @@ async function main(): Promise<void> {
   }
   notePeak();
   send({ type: "done", peakHeapBytes: peakHeap, stopped: stopping });
+  // The listener above would keep the finished thread alive
+  port?.unref();
 }
 
 // A rejection ends the worker; the job hears it through the worker's error event
