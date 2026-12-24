@@ -21,6 +21,8 @@ import {
   insertGameFull,
   backfillMissingTrackedRows,
   setRiotSyncState,
+  upsertSummoner,
+  updateParticipantNames,
   refreshParticipantTelemetry,
   writeExportTo,
   importData,
@@ -2591,6 +2593,29 @@ setRiotSyncState(BOB, "eun1", true);
 const first = syncedAt();
 setRiotSyncState(BOB, "euw1", false);
 assert.deepEqual(syncedAt(), first);
+
+// An answer from the client with blank fields leaves the stored account as it was
+const bobAccount = () =>
+  db
+    .prepare(
+      "SELECT game_name, tag_line, profile_icon, platform, summoner_level FROM summoner WHERE puuid = ? LIMIT 1",
+    )
+    .get(BOB);
+const bobBefore = bobAccount();
+const blank = { puuid: BOB, gameName: "", tagLine: "", displayName: "", platform: "" };
+upsertSummoner({ ...blank, summonerLevel: 0 }, "lcu");
+saveAccountSnapshot({ ...blank, summonerLevel: 0 });
+assert.deepEqual(bobAccount(), bobBefore);
+// Nor does a blank tag strip the tag from that account's matches
+updateParticipantNames(BOB, "Bobby", "");
+assert.deepEqual(
+  db
+    .prepare(
+      "SELECT game_name, tag_line FROM match_participants WHERE game_id = 1005 AND puuid = ? LIMIT 1",
+    )
+    .get(BOB),
+  { game_name: "Bobby", tag_line: "EUNE" },
+);
 
 closeDatabase();
 console.log("transfer checks passed");

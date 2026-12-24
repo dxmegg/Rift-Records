@@ -71,8 +71,9 @@ export interface CurrentSummoner {
   internalName: string;
   region: string;
   platform: string;
-  profileIconId: number;
-  summonerLevel: number;
+  // Absent when the client's answer lacks them; 0 is a real icon
+  profileIconId?: number;
+  summonerLevel?: number;
 }
 
 export interface LocalProfile {

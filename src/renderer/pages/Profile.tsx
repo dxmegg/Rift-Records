@@ -157,7 +157,7 @@ export default function Profile() {
             try {
               currentSummoner = await window.api.getCurrentSummoner();
               if (requestId !== loadRequestIdRef.current) return;
-              profileIconId = currentSummoner.profileIconId;
+              profileIconId = currentSummoner.profileIconId ?? 0;
             } catch (err: unknown) {
               console.warn("Could not read current League client profile:", err);
               try {
@@ -182,7 +182,7 @@ export default function Profile() {
             if (requestId !== loadRequestIdRef.current) return;
             profileData = {
               puuid,
-              gameName: currentSummoner?.gameName ?? localProfile.name ?? "Local account",
+              gameName: currentSummoner?.gameName || (localProfile.name ?? "Local account"),
               tagLine: currentSummoner?.tagLine ?? "",
               platform: currentSummoner?.platform || localProfile.platform || "",
               profileIconId: currentSummoner?.profileIconId || profileIconId,

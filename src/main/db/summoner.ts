@@ -84,17 +84,18 @@ export function upsertSummoner(
   source: SummonerUpsertSource = "import",
 ): string {
   const now = Date.now();
+  // A blank field is a missing one: it must not replace what is stored
   const gameName =
-    summoner.gameName ??
-    summoner.displayName ??
-    summoner.internalName ??
-    summoner.game_name ??
+    summoner.gameName ||
+    summoner.displayName ||
+    summoner.internalName ||
+    summoner.game_name ||
     null;
-  const tagLine = summoner.tagLine ?? summoner.tag_line ?? null;
+  const tagLine = summoner.tagLine || summoner.tag_line || null;
   const summonerId = summoner.summonerId ?? summoner.summoner_id ?? null;
   const accountId = summoner.accountId ?? summoner.account_id ?? null;
   const profileIconId = summoner.profileIconId ?? summoner.profile_icon ?? null;
-  const summonerLevel = summoner.summonerLevel ?? summoner.summoner_level ?? null;
+  const summonerLevel = summoner.summonerLevel || summoner.summoner_level || null;
 
   const platform = summoner.platform?.trim() || null;
   // The client and the Riot API can call one account by different ids. History is keyed by the id
@@ -138,7 +139,7 @@ export function upsertSummoner(
     accountId,
     profileIconId,
     now,
-    summoner.platform ?? null,
+    platform,
     summonerLevel,
     now,
   );
@@ -260,8 +261,8 @@ export function saveAccountSnapshot(snapshot: {
         last_seen = ?
       WHERE puuid = ?
     `).run(
-      snapshot.platform ?? null,
-      snapshot.summonerLevel ?? null,
+      snapshot.platform || null,
+      snapshot.summonerLevel || null,
       rankedSoloJson,
       rankedFlexJson,
       masteryJson,
@@ -275,14 +276,16 @@ export function saveAccountSnapshot(snapshot: {
 }
 
 export function updateParticipantNames(puuid: string, gameName: string, tagLine: string): number {
+  // A blank tag keeps the one the match already has
+  const tag = tagLine || null;
   const info = db
     .prepare(`
       UPDATE match_participants
-      SET game_name = ?, tag_line = ?
+      SET game_name = ?, tag_line = COALESCE(?, tag_line)
       WHERE puuid = ?
-        AND (game_name IS NOT ? OR tag_line IS NOT ?)
+        AND (game_name IS NOT ? OR tag_line IS NOT COALESCE(?, tag_line))
     `)
-    .run(gameName, tagLine, puuid, gameName, tagLine);
+    .run(gameName, tag, puuid, gameName, tag);
   return info.changes;
 }
 
@@ -291,7 +294,7 @@ export function reconcileAllParticipantNames(): { accounts: number; rows: number
     .prepare(`
       SELECT puuid, game_name, tag_line
       FROM summoner
-      WHERE game_name IS NOT NULL
+      WHERE game_name != ''
     `)
     .all() as Array<{ puuid: string; game_name: string; tag_line: string | null }>;
 
