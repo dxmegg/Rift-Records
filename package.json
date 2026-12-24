@@ -6,10 +6,8 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
-    "postinstall": "electron-rebuild -w better-sqlite3",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
-    "rebuild": "electron-builder install-app-deps",
     "dist": "electron-vite build && electron-builder --win",
     "preversion": "npm run typecheck && npm run lint && npm run format:check && npm run build && npm test",
     "test": "node --no-warnings --test scripts/check-*.mjs",
@@ -21,7 +19,7 @@
     "check:scores": "node --no-warnings scripts/check-scores.mjs"
   },
   "dependencies": {
-    "better-sqlite3": "^12.6.2",
+    "better-sqlite3": "^13.2.0",
     "league-connect": "^6.0.0-rc13"
   },
   "devDependencies": {
@@ -36,7 +34,7 @@
     "@vitejs/plugin-react": "^5.1.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "electron": "^40.6.1",
+    "electron": "^45.8.2",
     "electron-builder": "^26.8.1",
     "electron-vite": "^5.0.0",
     "lucide-react": "^1.79.0",
@@ -57,8 +55,7 @@
     "vite": "^7.3.1"
   },
   "allowScripts": {
-    "electron@40.10.6": true,
-    "better-sqlite3@12.6.2": true
+    "electron@45.8.2": true
   },
   "build": {
     "appId": "com.dxmegg.leaguetracker",
@@ -79,7 +76,8 @@
       "LICENSE",
       "node_modules/better-sqlite3/**/*",
       "!data/**",
-      "!**/*.db"
+      "!**/*.db",
+      "!node_modules/better-sqlite3/prebuilds/!(win32-*)"
     ],
     "win": {
       "target": "nsis",
@@ -107,6 +105,7 @@
       "enableNodeCliInspectArguments": false,
       "enableCookieEncryption": true,
       "onlyLoadAppFromAsar": true
-    }
+    },
+    "npmRebuild": false
   }
 }
