@@ -311,6 +311,10 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
     ["same key, `Jan Kowalski`. Keys `a`", "same key, `<key>`. Keys `a`"],
     ["same key, `42`. Keys", "same key, `42`. Keys"],
   ];
+  cases.push(
+    ["copy \\\\NAS\\Jan Kowalski\\db\\matches.db failed", "copy %DIR%/matches.db failed"],
+    ["player: Some Long Name#EUW1 left", "player: <riot-id> left"],
+  );
   for (const [input, expected] of cases) assert.equal(sanitizeLog(input), expected);
   const at = "2026-12-17 16:00:00 ERROR ";
   const log = [

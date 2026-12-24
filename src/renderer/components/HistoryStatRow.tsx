@@ -40,7 +40,7 @@ interface HistoryStatRowProps {
   avgHealed: number;
   healedTotal: number;
   avgCs: number;
-  csPerMin: number;
+  csPerMin: number | null;
   avgGold: number;
   goldTotal: number;
   avgGameLengthSec: number;
@@ -456,7 +456,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
                     <span className="block text-caption leading-snug text-lol-text">
                       CS per game
                       <br />
-                      {props.csPerMin.toFixed(1)} per minute
+                      {props.csPerMin?.toFixed(1) ?? "—"} per minute
                     </span>
                   </div>
                 </div>

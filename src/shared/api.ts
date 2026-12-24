@@ -939,7 +939,7 @@ export interface DashboardData {
   damageHealedTotal: number;
   avgCs: number;
   csTotal: number;
-  csPerMin: number;
+  csPerMin: number | null;
   avgGameLength: number;
   avgGold: number;
   goldTotal: number;
@@ -954,7 +954,7 @@ export interface DashboardData {
   longestGameSeconds: number | null;
   // Deaths per game over the last period and the one before it
   deathsTrend: { current: number | null; previous: number | null };
-  teamAvgScore: number;
+  teamAvgScore: number | null;
   mvps: number;
   aces: number;
   // Tracked accounts these totals pool together, under the current filters
@@ -1038,12 +1038,12 @@ export interface HomeDashboardPayload {
     damageHealedTotal: number;
     avgCs: number;
     csTotal: number;
-    csPerMin: number;
+    csPerMin: number | null;
     avgGameLength: number;
     avgGold: number;
     goldTotal: number;
     avgScore: number | null;
-    teamAvgScore: number;
+    teamAvgScore: number | null;
     multikills: {
       doubles: number;
       triples: number;

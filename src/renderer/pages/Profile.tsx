@@ -246,6 +246,16 @@ export default function Profile() {
     void loadLocalProfile(selectedPuuid, { silent: sameAccount });
   }, [selectedPuuid, loadLocalProfile, livePuuid]);
 
+  // The header follows a finished game like the account list does
+  useEffect(
+    () =>
+      window.api.onGamesUpdated(() => {
+        const puuid = selectedPuuidRef.current;
+        if (puuid) void loadLocalProfile(puuid, { silent: true });
+      }),
+    [loadLocalProfile],
+  );
+
   const selectedAccount = accounts.find((account) => account.puuid === selectedPuuid);
   const header = (stats: HeaderStat[], styles: ComponentProps<typeof ProfileHeader>["styles"]) => (
     <ProfileHeader

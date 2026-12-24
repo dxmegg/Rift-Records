@@ -85,7 +85,7 @@ export function getHomeDashboard(
       damageHealedTotal: dashboard.damageHealedTotal,
       avgCs: dashboard.avgCs,
       csTotal: dashboard.csTotal,
-      csPerMin: dashboard.csPerMin ?? 0,
+      csPerMin: dashboard.csPerMin ?? null,
       avgGameLength:
         dashboard.statsEligibleGames > 0
           ? dashboard.statsEligibleDuration / dashboard.statsEligibleGames

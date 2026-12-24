@@ -15,6 +15,16 @@ export function sanitizeLog(text: string): string {
         /\b[A-Za-z]:[\\/]+(?:[^\\/"'\r\n:]+[\\/]+)*([^\\/"'\r\n:\s]+\.\w+)?[^\\/"'\r\n:\s]*/g,
         (_path, file?: string) => (file ? `%DIR%/${file}` : "%DIR%"),
       )
+      // A network share names a computer and often a person: only a file name is kept
+      .replace(
+        /\\\\[^\\/"\x27\r\n:\s]+\\(?:[^\\/"\x27\r\n:]+\\)*([^\\/"\x27\r\n:\s]+\.\w+)?[^\\/"\x27\r\n:\s]*/g,
+        (_path, file?: string) => (file ? `%DIR%/${file}` : "%DIR%"),
+      )
+      // After a quote, = or : the whole name is known too
+      .replace(
+        /(["\x27=:]\s*)[^#"\x27\r\n=:]{3,16}#[\p{L}\p{N}]{3,5}(?![\p{L}\p{N}_])/gu,
+        "$1<riot-id>",
+      )
       // In brackets the whole name is known, spaces included
       .replace(/\([^()#\r\n]{3,16}#[\p{L}\p{N}]{3,5}\)/gu, "(<riot-id>)")
       .replace(/[^\s#"'<>[\]]{3,16}#[\p{L}\p{N}]{3,5}(?![\p{L}\p{N}_])/gu, "<riot-id>")

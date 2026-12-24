@@ -363,7 +363,7 @@ export function getDashboardData(
     damageHealedTotal: totals.damageHealedTotal ?? 0,
     avgCs: totals.avgCs ?? 0,
     csTotal: totals.csTotal ?? 0,
-    csPerMin: totals.csPerMinAvg ?? 0,
+    csPerMin: totals.csPerMinAvg ?? null,
     avgGameLength:
       totals.statsEligibleGames > 0
         ? (totals.statsEligibleDuration ?? 0) / totals.statsEligibleGames
@@ -379,7 +379,7 @@ export function getDashboardData(
     damageShare: share?.dmgShare ?? null,
     longestGameSeconds: longestGame?.longest ?? null,
     deathsTrend,
-    teamAvgScore: teamAvgScoreRow?.teamAvgScore ?? 0,
+    teamAvgScore: teamAvgScoreRow?.teamAvgScore ?? null,
     mvps: totals.mvps ?? 0,
     aces: totals.aces ?? 0,
     accounts: totals.accounts ?? 0,
