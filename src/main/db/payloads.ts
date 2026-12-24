@@ -173,14 +173,10 @@ export function writeParticipants(
   rebuilding = false,
 ): void {
   const stmts = participantStatements();
+  type TelemetryKey = "time_cc_others" | "total_cc_dealt" | (typeof TELEMETRY_COLUMNS)[number];
   type SavedTelemetry = Pick<
     RawParticipantRow,
-    | "puuid"
-    | "participant_id"
-    | "champion_id"
-    | "time_cc_others"
-    | "total_cc_dealt"
-    | (typeof TELEMETRY_COLUMNS)[number]
+    "puuid" | "participant_id" | "champion_id" | TelemetryKey
   >;
   const saved = new Map(
     (stmts.savedTelemetry.all(gameId) as SavedTelemetry[]).map((row) => [row.puuid, row]),
@@ -204,9 +200,7 @@ export function writeParticipants(
       renamed.find(
         (old) => old.participant_id === row.participant_id && old.champion_id === row.champion_id,
       );
-    const telemetry = (
-      key: Exclude<keyof SavedTelemetry, "puuid" | "participant_id" | "champion_id">,
-    ) => mergeTelemetry(prior?.[key], row[key], rebuilding);
+    const telemetry = (key: TelemetryKey) => mergeTelemetry(prior?.[key], row[key], rebuilding);
     stmts.participant.run({
       game_id: gameId,
       participant_id: row.participant_id,
