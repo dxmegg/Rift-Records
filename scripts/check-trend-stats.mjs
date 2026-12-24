@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // Self-check for the Trends aggregations: node scripts/check-trend-stats.mjs
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -554,6 +555,94 @@ for (const [value, tier, next] of [
 }
 // A total the main process does not send yet counts as zero
 assert.equal(progressOf(pentas, {}).tier, -1);
+
+// Every achievement total comes out of the real query, run on the real table definitions
+{
+  const { DatabaseSync } = await import("node:sqlite");
+  const sqlite = new DatabaseSync(":memory:");
+  const schema = readFileSync(new URL("../src/main/db/schema.ts", import.meta.url), "utf8");
+  for (const table of [
+    "games",
+    "player_stats",
+    "tracked_game_stats",
+    "match_participants",
+    "game_augments",
+  ])
+    sqlite.exec(schema.match(new RegExp(`CREATE TABLE IF NOT EXISTS ${table} \\([^;]*;`))[0]);
+  sqlite.exec(
+    "CREATE TABLE match_participant_challenges (game_id, participant_id, challenge_key, value)",
+  );
+  const insert = (table, row) =>
+    sqlite
+      .prepare(
+        `INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => "?")})`,
+      )
+      .run(...Object.values(row));
+  const game = { game_id: 1, queue_id: 2400, game_creation: 0, game_duration: 1500, puuid: "me" };
+  const required = sqlite
+    .prepare("PRAGMA table_info(games)")
+    .all()
+    .filter((c) => c.notnull && c.dflt_value === null && !(c.name in game));
+  insert("games", { ...Object.fromEntries(required.map((c) => [c.name, 0])), ...game });
+  insert("player_stats", { game_id: 1, champion_id: 1, win: 1, assists: 31 });
+  for (const puuid of ["me", "alt"])
+    insert("tracked_game_stats", { game_id: 1, puuid, champion_id: 1, win: 1 });
+  sqlite.exec("CREATE TABLE match_participant_augments (game_id, participant_id, augment_id)");
+  insert("match_participants", {
+    game_id: 1,
+    participant_id: 3,
+    puuid: "me",
+    turret_kills: 2,
+    time_cc_others: 40,
+  });
+  insert("match_participant_challenges", {
+    game_id: 1,
+    participant_id: 3,
+    challenge_key: "soloKills",
+    value: 4,
+  });
+  globalThis.testDb = sqlite;
+  const stub = (code) => `data:text/javascript,${encodeURIComponent(code)}`;
+  const stubs = {
+    "../db": "export const db = globalThis.testDb",
+    "./filters": `export const EXCLUDED_STATS_SQL = "0";
+      export const applyQueueFilter = () => {};
+      export const statsSource = (account) =>
+        account
+          ? {
+              table: "tracked_game_stats",
+              accountFilter: account === "all" ? "1" : "ps.puuid = ?",
+            }
+          : { table: "player_stats", accountFilter: "1" };`,
+    "./cache":
+      "export const DEFAULT_TTL_MS = 0; export const cachedQuery = (a, b, c, run) => run()",
+  };
+  registerHooks({
+    resolve: (specifier, context, next) =>
+      context.parentURL?.endsWith("/db/achievements.ts") && stubs[specifier]
+        ? { url: stub(stubs[specifier]), shortCircuit: true }
+        : next(specifier, context),
+  });
+  const { getAchievementTotals } = await import("../src/main/db/achievements.ts");
+  const totals = getAchievementTotals();
+  for (const a of ACHIEVEMENTS) assert.equal(typeof totals[a.key], "number", a.key);
+  const picked = [
+    "turretKills",
+    "bestCcTime",
+    "soloKills",
+    "snowballsHit",
+    "assistGames",
+    "longWins",
+    "daysPlayed",
+  ];
+  assert.deepEqual(
+    picked.map((key) => totals[key]),
+    [2, 40, 4, 0, 1, 1, 1],
+  );
+  // A saved account reads its own row; two accounts in one game are one game that day
+  assert.equal(getAchievementTotals(undefined, "me").turretKills, 2);
+  assert.equal(getAchievementTotals(undefined, "all").bestDay, 1);
+}
 
 // Play-style labels: strongest first, at most three, none on a tiny sample
 const { styleLabels } = await import("../src/renderer/lib/achievements.ts");

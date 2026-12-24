@@ -50,7 +50,14 @@ export function getAchievementTotals(queue?: number, account?: string): Achievem
            TOTAL(ps.true_damage_dealt) AS trueDamage,
            COUNT(DISTINCT CASE WHEN ps.penta_kills > 0 THEN ps.champion_id END) AS pentaChampions,
            TOTAL(ps.kills >= 20) AS rampageGames,
-           TOTAL(ps.win = 1 AND g.game_duration < 780) AS quickWins
+           TOTAL(ps.win = 1 AND g.game_duration < 780) AS quickWins,
+           TOTAL(ps.win = 1 AND g.game_duration >= 1200) AS longWins,
+           TOTAL(ps.assists >= 30) AS assistGames,
+           TOTAL(ps.kills + ps.assists >= 10 * MAX(ps.deaths, 1)) AS kdaGames,
+           MAX(ps.total_heal) AS bestHealing,
+           MAX(ps.total_damage_taken) AS bestDamageTaken,
+           MAX(ps.gold_earned) AS bestGold,
+           MAX(g.game_duration) / 60 AS longestGame
          ${from}`,
       )
       .get(...params) as Record<string, number | null>;
@@ -83,7 +90,68 @@ export function getAchievementTotals(queue?: number, account?: string): Achievem
       n: number;
     };
 
+    const days = db
+      .prepare(
+        `SELECT COUNT(*) AS daysPlayed, MAX(n) AS bestDay FROM (
+           SELECT COUNT(DISTINCT g.game_id) AS n ${from}
+           GROUP BY date(g.game_creation / 1000, 'unixepoch', 'localtime')) LIMIT 1`,
+      )
+      .get(...params) as Record<string, number | null>;
+
+    // The owner's full row; games saved without participants add nothing here
+    const own = `FROM games g JOIN ${source.table} ps ON ps.game_id = g.game_id
+      JOIN match_participants mp ON mp.game_id = g.game_id
+       AND mp.puuid = ${account ? "ps.puuid" : "g.puuid"}`;
+    const detail = db
+      .prepare(
+        `SELECT
+           TOTAL(mp.turret_kills) AS turretKills,
+           TOTAL(mp.damage_to_turrets) AS turretDamage,
+           TOTAL(mp.inhibitor_kills) AS inhibitorKills,
+           TOTAL(mp.first_tower_kill) AS firstTowers,
+           TOTAL(mp.first_blood_kill) AS firstBloods,
+           TOTAL(mp.time_cc_others) AS ccTime,
+           TOTAL(mp.damage_self_mitigated) AS mitigated,
+           TOTAL(mp.physical_damage_dealt) AS physicalDamage,
+           TOTAL(mp.magic_damage_dealt) AS magicDamage,
+           TOTAL(mp.killing_sprees) AS killingSprees,
+           TOTAL(mp.spell1_casts) + TOTAL(mp.spell2_casts)
+             + TOTAL(mp.spell3_casts) + TOTAL(mp.spell4_casts) AS spellCasts,
+           TOTAL(mp.gold_spent) AS goldSpent,
+           MAX(mp.longest_alive) AS longestAlive,
+           MAX(mp.time_cc_others) AS bestCcTime,
+           TOTAL(mp.enemy_missing_pings) + TOTAL(mp.danger_pings) + TOTAL(mp.on_my_way_pings)
+             + TOTAL(mp.assist_me_pings) + TOTAL(mp.get_back_pings)
+             + TOTAL(mp.vision_cleared_pings) + TOTAL(mp.need_vision_pings)
+             + TOTAL(mp.push_pings) + TOTAL(mp.all_in_pings) + TOTAL(mp.basic_pings)
+             + TOTAL(mp.command_pings) AS pings
+         ${own} WHERE ${where.join(" AND ")} LIMIT 1`,
+      )
+      .get(...params) as Record<string, number | null>;
+
+    const challenges = db
+      .prepare(
+        `SELECT c.challenge_key AS key, TOTAL(c.value) AS total ${own}
+         JOIN match_participant_challenges c
+           ON c.game_id = mp.game_id AND c.participant_id = mp.participant_id
+         WHERE ${where.join(" AND ")} AND c.challenge_key IN
+           ('skillshotsHit', 'skillshotsDodged', 'snowballsHit', 'soloKills',
+            'enemyChampionImmobilizations', 'saveAllyFromDeath')
+         GROUP BY c.challenge_key LIMIT 6`,
+      )
+      .all(...params) as { key: string; total: number }[];
+
     return {
+      skillshotsHit: 0,
+      skillshotsDodged: 0,
+      snowballsHit: 0,
+      soloKills: 0,
+      enemyChampionImmobilizations: 0,
+      saveAllyFromDeath: 0,
+      ...Object.fromEntries(challenges.map((row) => [row.key, row.total])),
+      ...Object.fromEntries(
+        Object.entries({ ...days, ...detail }).map(([key, value]) => [key, value ?? 0]),
+      ),
       augmentsPicked: augments.n,
       ...Object.fromEntries(Object.entries(totals).map(([key, value]) => [key, value ?? 0])),
       bestStreak,

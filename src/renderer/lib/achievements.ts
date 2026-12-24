@@ -17,7 +17,16 @@ export const TIERS = [
 
 export type Achievement = {
   key: keyof AchievementTotals;
-  category: "Career" | "Combat" | "Multikills" | "Economy & damage" | "Champions" | "Feats";
+  category:
+    | "Career"
+    | "Combat"
+    | "Multikills"
+    | "Economy & damage"
+    | "Objectives"
+    | "Skill"
+    | "Records"
+    | "Champions"
+    | "Feats";
   name: string;
   description: string;
   // Ten ascending values, one per tier
@@ -135,6 +144,185 @@ export const ACHIEVEMENTS: Achievement[] = [
       [100 * K, 500 * K, M, 2 * M, 4 * M, 7 * M, 12 * M, 20 * M, 35 * M, 60 * M],
     ],
   ]),
+  ...list("Career", [
+    [
+      "daysPlayed",
+      "Familiar face",
+      "Days with at least one game",
+      [3, 10, 25, 50, 100, 175, 300, 450, 700, 1000],
+    ],
+    ["bestDay", "Binge", "Most games in one day", [3, 5, 8, 10, 13, 16, 20, 25, 30, 40]],
+    [
+      "longWins",
+      "Late bloomer",
+      "Wins lasting 20 minutes or more",
+      [3, 10, 30, 75, 150, 300, 500, 800, 1200, 2000],
+    ],
+  ]),
+  ...list("Combat", [
+    [
+      "killingSprees",
+      "Serial offender",
+      "Killing sprees",
+      [20, 100, 250, 600, 1200, 2500, 4500, 7000, 11 * K, 16 * K],
+    ],
+    [
+      "spellCasts",
+      "Spellslinger",
+      "Abilities cast",
+      [K, 5 * K, 15 * K, 35 * K, 75 * K, 150 * K, 250 * K, 375 * K, 600 * K, 900 * K],
+    ],
+    [
+      "ccTime",
+      "Lockdown",
+      "Seconds of crowd control on enemies",
+      [300, 1500, 3500, 8 * K, 16 * K, 32 * K, 55 * K, 85 * K, 130 * K, 200 * K],
+    ],
+  ]),
+  ...list("Economy & damage", [
+    [
+      "physicalDamage",
+      "Cold steel",
+      "Physical damage to champions",
+      [M, 5 * M, 10 * M, 25 * M, 50 * M, 100 * M, 175 * M, 275 * M, 400 * M, 600 * M],
+    ],
+    [
+      "magicDamage",
+      "Arcane",
+      "Magic damage to champions",
+      [M, 5 * M, 10 * M, 25 * M, 50 * M, 100 * M, 175 * M, 275 * M, 400 * M, 600 * M],
+    ],
+    [
+      "mitigated",
+      "Unbreakable",
+      "Damage self-mitigated",
+      [M, 5 * M, 10 * M, 25 * M, 50 * M, 100 * M, 175 * M, 275 * M, 400 * M, 600 * M],
+    ],
+    [
+      "goldSpent",
+      "Big spender",
+      "Gold spent",
+      [200 * K, M, 2.5 * M, 5 * M, 10 * M, 20 * M, 35 * M, 60 * M, 100 * M, 150 * M],
+    ],
+  ]),
+  ...list("Objectives", [
+    [
+      "turretKills",
+      "Demolisher",
+      "Turrets destroyed",
+      [3, 15, 40, 100, 200, 400, 700, 1100, 1800, 2800],
+    ],
+    [
+      "turretDamage",
+      "Siege engine",
+      "Damage to turrets",
+      [25 * K, 150 * K, 400 * K, M, 2 * M, 4 * M, 7 * M, 11 * M, 18 * M, 28 * M],
+    ],
+    [
+      "inhibitorKills",
+      "Gatecrasher",
+      "Inhibitors destroyed",
+      [1, 5, 15, 35, 75, 150, 250, 400, 650, 1000],
+    ],
+    [
+      "firstTowers",
+      "Door opener",
+      "First turrets of the game",
+      [1, 3, 10, 25, 50, 100, 175, 275, 450, 700],
+    ],
+    ["firstBloods", "First strike", "First bloods", [1, 3, 10, 25, 50, 100, 175, 275, 450, 700]],
+  ]),
+  ...list("Skill", [
+    [
+      "skillshotsHit",
+      "Sharpshooter",
+      "Skillshots hit",
+      [200, K, 3 * K, 7 * K, 15 * K, 30 * K, 50 * K, 75 * K, 120 * K, 180 * K],
+    ],
+    [
+      "skillshotsDodged",
+      "Untargetable",
+      "Skillshots dodged",
+      [200, K, 3 * K, 7 * K, 15 * K, 30 * K, 50 * K, 75 * K, 120 * K, 180 * K],
+    ],
+    [
+      "snowballsHit",
+      "Snowball fight",
+      "Snowballs hit",
+      [10, 50, 150, 400, 800, 1600, 2800, 4500, 7 * K, 11 * K],
+    ],
+    ["soloKills", "Lone wolf", "Solo kills", [5, 25, 75, 200, 400, 800, 1400, 2200, 3500, 5500]],
+    [
+      "enemyChampionImmobilizations",
+      "Jailer",
+      "Enemies immobilized",
+      [100, 600, 1500, 4 * K, 8 * K, 16 * K, 28 * K, 45 * K, 70 * K, 110 * K],
+    ],
+    [
+      "saveAllyFromDeath",
+      "Guardian angel",
+      "Allies saved from death",
+      [1, 5, 15, 40, 80, 160, 280, 450, 700, 1100],
+    ],
+  ]),
+  ...list("Records", [
+    [
+      "bestHealing",
+      "Lifeline",
+      "Most healing in one game",
+      [5 * K, 10 * K, 18 * K, 27 * K, 38 * K, 50 * K, 65 * K, 85 * K, 110 * K, 150 * K],
+    ],
+    [
+      "bestDamageTaken",
+      "Punching bag",
+      "Most damage taken in one game",
+      [30 * K, 45 * K, 60 * K, 75 * K, 90 * K, 110 * K, 135 * K, 165 * K, 200 * K, 260 * K],
+    ],
+    [
+      "bestGold",
+      "Payday",
+      "Most gold earned in one game",
+      [10 * K, 13 * K, 15 * K, 17 * K, 20 * K, 23 * K, 26 * K, 30 * K, 36 * K, 45 * K],
+    ],
+    [
+      "longestAlive",
+      "Survivor",
+      "Longest time alive, in seconds",
+      [90, 150, 210, 270, 330, 420, 510, 600, 780, 1080],
+    ],
+    [
+      "longestGame",
+      "Marathon",
+      "Longest game, in minutes",
+      [15, 18, 21, 24, 27, 30, 35, 40, 48, 60],
+    ],
+    [
+      "bestCcTime",
+      "Warden",
+      "Most crowd control in one game, in seconds",
+      [15, 30, 45, 60, 80, 100, 130, 170, 220, 300],
+    ],
+  ]),
+  ...list("Feats", [
+    [
+      "assistGames",
+      "Puppet master",
+      "Games with 30 or more assists",
+      [3, 10, 30, 75, 150, 300, 500, 800, 1200, 2000],
+    ],
+    [
+      "kdaGames",
+      "Clean sheet",
+      "Games with a KDA of 10 or more",
+      [1, 5, 15, 35, 75, 150, 250, 400, 650, 1000],
+    ],
+    [
+      "pings",
+      "Chatterbox",
+      "Pings sent",
+      [50, 250, 750, 2 * K, 4 * K, 8 * K, 14 * K, 22 * K, 35 * K, 55 * K],
+    ],
+  ]),
   ...list("Champions", [
     [
       "pentaChampions",
@@ -239,6 +427,36 @@ export const UNITS: Record<Achievement["key"], string> = {
   augmentsPicked: "augments",
   rampageGames: "games",
   quickWins: "wins",
+  daysPlayed: "days",
+  bestDay: "games",
+  longWins: "wins",
+  killingSprees: "sprees",
+  spellCasts: "casts",
+  ccTime: "seconds",
+  physicalDamage: "damage",
+  magicDamage: "damage",
+  mitigated: "damage",
+  goldSpent: "gold",
+  turretKills: "turrets",
+  turretDamage: "damage",
+  inhibitorKills: "inhibitors",
+  firstTowers: "turrets",
+  firstBloods: "first bloods",
+  skillshotsHit: "skillshots",
+  skillshotsDodged: "skillshots",
+  snowballsHit: "snowballs",
+  soloKills: "solo kills",
+  enemyChampionImmobilizations: "immobilizations",
+  saveAllyFromDeath: "saves",
+  bestHealing: "healing",
+  bestDamageTaken: "damage",
+  bestGold: "gold",
+  longestAlive: "seconds",
+  longestGame: "minutes",
+  assistGames: "games",
+  kdaGames: "games",
+  pings: "pings",
+  bestCcTime: "seconds",
 };
 
 // Tier reached (-1 = none yet), progress toward the next one and the points earned
