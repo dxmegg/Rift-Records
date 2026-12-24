@@ -3,6 +3,10 @@ export const LADDER_BASE_URL = "https://rift-ladder.dxmegg.workers.dev";
 // Turns the consent question and uploads on in packaged builds
 export const LADDER_RELEASED = true;
 
+// The settings that hold the answer about the online ranking, and everything it keeps
+export const LADDER_CONSENT = ["ladder_enabled", "ladder_notice_seen"] as const;
+export const LADDER_SETTINGS = [...LADDER_CONSENT, "ladder_since", "ladder_token"] as const;
+
 // The platforms the server accepts; a game under any other waits instead of being refused for good
 export const LADDER_PLATFORMS = [
   "na1",

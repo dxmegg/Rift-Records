@@ -62,6 +62,13 @@ export default function Ladder() {
     false,
     period,
   );
+  // A reload with the same filter keeps the old table up, so the button says it is working
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    setRefreshing(false);
+  };
   const headers = [
     "#",
     "Player",
@@ -142,7 +149,7 @@ export default function Ladder() {
         chips={false}
         actions={
           <div className="flex items-center gap-2">
-            <FilterChip onClick={refetch}>Refresh</FilterChip>
+            <FilterChip onClick={refresh}>{refreshing ? "Refreshing..." : "Refresh"}</FilterChip>
             <a
               href={LADDER_BASE_URL}
               target="_blank"
@@ -154,14 +161,12 @@ export default function Ladder() {
           </div>
         }
       />
-      <div className="flex flex-wrap justify-end gap-3">
-        <div className="flex flex-wrap gap-2">
-          {PERIODS.map(([value, label]) => (
-            <FilterChip key={value} active={period === value} onClick={() => setPeriod(value)}>
-              {label}
-            </FilterChip>
-          ))}
-        </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        {PERIODS.map(([value, label]) => (
+          <FilterChip key={value} active={period === value} onClick={() => setPeriod(value)}>
+            {label}
+          </FilterChip>
+        ))}
       </div>
       {error && data && (
         <p role="alert" className="text-caption text-fg-subtle">

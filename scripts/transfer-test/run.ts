@@ -963,6 +963,13 @@ setSetting("auto_backup", "true");
 await restoreBackup(switchedOff.file);
 assert.equal(getSetting("auto_backup"), "true");
 
+// ...and an account hidden after the snapshot stays hidden
+const beforeHiding = await createBackup("manual");
+setSetting("hidden_accounts", '["hidden-later"]');
+await restoreBackup(beforeHiding.file);
+assert.equal(getSetting("hidden_accounts"), '["hidden-later"]');
+setSetting("hidden_accounts", "");
+
 // ---- a v33 database comes up to v34 with every row ----
 await openDb("v33");
 await seed();

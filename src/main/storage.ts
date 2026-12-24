@@ -16,6 +16,7 @@ import {
 } from "./paths";
 import { DB_FILE, deleteDataFiles, moveBackupFiles, samePath } from "./storage-files";
 import { confirm } from "./confirm";
+import { LADDER_CONSENT } from "../shared/ladder";
 import { writeBlocker } from "./jobs";
 import type { StorageInfo, StorageResult } from "../shared/api";
 
@@ -127,9 +128,7 @@ function recoverFolderReplacement(file: string): void {
 function forgetLadderConsent(file: string): void {
   const found = new Database(file, { fileMustExist: true });
   try {
-    found
-      .prepare("DELETE FROM settings WHERE key IN ('ladder_enabled', 'ladder_notice_seen')")
-      .run();
+    found.prepare("DELETE FROM settings WHERE key IN (?, ?)").run(...LADDER_CONSENT);
   } finally {
     found.close();
   }

@@ -264,6 +264,7 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
         { key: `backfill_complete_${id}`, value: "1" },
         { key: "active_account", value: id },
         { key: "riot_accounts", value: '[{"gameName":"Someone"}]' },
+        { key: "ladder_token", value: "secret" },
         { key: "theme", value: "dark" },
       ],
       "settings",
@@ -272,6 +273,7 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
       { key: "backfill_complete_Player 1", value: "1" },
       { key: "active_account", value: "hidden" },
       { key: "riot_accounts", value: "hidden" },
+      { key: "ladder_token", value: "hidden" },
       { key: "theme", value: "dark" },
     ],
   );

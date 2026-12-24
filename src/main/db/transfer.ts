@@ -18,6 +18,7 @@ import {
 import { createTimelineImporter, TIMELINE_PAGE_SIZE } from "./transfer-timeline";
 import { invalidateDashboardCache } from "./dashboard-cache";
 import { alignOwnerPuuids, rebuildParticipantsFromPayloads } from "./schema";
+import { LADDER_SETTINGS } from "../../shared/ladder";
 import type { ExportProgress, ImportProgress } from "../../shared/api";
 import { MAYHEM_QUEUE_IDS } from "../../shared/queues";
 
@@ -43,10 +44,7 @@ const LOCAL_SETTINGS = new Set([
   "report_notice_seen",
   "report_install_id",
   // The ranking is consented to on this computer, under this computer's token
-  "ladder_enabled",
-  "ladder_notice_seen",
-  "ladder_since",
-  "ladder_token",
+  ...LADDER_SETTINGS,
 ]);
 // Rough cost of importing one record, for the progress bar: a game costs far more than an event
 const IMPORT_WEIGHTS: Record<string, number> = {
