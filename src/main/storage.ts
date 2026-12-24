@@ -4,7 +4,7 @@ import Database from "better-sqlite3";
 import fs from "fs";
 import path from "path";
 import { setTransfer } from "./activity";
-import { waitForBackups } from "./backup";
+import { waitForBackups, quickCheck } from "./backup";
 import { getDatabase } from "./db";
 import {
   getBackupDir,
@@ -91,6 +91,17 @@ async function confirmRiskyFolder(win: BrowserWindow, dir: string): Promise<bool
     cancelId: 0,
   });
   return response === 1;
+}
+
+// The same check in a thread, for a folder change the user is watching
+async function checkedGames(file: string): Promise<number> {
+  if ((await quickCheck(file)) !== "ok") throw new Error("The database there is damaged");
+  const db = new Database(file, { fileMustExist: true });
+  try {
+    return (db.prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }).n;
+  } finally {
+    db.close();
+  }
 }
 
 function countGames(file: string): number {
@@ -196,7 +207,7 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
               getDatabase().prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }
             ).n;
             await getDatabase().backup(partial);
-            if (countGames(partial) < games) throw new Error("The copy is missing games");
+            if ((await checkedGames(partial)) < games) throw new Error("The copy is missing games");
 
             if (fs.existsSync(dest)) {
               // Publish the recovery copy before removing the destination.
@@ -206,7 +217,7 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
               try {
                 // The old database may still have committed changes in its WAL.
                 await previous.backup(snapshotPartial);
-                countGames(snapshotPartial);
+                await checkedGames(snapshotPartial);
                 fs.renameSync(snapshotPartial, preserved);
               } finally {
                 previous.close();
@@ -239,7 +250,7 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
             fs.rmSync(partial, { force: true });
           }
         } else {
-          countGames(dest);
+          await checkedGames(dest);
           forgetLadderConsent(dest);
         }
 

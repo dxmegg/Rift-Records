@@ -61,7 +61,7 @@ export async function writeExportTo(
   filePath: string,
   onProgress?: (progress: ExportProgress) => void,
   mayhemOnly = false,
-): Promise<{ games: number }> {
+): Promise<{ games: number; skipped?: number }> {
   // Queue ids are numeric constants, so inlining them is safe
   const mayhemIds = MAYHEM_QUEUE_IDS.join(",");
   const gamesWhere = mayhemOnly ? ` AND queue_id IN (${mayhemIds})` : "";
@@ -444,7 +444,12 @@ export async function writeExportTo(
     gz.end();
     await written;
   }
-  return { games: count };
+  const stored = db.prepare(`SELECT COUNT(*) AS n FROM games WHERE 1${gamesWhere}`).get() as {
+    n: number;
+  };
+  // Games without a readable payload cannot go into the file: say how many stayed behind
+  const skipped = stored.n - count;
+  return skipped > 0 ? { games: count, skipped } : { games: count };
 }
 
 type ImportResult = {
@@ -1042,7 +1047,8 @@ async function importFile(
 
 // ---- Repair ----
 
-export function repairPuuids(): {
+// `rebuilt`: the caller has already done step 0, in batches
+export function repairPuuids(rebuilt = false): {
   repairedGames: number;
   discoveredAccounts: number;
   rebuiltGames: number;
@@ -1052,11 +1058,11 @@ export function repairPuuids(): {
   // that missed normalization, rows lost to a half-finished write — no later
   // step could see it, let alone fix it. The payloads are kept precisely so
   // this is recoverable, and Repair is where that recovery belongs.
-  const { unusable } = rebuildParticipantsFromPayloads();
-  // Otherwise the owner's other id would pass for a new account in step 3
-  alignOwnerPuuids();
-  if (unusable > 0) {
-    console.warn(`Repair: ${unusable} stored payloads could not be read`);
+  if (!rebuilt) {
+    const { unusable } = rebuildParticipantsFromPayloads();
+    // Otherwise the owner's other id would pass for a new account in step 3
+    alignOwnerPuuids();
+    if (unusable > 0) console.warn(`Repair: ${unusable} stored payloads could not be read`);
   }
 
   // Step 1: Collect participant puuids per game. Bots and unresolved players

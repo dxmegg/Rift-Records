@@ -16,6 +16,7 @@ import { backfillTeamsLocal } from "./db/backfill-teams-local";
 import { backfillTimelineLocal } from "./db/backfill-timeline-local";
 import { invalidateAllCaches } from "./db/cache";
 import { rebuildGamesFromRaw } from "./db/rebuild-games";
+import { alignOwnerPuuids, rebuildParticipantsFromPayloads } from "./db/schema";
 import { db as connection } from "./db";
 import { missingGameIds } from "./db/scanner";
 import { backfillScores } from "./db/scoring";
@@ -33,10 +34,26 @@ const BATCH = 50;
 
 // The functions behind the Settings buttons, unchanged; each returns a line for the log and window
 const TOOLS: Record<RepairToolId, (ctx: JobContext) => Promise<string>> = {
-  repair: async () => {
+  repair: async (ctx) => {
     // Rescoring needs champion classes, as in the Settings handler
     await dragon.waitForChampionData();
-    const result = db.repairPuuids();
+    const ids = (
+      connection
+        .prepare("SELECT game_id FROM games WHERE raw_gz IS NOT NULL ORDER BY game_id")
+        .all() as { game_id: number }[]
+    ).map((row) => row.game_id);
+    // The long step in batches, so the window answers and Stop works
+    let unusable = 0;
+    for (let start = 0; start < ids.length; start += BATCH) {
+      await ctx.checkpoint();
+      const batch = ids.slice(start, start + BATCH);
+      unusable += rebuildParticipantsFromPayloads(batch).unusable;
+      alignOwnerPuuids(batch);
+      ctx.progress({ done: start + batch.length, total: ids.length });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    if (unusable > 0) console.warn(`Repair: ${unusable} stored payloads could not be read`);
+    const result = db.repairPuuids(true);
     return `${result.repairedGames} games reassigned, ${result.discoveredAccounts} accounts found, ${result.rebuiltGames} games rebuilt`;
   },
   "recalculate-scores": async (ctx) => {

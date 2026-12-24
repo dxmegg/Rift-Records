@@ -1087,7 +1087,7 @@ export function registerIpcHandlers() {
         ),
       );
       fs.renameSync(partial, result.filePath);
-      return { success: true, path: result.filePath, games: exportResult.games };
+      return { success: true, path: result.filePath, ...exportResult };
     } catch (err: any) {
       // A partial file would still look like a backup, so don't leave one
       try {

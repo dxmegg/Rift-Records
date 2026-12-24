@@ -1806,7 +1806,13 @@ export function mergeDuplicateAccounts(): MergeDuplicateAccountsResult {
         (column) => !["puuid", "summoner_id", "account_id", "updated_at"].includes(column),
       );
       const profileSql = `UPDATE summoner SET ${profileColumns
-        .map((column) => `${column} = COALESCE(summoner.${column}, old.${column})`)
+        // The row written last wins, the other one fills what it lacks
+        .map(
+          (column) =>
+            `${column} = CASE WHEN old.updated_at > summoner.updated_at
+              THEN COALESCE(old.${column}, summoner.${column})
+              ELSE COALESCE(summoner.${column}, old.${column}) END`,
+        )
         .join(", ")} FROM summoner old WHERE summoner.puuid = ? AND old.puuid = ?`;
       runMergeSql("summoner", stalePuuid, canonicalPuuid, profileSql, () =>
         db.prepare(profileSql).run(canonicalPuuid, stalePuuid),

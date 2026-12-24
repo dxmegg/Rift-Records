@@ -2736,6 +2736,7 @@ export interface ElectronAPI {
     success: boolean;
     path?: string;
     games?: number;
+    skipped?: number;
     error?: string;
   }>;
   onExportProgress: (callback: (progress: ExportProgress) => void) => () => void;
