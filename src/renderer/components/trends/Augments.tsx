@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import type { TrendsAugments, TrendsRange } from "../../../shared/api";
 import { useAugmentData, getAugmentName } from "../../hooks/useChampions";
-import { useIpc } from "../../hooks/useIpc";
+import { useScopedIpc } from "../../hooks/useIpc";
 import { formatNumber } from "../../lib/format";
 import {
   augmentFigures,
@@ -386,7 +386,7 @@ export function Augments({
 }) {
   const quality = useQualityMode();
   const augmentData = useAugmentData();
-  const { data, error, refetch } = useIpc(
+  const { data, error, refetch } = useScopedIpc(
     () => window.api.getTrendsAugments(queue, account, range),
     [queue, account, range],
   );

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { DeathSummary, DeathSummaryFilter } from "../../shared/api";
 import { totalDamage } from "../../shared/deaths";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { formatNumber } from "../lib/format";
 import ChampionIcon from "./ChampionIcon";
 import { EmptyState } from "./EmptyState";
@@ -30,9 +30,9 @@ export function DeathSummaryView({
   const champions = useChampionData();
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   useEffect(() => window.api.onDeathProgress(setProgress), []);
-  const { data, error, refetch } = useIpc<DeathSummary>(
+  const { data, error, refetch } = useScopedIpc<DeathSummary>(
     () => window.api.getDeathSummary(filter),
-    [queue, account, days, patch, championId],
+    [queue, account, days ?? undefined, patch, championId ?? undefined],
   );
 
   if (error)

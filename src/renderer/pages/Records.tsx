@@ -1,8 +1,8 @@
 import { readViewState, writeViewState } from "../lib/viewState";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useIpc } from "../hooks/useIpc";
-import { useHistoryScopeQueue } from "../lib/historyScope";
+import { useScopedIpc } from "../hooks/useIpc";
+import { useScopedQueue } from "../lib/historyScope";
 import { getAccountsWithData } from "../hooks/useChampions";
 import type { AccountListItem, RecordsData } from "../lib/types";
 import { RecordsView } from "../components/RecordsView";
@@ -58,10 +58,9 @@ export default function Records() {
     [setSearchParams],
   );
 
-  const historyScopeQueue = useHistoryScopeQueue();
-  const scopedQueue = queue ?? historyScopeQueue;
+  const scopedQueue = useScopedQueue(queue);
   const accountForFetch = urlAccount;
-  const { data, error, refetch } = useIpc<RecordsData>(
+  const { data, error, refetch } = useScopedIpc<RecordsData>(
     () => window.api.getRecords(scopedQueue, accountForFetch),
     [scopedQueue, accountForFetch],
   );

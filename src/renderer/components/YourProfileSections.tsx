@@ -16,7 +16,7 @@ import type {
 import { Button } from "@/components/ui/button";
 import { getChampionName } from "../hooks/useChampions";
 import { formatNumber } from "../lib/format";
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { useMatches } from "../hooks/useMatches";
 import type { DashboardData } from "../lib/types";
 import ActivityHeatmap, { type HeatmapUnit } from "./ActivityHeatmap";
@@ -236,21 +236,21 @@ export function YourProfileSections({
     setOpenKey((current) => (current === key ? null : key));
   }, []);
 
-  const { data: chart, error: chartError } = useIpc<HomeDashboardPayload>(
+  const { data: chart, error: chartError } = useScopedIpc<HomeDashboardPayload>(
     () => window.api.getHomeDashboard(account, timePeriod, queue),
     [account, timePeriod, queue],
   );
-  const { data: activityRows, error: activityError } = useIpc<ActivityHeatmapDay[]>(
+  const { data: activityRows, error: activityError } = useScopedIpc<ActivityHeatmapDay[]>(
     () => window.api.getActivityHeatmap(account, timePeriod, queue),
     [account, timePeriod, queue],
   );
 
-  const { data: weeks, error: weeksError } = useIpc<ChampionWeeklyWinRate[]>(
+  const { data: weeks, error: weeksError } = useScopedIpc<ChampionWeeklyWinRate[]>(
     () => window.api.getChampionWeeklyWinRate(null, account, queue, undefined, timePeriod),
     [account, timePeriod, queue],
   );
 
-  const { data: champions, error: championsError } = useIpc<ChampionStats[]>(
+  const { data: champions, error: championsError } = useScopedIpc<ChampionStats[]>(
     () => window.api.getChampionStats(undefined, queue, account, timePeriod),
     [queue, account, timePeriod],
   );

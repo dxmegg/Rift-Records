@@ -9,6 +9,7 @@ import { Panel } from "../components/Panel";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
+import { useHistoryScopeQueue } from "../lib/historyScope";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatNumber, formatTimeAgo } from "../lib/format";
 import { StatHeader } from "../components/StatHeader";
@@ -111,9 +112,10 @@ export default function Masteries() {
     false,
   );
   const scope = account === ALL_ACCOUNTS_SENTINEL ? "all" : account;
+  const queue = useHistoryScopeQueue();
   const stats = useScopedIpc<ChampionStats[]>(
-    () => window.api.getChampionStats(undefined, undefined, scope, "full"),
-    [scope],
+    () => window.api.getChampionStats(undefined, queue, scope, "full"),
+    [scope, queue],
   );
   const played = new Map((stats.data ?? []).map((row) => [row.champion_id, row]));
   const [sort, setSort] = useViewState<"points" | "level" | "name">("masteries.sort", "points");
