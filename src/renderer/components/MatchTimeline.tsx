@@ -52,7 +52,9 @@ function keyMoments(events: TimelineEvent[], mine: Set<number>, myTeam: number |
       const text = BUILDINGS[e.building_type ?? ""];
       return text ? [{ ms: at, ours: e.team_id !== myTeam, text }] : [];
     }
-    const ours = mine.has(e.killer_id ?? 0);
+    // A champion kill goes by its victim: a turret or minion kill still counts for the other team
+    const ours =
+      e.event_type === "CHAMPION_KILL" ? !mine.has(e.victim_id ?? 0) : mine.has(e.killer_id ?? 0);
     if (e.event_type === "ELITE_MONSTER_KILL") {
       const text = MONSTERS[e.monster_type ?? ""];
       return text ? [{ ms: at, ours, text }] : [];

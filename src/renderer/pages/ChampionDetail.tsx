@@ -1123,7 +1123,11 @@ export default function ChampionDetail() {
           {id !== null && detail && (
             <>
               <Section title="Wins vs losses" className="xl:col-span-8">
-                <ChampionWinsLosses detail={detail} />
+                <ChampionWinsLosses
+                  detail={detail}
+                  wins={stats.wins}
+                  losses={stats.games - stats.wins}
+                />
               </Section>
               <Section title="Counters" hint="Average per game" className="xl:col-span-4">
                 <ChampionCounters counters={detail.counters} />

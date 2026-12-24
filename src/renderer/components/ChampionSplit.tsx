@@ -30,7 +30,15 @@ const ROWS: Array<[string, (d: ChampionDetailStats) => [Value, Value], (v: numbe
 ];
 
 // The same averages in wins and in losses; a row that is empty on both sides is left out
-export function ChampionWinsLosses({ detail }: { detail: ChampionDetailStats }) {
+export function ChampionWinsLosses({
+  detail,
+  wins,
+  losses,
+}: {
+  detail: ChampionDetailStats;
+  wins: number;
+  losses: number;
+}) {
   const rows = ROWS.map(([label, get, format]) => ({ label, values: get(detail), format })).filter(
     (row) => row.values.some((v) => !!v),
   );
@@ -40,8 +48,8 @@ export function ChampionWinsLosses({ detail }: { detail: ChampionDetailStats }) 
       <thead className="text-caption text-lol-text">
         <tr>
           <th className="py-1 text-left font-medium">Average per game</th>
-          <th className="py-1 pl-3 text-right font-medium">Wins</th>
-          <th className="py-1 pl-3 text-right font-medium">Losses</th>
+          <th className="py-1 pl-3 text-right font-medium">Wins ({formatNumber(wins)})</th>
+          <th className="py-1 pl-3 text-right font-medium">Losses ({formatNumber(losses)})</th>
         </tr>
       </thead>
       <tbody className="tabular-nums text-lol-text-bright">

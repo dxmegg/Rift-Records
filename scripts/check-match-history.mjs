@@ -361,12 +361,54 @@ assert.equal(countText("18:25", 0.5), "18:25");
   );
 }
 
-// A pentakill needs five kills chained: 10 s between the first four, 30 s for the fifth
-for (const [times, expected] of [
-  [[1000, 5000, 9000, 13000, 40000], 40000],
-  [[1000, 5000, 9000, 13000, 44000], null],
-  [[1000, 12000, 16000, 20000, 24000, 28000], 28000],
+// A pentakill needs five different victims chained: 10 s between the first four, 30 s for the fifth
+for (const [kills, expected] of [
+  [
+    [
+      [1000, 1],
+      [5000, 2],
+      [9000, 3],
+      [13000, 4],
+      [40000, 5],
+    ],
+    40000,
+  ],
+  [
+    [
+      [1000, 1],
+      [5000, 2],
+      [9000, 3],
+      [13000, 4],
+      [44000, 5],
+    ],
+    null,
+  ],
+  // The fifth kill is the first victim again
+  [
+    [
+      [1000, 1],
+      [5000, 2],
+      [9000, 3],
+      [13000, 4],
+      [40000, 1],
+    ],
+    null,
+  ],
+  [
+    [
+      [1000, 1],
+      [12000, 2],
+      [16000, 3],
+      [20000, 4],
+      [24000, 5],
+      [28000, 1],
+    ],
+    28000,
+  ],
   [[], null],
 ]) {
-  assert.equal(pentakillMs(times), expected);
+  assert.equal(
+    pentakillMs(kills.map(([timestamp_ms, victim_id]) => ({ timestamp_ms, victim_id }))),
+    expected,
+  );
 }

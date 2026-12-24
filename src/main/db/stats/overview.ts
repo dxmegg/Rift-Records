@@ -446,7 +446,7 @@ export function getRecords(
         .all(...params, ...timeFilter.params) as any[];
 
       const killTimes = db.prepare(
-        `SELECT timestamp_ms FROM match_timeline_events
+        `SELECT timestamp_ms, victim_id FROM match_timeline_events
          WHERE game_id = ? AND event_type = 'CHAMPION_KILL' AND killer_id = ?
          ORDER BY timestamp_ms LIMIT 200`,
       );
@@ -457,8 +457,10 @@ export function getRecords(
         pentakill_time: number | null;
       }): number | null => {
         if (r.pentakill_time != null) return r.pentakill_time;
-        const kills = killTimes.all(r.game_id, r.participant_id) as { timestamp_ms: number }[];
-        const ms = pentakillMs(kills.map((k) => k.timestamp_ms));
+        const kills = killTimes.all(r.game_id, r.participant_id) as Parameters<
+          typeof pentakillMs
+        >[0];
+        const ms = pentakillMs(kills);
         return ms == null ? null : Math.round(ms / 1000);
       };
 
