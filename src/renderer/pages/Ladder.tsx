@@ -6,7 +6,7 @@ import { PageHeader } from "../components/SplashHero";
 import SummonerIcon from "../components/SummonerIcon";
 import { useIpc } from "../hooks/useIpc";
 import { formatNumber } from "../lib/format";
-import { LADDER_BASE_URL, type LadderPeriod, type LadderPlayer } from "../../shared/ladder";
+import { LADDER_SITE_URL, type LadderPeriod, type LadderPlayer } from "../../shared/ladder";
 
 const PERIODS: [LadderPeriod, string][] = [
   ["all", "All time"],
@@ -151,7 +151,7 @@ export default function Ladder() {
           <div className="flex items-center gap-2">
             <FilterChip onClick={refresh}>{refreshing ? "Refreshing..." : "Refresh"}</FilterChip>
             <a
-              href={LADDER_BASE_URL}
+              href={`${LADDER_SITE_URL}/#ranking`}
               target="_blank"
               rel="noreferrer"
               className="rounded-full border border-line bg-lol-card px-3 py-1 text-caption font-medium text-lol-text hover:bg-card-active hover:text-lol-text-bright"

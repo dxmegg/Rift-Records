@@ -10,6 +10,7 @@ import {
   ladderAction,
   isLeaderboard,
   LADDER_BASE_URL,
+  LADDER_SITE_URL,
   LADDER_MAX_SERVER_ERRORS,
   LADDER_RELEASED,
   type Leaderboard,
@@ -172,7 +173,7 @@ async function askOnce(win: BrowserWindow): Promise<void> {
   const response = await confirm(win, {
     tone: "info",
     message: "Share your Mayhem games with the online ranking?",
-    detail: `From now on, the app can send each ARAM Mayhem game you play to a public ranking at ${LADDER_BASE_URL}, where anyone can see it. A sent game holds the Riot IDs, player IDs and stats of all ten players. Games played before you agree are never sent. You can turn this off in Settings → General; games already sent stay on the ranking.`,
+    detail: `From now on, the app can send each ARAM Mayhem game you play to a public ranking at ${LADDER_SITE_URL}, where anyone can see it. A sent game holds the Riot IDs, player IDs and stats of all ten players. Games played before you agree are never sent. You can turn this off in Settings → General; games already sent stay on the ranking.`,
     buttons: ["Share games", "Don't share"],
     defaultId: 1,
     cancelId: -1,

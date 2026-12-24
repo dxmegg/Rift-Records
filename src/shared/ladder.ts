@@ -1,4 +1,6 @@
 export const LADDER_BASE_URL = "https://rift-ladder.dxmegg.workers.dev";
+// The address people visit; uploads and reads stay on the Worker above
+export const LADDER_SITE_URL = "https://rift-ladder.pages.dev";
 
 // Turns the consent question and uploads on in packaged builds
 export const LADDER_RELEASED = true;

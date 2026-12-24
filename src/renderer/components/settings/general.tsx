@@ -2,7 +2,7 @@ import { House, Minus, RefreshCw, Trophy } from "lucide-react";
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { queueLabel } from "../QueueSelect";
 import { QUEUE_LABELS } from "../../../shared/queues";
-import { LADDER_BASE_URL } from "../../../shared/ladder";
+import { LADDER_SITE_URL } from "../../../shared/ladder";
 import { setRemembering } from "../../lib/viewState";
 import { useAppearance } from "../../hooks/useAppearance";
 import { useChampionData } from "../../hooks/useChampions";
@@ -221,7 +221,7 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
                 </p>
                 <p className="text-body text-lol-text">
                   Sends each ARAM Mayhem game you play from now on, with the Riot IDs, player IDs
-                  and stats of all ten players, to a public ranking at {LADDER_BASE_URL}, where
+                  and stats of all ten players, to a public ranking at {LADDER_SITE_URL}, where
                   anyone can see it. Games already sent stay there when you turn this off.
                 </p>
               </div>

@@ -90,7 +90,7 @@ Match history is stored in `%APPDATA%\rift-records`; the database and backup fol
 
 ### Online ranking
 
-If you agree when the app asks, or turn it on in Settings → General, each ARAM Mayhem game you play from then on is sent to the public [Rift Ladder ranking](https://rift-ladder.dxmegg.workers.dev). A sent game holds the Riot IDs, player IDs and stats of all ten players. Nothing is sent before you agree, and earlier games are never sent. Turning it off stops new uploads; games already sent stay. See the ranking's [privacy page](https://rift-ladder.dxmegg.workers.dev/#privacy).
+If you agree when the app asks, or turn it on in Settings → General, each ARAM Mayhem game you play from then on is sent to the public [Rift Ladder ranking](https://rift-ladder.pages.dev/#ranking). A sent game holds the Riot IDs, player IDs and stats of all ten players. Nothing is sent before you agree, and earlier games are never sent. Turning it off stops new uploads; games already sent stay. See the ranking's [privacy page](https://rift-ladder.pages.dev/#privacy).
 
 ### Diagnostic reports
 
