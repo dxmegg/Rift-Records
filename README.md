@@ -19,6 +19,11 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.1**
+
+- **(NEW)** 30 achievements with Objectives, Skill and Records groups
+- Various small fixes
+
 **1.3.0**
 
 - **(NEW)** Online ranking (opt-in) and online records, Tier list page
@@ -43,11 +48,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 - **(NEW)** Hover a score to see each rating part against your other games on the same champion
 - **(IMPROVED)** Safer exports and updater; vision and CS graded against your own team
-- Various small fixes
-
-**1.1.6**
-
-- **(IMPROVED)** Diagnostic reports: the notice appears inside the app, and reports hold less data
 - Various small fixes
 
 ## Features
