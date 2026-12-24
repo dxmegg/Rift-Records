@@ -95,7 +95,7 @@ function matchScope(
   }
   if (filters?.account) {
     if (filters.account === "all") {
-      where.push(oneRowPerGame("tgs"));
+      where.push(oneRowPerGame("tgs", filters.championId != null));
     } else {
       where.push("tgs.puuid = ?");
       params.push(filters.account);
@@ -723,7 +723,7 @@ export function getChampionMatchHistory(
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): { matches: any[]; total: number } {
-  const source = statsSource(account);
+  const source = statsSource(account, championId !== null ? "champion" : "game");
   const hasConcreteAccount = account !== undefined && account !== "all";
   const playerPuuidSql = account ? "ps.puuid" : "g.puuid";
   const where = [source.accountFilter];

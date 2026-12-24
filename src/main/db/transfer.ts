@@ -1052,21 +1052,7 @@ export function repairPuuids(): {
   // that missed normalization, rows lost to a half-finished write — no later
   // step could see it, let alone fix it. The payloads are kept precisely so
   // this is recoverable, and Repair is where that recovery belongs.
-  // A rename leaves the old name in the payloads, so the rows already given to a saved account
-  // are remembered: matching by name alone would turn them into a new account in step 3
-  const owned = db
-    .prepare(
-      `SELECT game_id, participant_id, puuid FROM match_participants
-        WHERE puuid IN (SELECT puuid FROM summoner)`,
-    )
-    .all() as { game_id: number; participant_id: number; puuid: string }[];
   const { unusable } = rebuildParticipantsFromPayloads();
-  const restore = db.prepare(
-    "UPDATE match_participants SET puuid = ? WHERE game_id = ? AND participant_id = ?",
-  );
-  db.transaction(() => {
-    for (const row of owned) restore.run(row.puuid, row.game_id, row.participant_id);
-  })();
   // Otherwise the owner's other id would pass for a new account in step 3
   alignOwnerPuuids();
   if (unusable > 0) {

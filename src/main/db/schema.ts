@@ -657,6 +657,16 @@ interface NormalizeResult {
 // into disagreeing about what a participant row should contain. With a list, only those games
 // (the repair of chosen games in rebuild-games.ts); the migrations call it without one.
 export function rebuildParticipantsFromPayloads(gameIds?: readonly number[]): NormalizeResult {
+  // A rename leaves the old name in the payload, so matching by name cannot find the account again:
+  // the rows already given to a saved account keep it
+  const owned = db.prepare(
+    `SELECT participant_id, puuid FROM match_participants
+      WHERE game_id = ? AND puuid IN (SELECT puuid FROM summoner)`,
+  );
+  const restore = db.prepare(
+    `UPDATE match_participants SET puuid = ? WHERE game_id = ? AND participant_id = ?
+      AND (puuid IS NULL OR puuid NOT IN (SELECT puuid FROM summoner))`,
+  );
   const page = db.prepare(`
     SELECT game_id, is_remake, queue_id, game_version, raw_gz
     FROM games
@@ -687,6 +697,7 @@ export function rebuildParticipantsFromPayloads(gameIds?: readonly number[]): No
           result.unusable++;
           continue;
         }
+        const kept = owned.all(row.game_id) as { participant_id: number; puuid: string }[];
         writeParticipants(
           row.game_id,
           {
@@ -698,6 +709,7 @@ export function rebuildParticipantsFromPayloads(gameIds?: readonly number[]): No
           raw,
           true,
         );
+        for (const own of kept) restore.run(own.puuid, row.game_id, own.participant_id);
         result.normalized++;
       }
     });

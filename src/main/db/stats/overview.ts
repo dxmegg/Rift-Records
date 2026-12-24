@@ -118,7 +118,7 @@ export function getDashboardData(
   },
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): any {
-  const source = statsSource(filters?.account);
+  const source = statsSource(filters?.account, filters?.championId != null ? "champion" : "game");
   const where: string[] = ["g.is_remake = 0", source.accountFilter];
   const params: any[] = filters?.account && filters.account !== "all" ? [filters.account] : [];
   if (filters?.championId != null) {
@@ -419,7 +419,7 @@ export function getRecords(
     DEFAULT_TTL_MS,
     () => {
       if (account === undefined) account = "all";
-      const source = statsSource(account, true);
+      const source = statsSource(account, "account");
       const where = ["g.is_remake = 0"];
       where.push(source.accountFilter);
       const params: any[] = account && account !== "all" ? [account] : [];
@@ -734,11 +734,7 @@ export function getRecords(
       );
       const counted = new Set<number>();
       for (const r of byDate) {
-        if (NO_STATS_QUEUE_IDS.includes(r.queue_id) || counted.has(r.game_id)) continue;
-        counted.add(r.game_id);
-        trackedGames++;
-        cumulativeKills += r.kills;
-        cumulativeWins += Number(r.win);
+        if (NO_STATS_QUEUE_IDS.includes(r.queue_id)) continue;
         const milestoneContext = {
           championId: r.champion_id,
           gameCreation: r.game_creation,
@@ -761,6 +757,12 @@ export function getRecords(
             ...milestoneContext,
           });
         }
+        // The two firsts above look at every account's row; the totals below count a game once
+        if (counted.has(r.game_id)) continue;
+        counted.add(r.game_id);
+        trackedGames++;
+        cumulativeKills += r.kills;
+        cumulativeWins += Number(r.win);
         if (
           cumulativeKills >= 1000 &&
           !milestones.some((milestone) => milestone.key === "kill1000")

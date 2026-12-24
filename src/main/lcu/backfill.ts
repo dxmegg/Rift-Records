@@ -351,6 +351,9 @@ export async function fetchNewGames(
 
 // Accounts whose full history has been checked since launch
 const caughtUp = new Set<string>();
+// A game that never reads must not restart the whole walk for as long as the app runs
+const failedWalks = new Map<string, number>();
+const MAX_FAILED_WALKS = 3;
 
 // Each account gets its full history checked on its first connect of a session, so games played
 // while the app was closed are all picked up, however many there were. Only the missing ones are
@@ -372,7 +375,10 @@ export async function syncGames(win: BrowserWindow) {
     try {
       const result = await backfillHistory(win, true);
       // Games that could not be read are asked for again, not only after a restart
-      if (result.failed && !result.cancelled && !result.truncated) {
+      const retry = result.failed > 0 && !result.cancelled && !result.truncated;
+      const tries = retry ? (failedWalks.get(puuid) ?? 0) + 1 : 0;
+      failedWalks.set(puuid, tries);
+      if (retry && tries < MAX_FAILED_WALKS) {
         autoBackfillPausedUntil = Date.now() + AUTO_BACKFILL_RETRY_DELAY;
       } else {
         caughtUp.add(puuid);

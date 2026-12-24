@@ -43,6 +43,7 @@ import {
   checkScoreBackfill,
   repairDerivedScores,
   saveLiveGameData,
+  getChampionStatsAll,
   getDashboardData,
   getTrendsData,
   getTrendsAugments,
@@ -227,6 +228,8 @@ async function seed(): Promise<void> {
   assert.equal(listAccountsWithData()[0].uniqueGameCount, 4);
   // 1003 has a row for both accounts and still counts once
   assert.equal(getMatchSummary({ account: "all" }).games, 4);
+  // 1003: the second account played another champion, which the champion views keep
+  assert.ok(getChampionStatsAll(undefined, undefined, "all").some((c) => c.champion_id === 15));
   const scope = { queue: 450, fromMs: 1_760_000_001_002, untilMs: 1_760_000_001_003 };
   assert.deepEqual(
     getMatchHistory(10, 0, { ...scope, lean: true }).matches.map((m) => m.game_id),
@@ -1371,6 +1374,20 @@ db.prepare("UPDATE games SET raw_gz = ? WHERE game_id = 3213").run(
 assert.equal(rebuildGamesFromRaw([3213]).rebuilt, 1);
 // A repair replaces a stored zero with what the payload holds, other saved values stay
 assert.deepEqual(laterStats.get(), [0, 11, 4, 10]);
+// A renamed account keeps its row, though the stored game holds another id and the old name
+upsertSummoner({ puuid: ALICE, gameName: "Player0", tagLine: "EUNE", platform: "EUN1" }, "lcu");
+Object.assign(olderPayload.participants[0], { puuid: "old-id", riotIdGameName: "OldName" });
+db.prepare("UPDATE games SET raw_gz = ? WHERE game_id = 3213").run(
+  zlib.gzipSync(JSON.stringify(olderPayload)),
+);
+assert.equal(rebuildGamesFromRaw([3213]).rebuilt, 1);
+assert.equal(
+  db
+    .prepare("SELECT puuid FROM match_participants WHERE game_id = 3213 AND participant_id = 1")
+    .pluck()
+    .get(),
+  ALICE,
+);
 
 // ---- a file that breaks off halfway still gets the repairs after its games ----
 const whole = zlib.gunzipSync(fs.readFileSync(exportFile));
