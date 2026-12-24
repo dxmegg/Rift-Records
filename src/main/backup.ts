@@ -121,7 +121,7 @@ function passesQuickCheck(file: string): Promise<boolean> {
 }
 
 // Anything but a clean answer is checked again here, where a failure keeps its SQLite error code
-async function quickCheck(file: string): Promise<string> {
+export async function quickCheck(file: string): Promise<string> {
   if (await passesQuickCheck(file)) return "ok";
   const conn = new Database(file, { readonly: true, fileMustExist: true });
   try {
@@ -433,7 +433,9 @@ export async function restoreBackup(
     await unpack(source, incoming);
     // Verified again at restore time, not trusted from when it was written — the
     // file has been sitting on disk since, and this is the moment it matters.
-    const games = verifySnapshot(incoming);
+    const check = await quickCheck(incoming);
+    if (check !== "ok") throw new Error(`integrity check failed: ${check}`);
+    const games = verifySnapshot(incoming, false);
     // Before beforeSwap, whose backup may replace the very snapshot being restored
     assertRoomToUpgrade(incoming);
     if (!(await beforeSwap())) return null;

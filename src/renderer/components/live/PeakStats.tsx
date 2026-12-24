@@ -10,6 +10,7 @@ const COLUMNS = [["offense"], ["defense"], ["sustain", "utility"], ["score"]];
 // so a new record stands out.
 export function PeakStats({ gameId, championId }: { gameId: number; championId: number }) {
   const [peaks, setPeaks] = useState<Array<{ stat: string; peak: number; final: number }>>([]);
+  const [loaded, setLoaded] = useState(false);
   const [records, setRecords] = useState<Map<string, LiveStatRecord>>(new Map());
 
   useEffect(() => {
@@ -22,8 +23,11 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
       if (cancelled) return;
       setPeaks(rows);
       if (rows.length === 0 && ++tries < 6) timer = window.setTimeout(load, 10_000);
+      // "Not recorded" is said only once the last retry came back empty
+      else setLoaded(true);
     };
     setPeaks([]);
+    setLoaded(false);
     void load();
     return () => {
       cancelled = true;
@@ -47,6 +51,7 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
 
   const peakBy = new Map(peaks.map((r) => [r.stat, r.peak]));
   const finalBy = new Map(peaks.map((r) => [r.stat, r.final]));
+  if (!loaded) return <p className="text-body text-lol-text">Loading stats…</p>;
   if (peakBy.size === 0) {
     return (
       <p className="text-body text-lol-text">

@@ -277,6 +277,7 @@ export function loadAugmentData(patch?: string): Promise<Record<number, AugmentI
           data = await fetchJson(cherryAugmentsUrl("latest"));
         }
         const augments = parseAugments(data, resolved);
+        if (Object.keys(augments).length === 0) throw new Error("No augments in the answer");
         augmentCaches.set(key, augments);
         console.log(
           `Loaded ${Object.keys(augments).length} augments from CommunityDragon (${resolved})`,
@@ -819,7 +820,7 @@ let lookupSlots = ICON_LOOKUP_CONCURRENCY;
 const lookupQueue: (() => void)[] = [];
 
 async function withLookupSlot<T>(fn: () => Promise<T>): Promise<T> {
-  if (lookupSlots === 0) await new Promise<void>((resolve) => lookupQueue.push(resolve));
+  while (lookupSlots <= 0) await new Promise<void>((resolve) => lookupQueue.push(resolve));
   lookupSlots--;
   try {
     return await fn();

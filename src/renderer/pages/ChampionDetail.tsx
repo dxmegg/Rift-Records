@@ -445,7 +445,7 @@ function EveryoneBuild({
     () => window.api.getChampionMeta(championId, queue, patch),
     [championId, queue, patch],
   );
-  if (error) {
+  if (error && !data) {
     return (
       <div className="flex flex-wrap items-center justify-center gap-2 text-body text-lol-text">
         <p role="status">Everyone's builds could not be loaded.</p>

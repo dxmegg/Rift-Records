@@ -399,6 +399,8 @@ export function refreshParticipantTelemetry(gameData: any): number {
 // usually a handful of games. This narrows the work to exactly the missing
 // rows so it can run on startup without cost. If the participant row is
 // missing, the same-shaped player_stats row is copied instead of skipped.
+// The same holds for a second saved account in a game another account stored: the history
+// walk already knows the game and never fetches it again.
 export function backfillMissingTrackedRows(): number {
   const missing = db
     .prepare(`
@@ -410,6 +412,17 @@ export function backfillMissingTrackedRows(): number {
         AND NOT EXISTS (
           SELECT 1 FROM tracked_game_stats tgs
           WHERE tgs.game_id = g.game_id AND tgs.puuid = g.puuid
+        )
+      UNION
+      SELECT g.game_id, mp.puuid
+      FROM summoner s
+      JOIN match_participants mp ON mp.puuid = s.puuid
+      JOIN games g ON g.game_id = mp.game_id
+      WHERE mp.puuid != g.puuid
+        AND g.source != 'search-import'
+        AND NOT EXISTS (
+          SELECT 1 FROM tracked_game_stats tgs
+          WHERE tgs.game_id = g.game_id AND tgs.puuid = mp.puuid
         )
     `)
     .all() as { game_id: number; puuid: string }[];

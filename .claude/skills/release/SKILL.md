@@ -14,6 +14,7 @@ Stop at the first failed command and report it.
 ## 1. Prepare
 
 - Release preparation belongs to the main Coding checkout on `redesign`, not to the Codex `codex` worktree. If this skill is invoked in Codex, stop and ask for the handoff instead of changing branches.
+- `git status` must be clean before building, so the installer holds only committed code. Ask what to do with uncommitted changes.
 - Version: use the argument; without one, propose one from the changes and ask.
 - Read what changed: `git log --reverse <last tag>..HEAD`, and the diffs where a message is not clear.
 
@@ -55,8 +56,10 @@ The result is `dist/Rift Records Setup.exe` (unsigned). Check that its time is f
 - Write the new CHANGELOG section to a file in the scratchpad, then:
 
 ```powershell
-gh release create vX.Y.Z "dist/Rift Records Setup.exe" --title "vX.Y.Z" --notes-file <notes file>
+gh release create vX.Y.Z "dist/Rift Records Setup.exe" --verify-tag --title "vX.Y.Z" --notes-file <notes file>
 ```
+
+`--verify-tag` stops the release when the tag is not pushed yet; without it `gh` would put the tag on `main`.
 
 Attach exactly one `.exe`: the app's updater takes the first one. Do not wait for GitHub Actions.
 

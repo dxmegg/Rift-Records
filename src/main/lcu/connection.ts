@@ -185,8 +185,9 @@ export async function getCurrentSummoner(): Promise<CurrentSummoner> {
     internalName: stringField(rawSummoner.internalName),
     region: stringField(rawSummoner.region),
     platform,
-    profileIconId: numberField(rawSummoner.profileIconId),
-    summonerLevel: numberField(rawSummoner.summonerLevel),
+    profileIconId:
+      typeof rawSummoner.profileIconId === "number" ? rawSummoner.profileIconId : undefined,
+    summonerLevel: numberField(rawSummoner.summonerLevel) || undefined,
   };
   if (summoner.puuid) {
     const savedPuuid = db.upsertSummoner({ ...rawSummoner, ...summoner }, "lcu");
@@ -194,7 +195,7 @@ export async function getCurrentSummoner(): Promise<CurrentSummoner> {
       summoner.puuid = savedPuuid;
     }
     if (summoner.platform) {
-      db.setRiotSyncState(summoner.puuid, summoner.platform, null, false);
+      db.setRiotSyncState(summoner.puuid, summoner.platform, false);
     }
   }
   return summoner;

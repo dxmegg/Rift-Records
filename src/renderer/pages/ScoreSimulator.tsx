@@ -1,3 +1,4 @@
+import { Slider } from "@/components/ui/slider";
 import { useMemo, useState } from "react";
 import type { MatchListItem } from "../../shared/api";
 import {
@@ -168,14 +169,12 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
                     {valueText(c.key, value)}
                   </span>
                 </span>
-                <input
-                  type="range"
+                <Slider
                   min={0}
                   max={max}
                   step={max / 200}
                   value={value}
-                  onChange={(e) => setValues((v) => ({ ...v, [c.key]: Number(e.target.value) }))}
-                  className="h-2 w-full cursor-pointer accent-lol-crimson"
+                  onChange={(next) => setValues((v) => ({ ...v, [c.key]: next }))}
                 />
               </label>
             );
@@ -212,14 +211,12 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
                   {(lead ?? breakdown.carry?.lead ?? 1).toFixed(2)}×
                 </span>
               </span>
-              <input
-                type="range"
+              <Slider
                 min={1}
                 max={2}
                 step={0.01}
                 value={lead ?? breakdown.carry?.lead ?? 1}
-                onChange={(e) => setLead(Number(e.target.value))}
-                className="h-2 w-full cursor-pointer accent-lol-crimson"
+                onChange={setLead}
               />
             </label>
           </div>

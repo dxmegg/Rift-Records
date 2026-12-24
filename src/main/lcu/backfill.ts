@@ -3,7 +3,6 @@ import { BrowserWindow } from "electron";
 import * as db from "../db";
 import { invalidateDashboardCache } from "../db/dashboard-cache";
 import type { CurrentSummoner, GamesUpdate } from "../../shared/api";
-import { accountByRiotId, regionalRoute } from "../riot-api";
 import { ladderAwaits, sendPendingLadderGames } from "../ladder";
 import {
   friendlyErrorMessage,
@@ -67,6 +66,7 @@ export type BackfillResult = {
   added: number;
   scanned: number;
   checked: number;
+  failed: number;
   truncated: boolean;
   cancelled: boolean;
 };
@@ -81,35 +81,7 @@ async function runBackfillForAccount(
     account = { ...account, puuid: savedPuuid };
   }
 
-  const { gameName, tagLine, platform } = account;
-  let realPuuid = account.puuid;
-  if (gameName && tagLine) {
-    try {
-      console.log(`[backfill] puuid resolve by Riot ID (lcuPuuidLen=${account.puuid.length})`);
-      const riotAccount = await accountByRiotId(
-        regionalRoute(platform),
-        platform,
-        gameName,
-        tagLine,
-      );
-      realPuuid = riotAccount.puuid;
-      console.log(`[backfill] resolved real Riot PUUID (len=${realPuuid.length})`);
-      if (realPuuid.length !== 78) {
-        console.warn(
-          `[backfill] WARNING: resolved puuid has length ${realPuuid.length}, expected 78 — Riot API may reject it`,
-        );
-      }
-    } catch (err) {
-      console.warn(
-        `[backfill] FAILED to resolve real Riot PUUID — falling back to LCU UUID (len=${account.puuid.length}). DB writes will use a 36-char key.`,
-        err,
-      );
-    }
-  } else {
-    console.warn(
-      `[backfill] FAILED to resolve real Riot PUUID — account has no usable gameName/tagLine; falling back to LCU UUID (len=${account.puuid.length}). DB writes will use a 36-char key.`,
-    );
-  }
+  const { platform } = account;
 
   const token = await fetchSgpToken();
   const host = await resolveSgpHost(account.puuid, token);
@@ -122,7 +94,7 @@ async function runBackfillForAccount(
   // too. Tracked per account, since a newly added one still needs a full walk.
   const completedKey = `backfill_complete_${account.puuid}`;
   const walkedBefore = !forceFull && db.getSetting(completedKey) === "1";
-  console.log(`[backfill] start: puuid len=${realPuuid.length} platform=${platform}`);
+  console.log(`[backfill] start: platform=${platform}`);
 
   const walk = (from: string) =>
     fetchAllMatchIds(
@@ -228,7 +200,12 @@ async function runBackfillForAccount(
     autoBackfillPausedUntil = Infinity;
   }
 
-  if (added > announced) {
+  if (!cancelled && failed === 0) db.setRiotSyncState(account.puuid, platform, true);
+
+  // Games another account already stored were skipped above, but still need this account's row
+  const shared = db.backfillMissingTrackedRows();
+
+  if (added > announced || shared > 0) {
     notifyGamesUpdated(win);
     db.runScoreBackfillIfNeeded();
   }
@@ -237,6 +214,7 @@ async function runBackfillForAccount(
     added,
     scanned: ids.length,
     checked: pending.length,
+    failed,
     truncated,
     cancelled,
   };
@@ -288,8 +266,7 @@ export async function fetchNewGames(
   win?: BrowserWindow | null,
   knownSummoner?: any,
 ): Promise<void> {
-  await connect();
-
+  // No connect() first: it searches for the client process, and a failed request reconnects itself
   const summoner = knownSummoner ?? (await getCurrentSummoner());
   const savedPuuid = db.upsertSummoner(summoner, "lcu");
   const trackedSummoner =
@@ -322,7 +299,8 @@ export async function fetchNewGames(
     // Deleted while its details were fetched
     if (isDeletedGame(game.gameId)) continue;
     try {
-      if (db.insertGameFull(fullGame, trackedSummoner.puuid, "lcu")) {
+      const names = { gameName: summoner.gameName ?? "", tagLine: summoner.tagLine ?? "" };
+      if (db.insertGameFull(fullGame, trackedSummoner.puuid, "lcu", false, names)) {
         newGamesCount++;
         added.push(fullGame.gameId);
         console.log(`Stored League game ${fullGame.gameId}`);
@@ -343,6 +321,9 @@ export async function fetchNewGames(
 
 // Accounts whose full history has been checked since launch
 const caughtUp = new Set<string>();
+// A game that never reads must not restart the whole walk for as long as the app runs
+const failedWalks = new Map<string, number>();
+const MAX_FAILED_WALKS = 3;
 
 // Each account gets its full history checked on its first connect of a session, so games played
 // while the app was closed are all picked up, however many there were. Only the missing ones are
@@ -362,8 +343,16 @@ export async function syncGames(win: BrowserWindow) {
   if (wantsBackfill && !(await isInGame())) {
     const { puuid } = summoner!;
     try {
-      await backfillHistory(win, true);
-      caughtUp.add(puuid);
+      const result = await backfillHistory(win, true);
+      // Games that could not be read are asked for again, not only after a restart
+      const retry = result.failed > 0 && !result.cancelled && !result.truncated;
+      const tries = retry ? (failedWalks.get(puuid) ?? 0) + 1 : 0;
+      failedWalks.set(puuid, tries);
+      if (retry && tries < MAX_FAILED_WALKS) {
+        autoBackfillPausedUntil = Date.now() + AUTO_BACKFILL_RETRY_DELAY;
+      } else {
+        caughtUp.add(puuid);
+      }
       return;
     } catch (err) {
       console.log("Automatic backfill failed, falling back to recent games:", err);

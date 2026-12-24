@@ -52,8 +52,10 @@ The result is `dist/Rift Records Setup.exe` (unsigned). Check that its time is f
 - Write the new CHANGELOG section to a file in the scratchpad, then:
 
 ```powershell
-gh release create vX.Y.Z "dist/Rift Records Setup.exe" --title "vX.Y.Z" --notes-file <notes file>
+gh release create vX.Y.Z "dist/Rift Records Setup.exe" --verify-tag --title "vX.Y.Z" --notes-file <notes file>
 ```
+
+`--verify-tag` stops the release when the tag is not pushed yet; without it `gh` would put the tag on `main`.
 
 Attach exactly one `.exe`: the app's updater takes the first one. Do not wait for GitHub Actions.
 

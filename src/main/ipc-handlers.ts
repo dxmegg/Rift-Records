@@ -150,13 +150,26 @@ function downloadOptions(raw: unknown): DataDownloadOptions | null {
 
 // Offers a snapshot before an operation that overwrites or removes data. False means don't do it.
 // mayContinue: whether the user may go ahead anyway when the snapshot fails.
-function askBackupFirst(
+// While something else writes, nothing is offered: a mid-write snapshot would replace the good one.
+async function askBackupFirst(
   win: BrowserWindow | null,
   action: string,
   reason: backup.BackupReason,
   mayContinue: boolean,
 ): Promise<boolean> {
   const box = (options: ConfirmOptions) => confirm(win, options);
+  const busy = writeBlocker();
+  if (busy) {
+    await box({
+      tone: "warning",
+      message: `Not available while ${busy} is running`,
+      detail: "Nothing was changed and no backup was taken. Try again when it finishes.",
+      buttons: ["OK"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    return false;
+  }
   return backupFirst(
     async () => {
       const response = await box({
@@ -169,7 +182,12 @@ function askBackupFirst(
       });
       return (["backup", "skip", "cancel"] as const)[response];
     },
-    () => backup.createBackup(reason),
+    async () => {
+      // A writer may have started while the question was open
+      const by = writeBlocker();
+      if (by) throw new Error(`${by} is running`);
+      return backup.createBackup(reason);
+    },
     async (error) => {
       if (!mayContinue) throw new Error(`Backup failed, nothing was changed: ${error}`);
       const response = await box({
@@ -1019,7 +1037,12 @@ export function registerIpcHandlers() {
   ipcMain.handle("app:download-update", (event, assetUrl: string) => {
     const win = senderWindow(event);
     if (!win) return { success: false, error: "No window to report progress to" };
-    return updater.downloadAndInstall(win, assetUrl);
+    return updater.downloadAndInstall(
+      win,
+      assetUrl,
+      // Installing quits the app, so it waits for every writer, backup and export
+      () => writeBlocker() ?? (isBusy() ? "a backup or export" : null),
+    );
   });
 
   ipcMain.handle("app:cancel-download", (event) => {
@@ -1033,6 +1056,8 @@ export function registerIpcHandlers() {
 
   // Data export/import
   ipcMain.handle("data:export", async (event) => {
+    const by = writeBlocker();
+    if (by) return { success: false, error: `Export is unavailable while ${by} is running` };
     const win = senderWindow(event);
     // Mirrors parseMode in the renderer: anything but an explicit "all" means Mayhem
     const mayhemOnly = db.getSetting("active_mode") !== "all";
@@ -1062,7 +1087,7 @@ export function registerIpcHandlers() {
         ),
       );
       fs.renameSync(partial, result.filePath);
-      return { success: true, path: result.filePath, games: exportResult.games };
+      return { success: true, path: result.filePath, ...exportResult };
     } catch (err: any) {
       // A partial file would still look like a backup, so don't leave one
       try {
@@ -1174,6 +1199,8 @@ export function registerIpcHandlers() {
   );
 
   ipcMain.handle("backup:create", async () => {
+    const by = writeBlocker();
+    if (by) return { success: false, error: `Backup is unavailable while ${by} is running` };
     try {
       return { success: true, backup: await backup.createBackup("manual") };
     } catch (err: any) {
@@ -1182,8 +1209,8 @@ export function registerIpcHandlers() {
   });
 
   ipcMain.handle("backup:restore", async (event, file: string) => {
-    // The restore closes the database under anything still writing to it
-    const by = writeBlocker();
+    // The restore closes the database under anything still using it
+    const by = writeBlocker() ?? jobs.active();
     if (by) return { success: false, error: `Restore is unavailable while ${by} is running` };
     let late: string | null = null;
     let mine = false;

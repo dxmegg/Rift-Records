@@ -29,7 +29,7 @@ import { queueLabel } from "../components/QueueSelect";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useActiveMode } from "../hooks/useActiveMode";
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { useMatches } from "../hooks/useMatches";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { formatNumber, formatPatch, formatPlaytime } from "../lib/format";
@@ -122,9 +122,17 @@ export default function MatchHistoryTab() {
     { ...filters, ...range, sort, sortDir },
     PAGE_SIZE,
   );
-  const { data: summary } = useIpc(
+  const { data: summary } = useScopedIpc(
     () => window.api.getMatchSummary({ ...filters, ...range }),
-    [championFilter, patchFilter, queueFilter, account, resultFilter, favoritesOnly, selectedDay],
+    [
+      championFilter,
+      patchFilter,
+      queueFilter,
+      account,
+      resultFilter,
+      Number(favoritesOnly),
+      selectedDay,
+    ],
   );
 
   const fetchOptions = useCallback(

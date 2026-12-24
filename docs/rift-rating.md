@@ -15,7 +15,7 @@ Every queue is scored by `computeMatchScoreBreakdowns` in `src/shared/opScore.ts
 | High damage (share of 1.15)                                            | the champion's damage class, else Fighter (melee) or Marksman             |
 | Nothing above                                                          | average of the champion's two classes (Data Dragon tags), or its only one |
 
-Frontline is damage taken plus mitigated: a share of 1.15 with two tank items, or 1.5 without them. Guardian Angel, Maw of Malmortius and Death's Dance do not count as tank items. In teams of two only the champion classes are used.
+Frontline is damage taken plus mitigated: a share of 1.15 with two tank items, or 1.5 without them. Guardian Angel, Maw of Malmortius and Death's Dance do not count as tank items. With fewer than three non-idle players in a team only the champion classes are used.
 
 **Parts.** Each earns `weight × min(1, value / full credit) ^ 1.3`. The weights add up to 107.5.
 
@@ -33,9 +33,9 @@ Frontline is damage taken plus mitigated: a share of 1.15 with two tank items, o
 
 A part with no data, or with no benchmark because the whole team recorded nothing, drops out and the others share its weight. The crowd control weight shrinks for champions who usually apply less than 1.4 s a minute, down to nothing; the usual values are in `src/shared/champion-cc.ts`. Damage taken only weighs for the frontline profiles, Fighter and Tank.
 
-**Bonuses.** 7 for a penta (quadra 5.25, triple 3.5, double 1.75) and up to 7 for leading the second-highest damage by 20–70%. The score is rounded and held between 10 and 100; an idle player is capped at 10. Custom games and lobbies without a single kill get no score.
+**Bonuses.** 7 for a penta (quadra 5.25, triple 3.5, double 1.75) and up to 7 for leading the second-highest damage by 20–70%. The score is rounded and held between 10 and 100; an idle player is capped at 10. Games in queue 0 (Custom) and lobbies without a single kill get no score; other custom-game queues are scored.
 
-With a complete lobby each part shows its place among all players, also against players whose profile gives that part no weight or whose team recorded nothing. The breakdown also shows the share of stored scores of the same champion in the same queue that are lower. It draws on every player in the visible accounts' own games, so games of hidden accounts and search imports are left out.
+With a complete lobby each part shows its place among all players, also against players whose profile gives that part no weight or whose team recorded nothing. The breakdown also shows the share of stored scores of the same champion in the same mode that are lower (2400 and 2450 count as one mode; with fewer than 20 games there, the mode where the champion has the most games is used). It draws on every player in the visible accounts' own games, so games of hidden accounts and search imports are left out.
 
 ## Lobby completeness and ranking
 
@@ -46,7 +46,7 @@ With a complete lobby each part shows its place among all players, also against 
 ## Storage and recalculation
 
 - `backfillScores` writes `score` and `score_breakdown_json` to `match_participants`, `player_stats` and `tracked_game_stats`. Remakes get null.
-- At startup `checkScoreBackfill` compares the saved key (formula version, hash of the tuning numbers, input revision, champion data version) and rescores everything when it differs. Otherwise `repairDerivedScores` fills missing scores and replaces breakdowns that `readRating` rejects.
+- At startup `checkScoreBackfill` compares the saved key (formula version, hash of the tuning numbers, input revision, champion data version) and rescores everything when it differs. Otherwise `repairDerivedScores` fills missing scores and replaces breakdowns that `readRating` rejects, but only after an app update, once a week, or when missing account rows were just added. Every start also scores games that still have no score.
 - Ingest and a telemetry refresh rescore the match. A backup import recalculates at the end. **Tools → Repair Center → Recalculate scores** does it by hand.
 - Timeline and Live Game data do not affect the score.
 
@@ -54,4 +54,4 @@ With a complete lobby each part shows its place among all players, also against 
 
 ## Display in the application
 
-Match History, the Scoreboard and the **Rift Rating** tile in Match Details open the same window. It lists the match's players, the lobby place, the comparison with stored scores of the same champion and queue, and each part's value, place and points. When `readRating` rejects a stored breakdown, the views still show the stored number and the window says the breakdown is unavailable.
+Match History, the Scoreboard and the **Rift Rating** tile in Match Details open the same window. It lists the match's players, the lobby place, the comparison with stored scores of the same champion and mode, and each part's value, place and points. When `readRating` rejects a stored breakdown, the views still show the stored number and the window says the breakdown is unavailable. The parts card compares each part with the newest 1,000 other games of that champion in the mode (damage, damage taken, healing and gold per minute); a part needs 20 games and a weight of at least 0.5.

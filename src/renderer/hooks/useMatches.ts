@@ -58,6 +58,11 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
         setTotal(known.total);
         setHasMore(known.matches.length < known.total);
         offsetRef.current = known.matches.length;
+      } else if (reset && !quiet) {
+        // Rows of the previous filters must not stay under the new ones, loading or failed
+        setMatches([]);
+        setTotal(0);
+        setHasMore(false);
       }
       // Stays on with a remembered page drawn: the list shows, and no next page is asked yet
       if (!quiet) setLoading(true);

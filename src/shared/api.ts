@@ -71,8 +71,9 @@ export interface CurrentSummoner {
   internalName: string;
   region: string;
   platform: string;
-  profileIconId: number;
-  summonerLevel: number;
+  // Absent when the client's answer lacks them; 0 is a real icon
+  profileIconId?: number;
+  summonerLevel?: number;
 }
 
 export interface LocalProfile {
@@ -938,7 +939,7 @@ export interface DashboardData {
   damageHealedTotal: number;
   avgCs: number;
   csTotal: number;
-  csPerMin: number;
+  csPerMin: number | null;
   avgGameLength: number;
   avgGold: number;
   goldTotal: number;
@@ -953,7 +954,7 @@ export interface DashboardData {
   longestGameSeconds: number | null;
   // Deaths per game over the last period and the one before it
   deathsTrend: { current: number | null; previous: number | null };
-  teamAvgScore: number;
+  teamAvgScore: number | null;
   mvps: number;
   aces: number;
   // Tracked accounts these totals pool together, under the current filters
@@ -1037,12 +1038,12 @@ export interface HomeDashboardPayload {
     damageHealedTotal: number;
     avgCs: number;
     csTotal: number;
-    csPerMin: number;
+    csPerMin: number | null;
     avgGameLength: number;
     avgGold: number;
     goldTotal: number;
     avgScore: number | null;
-    teamAvgScore: number;
+    teamAvgScore: number | null;
     multikills: {
       doubles: number;
       triples: number;
@@ -1956,6 +1957,7 @@ export interface BackfillResult {
   added: number;
   scanned: number;
   checked: number;
+  failed: number;
   truncated: boolean;
   cancelled: boolean;
 }
@@ -2734,6 +2736,7 @@ export interface ElectronAPI {
     success: boolean;
     path?: string;
     games?: number;
+    skipped?: number;
     error?: string;
   }>;
   onExportProgress: (callback: (progress: ExportProgress) => void) => () => void;

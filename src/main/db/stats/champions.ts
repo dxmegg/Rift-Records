@@ -18,6 +18,7 @@ import {
   EXCLUDED_ITEM_IDS,
   EXCLUDED_STATS_SQL,
   ownerFilter,
+  oneParticipantPerGame,
 } from "../filters";
 import { participantRowsFromRaw } from "../payloads";
 import { TRINKET_ITEM_IDS } from "./items";
@@ -51,7 +52,7 @@ export function getChampionStatsAll(
     [patch, Array.isArray(queue) ? queue.join(",") : queue, account, timePeriod],
     DEFAULT_TTL_MS,
     () => {
-      const source = statsSource(account);
+      const source = statsSource(account, "champion");
       const where = ["g.is_remake = 0"];
       where.push(source.accountFilter);
       const params: any[] = account && account !== "all" ? [account] : [];
@@ -103,7 +104,7 @@ export function getChampionQueueStats(
   patch?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): ChampionQueueStat[] {
-  const source = statsSource(account);
+  const source = statsSource(account, championId !== null ? "champion" : "game");
   const where = ["g.is_remake = 0"];
   where.push(source.accountFilter);
   if (championId !== null) where.push(`${source.alias}.champion_id = ?`);
@@ -160,13 +161,11 @@ export function getChampionRoleStats(
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): ChampionRoleStat[] {
-  const filter = participantFilter(patch, queue, "mp", timePeriod);
+  const filter = participantFilter(patch, queue, "mp", timePeriod, undefined, account);
   const roleOwner =
-    account === "all"
-      ? "mp.puuid IN (SELECT puuid FROM visible_summoner)"
-      : account
-        ? "mp.puuid = ?"
-        : "mp.puuid IN (SELECT puuid FROM visible_summoner)";
+    account && account !== "all"
+      ? "mp.puuid = ?"
+      : oneParticipantPerGame("mp", championId !== null);
   const ownerParams: string[] = account && account !== "all" ? [account] : [];
   return db
     .prepare(`
@@ -213,7 +212,7 @@ export function getChampionKeystones(
     [championId, account, timePeriod, queue, patch],
     DEFAULT_TTL_MS,
     () => {
-      const source = statsSource(account);
+      const source = statsSource(account, championId !== null ? "champion" : "game");
       const ownerPuuidSql = account ? "ps.puuid" : "g.puuid";
       const where = ["g.is_remake = 0", "g.raw_gz IS NOT NULL"];
       where.push(source.accountFilter);
@@ -343,7 +342,7 @@ export function getChampionWeeklyWinRate(
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): Array<{ weekStart: number; games: number; wins: number }> {
   // Groups by Monday 00:00 of each ISO week. Timestamps are epoch ms.
-  const source = statsSource(account);
+  const source = statsSource(account, championId !== null ? "champion" : "game");
   const where = ["g.is_remake = 0"];
   where.push(source.accountFilter);
   if (championId !== null) where.push(`${source.alias}.champion_id = ?`);
@@ -398,15 +397,14 @@ export function getChampionMatchupList(
     DEFAULT_TTL_MS,
     () => {
       const since = days ? Date.now() - days * 86400000 : undefined;
-      const participant = participantFilter(patch, undefined, "owner", timePeriod, since);
-      const owner = ownerFilter("owner", account);
+      const participant = participantFilter(patch, queue, "owner", timePeriod, since, account);
+      const owner = ownerFilter("owner", account, championId !== null);
       const where = [owner, participant.sql];
       if (championId !== null) where.push("owner.champion_id = ?");
       const params: any[] = [];
       if (account && account !== "all") params.push(account);
       params.push(...participant.params);
       if (championId !== null) params.push(championId);
-      applyQueueFilter(where, params, queue, "g");
 
       return db
         .prepare(`
@@ -464,15 +462,14 @@ export function getChampionAllyStats(
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): ChampionAllyRow[] {
-  const participant = participantFilter(patch, undefined, "me", timePeriod);
-  const owner = ownerFilter("me", account);
+  const participant = participantFilter(patch, queue, "me", timePeriod, undefined, account);
+  const owner = ownerFilter("me", account, championId !== null);
   const where = [owner, participant.sql];
   if (championId !== null) where.push("me.champion_id = ?");
   const params: any[] = [];
   if (account && account !== "all") params.push(account);
   params.push(...participant.params);
   if (championId !== null) params.push(championId);
-  applyQueueFilter(where, params, queue, "g");
 
   return db
     .prepare(`
@@ -518,7 +515,7 @@ export function getChampionItemStats(
   wins: number;
   isTrinket: boolean;
 }> {
-  const source = statsSource(account);
+  const source = statsSource(account, "champion");
   const extraWhere: string[] = [];
   extraWhere.push("g.is_remake = 0");
   extraWhere.push(source.accountFilter);
@@ -534,7 +531,7 @@ export function getChampionItemStats(
   const excludedList = EXCLUDED_ITEM_IDS.join(", ");
   const ownerPuuid = account ? "ps.puuid" : "g.puuid";
   const subquery = (col: string) =>
-    `SELECT ${source.alias}.${col} as item_id, ${source.alias}.win
+    `SELECT ${source.alias}.${col} as item_id, ${source.alias}.win, ${source.alias}.game_id, mp.puuid
      FROM ${source.table} ${source.alias}
      JOIN games g ON ${source.alias}.game_id = g.game_id
      JOIN match_participants mp ON mp.game_id = g.game_id AND mp.puuid = ${ownerPuuid}
@@ -544,7 +541,7 @@ export function getChampionItemStats(
     db
       .prepare(`
     WITH item_occurrences AS (
-      ${itemCols.map(subquery).join("\n      UNION ALL\n      ")}
+      ${itemCols.map(subquery).join("\n      UNION\n      ")}
     )
     SELECT io.item_id,
            COUNT(*) as picks,
@@ -578,11 +575,11 @@ export function getGlobalChampionDetail(
     [championId, patch, queue, account, timePeriod],
     DEFAULT_TTL_MS,
     () => {
-      const mp = participantFilter(patch, queue, "mp", timePeriod);
+      const mp = participantFilter(patch, queue, "mp", timePeriod, undefined, account);
       const accountSql =
         account && account !== "all"
           ? " AND mp.puuid = ?"
-          : " AND mp.puuid IN (SELECT puuid FROM visible_summoner)";
+          : ` AND ${oneParticipantPerGame("mp", championId !== null)}`;
       const mpSql = `${mp.sql}${accountSql}`;
       const mpParams = account && account !== "all" ? [...mp.params, account] : mp.params;
       const championFilter = championId !== null ? " AND mp.champion_id = ?" : "";
@@ -638,14 +635,13 @@ export function getChampionSkillOrders(
   queue?: number,
   account?: string,
 ): ChampionSkillOrdersResult {
-  const source = statsSource(account);
+  const source = statsSource(account, "champion");
   const playerPuuidSql = account ? "ps.puuid" : "g.puuid";
-  const participant = participantFilter(patch, undefined, "mp");
+  const participant = participantFilter(patch, queue, "mp", undefined, undefined, account);
   const where = ["ps.champion_id = ?", source.accountFilter, participant.sql];
   const params: any[] = [championId];
   if (account && account !== "all") params.push(account);
   params.push(...participant.params);
-  applyQueueFilter(where, params, queue, "g");
 
   const championGamesCte = `
     champion_games AS (
@@ -702,8 +698,8 @@ export function getChampionRecords(
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): ChampionRecordsResult {
-  const source = statsSource(account);
-  const participant = participantFilter(patch, undefined, "mp", timePeriod);
+  const source = statsSource(account, championId !== null ? "champion" : "game");
+  const participant = participantFilter(patch, queue, "mp", timePeriod, undefined, account);
   const ownerPuuidSql = account ? "ps.puuid" : "g.puuid";
   const where = [
     source.accountFilter,
@@ -716,7 +712,6 @@ export function getChampionRecords(
   if (account && account !== "all") params.push(account);
   params.push(...participant.params);
   if (championId !== null) params.push(championId);
-  applyQueueFilter(where, params, queue, "g");
   const fromSql = `
     FROM match_participants mp
     JOIN games g ON g.game_id = mp.game_id

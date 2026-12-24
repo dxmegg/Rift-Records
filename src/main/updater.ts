@@ -166,10 +166,13 @@ export function cancelDownload(win: BrowserWindow): boolean {
 export async function downloadAndInstall(
   win: BrowserWindow,
   assetUrl: string,
+  blocker: () => string | null,
 ): Promise<{ success: boolean; error?: string }> {
   if (installing) return { success: false, error: "An update is already in progress" };
+  const by = blocker();
+  if (by) return { success: false, error: `Update is unavailable while ${by} is running` };
   installing = true;
-  const result = await runUpdate(win, assetUrl).catch((err: Error) => ({
+  const result = await runUpdate(win, assetUrl, blocker).catch((err: Error) => ({
     success: false,
     error: `Update failed: ${err.message}`,
   }));
@@ -181,6 +184,7 @@ export async function downloadAndInstall(
 async function runUpdate(
   win: BrowserWindow,
   assetUrl: string,
+  blocker: () => string | null,
 ): Promise<{ success: boolean; error?: string }> {
   if (!app.isPackaged || process.platform !== "win32") {
     return { success: false, error: "In-app update only works in the installed program" };
@@ -319,6 +323,13 @@ async function runUpdate(
       return { success: false, error: "Download stalled, please try again" };
     }
     return { success: false, error: `Download failed: ${err.message}` };
+  }
+
+  // Something may have started during the download
+  const by = blocker();
+  if (by) {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+    return { success: false, error: `Update not installed: ${by} is running. Try again later.` };
   }
 
   // The installer replaces the files once the program has quit and starts it again

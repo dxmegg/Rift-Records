@@ -1,3 +1,4 @@
+import { SESSION_GAP_MS } from "../../../shared/session.ts";
 import { db } from "../../db";
 import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import type { TrendsData, TrendsMultikills, TrendsRange, TrendsSession } from "../../../shared/api";
@@ -279,7 +280,7 @@ export function getTrendsData(
     for (const game of [...recentSessionGames].reverse()) {
       const current = sessionGroups[sessionGroups.length - 1];
       const previousGame = current?.games[current.games.length - 1];
-      if (!current || !previousGame || game.date - previousGame.date > 2 * 60 * 60 * 1000) {
+      if (!current || !previousGame || game.date - previousGame.date > SESSION_GAP_MS) {
         sessionGroups.push({ games: [game] });
       } else {
         current.games.push(game);
@@ -428,6 +429,7 @@ export function getTrendsData(
      AND teammate.team_id = mp.team_id
      AND teammate.puuid IS NOT NULL
      AND teammate.puuid != mp.puuid
+     AND teammate.puuid NOT IN (SELECT puuid FROM summoner)
     LEFT JOIN summoner account ON account.puuid = teammate.puuid
     ${whereSql}
     -- One row per player: a changed icon or name must not split them in two

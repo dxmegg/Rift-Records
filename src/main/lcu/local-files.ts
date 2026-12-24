@@ -23,7 +23,7 @@ export async function syncLocalGameFiles(): Promise<void> {
   const replays = await folder("/lol-replays/v1/rofls/path", "Replays");
   for (const name of await names(replays)) {
     const gameId = replayGameId(name);
-    if (gameId === null || db.hasGameExtra(gameId, "rofl")) continue;
+    if (gameId === null || !db.gameExists(gameId) || db.hasGameExtra(gameId, "rofl")) continue;
     const meta = readReplayMetadata(join(replays, name));
     if (meta) db.saveGameExtra(gameId, "rofl", meta);
   }

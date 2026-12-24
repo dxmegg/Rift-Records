@@ -565,7 +565,7 @@ export default function Items() {
                       )}
                     </div>
                   </div>
-                  <dl className="mt-5 grid w-full max-w-[760px] grid-cols-5 divide-x divide-white/10 py-4 tabular-nums">
+                  <dl className="mt-5 grid w-full max-w-[760px] grid-cols-5 divide-x divide-white/10 rounded-inner bg-lol-card/85 py-4 tabular-nums">
                     {[
                       { k: "Win rate", v: rated(hero) },
                       { k: "Games", v: formatNumber(hero.games) },

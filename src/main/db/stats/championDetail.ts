@@ -144,7 +144,7 @@ export function getChampionDetailStats(
   applyQueueFilter(where, params, queue, "g");
   pushTimeFilter(where, params, timePeriod);
 
-  where.push(ownerFilter("mp", account));
+  where.push(ownerFilter("mp", account, championId !== null));
   if (account && account !== "all") params.push(account);
 
   const result = db

@@ -163,7 +163,10 @@ export function useDataSettings() {
       const result = await window.api.exportData();
       if (result.success) {
         const filename = result.path?.split(/[\\/]/).pop() ?? "backup.json";
-        const message = `Exported ${result.games ?? 0} games to ${filename}`;
+        const left = result.skipped
+          ? `. ${result.skipped} games with unreadable data were left out`
+          : "";
+        const message = `Exported ${result.games ?? 0} games to ${filename}${left}`;
         setExportStatus({ message, error: false });
         notify({ icon: "transfer", title: "Export finished", description: message });
       } else if (result.error) {

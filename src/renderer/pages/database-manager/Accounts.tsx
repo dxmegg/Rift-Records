@@ -226,12 +226,12 @@ export default function Accounts() {
         />
       ) : (
         <Panel className="overflow-x-auto p-0">
-          <table className="w-full min-w-[1100px] text-left text-body">
+          <table className="w-full min-w-[860px] text-left text-caption">
             <thead className="text-label uppercase tracking-wider text-fg-muted">
               <tr>
                 <th className="w-8 px-2 py-2" />
                 {HEADS.map((head) => (
-                  <th key={head} className="whitespace-nowrap px-2 py-2 font-semibold">
+                  <th key={head} className="px-1.5 py-2 align-bottom font-semibold">
                     {head}
                   </th>
                 ))}
@@ -247,37 +247,31 @@ export default function Accounts() {
                       className="cursor-pointer border-t border-line/40 hover:bg-surface-hover"
                       onClick={() => setOpen(expanded ? null : account.puuid)}
                     >
-                      <td className="px-2 py-1.5" onClick={(e) => e.stopPropagation()}>
+                      <td className="px-1.5 py-1.5" onClick={(e) => e.stopPropagation()}>
                         <Checkbox
                           checked={picked.has(account.puuid)}
                           onCheckedChange={(on) => toggle(account.puuid, on === true)}
                           aria-label={`Pick ${name(account)}`}
                         />
                       </td>
-                      <td className="max-w-[220px] truncate px-2 py-1.5" title={name(account)}>
+                      <td className="max-w-[200px] truncate px-1.5 py-1.5" title={name(account)}>
                         {expanded ? "▾ " : "▸ "}
                         {name(account)}
                       </td>
-                      <td className="px-2 py-1.5 uppercase">{account.platform ?? UNKNOWN}</td>
-                      <td className="px-2 py-1.5">{account.summonerLevel ?? UNKNOWN}</td>
-                      <td className="whitespace-nowrap px-2 py-1.5">
-                        {rank(account.rankedSolo, account)}
-                      </td>
-                      <td className="whitespace-nowrap px-2 py-1.5">
-                        {rank(account.rankedFlex, account)}
-                      </td>
-                      <td className="px-2 py-1.5">
+                      <td className="px-1.5 py-1.5 uppercase">{account.platform ?? UNKNOWN}</td>
+                      <td className="px-1.5 py-1.5">{account.summonerLevel ?? UNKNOWN}</td>
+                      <td className="px-1.5 py-1.5">{rank(account.rankedSolo, account)}</td>
+                      <td className="px-1.5 py-1.5">{rank(account.rankedFlex, account)}</td>
+                      <td className="px-1.5 py-1.5">
                         {score === null ? UNKNOWN : formatNumber(score)}
                       </td>
-                      <td className="px-2 py-1.5">
+                      <td className="px-1.5 py-1.5">
                         {account.challenges ? formatNumber(account.challenges.points) : UNKNOWN}
                       </td>
-                      <td className="px-2 py-1.5">{formatNumber(account.games)}</td>
-                      <td className="whitespace-nowrap px-2 py-1.5">{since(account.lastSyncAt)}</td>
-                      <td className="whitespace-nowrap px-2 py-1.5">{since(account.riotDataAt)}</td>
-                      <td className="whitespace-nowrap px-2 py-1.5">
-                        {since(account.clientDataAt)}
-                      </td>
+                      <td className="px-1.5 py-1.5">{formatNumber(account.games)}</td>
+                      <td className="px-1.5 py-1.5">{since(account.lastSyncAt)}</td>
+                      <td className="px-1.5 py-1.5">{since(account.riotDataAt)}</td>
+                      <td className="px-1.5 py-1.5">{since(account.clientDataAt)}</td>
                     </tr>
                     {expanded && (
                       <tr className="border-t border-line/40 bg-surface">

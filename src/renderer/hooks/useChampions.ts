@@ -23,6 +23,16 @@ function hasData<T extends object>(obj: T | null): obj is T {
   return obj !== null && Object.keys(obj).length > 0;
 }
 
+// After "Refresh static data": the next view asks for the new names and icons
+export function invalidateStaticCaches(): void {
+  champCache = null;
+  championDataVersionPromise = null;
+  spellCache = null;
+  runeCache = null;
+  runeTreeCache = null;
+  for (const cache of [augCaches, augPromises, itemCaches, itemPromises]) cache.clear();
+}
+
 export function getChampionDataVersion(): Promise<string> {
   championDataVersionPromise ??= window.api.getChampionDataVersion().catch((err) => {
     championDataVersionPromise = null;

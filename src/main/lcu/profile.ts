@@ -326,6 +326,8 @@ const CHALLENGE_LEVELS = [
 
 // The client's challenge list for the signed-in account. The answer is stored so the tab still
 // shows it while the client is closed.
+const challengesKey = (puuid: string) => `${CHALLENGES_CACHE_KEY}_${puuid}`;
+
 export async function getChallenges(): Promise<ChallengesData> {
   try {
     const [all, summary] = await Promise.all([
@@ -346,12 +348,18 @@ export async function getChallenges(): Promise<ChallengesData> {
       live: true,
     };
     db.setSetting(CHALLENGES_CACHE_KEY, JSON.stringify(result));
+    // Kept per account too, so the chosen account's list shows while the client is closed
+    const me = rec(await lcuRequest("/lol-summoner/v1/current-summoner").catch(() => null));
+    const puuid = str(me.puuid);
+    if (puuid) db.setSetting(challengesKey(puuid), JSON.stringify(result));
     return result;
   } catch (err) {
     console.warn("[lcu] challenges unavailable:", friendlyErrorMessage(err));
     // Credentials from a client that has since restarted would keep failing
     forgetCredentials();
-    const saved = db.getSetting(CHALLENGES_CACHE_KEY);
+    const active = db.getSetting("active_account");
+    const saved =
+      (active && db.getSetting(challengesKey(active))) || db.getSetting(CHALLENGES_CACHE_KEY);
     if (saved) return { ...(JSON.parse(saved) as ChallengesData), live: false };
     return {
       challenges: [],

@@ -129,13 +129,45 @@ export function localGamesFilter(alias: string): string {
   return `${alias}.source != 'search-import' AND ${alias}.puuid IN (SELECT puuid FROM visible_summoner)`;
 }
 
+// For views that then pick a visible account's own row: a game recorded for a hidden account still
+// counts for another one that played in it
+export function sharedGamesFilter(alias: string): string {
+  return `${alias}.source != 'search-import' AND (${alias}.puuid IN (SELECT puuid FROM visible_summoner)
+    OR EXISTS (SELECT 1 FROM tracked_game_stats t
+      WHERE t.game_id = ${alias}.game_id AND t.puuid IN (SELECT puuid FROM visible_summoner)))`;
+}
+
 // Remakes are already left out of every stat; this setting takes them out of
 // the match list as well. An absent key means they stay visible.
 export function hideRemakes(): boolean {
   return getSetting("hide_remakes") === "true";
 }
 
-export function statsSource(account?: string): {
+// The one row of a game that stands for all visible accounts: the owner's, else the first visible one.
+// `perChampion` keeps one such row for each champion, so views by champion lose nobody's pick.
+export function oneRowPerGame(alias: string, perChampion = false): string {
+  return `${alias}.puuid = (SELECT t.puuid FROM tracked_game_stats t
+    WHERE t.game_id = ${alias}.game_id AND t.puuid IN (SELECT puuid FROM visible_summoner)
+      ${perChampion ? `AND t.champion_id = ${alias}.champion_id` : ""}
+    ORDER BY t.puuid IS NOT (SELECT puuid FROM games WHERE game_id = t.game_id), t.puuid
+    LIMIT 1)`;
+}
+
+// The same choice among a game's participants
+export function oneParticipantPerGame(alias: string, perChampion = false): string {
+  return `${alias}.participant_id = (SELECT m.participant_id FROM match_participants m
+    WHERE m.game_id = ${alias}.game_id AND m.puuid IN (SELECT puuid FROM visible_summoner)
+      ${perChampion ? `AND m.champion_id = ${alias}.champion_id` : ""}
+    ORDER BY m.puuid IS NOT (SELECT puuid FROM games WHERE game_id = m.game_id), m.puuid
+    LIMIT 1)`;
+}
+
+// "all" counts a game once, though two saved accounts may have
+// played it. "champion" counts it once for each champion, "account" keeps each account's row (streaks).
+export function statsSource(
+  account?: string,
+  per: "game" | "champion" | "account" = "game",
+): {
   table: "player_stats" | "tracked_game_stats";
   alias: "ps";
   accountFilter: string;
@@ -144,7 +176,10 @@ export function statsSource(account?: string): {
     return {
       table: "tracked_game_stats",
       alias: "ps",
-      accountFilter: "ps.puuid IN (SELECT puuid FROM visible_summoner)",
+      accountFilter:
+        per === "account"
+          ? "ps.puuid IN (SELECT puuid FROM visible_summoner)"
+          : oneRowPerGame("ps", per === "champion"),
     };
   }
   if (account) return { table: "tracked_game_stats", alias: "ps", accountFilter: "ps.puuid = ?" };
@@ -195,6 +230,8 @@ export function participantFilter(
   timePeriod?: "24h" | "7d" | "30d" | "full",
   // A start in ms that replaces the period
   since?: number,
+  // The query reads this account's rows ("all": the visible ones); without it, the game owner's
+  account?: string,
 ) {
   const where = [`${alias}.is_remake = 0`];
   const params: any[] = [];
@@ -207,7 +244,7 @@ export function participantFilter(
   // patch and queue params because this clause is appended after them
   const start = since ?? periodStart(timePeriod);
   where.push(
-    `EXISTS (SELECT 1 FROM games g WHERE g.game_id = ${alias}.game_id AND ${localGamesFilter("g")} AND g.queue_id NOT IN (${EXCLUDED_STATS_SQL})${start != null ? " AND g.game_creation >= ?" : ""})`,
+    `EXISTS (SELECT 1 FROM games g WHERE g.game_id = ${alias}.game_id AND ${account ? sharedGamesFilter("g") : localGamesFilter("g")} AND g.queue_id NOT IN (${EXCLUDED_STATS_SQL})${start != null ? " AND g.game_creation >= ?" : ""})`,
   );
   if (start != null) params.push(start);
   return { where, params, sql: where.join(" AND ") };
@@ -229,7 +266,18 @@ export function getStoredQueues(): number[] {
 
 // The condition that picks the tracked player's own row among a game's participants. A named account
 // takes one parameter; no account means whoever the game was recorded for.
-export function ownerFilter(alias: string, account: string | undefined): string {
-  if (account === "all") return `${alias}.puuid IN (SELECT puuid FROM visible_summoner)`;
+export function ownerFilter(
+  alias: string,
+  account: string | undefined,
+  perChampion = false,
+): string {
+  if (account === "all") return oneParticipantPerGame(alias, perChampion);
   return account ? `${alias}.puuid = ?` : `${alias}.puuid = g.puuid`;
+}
+
+// An augment taken in two slots is still one pick: keeps only its first slot. `keys` name whose it is.
+export function firstAugmentSlot(table: string, alias: string, keys: readonly string[]): string {
+  const same = keys.map((key) => `d.${key} = ${alias}.${key}`).join(" AND ");
+  return `NOT EXISTS (SELECT 1 FROM ${table} d WHERE ${same}
+    AND d.augment_id = ${alias}.augment_id AND d.slot < ${alias}.slot)`;
 }

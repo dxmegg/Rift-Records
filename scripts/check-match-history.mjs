@@ -290,7 +290,7 @@ assert.equal(countText("48.6%", 0.5), "24.3%");
 assert.equal(countText("34.00", 1), "34.00");
 assert.equal(countText("18:25", 0.5), "18:25");
 
-// Home's last session: newest first, cut at the first break over 90 minutes
+// Home's last session: newest first, cut at the first break over 2 hours
 {
   const at = (minutes) => ({ game_creation: minutes * 60_000, game_duration: 1200 });
   const sizes = [[], [at(0)], [at(200), at(90), at(0)], [at(500), at(200), at(90)]].map(

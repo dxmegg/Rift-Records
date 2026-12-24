@@ -182,6 +182,11 @@ export async function syncFullMatchData(): Promise<void> {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.log(`[timeline] full data fetch failed for game ${gameId}: ${message}`);
+      if (isOffline(err)) {
+        // No network says nothing about this game
+        asked.delete(gameId);
+        return;
+      }
       const miss = fullDataMiss(
         err instanceof SgpHttpError ? err.status : null,
         Date.now() - created,
@@ -193,7 +198,7 @@ export async function syncFullMatchData(): Promise<void> {
       }
       if (miss !== "next-round") fullDataTried.add(gameId);
       // Like the downloader does, so restarts stop asking
-      if (miss === "set-aside") db.markIgnoredGame(gameId);
+      if (miss === "set-aside" && hostServesSavedAccounts()) db.markIgnoredGame(gameId);
     }
   }
 }
@@ -201,6 +206,11 @@ export async function syncFullMatchData(): Promise<void> {
 const SUMMARY_BATCH = 10;
 // shortcut: a game the service no longer holds is asked again each start; store the miss if that costs too much
 const summaryTried = new Set<number>();
+
+// fetch throws a TypeError when nothing answers, and these names when the wait runs out
+const isOffline = (err: unknown): boolean =>
+  err instanceof Error &&
+  (err.message === "fetch failed" || err.name === "TimeoutError" || err.name === "AbortError");
 
 // Games stored before whole summaries were kept, a few per poll, newest first
 export async function syncMatchSummaries(): Promise<void> {
@@ -216,6 +226,7 @@ export async function syncMatchSummaries(): Promise<void> {
     } catch (err) {
       const status = err instanceof SgpHttpError ? err.status : null;
       console.log(`[summary] fetch failed for game ${gameId}:`, err);
+      if (isOffline(err)) return;
       // Throttled or down: the same game again on a later poll
       if (fullDataMiss(status, Date.now() - created) === "later") return;
       // Anything but "not there" may be an outage: stop this round instead of using up the list
@@ -348,6 +359,15 @@ async function probeSgpHost(puuid: string, token: string, skip?: string): Promis
   }
 
   return null;
+}
+
+// One history server is asked for every account. Its "no such game" says nothing about an account
+// of another region, so such a miss must not set a game aside for good.
+export function hostServesSavedAccounts(): boolean {
+  return db.savedPlatforms().every((platform) => {
+    const host = SGP_HOST_BY_REGION[platform] ?? SGP_HOST_BY_REGION[platform.replace(/\d+$/, "")];
+    return !host || !sgpHost || host === sgpHost;
+  });
 }
 
 export async function resolveSgpHost(puuid: string, token: string): Promise<string> {

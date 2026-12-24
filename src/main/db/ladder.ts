@@ -38,11 +38,17 @@ const UPLOADER = `COALESCE(
 
 // An account switched off in Settings sends nothing. Its other summoner rows share the Riot ID, and
 // hiding any of them counts.
+// Nor does a game a hidden account only played in
 const SHOWN = `NOT EXISTS (SELECT 1 FROM summoner h
     WHERE h.puuid NOT IN (SELECT puuid FROM visible_summoner)
       AND (h.puuid = s.puuid
         OR (LOWER(TRIM(h.game_name)) = LOWER(TRIM(s.game_name))
-          AND LOWER(TRIM(h.tag_line)) = LOWER(TRIM(s.tag_line)))))`;
+          AND LOWER(TRIM(h.tag_line)) = LOWER(TRIM(s.tag_line)))
+        OR EXISTS (SELECT 1 FROM match_participants p
+          WHERE p.game_id = g.game_id
+            AND (p.puuid = h.puuid
+              OR (LOWER(TRIM(p.game_name)) = LOWER(TRIM(h.game_name))
+                AND LOWER(TRIM(p.tag_line)) = LOWER(TRIM(h.tag_line)))))))`;
 
 // Only games the League client reported. aramSince: left out, no ARAM game is pending
 export function pendingLadderGames(since: number, limit: number, aramSince = Infinity): number[] {

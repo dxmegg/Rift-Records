@@ -1,3 +1,4 @@
+import { Slider as UiSlider } from "@/components/ui/slider";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLocation } from "react-router-dom";
 import type { ChampionSkin } from "../../shared/api";
@@ -190,14 +191,7 @@ function Slider({
         {label}
         <span className="font-mono tabular-nums text-lol-text-bright">{Math.round(value)}%</span>
       </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="h-1.5 w-full cursor-pointer accent-[var(--theme-crimson)]"
-      />
+      <UiSlider min={min} max={max} value={value} onChange={onChange} />
     </label>
   );
 }

@@ -9,9 +9,10 @@ import { Panel } from "../components/Panel";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
+import { useHistoryScopeQueue } from "../lib/historyScope";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatNumber, formatTimeAgo } from "../lib/format";
-import { PageHeader } from "../components/SplashHero";
+import { StatHeader } from "../components/StatHeader";
 import { FilterChip } from "../components/FilterChip";
 import { Button } from "../components/ui/button";
 import { useViewState } from "../hooks/useViewState";
@@ -111,12 +112,14 @@ export default function Masteries() {
     false,
   );
   const scope = account === ALL_ACCOUNTS_SENTINEL ? "all" : account;
+  const queue = useHistoryScopeQueue();
   const stats = useScopedIpc<ChampionStats[]>(
-    () => window.api.getChampionStats(undefined, undefined, scope, "full"),
-    [scope],
+    () => window.api.getChampionStats(undefined, queue, scope, "full"),
+    [scope, queue],
   );
   const played = new Map((stats.data ?? []).map((row) => [row.champion_id, row]));
   const [sort, setSort] = useViewState<"points" | "level" | "name">("masteries.sort", "points");
+  const [layout, setLayout] = useViewState<"table" | "tiles">("masteries.layout", "table");
 
   const scoped = useMemo(
     () =>
@@ -146,44 +149,69 @@ export default function Masteries() {
 
   return (
     <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)]">
-      <PageHeader titleStyle="roomy" artKey="Aatrox" title="Masteries" />
-      {rows.length > 0 && (
-        <div className="relative -mt-6 grid grid-cols-2 gap-[var(--theme-space-gap)] min-[75rem]:grid-cols-[1.5fr_1fr_1fr_1fr]">
-          {rows.slice(0, 4).map((row) => {
-            const key = champData[row.championId]?.key;
-            return (
-              <button
-                key={row.championId}
-                type="button"
-                onClick={() => navigate(`/champions/${row.championId}`)}
-                className="on-art @container group relative flex h-[clamp(10rem,calc(var(--cw,1200px)*0.152),330px)] min-w-0 flex-col justify-end overflow-hidden rounded-inner border border-line bg-lol-card p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-lavender"
-              >
-                {key && (
-                  <img
-                    src={CHAMPION_SPLASH_URL(key)}
-                    alt=""
-                    decoding="async"
-                    className="absolute inset-0 h-full w-full object-cover object-[60%_20%] transition-transform duration-300 group-hover:scale-105"
-                    onError={(e) => {
-                      e.currentTarget.style.display = "none";
-                    }}
-                  />
-                )}
-                <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(0,0,0,0.85)_0%,rgba(0,0,0,0.35)_45%,transparent_75%)]" />
-                <span className="absolute left-4 top-4 rounded-item border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
-                  Level {row.level}
-                </span>
-                <span className="relative text-[min(20cqw,clamp(2rem,calc(var(--cw,1200px)*0.036),4rem))] font-bold leading-none tracking-[-0.045em] tabular-nums text-lol-text-bright">
-                  {formatNumber(row.points)}
-                </span>
-                <span className="relative mt-2 text-[1.0625rem] font-semibold text-lol-text-bright">
-                  {getChampionName(champData, row.championId)}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <StatHeader
+        artKey="Aatrox"
+        title="Masteries"
+        large
+        aboveStats={
+          rows.length > 0 ? (
+            <div className="grid grid-cols-2 gap-[var(--theme-space-gap)] min-[75rem]:grid-cols-[1.5fr_1fr_1fr_1fr]">
+              {rows.slice(0, 4).map((row) => {
+                const key = champData[row.championId]?.key;
+                return (
+                  <button
+                    key={row.championId}
+                    type="button"
+                    onClick={() => navigate(`/champions/${row.championId}`)}
+                    className="on-art @container group relative flex h-[clamp(10rem,calc(var(--cw,1200px)*0.152),330px)] min-w-0 flex-col justify-end overflow-hidden rounded-inner border border-line bg-lol-card p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+                  >
+                    {key && (
+                      <img
+                        src={CHAMPION_SPLASH_URL(key)}
+                        alt=""
+                        decoding="async"
+                        className="absolute inset-0 h-full w-full object-cover object-[60%_20%] transition-transform duration-300 group-hover:scale-105"
+                        onError={(e) => {
+                          e.currentTarget.style.display = "none";
+                        }}
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(0,0,0,0.85)_0%,rgba(0,0,0,0.35)_45%,transparent_75%)]" />
+                    <span className="absolute left-4 top-4 rounded-item border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
+                      Level {row.level}
+                    </span>
+                    <span className="relative text-[min(20cqw,clamp(2rem,calc(var(--cw,1200px)*0.036),4rem))] font-bold leading-none tracking-[-0.045em] tabular-nums text-lol-text-bright">
+                      {formatNumber(row.points)}
+                    </span>
+                    <span className="relative mt-2 text-[1.0625rem] font-semibold text-lol-text-bright">
+                      {getChampionName(champData, row.championId)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : undefined
+        }
+        stats={[
+          { label: "Mastery points", value: rows.length > 0 ? formatNumber(total) : "—" },
+          {
+            label: "Champions with mastery",
+            value: rows.length > 0 ? formatNumber(rows.length) : "—",
+          },
+          {
+            label: "Level 10 and up",
+            value: rows.length > 0 ? formatNumber(rows.filter((r) => r.level >= 10).length) : "—",
+          },
+          {
+            label: "No saved game",
+            value:
+              rows.length > 0 && stats.data
+                ? formatNumber(rows.filter((r) => !played.has(r.championId)).length)
+                : "—",
+            sub: "champions with mastery",
+          },
+        ]}
+      />
       <Panel variant="featured">
         {loading && !data && <EmptyState variant="roomy" text="Loading masteries..." />}
         {error && !data && (
@@ -210,7 +238,7 @@ export default function Masteries() {
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-section font-semibold tracking-[-0.044em] text-lol-text-bright">
-                  {rows.length} champions · {formatNumber(total)} points
+                  All champions
                 </h2>
                 <p className="mt-1 text-caption text-lol-text">
                   {account === ALL_ACCOUNTS_SENTINEL
@@ -233,6 +261,12 @@ export default function Masteries() {
                 )}
               </div>
               <div className="ml-auto flex items-center gap-1">
+                {(["table", "tiles"] as const).map((key) => (
+                  <FilterChip key={key} active={layout === key} onClick={() => setLayout(key)}>
+                    {{ table: "Table", tiles: "Tiles" }[key]}
+                  </FilterChip>
+                ))}
+                <span className="mx-2 h-5 w-px bg-line" />
                 {(["points", "level", "name"] as const).map((key) => (
                   <FilterChip key={key} active={sort === key} onClick={() => setSort(key)}>
                     {{ points: "Points", level: "Level", name: "Name" }[key]}
@@ -248,34 +282,69 @@ export default function Masteries() {
                 />
               </div>
             </div>
-            <div className="flex flex-col">
-              <div
-                className={`${COLUMNS} rounded-tile bg-white/[0.03] px-2 py-2.5 text-caption font-bold text-lol-text`}
-              >
-                <span>#</span>
-                <span />
-                <span>Champion</span>
-                <span>Level</span>
-                <span>Share of points</span>
-                <span className="text-right">Games</span>
-                <span className="text-right">Win rate</span>
-                <span className="text-right">Points</span>
+            {layout === "tiles" && (
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2">
+                {visible.map((row) => {
+                  const own = played.get(row.championId);
+                  return (
+                    <button
+                      key={row.championId}
+                      type="button"
+                      onClick={() => navigate(`/champions/${row.championId}`)}
+                      className="flex min-w-0 flex-col items-center gap-1 rounded-tile border border-lol-border/40 p-3 text-center transition-colors hover:bg-lavender/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+                    >
+                      <ChampionIcon
+                        championId={row.championId}
+                        size={64}
+                        className="rounded-tile"
+                      />
+                      <span className="w-full truncate text-body font-semibold text-lol-text-bright">
+                        {getChampionName(champData, row.championId)}
+                      </span>
+                      <span className="text-title font-bold tabular-nums text-lol-text-bright">
+                        {formatNumber(row.points)}
+                      </span>
+                      <span className="text-caption text-lol-text">Level {row.level}</span>
+                      <span className="text-caption tabular-nums text-lol-text">
+                        {own
+                          ? `${((own.wins / own.games) * 100).toFixed(0)}% · ${own.games} games`
+                          : "—"}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-              {visible.map((row) => (
-                <MasteryRow
-                  key={row.championId}
-                  championId={row.championId}
-                  name={getChampionName(champData, row.championId)}
-                  level={row.level}
-                  points={row.points}
-                  share={total > 0 ? (row.points / total) * 100 : 0}
-                  rank={rankOf.get(row.championId)}
-                  games={stats.data ? (played.get(row.championId)?.games ?? 0) : undefined}
-                  wins={played.get(row.championId)?.wins ?? 0}
-                  navigate={navigate}
-                />
-              ))}
-            </div>
+            )}
+            {layout === "table" && (
+              <div className="flex flex-col">
+                <div
+                  className={`${COLUMNS} rounded-tile bg-white/[0.03] px-2 py-2.5 text-caption font-bold text-lol-text`}
+                >
+                  <span>#</span>
+                  <span />
+                  <span>Champion</span>
+                  <span>Level</span>
+                  <span>Share of points</span>
+                  <span className="text-right">Games</span>
+                  <span className="text-right">Win rate</span>
+                  <span className="text-right">Points</span>
+                </div>
+                {visible.map((row) => (
+                  <MasteryRow
+                    key={row.championId}
+                    championId={row.championId}
+                    name={getChampionName(champData, row.championId)}
+                    level={row.level}
+                    points={row.points}
+                    share={total > 0 ? (row.points / total) * 100 : 0}
+                    rank={rankOf.get(row.championId)}
+                    games={stats.data ? (played.get(row.championId)?.games ?? 0) : undefined}
+                    wins={played.get(row.championId)?.wins ?? 0}
+                    navigate={navigate}
+                  />
+                ))}
+              </div>
+            )}
           </>
         )}
       </Panel>

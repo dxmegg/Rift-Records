@@ -87,7 +87,12 @@ function ArtBackdrop({ championId, strong = false }: { championId: number; stron
   );
 }
 
-export type LeadCard = { label: string; champion: ChampionStats; value: string; sub: string };
+export type LeadCard = {
+  label: string;
+  champion: Pick<ChampionStats, "champion_id">;
+  value: string;
+  sub: string;
+};
 
 // The four headline champions as art cards
 export function LeadCards({ cards, onOpen }: { cards: LeadCard[]; onOpen: (id: number) => void }) {

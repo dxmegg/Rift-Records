@@ -18,7 +18,9 @@ import { useViewState } from "../hooks/useViewState";
 import { formatNumber } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import { mergeItemsByName } from "../../shared/item-merge";
-import { PageHeader } from "../components/SplashHero";
+import { StatHeader } from "../components/StatHeader";
+import { LeadCards, type LeadCard } from "../components/ChampionMeta";
+import { useNavigate } from "react-router-dom";
 
 interface Row {
   id: number;
@@ -26,6 +28,20 @@ interface Row {
   wins: number;
   name: string;
   icon: ReactNode;
+}
+
+const percent = (r: Row) => `${((r.wins / r.count) * 100).toFixed(1)}%`;
+
+// Win rates of rarely seen picks are noise, so best and worst need this many games
+const MIN_RATED = 20;
+
+function highlights(rows: Row[]) {
+  const byCount = rows.slice().sort((a, b) => b.count - a.count);
+  const floor = Math.min(MIN_RATED, byCount[0]?.count ?? 0);
+  const rated = byCount
+    .filter((r) => r.count >= floor)
+    .sort((a, b) => b.wins / b.count - a.wins / a.count);
+  return { top: byCount[0], best: rated[0], worst: rated.at(-1), rarest: byCount.at(-1) };
 }
 
 const GRID = "grid grid-cols-[minmax(0,1fr)_64px_70px] items-center gap-2 px-2.5";
@@ -113,6 +129,7 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
 export default function MiscData() {
   const queue = useScopedQueue(undefined);
   const champData = useChampionData();
+  const navigate = useNavigate();
   const augmentData = useAugmentData(undefined);
   const itemData = useItemData(undefined);
   const { data, loading, error, refetch } = useScopedIpc<OtherPlayersStats>(
@@ -120,14 +137,80 @@ export default function MiscData() {
     [queue],
   );
 
+  const champions: Row[] = (data?.champions ?? []).map((r) => ({
+    ...r,
+    name: getChampionName(champData, r.id),
+    icon: <ChampionIcon championId={r.id} size={34} className="rounded-tile" />,
+  }));
+  const augments: Row[] = (data?.augments ?? []).map((r) => ({
+    ...r,
+    name: getAugmentName(augmentData, r.id),
+    icon: <AugmentIcon augmentId={r.id} size={34} />,
+  }));
+  const items: Row[] = mergeItemsByName(
+    (data?.items ?? []).map((r) => ({ item_id: r.id, picks: r.count, wins: r.wins })),
+    (itemId) => getItemName(itemData, itemId),
+  ).map((r) => ({
+    id: r.item_id,
+    count: r.picks,
+    wins: r.wins,
+    name: getItemName(itemData, r.item_id),
+    icon: <ItemIcon itemId={r.item_id} size={34} />,
+  }));
+
+  const champs = highlights(champions);
+  const leadCards: LeadCard[] = [
+    { label: "Most picked", row: champs.top, value: (r: Row) => `${formatNumber(r.count)} games` },
+    { label: "Best win rate", row: champs.best, value: percent },
+    { label: "Lowest win rate", row: champs.worst, value: percent },
+    {
+      label: "Rarest pick",
+      row: champs.rarest,
+      value: (r: Row) => `${formatNumber(r.count)} games`,
+    },
+  ].flatMap(({ label, row, value }) =>
+    row
+      ? [
+          {
+            label,
+            champion: { champion_id: row.id },
+            value: value(row),
+            sub: value(row).endsWith("%")
+              ? `${formatNumber(row.count)} games`
+              : `${percent(row)} win rate`,
+          },
+        ]
+      : [],
+  );
+  const augs = highlights(augments);
+  const its = highlights(items);
+  const stats = [
+    { label: "Most picked augment", row: augs.top },
+    { label: "Best augment", row: augs.best },
+    { label: "Most built item", row: its.top },
+    { label: "Best item", row: its.best },
+  ].map(({ label, row }) => ({
+    label,
+    value: row?.name ?? "—",
+    display: <span title={row?.name}>{row?.name ?? "—"}</span>,
+    sub: row ? `${percent(row)} win rate · ${formatNumber(row.count)} games` : undefined,
+  }));
+
   return (
     <div className="flex w-full flex-col gap-[var(--theme-space-gap)]">
-      <PageHeader
-        plainSubtitle
-        titleStyle="roomy"
+      <StatHeader
         artKey="Akali"
         title="Others’ picks"
         subtitle="What the other players in your games picked and built. Your own accounts are left out."
+        compactSubtitle
+        large
+        busy={loading}
+        aboveStats={
+          leadCards.length > 0 ? (
+            <LeadCards cards={leadCards} onOpen={(id) => navigate(`/champions/${id}`)} />
+          ) : undefined
+        }
+        stats={stats}
       />
       {!loading && error && (
         <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">
@@ -149,42 +232,13 @@ export default function MiscData() {
       <div
         className={
           data && !loading
-            ? "relative -mt-6 grid grid-cols-1 divide-y divide-line rounded-panel border border-line bg-lol-card xl:grid-cols-3 xl:divide-x xl:divide-y-0"
+            ? "grid grid-cols-1 divide-y divide-line rounded-panel border border-line bg-lol-card xl:grid-cols-3 xl:divide-x xl:divide-y-0"
             : "hidden"
         }
       >
-        <CountTable
-          title="Champions"
-          viewKey="champions"
-          rows={(data?.champions ?? []).map((r) => ({
-            ...r,
-            name: getChampionName(champData, r.id),
-            icon: <ChampionIcon championId={r.id} size={34} className="rounded-tile" />,
-          }))}
-        />
-        <CountTable
-          title="Augments"
-          viewKey="augments"
-          rows={(data?.augments ?? []).map((r) => ({
-            ...r,
-            name: getAugmentName(augmentData, r.id),
-            icon: <AugmentIcon augmentId={r.id} size={34} />,
-          }))}
-        />
-        <CountTable
-          title="Items"
-          viewKey="items"
-          rows={mergeItemsByName(
-            (data?.items ?? []).map((r) => ({ item_id: r.id, picks: r.count, wins: r.wins })),
-            (itemId) => getItemName(itemData, itemId),
-          ).map((r) => ({
-            id: r.item_id,
-            count: r.picks,
-            wins: r.wins,
-            name: getItemName(itemData, r.item_id),
-            icon: <ItemIcon itemId={r.item_id} size={34} />,
-          }))}
-        />
+        <CountTable title="Champions" viewKey="champions" rows={champions} />
+        <CountTable title="Augments" viewKey="augments" rows={augments} />
+        <CountTable title="Items" viewKey="items" rows={items} />
       </div>
     </div>
   );

@@ -19,6 +19,11 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.2**
+
+- **(IMPROVED)** Help, Others' picks, Masteries, Live Game and Tools pages; safer backups, imports and repairs
+- Various small fixes
+
 **1.3.1**
 
 - **(NEW)** 30 achievements with Objectives, Skill and Records groups
@@ -43,12 +48,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(NEW)** Redesigned interface, collapsible rail, Masteries and Tools pages
 - **(IMPROVED)** Rebuilt match page and expanded match cards
 - **(CHANGED)** "After the game" moved to developer mode
-
-**1.1.7**
-
-- **(NEW)** Hover a score to see each rating part against your other games on the same champion
-- **(IMPROVED)** Safer exports and updater; vision and CS graded against your own team
-- Various small fixes
 
 ## Features
 

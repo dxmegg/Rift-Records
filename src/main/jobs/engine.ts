@@ -119,6 +119,11 @@ export function createJobEngine(deps: EngineDeps) {
   }
 
   // The title of the job writing to the database, so other writers outside can wait for it
+  // Any job at all, reading ones included: a restore closes the database under it
+  function active(): string | null {
+    return [...running.values()][0]?.snap.title ?? null;
+  }
+
   function writer(): string | null {
     return [...running.values()].find((job) => job.spec.writes)?.snap.title ?? null;
   }
@@ -246,5 +251,5 @@ export function createJobEngine(deps: EngineDeps) {
     return { jobs: structuredClone(jobs), logs: [...logs] };
   }
 
-  return { start, stop, pause, resume, state, flush, writer };
+  return { start, stop, pause, resume, state, flush, writer, active };
 }

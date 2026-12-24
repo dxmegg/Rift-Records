@@ -91,4 +91,6 @@ export async function startUpdater() {
   if ((await window.api.getLcuStatus()) === "ingame") return;
   await window.api.setSetting("update_attempted", info.latest);
   await installUpdate();
+  // Held back by a running job, not by the release: the next start tries again
+  if (state.error?.includes("is running")) await window.api.setSetting("update_attempted", "");
 }

@@ -7,6 +7,7 @@ import {
   statsSource,
   EXCLUDED_ITEM_IDS,
   EXCLUDED_STATS_SQL,
+  firstAugmentSlot,
 } from "../filters";
 import { TRINKET_ITEM_IDS } from "./items";
 
@@ -32,6 +33,9 @@ export function getAugmentStatsAll(
   applyQueueFilter(where, params, queue);
   where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
   pushTimeFilter(where, params, timePeriod);
+  const oncePerPlayer = account
+    ? firstAugmentSlot("match_participant_augments", "mpa", ["game_id", "participant_id"])
+    : firstAugmentSlot("game_augments", "ga", ["game_id"]);
   const augmentId = account ? "mpa.augment_id" : "ga.augment_id";
   const augmentSource = account
     ? `FROM match_participant_augments mpa
@@ -54,7 +58,7 @@ export function getAugmentStatsAll(
            AVG(ps.assists) as assists,
            AVG(ps.score) as avgScore
     ${augmentSource}
-    WHERE ${where.join(" AND ")}
+    WHERE ${where.join(" AND ")} AND ${oncePerPlayer}
     GROUP BY ${augmentId}
     ORDER BY picks DESC
   `)
@@ -65,7 +69,7 @@ export function getAugmentStatsAll(
     .prepare(`
     SELECT ${augmentId} as augment_id, ps.champion_id, COUNT(*) as picks
     ${augmentSource}
-    WHERE ${where.join(" AND ")}
+    WHERE ${where.join(" AND ")} AND ${oncePerPlayer}
     GROUP BY ${augmentId}, ps.champion_id
     ORDER BY picks DESC
   `)
@@ -112,6 +116,9 @@ export function getAugmentStatsWithChampions(
       applyQueueFilter(where, params, queue);
       where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
       pushTimeFilter(where, params, timePeriod);
+      const oncePerPlayer = account
+        ? firstAugmentSlot("match_participant_augments", "mpa", ["game_id", "participant_id"])
+        : firstAugmentSlot("game_augments", "ga", ["game_id"]);
       const augmentId = account ? "mpa.augment_id" : "ga.augment_id";
       const augmentSource = account
         ? `FROM match_participant_augments mpa
@@ -130,7 +137,7 @@ export function getAugmentStatsWithChampions(
            SUM(ps.kills) as kills, SUM(ps.deaths) as deaths, SUM(ps.assists) as assists,
            AVG(ps.score) as avgScore
     ${augmentSource}
-    WHERE ${where.join(" AND ")}
+    WHERE ${where.join(" AND ")} AND ${oncePerPlayer}
     GROUP BY ${augmentId}
     ORDER BY picks DESC
   `)
@@ -148,7 +155,7 @@ export function getAugmentStatsWithChampions(
         .prepare(`
     SELECT ${augmentId} as augment_id, ps.champion_id, COUNT(*) as picks, SUM(ps.win) as wins
     ${augmentSource}
-    WHERE ${where.join(" AND ")}
+    WHERE ${where.join(" AND ")} AND ${oncePerPlayer}
     GROUP BY ${augmentId}, ps.champion_id
     ORDER BY picks DESC
   `)

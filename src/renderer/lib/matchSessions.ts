@@ -1,10 +1,10 @@
+import { SESSION_GAP_MS } from "../../shared/session.ts";
 import type { MatchListItem } from "../../shared/api";
 import { formatPatch } from "./format.ts";
 
 // A game played before this hour still belongs to the previous evening
 const DAY_START_HOUR = 5;
 // Games further apart than this (end of one to start of the next) are separate sessions
-const SESSION_GAP_MS = 90 * 60_000;
 
 export interface GroupStats {
   games: number;

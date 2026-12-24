@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import type { ChampionMatchupRow, MatchInsights } from "../../shared/api";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatNumber } from "../lib/format";
 import { matchupMinGames, MIN_GAMES, opponentLists } from "../lib/trendStats";
@@ -386,11 +386,11 @@ export function TrendsInsights({
 }) {
   const champData = useChampionData();
   const days = TRENDS_RANGE_DAYS[range] ?? undefined;
-  const insights = useIpc<MatchInsights>(
+  const insights = useScopedIpc<MatchInsights>(
     () => window.api.getMatchInsights(queue, account, days),
     [queue, account, days],
   );
-  const opponents = useIpc<ChampionMatchupRow[] | null>(
+  const opponents = useScopedIpc<ChampionMatchupRow[] | null>(
     () => window.api.getChampionMatchupList(null, undefined, queue, account, undefined, days),
     [queue, account, days],
   );

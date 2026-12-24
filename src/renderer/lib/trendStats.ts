@@ -1,4 +1,5 @@
 // Pure aggregations behind the Trends page; checked by scripts/check-trend-stats.mjs
+import { SESSION_GAP_MS } from "../../shared/session.ts";
 import type { TrendsAugments, TrendsData, TrendsDay, TrendsRange } from "../../shared/api";
 
 export type TimelineGame = {
@@ -11,7 +12,6 @@ export type TimelineGame = {
 export type Split = { label: string; games: number; wins: number };
 
 // A break longer than this starts a new sitting, as the recent sessions list does
-const SESSION_GAP_MS = 2 * 60 * 60 * 1000;
 const SESSION_SLOTS = [
   "1st game",
   "2nd game",

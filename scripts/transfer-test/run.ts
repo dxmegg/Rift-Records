@@ -19,6 +19,10 @@ import {
   getDbPath,
   db,
   insertGameFull,
+  backfillMissingTrackedRows,
+  setRiotSyncState,
+  upsertSummoner,
+  updateParticipantNames,
   refreshParticipantTelemetry,
   writeExportTo,
   importData,
@@ -39,6 +43,8 @@ import {
   checkScoreBackfill,
   repairDerivedScores,
   saveLiveGameData,
+  getChampionStatsAll,
+  getChampionAllyStats,
   getDashboardData,
   getTrendsData,
   getTrendsAugments,
@@ -221,6 +227,14 @@ async function seed(): Promise<void> {
   const aliceGames = (scope?: { queue: number; timePeriod?: "24h" }) =>
     listAccountsWithData(scope).find((a) => a.puuid === ALICE)?.gameCount ?? 0;
   assert.equal(listAccountsWithData()[0].uniqueGameCount, 4);
+  // 1003 has a row for both accounts and still counts once
+  assert.equal(getMatchSummary({ account: "all" }).games, 4);
+  // 1003: the second account played another champion, which the champion views keep
+  assert.ok(getChampionStatsAll(undefined, undefined, "all").some((c) => c.champion_id === 15));
+  // Hiding the account a shared game was recorded for leaves it to the other one
+  setSetting("hidden_accounts", JSON.stringify([BOB]));
+  assert.ok(getChampionAllyStats(15, undefined, undefined, ALICE).length > 0);
+  setSetting("hidden_accounts", "[]");
   const scope = { queue: 450, fromMs: 1_760_000_001_002, untilMs: 1_760_000_001_003 };
   assert.deepEqual(
     getMatchHistory(10, 0, { ...scope, lean: true }).matches.map((m) => m.game_id),
@@ -1365,6 +1379,20 @@ db.prepare("UPDATE games SET raw_gz = ? WHERE game_id = 3213").run(
 assert.equal(rebuildGamesFromRaw([3213]).rebuilt, 1);
 // A repair replaces a stored zero with what the payload holds, other saved values stay
 assert.deepEqual(laterStats.get(), [0, 11, 4, 10]);
+// A renamed account keeps its row, though the stored game holds another id and the old name
+upsertSummoner({ puuid: ALICE, gameName: "Player0", tagLine: "EUNE", platform: "EUN1" }, "lcu");
+Object.assign(olderPayload.participants[0], { puuid: "old-id", riotIdGameName: "OldName" });
+db.prepare("UPDATE games SET raw_gz = ? WHERE game_id = 3213").run(
+  zlib.gzipSync(JSON.stringify(olderPayload)),
+);
+assert.equal(rebuildGamesFromRaw([3213]).rebuilt, 1);
+assert.equal(
+  db
+    .prepare("SELECT puuid FROM match_participants WHERE game_id = 3213 AND participant_id = 1")
+    .pluck()
+    .get(),
+  ALICE,
+);
 
 // ---- a file that breaks off halfway still gets the repairs after its games ----
 const whole = zlib.gunzipSync(fs.readFileSync(exportFile));
@@ -1912,6 +1940,9 @@ await writeExportTo(deletedFile);
 await openDb("deleted-imported");
 await importData(deletedFile);
 assert.equal(isDeletedGame(1001), true);
+// An older file that still holds the game does not bring it back
+await importData(exportFile);
+assert.equal(db.prepare("SELECT 1 FROM games WHERE game_id = 1001").get(), undefined);
 assert.equal(isDeletedGame(1999), false);
 
 // Late summary data rescores the lobby, including both tracked accounts.
@@ -2321,18 +2352,26 @@ const apiUrl = "https://api.github.com/repos/dxmegg/Rift-Records/releases?per_pa
 const updaterWindow = new BrowserWindow() as never;
 try {
   serve({});
-  const foreign = await downloadAndInstall(updaterWindow, "https://evil.example/setup.exe");
+  const foreign = await downloadAndInstall(
+    updaterWindow,
+    "https://evil.example/setup.exe",
+    () => null,
+  );
   assert.deepEqual([foreign.success, requested.length], [false, 0]);
 
+  const busy = await downloadAndInstall(updaterWindow, releaseUrl, () => "Import");
+  assert.match(busy.error ?? "", /while Import is running/);
+  assert.equal(requested.length, 0);
+
   serve({ [apiUrl]: releases() });
-  const unsigned = await downloadAndInstall(updaterWindow, releaseUrl);
+  const unsigned = await downloadAndInstall(updaterWindow, releaseUrl, () => null);
   assert.match(unsigned.error ?? "", /no checksum/);
   assert.deepEqual(requested, [apiUrl]);
 
   const wrongDigest = `sha256:${"0".repeat(64)}`;
   serve({ [apiUrl]: releases(wrongDigest), [releaseUrl]: () => new Response(Buffer.from("abc")) });
   await checkForUpdate();
-  const tampered = await downloadAndInstall(updaterWindow, releaseUrl);
+  const tampered = await downloadAndInstall(updaterWindow, releaseUrl, () => null);
   assert.match(tampered.error ?? "", /integrity check/);
 } finally {
   globalThis.fetch = realFetch;
@@ -2448,6 +2487,15 @@ for (const hidden of [ALICE, "alice-old"]) {
 }
 setSetting("hidden_accounts", "[]");
 db.prepare("DELETE FROM summoner WHERE puuid = 'alice-old'").run();
+
+// A hidden account that only played in the game holds it back too
+db.prepare(
+  "INSERT INTO summoner (puuid, game_name, tag_line, updated_at) VALUES (?, NULL, NULL, 1)",
+).run(clientId(2));
+setSetting("hidden_accounts", JSON.stringify([clientId(2)]));
+assert.equal(ladderMatch(2), null);
+setSetting("hidden_accounts", "[]");
+db.prepare("DELETE FROM summoner WHERE puuid = ?").run(clientId(2));
 assert.deepEqual(pendingLadderGames(0, 10), [1, 2]);
 
 markLadderUpload(2, "created");
@@ -2565,5 +2613,53 @@ assert.equal(getTeammateDetail("x1", undefined, "enemies", "full", "nobody"), nu
 assert.deepEqual(getTeammateStats(undefined, "friends", "full", "nobody"), []);
 assert.deepEqual(getTeammateChampions(undefined, "friends", "full", "nobody"), []);
 assert.deepEqual(getTeammateGroups(undefined, "full", "nobody"), []);
+// A second saved account gets its own row for a game only the first one stored
+await openDb("shared-game");
+await seed();
+assert.ok(insertGameFull(game(1005, ALICE, BOB), ALICE, "lcu"));
+const bobRow = () =>
+  db
+    .prepare(
+      "SELECT champion_id FROM tracked_game_stats WHERE game_id = 1005 AND puuid = ? LIMIT 1",
+    )
+    .get(BOB);
+assert.equal(bobRow(), undefined);
+assert.equal(backfillMissingTrackedRows(), 1);
+assert.deepEqual(bobRow(), { champion_id: 15 });
+assert.equal(backfillMissingTrackedRows(), 0);
+
+// Only a history download moves the last sync time; reading the client keeps it
+const syncedAt = () =>
+  db.prepare("SELECT last_sync_at FROM riot_sync_state WHERE puuid = ? LIMIT 1").get(BOB);
+setRiotSyncState(BOB, "eun1", false);
+assert.deepEqual(syncedAt(), { last_sync_at: null });
+setRiotSyncState(BOB, "eun1", true);
+const first = syncedAt();
+setRiotSyncState(BOB, "euw1", false);
+assert.deepEqual(syncedAt(), first);
+
+// An answer from the client with blank fields leaves the stored account as it was
+const bobAccount = () =>
+  db
+    .prepare(
+      "SELECT game_name, tag_line, profile_icon, platform, summoner_level FROM summoner WHERE puuid = ? LIMIT 1",
+    )
+    .get(BOB);
+const bobBefore = bobAccount();
+const blank = { puuid: BOB, gameName: "", tagLine: "", displayName: "", platform: "" };
+upsertSummoner({ ...blank, summonerLevel: 0 }, "lcu");
+saveAccountSnapshot({ ...blank, summonerLevel: 0 });
+assert.deepEqual(bobAccount(), bobBefore);
+// Nor does a blank tag strip the tag from that account's matches
+updateParticipantNames(BOB, "Bobby", "");
+assert.deepEqual(
+  db
+    .prepare(
+      "SELECT game_name, tag_line FROM match_participants WHERE game_id = 1005 AND puuid = ? LIMIT 1",
+    )
+    .get(BOB),
+  { game_name: "Bobby", tag_line: "EUNE" },
+);
+
 closeDatabase();
 console.log("transfer checks passed");

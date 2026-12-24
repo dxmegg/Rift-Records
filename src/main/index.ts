@@ -171,7 +171,7 @@ function createWindow(): BrowserWindow {
 
   // Load renderer
   const loadRenderer = () => {
-    if (process.env.ELECTRON_RENDERER_URL) {
+    if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
       void mainWindow?.loadURL(process.env.ELECTRON_RENDERER_URL).catch(() => undefined);
     } else {
       void mainWindow
@@ -185,7 +185,10 @@ function createWindow(): BrowserWindow {
   // (the dev server still warming up, a network-service restart) used to leave a blank window until
   // someone pressed Ctrl+R. Reload by itself a couple of times instead.
   let reloads = 0;
+  let lastReload = 0;
   const reload = (why: string) => {
+    if (Date.now() - lastReload > 10 * 60_000) reloads = 0;
+    lastReload = Date.now();
     if (reloads >= 3 || !mainWindow) return;
     reloads++;
     console.warn(`[window] reloading renderer (${why}), attempt ${reloads}`);
@@ -240,7 +243,12 @@ function createWindow(): BrowserWindow {
   // Close behavior: minimize to tray (default) or quit
   mainWindow.on("close", (event) => {
     if (!isQuitting) {
-      const minimizeToTray = getSetting("minimize_to_tray");
+      let minimizeToTray: string | null = null;
+      try {
+        minimizeToTray = getSetting("minimize_to_tray");
+      } catch {
+        // A restore has the database closed: hide, the safe choice
+      }
       if (minimizeToTray !== "false") {
         event.preventDefault();
         mainWindow?.hide();
@@ -388,7 +396,9 @@ app
     startAccountWatcher();
     startBackupSchedule();
     // One notice after the other
-    void startReports(win).then(() => startLadder(win));
+    void startReports(win)
+      .then(() => startLadder(win))
+      .catch((err: unknown) => console.warn("[startup] reports or ranking failed to start:", err));
     setTimeout(() => {
       try {
         const result = reconcileAllParticipantNames();
@@ -406,12 +416,18 @@ app
     app.quit();
   });
 
+let finalFetchRunning = false;
 app.on("before-quit", async (event) => {
   isQuitting = true;
+  if (finalFetchRunning) {
+    event.preventDefault();
+    return;
+  }
 
   if (!didFinalFetch && isClientConnected()) {
     event.preventDefault();
     didFinalFetch = true;
+    finalFetchRunning = true;
     try {
       console.log("Fetching games before quit...");
       // Bounded: the LCU request has no timeout of its own, and a client that
@@ -427,6 +443,7 @@ app.on("before-quit", async (event) => {
     } catch (err) {
       console.log("Final fetch on quit failed:", err);
     }
+    finalFetchRunning = false;
     stopPolling();
     app.quit();
   } else {

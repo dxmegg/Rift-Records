@@ -3,7 +3,7 @@ import { Augments } from "../components/trends/Augments";
 import { DeathSummaryView } from "../components/DeathSummaryView";
 import { TrendsInsights } from "../components/TrendsInsights";
 import { useActiveAccount } from "../hooks/useActiveAccount";
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { useViewState } from "../hooks/useViewState";
 import { TRENDS_RANGE_DAYS } from "../../shared/trendsRange";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
@@ -29,7 +29,7 @@ export default function Trends() {
     "trends.deathChampion",
     undefined,
   );
-  const { data, error, refetch } = useIpc<TrendsData>(
+  const { data, error, refetch } = useScopedIpc<TrendsData>(
     () => window.api.getTrends(scopedQueue, account, timeRange, undefined),
     [scopedQueue, account, timeRange],
   );
