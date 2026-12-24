@@ -393,6 +393,8 @@ export async function recordTick() {
       };
       restoreRecording(started);
       recording = started;
+      // Belongs to this game only: the next one must not inherit it
+      lastChampSelect = null;
     }
     recording.misses = 0;
     recording.snapshot = snap;

@@ -198,7 +198,7 @@ export async function syncFullMatchData(): Promise<void> {
       }
       if (miss !== "next-round") fullDataTried.add(gameId);
       // Like the downloader does, so restarts stop asking
-      if (miss === "set-aside") db.markIgnoredGame(gameId);
+      if (miss === "set-aside" && hostServesSavedAccounts()) db.markIgnoredGame(gameId);
     }
   }
 }
@@ -359,6 +359,15 @@ async function probeSgpHost(puuid: string, token: string, skip?: string): Promis
   }
 
   return null;
+}
+
+// One history server is asked for every account. Its "no such game" says nothing about an account
+// of another region, so such a miss must not set a game aside for good.
+export function hostServesSavedAccounts(): boolean {
+  return db.savedPlatforms().every((platform) => {
+    const host = SGP_HOST_BY_REGION[platform] ?? SGP_HOST_BY_REGION[platform.replace(/\d+$/, "")];
+    return !host || !sgpHost || host === sgpHost;
+  });
 }
 
 export async function resolveSgpHost(puuid: string, token: string): Promise<string> {

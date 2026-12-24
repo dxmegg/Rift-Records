@@ -3,7 +3,6 @@ import { BrowserWindow } from "electron";
 import * as db from "../db";
 import { invalidateDashboardCache } from "../db/dashboard-cache";
 import type { CurrentSummoner, GamesUpdate } from "../../shared/api";
-import { accountByRiotId, regionalRoute } from "../riot-api";
 import { ladderAwaits, sendPendingLadderGames } from "../ladder";
 import {
   friendlyErrorMessage,
@@ -82,35 +81,7 @@ async function runBackfillForAccount(
     account = { ...account, puuid: savedPuuid };
   }
 
-  const { gameName, tagLine, platform } = account;
-  let realPuuid = account.puuid;
-  if (gameName && tagLine) {
-    try {
-      console.log(`[backfill] puuid resolve by Riot ID (lcuPuuidLen=${account.puuid.length})`);
-      const riotAccount = await accountByRiotId(
-        regionalRoute(platform),
-        platform,
-        gameName,
-        tagLine,
-      );
-      realPuuid = riotAccount.puuid;
-      console.log(`[backfill] resolved real Riot PUUID (len=${realPuuid.length})`);
-      if (realPuuid.length !== 78) {
-        console.warn(
-          `[backfill] WARNING: resolved puuid has length ${realPuuid.length}, expected 78 — Riot API may reject it`,
-        );
-      }
-    } catch (err) {
-      console.warn(
-        `[backfill] FAILED to resolve real Riot PUUID — falling back to LCU UUID (len=${account.puuid.length}). DB writes will use a 36-char key.`,
-        err,
-      );
-    }
-  } else {
-    console.warn(
-      `[backfill] FAILED to resolve real Riot PUUID — account has no usable gameName/tagLine; falling back to LCU UUID (len=${account.puuid.length}). DB writes will use a 36-char key.`,
-    );
-  }
+  const { platform } = account;
 
   const token = await fetchSgpToken();
   const host = await resolveSgpHost(account.puuid, token);
@@ -123,7 +94,7 @@ async function runBackfillForAccount(
   // too. Tracked per account, since a newly added one still needs a full walk.
   const completedKey = `backfill_complete_${account.puuid}`;
   const walkedBefore = !forceFull && db.getSetting(completedKey) === "1";
-  console.log(`[backfill] start: puuid len=${realPuuid.length} platform=${platform}`);
+  console.log(`[backfill] start: platform=${platform}`);
 
   const walk = (from: string) =>
     fetchAllMatchIds(
@@ -295,8 +266,7 @@ export async function fetchNewGames(
   win?: BrowserWindow | null,
   knownSummoner?: any,
 ): Promise<void> {
-  await connect();
-
+  // No connect() first: it searches for the client process, and a failed request reconnects itself
   const summoner = knownSummoner ?? (await getCurrentSummoner());
   const savedPuuid = db.upsertSummoner(summoner, "lcu");
   const trackedSummoner =

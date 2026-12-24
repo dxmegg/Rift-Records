@@ -147,6 +147,7 @@ export {
   getAllPuuids,
   getVisiblePuuids,
   listSavedSummoners,
+  savedPlatforms,
   deleteSavedSummoner,
   handOverOwnedGames,
   setRiotSyncState,

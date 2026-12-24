@@ -65,6 +65,7 @@ import {
   fetchFullMatchData,
   fetchSgpToken,
   resolveSgpHost,
+  hostServesSavedAccounts,
   SgpHttpError,
 } from "./lcu/historyService";
 
@@ -320,7 +321,7 @@ async function runGames(
         if (notFound(err)) {
           current.skipped++;
           // Set aside so later gap fills don't ask again; Refresh stored still includes it
-          db.markIgnoredGame(game.gameId);
+          if (hostServesSavedAccounts()) db.markIgnoredGame(game.gameId);
           addRow(
             run,
             game.gameId,
@@ -485,59 +486,76 @@ async function runSgpBulk(run: Run): Promise<void> {
   const queueOf = new Map(targets.map((g) => [g.gameId, g.queueId]));
   current.phase = "downloading";
   let saved = 0;
-  for (const batch of planBatches(ids, wanted)) {
-    await run.ctx.checkpoint();
-    const from = batch.startIndex + 1;
-    const to = batch.startIndex + batch.count;
-    current.step = `${accountStep(run)} · games ${from}–${to} of ${ids.length}`;
-    emitSoon();
-    const onWait = (until: number | null) => {
-      current.waitUntil = until;
-      if (until) log("warn", `429 from the match history service, waiting until it clears`);
+  const fetchListed = async (ids: number[], wanted: Set<number>): Promise<number[]> => {
+    const missing: number[] = [];
+    for (const batch of planBatches(ids, wanted)) {
+      await run.ctx.checkpoint();
+      const from = batch.startIndex + 1;
+      const to = batch.startIndex + batch.count;
+      current.step = `${accountStep(run)} · games ${from}–${to} of ${ids.length}`;
       emitSoon();
-    };
-    const session = await sgp(run.account.puuid);
-    const summaries = await fetchSgpBatch(
-      session,
-      run.account.puuid,
-      "SUMMARY",
-      batch,
-      onWait,
-      signal,
-    );
-    await sleepUnlessAborted(LOCAL_GAP_MS, signal);
-    const details = await fetchSgpBatch(
-      session,
-      run.account.puuid,
-      "DETAILS",
-      batch,
-      onWait,
-      signal,
-    );
-    if (signal.aborted) return;
-    current.bytes += summaries.bytes + details.bytes;
-    const inBatch = ids.slice(batch.startIndex, batch.startIndex + batch.count);
-    const stored = storeSgpBatch(summaries.games, details.games, wanted);
-    const got = new Set(stored.map((game) => game.gameId));
-    for (const game of stored) {
-      const added = game.timelineFrames
-        ? `summary + timeline (${game.timelineFrames} frames)`
-        : "summary (no timeline)";
-      addRow(run, game.gameId, game.queueId, "saved", added);
+      const onWait = (until: number | null) => {
+        current.waitUntil = until;
+        if (until) log("warn", `429 from the match history service, waiting until it clears`);
+        emitSoon();
+      };
+      const session = await sgp(run.account.puuid);
+      const summaries = await fetchSgpBatch(
+        session,
+        run.account.puuid,
+        "SUMMARY",
+        batch,
+        onWait,
+        signal,
+      );
+      await sleepUnlessAborted(LOCAL_GAP_MS, signal);
+      const details = await fetchSgpBatch(
+        session,
+        run.account.puuid,
+        "DETAILS",
+        batch,
+        onWait,
+        signal,
+      );
+      if (signal.aborted) return missing;
+      current.bytes += summaries.bytes + details.bytes;
+      const inBatch = ids.slice(batch.startIndex, batch.startIndex + batch.count);
+      const stored = storeSgpBatch(summaries.games, details.games, wanted);
+      const got = new Set(stored.map((game) => game.gameId));
+      for (const game of stored) {
+        const added = game.timelineFrames
+          ? `summary + timeline (${game.timelineFrames} frames)`
+          : "summary (no timeline)";
+        addRow(run, game.gameId, game.queueId, "saved", added);
+      }
+      for (const id of inBatch) {
+        if (wanted.has(id) && !got.has(id)) missing.push(id);
+      }
+      current.done += stored.length;
+      saved += stored.length;
+      log("info", `${run.account.name}: games ${from}–${to}, ${stored.length} saved`);
+      if (saved >= NOTIFY_EVERY) {
+        saved = 0;
+        notifyGamesUpdated(win);
+      }
+      await sleepUnlessAborted(LOCAL_GAP_MS, signal);
     }
-    for (const id of inBatch) {
-      if (!wanted.has(id) || got.has(id)) continue;
-      current.failed++;
-      addRow(run, id, queueOf.get(id) ?? null, "failed", "", "Not in the service's answer");
-    }
-    current.done += stored.length;
-    saved += stored.length;
-    log("info", `${run.account.name}: games ${from}–${to}, ${stored.length} saved`);
-    if (saved >= NOTIFY_EVERY) {
-      saved = 0;
-      notifyGamesUpdated(win);
-    }
-    await sleepUnlessAborted(LOCAL_GAP_MS, signal);
+    return missing;
+  };
+
+  let missing = await fetchListed(ids, wanted);
+  if (missing.length > 0 && !signal.aborted) {
+    // A game played during the run shifts the list by a place: ask once more by the new positions
+    const again = await sgpIds(run);
+    current.phase = "downloading";
+    const left = new Set(missing);
+    const moved = await fetchListed(again, left);
+    const relisted = new Set(again);
+    missing = [...moved, ...missing.filter((id) => !relisted.has(id))];
+  }
+  for (const id of missing) {
+    current.failed++;
+    addRow(run, id, queueOf.get(id) ?? null, "failed", "", "Not in the service's answer");
   }
 }
 

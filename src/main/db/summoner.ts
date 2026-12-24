@@ -651,6 +651,13 @@ export function listSavedSummoners(): Array<{
   }>;
 }
 
+export function savedPlatforms(): string[] {
+  const rows = db
+    .prepare("SELECT DISTINCT platform FROM summoner WHERE platform IS NOT NULL")
+    .all() as { platform: string }[];
+  return rows.map((row) => row.platform.toUpperCase());
+}
+
 // Games whose owner is not a saved account, but which a saved account also played, go to that
 // account. Left alone they are hidden from every owner-based view, and an export → import would
 // rebuild their stats for the unsaved owner.
