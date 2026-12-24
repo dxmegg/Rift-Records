@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useDevMode } from "../hooks/useDevMode";
@@ -16,7 +16,15 @@ import {
   ZapIcon,
 } from "./icons";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import { DEV_ONLY_PATHS, LIVE_PATH, NAV_GROUPS, NAV_ICONS, TABS, isPathActive } from "./Sidebar";
+import {
+  type NavIcon,
+  DEV_ONLY_PATHS,
+  LIVE_PATH,
+  NAV_GROUPS,
+  NAV_ICONS,
+  TABS,
+  isPathActive,
+} from "./Sidebar";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { Check, ChevronDown, CircleHelp } from "lucide-react";
 import die from "../../../assets/die.png";
@@ -136,7 +144,7 @@ function Item({
 }: {
   to: string;
   label: string;
-  Icon: (props: { className?: string }) => ReactNode;
+  Icon: NavIcon;
   active: boolean;
   compact: boolean;
   dot?: boolean;
@@ -169,7 +177,7 @@ function GroupFlyout({
   dot,
 }: {
   label: string;
-  Icon: (props: { className?: string }) => ReactNode;
+  Icon: NavIcon;
   paths: string[];
   isActive: (to: string) => boolean;
   dot: boolean;

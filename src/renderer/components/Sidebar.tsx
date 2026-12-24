@@ -1,42 +1,40 @@
-import type { SVGProps } from "react";
+import type { ComponentType } from "react";
 import {
-  CoinsIcon,
-  CrosshairIcon,
-  FlameIcon,
-  GlobeIcon,
-  MedalIcon,
-  ShieldIcon,
-  SwordsIcon,
-  SparklesIcon,
-  TimerIcon,
-  TrendingUpIcon,
-  TrophyIcon,
-  StarIcon,
-  UserIcon,
-  UsersIcon,
-  LayersIcon,
-  ZapIcon,
-} from "./icons";
+  Award,
+  Backpack,
+  BadgeCheck,
+  Component,
+  Flag,
+  Handshake,
+  Hexagon,
+  History,
+  ListOrdered,
+  Radio,
+  Shuffle,
+  Swords,
+  Target,
+} from "lucide-react";
+import { TrendingUpIcon, TrophyIcon, UserIcon } from "./icons";
 
-export type NavIcon = (props: SVGProps<SVGSVGElement>) => React.JSX.Element;
+export type NavIcon = ComponentType<{ className?: string }>;
 
 export const NAV_ICONS: Record<string, NavIcon> = {
-  "/test": ZapIcon,
-  "/last-game": TimerIcon,
+  "/test": Radio,
+  "/last-game": Flag,
   "/profile": UserIcon,
-  "/match-history": MedalIcon,
-  "/champions": ShieldIcon,
-  "/items": CoinsIcon,
-  "/augments": SparklesIcon,
-  "/runes": FlameIcon,
-  "/masteries": SwordsIcon,
-  "/friends": UsersIcon,
+  "/match-history": History,
+  "/champions": Swords,
+  "/items": Backpack,
+  "/augments": Hexagon,
+  "/runes": Component,
+  "/masteries": Award,
+  "/friends": Handshake,
   "/trends": TrendingUpIcon,
-  "/ladder": GlobeIcon,
-  "/misc": LayersIcon,
-  "/achievements": StarIcon,
+  "/ladder": ListOrdered,
+  "/misc": Shuffle,
+  "/achievements": BadgeCheck,
   "/records": TrophyIcon,
-  "/challenges": CrosshairIcon,
+  "/challenges": Target,
 };
 
 export const TABS: Record<string, string> = {
