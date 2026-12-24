@@ -134,7 +134,7 @@ function TotalsTiles({ dashboard, period }: { dashboard: DashboardData; period: 
               />
             )}
             <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.05),rgba(0,0,0,0.78))]" />
-            <span className="relative self-start rounded-full border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
+            <span className="relative self-start rounded-item border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
               {tile.label}
             </span>
             <div className="relative">

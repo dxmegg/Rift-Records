@@ -92,7 +92,7 @@ export default function Achievements() {
                       <div className="text-panel font-semibold">
                         {label}
                         <div
-                          className={`text-caption ${done ? "text-lol-win" : "text-lavender"} ${index === 0 ? "absolute top-0 rounded-full bg-black/70 px-3 py-1" : ""}`}
+                          className={`text-caption ${done ? "text-lol-win" : "text-lavender"} ${index === 0 ? "absolute top-0 rounded-item bg-black/70 px-3 py-1" : ""}`}
                         >
                           {done ? "• Completed" : "• In progress"}
                         </div>
@@ -106,7 +106,7 @@ export default function Achievements() {
                     </div>
                     <div className="relative mt-3 h-1 rounded-full bg-white/15">
                       <div
-                        className={`h-full rounded-full ${done ? "bg-lol-win" : "bg-lavender"}`}
+                        className={`h-full rounded-item ${done ? "bg-lol-win" : "bg-lavender"}`}
                         style={{ width: Math.min(100, (value / goal) * 100) + "%" }}
                       />
                     </div>
@@ -230,7 +230,7 @@ export default function Achievements() {
                   <div className="text-caption text-lol-text">{a.description}</div>
                   <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                     <div
-                      className="h-full rounded-full"
+                      className="h-full rounded-item"
                       style={{
                         width: `${Math.min(100, a.fraction * 100)}%`,
                         backgroundColor: a.next === undefined ? color : TIERS[a.tier + 1].color,

@@ -95,7 +95,7 @@ export function NotificationCenter() {
       <PopoverTrigger
         title={label}
         aria-label={label}
-        className={`titlebar-no-drag relative flex size-[33px] items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+        className={`titlebar-no-drag relative flex size-[33px] items-center justify-center rounded-item border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
           open
             ? "border-lol-crimson/60 bg-lol-crimson/20 text-lol-text-bright"
             : "border-lol-border/60 bg-lol-card/60 text-lol-text hover:border-lol-crimson/40 hover:text-lol-text-bright"
@@ -103,7 +103,7 @@ export function NotificationCenter() {
       >
         <BellIcon className="h-[19px] w-[19px]" />
         {unread > 0 && (
-          <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-lol-crimson px-1 text-center text-caption font-bold leading-4 text-on-accent">
+          <span className="absolute -right-1 -top-1 min-w-4 rounded-item bg-lol-crimson px-1 text-center text-caption font-bold leading-4 text-on-accent">
             {unread > 9 ? "9+" : unread}
           </span>
         )}

@@ -87,7 +87,7 @@ function Stepper({
           type="button"
           aria-label={`Fewer ${label}`}
           onClick={() => onChange(Math.max(0, value - 1))}
-          className="grid size-8 place-items-center rounded-full border border-lol-border bg-lol-card text-[16px] hover:border-lol-crimson/60"
+          className="grid size-8 place-items-center rounded-item border border-lol-border bg-lol-card text-[16px] hover:border-lol-crimson/60"
         >
           −
         </button>
@@ -98,7 +98,7 @@ function Stepper({
           type="button"
           aria-label={`More ${label}`}
           onClick={() => onChange(value + 1)}
-          className="grid size-8 place-items-center rounded-full border border-lol-border bg-lol-card text-[16px] hover:border-lol-crimson/60"
+          className="grid size-8 place-items-center rounded-item border border-lol-border bg-lol-card text-[16px] hover:border-lol-crimson/60"
         >
           +
         </button>
@@ -266,7 +266,7 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
                 </div>
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/[0.08]">
                   <div
-                    className="h-full rounded-full bg-lol-win transition-[width] duration-300 ease-out"
+                    className="h-full rounded-item bg-lol-win transition-[width] duration-300 ease-out"
                     style={{ width: `${Math.min(100, (c.points / c.weight) * 100)}%` }}
                   />
                 </div>
@@ -320,7 +320,7 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
               </span>
             </div>
             <div className="my-2 h-1 rounded-full bg-white/10">
-              <div className="h-full rounded-full bg-lavender" style={{ width: c.weight + "%" }} />
+              <div className="h-full rounded-item bg-lavender" style={{ width: c.weight + "%" }} />
             </div>
             <p className="flex-1 text-[16px] leading-normal">{EXPLAIN[c.key]}</p>
             <p className="mt-2 text-[15px]">

@@ -32,7 +32,7 @@ function StatPills({ s }: { s: GroupStats }) {
       )}
       <Pill className="text-lol-text-bright">{kda.toFixed(2)} KDA</Pill>
       {s.avgScore != null && (
-        <Pill className="text-lol-text-bright">{s.avgScore.toFixed(0)} score</Pill>
+        <Pill className="text-lol-text-bright">{s.avgScore.toFixed(0)} rating</Pill>
       )}
     </>
   );
@@ -40,10 +40,10 @@ function StatPills({ s }: { s: GroupStats }) {
 
 export function DayHeader({ day, partial }: { day: MatchDay; partial?: boolean }) {
   return (
-    <div className="mb-3 mt-2">
+    <div className="mb-2 mt-1">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className="h-1.5 w-1.5 rounded-full bg-lavender" aria-hidden="true" />
-        <h2 className="text-section font-semibold tracking-[-0.03em] text-lol-text-bright">
+        <span className="h-4 w-1 rounded-item bg-lol-crimson" aria-hidden="true" />
+        <h2 className="text-title font-bold tracking-[-0.03em] text-lol-text-bright">
           {day.label}
         </h2>
         {day.dateLabel && <span className="text-body text-lol-text">{day.dateLabel}</span>}
@@ -60,7 +60,7 @@ export function DayHeader({ day, partial }: { day: MatchDay; partial?: boolean }
           </>
         )}
       </div>
-      <div className="mt-2 h-px bg-line" />
+      <div className="mt-1.5 h-px bg-line" />
     </div>
   );
 }
@@ -86,7 +86,7 @@ export function SessionHeader({
     ? "Session"
     : `Session ${session.index}${total > 1 ? ` of ${total}` : ""}`;
   return (
-    <div className="mb-2 flex flex-wrap items-center gap-3">
+    <div className="mb-1 flex flex-wrap items-center gap-3 px-1">
       <span className="text-body font-semibold text-lavender">{title}</span>
       {cut ? (
         <span className="text-body text-lol-text">More games load as you scroll</span>

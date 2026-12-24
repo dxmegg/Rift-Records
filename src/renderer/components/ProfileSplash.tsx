@@ -283,7 +283,7 @@ export function SplashPicker({
         title="Change header art"
         aria-label="Change header art"
         aria-expanded={open}
-        className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+        className={`flex h-7 w-7 items-center justify-center rounded-item border transition-colors ${
           open
             ? "border-lol-crimson/60 bg-lol-crimson/25 text-lol-text-bright"
             : "border-white/15 bg-black/40 text-lol-text hover:text-lol-text-bright"

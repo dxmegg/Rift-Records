@@ -33,7 +33,7 @@ export function RateTrack({ value, color }: { value: number; color: string }) {
   return (
     <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
       <div
-        className="grow-x h-full rounded-full"
+        className="grow-x h-full rounded-item"
         style={{ width: `${Math.min(100, Math.max(0, value))}%`, backgroundColor: color }}
       />
     </div>

@@ -23,6 +23,7 @@ import { dbg } from "../shared/debug";
 import { addQueueLabels } from "../shared/queues";
 import { fillPlaceholders } from "../shared/log-format";
 import "./global.css";
+import "./theme-experiment.css";
 
 // So the log names what React complained about, not "%s", and which components rendered it
 // (React has the component list in development only)

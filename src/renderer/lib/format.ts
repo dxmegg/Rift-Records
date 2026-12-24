@@ -117,3 +117,8 @@ export function formatBytes(bytes: number): string {
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
   return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
 }
+
+// A match length as "23m 55s": "23:55" reads as a time of day next to "3h ago"
+export function formatMatchLength(seconds: number): string {
+  return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}

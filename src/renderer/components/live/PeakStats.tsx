@@ -112,7 +112,7 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
                             )}
                           </dt>
                           {isRecord && (
-                            <span className="rounded-full bg-lol-gold px-2 py-0.5 text-caption font-bold text-lol-dark">
+                            <span className="rounded-item bg-lol-gold px-2 py-0.5 text-caption font-bold text-lol-dark">
                               Record
                             </span>
                           )}

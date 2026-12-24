@@ -216,7 +216,7 @@ export default function MatchDetailPage() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            className="w-fit rounded-full border border-line bg-lol-card px-3.5 py-1.5 text-nav font-medium text-lol-text-bright transition-colors hover:bg-card-active"
+            className="w-fit rounded-item border border-line bg-lol-card px-3.5 py-1.5 text-nav font-medium text-lol-text-bright transition-colors hover:bg-card-active"
           >
             ← Back
           </button>

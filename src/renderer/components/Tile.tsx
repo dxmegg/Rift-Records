@@ -43,7 +43,7 @@ export function Tile({
       {trackValue != null && (
         <div className="h-[5px] overflow-hidden rounded-full bg-white/[0.05]">
           <i
-            className="grow-x block h-full rounded-full"
+            className="grow-x block h-full rounded-item"
             style={{
               width: `${Math.max(0, Math.min(100, trackValue))}%`,
               background: trackColor ?? "var(--theme-text)",

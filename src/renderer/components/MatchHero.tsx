@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { MatchDetail, ParsedParticipant } from "../../shared/api";
 import { qualityMode } from "../../shared/queues";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { formatDuration, formatFullDate, formatPatch, kdaRatio } from "../lib/format";
+import { formatMatchLength, formatFullDate, formatPatch, kdaRatio } from "../lib/format";
 import { heroSentence, scoreOf, sidesOf, sum, teamOf } from "../lib/matchPlayers";
 import { kdaValue, qualityTier } from "../lib/quality";
 import { CountUp } from "./CountUp";
@@ -50,19 +50,19 @@ export function MatchHero({
         <button
           type="button"
           onClick={onBack}
-          className="w-fit rounded-full border border-line bg-black/45 px-3.5 py-1.5 text-nav font-medium text-lol-text-bright backdrop-blur transition-colors hover:bg-card-active"
+          className="w-fit rounded-item border border-line bg-black/45 px-3.5 py-1.5 text-nav font-medium text-lol-text-bright backdrop-blur transition-colors hover:bg-card-active"
         >
           ← Back
         </button>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-lol-text-bright">
           <span>{queueLabel(detail.game.queue_id)}</span>
           {detail.game.game_version && <span>· Patch {formatPatch(detail.game.game_version)}</span>}
-          <span className="tabular-nums">· {formatDuration(detail.game.game_duration)}</span>
+          <span className="tabular-nums">· {formatMatchLength(detail.game.game_duration)}</span>
           <span>· {formatFullDate(detail.game.game_creation)}</span>
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
-            <h1 className="text-[clamp(64px,calc(var(--cw,1200px)*0.074),145px)] font-[650] leading-[1.06] tracking-[-0.065em] text-lol-text-bright">
+            <h1 className="text-[length:var(--rr-display)] font-[650] leading-[1.06] tracking-[-0.065em] text-lol-text-bright">
               {result}
             </h1>
             {kills.length === 2 && (
@@ -83,7 +83,7 @@ export function MatchHero({
               </p>
             )}
           </div>
-          <div className="flex items-center gap-4 rounded-[18px] border border-white/10 bg-bg-base/80 px-5 py-4 backdrop-blur-sm">
+          <div className="flex items-center gap-4 rounded-panel border border-white/10 bg-bg-base/80 px-5 py-4 backdrop-blur-sm">
             <div>
               <div className="text-body font-semibold text-lol-text-bright">
                 {champion} ·{" "}

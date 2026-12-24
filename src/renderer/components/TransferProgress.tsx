@@ -30,7 +30,7 @@ export function TransferProgress({
         className="h-2.5 overflow-hidden rounded-full bg-white/10"
       >
         {percent === null ? (
-          !still && <div className="progress-sweep h-full w-1/3 rounded-full bg-lol-crimson" />
+          !still && <div className="progress-sweep h-full w-1/3 rounded-item bg-lol-crimson" />
         ) : (
           <div
             className="relative h-full overflow-hidden rounded-full bg-lol-crimson transition-[width] duration-500 ease-out"

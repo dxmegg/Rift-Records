@@ -88,7 +88,7 @@ function TeamRows({
                 </span>
                 <span className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
                   <span
-                    className={`block h-full rounded-full ${bar}`}
+                    className={`block h-full rounded-item ${bar}`}
                     style={{
                       width: `${maxDamage > 0 ? (p.totalDamageDealtToChampions / maxDamage) * 100 : 0}%`,
                     }}

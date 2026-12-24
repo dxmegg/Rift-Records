@@ -169,7 +169,7 @@ export default function Challenges() {
                   <div className="flex flex-col gap-1.5 lg:col-start-2 lg:row-start-1">
                     <div className="h-1 overflow-hidden rounded-full bg-white/[0.08]">
                       <div
-                        className="h-full rounded-full"
+                        className="h-full rounded-item"
                         style={{
                           width: `${complete ? 100 : fraction(c) * 100}%`,
                           backgroundColor: color,

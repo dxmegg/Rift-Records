@@ -160,7 +160,7 @@ function QueueProgress({ elapsed, estimated }: { elapsed: number; estimated: num
     <div>
       <div className="h-1.5 overflow-hidden rounded-full bg-card-active" aria-hidden="true">
         <div
-          className="h-full rounded-full bg-lol-crimson motion-safe:transition-[width] motion-safe:duration-700"
+          className="h-full rounded-item bg-lol-crimson motion-safe:transition-[width] motion-safe:duration-700"
           style={{ width: `${Math.min(100, (elapsed / estimated) * 100)}%` }}
         />
       </div>
@@ -500,7 +500,7 @@ function AccountCard({ p, wide }: { p: ClientProfile; wide: boolean }) {
             Lv {p.level}
             <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-card-active">
               <span
-                className="block h-full rounded-full bg-lol-assist"
+                className="block h-full rounded-item bg-lol-assist"
                 style={{ width: `${p.xpPercent}%` }}
               />
             </span>

@@ -71,7 +71,7 @@ const MasteryRow = memo(function MasteryRow({
         title={`${share.toFixed(1)}% of all mastery points`}
       >
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
-          <span className="block h-full rounded-full bg-lavender" style={{ width: `${share}%` }} />
+          <span className="block h-full rounded-item bg-lavender" style={{ width: `${share}%` }} />
         </span>
         <span className="w-16 text-right text-caption tabular-nums text-lol-text">
           {share.toFixed(1)}%
@@ -136,7 +136,7 @@ export default function Masteries() {
                   />
                 )}
                 <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(0,0,0,0.85)_0%,rgba(0,0,0,0.35)_45%,transparent_75%)]" />
-                <span className="absolute left-4 top-4 rounded-full border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
+                <span className="absolute left-4 top-4 rounded-item border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
                   Level {row.level}
                 </span>
                 <span className="relative text-[min(20cqw,clamp(2rem,calc(var(--cw,1200px)*0.036),4rem))] font-bold leading-none tracking-[-0.045em] tabular-nums text-lol-text-bright">

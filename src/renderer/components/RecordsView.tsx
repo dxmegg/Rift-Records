@@ -547,7 +547,7 @@ export function RecordsView({
                       type="button"
                       aria-label={dir < 0 ? "Previous personal bests" : "Next personal bests"}
                       onClick={() => scrollStrip(dir)}
-                      className="h-9 w-9 rounded-full bg-card-active text-section leading-none text-lol-text-bright transition-colors hover:bg-white/20"
+                      className="h-9 w-9 rounded-item bg-card-active text-section leading-none text-lol-text-bright transition-colors hover:bg-white/20"
                     >
                       {dir < 0 ? "‹" : "›"}
                     </button>
@@ -603,7 +603,7 @@ export function RecordsView({
               type="button"
               key={group.id}
               onClick={() => jumpTo(group.id)}
-              className="flex items-center gap-1.5 rounded-full bg-card-active px-3 py-2 text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
+              className="flex items-center gap-1.5 rounded-item bg-card-active px-3 py-2 text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
             >
               <i className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
               {group.title}

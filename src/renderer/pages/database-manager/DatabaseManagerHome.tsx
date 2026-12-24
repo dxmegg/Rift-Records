@@ -47,7 +47,7 @@ function Card({ title, to, children }: { title: string; to?: string; children: R
       <div className="flex items-baseline justify-between gap-2">
         <div className="font-display text-title font-semibold text-lol-text-bright">{title}</div>
         {to && (
-          <span className="text-label rounded-full bg-card-active px-2 py-1 text-lol-text">
+          <span className="text-label rounded-item bg-card-active px-2 py-1 text-lol-text">
             Open
           </span>
         )}

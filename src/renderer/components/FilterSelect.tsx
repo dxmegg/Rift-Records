@@ -47,12 +47,12 @@ export function FilterSelect<T extends string | number>(props: NewFilterSelectPr
             disabled={props.disabled}
             className={`inline-flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--theme-bg-deep)] disabled:cursor-not-allowed disabled:opacity-50 ${
               props.variant === "segmented"
-                ? `rounded-full px-5 py-1.5 text-body font-semibold ${
+                ? `rounded-item px-5 py-1.5 text-body font-semibold ${
                     open || props.value !== undefined
                       ? "bg-button text-on-button"
                       : "text-lol-text hover:text-lol-text-bright"
                   }`
-                : `rounded-full border px-3 py-1 text-caption font-medium ${
+                : `rounded-item border px-3 py-1 text-caption font-medium ${
                     open || props.value !== undefined
                       ? "border-transparent bg-button text-on-button"
                       : "border-line bg-lol-card text-lol-text hover:bg-card-active hover:text-lol-text-bright"

@@ -102,7 +102,7 @@ export default function ItemDetail() {
               {back}
               <Button
                 type="button"
-                className="rounded-full bg-button px-4 text-on-button hover:bg-white/85"
+                className="rounded-item bg-button px-4 text-on-button hover:bg-white/85"
                 onClick={() =>
                   document.getElementById("recent-games")?.scrollIntoView({ behavior: "smooth" })
                 }

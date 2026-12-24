@@ -354,7 +354,7 @@ export default function Live() {
           className={`flex flex-col gap-3 @min-[1000px]:grid @min-[1000px]:grid-cols-[clamp(340px,32%,540px)_minmax(0,1fr)] @min-[1000px]:has-[[data-full-stats]]:items-start ${view === "Overview" ? "" : "@min-[1000px]:items-start"}`}
         >
           <div
-            className="order-2 flex w-fit flex-wrap gap-1 rounded-full border border-line bg-lol-card/95 p-1 @min-[1000px]:-order-1 @min-[1000px]:col-span-2"
+            className="order-2 flex w-fit flex-wrap gap-1 rounded-tile border border-line bg-lol-card/95 p-1 @min-[1000px]:-order-1 @min-[1000px]:col-span-2"
             role="group"
             aria-label="Live game view"
           >

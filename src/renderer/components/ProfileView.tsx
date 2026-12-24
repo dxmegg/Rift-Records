@@ -14,6 +14,7 @@ import { useScopedIpc } from "../hooks/useIpc";
 import { formatNumber, formatPlaytimeExact, formatTimeAgo } from "../lib/format";
 import type { DashboardData, ProfileData, ProfileRankedEntry } from "../lib/types";
 import { useScopedQueue } from "../lib/historyScope";
+import { qualityClass, qualityTier } from "../lib/quality";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { ChampionMastery } from "./ChampionMastery";
@@ -116,7 +117,7 @@ export function ProfileHeader({
                 />
                 <Badge
                   variant="outline"
-                  className="absolute -bottom-1 whitespace-nowrap left-1/2 -translate-x-1/2 rounded-full border-lol-border bg-lol-card px-2 text-caption font-semibold text-lol-text-bright"
+                  className="absolute -bottom-1 whitespace-nowrap left-1/2 -translate-x-1/2 rounded-item border-lol-border bg-lol-card px-2 text-caption font-semibold text-lol-text-bright"
                 >
                   Lv {level ?? "—"}
                 </Badge>
@@ -250,7 +251,20 @@ export function ProfileView({
           {
             label: "Win rate",
             value: winRate,
-            display: <span className="text-lavender">{winRate}</span>,
+            display: (
+              <span
+                className={qualityClass(
+                  qualityTier(
+                    "winRate",
+                    (dashboard.wins / decided) * 100,
+                    qualityMode(queue),
+                    decided,
+                  ),
+                )}
+              >
+                {winRate}
+              </span>
+            ),
           },
           {
             label: "Avg rating",
@@ -385,7 +399,7 @@ export function ProfileView({
                           <Progress
                             value={(saved.gameCount / Math.max(1, top[0].gameCount)) * 100}
                             className="mt-2 h-1 bg-white/[0.06]"
-                            indicatorClassName="rounded-full bg-lavender"
+                            indicatorClassName="rounded-item bg-lavender"
                           />
                         </div>
                       );

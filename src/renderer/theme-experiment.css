@@ -1,0 +1,143 @@
+/* EXPERIMENT: op.gg / blitz.gg inspired dark look. To revert, delete this file and its import in main.tsx.
+   Colours change in dark only; the squarer control corners live in shared components. */
+html:not([data-theme="light"]),
+html:not([data-theme="light"]) .on-art {
+  --theme-bg: #07050b;
+  --theme-bg-deep: #07050b;
+  --theme-bg-base: #07050b;
+  --theme-sidebar: #09060e;
+  --theme-topbar: rgba(9, 6, 14, 0.97);
+  --theme-card: #0e0a16;
+  --theme-card-hover: #161021;
+  --theme-card-active: #221834;
+  --theme-bg-elevated: #161021;
+  --theme-surface: #0e0a16;
+  --theme-surface-hover: #161021;
+  --theme-border: rgba(178, 148, 232, 0.12);
+  --theme-border-hover: rgba(150, 95, 240, 0.55);
+  --theme-text-bright: #f6f3fc;
+  --theme-text: #b4aac8;
+  --theme-foreground: #f6f3fc;
+  --theme-foreground-muted: #b4aac8;
+  --theme-foreground-subtle: #857a9f;
+  --theme-flint: #857a9f;
+  --theme-brand: #a66bff;
+  /* Wins stay green (global.css), losses red */
+  --theme-loss: #e84057;
+  --theme-loss-text: #ff6b7e;
+  --theme-negative: #ff6b7e;
+  --theme-defeat: #e84057;
+  --theme-button: #6d35c9;
+  --theme-on-button: #ffffff;
+  /* Tighter, denser corners */
+  --theme-radius-item: 4px;
+  --theme-radius-tile: 6px;
+  --theme-radius-card: 8px;
+  --theme-radius-panel: 10px;
+  --theme-radius-inner: 6px;
+  /* Page titles the size of a stats site header, matching Home */
+  --rr-display: clamp(32px, calc(var(--cw, 1200px) * 0.024), 48px);
+}
+/* Violet only as the default accent; Settings > Appearance > Accent still wins */
+html:not([data-theme="light"]):not([data-accent]) {
+  --theme-crimson: #6d35c9;
+  --accent-bright: #a66bff;
+  --accent-light: #c7a6ff;
+}
+/* The dark violet edge belongs to outer tiles only; lines inside them stay quiet */
+html:not([data-theme="light"])
+  :is(.app-tile, .rounded-card.border-line, .rounded-panel.border-line):not(:hover) {
+  border-color: rgba(126, 70, 214, 0.45);
+}
+/* The shared hover turns the fill near-white, under white text */
+html:not([data-theme="light"]) :is(button, a).bg-button:hover {
+  background-color: color-mix(in srgb, var(--theme-button) 82%, white);
+}
+/* Light theme keeps its pill controls */
+html[data-theme="light"]
+  :is(button, span.border, [role="tablist"]):is(.rounded-item, .rounded-tile):not(:has(img)) {
+  border-radius: 999px;
+}
+/* A chosen filter or tab is tinted; the solid fill is left to actions */
+html:not([data-theme="light"])
+  :is(
+    [aria-pressed="true"].bg-button,
+    [aria-selected="true"].bg-button,
+    [data-state="active"][class*="data-[state=active]:bg-button"]
+  ) {
+  background-color: color-mix(in srgb, var(--theme-crimson) 30%, transparent);
+  color: var(--theme-text-bright);
+  box-shadow: inset 0 -2px var(--accent-bright);
+}
+/* Violet stays for place and selection: the average tier and ACE get their own colours */
+html:not([data-theme="light"]),
+html:not([data-theme="light"]) .on-art {
+  --theme-quality-fair: #cbc8d8;
+  --theme-ace: #f472b6;
+}
+/* Neutral scrollbar beside the page, not a violet bar */
+html:not([data-theme="light"]) :is(nav, aside, nav *, aside *)::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Motion: the selection slides, match rows arrive one after another.
+   The global Animations switch and reduced motion already cut transitions. */
+aside nav,
+.rr-slide {
+  position: relative;
+  anchor-scope: --rr-sel;
+}
+aside nav a[aria-current="page"],
+.rr-slide > :is([aria-pressed="true"], [aria-selected="true"]) {
+  anchor-name: --rr-sel;
+}
+aside nav a[aria-current="page"]::before {
+  display: none;
+}
+aside nav:has(a[aria-current="page"])::after,
+.rr-slide:has(> :is([aria-pressed="true"], [aria-selected="true"]))::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  position-anchor: --rr-sel;
+  background: var(--accent-bright);
+  transition:
+    top 0.25s var(--motion-ease),
+    left 0.25s var(--motion-ease),
+    width 0.25s var(--motion-ease),
+    height 0.25s var(--motion-ease);
+}
+aside nav:has(a[aria-current="page"])::after {
+  top: calc(anchor(top) + 6px);
+  left: anchor(left);
+  width: 3px;
+  height: calc(anchor-size(height) - 12px);
+}
+.rr-slide:has(> :is([aria-pressed="true"], [aria-selected="true"]))::after {
+  top: calc(anchor(bottom) - 2px);
+  left: anchor(left);
+  width: anchor-size(width);
+  height: 2px;
+}
+html:not([data-theme="light"])
+  .rr-slide
+  > :is([aria-pressed="true"], [aria-selected="true"]).bg-button {
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) .rr-rows > *:not(.card-returned) {
+    animation: rise-in 0.3s var(--motion-ease) backwards;
+  }
+  .rr-rows > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .rr-rows > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .rr-rows > :nth-child(4) {
+    animation-delay: 120ms;
+  }
+  .rr-rows > :nth-child(n + 5) {
+    animation-delay: 160ms;
+  }
+}

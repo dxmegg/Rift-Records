@@ -201,7 +201,7 @@ function OverTime({
               key={m.value}
               aria-pressed={metric === m.value}
               onClick={() => setMetric(m.value)}
-              className={`rounded-full px-2.5 py-1 text-caption font-semibold transition-colors ${
+              className={`rounded-item px-2.5 py-1 text-caption font-semibold transition-colors ${
                 metric === m.value
                   ? "bg-button text-on-button"
                   : "text-lol-text hover:text-lol-text-bright"
@@ -621,7 +621,7 @@ function LastWeek({ data }: { data: TrendsData }) {
                       title={day ? `${label} · ${day.games} games` : label}
                       className="flex h-full min-w-0 flex-1 flex-col justify-end gap-1 text-center text-label"
                     >
-                      <b className="text-lol-text-bright text-[clamp(10px,0.68vw,14px)]">
+                      <b className="text-lol-text-bright text-[clamp(12px,0.68vw,14px)]">
                         {value == null ? "—" : formatNumber(Math.round(value))}
                       </b>
                       <div

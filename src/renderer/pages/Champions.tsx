@@ -64,7 +64,7 @@ const COLUMNS: Array<{
   { key: "kda_detail", label: "K/D/A", align: "text-right" },
   { key: "kda", label: "KDA", align: "text-right" },
   { key: "csmin", label: "CS/min", align: "text-right" },
-  { key: "score", label: "Score", align: "text-right" },
+  { key: "score", label: "Rating", align: "text-right" },
   { key: "mvp", label: "MVP / ACE", align: "text-right" },
   { key: "dmg", label: "Avg dmg", align: "text-right" },
   { key: "gold", label: "Avg gold", align: "text-right" },
@@ -244,7 +244,7 @@ export default function Champions() {
       empty: "No champion has 10+ games",
     },
     {
-      title: "Best average score",
+      title: "Best average rating",
       rows: top(
         (c) => c.avg_score ?? -1,
         (c) => (c.avg_score ?? 0).toFixed(0),
@@ -252,7 +252,7 @@ export default function Champions() {
         10,
         (c) => c.avg_score == null,
       ),
-      empty: "No champion has 10+ scored games",
+      empty: "No champion has 10+ rated games",
     },
     {
       title: "Most MVP / ACE",
@@ -399,7 +399,7 @@ export default function Champions() {
           }))}
         />
         <div className="flex flex-wrap items-center gap-2 [&_button[aria-pressed]]:h-[27px] [&_button[aria-pressed]]:text-[14px] [&_button[aria-pressed]]:font-[540]">
-          <div className="min-w-64 max-w-[23rem] flex-1 [&_input]:h-[34px] [&_input]:w-full [&_input]:rounded-full [&_input]:border-line [&_input]:bg-white/[0.04] [&_input]:px-[14px] [&_input]:text-[15px]">
+          <div className="min-w-64 max-w-[23rem] flex-1 [&_input]:h-[34px] [&_input]:w-full [&_input]:rounded-item [&_input]:border-line [&_input]:bg-white/[0.04] [&_input]:px-[14px] [&_input]:text-[15px]">
             <ChampionCombobox
               key={searchReset}
               value={championFilter}
@@ -424,7 +424,7 @@ export default function Champions() {
           <button
             type="button"
             onClick={() => navigate("/champions/all")}
-            className="ml-auto inline-flex h-[34px] items-center gap-2 rounded-full bg-button px-4 text-[14px] font-[540] tracking-[-0.012em] text-on-button transition-colors hover:bg-white/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+            className="ml-auto inline-flex h-[34px] items-center gap-2 rounded-item bg-button px-4 text-[14px] font-[540] tracking-[-0.012em] text-on-button transition-colors hover:bg-white/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
           >
             <ListOrdered size={14} />
             All champions summary
@@ -631,7 +631,7 @@ export default function Champions() {
                         <div
                           key={r.champion_id}
                           role="row"
-                          className={`${CHAMP_GRID} cursor-pointer tabular-nums transition-colors rounded-[13px] border border-transparent bg-black/25 hover:border-lavender/30 hover:bg-white/[0.06]`}
+                          className={`${CHAMP_GRID} cursor-pointer tabular-nums transition-colors rounded-card border border-transparent bg-black/25 hover:border-lavender/30 hover:bg-white/[0.06]`}
                           tabIndex={0}
                           data-champion-id={r.champion_id}
                           onClick={() => navigate(`/champions/${r.champion_id}`)}
@@ -652,7 +652,7 @@ export default function Champions() {
                               <ChampionIcon
                                 championId={r.champion_id}
                                 size={42}
-                                className="rounded-[9px]"
+                                className="rounded-tile"
                               />
                               <span className="font-[620] tracking-[-0.025em]">
                                 {getChampionName(champData, r.champion_id)}
@@ -682,7 +682,7 @@ export default function Champions() {
                             </QualityValue>
                             <span className="h-1.5 w-12 overflow-hidden rounded-full bg-white/10">
                               <i
-                                className="grow-x block h-full rounded-full"
+                                className="grow-x block h-full rounded-item"
                                 style={{
                                   width: `${wr}%`,
                                   backgroundColor: rateBarColor(

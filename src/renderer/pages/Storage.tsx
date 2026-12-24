@@ -221,7 +221,7 @@ export default function Storage() {
           <button
             type="button"
             onClick={() => window.api.openBackupFolder()}
-            className="rounded-full bg-card-active px-5 py-2.5 text-body font-semibold text-lol-text-bright transition-colors hover:bg-white/20"
+            className="rounded-item bg-card-active px-5 py-2.5 text-body font-semibold text-lol-text-bright transition-colors hover:bg-white/20"
           >
             Open backups folder
           </button>

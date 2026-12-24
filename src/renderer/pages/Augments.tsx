@@ -149,7 +149,7 @@ function AugmentLeaderTile({
                   </span>
                   <span className="mt-1 block h-[3px] overflow-hidden rounded-full bg-white/10">
                     <i
-                      className="block h-full rounded-full bg-lavender/70"
+                      className="block h-full rounded-item bg-lavender/70"
                       style={{ width: `${r.ratio * 100}%` }}
                     />
                   </span>
@@ -367,7 +367,7 @@ export default function Augments() {
               <h2 className="text-section font-semibold tracking-[-0.044em] text-lol-text-bright">
                 Augment rankings
               </h2>
-              <div className="flex items-center gap-1 rounded-full border border-line bg-lol-card p-1">
+              <div className="flex items-center gap-1 rounded-tile border border-line bg-lol-card p-1">
                 {(
                   [
                     ["games", "Most played"],
@@ -382,7 +382,7 @@ export default function Augments() {
                       setRankBy(key);
                       setRankPage(0);
                     }}
-                    className={`rounded-full px-3 py-1 text-caption font-semibold transition-colors ${
+                    className={`rounded-item px-3 py-1 text-caption font-semibold transition-colors ${
                       rankBy === key
                         ? "bg-button text-on-button"
                         : "text-lol-text hover:text-lol-text-bright"
@@ -400,7 +400,7 @@ export default function Augments() {
                     aria-label={dir < 0 ? "Previous augments" : "Next augments"}
                     disabled={dir < 0 ? rankAt === 0 : rankAt >= rankPages - 1}
                     onClick={() => setRankPage(rankAt + dir)}
-                    className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-black/45 text-section text-lol-text-bright backdrop-blur transition-colors hover:bg-card-active disabled:opacity-40"
+                    className="flex h-9 w-9 items-center justify-center rounded-item border border-line bg-black/45 text-section text-lol-text-bright backdrop-blur transition-colors hover:bg-card-active disabled:opacity-40"
                   >
                     {dir < 0 ? "‹" : "›"}
                   </button>
@@ -472,7 +472,7 @@ export default function Augments() {
               <QueueSelect value={queue} onChange={setQueue} filter={(id) => isAugmentQueue(id)} />
               <PatchSelect value={patch} onChange={setPatch} />
               <SearchInput
-                className="h-10 w-52 !rounded-full !px-4 !font-normal !tracking-normal"
+                className="h-10 w-52 !rounded-item !px-4 !font-normal !tracking-normal"
                 placeholder="Search augments"
                 aria-label="Search augments"
                 value={search}

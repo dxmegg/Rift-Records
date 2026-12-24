@@ -281,7 +281,7 @@ function RateTile({
   const rate = games > 0 ? (wins / games) * 100 : 0;
   const mode = useQualityMode();
   const className =
-    "group flex min-w-0 animate-in fade-in-0 flex-col gap-2 rounded-[12px] border border-transparent bg-white/[0.035] px-2 py-2 text-left duration-300 hover:border-lol-border-hover";
+    "group flex min-w-0 animate-in fade-in-0 flex-col gap-2 rounded-card border border-transparent bg-white/[0.035] px-2 py-2 text-left duration-300 hover:border-lol-border-hover";
   const body = (
     <>
       <span className="flex min-w-0 items-center gap-3">
@@ -382,14 +382,14 @@ function WeeklyBars({
                 <div
                   key={e.weekStart}
                   tabIndex={0}
-                  className="group relative flex min-w-0 flex-1 items-end justify-center rounded-[5px] hover:bg-white/[0.035] focus-visible:bg-white/[0.035]"
+                  className="group relative flex min-w-0 flex-1 items-end justify-center rounded-tile hover:bg-white/[0.035] focus-visible:bg-white/[0.035]"
                 >
                   <div
                     className={`w-[clamp(7px,65%,28px)] rounded-t-[5px] rounded-b-sm ${rate > 0 ? color : "bg-negative"}`}
                     style={{ height: rate > 0 ? `${rate}%` : 3 }}
                   />
                   <div
-                    className={`pointer-events-none absolute bottom-full z-20 mb-2 hidden whitespace-nowrap rounded-[9px] bg-lol-text-bright px-3 py-2 text-caption font-medium text-background shadow-lg group-hover:block group-focus-visible:block ${align}`}
+                    className={`pointer-events-none absolute bottom-full z-20 mb-2 hidden whitespace-nowrap rounded-tile bg-lol-text-bright px-3 py-2 text-caption font-medium text-background shadow-lg group-hover:block group-focus-visible:block ${align}`}
                   >
                     Week of {fmt(e.weekStart)} · {rate.toFixed(1)}% · {e.wins}W {e.games - e.wins}L
                     · {e.games} {e.games === 1 ? "game" : "games"}
@@ -633,7 +633,7 @@ export default function ChampionDetail() {
   const heroStats: { label: string; value: string; sub?: string; cls?: string }[] = [
     { label: "KDA", value: kda != null ? kda.toFixed(2) : "∞" },
     {
-      label: "Score",
+      label: "Rating",
       value: stats.avg_score != null ? stats.avg_score.toFixed(0) : "—",
       cls: stats.avg_score != null ? scoreClass(stats.avg_score) : "text-lol-text",
     },
@@ -688,8 +688,8 @@ export default function ChampionDetail() {
           <div className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,var(--theme-bg)_6%,color-mix(in_srgb,var(--theme-bg)_60%,transparent)_45%,transparent_85%),linear-gradient(180deg,color-mix(in_srgb,var(--theme-bg)_45%,transparent)_0%,transparent_30%,transparent_55%,var(--theme-bg)_100%)]" />
           <div className="flex w-full flex-col gap-[clamp(24px,calc(var(--cw,1200px)*0.024),48px)] px-[var(--rr-gutter)] pb-0 pt-[clamp(28px,calc(var(--cw,1200px)*0.038),64px)]">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="[&>a]:rounded-full [&>a]:text-[14px]">{backButton}</div>
-              <div className="mt-9 flex flex-wrap items-center gap-1 rounded-full border border-white/[0.12] bg-[color-mix(in_srgb,var(--theme-bg)_86%,transparent)] p-[3px] backdrop-blur [&_button]:h-[27px] [&_button]:text-[13px]">
+              <div className="[&>a]:rounded-item [&>a]:text-[14px]">{backButton}</div>
+              <div className="mt-9 flex flex-wrap items-center gap-1 rounded-tile border border-white/[0.12] bg-[color-mix(in_srgb,var(--theme-bg)_86%,transparent)] p-[3px] backdrop-blur [&_button]:h-[27px] [&_button]:text-[13px]">
                 <QueueSelect value={queue} onChange={setQueue} />
                 <div className="[&_button]:border-transparent [&_button]:bg-transparent [&_button]:px-3 [&_button]:font-semibold">
                   <PatchSelect value={patch} onChange={setPatch} />
@@ -699,7 +699,7 @@ export default function ChampionDetail() {
             </div>
             {failedNotice}
             <div className="max-w-[min(880px,76%)]">
-              <h1 className="text-[clamp(62px,6.3vw,150px)] [overflow-wrap:anywhere] font-[645] leading-[1.04] tracking-[-0.072em] text-lol-text-bright">
+              <h1 className="text-[length:var(--rr-display)] [overflow-wrap:anywhere] font-[645] leading-[1.04] tracking-[-0.072em] text-lol-text-bright">
                 {name}
               </h1>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[clamp(15px,1.15vw,22px)]">
@@ -712,13 +712,13 @@ export default function ChampionDetail() {
                   {formatNumber(games)} games · {formatNumber(wins)}W {formatNumber(games - wins)}L
                 </span>
                 {id !== null && champData[id]?.class && (
-                  <span className="rounded-[6px] bg-white/[0.08] px-2 py-0.5 text-[12px] font-semibold text-lol-text-bright">
+                  <span className="rounded-tile bg-white/[0.08] px-2 py-0.5 text-[12px] font-semibold text-lol-text-bright">
                     {champData[id]?.class}
                   </span>
                 )}
                 {streak && (
                   <span
-                    className={`rounded-[6px] px-2 py-0.5 text-[12px] font-semibold ${
+                    className={`rounded-tile px-2 py-0.5 text-[12px] font-semibold ${
                       streak.type === "W"
                         ? "bg-lol-win/15 text-lol-win"
                         : "bg-lol-loss/15 text-lol-loss-text"
@@ -746,7 +746,7 @@ export default function ChampionDetail() {
                 <button
                   type="button"
                   onClick={() => scrollToId("champion-build")}
-                  className="inline-flex h-[34px] items-center gap-2 rounded-full bg-button px-4 text-[13px] font-semibold text-on-button transition-colors hover:bg-white/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+                  className="inline-flex h-[34px] items-center gap-2 rounded-item bg-button px-4 text-[13px] font-semibold text-on-button transition-colors hover:bg-white/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
                 >
                   <ChevronDown size={15} />
                   How it is built
@@ -754,14 +754,14 @@ export default function ChampionDetail() {
                 <button
                   type="button"
                   onClick={() => scrollToId("champion-games")}
-                  className="inline-flex h-[34px] items-center gap-2 rounded-full border border-white/[0.15] bg-black/45 px-4 text-[13px] font-semibold text-lol-text-bright backdrop-blur transition-colors hover:bg-card-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+                  className="inline-flex h-[34px] items-center gap-2 rounded-item border border-white/[0.15] bg-black/45 px-4 text-[13px] font-semibold text-lol-text-bright backdrop-blur transition-colors hover:bg-card-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
                 >
                   <History size={15} />
                   Recent games
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-y-4 divide-white/[0.06] overflow-hidden rounded-[22px] border border-white/[0.08] bg-[color-mix(in_srgb,var(--theme-bg)_85%,transparent)] py-[clamp(16px,1.3vw,25px)] backdrop-blur-md md:grid-cols-4 md:divide-x xl:grid-cols-7">
+            <div className="grid grid-cols-2 gap-y-4 divide-white/[0.06] overflow-hidden rounded-panel border border-white/[0.08] bg-[color-mix(in_srgb,var(--theme-bg)_85%,transparent)] py-[clamp(16px,1.3vw,25px)] backdrop-blur-md md:grid-cols-4 md:divide-x xl:grid-cols-7">
               {heroStats.map((t) => (
                 <div key={t.label} className="min-w-0 px-[clamp(16px,1.4vw,27px)]">
                   <div className="text-[clamp(12px,.85vw,16px)] font-medium leading-[1.25] tracking-[-0.01em] text-lol-text-bright/80">
@@ -843,7 +843,7 @@ export default function ChampionDetail() {
                   type="button"
                   disabled={r.gameId == null}
                   onClick={() => r.gameId != null && navigate(`/match/${r.gameId}`)}
-                  className="rounded-[12px] border border-transparent bg-black/25 px-3.5 py-3 text-left transition-colors enabled:hover:border-lavender/60"
+                  className="rounded-card border border-transparent bg-black/25 px-3.5 py-3 text-left transition-colors enabled:hover:border-lavender/60"
                 >
                   <div className="text-[12px] text-lol-text-bright/85">{r.label}</div>
                   <div className="mt-0.5 text-[clamp(22px,1.8vw,36px)] font-semibold tracking-[-0.05em] tabular-nums text-lol-text-bright">
@@ -1031,7 +1031,7 @@ export default function ChampionDetail() {
                     {recentMatches.map((m) => (
                       <i
                         key={m.game_id}
-                        className={`block h-4 w-1.5 rounded-full ${m.win === 1 ? "bg-lol-win" : "bg-lol-loss"}`}
+                        className={`block h-4 w-1.5 rounded-item ${m.win === 1 ? "bg-lol-win" : "bg-lol-loss"}`}
                       />
                     ))}
                   </span>

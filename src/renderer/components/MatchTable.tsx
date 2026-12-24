@@ -50,7 +50,7 @@ function Num({
       </span>
       <span className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]">
         <span
-          className={`grow-x block h-full origin-left rounded-full ${best ? "bg-lol-gold" : bar}`}
+          className={`grow-x block h-full origin-left rounded-item ${best ? "bg-lol-gold" : bar}`}
           style={{ width: `${max > 0 ? Math.max(4, (value / max) * 100) : 0}%` }}
         />
       </span>

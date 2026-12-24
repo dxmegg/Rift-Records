@@ -3,7 +3,6 @@ import { useChampionData } from "../hooks/useChampions";
 import { useSplashSrc } from "../hooks/useSplashSrc";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { artStyle, useHeaderArt, type SplashArt } from "./ProfileSplash";
-import { ScopeChips } from "./StatHeader";
 
 // Splash-art banner in the Home page style, with room for stat tiles
 export function SplashHero({
@@ -111,13 +110,13 @@ export function PageHeader({
       ) : (
         <div className="min-w-0 lg:col-span-2">
           <div
-            className={`flex flex-wrap items-center justify-between gap-3 ${chips === false && !actions && !pickable ? "mb-4" : titleStyle === "roomy" ? "mb-11" : "mb-8"}`}
+            className={`flex flex-wrap items-center justify-between gap-3 ${chips === false && !actions && !pickable ? "mb-4" : titleStyle === "roomy" ? "mb-5" : "mb-3"} [&:not(:has(>div>*))]:hidden`}
           >
-            <div className="flex flex-wrap items-center gap-2">{chips ?? <ScopeChips />}</div>
+            <div className="flex flex-wrap items-center gap-2">{chips}</div>
             <div className="flex flex-wrap items-center gap-2">{actions}</div>
           </div>
           <h1
-            className={`font-[650] leading-[1.01] tracking-[-0.079em] text-lol-text-bright ${titleStyle === "live" ? "text-[clamp(58px,calc(var(--cw,1200px)*0.07),148px)]" : titleStyle === "utility" ? "text-[clamp(62px,calc(var(--cw,1200px)*0.08),155px)]" : "text-[length:var(--rr-display)]"}`}
+            className={`font-[650] leading-[1.01] tracking-[-0.079em] text-lol-text-bright ${titleStyle === "live" ? "text-[length:var(--rr-display)]" : titleStyle === "utility" ? "text-[length:var(--rr-display)]" : "text-[length:var(--rr-display)]"}`}
           >
             {title}
           </h1>

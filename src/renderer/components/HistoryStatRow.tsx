@@ -239,7 +239,7 @@ export function HistoryStatRow(props: HistoryStatRowProps) {
             <div className="mt-4">
               <div className="relative h-2 rounded-full bg-white/[0.06]">
                 <i
-                  className="absolute inset-y-0 left-0 rounded-full bg-lol-text"
+                  className="absolute inset-y-0 left-0 rounded-item bg-lol-text"
                   style={{ width: `${props.avgScore}%` }}
                 />
                 {props.teamAvgScore != null && (

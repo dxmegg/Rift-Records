@@ -37,7 +37,7 @@ function PlayerCard({
         <div className="absolute inset-0 bg-linear-to-b from-transparent via-transparent to-black/90" />
         {score != null && (
           <span
-            className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-caption font-bold tabular-nums ${scorePillClass(score)}`}
+            className={`absolute left-2 top-2 rounded-item px-2 py-0.5 text-caption font-bold tabular-nums ${scorePillClass(score)}`}
           >
             {score.toFixed(0)}
           </span>

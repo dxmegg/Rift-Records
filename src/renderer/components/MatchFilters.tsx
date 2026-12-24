@@ -49,7 +49,7 @@ export function FilterSelect<T extends string | number>({
 
 // The unselected state is the default sort (date), so it isn't listed here
 export const SORT_OPTIONS: { value: MatchSort; label: string }[] = [
-  { value: "score", label: "Score" },
+  { value: "score", label: "Rating" },
   { value: "kda", label: "KDA" },
   { value: "kills", label: "Kills" },
   { value: "deaths", label: "Deaths" },
@@ -97,12 +97,14 @@ export function ResultTabs({
       value={value ?? "all"}
       onValueChange={(v) => onChange(v === "all" ? undefined : (v as "win" | "loss"))}
     >
-      <TabsList className={`rounded-full border border-line bg-lol-card ${className ?? ""}`}>
+      <TabsList
+        className={`rr-slide rounded-inner border border-line bg-lol-card ${className ?? ""}`}
+      >
         {RESULT_OPTIONS.map((option) => (
           <TabsTrigger
             key={option.value}
             value={option.value}
-            className={`rounded-full text-caption font-medium ${option.active}`}
+            className={`rounded-item text-caption font-medium ${option.active}`}
           >
             {option.label}
           </TabsTrigger>

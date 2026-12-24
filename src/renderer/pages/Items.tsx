@@ -188,7 +188,7 @@ function ListPanel({
                 aria-label={`${title}: ${dir < 0 ? "previous" : "next"} page`}
                 disabled={dir < 0 ? current === 0 : current >= pages - 1}
                 onClick={() => setPage(current + dir)}
-                className="h-7 w-7 rounded-full bg-transparent text-title text-lol-text-bright transition-colors hover:bg-card-active disabled:opacity-40"
+                className="h-7 w-7 rounded-item bg-transparent text-title text-lol-text-bright transition-colors hover:bg-card-active disabled:opacity-40"
               >
                 {dir < 0 ? "‹" : "›"}
               </button>
@@ -567,7 +567,7 @@ export default function Items() {
                   )}
                   <Button
                     type="button"
-                    className="mt-3 w-fit rounded-full bg-button px-4 text-on-button hover:bg-white/85"
+                    className="mt-3 w-fit rounded-item bg-button px-4 text-on-button hover:bg-white/85"
                     onClick={() => open(hero.id)}
                   >
                     Open item page
@@ -644,7 +644,7 @@ export default function Items() {
             onChange={(v) => setMinGames(Number(v))}
           />
           <SearchInput
-            className="h-9 w-44 !rounded-full !px-4 !font-normal !tracking-normal"
+            className="h-9 w-44 !rounded-item !px-4 !font-normal !tracking-normal"
             placeholder="Search items"
             aria-label="Search items"
             value={search}

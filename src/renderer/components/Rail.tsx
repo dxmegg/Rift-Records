@@ -30,6 +30,20 @@ import { Check, ChevronDown, CircleHelp } from "lucide-react";
 import die from "../../../assets/die.png";
 
 const COLLAPSED_KEY = "rr-sidebar-collapsed";
+const CLOSED_GROUPS_KEY = "rr-sidebar-closed-groups";
+
+// Which sidebar groups are folded away; every group starts open
+function useClosedGroups(): [string[], (id: string) => void] {
+  const [closed, setClosed] = useState(
+    () => localStorage.getItem(CLOSED_GROUPS_KEY)?.split(",") ?? [],
+  );
+  const toggle = (id: string) => {
+    const next = closed.includes(id) ? closed.filter((g) => g !== id) : [...closed, id];
+    localStorage.setItem(CLOSED_GROUPS_KEY, next.join(","));
+    setClosed(next);
+  };
+  return [closed, toggle];
+}
 
 export function useSidebarCollapsed(): [boolean, () => void] {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === "1");
@@ -42,16 +56,16 @@ export function useSidebarCollapsed(): [boolean, () => void] {
 }
 
 const ROW =
-  "group relative flex h-[41px] shrink-0 [@media(max-height:1000px)]:h-[33px] items-center gap-3 rounded-nav px-3 text-nav font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender";
+  "group relative flex h-[35px] shrink-0 [@media(max-height:1000px)]:h-[31px] items-center gap-3 rounded-item px-3 text-nav font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender";
 
 // The collapsed rail: an icon over its label
 const COMPACT =
-  "group relative flex h-[60px] w-full shrink-0 flex-col items-center justify-center gap-[5px] rounded-[15px] text-[11.5px] font-[540] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender [@media(max-height:745px)]:h-[52px] [&>svg]:size-5 [&>svg]:shrink-0";
+  "group relative flex h-[60px] w-full shrink-0 flex-col items-center justify-center gap-[5px] rounded-item text-[11.5px] font-[540] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender [@media(max-height:745px)]:h-[52px] [&>svg]:size-5 [&>svg]:shrink-0";
 
 const rowClass = (active: boolean, compact: boolean) =>
   `${compact ? COMPACT : ROW} ${
     active
-      ? `bg-card-active text-lol-text-bright ${compact ? "[&>svg]:text-lavender" : ""}`
+      ? `bg-card-active text-lol-text-bright before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:bg-brand ${compact ? "[&>svg]:text-lavender" : ""}`
       : "text-lol-text hover:bg-white/[0.05] hover:text-lol-text-bright"
   }`;
 
@@ -202,7 +216,7 @@ function GroupFlyout({
         side="right"
         align="start"
         sideOffset={15}
-        className="w-[244px] data-[side=right]:slide-in-from-left-2 rounded-[20px] border-line bg-lol-card p-[11px] text-lol-text-bright shadow-[0_18px_55px_rgba(0,0,0,0.6)]"
+        className="w-[244px] data-[side=right]:slide-in-from-left-2 rounded-panel border-line bg-lol-card p-[11px] text-lol-text-bright shadow-[0_18px_55px_rgba(0,0,0,0.6)]"
       >
         <h2 className="mx-2.5 mb-[13px] mt-[7px] text-[18px] font-bold tracking-[-0.04em]">
           {label}
@@ -215,7 +229,7 @@ function GroupFlyout({
               key={to}
               to={to}
               onClick={() => setOpen(false)}
-              className={`flex min-h-[39px] items-center gap-[11px] rounded-[11px] px-[11px] text-nav font-medium outline-none hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-lavender ${active ? "bg-white/[0.06]" : ""}`}
+              className={`flex min-h-[39px] items-center gap-[11px] relative rounded-item px-[11px] text-nav font-medium outline-none hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-lavender ${active ? "bg-card-active before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:bg-brand" : ""}`}
             >
               <PageIcon
                 className={`size-[21px] shrink-0 ${active ? "text-lavender" : "text-lol-text"}`}
@@ -264,6 +278,7 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
   const { pathname } = useLocation();
   const [devMode] = useDevMode();
   const [mode] = useActiveMode();
+  const [closed, toggleGroup] = useClosedGroups();
   const inGame = useLcuStatus() === "ingame";
   const compact = collapsed;
   const isPageActive = (to: string) =>
@@ -330,9 +345,26 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
               />
             );
           return (
-            <div key={id} className="mt-3 flex flex-col gap-0.5 [@media(max-height:1000px)]:mt-2">
-              <h2 className="px-3 pb-1 text-caption font-medium text-fg-subtle">{railLabel}</h2>
-              {visible.map((to) => (
+            <div key={id} className="mt-3 flex flex-col gap-0.5 [@media(max-height:1000px)]:mt-0.5">
+              <h2>
+                <button
+                  type="button"
+                  aria-expanded={!closed.includes(id)}
+                  onClick={() => toggleGroup(id)}
+                  className="flex w-full items-center justify-between rounded-item px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-fg-subtle outline-none transition-colors hover:text-lol-text-bright focus-visible:ring-2 focus-visible:ring-lavender"
+                >
+                  {railLabel}
+                  <ChevronDown
+                    aria-hidden
+                    className={`size-3.5 ${closed.includes(id) ? "-rotate-90" : ""}`}
+                  />
+                </button>
+              </h2>
+              {/* A folded group still shows the page you are on, and Live Game during a game */}
+              {(closed.includes(id)
+                ? visible.filter((to) => isPageActive(to) || (to === LIVE_PATH && inGame))
+                : visible
+              ).map((to) => (
                 <Item
                   key={to}
                   to={to}

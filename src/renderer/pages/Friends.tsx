@@ -78,7 +78,7 @@ function LeaderTile({ row, caption, big }: { row: Row; caption: string; big?: bo
       )}
       <div className="absolute inset-0 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--theme-bg)_30%,transparent)_0%,transparent_35%,color-mix(in_srgb,var(--theme-bg)_90%,transparent)_100%)]" />
       <div className="relative flex w-full flex-col justify-between p-4">
-        <span className="w-fit rounded-full border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
+        <span className="w-fit rounded-item border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
           {caption} · {formatNumber(row.games)} games
         </span>
         <span className="flex items-center gap-3">
@@ -139,7 +139,7 @@ function RecentSession({ player }: { player: TeammateStats }) {
       to={`/match/${detail.game.game_id}`}
       className="flex min-w-0 items-center gap-3 rounded-panel bg-lol-card px-5 py-4 hover:bg-card-active"
     >
-      <ChampionIcon championId={match.champion_id} size={52} className="rounded-full" />
+      <ChampionIcon championId={match.champion_id} size={52} className="rounded-item" />
       <div className="min-w-0 flex-1">
         <div className="truncate text-title font-semibold text-lol-text-bright">{player.name}</div>
         <div className="text-caption tabular-nums text-lol-text">
@@ -350,13 +350,13 @@ export default function Friends() {
             : "People on the other team and how often you beat them"
         }
         subtitleActions={
-          <div className="flex items-center gap-1 rounded-full border border-line bg-black/45 p-1 backdrop-blur">
+          <div className="flex items-center gap-1 rounded-tile border border-line bg-black/45 p-1 backdrop-blur">
             {(["friends", "enemies"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => setRelation(value)}
-                className={`rounded-full px-5 py-1.5 text-nav font-semibold transition-colors ${
+                className={`rounded-item px-5 py-1.5 text-nav font-semibold transition-colors ${
                   relation === value
                     ? "bg-button text-on-button"
                     : "text-lol-text hover:text-lol-text-bright"

@@ -338,7 +338,7 @@ function EconomyPanel({
                             </div>
                             <div className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
                               <div
-                                className="h-full rounded-full"
+                                className="h-full rounded-item"
                                 style={{
                                   width: `${((value ?? 0) / max) * 100}%`,
                                   backgroundColor: bar.previous

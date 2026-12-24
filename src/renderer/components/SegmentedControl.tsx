@@ -24,8 +24,8 @@ export function SegmentedControl<T extends string | number>({
       aria-label={label}
       className={
         large
-          ? "inline-flex max-w-full items-center gap-1 self-start overflow-x-auto rounded-full border border-line bg-lol-card p-1"
-          : "inline-flex max-w-full flex-wrap gap-2"
+          ? "rr-slide inline-flex max-w-full items-center gap-1 self-start overflow-x-auto rounded-item border border-line bg-lol-card p-1"
+          : "rr-slide inline-flex max-w-full flex-wrap gap-2"
       }
       role="group"
     >
@@ -37,7 +37,7 @@ export function SegmentedControl<T extends string | number>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={`shrink-0 rounded-full outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender ${
+            className={`shrink-0 rounded-item outline-none transition-colors focus-visible:ring-2 focus-visible:ring-lavender ${
               large ? "px-4 py-2 text-nav font-medium" : "border px-3 py-1 text-caption font-medium"
             } ${
               active

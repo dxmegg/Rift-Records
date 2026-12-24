@@ -299,7 +299,7 @@ export default function FriendDetail() {
           <div className="mb-8 flex flex-wrap items-center gap-2">
             <Link
               to="/friends"
-              className="rounded-full border border-line bg-black/45 px-4 py-2 text-nav font-semibold text-lol-text-bright backdrop-blur transition-colors hover:border-lavender"
+              className="rounded-item border border-line bg-black/45 px-4 py-2 text-nav font-semibold text-lol-text-bright backdrop-blur transition-colors hover:border-lavender"
             >
               ← {enemies ? "Foes" : "Friends"}
             </Link>
@@ -315,7 +315,7 @@ export default function FriendDetail() {
               <SummonerIcon iconId={player.profileIcon} size={112} className="rounded-panel" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-[clamp(52px,calc(var(--cw,1200px)*0.072),140px)] [overflow-wrap:anywhere] font-[650] leading-[1.01] tracking-[-0.079em] text-lol-text-bright">
+              <h1 className="text-[length:var(--rr-display)] [overflow-wrap:anywhere] font-[650] leading-[1.01] tracking-[-0.079em] text-lol-text-bright">
                 {player.name}
               </h1>
               <p className="mt-2 text-[length:var(--rr-context)] font-semibold text-lol-text">
@@ -349,13 +349,13 @@ export default function FriendDetail() {
         <div className="text-caption text-lol-text">
           Showing {visibleChampions.length} of {player.champions.length}
         </div>
-        <div className="flex items-center gap-1 rounded-full border border-line bg-lol-card p-1">
+        <div className="flex items-center gap-1 rounded-tile border border-line bg-lol-card p-1">
           {(["games", "winRate", "kda"] as const).map((sort) => (
             <button
               key={sort}
               type="button"
               onClick={() => setChampionSort(sort)}
-              className={`rounded-full px-3 py-1 text-caption font-semibold transition-colors ${
+              className={`rounded-item px-3 py-1 text-caption font-semibold transition-colors ${
                 championSort === sort
                   ? "bg-button text-on-button"
                   : "text-lol-text hover:text-lol-text-bright"
@@ -598,7 +598,7 @@ function RelationChips({
   onSelect: (relation: "friends" | "enemies") => void;
 }) {
   return (
-    <div className="flex items-center gap-1 rounded-full border border-line bg-lol-card p-1">
+    <div className="flex items-center gap-1 rounded-tile border border-line bg-lol-card p-1">
       {(["friends", "enemies"] as const).map((relation) => {
         const active = relation === (enemies ? "enemies" : "friends");
         return (
@@ -606,7 +606,7 @@ function RelationChips({
             key={relation}
             type="button"
             onClick={() => onSelect(relation)}
-            className={`rounded-full px-3.5 py-1.5 text-label font-semibold uppercase transition-colors ${
+            className={`rounded-item px-3.5 py-1.5 text-label font-semibold uppercase transition-colors ${
               active ? "bg-button text-on-button" : "text-lol-text hover:text-lol-text-bright"
             }`}
           >

@@ -58,7 +58,7 @@ type AugmentSort = "picks" | "winrate" | "score";
 const SORTS: Array<{ id: AugmentSort; label: string }> = [
   { id: "picks", label: "Most picked" },
   { id: "winrate", label: "Win rate" },
-  { id: "score", label: "Score" },
+  { id: "score", label: "Rating" },
 ];
 
 const rate = (wins: number, games: number) => (games > 0 ? (wins / games) * 100 : 0);
@@ -229,7 +229,7 @@ export const ProfileAugments = memo(function ProfileAugments({
                         </div>
                         <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.06]">
                           <i
-                            className="block h-full rounded-full bg-lol-crimson"
+                            className="block h-full rounded-item bg-lol-crimson"
                             style={{ width: `${(s.picks / maxPicks) * 100}%` }}
                           />
                         </div>
@@ -350,7 +350,7 @@ export const ProfileAugments = memo(function ProfileAugments({
                   <span className={`font-semibold ${r.text}`}>{r.label}</span>
                   <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
                     <i
-                      className={`block h-full rounded-full ${r.dot}`}
+                      className={`block h-full rounded-item ${r.dot}`}
                       style={{
                         width: `${(r.picks / rarityPicks.total) * 100}%`,
                       }}
@@ -498,7 +498,7 @@ function SessionRow({ session }: { session: Session }) {
         >
           {score != null ? score.toFixed(0) : "—"}
         </div>
-        <div className="mt-0.5 text-caption text-lol-text">score</div>
+        <div className="mt-0.5 text-caption text-lol-text">rating</div>
       </div>
     </div>
   );
