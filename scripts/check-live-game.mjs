@@ -11,6 +11,7 @@ function resolveTypeScript(specifier, context, next) {
 }
 
 const loader = registerHooks({ resolve: resolveTypeScript });
+const { livePlayerKey } = await import("../src/shared/live-identity.ts");
 const { normalizeLiveSnapshot } = await import("../src/shared/live-snapshot.ts");
 const {
   advanceLiveSession,
@@ -120,6 +121,14 @@ test("item value uses the full shop price, not the last combine cost", () => {
     ).players[0];
   assert.equal(value([item(3031, 725), item(220013, 0)]).itemValue, 3450);
   assert.ok(value([item(9999, 500)]).missing.includes("itemValue"));
+});
+
+test("players whose name the game hides stay apart", () => {
+  const { players } = snapshot({
+    ...rawGame(1),
+    allPlayers: ["Ahri", "Jinx"].map((championName) => ({ riotId: "#", championName })),
+  });
+  assert.deepEqual(players.map(livePlayerKey), ["|Ahri", "|Jinx"]);
 });
 
 test("unresolved ability name templates are blanked, keeping the ability", () => {
@@ -384,6 +393,11 @@ test("the main-process recorder saves from the game endpoint without a renderer"
           }
           const stream = Object.assign(new EventEmitter(), { statusCode: 200, setEncoding() {} });
           receive(stream);
+          if (response === "cut") {
+            stream.emit("data", "{");
+            stream.emit("error", Object.assign(new Error("aborted"), { code: "ECONNRESET" }));
+            return;
+          }
           stream.emit("data", JSON.stringify(response));
           stream.emit("end");
         });
@@ -477,6 +491,10 @@ test("the main-process recorder saves from the game endpoint without a renderer"
       globalThis.__liveRecorderFixture.errorCode = code;
       assert.equal((await fetchLiveFull()).readFailed, failed, code);
     }
+    // The game closed halfway through its answer: a failed read, not one that never ends
+    response = "cut";
+    const late = new Promise((resolve) => setTimeout(resolve, 5_000).unref());
+    assert.equal((await Promise.race([fetchLiveFull(), late]))?.readFailed, true);
   } finally {
     recorderLoader.deregister();
     delete globalThis.__liveRecorderFixture;

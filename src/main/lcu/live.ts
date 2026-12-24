@@ -1,14 +1,9 @@
 import https from "https";
 import * as db from "../db";
-import type {
-  LiveFull,
-  LiveSeriesPoint,
-  StoredLiveBody,
-  LivePlayer,
-  LiveSessionData,
-} from "../../shared/api";
+import type { LiveFull, LiveSeriesPoint, StoredLiveBody, LiveSessionData } from "../../shared/api";
 import { QUEUE_ID_MAYHEM_CUSTOM, QUEUE_LABELS } from "../../shared/queues";
 import { normalizeLiveSnapshot, type LiveSessionMetadata } from "../../shared/live-snapshot";
+import { livePlayerKey } from "../../shared/live-identity";
 import { skillCap } from "../../shared/skills";
 import { loadItemData, refreshStaticSet } from "../dragon";
 import { status, isClientConnected, lcuRequest, getCurrentSummoner } from "./connection";
@@ -161,15 +156,13 @@ const CHAMP_SELECT_MAX_AGE_MS = 30 * 60_000;
 
 const STAT_SERIES_STEP_SEC = 5;
 
-const playerKey = (p: LivePlayer) => p.riotId || `${p.summonerName}|${p.championName}`;
-
 // Turns one snapshot into the per-player series point, inventory changes, skill order and stat series
 function collectExtras(rec: Recording, snap: LiveFull, t: number, sample: Record<string, number>) {
   rec.firstSampleSec ??= t;
-  if (rec.playerIds.length === 0) rec.playerIds = snap.players.map(playerKey);
+  if (rec.playerIds.length === 0) rec.playerIds = snap.players.map(livePlayerKey);
 
   for (const p of snap.players) {
-    const key = playerKey(p);
+    const key = livePlayerKey(p);
     if (
       !p.missing?.includes("items") &&
       p.items.every((item) => !item.missing?.includes("count"))
@@ -292,7 +285,7 @@ function restoreRecording(into: Recording) {
 export function getLiveHistory() {
   if (!recording) return null;
   const me = recording.snapshot?.players.find((p) => p.isMe);
-  const mine = me ? playerKey(me) : null;
+  const mine = me ? livePlayerKey(me) : null;
   return {
     gameId: recording.gameId,
     log: {
@@ -424,7 +417,7 @@ export async function recordTick() {
         CHAOS: team("CHAOS"),
         gold: snap.me?.currentGold ?? 0,
         players: recording.playerIds.map((id) => {
-          const p = snap.players.find((x) => playerKey(x) === id);
+          const p = snap.players.find((x) => livePlayerKey(x) === id);
           return p
             ? [
                 p.kills,

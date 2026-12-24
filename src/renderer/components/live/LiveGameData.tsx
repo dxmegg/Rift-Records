@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { LiveLog, LivePlayer, StoredLiveGame } from "../../../shared/api";
+import { livePlayerKey } from "../../../shared/live-identity";
 import { isArenaQueue } from "../../../shared/queues";
 import { cleanSkillLog } from "../../../shared/skills";
 import { fmtClock } from "../../lib/live";
@@ -11,8 +12,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { LiveEvents } from "./LiveEvents";
 import { LivePulse } from "./LivePulse";
 import { LiveTrends } from "./LiveTrends";
-
-const playerKey = (p: LivePlayer) => p.riotId || `${p.summonerName}|${p.championName}`;
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
@@ -104,7 +103,7 @@ export function LiveOrder({ log }: { log: LiveLog | null }) {
 // Every item a player gained, in the order they got it, grouped by the moment it was first seen
 function BuildOrder({ data, players }: { data: StoredLiveGame; players: LivePlayer[] }) {
   const me = players.find((p) => p.isMe);
-  const [who, setWho] = useState(() => (me ? playerKey(me) : ""));
+  const [who, setWho] = useState(() => (me ? livePlayerKey(me) : ""));
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -115,7 +114,7 @@ function BuildOrder({ data, players }: { data: StoredLiveGame; players: LivePlay
           </SelectTrigger>
           <SelectContent>
             {players.map((p) => (
-              <SelectItem key={playerKey(p)} value={playerKey(p)}>
+              <SelectItem key={livePlayerKey(p)} value={livePlayerKey(p)}>
                 {p.championName} · {p.gameName || p.summonerName}
               </SelectItem>
             ))}
