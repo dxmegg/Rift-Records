@@ -75,9 +75,12 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
   );
 
   return (
-    <section className="flex min-w-0 flex-col p-[var(--theme-space-panel)] pt-5">
+    <section
+      data-surface="operate"
+      className="flex min-w-0 flex-col p-[var(--theme-space-panel)] pt-5"
+    >
       <div className="mb-2.5 flex min-h-[26px] items-baseline justify-between gap-3 px-1">
-        <h2 className="text-[clamp(20px,calc(var(--cw,1200px)*0.0155),30px)] font-semibold tracking-[-0.03em] text-lol-text-bright">
+        <h2 className="text-section font-semibold tracking-[-0.03em] text-lol-text-bright">
           {title}
         </h2>
         <span className="text-caption text-lol-text">{formatNumber(rows.length)} different</span>
@@ -102,7 +105,10 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
           >
             <span className="flex min-w-0 items-center gap-2.5">
               <span className="shrink-0">{r.icon}</span>
-              <span className="truncate font-semibold text-lol-text-bright" title={r.name}>
+              <span
+                className="line-clamp-2 leading-tight font-semibold text-lol-text-bright"
+                title={r.name}
+              >
                 {r.name}
               </span>
             </span>
@@ -162,14 +168,15 @@ export default function MiscData() {
   }));
 
   const champs = highlights(champions);
+  const games = (r: Row) => `${formatNumber(r.count)} ${r.count === 1 ? "game" : "games"}`;
   const leadCards: LeadCard[] = [
-    { label: "Most picked", row: champs.top, value: (r: Row) => `${formatNumber(r.count)} games` },
+    { label: "Most picked", row: champs.top, value: games },
     { label: "Best win rate", row: champs.best, value: percent },
     { label: "Lowest win rate", row: champs.worst, value: percent },
     {
       label: "Rarest pick",
       row: champs.rarest,
-      value: (r: Row) => `${formatNumber(r.count)} games`,
+      value: games,
     },
   ].flatMap(({ label, row, value }) =>
     row
@@ -178,9 +185,7 @@ export default function MiscData() {
             label,
             champion: { champion_id: row.id },
             value: value(row),
-            sub: value(row).endsWith("%")
-              ? `${formatNumber(row.count)} games`
-              : `${percent(row)} win rate`,
+            sub: value(row).endsWith("%") ? games(row) : `${percent(row)} win rate`,
           },
         ]
       : [],

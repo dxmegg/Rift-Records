@@ -7,6 +7,7 @@ import ChampionIcon from "../../components/ChampionIcon";
 import { EmptyState } from "../../components/EmptyState";
 import { JobPanel } from "../../components/jobs/JobPanel";
 import { Panel } from "../../components/Panel";
+import { ReadError } from "../../components/ReadError";
 import { TransferProgress } from "../../components/TransferProgress";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Button } from "../../components/settings/parts";
@@ -24,10 +25,11 @@ const UNKNOWN = "unknown";
 const name = (account: SavedAccountData) =>
   account.gameName ? `${account.gameName}#${account.tagLine ?? ""}` : "Unnamed account";
 
-// No rank after a Riot refresh is unranked; before any refresh it is unknown
+// No rank after a Riot refresh is unranked; before any refresh it is unknown.
+// No-break spaces: a narrow column breaks only between the rank and its LP
 const rank = (entry: RankEntry | null, account: SavedAccountData) =>
   entry
-    ? `${entry.tier} ${entry.division} · ${entry.leaguePoints} LP`
+    ? `${entry.tier}\u00a0${entry.division} · ${entry.leaguePoints}\u00a0LP`
     : account.riotDataAt === null
       ? UNKNOWN
       : "Unranked";
@@ -50,6 +52,7 @@ const HEADS = [
   "Riot data",
   "Client data",
 ];
+const NUMERIC = new Set(["Level", "Mastery score", "Challenge points", "Games"]);
 
 function Details({ account }: { account: SavedAccountData }) {
   const champions = useChampionData();
@@ -130,6 +133,7 @@ export default function Accounts() {
   const { jobs, now } = useJobs();
   const [accounts, setAccounts] = useState<SavedAccountData[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -154,7 +158,7 @@ export default function Accounts() {
     return () => {
       mounted = false;
     };
-  }, [lastEnded]);
+  }, [lastEnded, attempt]);
 
   const refresh = async () => {
     setStarting(true);
@@ -216,7 +220,13 @@ export default function Accounts() {
       {job && <JobPanel job={job} now={now} />}
 
       {error ? (
-        <EmptyState text={`Could not read the accounts: ${error}`} className="text-brand-loss" />
+        <ReadError
+          text={`Could not read the accounts: ${error}`}
+          onRetry={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
       ) : accounts === null ? (
         <TransferProgress label="Loading" percent={null} />
       ) : accounts.length === 0 ? (
@@ -231,7 +241,10 @@ export default function Accounts() {
               <tr>
                 <th className="w-8 px-2 py-2" />
                 {HEADS.map((head) => (
-                  <th key={head} className="px-1.5 py-2 align-bottom font-semibold">
+                  <th
+                    key={head}
+                    className={`px-1.5 py-2 align-bottom font-semibold ${NUMERIC.has(head) ? "text-right" : ""}`}
+                  >
                     {head}
                   </th>
                 ))}
@@ -254,24 +267,48 @@ export default function Accounts() {
                           aria-label={`Pick ${name(account)}`}
                         />
                       </td>
-                      <td className="max-w-[200px] truncate px-1.5 py-1.5" title={name(account)}>
-                        {expanded ? "▾ " : "▸ "}
-                        {name(account)}
+                      <td className="min-w-[130px] px-1.5 py-1.5 font-sans" title={name(account)}>
+                        <span className="flex gap-1.5">
+                          <span aria-hidden>{expanded ? "▾" : "▸"}</span>
+                          <span className="line-clamp-2 wrap-anywhere">{name(account)}</span>
+                        </span>
                       </td>
-                      <td className="px-1.5 py-1.5 uppercase">{account.platform ?? UNKNOWN}</td>
-                      <td className="px-1.5 py-1.5">{account.summonerLevel ?? UNKNOWN}</td>
-                      <td className="px-1.5 py-1.5">{rank(account.rankedSolo, account)}</td>
-                      <td className="px-1.5 py-1.5">{rank(account.rankedFlex, account)}</td>
-                      <td className="px-1.5 py-1.5">
+                      <td className="px-1.5 py-1.5 font-sans uppercase">
+                        {account.platform ?? UNKNOWN}
+                      </td>
+                      <td className="px-1.5 py-1.5 text-right">
+                        {account.summonerLevel ?? UNKNOWN}
+                      </td>
+                      <td
+                        className={`px-1.5 py-1.5 font-sans ${account.rankedSolo ? "" : "text-fg-muted"}`}
+                      >
+                        {rank(account.rankedSolo, account)}
+                      </td>
+                      <td
+                        className={`px-1.5 py-1.5 font-sans ${account.rankedFlex ? "" : "text-fg-muted"}`}
+                      >
+                        {rank(account.rankedFlex, account)}
+                      </td>
+                      <td
+                        className={`px-1.5 py-1.5 text-right ${score === null ? "font-sans text-fg-muted" : ""}`}
+                      >
                         {score === null ? UNKNOWN : formatNumber(score)}
                       </td>
-                      <td className="px-1.5 py-1.5">
+                      <td
+                        className={`px-1.5 py-1.5 text-right ${account.challenges ? "" : "font-sans text-fg-muted"}`}
+                      >
                         {account.challenges ? formatNumber(account.challenges.points) : UNKNOWN}
                       </td>
-                      <td className="px-1.5 py-1.5">{formatNumber(account.games)}</td>
-                      <td className="px-1.5 py-1.5">{since(account.lastSyncAt)}</td>
-                      <td className="px-1.5 py-1.5">{since(account.riotDataAt)}</td>
-                      <td className="px-1.5 py-1.5">{since(account.clientDataAt)}</td>
+                      <td className="px-1.5 py-1.5 text-right">{formatNumber(account.games)}</td>
+                      <td className="whitespace-nowrap px-1.5 py-1.5 font-sans">
+                        {since(account.lastSyncAt)}
+                      </td>
+                      <td className="whitespace-nowrap px-1.5 py-1.5 font-sans">
+                        {since(account.riotDataAt)}
+                      </td>
+                      <td className="whitespace-nowrap px-1.5 py-1.5 font-sans">
+                        {since(account.clientDataAt)}
+                      </td>
                     </tr>
                     {expanded && (
                       <tr className="border-t border-line/40 bg-surface">

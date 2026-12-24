@@ -262,7 +262,7 @@ export function DataSections({
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-4 rounded-card border border-lol-border/50 bg-black/25 px-4 py-3 text-caption transition-colors hover:border-lol-crimson/40">
             <div>
-              <p className="text-body text-lol-text-bright">
+              <p className="text-title font-semibold text-lol-text-bright">
                 {mode === "mayhem" ? "Export Mayhem games only" : "Export all games"}
               </p>
               <p className="text-body text-lol-text">
@@ -308,7 +308,7 @@ export function DataSections({
 
           <div className="flex items-center justify-between gap-4 rounded-card border border-lol-border/50 bg-black/25 px-4 py-3 text-caption transition-colors hover:border-lol-crimson/40">
             <div>
-              <p className="text-body text-lol-text-bright">Import data</p>
+              <p className="text-title font-semibold text-lol-text-bright">Import data</p>
               <p className="text-body text-lol-text">
                 Load match data from a previously exported file.
               </p>
@@ -355,7 +355,7 @@ export function DataSections({
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-4 rounded-card border border-lol-border/50 bg-black/25 px-4 py-3 text-caption transition-colors hover:border-lol-crimson/40">
             <div>
-              <p className="text-body text-lol-text-bright">Automatic backups</p>
+              <p className="text-title font-semibold text-lol-text-bright">Automatic backups</p>
               <p className="text-body text-lol-text">
                 Keep compressed copies of your database on this computer: one renewed every week and
                 one every month. A backup you take yourself, or one taken before an import, repair,

@@ -256,7 +256,7 @@ export default function Live() {
   );
 
   return (
-    <div className="@container flex w-full min-w-0 flex-col gap-3">
+    <div data-surface="operate" className="@container flex w-full min-w-0 flex-col gap-3">
       <PageHeader
         titleStyle={game ? "compact" : "live"}
         artKey="Ahri"

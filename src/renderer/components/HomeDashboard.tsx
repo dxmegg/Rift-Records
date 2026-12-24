@@ -962,7 +962,8 @@ export function HomeDashboard({
                               >
                                 <span className="flex h-20 flex-col items-center justify-end gap-1">
                                   <span
-                                    className={`text-caption tabular-nums ${best ? `font-bold ${scoreClass(game.score ?? 0)}` : "text-lol-text"}`}
+                                    // Above the dashed average line, on a backing that covers it
+                                    className={`relative z-20 rounded-item bg-lol-card/85 px-0.5 text-caption leading-tight tabular-nums ${best ? `font-bold ${scoreClass(game.score ?? 0)}` : "text-lol-text"}`}
                                   >
                                     {game.score == null ? "—" : game.score.toFixed(0)}
                                   </span>
@@ -1002,7 +1003,7 @@ export function HomeDashboard({
         <section
           aria-label={`Overview, ${periodText}`}
           aria-busy={loading}
-          className={`min-w-0 rounded-card border border-line bg-lol-card p-[var(--theme-space-panel)] backdrop-blur-[18px] transition-opacity duration-150 ease-out ${loading ? "opacity-75" : ""}`}
+          className={`min-w-0 rounded-card border border-line bg-lol-card p-[var(--theme-space-panel)] transition-opacity duration-150 ease-out ${loading ? "opacity-75" : ""}`}
         >
           <div className="mb-1 flex items-baseline justify-between gap-3">
             <h2 className="text-title font-bold">Overview</h2>
@@ -1109,7 +1110,7 @@ export function HomeDashboard({
                         />
                       )}
                       <span className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,var(--theme-bg)_100%)]" />
-                      <span className="relative truncate text-body font-semibold text-lol-text-bright">
+                      <span className="relative line-clamp-2 text-body font-semibold leading-tight text-lol-text-bright">
                         {getChampionName(champData, champion.championId)}
                       </span>
                       <span className="relative flex items-baseline justify-between gap-2 text-caption tabular-nums text-lol-text">
@@ -1127,7 +1128,12 @@ export function HomeDashboard({
               })}
             </ul>
           ) : (
-            <EmptyState text={!dashboard ? "Loading champions…" : "No games in this period."} />
+            <PanelNote
+              failed={failed && !dashboard}
+              what="champions"
+              onRetry={onRetry}
+              empty={dashboard ? "No games in this period." : null}
+            />
           )}
         </HubCard>
 
@@ -1179,10 +1185,13 @@ export function HomeDashboard({
               <ChampionRows title="Worst" rows={worst} />
             </>
           ) : (
-            <EmptyState
-              text={
+            <PanelNote
+              failed={failed && !dashboard}
+              what="champions"
+              onRetry={onRetry}
+              empty={
                 !dashboard
-                  ? "Loading champions…"
+                  ? null
                   : games === 0
                     ? "No games in this period."
                     : `No champion with ${MIN_CHAMPION_GAMES}+ games in this period.`

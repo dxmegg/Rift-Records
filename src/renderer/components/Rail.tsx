@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useDevMode } from "../hooks/useDevMode";
@@ -156,6 +156,7 @@ function Item({
   return (
     <NavLink
       to={to}
+      data-active={active}
       aria-label={dot ? `${label} (in game)` : undefined}
       className={`${rowClass(active, compact)} ${dashed && !compact ? "border border-dashed border-line" : ""}`}
     >
@@ -268,6 +269,11 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
   const [closed, toggleGroup] = useClosedGroups();
   const inGame = useLcuStatus() === "ingame";
   const compact = collapsed;
+  // A page opened from elsewhere may have its entry below the fold of a short sidebar
+  const navRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    navRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [pathname, compact]);
   const isPageActive = (to: string) =>
     isPathActive(pathname, to) || (to === "/match-history" && pathname.startsWith("/match/"));
 
@@ -302,6 +308,7 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
       )}
 
       <nav
+        ref={navRef}
         aria-label="Main navigation"
         className={`flex min-h-0 flex-1 flex-col overflow-y-auto pb-2 ${
           compact ? "gap-1.5 px-2 [@media(max-height:745px)]:gap-[3px]" : "gap-0.5 px-3"

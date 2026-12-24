@@ -218,7 +218,7 @@ export default function Achievements() {
                     </span>
                     <span
                       className="shrink-0 text-label font-bold"
-                      style={{ color: onTheme(color) }}
+                      style={{ color: a.tier < 0 ? "var(--theme-text)" : onTheme(color) }}
                     >
                       {a.tier < 0 ? "Locked" : TIERS[a.tier].name}
                     </span>

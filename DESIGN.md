@@ -148,6 +148,32 @@ Controls are rounded and compact, and answer the pointer: they rise, brighten an
 - Geist for reading, headings and hero values, IBM Plex Mono for data.
 - Large game icons: champions 40px and items 32px by default, bigger on detail pages.
 
+### References
+
+The app's own identity comes first. Each reference lends one thing, and nothing else is copied from it.
+
+| Reference    | What it lends                                                                              |
+| ------------ | ------------------------------------------------------------------------------------------ |
+| Rift Records | game art, meaning colours, dense local data, one accent for every mode                     |
+| Linear       | dark flat surfaces, 1px hairlines, clear type steps, tabular numerals, little visual noise |
+| Memorables   | one focal moment per editorial page: art cards, a leading number, a two-tone heading       |
+| Framer       | short transitions that explain a change, on transform and opacity only                     |
+
+### Surfaces
+
+Every region of a page is one of two kinds. A page can hold both: Champions is editorial, its table is not.
+
+| Kind           | Where                                                                    | Hover                                          | Character                                            |
+| -------------- | ------------------------------------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------- |
+| **Operate**    | match rows, tables, filter bars, Live Game, Trends                       | colour only: nothing lifts, grows or brightens | dense, solid panels, one summary per fact            |
+| **Experience** | Home, Your profile, champion, item and augment pages, Tier List, Records | the lifts described in [Motion](#motion)       | one focal moment, art, `text-lead` two-tone headings |
+
+Mark an operate region with `data-surface="operate"`; it resets the `--hover-*` variables in `global.css`. Every `table` and `role="table"` is operate without a mark. Experience is the default. Put the mark on the row or bar itself, so details opened inside it keep their own behaviour; only a page that is dense throughout (Live Game, Trends, Settings, Help, Data Downloader) carries it on its root.
+
+- **One summary per fact.** Do not repeat a number that is already on screen: a day with a single session shows one record, and a header strip does not restate a lead card.
+- **Headings stay below the page title.** A section heading never exceeds `text-lead`.
+- **Text over a chart line** sits on a card-tone backing, so the line never crosses a digit.
+
 ## Colors
 
 Black stone, one accent, and a small, fixed set of meaning colours.
@@ -215,6 +241,25 @@ Settings → Appearance. Every default keeps the look described in this document
 | Splash art     | on at 100%, 30–150%, or off | the art only, never text or scrims                                       |
 | Header art     | per page                    | champion, skin, framing and Reset, the same picker as on the header      |
 
+### Dark theme as shipped
+
+`src/renderer/theme-experiment.css` loads after `global.css` and overrides the dark theme, so on screen these values replace the ones in the front matter. The light theme uses `global.css` alone.
+
+| Token                               | Value                             |
+| ----------------------------------- | --------------------------------- |
+| window / rail                       | `#07050b` / `#09060e`             |
+| card / hover / active               | `#0e0a16` / `#161021` / `#221834` |
+| seam                                | `rgba(178, 148, 232, 0.12)`       |
+| ink bright / ink / muted            | `#f6f3fc` / `#b4aac8` / `#857a9f` |
+| accent / bright / light             | `#6d35c9` / `#a66bff` / `#c7a6ff` |
+| primary button                      | `#6d35c9` with white text         |
+| loss / loss text                    | `#e84057` / `#ff6b7e`             |
+| quality fair / ACE                  | `#cbc8d8` / `#f472b6`             |
+| corners: item / tile / card / panel | 4 / 6 / 8 / 10px                  |
+| page title                          | 32–48px                           |
+
+A chosen filter or tab is an accent tint with a 2px accent underline, not a solid fill. The dark accent is for fills; small text uses its bright or light step.
+
 ### Light theme
 
 - **Surfaces:** a light grey window, white rail, panels and popups, near-black ink, dark seams. The primary button turns near-black with white text.
@@ -259,7 +304,7 @@ Panels and shared tiles use `--theme-space-panel` (18–34px) and sit `--theme-s
 
 One timing for everything that answers the pointer, defined in the Motion block of `global.css`: hover `--motion-hover` (180ms), popups `--motion-popup` (220ms), easing `--motion-ease` (`cubic-bezier(0.22, 1, 0.36, 1)`).
 
-- **Hover:** a button rises 2px and brightens, and shrinks to 95% when pressed. A clickable card lifts 4px with a drop shadow and a 1px accent ring; a shortcut `.tile` lifts 3px. Champion, item, augment, rune and spell icons grow to 118%. A rail entry leans 3px towards the page and its icon grows to 120%. A card that cannot be clicked only changes its border.
+- **Hover** (experience surfaces; [operate](#surfaces) ones change colour only)**:** a button rises 2px and brightens, and shrinks to 95% when pressed. A clickable card lifts 4px with a drop shadow and a 1px accent ring; a shortcut `.tile` lifts 3px. Champion, item, augment, rune and spell icons grow to 118%. A rail entry leans 3px towards the page and its icon grows to 120%. A card that cannot be clicked only changes its border.
 - **Page entry:** sections cascade in (14px rise and fade over 450ms, 60ms apart, at most 240ms delay); header art is not part of the cascade. A match page view or player change uses `view-enter`.
 - **Popups:** popovers, selects, tooltips and dialogs fade with an 8px slide; tab panels fade. Hand-made popups that React removes fade out through `fadeOut` (`src/renderer/lib/motion.ts`).
 - **Pictures:** images at least 200px wide fade in over 450ms once loaded (`fadeInImages`).
@@ -374,6 +419,7 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 
 ### Don't:
 
+- **Don't** move, enlarge or brighten a dense row on hover, or reveal its art; a colour change is enough.
 - **Don't** add resting shadows, glow or gradient borders to panels, or glass outside header controls and the top bar.
 - **Don't** lift a card that cannot be clicked, tint card fills per section, or give sections their own colour.
 - **Don't** give a component its own hover or popup timing.

@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import type { QueueCoverage } from "../../../shared/api";
 import { COVERAGE_CHECKS, type CoverageCell, coverageRows } from "../../../shared/coverage";
 import { EmptyState } from "../../components/EmptyState";
+import { FilterChip } from "../../components/FilterChip";
 import { Panel } from "../../components/Panel";
 import { queueLabel } from "../../components/QueueSelect";
 import { Button } from "../../components/settings/parts";
+import { TransferProgress } from "../../components/TransferProgress";
 import { formatNumber, formatTimeAgo } from "../../lib/format";
 
 // The Scanner's "By queue" view: for every queue with stored games, how many of the games each
@@ -39,6 +41,7 @@ export function ByQueue({
   const [coverage, setCoverage] = useState<QueueCoverage | null | undefined>(undefined);
   const [counting, setCounting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let mounted = true;
@@ -51,7 +54,7 @@ export function ByQueue({
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [attempt]);
 
   const count = async () => {
     setCounting(true);
@@ -82,7 +85,20 @@ export function ByQueue({
         )}
         {error && <span className="text-caption text-lol-loss-text">{error}</span>}
       </div>
-      {coverage === undefined && !error ? null : !coverage ? (
+      {coverage === undefined ? (
+        error ? (
+          <FilterChip
+            onClick={() => {
+              setError(null);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            Retry
+          </FilterChip>
+        ) : (
+          <TransferProgress label="Loading" percent={null} />
+        )
+      ) : !coverage ? (
         <EmptyState
           variant="roomy"
           text="Not counted yet: Count by queue reads every stored game, nothing changes."
@@ -106,8 +122,8 @@ export function ByQueue({
             <tbody className="font-mono tabular-nums">
               {rows.map((row) => (
                 <tr key={row.queueId} className="border-t border-line/40">
-                  <td className="max-w-[220px] truncate px-3 py-1.5 text-lol-text-bright">
-                    {queueLabel(row.queueId)}
+                  <td className="max-w-[220px] px-3 py-1.5 font-sans text-lol-text-bright">
+                    <span className="line-clamp-2">{queueLabel(row.queueId)}</span>
                   </td>
                   <td className="px-3 py-1.5 text-right text-lol-text">
                     {formatNumber(row.games)}

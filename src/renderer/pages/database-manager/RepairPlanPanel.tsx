@@ -6,6 +6,7 @@ import { type RepairAction, RUNS_LOCALLY } from "../../../shared/repair-plan";
 import { EmptyState } from "../../components/EmptyState";
 import { JobPanel } from "../../components/jobs/JobPanel";
 import { Panel } from "../../components/Panel";
+import { ReadError } from "../../components/ReadError";
 import { Button } from "../../components/settings/parts";
 import { useJobs } from "../../hooks/useJobs";
 import { DOWNLOADER_PATH, downloaderLink } from "../../lib/downloaderLink";
@@ -109,7 +110,10 @@ export function RepairPlanPanel({ checks, onClose }: { checks: string[]; onClose
         </Button>
       </div>
       {error ? (
-        <EmptyState text={`Could not plan the repair: ${error}`} className="text-lol-loss-text" />
+        <ReadError
+          text={`Could not plan the repair: ${error}`}
+          onRetry={() => setReload((n) => n + 1)}
+        />
       ) : !plan ? (
         <EmptyState text="Loading the plan…" />
       ) : plan.length === 0 ? (

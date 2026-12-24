@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { CompactState, MaintenanceSize } from "../../../shared/api";
 import { isActive } from "../../../shared/jobs";
-import { EmptyState } from "../../components/EmptyState";
 import { JobPanel } from "../../components/jobs/JobPanel";
 import { Panel } from "../../components/Panel";
+import { ReadError } from "../../components/ReadError";
 import { Button } from "../../components/settings/parts";
 import { useJobs } from "../../hooks/useJobs";
 import { formatBytes, formatNumber, formatTimeAgo } from "../../lib/format";
@@ -32,6 +32,7 @@ export default function Maintenance() {
   const [compact, setCompact] = useState<CompactState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const job = useMemo(() => jobs.filter((j) => j.kind === "maintenance").at(-1) ?? null, [jobs]);
   const running = job !== null && isActive(job);
   const lastEnded = job && !running ? job.id : null;
@@ -41,6 +42,7 @@ export default function Maintenance() {
     Promise.all([window.api.getLastMeasure(), window.api.getCompactState()])
       .then(([last, state]) => {
         if (!mounted) return;
+        setError(null);
         setSize(last);
         setCompact(state);
       })
@@ -48,7 +50,7 @@ export default function Maintenance() {
     return () => {
       mounted = false;
     };
-  }, [lastEnded]);
+  }, [lastEnded, reload]);
 
   const measure = async () => {
     setMessage(null);
@@ -100,9 +102,12 @@ export default function Maintenance() {
       {job && <JobPanel job={job} now={now} />}
 
       {error ? (
-        <EmptyState
+        <ReadError
           text={`Could not read the database state: ${error}`}
-          className="text-lol-loss-text"
+          onRetry={() => {
+            setError(null);
+            setReload((n) => n + 1);
+          }}
         />
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
@@ -144,7 +149,7 @@ export default function Maintenance() {
                 <Fact label="Space it gives back" value={formatBytes(compact.reclaimBytes)} />
                 <Fact
                   label="Free on the drive"
-                  value={`${formatBytes(compact.diskFreeBytes)} of ${formatBytes(compact.needBytes)} needed`}
+                  value={`${formatBytes(compact.diskFreeBytes)} · needs ${formatBytes(compact.needBytes)}`}
                   hint="Compacting writes a second copy of the data, so it needs about twice its size free"
                 />
                 <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -187,11 +192,14 @@ export default function Maintenance() {
               This build cannot read sizes per table (dbstat), so only rows are shown.
             </p>
           )}
-          <table className="w-full min-w-[640px] text-left text-body">
+          <table className="w-full text-left text-body">
             <thead className="text-label uppercase tracking-wider text-lol-text">
               <tr>
-                {["Table or index", "Of table", "Rows", "Size", "% of file"].map((head) => (
-                  <th key={head} className="whitespace-nowrap px-3 py-2 font-semibold">
+                {["Table or index", "Of table", "Rows", "Size", "% of file"].map((head, i) => (
+                  <th
+                    key={head}
+                    className={`whitespace-nowrap px-2 py-2 font-semibold ${i > 1 ? "text-right" : ""}`}
+                  >
                     {head}
                   </th>
                 ))}
@@ -203,20 +211,20 @@ export default function Maintenance() {
                 return (
                   <tr key={o.name} className="border-t border-line/40">
                     <td
-                      className={`max-w-[320px] truncate px-3 py-1.5 ${isIndex ? "text-lol-text" : "font-semibold"}`}
-                      title={o.name}
+                      className={`min-w-[180px] break-all px-2 py-1.5 ${isIndex ? "text-lol-text" : "font-semibold"}`}
                     >
                       {o.name}
                     </td>
-                    <td
-                      className="max-w-[220px] truncate px-3 py-1.5 text-lol-text"
-                      title={o.table}
-                    >
+                    <td className="min-w-[130px] break-all px-2 py-1.5 text-lol-text">
                       {isIndex ? o.table : ""}
                     </td>
-                    <td className="px-3 py-1.5">{o.rows === null ? "" : formatNumber(o.rows)}</td>
-                    <td className="px-3 py-1.5">{o.bytes === null ? "–" : formatBytes(o.bytes)}</td>
-                    <td className="px-3 py-1.5">
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                      {o.rows === null ? "" : formatNumber(o.rows)}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right">
+                      {o.bytes === null ? "–" : formatBytes(o.bytes)}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right">
                       {o.bytes === null || !total
                         ? "–"
                         : `${((o.bytes / total) * 100).toFixed(1)}%`}

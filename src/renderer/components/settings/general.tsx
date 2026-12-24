@@ -163,7 +163,7 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
               <House size={19} />
             </span>
             <div className="flex-1 py-3 [&>p]:max-w-[85ch]">
-              <p className="mb-1 text-card font-semibold text-lol-text-bright">
+              <p className="mb-1 text-title font-semibold text-lol-text-bright">
                 Start with Windows
               </p>
               <p className="text-body text-lol-text">
@@ -184,7 +184,7 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
               <Minus size={19} />
             </span>
             <div className="flex-1 py-3 [&>p]:max-w-[85ch]">
-              <p className="mb-1 text-card font-semibold text-lol-text-bright">
+              <p className="mb-1 text-title font-semibold text-lol-text-bright">
                 Minimize to tray on close
               </p>
               <p className="text-body text-lol-text">
@@ -200,7 +200,7 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
               <RefreshCw size={19} />
             </span>
             <div className="flex-1 py-3 [&>p]:max-w-[85ch]">
-              <p className="mb-1 text-card font-semibold text-lol-text-bright">
+              <p className="mb-1 text-title font-semibold text-lol-text-bright">
                 Remember filters and sorting
               </p>
               <p className="text-body text-lol-text">
@@ -217,7 +217,7 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
                 <Trophy size={19} />
               </span>
               <div className="flex-1 py-3 [&>p]:max-w-[85ch]">
-                <p className="mb-1 text-card font-semibold text-lol-text-bright">
+                <p className="mb-1 text-title font-semibold text-lol-text-bright">
                   Share games with the online ranking
                 </p>
                 <p className="text-body text-lol-text">
@@ -336,7 +336,7 @@ function Row({ title, text, children }: { title: string; text: string; children:
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors last:border-b-0 hover:bg-white/[0.02]">
       <div className="min-w-0 flex-1 basis-64">
-        <p className="text-body text-lol-text-bright">{title}</p>
+        <p className="text-title font-semibold text-lol-text-bright">{title}</p>
         <p className="text-body text-lol-text">{text}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
@@ -390,7 +390,7 @@ export function MatchSections({
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
             <div>
-              <p className="text-body text-lol-text-bright">Hide remakes</p>
+              <p className="text-title font-semibold text-lol-text-bright">Hide remakes</p>
               <p className="text-body text-lol-text">
                 Leave remade games out of the match history. They are still recorded, and were never
                 counted toward your stats either way.
@@ -401,7 +401,7 @@ export function MatchSections({
 
           <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
             <div>
-              <p className="text-body text-lol-text-bright">Group match history</p>
+              <p className="text-title font-semibold text-lol-text-bright">Group match history</p>
               <p className="text-body text-lol-text">
                 How games are collected into groups in match lists sorted by date.
               </p>
@@ -422,7 +422,7 @@ export function MatchSections({
 
           <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
             <div>
-              <p className="text-body text-lol-text-bright">All matches mode</p>
+              <p className="text-title font-semibold text-lol-text-bright">All matches mode</p>
               <p className="text-body text-lol-text">
                 Offer All matches in the left bar's mode menu. Off: the menu lists the single modes
                 only.

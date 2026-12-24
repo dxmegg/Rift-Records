@@ -199,7 +199,7 @@ export function TrendsView({
     }
   };
   const bar = (
-    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-1 [&_button]:py-1.5 [&_button]:text-body rounded-panel bg-lol-card/90 p-2 backdrop-blur-[16px]">
+    <div className="sticky top-0 z-20 flex flex-wrap items-center gap-1 [&_button]:py-1.5 [&_button]:text-body rounded-panel bg-lol-card p-2">
       <nav className="flex flex-wrap gap-1" aria-label="Trend tabs">
         {tabs.map((t) => (
           <FilterChip
@@ -235,7 +235,10 @@ export function TrendsView({
   );
 
   const frame = (body: ReactNode) => (
-    <div className="flex w-full flex-col gap-6 [&>section:first-child_dl]:mt-2">
+    <div
+      data-surface="operate"
+      className="flex w-full flex-col gap-6 [&>section:first-child_dl]:mt-2"
+    >
       <StatHeader
         large
         title="Trends"

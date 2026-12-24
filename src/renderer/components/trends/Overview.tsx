@@ -161,7 +161,6 @@ function OverTime({
     null,
   );
   const totalGames = periods.reduce((sum, p) => sum + p.games, 0);
-  const format0 = (v: number) => `${v.toFixed(0)}%`;
   const perGame = (pick: (p: Period) => number) => periods.map((p) => pick(p) / p.games);
   const lines = [
     { label: "Kills", color: "var(--theme-win)", values: perGame((p) => p.kills) },
@@ -286,8 +285,8 @@ function OverTime({
               over the whole range:{" "}
               <b className="text-lol-text-bright">
                 {overall != null
-                  ? metric === "rolling"
-                    ? format0(average)
+                  ? metric === "rolling" || metric === "winRate"
+                    ? `${average.toFixed(1)}%`
                     : format(overall)
                   : "—"}
               </b>{" "}
@@ -349,7 +348,7 @@ function Takeaways({
   return (
     <Tile
       title="What stands out"
-      note={`compared with your ${average.toFixed(0)}%`}
+      note={`compared with your ${average.toFixed(1)}%`}
       info={`A champion, day, game of a sitting, hour or length needs at least ${minGames} games to be named (3, or 3% of the games in this range if that is more). “After a loss” has no minimum.`}
       className="xl:col-span-12 !bg-transparent !p-0"
     >

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { BackupInfo, DatabaseFacts } from "../../../shared/api";
 import { isActive, jobStats, type JobSnapshot } from "../../../shared/jobs";
-import { EmptyState } from "../../components/EmptyState";
 import { Panel } from "../../components/Panel";
+import { ReadError } from "../../components/ReadError";
 import { TransferProgress } from "../../components/TransferProgress";
 import { useJobs } from "../../hooks/useJobs";
 import { formatBytes, formatNumber, formatTimeAgo } from "../../lib/format";
@@ -14,14 +14,15 @@ import { REPAIR_TOOLS } from "../../../shared/repairs";
 
 // Tools overview: what the database holds and the state of each tool
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value, detail }: { label: string; value: string; detail?: string }) {
   return (
-    <div className="flex flex-col gap-2 px-4 text-body first:pl-0">
+    <div className="flex flex-col gap-1.5 text-body xl:px-4 xl:first:pl-0">
       <span className="shrink-0 text-lol-text">{label}</span>
       {/* Wraps rather than cuts off in a narrow window */}
-      <span className="min-w-0 text-[23px] leading-tight font-semibold tabular-nums text-lol-text-bright">
+      <span className="min-w-0 text-section font-semibold tabular-nums text-lol-text-bright">
         {value}
       </span>
+      {detail && <span className="text-caption text-lol-text">{detail}</span>}
     </div>
   );
 }
@@ -40,9 +41,9 @@ function Card({
   return (
     <Link
       to={to}
-      className="rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
+      className="rounded-card last:col-span-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
     >
-      <Panel variant="tile" className="flex h-full flex-col gap-2 hover:bg-white/5">
+      <Panel variant="tile" className="flex h-full flex-col gap-2">
         <h2 className="font-display text-title font-semibold text-lol-text-bright">{name}</h2>
         <p className="text-body text-lol-text">{about}</p>
         <div className="mt-auto min-w-0 border-t border-line pt-2 text-caption text-lol-text-bright">
@@ -78,14 +79,13 @@ function BackupsLine({ lastEnded }: { lastEnded: string | null }) {
   }, [lastEnded]);
   if (error) return <p className="text-lol-loss-text">Could not list them: {error}</p>;
   if (!backups) return <p>Loading…</p>;
+  if (backups.length === 0) return <p>No backups yet.</p>;
   return (
     <p>
-      {backups.length === 0
-        ? "No backups yet."
-        : `${backups.length} ${backups.length === 1 ? "backup" : "backups"} · newest ${formatTimeAgo(backups[0].created)}`}
+      {backups.length} {backups.length === 1 ? "backup" : "backups"}
       {" · "}
       {checked
-        ? `last verified ${formatTimeAgo(checked.at)}, ${checked.problems.length === 0 ? "OK" : `${checked.problems.length} problems`}`
+        ? `last verified ${formatTimeAgo(checked.at)}, ${checked.problems.length === 0 ? "OK" : `${checked.problems.length} ${checked.problems.length === 1 ? "problem" : "problems"}`}`
         : "not verified yet"}
     </p>
   );
@@ -95,6 +95,7 @@ function Overview({ lastEnded }: { lastEnded: string | null }) {
   const [facts, setFacts] = useState<DatabaseFacts | null>(null);
   const [backup, setBackup] = useState<BackupInfo | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   // Read again whenever a job ends, since it may have added games
   useEffect(() => {
@@ -102,6 +103,7 @@ function Overview({ lastEnded }: { lastEnded: string | null }) {
     Promise.all([window.api.getDatabaseFacts(), window.api.listBackups()])
       .then(([nextFacts, backups]) => {
         if (!mounted) return;
+        setError(null);
         setFacts(nextFacts);
         setBackup(
           backups.reduce<BackupInfo | null>((a, b) => (!a || b.created > a.created ? b : a), null),
@@ -113,17 +115,23 @@ function Overview({ lastEnded }: { lastEnded: string | null }) {
     return () => {
       mounted = false;
     };
-  }, [lastEnded]);
+  }, [lastEnded, attempt]);
 
   if (error)
     return (
-      <EmptyState text={`Could not read the database: ${error}`} className="text-lol-loss-text" />
+      <ReadError
+        text={`Could not read the database: ${error}`}
+        onRetry={() => {
+          setError(null);
+          setAttempt((n) => n + 1);
+        }}
+      />
     );
   if (!facts || backup === undefined) return <TransferProgress label="Reading" percent={null} />;
   return (
-    <div className="grid grid-cols-2 gap-y-4 py-2 divide-line xl:grid-cols-5 xl:divide-x">
+    <div className="grid grid-cols-2 gap-x-4 gap-y-4 py-2 xl:gap-x-0 divide-line xl:grid-cols-5 xl:divide-x">
       <Fact label="Games stored" value={formatNumber(facts.games)} />
-      <Fact label="Size now (file + log)" value={formatBytes(facts.dbBytes)} />
+      <Fact label="Size now" value={formatBytes(facts.dbBytes)} detail="file + log" />
       <Fact label="Schema" value={`v${facts.schemaVersion}`} />
       <Fact
         label="Last game added"
@@ -131,10 +139,11 @@ function Overview({ lastEnded }: { lastEnded: string | null }) {
       />
       <Fact
         label="Last backup"
-        value={
-          backup
-            ? `${formatTimeAgo(backup.created)}${backup.games === null ? "" : ` · ${formatNumber(backup.games)} games`}`
-            : "None yet"
+        value={backup ? formatTimeAgo(backup.created) : "None yet"}
+        detail={
+          backup && backup.games !== null
+            ? `${formatNumber(backup.games)} ${backup.games === 1 ? "game" : "games"}`
+            : undefined
         }
       />
     </div>
@@ -209,7 +218,7 @@ export default function DatabaseManagerHome() {
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
-      <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
+      <h1 className="flex min-h-9 items-center font-display text-headline font-bold leading-none text-lol-text-bright">
         Tools
       </h1>
 

@@ -111,14 +111,14 @@ function Row({
                 {p.gameName}
                 <span className="font-normal text-fg-subtle">#{p.tagLine}</span>
               </span>
-              {own && <span className="text-caption text-lol-crimson-bright">You</span>}
+              {own && <span className="text-caption text-lavender">You</span>}
             </span>
             <RankLine player={p} />
             <RecentLine player={p} />
           </span>
         </span>
       </td>
-      <td className="px-3 py-1.5 text-base font-bold text-accent">
+      <td className="px-3 py-1.5 text-title font-bold text-lavender">
         <RvScore player={p} />
       </td>
       <td className="px-3 py-1.5">{formatNumber(p.games)}</td>

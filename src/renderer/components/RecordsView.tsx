@@ -542,8 +542,9 @@ export function RecordsView({
         <section className="mt-10 [&_h2]:text-section">
           <Title
             aside={
-              featured.length > 4 && (
-                <span className="flex gap-1">
+              // Two cards fit below xl, four from there on
+              featured.length > 2 && (
+                <span className={`flex gap-1 ${featured.length > 4 ? "" : "xl:hidden"}`}>
                   {[-1, 1].map((dir) => (
                     <button
                       key={dir}
@@ -596,17 +597,17 @@ export function RecordsView({
           </div>
         </section>
       )}
-      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 rounded-panel bg-lol-card/95 p-3 backdrop-blur-md">
+      <div
+        data-surface="operate"
+        className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 rounded-panel bg-lol-card p-3"
+      >
         <nav className="flex flex-wrap items-center gap-1" aria-label="Record groups">
-          {groups.length > 0 && (
-            <span className="mr-1 text-caption font-medium text-lol-text">Jump to section</span>
-          )}
           {groups.map((group) => (
             <button
               type="button"
               key={group.id}
               onClick={() => jumpTo(group.id)}
-              className="flex items-center gap-1.5 rounded-item bg-card-active px-3 py-2 text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
+              className="flex items-center gap-1.5 rounded-item bg-card-active px-2.5 py-1.5 text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
             >
               <i className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
               {group.title}

@@ -65,7 +65,7 @@ export const JobLogView = memo(function JobLogView({
           </Button>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-surface="operate" className="flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1.5">
           {LEVELS.map(({ id, label }) => (
             <FilterChip key={id} active={level === id} onClick={() => setLevel(id)}>

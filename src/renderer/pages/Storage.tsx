@@ -1,4 +1,5 @@
 import { PageHeader } from "../components/SplashHero";
+import { ReadError } from "../components/ReadError";
 import { ScopeChips } from "../components/StatHeader";
 // The Storage tab: what is on disk and how big it is. The actions live in Settings and Tools.
 import { useState, type ReactNode } from "react";
@@ -73,7 +74,7 @@ function Stat({ label, value, sub }: { label: string; value: ReactNode; sub: str
   return (
     <div className="min-w-0 p-4">
       <div className="text-body font-medium text-lol-text">{label}</div>
-      <div className="mt-1 font-display text-[clamp(28px,2.1vw,44px)] font-semibold tracking-tight tabular-nums text-lol-text-bright">
+      <div className="mt-1 font-display text-hero-stat font-semibold tracking-tight tabular-nums text-lol-text-bright">
         {value}
       </div>
       <div className="text-caption text-lol-text">{sub}</div>
@@ -113,11 +114,9 @@ export default function Storage() {
         }
       />
       {stats.error && !s && (
-        <p role="status" className="text-body text-lol-text">
-          The database size and counts could not be read.
-        </p>
+        <ReadError text="The database size and counts could not be read." onRetry={stats.refetch} />
       )}
-      <div className="grid shrink-0 grid-cols-2 divide-line rounded-panel bg-lol-card/85 p-[var(--theme-space-panel)] backdrop-blur-[20px] xl:grid-cols-4 xl:divide-x">
+      <div className="grid shrink-0 grid-cols-2 divide-line rounded-panel border border-line bg-lol-card p-[var(--theme-space-panel)] xl:grid-cols-4 xl:divide-x">
         <Stat
           label="Matches"
           value={s ? formatNumber(s.games) : "—"}
@@ -144,7 +143,7 @@ export default function Storage() {
         />
       </div>
 
-      <div className="grid shrink-0 grid-cols-1 gap-2 rounded-panel bg-lol-card p-2 md:grid-cols-2">
+      <div className="grid shrink-0 grid-cols-1 gap-2 rounded-panel border border-line bg-lol-card p-2 md:grid-cols-2">
         {[
           {
             to: "/settings",
@@ -215,6 +214,9 @@ export default function Storage() {
         <div className="flex min-w-0 flex-col gap-3">
           <div className="app-tile">
             <Title>Snapshots</Title>
+            {backups.error && !backups.data && (
+              <ReadError text="The snapshots could not be read." onRetry={backups.refetch} />
+            )}
             {backups.data?.length === 0 && (
               <p className="text-body text-lol-text">No snapshots yet.</p>
             )}
@@ -239,6 +241,12 @@ export default function Storage() {
 
           <div className="app-tile">
             <Title>Accounts</Title>
+            {accounts.error && !accounts.data && (
+              <ReadError text="The accounts could not be read." onRetry={accounts.refetch} />
+            )}
+            {accounts.data?.length === 0 && (
+              <p className="text-body text-lol-text">No accounts yet.</p>
+            )}
             {(accounts.data?.length ?? 0) >= ACCOUNT_SEARCH_FROM && (
               <SearchInput
                 className="mb-2 w-64"
@@ -256,15 +264,15 @@ export default function Storage() {
               .map((account) => (
                 <div
                   key={account.puuid}
-                  className="grid grid-cols-[2rem_minmax(0,1fr)_6rem_6rem] items-center gap-3 py-2 text-body"
+                  className="grid grid-cols-[2.5rem_minmax(0,1fr)_6rem_6rem] items-center gap-3 py-2 text-body"
                 >
                   <SummonerIcon iconId={account.profileIconId} size={40} className="rounded-tile" />
-                  <span className="truncate text-lol-text-bright">
+                  <span className="line-clamp-2 [overflow-wrap:anywhere] text-lol-text-bright">
                     {account.gameName ?? "Unknown"}
                     {account.tagLine ? `#${account.tagLine}` : ""}
                   </span>
                   <span className="text-right font-mono tabular-nums text-lol-text">
-                    {formatNumber(account.gameCount)} games
+                    {formatNumber(account.gameCount)} {account.gameCount === 1 ? "game" : "games"}
                   </span>
                   <span className="text-right text-lol-text">
                     {account.lastSeen ? formatTimeAgo(account.lastSeen) : "—"}

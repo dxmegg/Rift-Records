@@ -49,7 +49,7 @@ function StatStrip({
   stats: { label: string; value: ReactNode; caption: string; accent: (typeof ACCENTS)[number] }[];
 }) {
   return (
-    <dl className="relative -mt-4 grid grid-cols-2 divide-line rounded-panel border border-line bg-lol-card/92 backdrop-blur-[16px] xl:grid-cols-4 xl:divide-x">
+    <dl className="relative -mt-4 grid grid-cols-2 divide-line rounded-panel border border-line bg-lol-card xl:grid-cols-4 xl:divide-x">
       {stats.map((s) => (
         <div key={s.label} className="relative min-w-0 px-[var(--theme-space-panel)] py-7">
           <span

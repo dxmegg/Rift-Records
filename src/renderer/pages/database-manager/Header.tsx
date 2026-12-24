@@ -47,7 +47,7 @@ const PANEL_HELP = {
 export function ManagerHeader({ title }: { title: keyof typeof PANEL_HELP | "Data Downloader" }) {
   const help = title === "Data Downloader" ? null : PANEL_HELP[title];
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
       <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">
         {title}
       </h1>

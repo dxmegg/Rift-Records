@@ -11,6 +11,7 @@ import { ChampionCombobox } from "../components/ChampionCombobox";
 import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
 import { Panel } from "../components/Panel";
+import { ReadError } from "../components/ReadError";
 import { PageHeader } from "../components/SplashHero";
 import { ScopeChips } from "../components/StatHeader";
 import { useActiveAccount } from "../hooks/useActiveAccount";
@@ -81,24 +82,24 @@ function Stepper({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-[13px] text-lol-text">{label}</span>
+      <span className="text-caption text-lol-text">{label}</span>
       <div className="flex items-center gap-2">
         <button
           type="button"
           aria-label={`Fewer ${label}`}
           onClick={() => onChange(Math.max(0, value - 1))}
-          className="grid size-8 place-items-center rounded-item border border-lol-border bg-lol-card text-[16px] hover:border-lol-crimson/60"
+          className="grid size-8 place-items-center rounded-item border border-lol-border bg-lol-card text-title hover:border-lol-crimson/60"
         >
           −
         </button>
-        <span className="w-6 text-center font-display text-[17px] font-bold tabular-nums text-lol-text-bright">
+        <span className="w-6 text-center font-display text-title font-bold tabular-nums text-lol-text-bright">
           {value}
         </span>
         <button
           type="button"
           aria-label={`More ${label}`}
           onClick={() => onChange(value + 1)}
-          className="grid size-8 place-items-center rounded-item border border-lol-border bg-lol-card text-[16px] hover:border-lol-crimson/60"
+          className="grid size-8 place-items-center rounded-item border border-lol-border bg-lol-card text-title hover:border-lol-crimson/60"
         >
           +
         </button>
@@ -147,10 +148,10 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
       <Panel>
         <div className="mb-5 flex items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-[22px] font-extrabold text-lol-text-bright">
+            <h2 className="font-display text-section font-extrabold text-lol-text-bright">
               Try other numbers
             </h2>
-            <p className="mt-1 text-[14px]">
+            <p className="mt-1 text-body">
               Move the sliders to see how the result reacts. Your history stays untouched.
             </p>
           </div>
@@ -164,8 +165,8 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
             return (
               <label key={c.key} className="flex flex-col gap-2">
                 <span className="flex flex-col items-start gap-2">
-                  <span className="text-[15px] text-lol-text-bright">{LABELS[c.key]}</span>
-                  <span className="font-display text-[17px] font-extrabold tabular-nums text-lol-text-bright">
+                  <span className="text-body text-lol-text-bright">{LABELS[c.key]}</span>
+                  <span className="font-display text-title font-extrabold tabular-nums text-lol-text-bright">
                     {valueText(c.key, value)}
                   </span>
                 </span>
@@ -206,8 +207,8 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
             />
             <label className="flex min-w-[220px] flex-1 flex-col gap-2">
               <span className="flex flex-col items-start gap-2">
-                <span className="text-[13px] text-lol-text">Damage lead over the runner-up</span>
-                <span className="font-display text-[17px] font-extrabold tabular-nums text-lol-text-bright">
+                <span className="text-caption text-lol-text">Damage lead over the runner-up</span>
+                <span className="font-display text-title font-extrabold tabular-nums text-lol-text-bright">
                   {(lead ?? breakdown.carry?.lead ?? 1).toFixed(2)}×
                 </span>
               </span>
@@ -220,14 +221,14 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
               />
             </label>
           </div>
-          <p className="mt-3 text-[13px]">
+          <p className="mt-3 text-caption">
             This extra needs you to be first in damage, at least 1.2× ahead of second place.
           </p>
         </div>
       </Panel>
 
       <Panel variant="featured" className="xl:sticky xl:top-0 xl:self-start">
-        <p className="text-[13px] font-semibold uppercase tracking-widest text-lol-text">
+        <p className="text-label font-semibold uppercase tracking-widest text-lol-text">
           Your result
         </p>
         <div className="mt-1 flex items-end gap-4">
@@ -236,7 +237,7 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
           >
             {result.score}
           </span>
-          <span className="pb-3 text-[15px] tabular-nums">
+          <span className="pb-3 text-body tabular-nums">
             was {breakdown.score}
             {delta !== 0 && (
               <b className={`ml-2 ${delta > 0 ? "text-lol-win" : "text-lol-loss-text"}`}>
@@ -253,10 +254,10 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
             .sort((a, b) => b.weight - a.weight)
             .map((c) => (
               <li key={c.key}>
-                <div className="flex flex-col items-start gap-2 text-[14px]">
+                <div className="flex flex-col items-start gap-2 text-body">
                   <span className="text-lol-text-bright">{LABELS[c.key]}</span>
                   <span className="font-mono tabular-nums">
-                    <b className="text-[16px] text-lol-text-bright">{Math.round(c.points)}</b> /{" "}
+                    <b className="text-body text-lol-text-bright">{Math.round(c.points)}</b> /{" "}
                     {Math.round(c.weight)}
                   </span>
                 </div>
@@ -271,14 +272,14 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
           {bonuses.map((b) => (
             <li
               key={b.label}
-              className="flex items-baseline justify-between rounded-tile border border-lol-gold/40 bg-lol-gold/10 px-3 py-2 text-[14px]"
+              className="flex items-baseline justify-between rounded-tile border border-lol-gold/40 bg-lol-gold/10 px-3 py-2 text-body"
             >
               <span className="font-semibold text-lol-gold-light">{b.label}</span>
               <b className="font-mono tabular-nums text-lol-gold-light">+{one(b.points)}</b>
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-[13px]">
+        <p className="mt-4 text-caption">
           The targets do not move while you experiment: they come from what your team really did.
           The total is a whole number from 10 to 100.
         </p>
@@ -293,7 +294,7 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
     .sort((a, b) => b.weight - a.weight);
   return (
     <Panel>
-      <h2 className="font-display text-[22px] font-extrabold text-lol-text-bright">
+      <h2 className="font-display text-section font-extrabold text-lol-text-bright">
         Where the points come from
       </h2>
       <p className="mt-1 mb-5 text-stat-label">
@@ -305,21 +306,19 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
       </p>
       <div className="grid grid-cols-1 divide-line md:grid-cols-2 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none xl:divide-x">
         {rows.map((c) => (
-          <div key={c.key} className="flex min-w-0 flex-col px-4 py-2 first:pl-0">
+          <div key={c.key} className="flex min-w-0 flex-col py-2 pr-4 xl:pl-4 xl:first:pl-0">
             <div className="flex flex-col items-start gap-2">
-              <span className="text-[15px] font-semibold text-lol-text-bright">
-                {LABELS[c.key]}
-              </span>
-              <span className="font-display text-[40px] font-semibold tabular-nums text-lol-text-bright">
+              <span className="text-body font-semibold text-lol-text-bright">{LABELS[c.key]}</span>
+              <span className="font-display text-hero-stat font-semibold tabular-nums text-lol-text-bright">
                 {Math.round(c.weight)}
-                <span className="ml-1 text-[12px] font-semibold text-lol-text">pts</span>
+                <span className="ml-1 text-label font-semibold text-lol-text">pts</span>
               </span>
             </div>
             <div className="my-2 h-1 rounded-full bg-white/10">
               <div className="h-full rounded-item bg-lavender" style={{ width: c.weight + "%" }} />
             </div>
-            <p className="flex-1 text-[16px] leading-normal">{EXPLAIN[c.key]}</p>
-            <p className="mt-2 text-[15px]">
+            <p className="flex-1 text-body leading-normal">{EXPLAIN[c.key]}</p>
+            <p className="mt-2 text-body">
               Maxed at <b className="text-lol-text-bright">{valueText(c.key, c.reference)}</b>
             </p>
           </div>
@@ -330,7 +329,7 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
           <h3 className="mb-2 text-name font-semibold text-lol-text-bright">
             Extras and boundaries
           </h3>
-          <ul className="flex flex-col gap-2 text-[16px]">
+          <ul className="flex flex-col gap-2 text-body">
             <li>Your best multikill adds: double 1.75, triple 3.5, quadra 5.25, penta 7.</li>
             <li>
               Being far ahead in damage adds up to 7: it starts at 20% over second place and tops
@@ -344,7 +343,7 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
           <h3 className="mb-2 text-name font-semibold text-lol-text-bright">
             Which role you are judged as
           </h3>
-          <table className="w-full text-left text-[16px]">
+          <table className="w-full text-left text-body">
             <tbody>
               {PROFILES.map(([name, rule]) => (
                 <tr key={name} className="border-b border-lol-border/40 last:border-0">
@@ -366,7 +365,7 @@ export default function ScoreSimulator() {
   const queue = useScopedQueue(undefined);
   const [championFilter, setChampionFilter] = useState<number | null>(null);
   const [pickedId, setPickedId] = useState<number | null>(null);
-  const { data, loading, error } = useIpc(
+  const { data, loading, error, refetch } = useIpc(
     () =>
       window.api.getMatchHistory(5, 0, {
         account,
@@ -387,9 +386,7 @@ export default function ScoreSimulator() {
         chips={<ScopeChips label="Rift Records" />}
         plainSubtitle
         artKey="Viktor"
-        title={
-          <span className="block text-[0.69em] tracking-[-0.06em]">What makes your score</span>
-        }
+        title={<span className="block text-headline">What makes your score</span>}
         subtitle={
           <span className="block max-w-3xl">
             Choose a recent match and play with its stats to learn what matters most. The result,
@@ -423,10 +420,15 @@ export default function ScoreSimulator() {
 
       {loading && !data && <EmptyState variant="roomy" text="Loading your games..." />}
       {!loading && error && !data && (
-        <EmptyState variant="roomy" text="Your games could not be loaded." />
+        <ReadError text="Your games could not be loaded." onRetry={refetch} />
       )}
       {data && matches.length === 0 && (
-        <EmptyState variant="roomy" text="No games match this champion yet." />
+        <EmptyState
+          variant="roomy"
+          text={
+            championFilter === null ? "No games here yet." : "No games match this champion yet."
+          }
+        />
       )}
       {match && !breakdown && (
         <EmptyState

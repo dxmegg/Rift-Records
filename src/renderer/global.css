@@ -41,12 +41,12 @@
   --radius-panel: var(--theme-radius-panel);
   --color-lavender: var(--theme-lavender);
   --color-brand: var(--theme-brand);
-  --color-lol-crimson: var(--theme-crimson, #a50f15);
-  --color-lol-crimson-bright: var(--theme-crimson-bright, #c41e28);
+  --color-lol-crimson: var(--theme-crimson);
+  --color-lol-crimson-bright: var(--theme-crimson-bright);
   --color-lol-violet: var(--theme-violet, #a98bff);
   --color-ace: var(--theme-ace, #a98bff);
-  --color-crimson: var(--theme-crimson, #a50f15);
-  --color-crimson-bright: var(--theme-crimson-bright, #c41e28);
+  --color-crimson: var(--theme-crimson);
+  --color-crimson-bright: var(--theme-crimson-bright);
   --color-topbar: var(--theme-topbar);
   --color-positive: var(--theme-positive);
   --color-negative: var(--theme-negative);
@@ -852,6 +852,26 @@ h3 {
   --motion-hover: 180ms;
   --motion-popup: 220ms;
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --hover-lift: -2px;
+  --hover-filter: brightness(1.18);
+  --hover-card-lift: -4px;
+  --hover-card-shadow:
+    0 14px 28px -12px rgb(0 0 0 / 0.75),
+    0 0 0 1px color-mix(in srgb, var(--theme-crimson) 45%, transparent);
+  --hover-icon-scale: 1.18;
+  --hover-icon-filter: brightness(1.15);
+}
+
+/* Dense rows, tables and toolbars (DESIGN.md, Surfaces): hover changes colour only, nothing moves */
+[data-surface="operate"],
+table,
+[role="table"] {
+  --hover-lift: 0px;
+  --hover-filter: none;
+  --hover-card-lift: 0px;
+  --hover-card-shadow: none;
+  --hover-icon-scale: 1;
+  --hover-icon-filter: none;
 }
 
 html
@@ -897,11 +917,11 @@ html
       .rounded-card,
       .rounded-panel
     ):hover {
-    transform: translateY(-2px);
+    transform: translateY(var(--hover-lift));
   }
   html:not([data-motion="off"])
     :is(button, [role="button"]):not(:disabled, [class*="brightness"], .rounded-card):hover {
-    filter: brightness(1.18);
+    filter: var(--hover-filter);
   }
   html:not([data-motion="off"]) button:not(:disabled):active {
     transform: scale(0.95);
@@ -915,10 +935,8 @@ html
       .app-tile,
       .glass-card
     ):not(:disabled):hover {
-    transform: translateY(-4px);
-    box-shadow:
-      0 14px 28px -12px rgb(0 0 0 / 0.75),
-      0 0 0 1px color-mix(in srgb, var(--theme-crimson) 45%, transparent);
+    transform: translateY(var(--hover-card-lift));
+    box-shadow: var(--hover-card-shadow);
   }
   html:not([data-motion="off"]) .tile:hover {
     transform: translateY(-3px);
@@ -927,8 +945,8 @@ html
   /* Champion, item, augment, rune and spell icons grow under the cursor */
   html:not([data-motion="off"])
     :is(img:is(.rounded-full, .rounded-tile, .rounded-item), [data-slot="avatar"]):hover {
-    scale: 1.18;
-    filter: brightness(1.15);
+    scale: var(--hover-icon-scale);
+    filter: var(--hover-icon-filter);
   }
 
   /* Sidebar entries lean towards the page and their icon grows */

@@ -38,7 +38,10 @@ export default function JobsPage() {
                   <thead className="text-label uppercase tracking-wider text-lol-text">
                     <tr>
                       {["Started", "Job", "Result", "Done", "Took", "Error"].map((head) => (
-                        <th key={head} className="px-2 py-1.5 font-semibold">
+                        <th
+                          key={head}
+                          className={`px-2 py-1.5 font-semibold ${head === "Done" || head === "Took" ? "text-right" : ""}`}
+                        >
                           {head}
                         </th>
                       ))}
@@ -48,20 +51,15 @@ export default function JobsPage() {
                     {ended.map((job) => (
                       <tr key={job.id} className="border-t border-white/[0.05]">
                         <td className="whitespace-nowrap px-2 py-1">{clock(job.startedAt)}</td>
-                        <td className="max-w-[220px] truncate px-2 py-1" title={job.title}>
-                          {job.title}
-                        </td>
+                        <td className="max-w-[220px] break-words px-2 py-1">{job.title}</td>
                         <td className="px-2 py-1">{STATE_LABELS[job.state]}</td>
-                        <td className="whitespace-nowrap px-2 py-1">
+                        <td className="whitespace-nowrap px-2 py-1 text-right">
                           {job.total === null ? job.done : `${job.done} / ${job.total}`}
                         </td>
-                        <td className="whitespace-nowrap px-2 py-1">
+                        <td className="whitespace-nowrap px-2 py-1 text-right">
                           {formatDuration((job.endedAt ?? now) - job.startedAt)}
                         </td>
-                        <td
-                          className="max-w-[260px] truncate px-2 py-1 text-lol-loss-text"
-                          title={job.error ?? ""}
-                        >
+                        <td className="max-w-[260px] break-words px-2 py-1 text-lol-loss-text">
                           {job.error ?? ""}
                         </td>
                       </tr>

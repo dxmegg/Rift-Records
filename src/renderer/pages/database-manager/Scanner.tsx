@@ -226,13 +226,10 @@ function CheckRow({
                             <td className="whitespace-nowrap py-1 pr-3 font-mono tabular-nums text-lol-text-bright">
                               {game.gameId}
                             </td>
-                            <td className="max-w-[180px] truncate py-1 pr-3 text-lol-text">
+                            <td className="max-w-[180px] py-1 pr-3 text-lol-text">
                               {queueLabel(game.queueId)}
                             </td>
-                            <td
-                              className="max-w-[200px] truncate py-1 pr-3 text-lol-text"
-                              title={game.account ?? undefined}
-                            >
+                            <td className="max-w-[200px] break-words py-1 pr-3 text-lol-text">
                               {game.account ?? "–"}
                             </td>
                             <td
@@ -242,10 +239,7 @@ function CheckRow({
                               {formatDate(game.createdAt)}
                             </td>
                             {game.detail !== undefined && (
-                              <td
-                                className="max-w-[260px] truncate py-1 pr-3 text-lol-text"
-                                title={game.detail}
-                              >
+                              <td className="max-w-[260px] break-words py-1 pr-3 text-lol-text">
                                 {game.detail}
                               </td>
                             )}
@@ -475,7 +469,7 @@ export default function Scanner() {
         Finds stored games that lack data the app shows or disagree with themselves.
       </p>
       <Panel className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-surface="operate" className="flex flex-wrap items-center gap-2">
           {ACCOUNT_CHIPS.map(({ id, label, hint }) => (
             <FilterChip
               key={id}
@@ -532,7 +526,6 @@ export default function Scanner() {
           </div>
         )}
         <p className="text-caption text-lol-text">
-          Counts stored games that lack data the app shows or hold data that disagrees with itself.
           Each check only counts the games that should have it (no timeline is expected from custom
           Mayhem, no bans from ARAM). The mode in the top bar and the hidden queues apply as in
           every view; Everything also takes in the hidden queues. The scan changes nothing; a repair
@@ -542,7 +535,7 @@ export default function Scanner() {
 
       {scanJob && isActive(scanJob) && <JobPanel job={scanJob} now={now} />}
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-surface="operate" className="flex flex-wrap items-center gap-2">
         <FilterChip active={view === "check"} onClick={() => setView("check")}>
           By check
         </FilterChip>

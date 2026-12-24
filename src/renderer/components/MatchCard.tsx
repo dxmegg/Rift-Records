@@ -223,16 +223,17 @@ export const MatchCard = memo(function MatchCard({
   return (
     <div>
       <article
+        data-surface="operate"
         role="button"
         aria-expanded={onToggle ? expanded : undefined}
         tabIndex={0}
         onClick={activate}
         onKeyDown={onKeyDown}
         onContextMenu={onContextMenu && ((e) => onContextMenu(e, match))}
-        className={`group/card relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] light:[text-shadow:0_1px_8px_var(--theme-card)] items-center gap-x-2 gap-y-2 overflow-hidden rounded-inner border border-l-4 border-line py-2 hover:border-line-hover ${rowTone} @min-[1100px]:min-h-[80px] @min-[1400px]:min-h-[92px] @min-[1100px]:gap-y-0 @min-[1100px]:py-0 compact:gap-y-1 compact:py-1 compact:@min-[1100px]:min-h-[64px] compact:@min-[1400px]:min-h-[72px] compact:@min-[1100px]:py-0${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-8 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
+        className={`relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] light:[text-shadow:0_1px_8px_var(--theme-card)] items-center gap-x-2 gap-y-2 overflow-hidden rounded-inner border border-l-4 border-line py-2 hover:border-line-hover ${rowTone} @min-[1100px]:min-h-[80px] @min-[1400px]:min-h-[92px] @min-[1100px]:gap-y-0 @min-[1100px]:py-0 compact:gap-y-1 compact:py-1 compact:@min-[1100px]:min-h-[64px] compact:@min-[1400px]:min-h-[72px] compact:@min-[1100px]:py-0${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-8 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
       >
         {splashKey && (
-          // A scrim keeps the text readable; on hover it lifts and the art comes forward
+          // A scrim keeps the text readable
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-y-0 left-12 -z-10 w-[40%] overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_30%,black_45%,transparent)]"
@@ -242,12 +243,12 @@ export const MatchCard = memo(function MatchCard({
               alt=""
               loading="lazy"
               decoding="async"
-              className={`h-full w-full object-cover object-[50%_32%] transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${isRemake ? "opacity-20 grayscale" : "opacity-60 light:opacity-40 group-hover/card:opacity-90"}`}
+              className={`h-full w-full object-cover object-[50%_32%] ${isRemake ? "opacity-20 grayscale" : "opacity-60 light:opacity-40"}`}
               onError={(e) => {
                 e.currentTarget.style.display = "none";
               }}
             />
-            <div className="absolute inset-0 bg-black/25 transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/card:opacity-40" />
+            <div className="absolute inset-0 bg-black/25" />
           </div>
         )}
         {/* The result remains aligned with both rows in the compact layout. */}

@@ -6,6 +6,7 @@ import { EmptyState } from "../../components/EmptyState";
 import ChampionIcon from "../../components/ChampionIcon";
 import { JobPanel } from "../../components/jobs/JobPanel";
 import { Panel } from "../../components/Panel";
+import { ReadError } from "../../components/ReadError";
 import { queueLabel } from "../../components/QueueSelect";
 import { TransferProgress } from "../../components/TransferProgress";
 import { Button, INPUT_CLASS } from "../../components/settings/parts";
@@ -50,7 +51,7 @@ function StoredData({ gameId }: { gameId: number }) {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   useEffect(() => {
-    if (!open || raw !== undefined) return;
+    if (!open || raw !== undefined || error !== null) return;
     let mounted = true;
     window.api
       .inspectorRaw(gameId)
@@ -63,7 +64,7 @@ function StoredData({ gameId }: { gameId: number }) {
     return () => {
       mounted = false;
     };
-  }, [open, raw, gameId]);
+  }, [open, raw, error, gameId]);
   const copy = async (text: string) => {
     try {
       await window.api.copyText(text);
@@ -83,9 +84,9 @@ function StoredData({ gameId }: { gameId: number }) {
       </button>
       {open &&
         (error ? (
-          <EmptyState
+          <ReadError
             text={`Could not read the stored data: ${error}`}
-            className="text-lol-loss-text"
+            onRetry={() => setError(null)}
           />
         ) : raw === undefined ? (
           <EmptyState text="Reading the stored game…" />
@@ -117,12 +118,13 @@ function StoredData({ gameId }: { gameId: number }) {
 // Nothing picked yet: the newest saved games, so no ID has to be typed
 function RecentGames({ onOpen }: { onOpen: (id: number) => void }) {
   const champData = useChampionData();
-  const { data, loading, error } = useIpc(
+  const { data, loading, error, refetch } = useIpc(
     () => window.api.getHomeMatchList("all", undefined, 30),
     [],
   );
   const games = uniqueGames(data?.matches ?? []);
-  if (error) return <EmptyState text="Could not read the recent games." variant="roomy" />;
+  if (error && !data)
+    return <ReadError text="Could not read the recent games." onRetry={refetch} />;
   if (games.length === 0)
     return (
       <EmptyState
@@ -133,7 +135,7 @@ function RecentGames({ onOpen }: { onOpen: (id: number) => void }) {
   return (
     <Panel>
       <h2 className="mb-2 font-display text-title font-bold text-lol-text-bright">Recent games</h2>
-      <div className="grid gap-x-4 lg:grid-cols-2">
+      <div data-surface="operate" className="grid gap-x-4 lg:grid-cols-2">
         {games.map((g) => (
           <button
             key={g.game_id}
@@ -143,15 +145,19 @@ function RecentGames({ onOpen }: { onOpen: (id: number) => void }) {
           >
             <ChampionIcon championId={g.champion_id} size={32} className="rounded-tile" />
             <span
-              className={`w-16 font-bold ${g.is_remake ? "text-lol-text" : g.win ? "text-lol-win" : "text-lol-loss-text"}`}
+              className={`w-16 shrink-0 font-bold ${g.is_remake ? "text-lol-text" : g.win ? "text-lol-win" : "text-lol-loss-text"}`}
             >
               {g.is_remake ? "Remake" : g.win ? "Win" : "Loss"}
             </span>
-            <span className="min-w-0 flex-1 truncate text-lol-text-bright">
+            <span className="line-clamp-2 min-w-0 flex-1 text-lol-text-bright">
               {champData[g.champion_id]?.name} · {queueLabel(g.queue_id)}
             </span>
-            <span className="text-caption text-lol-text">{formatTimeAgo(g.game_creation)}</span>
-            <span className="font-mono text-caption tabular-nums text-lol-text">{g.game_id}</span>
+            <span className="shrink-0 text-caption text-lol-text">
+              {formatTimeAgo(g.game_creation)}
+            </span>
+            <span className="shrink-0 font-mono text-caption tabular-nums text-lol-text">
+              {g.game_id}
+            </span>
           </button>
         ))}
       </div>
@@ -266,10 +272,9 @@ function GameDetails({ param }: { param: string | undefined }) {
       {gameId === null ? (
         <RecentGames onOpen={(id) => navigate(inspectorPath(id))} />
       ) : error ? (
-        <EmptyState
-          variant="roomy"
+        <ReadError
           text={`Could not read the game: ${error}`}
-          className="text-lol-loss-text"
+          onRetry={() => setReload((n) => n + 1)}
         />
       ) : deleted ? (
         <EmptyState
@@ -367,17 +372,17 @@ function GameDetails({ param }: { param: string | undefined }) {
                   {table.rows > 0 && gameId !== null ? (
                     <Link
                       to={tableBrowserPath(table.name, gameId)}
-                      className="min-w-0 truncate font-mono text-caption hover:text-lol-crimson-bright hover:underline"
+                      className="min-w-0 break-all font-mono text-caption hover:text-lol-crimson-bright hover:underline"
                       title={`Open ${table.name} in the table browser, this game only`}
                     >
                       {table.name}
                     </Link>
                   ) : (
-                    <span className="min-w-0 truncate font-mono text-caption" title={table.name}>
-                      {table.name}
-                    </span>
+                    <span className="min-w-0 break-all font-mono text-caption">{table.name}</span>
                   )}
-                  <span className="font-mono tabular-nums">{formatNumber(table.rows)}</span>
+                  <span className="shrink-0 font-mono tabular-nums">
+                    {formatNumber(table.rows)}
+                  </span>
                 </div>
               ))}
             </Panel>

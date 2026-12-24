@@ -327,7 +327,7 @@ export function YourProfileSections({
             <Button
               asChild
               variant="ghost"
-              className="h-auto p-0 text-title font-semibold text-lol-text hover:bg-transparent hover:text-lol-crimson"
+              className="h-auto p-0 text-title font-semibold text-lol-text hover:bg-transparent hover:text-lavender"
             >
               <Link to="/match-history">Match History →</Link>
             </Button>

@@ -85,9 +85,9 @@ function Release({
           latest ? "border-lol-crimson bg-lol-crimson" : "border-lol-border bg-[var(--theme-card)]"
         }`}
       />
-      <div className="grid gap-5 rounded-panel bg-lol-card/95 p-6 backdrop-blur-[22px] lg:grid-cols-[minmax(160px,17%)_1fr]">
+      <div className="grid gap-5 rounded-panel border border-line bg-lol-card p-6 lg:grid-cols-[minmax(160px,17%)_1fr]">
         <div className="flex flex-col items-start gap-2">
-          <h3 className="w-full text-[32px] font-semibold tracking-tight text-lol-text-bright">
+          <h3 className="w-full text-lead font-semibold tracking-tight text-lol-text-bright">
             v{release.version}
           </h3>
           <span className="text-caption text-lol-text">{formatDate(release.date)}</span>
@@ -121,7 +121,7 @@ function Release({
                 {KINDS[kind].label}
               </span>
               <span
-                className={`text-[17px] leading-relaxed ${latest ? "text-lol-text-bright" : "text-lol-text"}`}
+                className={`text-body leading-relaxed ${latest ? "text-lol-text-bright" : "text-lol-text"}`}
               >
                 {text}
               </span>
@@ -146,7 +146,7 @@ export function ChangelogSection() {
         title="What’s new"
         subtitle={`${RELEASES.length + EARLY.length} releases · ${TOTAL_CHANGES} changes`}
       />
-      <ol className="-mt-6 ml-1.5 border-l-2 border-lol-border/40">
+      <ol className="ml-1.5 border-l-2 border-lol-border/40">
         {shown.map((release) => (
           <Release
             key={release.version}

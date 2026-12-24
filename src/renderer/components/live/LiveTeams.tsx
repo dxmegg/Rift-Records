@@ -206,9 +206,11 @@ function PlayerRow({
             >
               {name}
             </span>
-            <span className="block truncate text-caption text-lol-text" title={p.championName}>
-              {p.championName || "Unknown"} · Lv {score("level")}
-              {p.isMe && " · You"}
+            <span className="flex text-caption text-lol-text" title={p.championName}>
+              <span className="truncate">
+                {p.championName || "Unknown"} · Lv {score("level")}
+              </span>
+              {p.isMe && <span className="shrink-0 whitespace-pre"> · You</span>}
             </span>
           </span>
         </span>

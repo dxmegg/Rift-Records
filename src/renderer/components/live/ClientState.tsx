@@ -213,9 +213,7 @@ function StatusBand({
             />
           </span>
           <div className="min-w-0">
-            <h2 className="font-display text-display font-bold leading-tight text-lol-text-bright">
-              {info.title}
-            </h2>
+            <h2 className="font-display text-lead font-bold text-lol-text-bright">{info.title}</h2>
             <p className="text-body text-lol-text">{info.detail}</p>
           </div>
         </div>

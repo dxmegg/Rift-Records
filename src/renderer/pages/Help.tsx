@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { PANEL_HEADING } from "../components/live/shared";
 import { Panel } from "../components/Panel";
 import { PageHeader } from "../components/SplashHero";
 
@@ -99,13 +100,13 @@ export default function Help() {
   return (
     <>
       <PageHeader titleStyle="utility" artKey="Soraka" title="Help" />
-      <div className="columns-1 gap-4 xl:columns-2">
+      <div data-surface="operate" className="columns-1 gap-4 xl:columns-2">
         {SECTIONS.map((section) => (
           <Panel key={section.title} className="mb-4 break-inside-avoid">
-            <h2 className="text-section font-bold text-lol-text-bright">{section.title}</h2>
+            <h2 className={PANEL_HEADING}>{section.title}</h2>
             {section.items.map(([question, answer]) => (
               <details key={question} className="group border-b border-lol-border/50 last:border-0">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-body font-medium text-lol-text-bright">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-body font-medium text-lol-text-bright hover:text-lavender">
                   {question}
                   <ChevronDown className="size-4 shrink-0 text-lol-text transition-transform group-open:rotate-180" />
                 </summary>

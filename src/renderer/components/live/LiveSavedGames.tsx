@@ -64,7 +64,7 @@ export function LiveSavedGames() {
                 <span className="w-[56px] text-caption font-mono tabular-nums text-lol-text">
                   {fmtClock(m.game_duration)}
                 </span>
-                <span className="w-[80px] text-caption font-mono tabular-nums text-lol-crimson">
+                <span className="w-[80px] text-caption font-mono tabular-nums text-lavender">
                   {formatNumber(m.total_damage_dealt)} dmg
                 </span>
                 <span className="ml-auto text-caption text-lol-text">

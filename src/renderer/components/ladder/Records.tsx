@@ -58,13 +58,13 @@ export function Records({ data, own }: { data: LadderRecords; own: ReadonlySet<s
                         <ChampionIcon championId={entry.championId} size={28} />
                       </Hint>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-semibold text-lol-text-bright">
+                        <span className="line-clamp-2 break-words font-semibold text-lol-text-bright">
                           {entry.gameName}
                           <span className="font-normal text-fg-subtle">#{entry.tagLine}</span>
                         </span>
                         <span className="block text-caption text-fg-subtle">
                           {formatTimeAgo(entry.playedMs)}
-                          {mine && <span className="text-lol-crimson-bright"> · You</span>}
+                          {mine && <span className="text-lavender"> · You</span>}
                         </span>
                       </span>
                       <span className="shrink-0 font-bold text-accent">

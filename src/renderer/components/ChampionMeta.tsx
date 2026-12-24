@@ -520,7 +520,7 @@ export function LeaderTile({
                   <span className="min-w-0 flex-1 truncate">
                     {getChampionName(champData, r.champion.champion_id)}
                   </span>
-                  <span className="h-[6px] w-[26%] shrink-0 overflow-hidden rounded-full bg-white/10">
+                  <span className="h-[6px] w-[16%] shrink-0 overflow-hidden rounded-full bg-white/10">
                     <i
                       className="block h-full rounded-item bg-lavender/70"
                       style={{ width: `${Math.max(4, r.ratio * 100)}%` }}

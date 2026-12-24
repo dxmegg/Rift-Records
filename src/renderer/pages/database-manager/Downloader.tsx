@@ -30,6 +30,7 @@ import { smartFillSteps } from "../../../shared/source-capabilities";
 import { EmptyState } from "../../components/EmptyState";
 import { FilterChip } from "../../components/FilterChip";
 import { Panel } from "../../components/Panel";
+import { ReadError } from "../../components/ReadError";
 import { queueLabel } from "../../components/QueueSelect";
 import { TransferProgress } from "../../components/TransferProgress";
 import { Counter, JobPanel } from "../../components/jobs/JobPanel";
@@ -221,11 +222,11 @@ function RowsPanel({ rows, retry }: { rows: DataDownloadRow[]; retry?: ReactNode
                 <tr key={shown.length - index} className="border-t border-white/[0.05]">
                   <td className="whitespace-nowrap px-2 py-1">{clock(row.at)}</td>
                   <td className="px-2 py-1">{row.gameId}</td>
-                  <td className="max-w-[140px] truncate px-2 py-1" title={queueTitle(row.queueId)}>
-                    {queueTitle(row.queueId)}
+                  <td className="max-w-[140px] px-2 py-1 font-sans" title={queueTitle(row.queueId)}>
+                    <span className="line-clamp-2">{queueTitle(row.queueId)}</span>
                   </td>
-                  <td className="max-w-[150px] truncate px-2 py-1" title={row.account}>
-                    {row.account}
+                  <td className="max-w-[150px] px-2 py-1 font-sans" title={row.account}>
+                    <span className="line-clamp-2 wrap-anywhere">{row.account}</span>
                   </td>
                   <td className="whitespace-nowrap px-2 py-1">{SOURCE_LABELS[row.source]}</td>
                   <td className={`px-2 py-1 font-semibold ${RESULT_CLASS[row.result]}`}>
@@ -261,6 +262,7 @@ export default function Downloader() {
   const { jobs, logs, ready, error: jobsError, now } = useJobs();
   const [state, setState] = useState<DataDownloadState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [source, setSource] = useState<SourceChoice>("sgp-bulk");
   const [mode, setMode] = useState<DataMode>("missing");
   const [scope, setScope] = useState<AccountScope>("current");
@@ -355,7 +357,7 @@ export default function Downloader() {
       mounted = false;
       off();
     };
-  }, []);
+  }, [attempt]);
 
   const modes: readonly DataMode[] = source === "smart" ? ["missing"] : SOURCE_MODES[source];
   const pickSource = (next: SourceChoice) => {
@@ -508,7 +510,7 @@ export default function Downloader() {
   );
 
   return (
-    <div className="flex min-h-full w-full flex-col gap-5">
+    <div data-surface="operate" className="flex min-h-full w-full flex-col gap-5">
       <ManagerHeader title="Data Downloader" />
       <Panel className="space-y-3">
         <div className="space-y-2">
@@ -665,7 +667,17 @@ export default function Downloader() {
 
       <SectionTitle n={4}>Results</SectionTitle>
       {failed ? (
-        <EmptyState variant="roomy" text={`Could not load the download state: ${failed}`} />
+        <ReadError
+          text={`Could not load the download state: ${failed}`}
+          onRetry={
+            loadError
+              ? () => {
+                  setLoadError(null);
+                  setAttempt((n) => n + 1);
+                }
+              : undefined
+          }
+        />
       ) : state === null || !ready ? (
         <TransferProgress label="Loading" percent={null} />
       ) : (
