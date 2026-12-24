@@ -6,21 +6,12 @@ import { PageHeader } from "../components/SplashHero";
 import SummonerIcon from "../components/SummonerIcon";
 import { useIpc } from "../hooks/useIpc";
 import { formatNumber } from "../lib/format";
-import {
-  LADDER_BASE_URL,
-  type LadderMode,
-  type LadderPeriod,
-  type LadderPlayer,
-} from "../../shared/ladder";
+import { LADDER_BASE_URL, type LadderPeriod, type LadderPlayer } from "../../shared/ladder";
 
 const PERIODS: [LadderPeriod, string][] = [
   ["all", "All time"],
   ["30d", "Last 30 days"],
   ["7d", "Last 7 days"],
-];
-const MODES: [LadderMode, string, string][] = [
-  ["lp", "Rift Points", "Rift Points"],
-  ["total", "Total", "Total points"],
 ];
 
 const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
@@ -43,7 +34,7 @@ function Row({ player: p, position }: { player: LadderPlayer; position: string }
           </span>
         </span>
       </td>
-      <td className="px-3 py-1.5 text-base font-bold text-accent">{p.score.toFixed(1)}</td>
+      <td className="px-3 py-1.5 text-base font-bold text-accent">{formatNumber(p.score)}</td>
       <td className="px-3 py-1.5">{formatNumber(p.games)}</td>
       <td className={`px-3 py-1.5 ${p.winRate >= 0.5 ? "text-positive" : "text-negative"}`}>
         {percent(p.winRate)}
@@ -64,20 +55,17 @@ function Row({ player: p, position }: { player: LadderPlayer; position: string }
 
 export default function Ladder() {
   const [period, setPeriod] = useState<LadderPeriod>("all");
-  const [mode, setMode] = useState<LadderMode>("lp");
   // Scoped to the filters, so one selection's numbers never show under another's label
-  const scope = `${period}:${mode}`;
   const { data, loading, error, refetch } = useIpc(
-    () => window.api.getLeaderboard(period, mode),
-    [scope],
+    () => window.api.getLeaderboard(period),
+    [period],
     false,
-    scope,
+    period,
   );
-  const scoreName = MODES.find(([value]) => value === mode)?.[2] ?? "";
   const headers = [
     "#",
     "Player",
-    scoreName,
+    "Rift Valor",
     "Games",
     "Win rate",
     "KDA",
@@ -166,14 +154,7 @@ export default function Ladder() {
           </div>
         }
       />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {MODES.map(([value, label]) => (
-            <FilterChip key={value} active={mode === value} onClick={() => setMode(value)}>
-              {label}
-            </FilterChip>
-          ))}
-        </div>
+      <div className="flex flex-wrap justify-end gap-3">
         <div className="flex flex-wrap gap-2">
           {PERIODS.map(([value, label]) => (
             <FilterChip key={value} active={period === value} onClick={() => setPeriod(value)}>

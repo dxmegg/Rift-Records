@@ -13,7 +13,6 @@ import {
   LADDER_MAX_SERVER_ERRORS,
   LADDER_RELEASED,
   type Leaderboard,
-  type LadderMode,
   type LadderPeriod,
 } from "../shared/ladder";
 
@@ -60,12 +59,9 @@ async function request(
 }
 
 // Read-only and without the token. Null when this build has no server to read
-export async function fetchLeaderboard(
-  period: LadderPeriod,
-  mode: LadderMode,
-): Promise<Leaderboard | null> {
+export async function fetchLeaderboard(period: LadderPeriod): Promise<Leaderboard | null> {
   if (!ladderAvailable()) return null;
-  const query = new URLSearchParams({ period, mode });
+  const query = new URLSearchParams({ period });
   const response = await request(`/api/leaderboard?${query}`, { method: "GET" });
   if (!response?.ok) throw new Error("The ranking server did not answer");
   const body: unknown = await response.json();

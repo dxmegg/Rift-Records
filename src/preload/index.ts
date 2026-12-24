@@ -414,8 +414,7 @@ const api: ElectronAPI = {
 
   isAutoStartSupported: () => ipcRenderer.invoke("autostart:supported"),
   isLadderAvailable: () => ipcRenderer.invoke("ladder:available"),
-  getLeaderboard: (period: string, mode: string) =>
-    ipcRenderer.invoke("ladder:leaderboard", period, mode),
+  getLeaderboard: (period: string) => ipcRenderer.invoke("ladder:leaderboard", period),
 
   setSetting: (key: string, value: string) => ipcRenderer.invoke("settings:set", key, value),
   setZoom: (factor: number) => webFrame.setZoomFactor(factor),

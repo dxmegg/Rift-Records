@@ -46,7 +46,7 @@ import {
   sendPendingLadderGames,
   setLadderEnabled,
 } from "./ladder";
-import type { LadderMode, LadderPeriod } from "../shared/ladder";
+import type { LadderPeriod } from "../shared/ladder";
 import { dbg } from "../shared/debug";
 import type { BrowseQuery } from "../shared/table-browser";
 import { invalidateDashboardCache } from "./db/dashboard-cache";
@@ -914,9 +914,7 @@ export function registerIpcHandlers() {
   // switch that would quietly do nothing.
   ipcMain.handle("autostart:supported", () => isAutoStartSupported());
   ipcMain.handle("ladder:available", () => ladderAvailable());
-  ipcMain.handle("ladder:leaderboard", (_event, period: LadderPeriod, mode: LadderMode) =>
-    fetchLeaderboard(period, mode),
-  );
+  ipcMain.handle("ladder:leaderboard", (_event, period: LadderPeriod) => fetchLeaderboard(period));
 
   // Window controls (custom title bar). The maximize/unmaximize events that
   // pair with these are wired up in createWindow, where the window lives.
