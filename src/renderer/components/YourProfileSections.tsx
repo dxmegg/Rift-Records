@@ -1,16 +1,20 @@
+import { ChampionCard, LeaderTile } from "./ChampionMeta";
+import { QualityModeContext } from "./QualityValue";
+import { qualityMode } from "../../shared/queues";
+import { formatCompact } from "../lib/format";
 import { useCallback, useState, type ReactNode } from "react";
 import type { MatchListItem } from "../../shared/api";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type {
   ActivityHeatmapDay,
   ChampionData,
+  ChampionStats,
   ChampionWeeklyWinRate,
   HomeDashboardPayload,
   HomeTimePeriod,
 } from "../../shared/api";
 import { Button } from "@/components/ui/button";
 import { getChampionName } from "../hooks/useChampions";
-import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatNumber } from "../lib/format";
 import { useIpc } from "../hooks/useIpc";
 import { useMatches } from "../hooks/useMatches";
@@ -149,55 +153,60 @@ function WinRateTrend({ weeks }: { weeks: ChampionWeeklyWinRate[] | null }) {
   );
 }
 
-const PERIOD_LABEL: Record<HomeTimePeriod, string> = {
-  "24h": "Last 24 hours",
-  "7d": "Last 7 days",
-  "30d": "Last 30 days",
-  full: "Career total",
-};
-
-// Four art tiles with the summed numbers; the art is the player's most played champions, in order
-function TotalsTiles({ dashboard, period }: { dashboard: DashboardData; period: HomeTimePeriod }) {
-  const tiles = [
-    { label: "Kills", value: dashboard.totalKills, art: "Jinx" },
-    { label: "Assists", value: dashboard.totalAssists, art: "Thresh" },
-    { label: "Damage", value: dashboard.damageDealtTotal, art: "Jhin" },
-    { label: "Gold", value: dashboard.goldTotal, art: "Lux" },
-  ];
+// Section headline as on Champions: the subject bright, the rest muted
+function Heading({ lead, rest }: { lead: string; rest: string }) {
   return (
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      {tiles.map((tile) => {
-        const key = tile.art;
-        return (
-          <div
-            key={tile.label}
-            className="on-art relative flex h-[clamp(150px,calc(var(--cw,1200px)*0.148),270px)] min-w-0 flex-col justify-between overflow-hidden rounded-panel border border-line bg-lol-card p-[var(--theme-space-panel)]"
-          >
-            {key && (
-              <img
-                src={CHAMPION_SPLASH_URL(key)}
-                alt=""
-                decoding="async"
-                className="absolute inset-0 h-full w-full object-cover object-[50%_15%]"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                }}
-              />
-            )}
-            <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.05),rgba(0,0,0,0.78))]" />
-            <span className="relative self-start rounded-item border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
-              {tile.label}
-            </span>
-            <div className="relative">
-              <div className="text-[clamp(26px,2.4vw,48px)] font-[615] leading-none tracking-[-0.045em] tabular-nums text-lol-text-bright">
-                {formatNumber(tile.value)}
-              </div>
-              <div className="mt-1 text-body text-lol-text">{PERIOD_LABEL[period]}</div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
+    <h2 className="pt-3 text-section font-semibold tracking-[-0.044em] text-lol-text-bright">
+      {lead} <span className="text-lol-text">{rest}</span>
+    </h2>
+  );
+}
+
+// The most played champions as cards, then each career total with the champions behind it
+function CareerChampions({ rows, dashboard }: { rows: ChampionStats[]; dashboard: DashboardData }) {
+  const navigate = useNavigate();
+  const open = (id: number) => navigate(`/champions/${id}`);
+  const totals: [string, number, (c: ChampionStats) => number][] = [
+    ["Kills", dashboard.totalKills, (c) => c.kills],
+    ["Assists", dashboard.totalAssists, (c) => c.assists],
+    ["Damage", dashboard.damageDealtTotal, (c) => c.avg_damage * c.games],
+    ["Gold", dashboard.goldTotal, (c) => c.avg_gold * c.games],
+  ];
+  const played = [...rows].sort((a, b) => b.games - a.games).slice(0, 6);
+  return (
+    <>
+      <Heading lead="Your champions." rest="The ones you play most." />
+      <div className="grid grid-cols-3 gap-3 xl:grid-cols-6">
+        {played.map((c, index) => (
+          <ChampionCard
+            key={c.champion_id}
+            champion={c}
+            rank={index + 1}
+            onOpen={() => open(c.champion_id)}
+          />
+        ))}
+      </div>
+      <Heading lead="Your career." rest="Every total, and who earned it." />
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {totals.map(([label, total, pick]) => {
+          const top = [...rows].sort((a, b) => pick(b) - pick(a)).slice(0, 5);
+          const best = top[0] ? pick(top[0]) : 0;
+          return (
+            <LeaderTile
+              key={label}
+              title={`${label} · ${formatNumber(total)}`}
+              rows={top.map((c) => ({
+                champion: c,
+                value: formatCompact(pick(c)),
+                caption: `${formatNumber(c.games)} ${c.games === 1 ? "game" : "games"}`,
+                ratio: best > 0 ? pick(c) / best : 0,
+              }))}
+              onOpen={open}
+            />
+          );
+        })}
+      </div>
+    </>
   );
 }
 
@@ -241,9 +250,14 @@ export function YourProfileSections({
     [account, timePeriod, queue],
   );
 
+  const { data: champions, error: championsError } = useIpc<ChampionStats[]>(
+    () => window.api.getChampionStats(undefined, queue, account, timePeriod),
+    [queue, account, timePeriod],
+  );
+
   const hasTiles = dashboard !== null && dashboard.totalGames > 0;
   // A failed panel says so instead of vanishing or staying dimmed
-  const loadError = dashboardError ?? chartError ?? activityError ?? weeksError;
+  const loadError = dashboardError ?? chartError ?? activityError ?? weeksError ?? championsError;
 
   return (
     <div className="flex flex-col gap-5">
@@ -255,7 +269,12 @@ export function YourProfileSections({
           Some statistics could not be loaded: {loadError}
         </p>
       )}
-      {hasTiles && <TotalsTiles dashboard={dashboard} period={timePeriod} />}
+      {hasTiles && champions && champions.length > 0 && (
+        <QualityModeContext.Provider value={qualityMode(queue)}>
+          <CareerChampions rows={champions} dashboard={dashboard} />
+        </QualityModeContext.Provider>
+      )}
+      {(leading || hasTiles) && <Heading lead="Your numbers." rest="How you fight." />}
       {(leading || hasTiles) && (
         <div
           className={`grid grid-cols-1 gap-3 ${hasTiles ? "xl:min-h-[330px]" : ""} ${
@@ -271,18 +290,21 @@ export function YourProfileSections({
         </div>
       )}
 
-      <Panel variant="tile" accent="var(--color-lol-win)">
-        <HomeHero
-          dashboard={chart}
-          loading={!chart && !chartError}
-          timePeriod={timePeriod}
-          champData={champData}
-          flat
-          chartOnly
-        />
-      </Panel>
+      <Heading lead="Your form." rest="How it has been going." />
+      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 [&>section]:min-w-0">
+        <Panel variant="tile" accent="var(--color-lol-win)">
+          <HomeHero
+            dashboard={chart}
+            loading={!chart && !chartError}
+            timePeriod={timePeriod}
+            champData={champData}
+            flat
+            chartOnly
+          />
+        </Panel>
 
-      {!weeksError && <WinRateTrend weeks={weeks} />}
+        {!weeksError && <WinRateTrend weeks={weeks} />}
+      </div>
 
       <div
         className={`grid grid-cols-1 gap-3 ${hasTiles ? "xl:grid-cols-[minmax(0,0.9fr)_minmax(0,2fr)]" : ""}`}

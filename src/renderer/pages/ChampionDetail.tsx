@@ -32,10 +32,12 @@ import {
   useRuneData,
 } from "../hooks/useChampions";
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
+import { ChampionCounters, ChampionWinsLosses } from "../components/ChampionSplit";
 import { Segmented } from "../components/ChampionMeta";
 import { TIER_MIN_GAMES } from "../../shared/tiers";
 import { useViewState } from "../hooks/useViewState";
 import { useListPlace } from "../hooks/useListPlace";
+import { BentoStats } from "../components/BentoStats";
 import { BackLink } from "../components/BackLink";
 import { DeathSummaryView } from "../components/DeathSummaryView";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
@@ -781,6 +783,9 @@ export default function ChampionDetail() {
           .filter(Boolean)
           .join(" ") || null;
 
+  // Beside the two build lists, or a full row when "Everyone" stands above it
+  const recordsSpan = id !== null && buildScope === "everyone" ? "xl:col-span-3" : "";
+
   return (
     <QualityModeContext.Provider value={qualityMode(scopedQueue)}>
       <div ref={place.ref} className="flex w-full flex-col gap-[var(--theme-space-gap)]">
@@ -873,28 +878,11 @@ export default function ChampionDetail() {
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-y-4 divide-white/[0.06] overflow-hidden rounded-panel border border-white/[0.08] bg-[color-mix(in_srgb,var(--theme-bg)_85%,transparent)] py-[clamp(16px,1.3vw,25px)] backdrop-blur-md md:grid-cols-4 md:divide-x xl:grid-cols-7">
-              {heroStats.map((t) => (
-                <div key={t.label} className="min-w-0 px-[clamp(16px,1.4vw,27px)]">
-                  <div className="text-[clamp(12px,.85vw,16px)] font-medium leading-[1.25] tracking-[-0.01em] text-lol-text-bright/80">
-                    {t.label}
-                  </div>
-                  <div
-                    className={`mt-1 truncate text-[clamp(22px,1.75vw,40px)] font-[630] leading-[1.2] tracking-[-0.04em] tabular-nums ${t.cls ?? "text-lol-text-bright"}`}
-                  >
-                    {t.value}
-                  </div>
-                  <div className="mt-1 min-h-4 truncate text-[12px] text-lol-text-bright/80">
-                    {t.sub}
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
         </section>
 
-        <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-3">
-          <section className={`app-tile min-w-0 xl:col-span-2 ${PANEL_BIG}`}>
+        <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-12">
+          <section className={`app-tile min-w-0 xl:col-span-7 ${PANEL_BIG}`}>
             <Title
               aside={
                 <span className="text-[11px] text-lol-text-bright/80">
@@ -921,54 +909,10 @@ export default function ChampionDetail() {
             )}
           </section>
 
-          <Section title="Details">
-            <MiniStat
-              label="Avg game length"
-              value={detail ? formatDuration(Math.round(detail.avgGameLength)) : "—"}
-            />
-            <MiniStat
-              label="Total time played"
-              value={detail ? formatPlaytime(detail.totalTimePlayed) : "—"}
-            />
-            <MiniStat label="Gold / min" value={detail ? formatPlain(detail.goldPerMin, 0) : "—"} />
-            <MiniStat
-              label="Avg damage taken"
-              value={detail ? formatNumber(detail.avgDamageTaken) : "—"}
-            />
-            <MiniStat label="Avg heal" value={detail ? formatNumber(detail.avgHeal) : "—"} />
-            <MiniStat
-              label="Total K / D / A"
-              value={`${formatNumber(stats.kills)} / ${formatNumber(stats.deaths)} / ${formatNumber(stats.assists)}`}
-            />
-            <MiniStat label="Double kills" value={formatNumber(stats.double_kills)} />
-            <MiniStat label="Triple kills" value={formatNumber(stats.triple_kills)} />
-            <MiniStat label="Quadra kills" value={formatNumber(stats.quadra_kills)} />
-            <MiniStat label="Penta kills" value={formatNumber(stats.penta_kills)} />
-          </Section>
+          <div className="grid min-w-0 xl:col-span-5">
+            <BentoStats stats={heroStats} stacked />
+          </div>
         </div>
-
-        {shownRecords.length > 0 && (
-          <Section title="Personal records">
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {shownRecords.map((r) => (
-                <button
-                  key={r.key}
-                  type="button"
-                  disabled={r.gameId == null}
-                  onClick={() => r.gameId != null && navigate(`/match/${r.gameId}`)}
-                  className="rounded-card border border-transparent bg-black/25 px-3.5 py-3 text-left transition-colors enabled:hover:border-lavender/60"
-                >
-                  <div className="text-[12px] text-lol-text-bright/85">{r.label}</div>
-                  <div className="mt-0.5 text-[clamp(22px,1.8vw,36px)] font-semibold tracking-[-0.05em] tabular-nums text-lol-text-bright">
-                    {DURATION_RECORDS.has(r.key)
-                      ? formatDuration(r.value)
-                      : formatPlain(r.value, 2)}
-                  </div>
-                </button>
-              ))}
-            </div>
-          </Section>
-        )}
 
         {id === null && detail && <SummaryPanels detail={detail} />}
 
@@ -1055,48 +999,73 @@ export default function ChampionDetail() {
             />
           )}
         </div>
-        {id !== null && buildScope === "everyone" ? (
+        {id !== null && buildScope === "everyone" && (
           <EveryoneBuild championId={id} queue={everyoneQueue} patch={patch} />
-        ) : (
-          <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-2">
-            <Section title="Most built items">
-              {topItems.length > 0 ? (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {topItems.map((item) => (
-                    <RateTile
-                      key={item.item_id}
-                      to={`/items/${item.item_id}`}
-                      icon={<ItemIcon itemId={item.item_id} size={38} patch={patch} />}
-                      name={getItemName(itemData, item.item_id)}
-                      games={item.picks}
-                      wins={item.wins}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <Empty />
-              )}
-            </Section>
-            <Section title="Most picked augments">
-              {topAugments.length > 0 ? (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {topAugments.map((a) => (
-                    <RateTile
-                      key={a.augment_id}
-                      to={`/augments/${a.augment_id}`}
-                      icon={<AugmentIcon augmentId={a.augment_id} size={38} />}
-                      name={getAugmentName(augmentData, a.augment_id)}
-                      games={a.picks}
-                      wins={a.wins}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <Empty />
-              )}
-            </Section>
-          </div>
         )}
+        <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-3">
+          {(id === null || buildScope === "mine") && (
+            <>
+              <Section title="Most built items">
+                {topItems.length > 0 ? (
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2">
+                    {topItems.map((item) => (
+                      <RateTile
+                        key={item.item_id}
+                        to={`/items/${item.item_id}`}
+                        icon={<ItemIcon itemId={item.item_id} size={38} patch={patch} />}
+                        name={getItemName(itemData, item.item_id)}
+                        games={item.picks}
+                        wins={item.wins}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <Empty />
+                )}
+              </Section>
+              <Section title="Most picked augments">
+                {topAugments.length > 0 ? (
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2">
+                    {topAugments.map((a) => (
+                      <RateTile
+                        key={a.augment_id}
+                        to={`/augments/${a.augment_id}`}
+                        icon={<AugmentIcon augmentId={a.augment_id} size={38} />}
+                        name={getAugmentName(augmentData, a.augment_id)}
+                        games={a.picks}
+                        wins={a.wins}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <Empty />
+                )}
+              </Section>
+            </>
+          )}
+          {shownRecords.length > 0 && (
+            <Section title="Personal records" className={recordsSpan}>
+              <div className="grid grid-cols-2 gap-3">
+                {shownRecords.map((r) => (
+                  <button
+                    key={r.key}
+                    type="button"
+                    disabled={r.gameId == null}
+                    onClick={() => r.gameId != null && navigate(`/match/${r.gameId}`)}
+                    className="rounded-card border border-transparent bg-black/25 px-3.5 py-3 text-left transition-colors enabled:hover:border-lavender/60"
+                  >
+                    <div className="text-[12px] text-lol-text-bright/85">{r.label}</div>
+                    <div className="mt-0.5 text-[clamp(22px,1.8vw,36px)] font-semibold tracking-[-0.05em] tabular-nums text-lol-text-bright">
+                      {DURATION_RECORDS.has(r.key)
+                        ? formatDuration(r.value)
+                        : formatPlain(r.value, 2)}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </Section>
+          )}
+        </div>
 
         <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-3">
           {(
@@ -1126,17 +1095,53 @@ export default function ChampionDetail() {
           ))}
         </div>
 
-        <Section title="What kills you" hint="From match timelines">
-          <DeathSummaryView
-            filter={{
-              queue: scopedQueue,
-              account,
-              days: DEATH_DAYS[timePeriod],
-              patch,
-              championId: id,
-            }}
-          />
-        </Section>
+        <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-12">
+          <Section title="Details" className="xl:col-span-4">
+            <MiniStat
+              label="Avg game length"
+              value={detail ? formatDuration(Math.round(detail.avgGameLength)) : "—"}
+            />
+            <MiniStat
+              label="Total time played"
+              value={detail ? formatPlaytime(detail.totalTimePlayed) : "—"}
+            />
+            <MiniStat label="Gold / min" value={detail ? formatPlain(detail.goldPerMin, 0) : "—"} />
+            <MiniStat
+              label="Avg damage taken"
+              value={detail ? formatNumber(detail.avgDamageTaken) : "—"}
+            />
+            <MiniStat label="Avg heal" value={detail ? formatNumber(detail.avgHeal) : "—"} />
+            <MiniStat
+              label="Total K / D / A"
+              value={`${formatNumber(stats.kills)} / ${formatNumber(stats.deaths)} / ${formatNumber(stats.assists)}`}
+            />
+            <MiniStat label="Double kills" value={formatNumber(stats.double_kills)} />
+            <MiniStat label="Triple kills" value={formatNumber(stats.triple_kills)} />
+            <MiniStat label="Quadra kills" value={formatNumber(stats.quadra_kills)} />
+            <MiniStat label="Penta kills" value={formatNumber(stats.penta_kills)} />
+          </Section>
+          {id !== null && detail && (
+            <>
+              <Section title="Wins vs losses" className="xl:col-span-8">
+                <ChampionWinsLosses detail={detail} />
+              </Section>
+              <Section title="Counters" hint="Average per game" className="xl:col-span-4">
+                <ChampionCounters counters={detail.counters} />
+              </Section>
+            </>
+          )}
+          <Section title="What kills you" hint="From match timelines" className="xl:col-span-8">
+            <DeathSummaryView
+              filter={{
+                queue: scopedQueue,
+                account,
+                days: DEATH_DAYS[timePeriod],
+                patch,
+                championId: id,
+              }}
+            />
+          </Section>
+        </div>
 
         <div id="champion-games" className="scroll-mt-4">
           <section className="app-tile min-w-0">

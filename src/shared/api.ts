@@ -232,6 +232,7 @@ export interface ParticipantDetailStats {
   minionsKilled?: number | null;
   neutralMinionsKilled?: number | null;
   turretKills?: number | null;
+  turretPlatesTaken?: number | null;
   inhibitorKills?: number | null;
   champLevel?: number | null;
   totalCcDealt?: number | null;
@@ -323,7 +324,6 @@ export interface MatchParticipantRecord extends ParticipantDetailStats {
   damageToObjectives?: number | null;
   firstBloodKill?: boolean;
   objectivesStolen?: number | null;
-  turretPlatesTaken?: number | null;
   challenges?: Record<string, number>;
 }
 
@@ -338,6 +338,7 @@ export interface MatchDetail {
   augments: GameAugment[];
   participants: MatchParticipantRecord[];
   teams?: MatchTeamRecord[];
+  bans?: { team_id: number; champion_id: number }[];
   // Client data captured after the game, keyed by kind (see main/post-game.ts)
   postGame?: Record<string, unknown>;
 }
@@ -366,6 +367,8 @@ export interface ChampionStats {
 }
 
 export interface ChampionDetailStats {
+  // Averages of stored challenges; only the ones the games carry
+  counters?: { key: string; avg: number; games: number }[];
   games: number;
   killParticipation: number; // 0-1, averaged per-game ratio
   damageShare: number; // 0-1, averaged per-game ratio
@@ -2910,6 +2913,7 @@ export interface TimelineEvent {
   position_x: number | null;
   position_y: number | null;
   assisting_participant_ids: string | null;
+  shutdown_bounty?: number | null;
   // Champion kills only: what hit the victim before dying
   damage_received?: DeathHit[];
 }

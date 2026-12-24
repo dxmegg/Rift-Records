@@ -17,7 +17,7 @@ import {
   purchaseOrder,
   skillOrder,
 } from "../src/shared/match-build.ts";
-import { deathInsights, heroSentence } from "../src/shared/match-insights.ts";
+import { deathInsights, heroSentence, pentakillMs } from "../src/shared/match-insights.ts";
 import { groupTeammates } from "../src/shared/groups.ts";
 import {
   breakdown,
@@ -359,4 +359,14 @@ assert.equal(countText("18:25", 0.5), "18:25");
     heroSentence(players, players[2], players[2], "Zed"),
     "The other team dealt 100% more damage. Zed had a hand in 5 of the 5 kills.",
   );
+}
+
+// A pentakill needs five kills chained: 10 s between the first four, 30 s for the fifth
+for (const [times, expected] of [
+  [[1000, 5000, 9000, 13000, 40000], 40000],
+  [[1000, 5000, 9000, 13000, 44000], null],
+  [[1000, 12000, 16000, 20000, 24000, 28000], 28000],
+  [[], null],
+]) {
+  assert.equal(pentakillMs(times), expected);
 }

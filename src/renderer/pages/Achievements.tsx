@@ -6,6 +6,7 @@ import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useScopedQueue } from "../lib/historyScope";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatCompact, formatNumber } from "../lib/format";
+import { Medal } from "../components/Medal";
 import { FilterChip } from "../components/FilterChip";
 import { Button } from "../components/ui/button";
 import { ACHIEVEMENTS, TIERS, UNITS, progressOf } from "../lib/achievements";
@@ -13,20 +14,9 @@ import { achievementTiers, onTheme } from "../lib/gamePalettes";
 
 const CATEGORIES = ["All", ...new Set(ACHIEVEMENTS.map((a) => a.category))];
 
-function Emblem({ tier, size = 52 }: { tier: number; size?: number }) {
+function Emblem({ tier, size }: { tier: number; size?: number }) {
   const color = tier < 0 ? achievementTiers.none : TIERS[tier].color;
-  return (
-    <svg viewBox="0 0 48 48" width={size} height={size} aria-hidden="true" className="shrink-0">
-      <path
-        d="M24 2 43 13v22L24 46 5 35V13Z"
-        fill={color}
-        fillOpacity={0.18}
-        stroke={color}
-        strokeWidth="2.5"
-      />
-      <path d="M24 11 34 24 24 37 14 24Z" fill={color} fillOpacity={tier < 0 ? 0.35 : 0.9} />
-    </svg>
-  );
+  return <Medal color={color} earned={tier >= 0} size={size} />;
 }
 
 export default function Achievements() {

@@ -148,7 +148,8 @@ export function getTimeline(gameId: number): TimelineData | null {
     .prepare(`
       SELECT event_index, timestamp_ms, event_type, participant_id, killer_id, victim_id,
              team_id, item_id, skill_slot, level_up_type, ward_type, building_type,
-             monster_type, monster_subtype, position_x, position_y, assisting_participant_ids
+             monster_type, monster_subtype, position_x, position_y, assisting_participant_ids,
+             shutdown_bounty
       FROM match_timeline_events
       WHERE game_id = ?
       ORDER BY event_index

@@ -12,6 +12,7 @@ import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatDuration, formatNumber, kdaRatio } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import AugmentIcon from "../components/AugmentIcon";
+import { BentoStats } from "../components/BentoStats";
 import { BackLink } from "../components/BackLink";
 import { rarityOf } from "./Augments";
 import { ChampionBreakdown } from "../components/ChampionBreakdown";
@@ -157,8 +158,8 @@ export default function AugmentDetail() {
                 </p>
               </div>
             </div>
-            <dl className="grid grid-cols-2 divide-line rounded-panel border border-line bg-lol-card/85 backdrop-blur-md md:grid-cols-3 md:divide-x xl:grid-cols-6">
-              {[
+            <BentoStats
+              stats={[
                 {
                   label: "Win rate",
                   value: `${winRate.toFixed(1)}%`,
@@ -188,21 +189,8 @@ export default function AugmentDetail() {
                   value: formatDuration(Math.round(total((g) => g.game_duration) / data.picks)),
                 },
                 { label: "Champions", value: String(data.champions.length), sub: "tried with it" },
-              ].map((t) => (
-                <div
-                  key={t.label}
-                  className="min-w-0 px-[clamp(12px,calc(var(--cw,1200px)*0.0131),27px)] py-[18px]"
-                >
-                  <dt className="text-caption font-medium text-lol-text-bright">{t.label}</dt>
-                  <dd
-                    className={`mt-2 text-[clamp(22px,calc(var(--cw,1200px)*0.0192),40px)] [overflow-wrap:anywhere] font-semibold leading-none tracking-[-0.04em] tabular-nums ${t.cls ?? "text-lol-text-bright"}`}
-                  >
-                    {t.value}
-                  </dd>
-                  <dd className="mt-1.5 min-h-4 text-[13px] text-lol-text">{t.sub}</dd>
-                </div>
-              ))}
-            </dl>
+              ]}
+            />
           </div>
         </SplashHero>
 

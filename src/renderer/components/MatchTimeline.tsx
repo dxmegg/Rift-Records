@@ -1,4 +1,4 @@
-import type { TimelineData, TimelineFrame } from "../../shared/api";
+import type { TimelineData, TimelineEvent, TimelineFrame } from "../../shared/api";
 import { minimapForGameMode } from "../../shared/queues";
 import { useIpc } from "../hooks/useIpc";
 import { formatAxis, formatDuration, formatNumber } from "../lib/format";
@@ -29,9 +29,59 @@ function teamLead(frames: TimelineFrame[], mine: Set<number>, key: "gold" | "xp"
 const signed = (v: number) => `${v > 0 ? "+" : ""}${formatNumber(v)}`;
 const signedCompact = (v: number) => `${v > 0 ? "+" : ""}${formatAxis(v)}`;
 
-function LeadChart({ title, lead }: { title: string; lead: ReturnType<typeof teamLead> }) {
+type Moment = { ms: number; ours: boolean; text: string };
+
+const MONSTERS: Record<string, string> = {
+  DRAGON: "Dragon",
+  BARON_NASHOR: "Baron",
+  RIFTHERALD: "Herald",
+  HORDE: "Void grubs",
+  ATAKHAN: "Atakhan",
+};
+const BUILDINGS: Record<string, string> = {
+  TOWER_BUILDING: "Tower",
+  INHIBITOR_BUILDING: "Inhibitor",
+};
+
+// Towers, inhibitors, epic monsters and shutdowns, each on the side of the team that got it
+function keyMoments(events: TimelineEvent[], mine: Set<number>, myTeam: number | undefined) {
+  return events.flatMap((e): Moment[] => {
+    const at = e.timestamp_ms;
+    if (e.event_type === "BUILDING_KILL") {
+      // team_id is the team that lost the building
+      const text = BUILDINGS[e.building_type ?? ""];
+      return text ? [{ ms: at, ours: e.team_id !== myTeam, text }] : [];
+    }
+    const ours = mine.has(e.killer_id ?? 0);
+    if (e.event_type === "ELITE_MONSTER_KILL") {
+      const text = MONSTERS[e.monster_type ?? ""];
+      return text ? [{ ms: at, ours, text }] : [];
+    }
+    if (e.event_type === "CHAMPION_KILL" && e.shutdown_bounty) {
+      return [{ ms: at, ours, text: `Shutdown ${formatNumber(e.shutdown_bounty)}g` }];
+    }
+    return [];
+  });
+}
+
+function LeadChart({
+  title,
+  lead,
+  moments = [],
+}: {
+  title: string;
+  lead: ReturnType<typeof teamLead>;
+  moments?: Moment[];
+}) {
   const peak = Math.max(1, ...lead.map((p) => Math.abs(p.value)));
   const last = lead.at(-1)?.value ?? 0;
+  // Each moment goes to the first frame at or after it
+  const byPoint = new Map<number, Moment[]>();
+  for (const moment of moments) {
+    const found = lead.findIndex((p) => p.ms >= moment.ms);
+    const index = found < 0 ? lead.length - 1 : found;
+    byPoint.set(index, [...(byPoint.get(index) ?? []), moment]);
+  }
   return (
     <div className="flex flex-col rounded-card border border-lol-border bg-lol-card p-4">
       <div className="mb-2 flex items-baseline justify-between">
@@ -45,12 +95,15 @@ function LeadChart({ title, lead }: { title: string; lead: ReturnType<typeof tea
         </span>
       </div>
       <SmoothChart
-        points={lead.map((p) => ({
+        points={lead.map((p, i) => ({
           label: formatDuration(Math.round(p.ms / 1000)),
           games: 0,
           value: p.value,
           color: p.value >= 0 ? "var(--theme-win)" : "var(--theme-loss)",
-          detail: p.value >= 0 ? "Your team ahead" : "Your team behind",
+          detail: [
+            p.value >= 0 ? "Your team ahead" : "Your team behind",
+            ...(byPoint.get(i) ?? []).map((m) => `${m.text} (${m.ours ? "yours" : "theirs"})`),
+          ].join(" · "),
         }))}
         yMin={-peak}
         yMax={peak}
@@ -59,6 +112,10 @@ function LeadChart({ title, lead }: { title: string; lead: ReturnType<typeof tea
         format={signedCompact}
         tipFormat={formatNumber}
         height={150}
+        markers={[...byPoint].map(([index, list]) => ({
+          index,
+          color: list[0].ours ? "var(--theme-win)" : "var(--theme-loss)",
+        }))}
       />
     </div>
   );
@@ -109,7 +166,11 @@ export function MatchTimeline({
       <section className="flex flex-col gap-3">
         <MatchHeading title="Team lead." note="Above zero your team is ahead" />
         <div className="grid grid-cols-1 gap-5 @min-[760px]:grid-cols-3">
-          <LeadChart title="Gold" lead={teamLead(data.frames, mine, "gold")} />
+          <LeadChart
+            title="Gold"
+            lead={teamLead(data.frames, mine, "gold")}
+            moments={keyMoments(data.events, mine, myTeam)}
+          />
           <LeadChart title="XP" lead={teamLead(data.frames, mine, "xp")} />
           <LeadChart title="CS" lead={teamLead(data.frames, mine, "cs")} />
         </div>

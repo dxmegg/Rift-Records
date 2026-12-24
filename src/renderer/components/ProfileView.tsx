@@ -95,6 +95,7 @@ export function ProfileHeader({
     <div className="flex flex-col gap-3">
       <StatHeader
         large
+        variant="inline"
         title="Profile"
         artPicker={
           <SplashPicker

@@ -705,6 +705,10 @@ export function getMatchDetail(gameId: number, account?: string): any {
     viewPuuid: tracked ? account : game.puuid,
     participants: getMatchParticipants(gameId),
     teams: db.prepare("SELECT * FROM match_teams WHERE game_id = ? ORDER BY team_id").all(gameId),
+    bans: db
+      .prepare(`SELECT team_id, champion_id FROM match_bans
+        WHERE game_id = ? AND champion_id > 0 ORDER BY team_id, pick_turn LIMIT 40`)
+      .all(gameId),
     postGame: getPostGameKinds(gameId),
   };
 }
