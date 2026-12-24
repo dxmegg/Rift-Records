@@ -8,7 +8,13 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { initAppearance } from "./hooks/useAppearance";
 import { invalidateAccountsCache } from "./hooks/useChampions";
 import { initShowAllMode } from "./hooks/useShowAllMode";
-import { ACTIVE_ACCOUNT_KEY, ALL_ACCOUNTS_SENTINEL, applyAccount } from "./lib/accountsEvent";
+import {
+  ACTIVE_ACCOUNT_KEY,
+  ALL_ACCOUNTS_SENTINEL,
+  applyAccount,
+  broadcastActiveAccount,
+  getLastAccount,
+} from "./lib/accountsEvent";
 import { APPEARANCE_KEYS } from "./lib/appearance";
 import { ACTIVE_MODE_KEY, applyMode, parseMode } from "./lib/dataMode";
 import { initViewState } from "./lib/viewState";
@@ -37,6 +43,15 @@ window.api
 
 // Before any page listens, so the reload that follows asks for the accounts again
 window.api?.onGamesUpdated?.(invalidateAccountsCache);
+
+// A merge, import or restore can change the selected account behind the window's back
+window.api?.onGamesUpdated?.(async () => {
+  const before = getLastAccount();
+  const saved = await window.api.getSetting(ACTIVE_ACCOUNT_KEY).catch(() => before);
+  // Another account picked while waiting wins
+  const account = saved ?? ALL_ACCOUNTS_SENTINEL;
+  if (getLastAccount() === before && account !== before) broadcastActiveAccount(account);
+});
 
 // Pages read their remembered filters as they mount, so whether to remember at
 // all has to be settled before the first render.

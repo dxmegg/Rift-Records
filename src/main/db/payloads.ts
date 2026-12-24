@@ -104,7 +104,8 @@ export function participantStatements() {
         ) VALUES (?, ?, ?, ?)
       `),
       savedTelemetry: db.prepare(`
-        SELECT puuid, time_cc_others, total_cc_dealt, ${TELEMETRY_COLUMNS.join(", ")}
+        SELECT puuid, participant_id, champion_id, time_cc_others, total_cc_dealt,
+          ${TELEMETRY_COLUMNS.join(", ")}
         FROM match_participants
         WHERE game_id = ? AND puuid IS NOT NULL AND puuid <> ''
         GROUP BY puuid HAVING COUNT(*) = 1
@@ -174,7 +175,12 @@ export function writeParticipants(
   const stmts = participantStatements();
   type SavedTelemetry = Pick<
     RawParticipantRow,
-    "puuid" | "time_cc_others" | "total_cc_dealt" | (typeof TELEMETRY_COLUMNS)[number]
+    | "puuid"
+    | "participant_id"
+    | "champion_id"
+    | "time_cc_others"
+    | "total_cc_dealt"
+    | (typeof TELEMETRY_COLUMNS)[number]
   >;
   const saved = new Map(
     (stmts.savedTelemetry.all(gameId) as SavedTelemetry[]).map((row) => [row.puuid, row]),
@@ -182,6 +188,10 @@ export function writeParticipants(
   for (const [index, row] of rows.entries()) {
     if (rows.findIndex((other) => other.puuid === row.puuid) !== index) saved.delete(row.puuid);
   }
+  // The stored game can name the owner by another id than the saved row (see alignOwnerPuuids)
+  const renamed = rebuilding
+    ? [...saved.values()].filter((old) => !rows.some((row) => row.puuid === old.puuid))
+    : [];
   stmts.clearParticipants.run(gameId);
   stmts.clearAugments.run(gameId);
   // LCU game details carry no challenges: the ones a download brought stay
@@ -189,9 +199,14 @@ export function writeParticipants(
   if (challenges.length > 0) stmts.clearChallenges.run(gameId);
 
   for (const row of rows) {
-    const prior = saved.get(row.puuid);
-    const telemetry = (key: Exclude<keyof SavedTelemetry, "puuid">) =>
-      mergeTelemetry(prior?.[key], row[key], rebuilding);
+    const prior =
+      saved.get(row.puuid) ??
+      renamed.find(
+        (old) => old.participant_id === row.participant_id && old.champion_id === row.champion_id,
+      );
+    const telemetry = (
+      key: Exclude<keyof SavedTelemetry, "puuid" | "participant_id" | "champion_id">,
+    ) => mergeTelemetry(prior?.[key], row[key], rebuilding);
     stmts.participant.run({
       game_id: gameId,
       participant_id: row.participant_id,

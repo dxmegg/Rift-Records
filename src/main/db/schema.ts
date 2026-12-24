@@ -688,6 +688,26 @@ export function rebuildParticipantsFromPayloads(gameIds?: readonly number[]): No
   return result;
 }
 
+// A stored game can hold the owner under another form of the id; the app keeps the owner's row under
+// the saved account's id (as reconcileOwnerPuuids does), so the views find it. A row that already
+// names a saved account stays. The same Riot ID on two servers is two accounts: only the game's
+// owner counts then.
+export function alignOwnerPuuids(gameIds?: readonly number[]): void {
+  db.prepare(
+    `UPDATE match_participants SET puuid = s.puuid
+       FROM summoner s
+      WHERE s.game_name IS NOT NULL
+        ${gameIds ? "AND match_participants.game_id IN (SELECT value FROM json_each(?))" : ""}
+        AND match_participants.game_name = s.game_name
+        AND match_participants.tag_line IS s.tag_line
+        AND match_participants.puuid IS NOT NULL
+        AND match_participants.puuid NOT IN (SELECT puuid FROM summoner)
+        AND (s.puuid = (SELECT puuid FROM games WHERE games.game_id = match_participants.game_id)
+          OR NOT EXISTS (SELECT 1 FROM summoner other WHERE other.puuid <> s.puuid
+            AND other.game_name = s.game_name AND other.tag_line IS s.tag_line))`,
+  ).run(...(gameIds ? [JSON.stringify(gameIds)] : []));
+}
+
 // Compresses the raw payloads, normalizes them into match_participants, and
 // then drops the raw_json column. This is the only chance to extract from the
 // text column, so the rows are written and checked before it goes away.
@@ -1724,6 +1744,38 @@ export function mergeDuplicateAccounts(): MergeDuplicateAccountsResult {
           db.prepare(sql).run(staleSetting),
         );
       }
+
+      for (const table of ["live_stat_peaks", "live_game_data", "post_game_data"]) {
+        const sql = `UPDATE OR IGNORE ${table} SET puuid = ? WHERE puuid = ?`;
+        runMergeSql(table, stalePuuid, canonicalPuuid, sql, () =>
+          db.prepare(sql).run(canonicalPuuid, stalePuuid),
+        );
+      }
+
+      const activeSql = "UPDATE settings SET value = ? WHERE key = 'active_account' AND value = ?";
+      runMergeSql("settings", stalePuuid, canonicalPuuid, activeSql, () =>
+        db.prepare(activeSql).run(canonicalPuuid, stalePuuid),
+      );
+      // The merged account stays hidden only if both were
+      const hiddenSql = `UPDATE settings SET value = (
+          SELECT json_group_array(j.value) FROM json_each(settings.value) j
+          WHERE j.value <> @stale AND (j.value <> @canonical
+            OR EXISTS (SELECT 1 FROM json_each(settings.value) s WHERE s.value = @stale))
+        ) WHERE key = 'hidden_accounts' AND json_valid(value)`;
+      runMergeSql("settings", stalePuuid, canonicalPuuid, hiddenSql, () =>
+        db.prepare(hiddenSql).run({ stale: stalePuuid, canonical: canonicalPuuid }),
+      );
+
+      // Rank, mastery and the like that only the removed row has; the ids belong to each puuid
+      const profileColumns = [...tableColumns("summoner")].filter(
+        (column) => !["puuid", "summoner_id", "account_id", "updated_at"].includes(column),
+      );
+      const profileSql = `UPDATE summoner SET ${profileColumns
+        .map((column) => `${column} = COALESCE(summoner.${column}, old.${column})`)
+        .join(", ")} FROM summoner old WHERE summoner.puuid = ? AND old.puuid = ?`;
+      runMergeSql("summoner", stalePuuid, canonicalPuuid, profileSql, () =>
+        db.prepare(profileSql).run(canonicalPuuid, stalePuuid),
+      );
 
       const sql = "DELETE FROM summoner WHERE puuid = ?";
       const deletedSummoner = runMergeSql("summoner", stalePuuid, canonicalPuuid, sql, () =>

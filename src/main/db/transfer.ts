@@ -17,7 +17,7 @@ import {
 } from "./scoring";
 import { createTimelineImporter, TIMELINE_PAGE_SIZE } from "./transfer-timeline";
 import { invalidateDashboardCache } from "./dashboard-cache";
-import { rebuildParticipantsFromPayloads } from "./schema";
+import { alignOwnerPuuids, rebuildParticipantsFromPayloads } from "./schema";
 import type { ExportProgress, ImportProgress } from "../../shared/api";
 import { MAYHEM_QUEUE_IDS } from "../../shared/queues";
 
@@ -1000,6 +1000,8 @@ export function repairPuuids(): {
   // step could see it, let alone fix it. The payloads are kept precisely so
   // this is recoverable, and Repair is where that recovery belongs.
   const { unusable } = rebuildParticipantsFromPayloads();
+  // Otherwise the owner's other id would pass for a new account in step 3
+  alignOwnerPuuids();
   if (unusable > 0) {
     console.warn(`Repair: ${unusable} stored payloads could not be read`);
   }

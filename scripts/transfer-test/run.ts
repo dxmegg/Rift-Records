@@ -23,7 +23,9 @@ import {
   writeExportTo,
   importData,
   deleteSavedSummoner,
+  mergeDuplicateAccounts,
   reconcileOwnerPuuids,
+  repairPuuids,
   getSetting,
   listGamesMissingFullData,
   listDownloadTargets,
@@ -71,7 +73,12 @@ import {
   type ScoreRow,
 } from "../../src/main/db/scoring";
 import { getOwnedItemStats } from "../../src/main/db/stats/items";
-import { listAccountsWithData, restoreSummonerFull } from "../../src/main/db/summoner";
+import {
+  getAccountSnapshot,
+  listAccountsWithData,
+  restoreSummonerFull,
+  saveAccountSnapshot,
+} from "../../src/main/db/summoner";
 import { getChampionData } from "../../src/main/dragon";
 import { getTimeline, insertTimeline, writeTimeline } from "../../src/main/db/timeline";
 import { fillTimelineDeaths, getDeathSummary } from "../../src/main/db/deaths";
@@ -731,6 +738,76 @@ assert.deepEqual(stale(), kept);
 // A newer file wins, but a value it lacks leaves the stored one
 restoreSummonerFull({ ...current, game_name: null, updated_at: 200, mastery_full_json: undefined });
 assert.deepEqual(stale(), { ...kept, updated_at: 200 });
+
+// A mastery list the client failed to give arrives empty and leaves the saved one
+for (const list of [[{ championId: 1, level: 7, points: 900 }], []]) {
+  saveAccountSnapshot({ puuid: ALICE, topMasteryChampions: list });
+  assert.equal(getAccountSnapshot(ALICE)?.topMasteryChampions[0]?.points, 900);
+}
+
+// ---- Repair keeps an account whole when a stored game knows it by another id ----
+await openDb("repair-ids");
+await seed();
+// Fetched later, so the stored game does not hold it
+db.prepare(
+  "UPDATE match_participants SET danger_pings = 77 WHERE game_id = 1004 AND puuid = ?",
+).run(ALICE);
+assert.equal(repairPuuids().discoveredAccounts, 2);
+assert.deepEqual(
+  db
+    .prepare(
+      `SELECT g.puuid, mp.danger_pings FROM games g
+       JOIN match_participants mp ON mp.game_id = g.game_id AND mp.puuid = g.puuid
+       WHERE g.game_id = 1004`,
+    )
+    .get(),
+  { puuid: ALICE, danger_pings: 77 },
+);
+// The same Riot ID saved for another server does not take the game over
+db.prepare(
+  "INSERT INTO summoner (puuid, game_name, tag_line, updated_at, platform) VALUES ('alice-na', 'Alice', 'EUNE', 1, 'na1')",
+).run();
+repairPuuids();
+assert.deepEqual(
+  db
+    .prepare(
+      "SELECT g.puuid, mp.puuid AS player FROM games g JOIN match_participants mp USING (game_id) WHERE game_id = 1004 AND participant_id = 1",
+    )
+    .get(),
+  { puuid: ALICE, player: ALICE },
+);
+
+// ---- merging accounts moves what still names the removed one ----
+for (const [hidden, left] of [
+  [[ALICE, BOB], [BOB]],
+  [[ALICE, "alice-old"], [ALICE]],
+  [["alice-old"], []],
+]) {
+  await openDb(`merge-${hidden.join("-")}`);
+  await seed();
+  db.prepare(
+    `INSERT INTO summoner (puuid, game_name, tag_line, updated_at, platform, ranked_solo_json, summoner_level)
+     VALUES ('alice-old', 'Alice', 'EUNE', 1, 'eun1', '{"tier":"GOLD"}', 5)`,
+  ).run();
+  setSetting("active_account", "alice-old");
+  setSetting("hidden_accounts", JSON.stringify(hidden));
+  db.prepare(
+    `INSERT INTO live_stat_peaks (game_id, puuid, stat, peak, final, recorded_at)
+     VALUES (1002, 'alice-old', 'armor', 300, 200, 1)`,
+  ).run();
+  assert.equal(mergeDuplicateAccounts().merged, 1);
+  assert.equal(getSetting("active_account"), ALICE);
+  assert.deepEqual(JSON.parse(getSetting("hidden_accounts") ?? ""), left);
+  assert.equal(
+    db.prepare("SELECT puuid FROM live_stat_peaks WHERE game_id = 1002").pluck().get(),
+    ALICE,
+  );
+  // A value the kept account lacks comes from the removed one; its own values stay
+  assert.deepEqual(
+    db.prepare("SELECT ranked_solo_json, summoner_level FROM summoner WHERE puuid = ?").get(ALICE),
+    { ranked_solo_json: '{"tier":"GOLD"}', summoner_level: 100 },
+  );
+}
 
 // ---- a game owned by an unsaved account goes to the saved one that played it ----
 await openDb("orphan-source");
@@ -1485,6 +1562,25 @@ assert.equal(getTrendsData(undefined, ALICE, "7d").combatEconomy?.ccTime, 0);
 // The date range applies to it too: these games are older than a week
 assert.deepEqual(getTrendsData(undefined, ALICE, "7d").streaks.recentGames, []);
 
+// Days in a row across both clock changes (29 March and 25 October 2026): 23 and 25 hours apart
+await openDb("day-streak");
+await seed();
+const zone = process.env.TZ;
+process.env.TZ = "Europe/Warsaw";
+for (const [i, day] of ["03-28", "03-29", "03-30", "10-24", "10-25", "10-26", "10-27"].entries()) {
+  const played = {
+    ...game(2101 + i, ALICE, "x"),
+    gameCreation: Date.parse(`2026-${day}T12:00:00Z`),
+  };
+  played.participants[0].win = i < 5;
+  assert.ok(insertGameFull(played, ALICE, "lcu"));
+}
+const dayTrends = getTrendsData(undefined, ALICE, "all");
+assert.equal(dayTrends.summaryStats.longestActiveStreak, 4);
+assert.deepEqual(dayTrends.streaks.currentStreak, { type: "L", count: 2 });
+if (zone === undefined) delete process.env.TZ;
+else process.env.TZ = zone;
+
 // ---- Augments tab: the owner's own augments of Mayhem games, in the range and the one before ----
 await openDb("trends-augments");
 await seed();
@@ -1764,6 +1860,7 @@ assert.equal(isDeletedGame(1999), false);
 const mayhem = { ...game(2001, ALICE, BOB), queueId: 2400 };
 Object.assign(mayhem.participants[0], {
   item0: 226617,
+  item6: 3340,
   playerAugment1: 25,
   playerAugment6: 20,
   magicDamageDealtToChampions: 10000,
@@ -1784,6 +1881,17 @@ const championItem = getChampionItemStats(
 assert.deepEqual(
   [championItem?.picks, championItem?.wins, championItem?.isTrinket],
   [1, Number(mayhem.participants[0].win), false],
+);
+// The champion page hides trinkets by this mark
+assert.deepEqual(
+  reads
+    .getGlobalChampionDetail(mayhem.participants[0].championId, undefined, 2400, ALICE)
+    .items.map((i) => [i.item_id, i.isTrinket])
+    .sort(),
+  [
+    [226617, false],
+    [3340, true],
+  ],
 );
 assert.equal(getTrendsData(2400, ALICE, "all").daily.at(-1)?.damage_per_game, 20000);
 const lobbyScores = db
@@ -2072,6 +2180,28 @@ try {
   });
   assert.match((await cacheDragonAsset(`${CDN}/latest/b.png`)) ?? "", /^dragon-asset:\/\//);
   assert.equal(requested.length, 2);
+  // A missing icon is not asked for again; one a busy server refused is, after a minute
+  const now = Date.now;
+  for (const [status, requests] of [
+    [404, 1],
+    [503, 4],
+  ]) {
+    const url = `${CDN}/latest/${status}.png`;
+    let up = false;
+    serve({
+      [url]: () => (up ? new Response(Buffer.from("png")) : new Response(null, { status })),
+    });
+    assert.equal(await cacheDragonAsset(url), null);
+    up = true;
+    assert.equal(await cacheDragonAsset(url), null);
+    Date.now = () => now() + 61_000;
+    try {
+      assert.equal((await cacheDragonAsset(url)) !== null, status === 503);
+    } finally {
+      Date.now = now;
+    }
+    assert.equal(requested.length, requests);
+  }
 } finally {
   globalThis.fetch = realFetch;
 }
