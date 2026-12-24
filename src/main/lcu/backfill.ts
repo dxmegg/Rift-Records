@@ -22,8 +22,10 @@ import {
   rehomeSgpHost,
   fetchAllMatchIds,
   syncFullMatchData,
+  syncMatchSummaries,
   autoFetchTimelineQuiet,
 } from "./historyService";
+import { syncLocalGameFiles } from "./local-files";
 
 // How many new games to accumulate before nudging the UI to re-query, so a long
 // import fills the app in as it runs instead of landing all at once.
@@ -63,7 +65,6 @@ export type BackfillResult = {
   added: number;
   scanned: number;
   checked: number;
-  totalGames: number;
   truncated: boolean;
   cancelled: boolean;
 };
@@ -226,12 +227,10 @@ async function runBackfillForAccount(
     db.runScoreBackfillIfNeeded();
   }
 
-  const dashboard = db.getDashboardData();
   const result: BackfillResult = {
     added,
     scanned: ids.length,
     checked: pending.length,
-    totalGames: dashboard.totalGames,
     truncated,
     cancelled,
   };
@@ -279,37 +278,10 @@ export async function backfillHistory(
   }
 }
 
-export async function backfillHistoryForAccount(
-  account: { puuid: string; gameName: string; tagLine: string; platform: string },
-  win?: BrowserWindow | null,
-  forceFull = false,
-): Promise<BackfillResult> {
-  if (backfillRunning) throw new Error("A backfill is already running");
-  backfillRunning = true;
-  backfillCancelled = false;
-
-  try {
-    const result = await runBackfillForAccount(account, win, forceFull);
-    console.log("[lcu] backfillHistoryForAccount done:", {
-      puuid: account.puuid,
-      added: result.added,
-    });
-    return result;
-  } catch (err) {
-    if (win && !win.isDestroyed()) {
-      win.webContents.send("lcu:backfill-done", { error: friendlyErrorMessage(err) });
-    }
-    throw err;
-  } finally {
-    backfillRunning = false;
-    backfillCancelled = false;
-  }
-}
-
 export async function fetchNewGames(
   win?: BrowserWindow | null,
   knownSummoner?: any,
-): Promise<{ newGames: number; totalGames: number }> {
+): Promise<void> {
   await connect();
 
   const summoner = knownSummoner ?? (await getCurrentSummoner());
@@ -359,9 +331,6 @@ export async function fetchNewGames(
     notifyGamesUpdated(win, added);
     db.runScoreBackfillIfNeeded();
   }
-
-  const dashboard = db.getDashboardData();
-  return { newGames: newGamesCount, totalGames: dashboard.totalGames };
 }
 
 // Accounts whose full history has been checked since launch
@@ -395,5 +364,9 @@ export async function syncGames(win: BrowserWindow) {
   }
 
   await fetchNewGames(win, summoner ?? undefined);
-  if (!(await isInGame())) await syncFullMatchData();
+  if (!(await isInGame())) {
+    await syncFullMatchData();
+    await syncMatchSummaries();
+    await syncLocalGameFiles();
+  }
 }

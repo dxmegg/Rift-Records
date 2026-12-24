@@ -42,9 +42,10 @@ export function ContextMenu({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.right > window.innerWidth) el.style.left = `${x - rect.width}px`;
-    if (rect.bottom > window.innerHeight) el.style.top = `${y - rect.height}px`;
+    // Layout size: the opening animation scales the box while this runs
+    const { offsetWidth: width, offsetHeight: height } = el;
+    if (x + width > window.innerWidth) el.style.left = `${x - width}px`;
+    if (y + height > window.innerHeight) el.style.top = `${y - height}px`;
   }, [x, y]);
 
   // In the body: a transformed ancestor would shift a fixed menu away from the cursor
@@ -52,7 +53,9 @@ export function ContextMenu({
     <div
       ref={ref}
       style={{ left: x, top: y }}
-      className="fixed z-50 min-w-44 py-1 bg-lol-card border border-lol-border rounded-tile animate-in fade-in-0 duration-100"
+      // A modal dialog would take this press as a click outside it
+      onPointerDown={(e) => e.stopPropagation()}
+      className="rr-menu rr-menu-in pointer-events-auto fixed z-[1100] min-w-44 p-1.5"
     >
       {children}
     </div>,

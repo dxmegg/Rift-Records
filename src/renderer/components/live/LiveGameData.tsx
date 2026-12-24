@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import type { LivePlayer, StoredLiveGame } from "../../../shared/api";
+import type { LiveLog, LivePlayer, StoredLiveGame } from "../../../shared/api";
+import { livePlayerKey } from "../../../shared/live-identity";
 import { isArenaQueue } from "../../../shared/queues";
 import { cleanSkillLog } from "../../../shared/skills";
 import { fmtClock } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import ItemIcon from "../ItemIcon";
 import { MatchHeading } from "../MatchHeading";
+import { Panel } from "../Panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { LiveEvents } from "./LiveEvents";
 import { LivePulse } from "./LivePulse";
 import { LiveTrends } from "./LiveTrends";
-
-const playerKey = (p: LivePlayer) => p.riotId || `${p.summonerName}|${p.championName}`;
 
 function Label({ children }: { children: React.ReactNode }) {
   return (
@@ -46,23 +46,64 @@ function SkillOrder({ log: rawLog }: { log: NonNullable<StoredLiveGame["skillLog
   );
 }
 
+// Items gained, in order, grouped by the moment they were first seen
+function BuildSteps({ log }: { log: Array<{ t: number; id: number; d: number }> }) {
+  const groups: Array<{ t: number; ids: number[] }> = [];
+  for (const e of log) {
+    if (e.d <= 0) continue;
+    const last = groups[groups.length - 1];
+    const ids = Array<number>(e.d).fill(e.id);
+    if (last && last.t === e.t) last.ids.push(...ids);
+    else groups.push({ t: e.t, ids });
+  }
+  if (groups.length === 0)
+    return <p className="text-body text-lol-text">No item changes recorded for this player.</p>;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {groups.map((g, i) => (
+        <div key={i} className="flex flex-col items-center gap-1">
+          <div className="flex gap-0.5">
+            {g.ids.map((id, j) => (
+              <span
+                key={j}
+                className="inline-flex rounded-tile border border-lol-border/50 bg-black/30 p-px"
+              >
+                <ItemIcon itemId={id} size={38} />
+              </span>
+            ))}
+          </div>
+          <span className="text-caption font-mono tabular-nums text-lol-text">{fmtClock(g.t)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// Your skill and purchase order in the running game, as far as the recorder has seen it
+export function LiveOrder({ log }: { log: LiveLog | null }) {
+  if (!log || (!log.skills.length && !log.items.length)) return null;
+  return (
+    <Panel variant="tile">
+      {(log.from ?? 0) > 60 && (
+        <p className="mb-3 text-caption text-lol-text">
+          Recorded from {fmtClock(log.from ?? 0)}: earlier picks and purchases show that time.
+        </p>
+      )}
+      <div className="grid gap-6 @min-[800px]:grid-cols-2">
+        {log.skills.length > 0 && <SkillOrder log={log.skills} />}
+        <div>
+          <Label>Build order</Label>
+          <BuildSteps log={log.items} />
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
 // Every item a player gained, in the order they got it, grouped by the moment it was first seen
 function BuildOrder({ data, players }: { data: StoredLiveGame; players: LivePlayer[] }) {
   const me = players.find((p) => p.isMe);
-  const [who, setWho] = useState(() => (me ? playerKey(me) : ""));
-  const bought = (data.itemLog ?? []).filter((e) => e.p === who && e.d > 0);
-  const groups = useMemo(() => {
-    const out: Array<{ t: number; ids: number[] }> = [];
-    for (const e of bought) {
-      const last = out[out.length - 1];
-      const ids = Array<number>(e.d).fill(e.id);
-      if (last && last.t === e.t) last.ids.push(...ids);
-      else out.push({ t: e.t, ids });
-    }
-    return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, who]);
-
+  const [who, setWho] = useState(() => (me ? livePlayerKey(me) : ""));
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -73,36 +114,14 @@ function BuildOrder({ data, players }: { data: StoredLiveGame; players: LivePlay
           </SelectTrigger>
           <SelectContent>
             {players.map((p) => (
-              <SelectItem key={playerKey(p)} value={playerKey(p)}>
+              <SelectItem key={livePlayerKey(p)} value={livePlayerKey(p)}>
                 {p.championName} · {p.gameName || p.summonerName}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
-      {groups.length === 0 ? (
-        <p className="text-body text-lol-text">No item changes recorded for this player.</p>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          {groups.map((g, i) => (
-            <div key={i} className="flex flex-col items-center gap-1">
-              <div className="flex gap-0.5">
-                {g.ids.map((id, j) => (
-                  <span
-                    key={j}
-                    className="inline-flex rounded-tile border border-lol-border/50 bg-black/30 p-px"
-                  >
-                    <ItemIcon itemId={id} size={38} />
-                  </span>
-                ))}
-              </div>
-              <span className="text-caption font-mono tabular-nums text-lol-text">
-                {fmtClock(g.t)}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
+      <BuildSteps log={(data.itemLog ?? []).filter((e) => e.p === who)} />
     </div>
   );
 }
@@ -205,6 +224,7 @@ export function LiveGameData({ gameId }: { gameId: number }) {
         eventsAvailable={data.snapshot.eventsAvailable}
         players={players}
         allyTeam={allyTeam}
+        mapNumber={data.snapshot.game?.mapNumber}
       />
     </div>
   );

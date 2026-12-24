@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { HashRouter, Navigate, Routes, Route } from "react-router-dom";
+import { HashRouter, Navigate, Routes, Route, useLocation } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { useActiveMode } from "./hooks/useActiveMode";
 import { useDevMode } from "./hooks/useDevMode";
@@ -8,7 +8,7 @@ import Settings from "./pages/Settings";
 import Home from "./pages/Home";
 import Profile from "./pages/Profile";
 import Masteries from "./pages/Masteries";
-import Tools from "./pages/Tools";
+import ScoreSimulator from "./pages/ScoreSimulator";
 import FriendDetail from "./pages/FriendDetail";
 import ChampionDetail from "./pages/ChampionDetail";
 import ItemDetail from "./pages/ItemDetail";
@@ -31,8 +31,10 @@ import LastGame from "./pages/LastGame";
 import MatchHistory from "./pages/MatchHistory";
 import DebugTesting from "./pages/DebugTesting";
 import Wip from "./pages/Wip";
+import Help from "./pages/Help";
 import WipRandom from "./pages/WipRandom";
 import WipPostGame from "./pages/WipPostGame";
+import WipCollectedData from "./pages/WipCollectedData";
 import DatabaseManagerHome from "./pages/database-manager/DatabaseManagerHome";
 import Downloader from "./pages/database-manager/Downloader";
 import Scanner from "./pages/database-manager/Scanner";
@@ -56,6 +58,12 @@ function HiddenInMayhem({ children }: { children: ReactNode }) {
 function DevOnly({ children }: { children: ReactNode }) {
   const [devMode] = useDevMode();
   return devMode ? children : <Navigate to="/home" replace />;
+}
+
+// The tools lived under /wip/database-manager before the Tools cabinet
+function OldToolAddress() {
+  const { pathname, search } = useLocation();
+  return <Navigate to={pathname.replace("/wip/database-manager", "/tools") + search} replace />;
 }
 
 export default function App() {
@@ -110,7 +118,19 @@ export default function App() {
           />
           <Route path="/misc" element={<MiscData />} />
           <Route path="/data" element={<Storage />} />
-          <Route path="/tools" element={<Tools />} />
+          <Route path="/tools" element={<DatabaseManagerHome />} />
+          <Route path="/tools/score" element={<ScoreSimulator />} />
+          <Route path="/tools/downloader" element={<Downloader />} />
+          <Route path="/tools/scanner" element={<Scanner />} />
+          <Route path="/tools/jobs" element={<JobsPage />} />
+          <Route path="/tools/game/:gameId?" element={<GameInspector />} />
+          <Route path="/tools/repair" element={<RepairCenter />} />
+          <Route path="/tools/backups" element={<Backups />} />
+          <Route path="/tools/accounts" element={<Accounts />} />
+          <Route path="/tools/static" element={<StaticData />} />
+          <Route path="/tools/maintenance" element={<Maintenance />} />
+          <Route path="/tools/tables" element={<TableBrowser />} />
+          <Route path="/help" element={<Help />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/whats-new" element={<WhatsNew />} />
           <Route
@@ -137,26 +157,17 @@ export default function App() {
               </DevOnly>
             }
           />
-          <Route path="/wip/database-manager" element={<DatabaseManagerHome />} />
-          <Route path="/wip/database-manager/downloader" element={<Downloader />} />
-          <Route path="/wip/database-manager/scanner" element={<Scanner />} />
-          <Route path="/wip/database-manager/jobs" element={<JobsPage />} />
-          <Route path="/wip/database-manager/game/:gameId?" element={<GameInspector />} />
-          <Route path="/wip/database-manager/repair" element={<RepairCenter />} />
-          <Route path="/wip/database-manager/backups" element={<Backups />} />
-          <Route path="/wip/database-manager/accounts" element={<Accounts />} />
-          <Route path="/wip/database-manager/static" element={<StaticData />} />
-          <Route path="/wip/database-manager/maintenance" element={<Maintenance />} />
-          <Route path="/wip/database-manager/tables" element={<TableBrowser />} />
-          {/* Old addresses of the two tools, from before the Database Manager */}
           <Route
-            path="/wip/data-download"
-            element={<Navigate to="/wip/database-manager/downloader" replace />}
+            path="/wip/collected-data"
+            element={
+              <DevOnly>
+                <WipCollectedData />
+              </DevOnly>
+            }
           />
-          <Route
-            path="/wip/scanner"
-            element={<Navigate to="/wip/database-manager/scanner" replace />}
-          />
+          <Route path="/wip/database-manager/*" element={<OldToolAddress />} />
+          <Route path="/wip/data-download" element={<Navigate to="/tools/downloader" replace />} />
+          <Route path="/wip/scanner" element={<Navigate to="/tools/scanner" replace />} />
           <Route
             path="/debug"
             element={

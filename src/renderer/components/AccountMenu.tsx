@@ -113,7 +113,7 @@ export function AccountMenu() {
 
       <div
         aria-hidden={!open}
-        className={`absolute right-0 top-full z-50 mt-2 w-[356px] rounded-panel border border-line bg-lol-card p-2.5 shadow-xl origin-top-right transition-colors ease-out ${
+        className={`rr-menu absolute right-0 top-full z-50 mt-2 w-[356px] p-2.5 origin-top-right transition-colors ease-out ${
           open
             ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
             : "pointer-events-none -translate-y-1 scale-95 opacity-0"

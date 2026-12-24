@@ -6,8 +6,18 @@ import { pipeline } from "stream/promises";
 import zlib from "zlib";
 import { closeDatabase, getDatabase, getDbPath, getSetting, initDatabase, setSetting } from "./db";
 import { getBackupDir } from "./paths";
+// oxlint-disable-next-line import/default -- electron-vite turns this import into a worker factory
+import createDeepWorker from "./scan-deep-worker?nodeWorker";
 import { tracked } from "./activity";
-import { BACKUP_FILE_RE as FILE_RE, dueBackup, staleBackups, swapAndOpen } from "./storage-files";
+import {
+  BACKUP_FILE_RE as FILE_RE,
+  dueBackup,
+  isDamagedDatabase,
+  isStorageFailure,
+  setAside,
+  staleBackups,
+  swapAndOpen,
+} from "./storage-files";
 
 // Snapshots are taken through SQLite's online backup API rather than by copying
 // matches.db off disk. The database runs in WAL mode, so the file on its own is
@@ -23,6 +33,8 @@ import { BACKUP_FILE_RE as FILE_RE, dueBackup, staleBackups, swapAndOpen } from 
 // The scheduler only checks what is due, so this is a resolution, not a rate
 const CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const QUICK_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000;
+// While the app runs the check is renewed well before it runs out, so the next start need not wait
+const QUICK_CHECK_RENEW_MS = 4 * 60 * 60 * 1000;
 // Keeps the first snapshot check clear of the busy first seconds after launch
 const FIRST_TICK_DELAY_MS = 90_000;
 
@@ -82,6 +94,37 @@ function parseStamp(text: string): number {
 
 function countGames(db: Database.Database): number {
   return (db.prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }).n;
+}
+
+// quick_check reads the whole file, so it runs in a thread and the app keeps answering
+function passesQuickCheck(file: string): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    try {
+      const worker = createDeepWorker({ workerData: { task: "quick-check", dbPath: file } });
+      let clean = false;
+      worker.on("message", (message) => {
+        if (message.type === "file") clean = message.problems.length === 0;
+      });
+      worker.on("error", () => resolve(false));
+      // Not on the answer: the thread still has the file open then
+      worker.on("exit", () => resolve(clean));
+    } catch {
+      // No thread to be had, so nothing is known about the file
+      resolve(false);
+    }
+  });
+}
+
+// Anything but a clean answer is checked again here, where a failure keeps its SQLite error code
+async function quickCheck(file: string): Promise<string> {
+  if (await passesQuickCheck(file)) return "ok";
+  const conn = new Database(file, { readonly: true, fileMustExist: true });
+  try {
+    const result = conn.pragma("quick_check") as { quick_check: string }[];
+    return result[0]?.quick_check ?? "unknown";
+  } finally {
+    conn.close();
+  }
 }
 
 // Opens a finished snapshot and decides whether it can be trusted. Anything
@@ -212,8 +255,12 @@ async function runBackup(reason: BackupReason): Promise<BackupInfo> {
   const packed = `${base}.db.gz.part`;
   try {
     await db.backup(raw);
-    // The monthly snapshot is the long way back, so it alone pays for the full scan
-    const games = verifySnapshot(raw, reason === "monthly");
+    const games = verifySnapshot(raw, false);
+    // Scheduled snapshots push out older good ones, so they pay for the full scan
+    if (reason === "monthly" || reason === "auto") {
+      const result = await quickCheck(raw);
+      if (result !== "ok") throw new Error(`integrity check failed: ${result}`);
+    }
     if (games < before) {
       throw new Error(`snapshot holds ${games} games, database had ${before}`);
     }
@@ -250,8 +297,9 @@ export function createBackup(reason: BackupReason): Promise<BackupInfo> {
   return tracked(next);
 }
 
-// Lets a folder change wait for the snapshot being written right now
+// Lets a folder change or a restore wait for the snapshot being written and the check being run
 export async function waitForBackups(): Promise<void> {
+  await renewing;
   await inFlight?.catch(() => undefined);
 }
 
@@ -274,10 +322,31 @@ export async function backupQuietly(reason: BackupReason): Promise<void> {
   }
 }
 
+// Absolute, so a date saved while the clock ran ahead does not put the check off
+function sinceQuickCheck(): number {
+  return Math.abs(Date.now() - Number(getSetting("last_quick_check") ?? 0));
+}
+
+let renewing: Promise<boolean> | null = null;
+
+// The daily check of initDatabaseWithRecovery, done ahead of time. Only a clean result counts: after
+// any other the next start checks for itself, and recovers if the file is damaged.
+export async function renewQuickCheck(): Promise<void> {
+  if (sinceQuickCheck() < QUICK_CHECK_RENEW_MS) return;
+  const checked = getDatabase();
+  const clean = await (renewing = passesQuickCheck(getDbPath()));
+  // Closed or replaced by a restore in the meantime: the answer is about another file
+  if (!checked.open || getDatabase() !== checked) return;
+  if (!clean) console.warn("Background database check was not clean; the next start checks again");
+  setSetting("last_quick_check", clean ? String(Date.now()) : "0");
+}
+
 export function startBackupSchedule(): void {
   if (scheduleTimer) return;
   const tick = () => {
-    if (!autoBackupOn()) return;
+    void renewQuickCheck().catch((err) => console.error("Background database check failed:", err));
+    // "0" is a check that was not clean: a copy would fail the same check, every hour
+    if (!autoBackupOn() || getSetting("last_quick_check") === "0") return;
     const packed = readBackups().filter((backup) => backup.file.endsWith(".gz"));
     const due = dueBackup(packed, Date.now());
     if (due) void backupQuietly(due);
@@ -384,19 +453,6 @@ export async function restoreBackup(
 
 // ---- Startup recovery ----
 
-function quarantine(dbPath: string): string | null {
-  const dead = `${dbPath}.corrupt-${stamp()}`;
-  try {
-    fs.renameSync(dbPath, dead);
-    fs.rmSync(`${dbPath}-wal`, { force: true });
-    fs.rmSync(`${dbPath}-shm`, { force: true });
-    return dead;
-  } catch (err) {
-    console.error("Failed to set aside the damaged database:", err);
-    return null;
-  }
-}
-
 // Newest first, verifying as it goes: the most recent snapshot is worth nothing
 // if it can't be opened, and the one before it usually can.
 // Leaves the winner prepared for swapIn and returns its name
@@ -409,6 +465,8 @@ async function newestUsableBackup(): Promise<string | null> {
       return backup.file;
     } catch (err) {
       fs.rmSync(incomingPath(), { force: true });
+      // A full or failing disk must stop the start, not write off every backup and begin empty
+      if (isStorageFailure(err)) throw err;
       console.error("Skipping unusable backup:", backup.file, err);
     }
   }
@@ -418,21 +476,13 @@ async function newestUsableBackup(): Promise<string | null> {
 async function recover(problem: "missing" | "corrupt", detail?: string): Promise<RecoveryReport> {
   closeDatabase();
   const dbPath = getDbPath();
-  // On the missing path this is the empty database initDatabase just created,
-  // which is still worth setting aside rather than overwriting blind.
-  const quarantined = fs.existsSync(dbPath) ? quarantine(dbPath) : null;
+  // Anything that throws from here stops the start with no database in place, so the next start
+  // finds it missing and recovers again
+  const quarantined = fs.existsSync(dbPath) ? `${dbPath}.corrupt-${stamp()}` : null;
+  if (quarantined) setAside(dbPath, quarantined);
 
-  let source = await newestUsableBackup();
-  if (source) {
-    try {
-      swapIn();
-    } catch (err) {
-      // Out of disk, or the file vanished between the check and the copy. An
-      // empty database the user can still use beats a window that never opens.
-      console.error("Failed to restore from backup:", err);
-      source = null;
-    }
-  }
+  const source = await newestUsableBackup();
+  if (source) swapIn();
   await initDatabase({ backupBeforeMigration: false });
 
   const report: RecoveryReport = {
@@ -450,42 +500,39 @@ async function recover(problem: "missing" | "corrupt", detail?: string): Promise
 // of leaving the app to start empty, or not at all.
 export async function initDatabaseWithRecovery(
   onMigrationProgress?: (text: string) => void,
+  onCheck?: () => void,
 ): Promise<void> {
   recoveryReport = null;
   const missing = !fs.existsSync(getDbPath());
+
+  // With snapshots on disk a missing file was deleted, not never created, and starting empty would
+  // look like data loss. Checked before anything creates an empty file that would hide that.
+  if (missing && readBackups().length > 0) {
+    recoveryReport = await recover("missing");
+    return;
+  }
 
   try {
     await initDatabase({ onMigrationProgress });
     // quick_check reads the whole file, which is seconds on a database of a gigabyte or more, so a
     // clean result is trusted for a day. A database that cannot even open still fails above.
-    const lastCheck = Number(getSetting("last_quick_check") ?? 0);
-    if (!missing && Date.now() - lastCheck > QUICK_CHECK_INTERVAL_MS) {
-      const result = getDatabase().pragma("quick_check") as { quick_check: string }[];
-      if (result[0]?.quick_check !== "ok") {
-        throw new Error(result[0]?.quick_check ?? "integrity check failed");
+    if (!missing && sinceQuickCheck() > QUICK_CHECK_INTERVAL_MS) {
+      onCheck?.();
+      const result = await quickCheck(getDbPath());
+      if (result !== "ok") {
+        throw Object.assign(new Error(result), { code: "SQLITE_CORRUPT" });
       }
       setSetting("last_quick_check", String(Date.now()));
     }
   } catch (err: unknown) {
-    // A locked file, a full disk or a migration that rolled back is not damage: replacing the
-    // database with an older snapshot would throw away games, so these stop the start with
-    // their own message
-    const code = (err as { code?: string }).code ?? "";
-    if (/^SQLITE_(BUSY|LOCKED|FULL|READONLY|CANTOPEN|PERM)|^MIGRATION_FAILED$/.test(code))
-      throw err;
+    // Anything else (a locked file, a full disk, a failed migration, a bug) is not damage:
+    // replacing the database would throw away games, so it stops the start with its own message
+    if (!isDamagedDatabase(err)) throw err;
     // Damage can surface either on open or on the first statements migrations
     // run, so the check and the init it follows share one handler.
     console.error("Database failed to open:", err);
     const detail = err instanceof Error ? err.message : String(err);
     recoveryReport = await recover("corrupt", detail);
-    return;
-  }
-
-  // The database opened cleanly, but it wasn't there a moment ago. On a fresh
-  // install that is simply the first launch; with snapshots on disk it means
-  // the file was deleted, and starting empty would look like data loss.
-  if (missing && readBackups().length > 0) {
-    recoveryReport = await recover("missing");
   }
 }
 

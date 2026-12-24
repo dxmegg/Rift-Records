@@ -30,12 +30,3 @@ export function useScopedQueue(
   const scoped = useHistoryScopeQueue(scopeOverride);
   return mode === "mayhem" ? scoped : (local ?? scoped);
 }
-
-export function queueForHistoryScope(scope?: string): number | undefined {
-  if (scope === "mayhem") return QUEUE_SCOPE_MAYHEM;
-  if (scope === "aram") return QUEUE_SCOPE_ARAM;
-  if (scope === "arena") return QUEUE_SCOPE_ARENA;
-  if (scope === "ranked") return QUEUE_SCOPE_RANKED;
-  if (scope === "normal") return QUEUE_SCOPE_NORMAL;
-  return undefined;
-}

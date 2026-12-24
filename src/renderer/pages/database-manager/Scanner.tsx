@@ -76,7 +76,7 @@ const SCOPE_LABELS: Record<number, string> = {
 const scopeQueueLabel = (queue: number | undefined) =>
   queue === undefined ? "all queues" : (SCOPE_LABELS[queue] ?? queueLabel(queue));
 
-export const inspectorPath = (gameId: number) => `/wip/database-manager/game/${gameId}`;
+export const inspectorPath = (gameId: number) => `/tools/game/${gameId}`;
 
 function CheckRow({
   check,
@@ -294,11 +294,7 @@ function Summary({ scan }: { scan: MissingDataScan }) {
         value={formatNumber(scan.games)}
         subtext={`in ${scan.tookMs} ms`}
       />
-      <StatCard
-        label="Checks with gaps"
-        value={`${withGaps.length} of ${scan.checks.length}`}
-        accent={withGaps.length === 0 ? "win" : undefined}
-      />
+      <StatCard label="Checks with gaps" value={`${withGaps.length} of ${scan.checks.length}`} />
       <StatCard
         label="Most serious"
         value={worst ? worst.label : "Nothing"}

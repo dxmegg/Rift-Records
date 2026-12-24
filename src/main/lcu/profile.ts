@@ -26,6 +26,25 @@ let watcherStartupTimeout: ReturnType<typeof setTimeout> | null = null;
 
 let lastSyncedPuuid: string | null = null;
 
+async function readMastery() {
+  const payload = await lcuRequest("/lol-champion-mastery/v1/local-player/champion-mastery");
+  return (Array.isArray(payload) ? payload : [])
+    .map((entry) => {
+      const mastery = recordPayload(entry);
+      return {
+        championId: numberField(mastery.championId),
+        level: numberField(mastery.championLevel),
+        points: numberField(mastery.championPoints),
+      };
+    })
+    .filter((entry) => entry.championId > 0 && entry.points >= 0);
+}
+
+export async function getChampionMastery(championId: number) {
+  const list = await readMastery();
+  return list.find((entry) => entry.championId === championId) ?? null;
+}
+
 export async function getProfileExtras(): Promise<ProfileExtras> {
   let rankedSolo: RankEntry | null = null;
   let rankedFlex: RankEntry | null = null;
@@ -43,19 +62,7 @@ export async function getProfileExtras(): Promise<ProfileExtras> {
   }
 
   try {
-    const masteryPayload = await lcuRequest(
-      "/lol-champion-mastery/v1/local-player/champion-mastery",
-    );
-    const fullMasteryList = (Array.isArray(masteryPayload) ? masteryPayload : [])
-      .map((entry) => {
-        const mastery = recordPayload(entry);
-        return {
-          championId: numberField(mastery.championId),
-          level: numberField(mastery.championLevel),
-          points: numberField(mastery.championPoints),
-        };
-      })
-      .filter((entry) => entry.championId > 0 && entry.points >= 0);
+    const fullMasteryList = await readMastery();
     totalMasteryPoints = fullMasteryList.reduce((sum, entry) => sum + entry.points, 0);
     totalMasteryScore = fullMasteryList.reduce((sum, entry) => sum + entry.level, 0);
     topMasteryChampions = fullMasteryList

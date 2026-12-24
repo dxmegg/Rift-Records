@@ -4,13 +4,12 @@ import fs from "fs";
 import path from "path";
 import * as db from "./db";
 import * as lcu from "./lcu";
-import * as riot from "./riot-api";
 import * as dragon from "./dragon";
 import * as updater from "./updater";
 import * as backup from "./backup";
 import * as dataDownload from "./data-download";
 import { attachJobsWindow, jobs, setOutsideWriter, writeBlocker } from "./jobs";
-import { isBusy, onBusyChange, tracked } from "./activity";
+import { currentTransfer, isBusy, onBusyChange, setTransfer, tracked } from "./activity";
 import {
   checkSteps,
   preflightBlocks,
@@ -43,7 +42,7 @@ import { openExternalUrl } from "./security";
 import { applyAutoStart, isAutoStartSupported } from "./autostart";
 import { dbg } from "../shared/debug";
 import type { BrowseQuery } from "../shared/table-browser";
-import { invalidateDashboardCache, invalidateDashboardCacheForAccount } from "./db/dashboard-cache";
+import { invalidateDashboardCache } from "./db/dashboard-cache";
 import { invalidateAllCaches } from "./db/cache";
 import type {
   DeathSummaryFilter,
@@ -77,9 +76,13 @@ const RENDERER_SETTINGS = new Set([
   "active_mode",
   "show_all_mode",
   "profile_splash",
-  "appearance_amoled",
-  "appearance_finish",
   "appearance_motion",
+  "appearance_art",
+  "appearance_brightness",
+  "appearance_accent",
+  "appearance_density",
+  "appearance_scale",
+  "appearance_theme",
 ]);
 
 // Registered once for the lifetime of the app — ipcMain.handle throws on a
@@ -171,20 +174,6 @@ function askBackupFirst(
   );
 }
 
-const inFlightRequests = new Map<string, Promise<unknown>>();
-
-function dedupe<T>(key: string, factory: () => Promise<T>): Promise<T> {
-  const existing = inFlightRequests.get(key) as Promise<T> | undefined;
-  if (existing) return existing;
-  const promise = factory();
-  inFlightRequests.set(key, promise);
-  const cleanup = () => {
-    if (inFlightRequests.get(key) === promise) inFlightRequests.delete(key);
-  };
-  promise.then(cleanup, cleanup);
-  return promise;
-}
-
 function assertQueueFilter(queue: number | number[] | undefined) {
   if (queue === undefined) return;
   const values = Array.isArray(queue) ? queue : [queue];
@@ -227,10 +216,10 @@ export function registerIpcHandlers() {
 
   ipcMain.handle("db:timeline-get", (_event, gameId: number) => db.getTimeline(gameId));
 
-  ipcMain.handle("db:timeline-reparse", (_event, limit: number) => db.reparsedTimelines(limit));
-
   ipcMain.handle("db:toggle-favorite", (_event, gameId: number) => {
-    return db.toggleFavorite(gameId);
+    const favorite = db.toggleFavorite(gameId);
+    invalidateDashboardCache();
+    return favorite;
   });
 
   ipcMain.handle(
@@ -262,39 +251,6 @@ export function registerIpcHandlers() {
   );
 
   ipcMain.handle(
-    "db:get-champion-challenge-aggregates",
-    (_event, puuid: string, championId: number) => {
-      if (typeof puuid !== "string" || !Number.isInteger(championId) || championId <= 0) {
-        throw new TypeError("puuid and championId are required");
-      }
-      return read("getChampionChallengeAggregates", puuid, championId);
-    },
-  );
-
-  ipcMain.handle("db:get-champion-team-objectives", (_event, puuid: string, championId: number) => {
-    if (typeof puuid !== "string" || !Number.isInteger(championId) || championId <= 0) {
-      throw new TypeError("puuid and championId are required");
-    }
-    return read("getChampionTeamObjectives", puuid, championId);
-  });
-
-  ipcMain.handle(
-    "db:champion-stat-baseline",
-    (_event, championId: number, patch?: string, queue?: number, account?: string) => {
-      if (!Number.isInteger(championId) || championId <= 0) {
-        throw new TypeError("championId must be a positive integer");
-      }
-      return read(
-        "getChampionStatBaseline",
-        championId,
-        patch,
-        queue == null ? undefined : String(queue),
-        account,
-      );
-    },
-  );
-
-  ipcMain.handle(
     "db:champion-skill-orders",
     (_event, championId: number, patch?: string, queue?: number, account?: string) => {
       return read("getChampionSkillOrders", championId, patch, queue, account);
@@ -312,26 +268,6 @@ export function registerIpcHandlers() {
       timePeriod?: HomeTimePeriod,
     ) => {
       return read("getChampionRecords", championId, patch, queue, account, timePeriod);
-    },
-  );
-
-  ipcMain.handle(
-    "db:champion-timeline-averages",
-    (_event, championId: number | null, patch?: string, queue?: number, account?: string) => {
-      if (championId !== null && (!Number.isInteger(championId) || championId <= 0)) {
-        throw new TypeError("championId must be a positive integer");
-      }
-      return read("getChampionTimelineAverages", championId, patch, queue, account);
-    },
-  );
-
-  ipcMain.handle(
-    "db:champion-kill-death-positions",
-    (_event, championId: number, limit = 500, account?: string) => {
-      if (!Number.isInteger(championId) || championId <= 0) {
-        throw new TypeError("championId must be a positive integer");
-      }
-      return read("getChampionKillDeathPositions", championId, limit, account);
     },
   );
 
@@ -378,13 +314,6 @@ export function registerIpcHandlers() {
   );
 
   ipcMain.handle(
-    "db:champion-rune-stats",
-    (_event, championId: number | null, patch?: string, queue?: number, account?: string) => {
-      return read("getChampionRuneStats", championId, patch, queue, account);
-    },
-  );
-
-  ipcMain.handle(
     "db:champion-weekly-winrate",
     (
       _event,
@@ -395,13 +324,6 @@ export function registerIpcHandlers() {
       timePeriod?: HomeTimePeriod,
     ) => {
       return read("getChampionWeeklyWinRate", championId, account, queue, patch, timePeriod);
-    },
-  );
-
-  ipcMain.handle(
-    "db:champion-weekly-metrics",
-    async (_event, championId: number, patch?: string, queue?: string, account?: string) => {
-      return read("getChampionWeeklyMetrics", championId, patch, queue, account);
     },
   );
 
@@ -510,7 +432,7 @@ export function registerIpcHandlers() {
       if (!Number.isInteger(limit) || limit < 1) {
         throw new RangeError("limit must be a positive integer");
       }
-      return read("getMatchHistory", limit, 0, { account, queue });
+      return read("getMatchHistory", limit, 0, { account, queue, lean: true });
     },
   );
 
@@ -558,21 +480,6 @@ export function registerIpcHandlers() {
     return { newGames: 0, totalGames: 0 };
   });
 
-  ipcMain.handle(
-    "riot:profile",
-    async (_event, gameName: string, tagLine: string, platform: string, force = false) => {
-      const key = `profile:${platform.toLowerCase()}:${gameName.toLowerCase()}:${tagLine.toLowerCase()}:${force}`;
-      return dedupe(key, async () => {
-        try {
-          return await riot.getProfileDataByRiotId(gameName, tagLine, platform, force);
-        } catch (err) {
-          if (err instanceof riot.RiotApiError && err.status === 404) return null;
-          console.error("Failed to load profile:", riot.friendlyRiotError(err, "account"));
-          return { error: riot.friendlyRiotError(err, "account") };
-        }
-      });
-    },
-  );
   ipcMain.handle("data-download:start", async (event, raw: unknown) => {
     const checked = downloadOptions(raw);
     if (!checked) return { started: false, reason: "unsupported" as const };
@@ -627,7 +534,7 @@ export function registerIpcHandlers() {
 
   setOutsideWriter(() => {
     if (lcu.isBackfillRunning()) return "Match history backfill";
-    return null;
+    return currentTransfer();
   });
 
   ipcMain.handle("jobs:state", (event) => {
@@ -665,10 +572,6 @@ export function registerIpcHandlers() {
   ipcMain.handle("lcu:live-full", () => lcu.fetchLiveFull());
 
   ipcMain.handle("lcu:live-history", () => lcu.getLiveHistory());
-
-  ipcMain.handle("lcu:live-game", async () => {
-    return lcu.fetchLiveGameData();
-  });
 
   ipcMain.handle("lcu:live-session", async () => {
     return lcu.fetchLiveSessionData();
@@ -719,6 +622,10 @@ export function registerIpcHandlers() {
     return result;
   });
 
+  ipcMain.handle("lcu:champion-mastery", (_event, championId: number) =>
+    lcu.getChampionMastery(Number(championId)),
+  );
+
   ipcMain.handle("lcu:profile-extras", async () => {
     const result = await lcu.getProfileExtras();
     void lcu.collectAndSaveSnapshot().catch((err) => {
@@ -761,7 +668,7 @@ export function registerIpcHandlers() {
     try {
       const items = await dragon.loadItemData(patch);
       // A patch's own data already holds what that patch had
-      return patch ? items : await dragon.withRemovedItems(items, db.listUsedItemIds());
+      return patch ? items : await dragon.withRemovedItems(items, await read("listUsedItemIds"));
     } catch {
       return {};
     }
@@ -778,7 +685,7 @@ export function registerIpcHandlers() {
     await db.fillTimelineDeaths((done, total) => {
       if (!event.sender.isDestroyed()) event.sender.send("db:death-progress", { done, total });
     });
-    return db.getDeathSummary(filter);
+    return read("getDeathSummary", filter);
   });
   ipcMain.handle("dragon:champion-abilities", async (_event, championIds: number[]) => {
     const ids = championIds.filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, 20);
@@ -809,7 +716,7 @@ export function registerIpcHandlers() {
 
   ipcMain.handle(
     "db:champion-item-stats",
-    (_event, championId: number | null, patch?: string, queue?: number, account?: string) => {
+    (_event, championId: number, patch?: string, queue?: number, account?: string) => {
       return read("getChampionItemStats", championId, patch, queue, account);
     },
   );
@@ -933,6 +840,12 @@ export function registerIpcHandlers() {
   });
 
   ipcMain.handle("db:delete-summoner", async (event, puuid: string) => {
+    const blocked = (by: string) => ({
+      cancelled: true,
+      error: `Delete is unavailable while ${by} is running`,
+    });
+    const before = writeBlocker();
+    if (before) return blocked(before);
     const go = await askBackupFirst(
       senderWindow(event),
       "deleting this account",
@@ -940,8 +853,10 @@ export function registerIpcHandlers() {
       false,
     );
     if (!go) return { cancelled: true };
+    // A writer may have started while the question was open
+    const by = writeBlocker();
+    if (by) return blocked(by);
     const result = db.deleteSavedSummoner(puuid);
-    invalidateDashboardCacheForAccount(puuid);
     invalidateAllCaches();
     senderWindow(event)?.webContents.send("lcu:games-updated");
     return result;
@@ -979,11 +894,6 @@ export function registerIpcHandlers() {
     dbg.setEnabled(enabled);
     return enabled;
   });
-  ipcMain.handle("dbg:set", (_event, enabled: boolean) => {
-    const value = enabled === true;
-    db.setSetting("debug_enabled", String(value));
-    dbg.setEnabled(value);
-  });
 
   // Auto-start registers the app by its own path, which an unpackaged run does
   // not have — the Settings page reads this to say so rather than offering a
@@ -992,6 +902,12 @@ export function registerIpcHandlers() {
 
   // Window controls (custom title bar). The maximize/unmaximize events that
   // pair with these are wired up in createWindow, where the window lives.
+  // The items of the window's own right-click menu
+  ipcMain.handle("edit-menu:run", (event, command: unknown) => {
+    if (command === "cut" || command === "copy" || command === "paste" || command === "selectAll")
+      event.sender[command]();
+  });
+
   ipcMain.handle("window:minimize", (event) => {
     senderWindow(event)?.minimize();
   });
@@ -1111,13 +1027,17 @@ export function registerIpcHandlers() {
       if (!(await askBackupFirst(win, "importing", "pre-import", true))) return { success: false };
       // The import ends by rescoring everything, which needs the champion classes
       await dragon.waitForChampionData();
+      // A writer may have started while the questions were open
+      const now = writeBlocker();
+      if (now) return { success: false, error: `Import is unavailable while ${now} is running` };
+      setTransfer("Import");
       const result = await tracked(
         db.importData(dialogResult.filePaths[0], (progress) => {
           if (win && !win.isDestroyed()) {
             win.webContents.send("data:import-progress", progress);
           }
         }),
-      );
+      ).finally(() => setTransfer(null));
       invalidateDashboardCache();
       return {
         success: true,
@@ -1185,12 +1105,23 @@ export function registerIpcHandlers() {
     // The restore closes the database under anything still writing to it
     const by = writeBlocker();
     if (by) return { success: false, error: `Restore is unavailable while ${by} is running` };
+    let late: string | null = null;
+    let mine = false;
     try {
       const result = await tracked(
-        backup.restoreBackup(file, () =>
-          askBackupFirst(senderWindow(event), "restoring", "pre-restore", true),
-        ),
+        backup.restoreBackup(file, async () => {
+          if (!(await askBackupFirst(senderWindow(event), "restoring", "pre-restore", true))) {
+            return false;
+          }
+          // A writer may have started while the question was open
+          late = writeBlocker();
+          if (late) return false;
+          setTransfer("Restore");
+          mine = true;
+          return true;
+        }),
       );
+      if (late) return { success: false, error: `Restore is unavailable while ${late} is running` };
       if (!result) return { success: false, cancelled: true };
       // Everything on screen was read from the database that just got replaced
       invalidateDashboardCache();
@@ -1198,6 +1129,8 @@ export function registerIpcHandlers() {
       return { success: true, games: result.games };
     } catch (err: any) {
       return { success: false, error: err.message };
+    } finally {
+      if (mine) setTransfer(null);
     }
   });
 

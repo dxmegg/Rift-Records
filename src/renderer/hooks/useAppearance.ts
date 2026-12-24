@@ -15,6 +15,12 @@ let current: Appearance = parseAppearance([]);
 export function initAppearance(stored: unknown[]) {
   current = parseAppearance(stored);
   applyAppearance(current);
+  // Always: Chromium remembers the last zoom, which a restored setting would not undo
+  window.api?.setZoom(current.scale / 100);
+  // "System" follows Windows while the app is open
+  window
+    .matchMedia("(prefers-color-scheme: light)")
+    .addEventListener("change", () => applyAppearance(current));
 }
 
 function subscribe(onChange: () => void) {
@@ -25,10 +31,14 @@ function subscribe(onChange: () => void) {
 const read = () => current;
 
 function setAppearance(change: Partial<Appearance>) {
+  const before = toStored(current);
   current = { ...current, ...change };
   applyAppearance(current);
-  const values = toStored(current);
-  APPEARANCE_KEYS.forEach((key, i) => void window.api.setSetting(key, values[i]));
+  if (change.scale) window.api.setZoom(change.scale / 100);
+  // Only what changed: the brightness slider fires continuously
+  toStored(current).forEach((value, i) => {
+    if (value !== before[i]) void window.api.setSetting(APPEARANCE_KEYS[i], value);
+  });
   window.dispatchEvent(new Event(EVENT));
 }
 

@@ -1,20 +1,69 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseAppearance, toStored } from "../src/renderer/lib/appearance.ts";
+import { applyAppearance, parseAppearance, toStored } from "../src/renderer/lib/appearance.ts";
 import { cn } from "../src/renderer/lib/utils.ts";
 import { usesAltPortrait } from "../src/renderer/lib/portraits.ts";
 import { HD_SPLASH_URL } from "../src/shared/championSkins.ts";
 import { formatAxis, formatDate, formatPlain } from "../src/renderer/lib/format.ts";
 
 // Saved appearance
-// Nothing stored, or junk: animations on
-assert.deepEqual(parseAppearance([null]), { motion: true });
-assert.deepEqual(parseAppearance([0]), { motion: true });
+// Nothing stored, or junk: the look stays as it was before these settings
+const look = {
+  motion: true,
+  art: true,
+  brightness: 100,
+  accent: "violet",
+  density: "normal",
+  scale: 100,
+  theme: "dark",
+};
+assert.deepEqual(parseAppearance([null]), look);
+assert.deepEqual(parseAppearance([0, 0, "", "red", "tiny", "95", "sepia"]), look);
+assert.equal(parseAppearance([null, null, "29"]).brightness, 100);
+assert.equal(parseAppearance([null, null, "151"]).brightness, 100);
 
 // Round trip through the stored form
-for (const a of [{ motion: true }, { motion: false }]) {
+for (const a of [
+  look,
+  {
+    motion: false,
+    art: false,
+    brightness: 30,
+    accent: "pink",
+    density: "compact",
+    scale: 90,
+    theme: "light",
+  },
+  { ...look, brightness: 150, accent: "blue", scale: 110, theme: "system" },
+]) {
   assert.deepEqual(parseAppearance(toStored(a)), a);
 }
+
+// Theme: what ends up on <html>, "system" following Windows
+for (const [theme, windowsLight, expected] of [
+  ["dark", true, null],
+  ["light", false, "light"],
+  ["system", true, "light"],
+  ["system", false, null],
+]) {
+  const attrs = new Map();
+  globalThis.window = { matchMedia: () => ({ matches: windowsLight }) };
+  globalThis.document = {
+    documentElement: {
+      setAttribute: (name, value) => attrs.set(name, value),
+      removeAttribute: (name) => attrs.delete(name),
+      style: { setProperty() {}, removeProperty() {} },
+    },
+  };
+  applyAppearance({ ...look, theme });
+  assert.equal(
+    attrs.get("data-theme") ?? null,
+    expected,
+    `${theme}, Windows light: ${windowsLight}`,
+  );
+}
+delete globalThis.window;
+delete globalThis.document;
 
 // Tailwind class precedence
 {
@@ -93,4 +142,29 @@ test("champion skins: number, art URLs from the game file", async () => {
   assert.equal(rest.length, 0);
   assert.equal(skin.num, 27);
   assert.match(skin.splash, /global\/default\/assets\/characters\/ahri\/a\.jpg$/);
+});
+
+test("header art saves: scopes written close together keep each other", async () => {
+  const { createEntrySaver } = await import("../src/renderer/lib/settingQueue.ts");
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  let stored = { old: 1, gone: 2 };
+  const saver = createEntrySaver(
+    async () => ({ ...stored }),
+    async (all) => {
+      await wait(5);
+      stored = all;
+    },
+    1,
+  );
+  saver.save("a", 3);
+  saver.save("a", 4);
+  saver.save("b", 5);
+  saver.save("gone", null);
+  assert.equal(saver.waiting("a").value, 4);
+  // Until all are written, not a fixed time: a busy computer needs longer
+  for (let i = 0; i < 200 && ["a", "b", "gone"].some((scope) => saver.waiting(scope)); i++) {
+    await wait(10);
+  }
+  assert.deepEqual(stored, { old: 1, a: 4, b: 5 });
+  assert.equal(saver.waiting("a"), undefined);
 });

@@ -340,10 +340,13 @@ async function runGames(
 let sgpSession: SgpSession | null = null;
 
 async function sgp(puuid: string): Promise<SgpSession> {
-  if (!sgpSession) {
-    const token = await fetchSgpToken();
-    sgpSession = { token, host: await resolveSgpHost(puuid, token) };
-  }
+  const last = sgpSession;
+  // The token lives an hour, so each listing asks again; the last one serves if the client has closed
+  const token = await fetchSgpToken().catch((err: unknown) => {
+    if (!last) throw err;
+    return last.token;
+  });
+  sgpSession = { token, host: last?.host ?? (await resolveSgpHost(puuid, token)) };
   return sgpSession;
 }
 
@@ -606,6 +609,7 @@ async function runMatchV5(run: Run, deep: boolean): Promise<void> {
     }
     await runGames(run, games, 0, async ({ gameId }) => {
       const payload = await riot.fetchMatchV5(gameId, platform, signal);
+      db.saveGameExtra(gameId, "match_v5", payload);
       db.refreshParticipantTelemetry(normalize(payload, gameId));
       if (run.mode === "refresh") return { added: "summary" };
       const timeline = await riot

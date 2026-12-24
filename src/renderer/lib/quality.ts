@@ -103,5 +103,5 @@ export function scoreClass(score: number): string {
 
 // The Rift Rating pill in Match History and on the match page
 export function scorePillClass(score: number): string {
-  return `bg-white/[0.06] ${scoreClass(score)}`;
+  return `score-pill bg-white/[0.06] ${scoreClass(score)}`;
 }

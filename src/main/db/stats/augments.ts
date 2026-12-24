@@ -1,5 +1,5 @@
 import { db } from "../../db";
-import { cachedQuery } from "../cache";
+import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import type { AugmentDetail } from "../../../shared/api";
 import {
   applyQueueFilter,
@@ -92,77 +92,87 @@ export function getAugmentStatsWithChampions(
     champions: { champion_id: number; picks: number; wins: number }[];
   }[];
 } {
-  return cachedQuery("getAugmentStatsWithChampions", [patch, queue, account], 60_000, () => {
-    const source = statsSource(account);
-    const where = ["g.is_remake = 0", source.accountFilter];
-    const params: any[] = account && account !== "all" ? [account] : [];
-    if (patch) {
-      where.push("g.game_version = ?");
-      params.push(patch);
-    }
-    applyQueueFilter(where, params, queue);
-    where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
-    const augmentId = account ? "mpa.augment_id" : "ga.augment_id";
-    const augmentSource = account
-      ? `FROM match_participant_augments mpa
+  return cachedQuery(
+    "getAugmentStatsWithChampions",
+    [patch, queue, account],
+    DEFAULT_TTL_MS,
+    () => {
+      const source = statsSource(account);
+      const where = ["g.is_remake = 0", source.accountFilter];
+      const params: any[] = account && account !== "all" ? [account] : [];
+      if (patch) {
+        where.push("g.game_version = ?");
+        params.push(patch);
+      }
+      applyQueueFilter(where, params, queue);
+      where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
+      const augmentId = account ? "mpa.augment_id" : "ga.augment_id";
+      const augmentSource = account
+        ? `FROM match_participant_augments mpa
        JOIN match_participants mp
          ON mp.game_id = mpa.game_id
         AND mp.participant_id = mpa.participant_id
         AND mp.puuid = ps.puuid
        JOIN ${source.table} ${source.alias} ON mpa.game_id = ps.game_id
        JOIN games g ON mpa.game_id = g.game_id`
-      : `FROM game_augments ga
+        : `FROM game_augments ga
        JOIN ${source.table} ${source.alias} ON ga.game_id = ps.game_id
        JOIN games g ON ga.game_id = g.game_id`;
-    const augments = db
-      .prepare(`
+      const augments = db
+        .prepare(`
     SELECT ${augmentId} as augment_id, COUNT(*) as picks, SUM(ps.win) as wins
     ${augmentSource}
     WHERE ${where.join(" AND ")}
     GROUP BY ${augmentId}
     ORDER BY picks DESC
   `)
-      .all(...params) as { augment_id: number; picks: number; wins: number }[];
+        .all(...params) as { augment_id: number; picks: number; wins: number }[];
 
-    const champBreakdown = db
-      .prepare(`
+      const champBreakdown = db
+        .prepare(`
     SELECT ${augmentId} as augment_id, ps.champion_id, COUNT(*) as picks, SUM(ps.win) as wins
     ${augmentSource}
     WHERE ${where.join(" AND ")}
     GROUP BY ${augmentId}, ps.champion_id
     ORDER BY picks DESC
   `)
-      .all(...params) as { augment_id: number; champion_id: number; picks: number; wins: number }[];
+        .all(...params) as {
+        augment_id: number;
+        champion_id: number;
+        picks: number;
+        wins: number;
+      }[];
 
-    const champMap = new Map<number, { champion_id: number; picks: number; wins: number }[]>();
-    for (const row of champBreakdown) {
-      if (!champMap.has(row.augment_id)) champMap.set(row.augment_id, []);
-      champMap
-        .get(row.augment_id)!
-        .push({ champion_id: row.champion_id, picks: row.picks, wins: row.wins });
-    }
+      const champMap = new Map<number, { champion_id: number; picks: number; wins: number }[]>();
+      for (const row of champBreakdown) {
+        if (!champMap.has(row.augment_id)) champMap.set(row.augment_id, []);
+        champMap
+          .get(row.augment_id)!
+          .push({ champion_id: row.champion_id, picks: row.picks, wins: row.wins });
+      }
 
-    // Counted here rather than derived from the augment rows. Picks are slots,
-    // not games: a game carries up to AUGMENT_SLOTS of them and often fewer, so
-    // dividing picks by the slot count lands on neither number and disagrees
-    // with what the Champions tab sums for the same filters.
-    const { totalGames } = db
-      .prepare(`
+      // Counted here rather than derived from the augment rows. Picks are slots,
+      // not games: a game carries up to AUGMENT_SLOTS of them and often fewer, so
+      // dividing picks by the slot count lands on neither number and disagrees
+      // with what the Champions tab sums for the same filters.
+      const { totalGames } = db
+        .prepare(`
     SELECT COUNT(*) as totalGames
     FROM ${source.table} ps
     JOIN games g ON ps.game_id = g.game_id
     WHERE ${where.join(" AND ")}
   `)
-      .get(...params) as { totalGames: number };
+        .get(...params) as { totalGames: number };
 
-    return {
-      totalGames,
-      augments: augments.map((a) => ({
-        ...a,
-        champions: champMap.get(a.augment_id) ?? [],
-      })),
-    };
-  });
+      return {
+        totalGames,
+        augments: augments.map((a) => ({
+          ...a,
+          champions: champMap.get(a.augment_id) ?? [],
+        })),
+      };
+    },
+  );
 }
 
 // Everything the augment detail page shows. The scope is every stat line with at least one augment, so
@@ -173,7 +183,7 @@ export function getAugmentDetail(
   queue?: number,
   account?: string,
 ): AugmentDetail {
-  return cachedQuery("getAugmentDetail", [augmentId, patch, queue, account], 30_000, () => {
+  return cachedQuery("getAugmentDetail", [augmentId, patch, queue, account], DEFAULT_TTL_MS, () => {
     const source = statsSource(account);
     const where = ["g.is_remake = 0", source.accountFilter];
     const params: any[] = account && account !== "all" ? [account] : [];

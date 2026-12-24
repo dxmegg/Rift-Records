@@ -74,17 +74,40 @@ export type StatRow = {
   peak?: string;
 };
 
-// Stat icons from CommunityDragon's rune stat-mod art; the game has no icons for the rest of the stats
+// The game's own stat icons, the ones it prints inside item and ability texts
+const GAME_ICON_URL =
+  "https://raw.communitydragon.org/latest/plugins/rcp-be-lol-game-data/global/default/assets/ux/fonts/texticons/lol";
+
 const STAT_ICON_FILES: Record<string, string> = {
-  attackDamage: "statmodsattackdamageicon",
-  abilityPower: "statmodsabilitypowericon",
-  attackSpeed: "statmodsattackspeedicon",
-  abilityHaste: "statmodscdrscalingicon",
-  armor: "statmodsarmoricon",
-  magicResist: "statmodsmagicresicon",
-  maxHealth: "statmodshealthplusicon",
-  moveSpeed: "statmodsmovementspeedicon",
-  tenacity: "statmodstenacityicon",
+  attackDamage: "scalead",
+  abilityPower: "scaleap",
+  attackSpeed: "scaleas",
+  abilityHaste: "scaleah",
+  critChance: "scalecrit",
+  critDamage: "scalecritmult",
+  physicalLethality: "scaleapen",
+  armorPenetrationPercent: "scaleapen",
+  bonusArmorPenetrationPercent: "scaleapen",
+  magicLethality: "scalempen",
+  magicPenetrationFlat: "scalempen",
+  magicPenetrationPercent: "scalempen",
+  armor: "scalearmor",
+  magicResist: "scalemr",
+  maxHealth: "scalehealth",
+  healthRegenRate: "scalehpregen",
+  effectiveHpPhysical: "scaledr",
+  effectiveHpMagic: "scaledr",
+  tenacity: "scaletenacity",
+  lifeSteal: "scalels",
+  omnivamp: "scalesv",
+  physicalVamp: "scalesv",
+  spellVamp: "scalesv",
+  healShieldPower: "scalehealshield",
+  moveSpeed: "scalems",
+  attackRange: "scalerange",
+  resourceMax: "scalemana",
+  resourceRegenRate: "scalemanaregen",
+  level: "scalelevel",
 };
 
 // The match-history client art covers gold and minions
@@ -94,41 +117,27 @@ const STAT_EXTRA_ICON_URLS: Record<string, string> = {
   gold: `${CLIENT_ICON_URL}/icon_gold.png`,
   itemValue: `${CLIENT_ICON_URL}/icon_gold.png`,
   creepScore: `${CLIENT_ICON_URL}/icon_minions.png`,
-  kills: `${CLIENT_ICON_URL}/kills.png`,
   deaths: `${CLIENT_ICON_URL}/dead_red.png`,
+};
+
+// The gold and minion files hold a lit and a dimmed icon stacked; this is the lit one's width / height
+export const STAT_SPRITE_RATIOS: Record<string, number> = {
+  gold: 56 / 48,
+  itemValue: 56 / 48,
+  creepScore: 52 / 56,
 };
 
 export const statIconUrl = (key: string | undefined): string | null => {
   if (!key) return null;
-  if (STAT_ICON_FILES[key])
-    return `https://raw.communitydragon.org/latest/game/assets/perks/statmods/${STAT_ICON_FILES[key]}.png`;
+  if (STAT_ICON_FILES[key]) return `${GAME_ICON_URL}/statsicon/${STAT_ICON_FILES[key]}.png`;
   return STAT_EXTRA_ICON_URLS[key] ?? null;
 };
 
-// Stats with no official art get the icon of an item that stands for them; shown without the item tooltip
+// The game has no stat icon for these, so an item stands for them; shown without the item tooltip
 export const STAT_ITEM_ICONS: Record<string, number> = {
-  critChance: 3031, // Infinity Edge
-  lifeSteal: 3072, // Bloodthirster
-  omnivamp: 3146, // Hextech Gunblade
-  effectiveHpPhysical: 3075, // Thornmail
-  effectiveHpMagic: 3156, // Maw of Malmortius
-  physicalLethality: 3142, // Youmuu's Ghostblade
-  magicPenetrationFlat: 3135, // Void Staff
-  healthRegenRate: 3083, // Warmog's Armor
-  attackRange: 3085, // Runaan's Hurricane
-  level: 3041, // Mejai's Soulstealer
-  armorPenetrationPercent: 3036, // Lord Dominik's Regards
-  bonusArmorPenetrationPercent: 3071, // Black Cleaver
-  magicPenetrationPercent: 3020, // Sorcerer's Shoes
+  kills: 6676, // The Collector (the client's own kill icon is 14 px)
   assists: 3222, // Mikael's Blessing
-  magicLethality: 4645, // Shadowflame
-  physicalVamp: 3153, // Blade of the Ruined King
-  spellVamp: 3165, // Morellonomicon
-  healShieldPower: 3504, // Ardent Censer
   wardScore: 3340, // Stealth Ward
-  critDamage: 3508, // Essence Reaver
-  resourceMax: 3070, // Tear of the Goddess
-  resourceRegenRate: 3004, // Manamune
 };
 
 // Keys statGroups already shows (or the meters on the champion panel use); anything else goes to "Other"
@@ -225,7 +234,6 @@ export function statGroups(
   const ehpPhys = hp * (1 + armor / 100);
   const ehpMagic = hp * (1 + mr / 100);
   const critMult = critDmg > 5 ? critDmg / 100 : critDmg;
-  const autoDps = ad * as * (crit === 0 ? 1 : 1 + (crit / 100) * (critMult - 1));
 
   const offense: StatRow[] = [
     {
@@ -360,11 +368,6 @@ export function statGroups(
     .map(([key, v]) => ({ label: prettyKey(key), value: f2(v as number), icon: key }));
 
   const derived: StatRow[] = [
-    {
-      label: "Auto-attack DPS",
-      value: f0(autoDps),
-      hint: "Attack damage x attack speed, crit included, before resistances",
-    },
     {
       label: "Damage taken for 100 HP lost (phys)",
       value: f0(100 * (1 + armor / 100)),
@@ -551,4 +554,29 @@ export function spellIdByName(spells: SummonerSpellData, name: string): number |
     if (spell.name.toLowerCase() === key) return Number(id);
   }
   return null;
+}
+
+// Which basic ability was maxed first, from full level-up orders ("1,3,2,1,...", slot 1 = Q)
+export function skillPriority(orders: Array<{ order: string; picks: number }>) {
+  const byPriority = new Map<string, number>();
+  for (const { order, picks } of orders) {
+    const slots = order.split(",").map(Number);
+    // An ultimate stops at 3 points; more in slot 4 means it is a basic ability (Udyr)
+    const basics = slots.filter((s) => s === 4).length > 3 ? [1, 2, 3, 4] : [1, 2, 3];
+    const rank = basics.map((slot) => {
+      const at = slots.flatMap((s, i) => (s === slot ? [i] : []));
+      return {
+        key: "QWER"[slot - 1],
+        maxed: at[4] ?? Number.MAX_SAFE_INTEGER,
+        points: at.length,
+        first: at[0] ?? 0,
+      };
+    });
+    rank.sort((a, b) => a.maxed - b.maxed || b.points - a.points || a.first - b.first);
+    const name = rank.map((r) => r.key).join(" > ");
+    byPriority.set(name, (byPriority.get(name) ?? 0) + picks);
+  }
+  return [...byPriority]
+    .map(([order, picks]) => ({ order, picks }))
+    .sort((a, b) => b.picks - a.picks || a.order.localeCompare(b.order));
 }

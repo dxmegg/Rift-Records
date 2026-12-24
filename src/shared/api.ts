@@ -87,6 +87,17 @@ export interface GameAugment {
   augment_id: number;
 }
 
+export type EditCommand = "cut" | "copy" | "paste" | "selectAll";
+
+export interface EditMenuRequest {
+  x: number;
+  y: number;
+  editable: boolean;
+  canCut: boolean;
+  canCopy: boolean;
+  canPaste: boolean;
+}
+
 export interface MatchListItem {
   score_breakdown_json?: string | null;
   game_id: number;
@@ -110,10 +121,6 @@ export interface MatchListItem {
   total_heal: number;
   gold_earned: number;
   vision_score: number | null;
-  wards_placed: number | null;
-  wards_killed: number | null;
-  vision_wards_bought: number | null;
-  sight_wards_bought: number | null;
   item0: number | null;
   item1: number | null;
   item2: number | null;
@@ -123,8 +130,6 @@ export interface MatchListItem {
   item6: number | null;
   score: number | null;
   score_badge: "MVP" | "ACE" | null;
-  spell1: number | null;
-  spell2: number | null;
   augment_ids: string | null;
   rune_ids?: string | null;
   primary_style?: number | null;
@@ -132,11 +137,6 @@ export interface MatchListItem {
   stat_shard_ids?: string | null;
   cs?: number;
   game_version: string | null;
-  // Riot's lane for this participant in this game: "TOP" | "JUNGLE" | "MIDDLE" |
-  // "BOTTOM" | "UTILITY", or null for queues that do not have lanes (ARAM,
-  // Arena, Mayhem, co-op, tutorials).
-  team_position: string | null;
-  player_subteam_placement: number | null;
   game_max_dmg: number;
   game_max_taken: number;
   game_max_heal: number;
@@ -171,7 +171,6 @@ export interface MatchFilters {
   patch?: string;
   queue?: number;
   account?: string;
-  ignoreHiddenQueues?: boolean;
   // Skips unpacking the stored payload, so cs and runes come back empty
   lean?: boolean;
   sort?: MatchSort;
@@ -686,40 +685,6 @@ export interface ChampionDetailStats {
   longestWinStreak: number; // best consecutive wins ever on this champion
 }
 
-export interface ChampionTeamObjectivesSide {
-  games: number;
-  first_blood_pct: number;
-  first_tower_pct: number;
-  first_dragon_pct: number;
-  first_baron_pct: number;
-  first_herald_pct: number;
-  avg_dragon_kills: number;
-  avg_baron_kills: number;
-  avg_herald_kills: number;
-  avg_horde_kills: number;
-  avg_tower_kills: number;
-  avg_inhibitor_kills: number;
-}
-
-export interface ChampionTeamObjectives {
-  ally: ChampionTeamObjectivesSide;
-  enemy: ChampionTeamObjectivesSide;
-}
-
-export type ChampionStatBaseline = Record<string, number | null>;
-
-export interface ChampionChallengeMetric {
-  key: string;
-  avg: number | null;
-  best: number | null;
-  games: number;
-}
-
-export interface ChampionChallengeAggregates {
-  gamesWithChallenges: number;
-  metrics: ChampionChallengeMetric[];
-}
-
 export interface ChampionSkillOrder {
   order: string;
   picks: number;
@@ -727,17 +692,6 @@ export interface ChampionSkillOrder {
 
 export interface ChampionSkillOrdersResult {
   topOrders: ChampionSkillOrder[];
-  rTiming: {
-    avgR1Min: number | null;
-    avgR2Min: number | null;
-    avgR3Min: number | null;
-    sampleSize: number;
-  };
-  summonerSpells: Array<{ pair: string; picks: number; wins: number }>;
-  timelineCoverage: {
-    gamesWithTimeline: number;
-    totalGames: number;
-  };
 }
 
 export interface ChampionQueueStat {
@@ -776,22 +730,10 @@ export interface ChampionKeystoneStat {
   avgScore?: number | null;
 }
 
-export interface ChampionRuneStatsResult {
-  keystones: Array<{ runeId: number; picks: number; wins: number }>;
-  primaryTrees: Array<{ styleId: number; picks: number; wins: number }>;
-  secondaryTrees: Array<{ styleId: number; picks: number; wins: number }>;
-  pages: Array<{ runes: string; picks: number; wins: number }>;
-}
-
 export interface ChampionWeeklyWinRate {
   weekStart: number;
   games: number;
   wins: number;
-}
-
-export interface ChampionWeeklyMetrics {
-  weekStart: number;
-  metrics: Record<string, number | null>;
 }
 
 export interface ChampionMatchupRow {
@@ -803,8 +745,6 @@ export interface ChampionMatchupRow {
   assists: number;
   cs: number;
   goldEarned: number;
-  avgCsDiffAt15?: number | null;
-  avgGoldDiffAt15?: number | null;
 }
 
 export interface OtherPlayersRow {
@@ -845,24 +785,17 @@ export interface ItemStats {
   picks: number;
   wins: number;
   isTrinket: boolean;
-  avgBuyTime?: number | null;
-  commonPurchaseSlot?: number | null;
 }
 export interface OwnedItemStats extends ItemStats {
   kills?: number;
   deaths?: number;
   assists?: number;
   avgBuyTimeMs?: number | null;
-  commonPurchaseSlot?: number | null;
   scopeTotalGames?: number;
-  scopeTotalBuilds?: number;
-  scopeAvgWinRate?: number;
 }
 export interface OwnedItemStatsResult {
   rows: OwnedItemStats[];
   totalGames: number;
-  totalBuilds: number;
-  avgWinRate: number;
 }
 export interface RuneStats {
   rune_id: number;
@@ -1012,10 +945,6 @@ export interface DashboardData {
   teamAvgScore: number;
   mvps: number;
   aces: number;
-  // MVP is only awarded on a win and ACE only on a loss, so those are the
-  // denominators for their rates — and only over games that have a score at all
-  scoredWins: number;
-  scoredLosses: number;
   // Tracked accounts these totals pool together, under the current filters
   accounts: number;
   // Newest first
@@ -1049,7 +978,6 @@ export interface DashboardData {
       Array<{ champion_id: number; count: number }>
     >;
   };
-  topAugments: AugmentStats[];
 }
 
 export type HomeTimePeriod = "24h" | "7d" | "30d" | "full";
@@ -1392,21 +1320,8 @@ export interface TrendsSession {
 export interface TrendsData {
   daily: TrendsDay[];
   summaryStats: {
-    avgKills: number;
-    avgDeaths: number;
-    avgAssists: number;
-    peakKdaGame: { kills: number; deaths: number; assists: number } | null;
-    totalGames: number;
-    mostActiveDay: string;
     longestActiveStreak: number;
     lastPlayed: number;
-    peakWr: number;
-    lowestWr: number;
-    currentWlStreak: string;
-    avgKdaAll: number;
-    kdaOver3Percent: number;
-    trend30dKda: number;
-    trendKdaAll: number;
   };
   combatEconomy?: {
     dpm: number;
@@ -1460,15 +1375,9 @@ export interface TrendsData {
     assists: number;
     score: number | null;
   } | null;
-  insights: {
-    winRateDiff: number;
-    bestDay: { day: string; wr: number } | null;
-    peakWindow: { startHour: number; endHour: number; wr: number } | null;
-  };
   streaks: {
     maxWinStreak: number;
     maxLossStreak: number;
-    avgSessionKda: number;
     // Oldest first
     recentGames: {
       gameId: number;
@@ -1616,14 +1525,6 @@ export interface RecordsData {
     gameCreation: number;
     gameId?: string;
   }>;
-  achievements?: Array<{
-    key: string;
-    label: string;
-    description: string;
-    current: number;
-    target: number;
-    unlocked: boolean;
-  }>;
   winStreak: StreakRecord | null;
   lossStreak: StreakRecord | null;
   visionScore?: StatRecord;
@@ -1640,16 +1541,8 @@ export interface RecordsData {
   extras?: Record<string, StatRecord>;
   // Highest value of each champion stat reached in a game, keyed like the live tab's peak stats
   rawStats?: Record<string, StatRecord>;
-  topDamageGames?: Array<{
-    gameId: string;
-    championId: number;
-    damage: number;
-    win: boolean;
-    gameCreation: number;
-  }>;
   bestByQueue?: Array<{
     queueLabel: string;
-    queueIds: number[];
     mostKills: StatRecord;
     highestKda: StatRecord;
     mostDamage: StatRecord;
@@ -1681,29 +1574,9 @@ export interface ChampionRecordsResult {
 
 // One champion across every stored game, counting all ten players per game.
 export interface GlobalChampionDetail {
-  champion_id: number;
   games: number;
   wins: number;
-  kills: number;
-  deaths: number;
-  assists: number;
-  totalKills: number;
-  totalDeaths: number;
-  totalAssists: number;
-  avgDamage: number;
-  avgDamageTaken: number;
-  avgGold: number;
-  avgHeal: number;
-  // Averaged per-game ratios, 0-1
-  damageShare: number;
-  killParticipation: number;
-  doubleKills: number;
-  tripleKills: number;
-  quadraKills: number;
-  pentaKills: number;
-  totalParticipantSlots: number;
   items: ItemStats[];
-  augments: AugmentStats[];
 }
 
 export interface ParsedParticipant extends ParticipantDetailStats {
@@ -1772,22 +1645,6 @@ export interface ParsedParticipant extends ParticipantDetailStats {
 
 export type LcuStatus = "disconnected" | "connecting" | "connected" | "ingame";
 
-export interface LiveGameData {
-  gameTimeSec: number;
-  gameMode: string;
-  items: Array<{ itemId: number; slot: number; displayName: string; count: number }>;
-  activePlayer: {
-    summonerName: string;
-    level: number;
-    currentGold: number;
-    championName: string;
-    kills: number;
-    deaths: number;
-    assists: number;
-    creepScore: number;
-  };
-}
-
 // Client data captured around the end of a game, keyed by kind (see main/post-game.ts)
 export interface PostGameRecord {
   gameId: number;
@@ -1841,7 +1698,6 @@ export interface LiveSessionData {
   queueLabel: string | null;
   lobbySize: number | null;
   lobbyMaxSize: number | null;
-  queueStartedAt: number | null;
   gameMode: string | null;
   mapId: number | null;
   isCustom: boolean;
@@ -2019,7 +1875,16 @@ export interface StoredLiveBody {
   champSelect?: NonNullable<LiveSessionData["champSelect"]> | null;
 }
 
+// Your own skill and item log of the running game
+export interface LiveLog {
+  skills: NonNullable<StoredLiveBody["skillLog"]>;
+  items: Array<{ t: number; id: number; d: number }>;
+  // Game second of the first sample: whatever you took before it is logged at that time
+  from?: number;
+}
+
 // What the live tab showed for a game, as stored with the match
+
 export interface StoredLiveGame extends StoredLiveBody {
   gameId: number;
   durationSec: number;
@@ -2054,7 +1919,6 @@ export interface BackfillResult {
   added: number;
   scanned: number;
   checked: number;
-  totalGames: number;
   truncated: boolean;
   cancelled: boolean;
 }
@@ -2475,7 +2339,6 @@ export interface ElectronAPI {
   getStoredQueues: () => Promise<number[]>;
   getMatchDetail: (gameId: number, account?: string) => Promise<MatchDetail>;
   getTimeline: (gameId: number) => Promise<TimelineData | null>;
-  reparseTimelines: (limit: number) => Promise<number>;
   toggleFavorite: (gameId: number) => Promise<boolean>;
   getChampionStats: (
     patch?: string,
@@ -2495,17 +2358,6 @@ export interface ElectronAPI {
     account?: string,
     timePeriod?: HomeTimePeriod,
   ) => Promise<ChampionDetailStats>;
-  getChampionChallengeAggregates: (
-    puuid: string,
-    championId: number,
-  ) => Promise<ChampionChallengeAggregates>;
-  getChampionTeamObjectives: (puuid: string, championId: number) => Promise<ChampionTeamObjectives>;
-  getChampionStatBaseline: (
-    championId: number,
-    patch?: string,
-    queue?: number,
-    account?: string,
-  ) => Promise<ChampionStatBaseline>;
   getChampionQueueStats: (
     championId: number | null,
     account?: string,
@@ -2527,12 +2379,6 @@ export interface ElectronAPI {
     queue?: number,
     patch?: string,
   ) => Promise<ChampionKeystoneStat[]>;
-  getChampionRuneStats: (
-    championId: number | null,
-    patch?: string,
-    queue?: number,
-    account?: string,
-  ) => Promise<ChampionRuneStatsResult>;
   getChampionWeeklyWinRate: (
     championId: number | null,
     account?: string,
@@ -2540,23 +2386,6 @@ export interface ElectronAPI {
     patch?: string,
     timePeriod?: HomeTimePeriod,
   ) => Promise<ChampionWeeklyWinRate[]>;
-  getChampionWeeklyMetrics: (
-    championId: number,
-    patch?: string,
-    queue?: string,
-    account?: string,
-  ) => Promise<ChampionWeeklyMetrics[]>;
-  getChampionTimelineAverages: (
-    championId: number | null,
-    patch?: string,
-    queue?: number,
-    account?: string,
-  ) => Promise<ChampionTimelineAverages>;
-  getChampionKillDeathPositions: (
-    championId: number,
-    limit?: number,
-    account?: string,
-  ) => Promise<ChampionKillDeathPosition[]>;
   getOtherPlayersStats: (queue?: number) => Promise<OtherPlayersStats>;
   getChampionMatchupList: (
     championId: number | null,
@@ -2627,7 +2456,7 @@ export interface ElectronAPI {
     timePeriod?: HomeTimePeriod,
   ) => Promise<ChampionRecordsResult>;
   getChampionItemStats: (
-    championId: number | null,
+    championId: number,
     patch?: string,
     queue?: number,
     account?: string,
@@ -2718,19 +2547,15 @@ export interface ElectronAPI {
   >;
   deleteSummoner: (
     puuid: string,
-  ) => Promise<{ deletedGames: number; deletedTrackedRows: number } | { cancelled: true }>;
+  ) => Promise<
+    { deletedGames: number; deletedTrackedRows: number } | { cancelled: true; error?: string }
+  >;
   getProfile: () => Promise<LocalProfile>;
   getCurrentSummonerProfileIcon: () => Promise<number | null>;
   getCurrentSummoner: () => Promise<CurrentSummoner>;
   getProfileExtras: () => Promise<ProfileExtras>;
+  getChampionMastery: (championId: number) => Promise<MasteryChampion | null>;
   getDebugEnabled: () => Promise<boolean>;
-  setDebugEnabled: (enabled: boolean) => Promise<void>;
-  getProfileData: (
-    gameName: string,
-    tagLine: string,
-    platform: string,
-    force?: boolean,
-  ) => Promise<ProfileData | { error: string } | null>;
   refreshGames: () => Promise<{ newGames: number; totalGames: number } | { error: string }>;
   startDataDownload: (options: DataDownloadOptions) => Promise<
     | { started: true }
@@ -2771,7 +2596,6 @@ export interface ElectronAPI {
   onBackfillProgress: (callback: (progress: BackfillProgress) => void) => () => void;
   onBackfillDone: (result: (result: BackfillResult | { error: string }) => void) => () => void;
   getLcuStatus: () => Promise<LcuStatus>;
-  getLiveGame: () => Promise<LiveGameData | null>;
   getLiveSession: () => Promise<LiveSessionData | null>;
   getStatRecords: (filters?: {
     championId?: number;
@@ -2789,6 +2613,7 @@ export interface ElectronAPI {
     gameId: number;
     series: Pick<LiveSeriesPoint, "t" | "ORDER" | "CHAOS">[];
     peaks: Record<string, number>;
+    log: LiveLog;
   } | null>;
   getChampionDataVersion: () => Promise<string>;
   getChampionData: () => Promise<ChampionData>;
@@ -2805,9 +2630,13 @@ export interface ElectronAPI {
   onStatusChanged: (callback: (status: LcuStatus) => void) => () => void;
   onGamesUpdated: (callback: (update: GamesUpdate) => void) => () => void;
   // Questions the main process asks in the window (backup, storage); the answer is a button index
+  // Right-click in a text field or on selected text
+  onEditMenu: (callback: (request: EditMenuRequest) => void) => () => void;
+  runEdit: (command: EditCommand) => Promise<void>;
   onConfirmAsk: (callback: (request: ConfirmRequest) => void) => () => void;
   answerConfirm: (id: number, response: number) => Promise<void>;
   confirmReady: () => void;
+  setZoom: (factor: number) => void;
   getSetting: (key: string) => Promise<string | null>;
   isAutoStartSupported: () => Promise<boolean>;
   setSetting: (key: string, value: string) => Promise<void>;
@@ -3088,49 +2917,4 @@ export interface TimelineData {
   status: TimelineStatus | null;
   frames: TimelineFrame[];
   events: TimelineEvent[];
-}
-
-export interface ChampionKillDeathPosition {
-  x: number;
-  y: number;
-  kind: "kill" | "death";
-  timestampMs: number;
-}
-
-export interface TimelineBucket {
-  minute: number;
-  avgGold: number | null;
-  avgCs: number | null;
-  avgXp: number | null;
-  avgLevel: number | null;
-  avgGoldDiffVsLaneOpponent: number | null;
-  avgCsDiffVsLaneOpponent: number | null;
-  avgXpDiffVsLaneOpponent: number | null;
-  sampleGames: number;
-}
-
-export interface ChampionTimelineAverages {
-  buckets: TimelineBucket[];
-  ahead10: number | null;
-  itemsBought: number | null;
-  comebacks: number | null;
-  avgLevel6Ms?: number | null;
-  avgLevel11Ms?: number | null;
-  avgLevel16Ms?: number | null;
-  level6Games?: number;
-  level11Games?: number;
-  level16Games?: number;
-  winrateByGoldLead15: {
-    behind1000plus: number | null;
-    behind0to1000: number | null;
-    ahead0to1000: number | null;
-    ahead1000plus: number | null;
-  } | null;
-  goldLeadDistribution15: {
-    behind1000plus: number;
-    behind0to1000: number;
-    ahead0to1000: number;
-    ahead1000plus: number;
-  } | null;
-  spendingTimeline: Array<{ minute: number; averageItems: number | null }> | null;
 }

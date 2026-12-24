@@ -1,5 +1,5 @@
 import { db } from "../../db";
-import { cachedQuery } from "../cache";
+import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import type { TrendsData, TrendsMultikills, TrendsRange, TrendsSession } from "../../../shared/api";
 import { TRENDS_RANGE_DAYS as RANGE_DAYS } from "../../../shared/trendsRange";
 import { ARENA_QUEUE_IDS, QUEUE_LABELS } from "../../../shared/queues";
@@ -21,7 +21,7 @@ export function getTrendsData(
   timePeriod: TrendsRange = "all",
   patch?: string,
 ): TrendsData {
-  return cachedQuery("getTrendsData", [queue, account, timePeriod, patch], 60_000, () => {
+  return cachedQuery("getTrendsData", [queue, account, timePeriod, patch], DEFAULT_TTL_MS, () => {
     const source = statsSource(account);
     const where = ["g.is_remake = 0"];
     where.push(source.accountFilter);
@@ -512,36 +512,6 @@ export function getTrendsData(
     `)
       .all(...params) as TrendsData["dayHourMatrix"];
 
-    const now = Date.now();
-    const windowMs = (RANGE_DAYS[timePeriod] ?? 180) * 86400000;
-    const recentCutoff = now - windowMs;
-    const previousCutoff = now - 2 * windowMs;
-    const comparisonRow = db
-      .prepare(`
-      SELECT
-        SUM(CASE WHEN g.game_creation >= ? THEN ps.win ELSE 0 END) as recentWins,
-        SUM(CASE WHEN g.game_creation >= ? THEN 1 ELSE 0 END) as recentGames,
-        SUM(CASE WHEN g.game_creation >= ? AND g.game_creation < ? THEN ps.win ELSE 0 END) as previousWins,
-        SUM(CASE WHEN g.game_creation >= ? AND g.game_creation < ? THEN 1 ELSE 0 END) as previousGames
-      ${fromSql}
-      WHERE ${baseWhere.join(" AND ")} AND g.game_creation >= ?
-    `)
-      .get(
-        recentCutoff,
-        recentCutoff,
-        previousCutoff,
-        recentCutoff,
-        previousCutoff,
-        recentCutoff,
-        ...baseParams,
-        previousCutoff,
-      ) as {
-      recentWins: number | null;
-      recentGames: number | null;
-      previousWins: number | null;
-      previousGames: number | null;
-    };
-
     const orderedGames = db
       .prepare(`
       SELECT ps.win as win
@@ -593,22 +563,6 @@ export function getTrendsData(
         1,
       );
     const recentGames = recentRows.reverse().map((game) => ({ ...game, win: game.win === 1 }));
-
-    const peakWindow = Array.from({ length: 24 }, (_, startHour) => {
-      const nextHour = (startHour + 1) % 24;
-      const first = dayHourMatrix.filter((cell) => cell.hour === startHour);
-      const second = dayHourMatrix.filter((cell) => cell.hour === nextHour);
-      const games = [...first, ...second].reduce((sum, cell) => sum + cell.games, 0);
-      const wins = [...first, ...second].reduce((sum, cell) => sum + cell.wins, 0);
-      return {
-        startHour,
-        endHour: (startHour + 2) % 24,
-        games,
-        wr: games > 0 ? (wins / games) * 100 : 0,
-      };
-    })
-      .filter((window) => window.games >= 3)
-      .sort((a, b) => b.wr - a.wr || b.games - a.games)[0];
 
     const winningConditionsRow = db
       .prepare(`
@@ -679,156 +633,38 @@ export function getTrendsData(
     `)
       .all(...params) as TrendsData["weekdays"];
 
-    const weekdayNames = [
-      "Sunday",
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday",
-      "Saturday",
-    ];
-    const bestWeekday = weekdays
-      .filter((day) => day.games >= 3)
-      .map((day) => ({
-        day: weekdayNames[day.weekday] ?? "Unknown",
-        wr: (day.wins / day.games) * 100,
-        games: day.games,
-      }))
-      .sort((a, b) => b.wr - a.wr || b.games - a.games)[0];
-
-    const peakKdaGame = db
-      .prepare(`
-      SELECT ps.kills as kills, ps.deaths as deaths, ps.assists as assists
-      ${fromSql}
-      ${whereSql}
-      ORDER BY (ps.kills + ps.assists) * 1.0 / MAX(ps.deaths, 1) DESC, g.game_creation ASC
-      LIMIT 1
-    `)
-      .get(...params) as TrendsData["summaryStats"]["peakKdaGame"];
-
     const summaryRow = db
       .prepare(`
-      SELECT
-        COUNT(*) as totalGames,
-        MAX(g.game_creation + g.game_duration * 1000) as lastPlayed,
-        100.0 * COUNT(CASE WHEN (ps.kills + ps.assists) / MAX(ps.deaths, 1) > 3 THEN 1 END) / NULLIF(COUNT(*), 0) as kdaOver3Percent
+      SELECT MAX(g.game_creation + g.game_duration * 1000) as lastPlayed
       ${fromSql}
       ${whereSql}
     `)
-      .get(...params) as {
-      totalGames: number;
-      lastPlayed: number | null;
-      kdaOver3Percent: number | null;
-    };
+      .get(...params) as { lastPlayed: number | null };
 
-    const streakRows = db
-      .prepare(`
-      SELECT ps.win as win
-      ${fromSql}
-      ${whereSql}
-      ORDER BY g.game_creation DESC, g.game_id DESC
-    `)
-      .all(...params) as { win: number }[];
-    let currentWlStreak = "—";
-    let currentStreak: TrendsData["streaks"]["currentStreak"] = { type: null, count: 0 };
-    if (streakRows.length > 0) {
-      const firstResult: "W" | "L" = streakRows[0].win === 1 ? "W" : "L";
-      let streakLength = 0;
-      for (const row of streakRows) {
-        if ((row.win === 1 ? "W" : "L") !== firstResult) break;
-        streakLength++;
-      }
-      currentStreak = { type: firstResult, count: streakLength };
-      currentWlStreak = `${firstResult}${streakLength}`;
-    }
+    const currentStreak: TrendsData["streaks"]["currentStreak"] =
+      currentWinStreak > 0
+        ? { type: "W", count: currentWinStreak }
+        : { type: currentLossStreak > 0 ? "L" : null, count: currentLossStreak };
 
-    const totalGames = daily.reduce((sum, row) => sum + row.games, 0);
-    const totalKills = daily.reduce((sum, row) => sum + row.kills, 0);
-    const totalDeaths = daily.reduce((sum, row) => sum + row.deaths, 0);
-    const totalAssists = daily.reduce((sum, row) => sum + row.assists, 0);
-    const mostActive = daily.reduce<TrendsData["daily"][number] | null>(
-      (best, row) => (!best || row.games > best.games ? row : best),
-      null,
-    );
     let longestActiveStreak = 0;
     let activeStreak = 0;
     let previousDay: Date | null = null;
     for (const row of daily) {
       const day = new Date(`${row.day}T00:00:00`);
-      if (previousDay && day.getTime() - previousDay.getTime() === 86400000) activeStreak++;
+      // Rounded: a day is 23 or 25 hours long when the clocks change
+      if (previousDay && Math.round((day.getTime() - previousDay.getTime()) / 86400000) === 1)
+        activeStreak++;
       else activeStreak = 1;
       longestActiveStreak = Math.max(longestActiveStreak, activeStreak);
       previousDay = day;
     }
-    const weeklyGames = new Map<string, { games: number; wins: number }>();
-    for (const row of daily) {
-      const weekStart = new Date(`${row.day}T00:00:00`);
-      weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
-      const weekKey = [
-        weekStart.getFullYear(),
-        String(weekStart.getMonth() + 1).padStart(2, "0"),
-        String(weekStart.getDate()).padStart(2, "0"),
-      ].join("-");
-      const bucket = weeklyGames.get(weekKey) ?? { games: 0, wins: 0 };
-      bucket.games += row.games;
-      bucket.wins += row.wins;
-      weeklyGames.set(weekKey, bucket);
-    }
-    const qualifiedWeekly = [...weeklyGames.values()].filter((row) => row.games >= 3);
-    const weeklyWinRates = qualifiedWeekly.map((row) => (row.wins / row.games) * 100);
-    const kdaForRows = (rows: TrendsData["daily"]): number => {
-      const kills = rows.reduce((sum, row) => sum + row.kills, 0);
-      const deaths = rows.reduce((sum, row) => sum + row.deaths, 0);
-      const assists = rows.reduce((sum, row) => sum + row.assists, 0);
-      return (kills + assists) / Math.max(deaths, 1);
-    };
-    const midpoint = Math.ceil(daily.length / 2);
-    const firstHalf = daily.slice(0, midpoint);
-    const secondHalf = daily.slice(midpoint);
-    const mostActiveDay = mostActive
-      ? new Date(`${mostActive.day}T00:00:00`).toLocaleDateString(undefined, { weekday: "long" })
-      : "—";
-    const avgKdaAll = (totalKills + totalAssists) / Math.max(totalDeaths, 1);
     const summaryStats: TrendsData["summaryStats"] = {
-      avgKills: totalGames > 0 ? totalKills / totalGames : 0,
-      avgDeaths: totalGames > 0 ? totalDeaths / totalGames : 0,
-      avgAssists: totalGames > 0 ? totalAssists / totalGames : 0,
-      peakKdaGame: peakKdaGame ?? null,
-      totalGames,
-      mostActiveDay,
       longestActiveStreak,
       lastPlayed: summaryRow.lastPlayed ?? 0,
-      peakWr: weeklyWinRates.length > 0 ? Math.max(...weeklyWinRates) : 0,
-      lowestWr: weeklyWinRates.length > 0 ? Math.min(...weeklyWinRates) : 0,
-      currentWlStreak,
-      avgKdaAll,
-      kdaOver3Percent: summaryRow.kdaOver3Percent ?? 0,
-      trend30dKda:
-        firstHalf.length > 0 && secondHalf.length > 0
-          ? kdaForRows(secondHalf) - kdaForRows(firstHalf)
-          : 0,
-      trendKdaAll:
-        firstHalf.length > 0 && secondHalf.length > 0
-          ? kdaForRows(secondHalf) - kdaForRows(firstHalf)
-          : 0,
-    };
-
-    const insights: TrendsData["insights"] = {
-      winRateDiff:
-        comparisonRow.recentGames && comparisonRow.previousGames
-          ? (comparisonRow.recentWins! / comparisonRow.recentGames) * 100 -
-            (comparisonRow.previousWins! / comparisonRow.previousGames) * 100
-          : 0,
-      bestDay: bestWeekday ? { day: bestWeekday.day, wr: bestWeekday.wr } : null,
-      peakWindow: peakWindow
-        ? { startHour: peakWindow.startHour, endHour: peakWindow.endHour, wr: peakWindow.wr }
-        : null,
     };
     const streaks: TrendsData["streaks"] = {
       maxWinStreak,
       maxLossStreak,
-      avgSessionKda: avgKdaAll,
       recentGames,
       recentAvgKda,
       currentStreak,
@@ -847,7 +683,6 @@ export function getTrendsData(
       timeline,
       previous,
       dayHourMatrix,
-      insights,
       streaks,
       winningConditions: {
         firstBloodWr: winningConditionsRow?.firstBloodWr ?? null,

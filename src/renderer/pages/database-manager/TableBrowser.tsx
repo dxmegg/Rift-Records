@@ -22,7 +22,7 @@ import { ManagerHeader } from "./Header";
 // unless Show player IDs is on.
 
 export const tableBrowserPath = (table: string, gameId?: number) =>
-  `/wip/database-manager/tables?table=${encodeURIComponent(table)}${gameId === undefined ? "" : `&game=${gameId}`}`;
+  `/tools/tables?table=${encodeURIComponent(table)}${gameId === undefined ? "" : `&game=${gameId}`}`;
 
 const PAGE_SIZES = [50, 100, MAX_PAGE_SIZE];
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));

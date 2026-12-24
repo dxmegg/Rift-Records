@@ -115,8 +115,10 @@ export function normalizeLiveSnapshot(
         };
       });
     const spells = rec(p.summonerSpells);
+    // The game sends a bare "#" for a player whose name it hides
     const riotId =
-      str(p.riotId) || (fullId(p) ? `${str(p.riotIdGameName)}#${str(p.riotIdTagLine)}` : "");
+      str(p.riotId).replace(/^#$/, "") ||
+      (fullId(p) ? `${str(p.riotIdGameName)}#${str(p.riotIdTagLine)}` : "");
     const missing = [
       ...["kills", "deaths", "assists", "creepScore", "wardScore"].filter(
         (k) => !isNumber(scores[k]),

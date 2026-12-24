@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.1 (2026-12-24)
+
+- Light, dark or system theme, plus accent colour, list density, interface size and header art settings.
+- Page headers show Runeterra landscapes, and the art picker has Places and Champions tabs with the full list.
+- New Help page with answers about Rift Rating, your data and backups.
+- Tools has a score simulator.
+- Live Game shows your usual results on the champion, champion mastery, and skill and build order.
+- More end-of-game stats are saved and shown on the match page.
+- Backups are safer: a damaged database no longer replaces good weekly copies, and a failed restore no longer leaves the app without its database.
+- Imports keep your favorites, and older exports no longer overwrite newer account data.
+- Repair no longer splits one account into two, and merging accounts keeps your selected account and its data.
+- Many pages load faster, and the daily database check runs in the background.
+- Fixed the flat Rift Rating chart and day streaks in Trends, patch numbers that differed between pages, icons missing after a lost connection, and mixed-up players with hidden names in Live Game.
+
 ## 1.2.0 (2026-12-21)
 
 - New look across the whole app: Geist font, a collapsible side rail with animations, larger icons and HD header splash art.

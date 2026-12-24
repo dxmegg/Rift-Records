@@ -1,5 +1,6 @@
 import { db } from "../db";
 import { getSetting } from "./settings";
+import { invalidateAllCaches } from "./cache";
 import { identityFromGame } from "./matches";
 import type { HomeTimePeriod, MasteryChampion, RankEntry } from "../../shared/api";
 import { applyQueueFilter, applyTimeFilter } from "./filters";
@@ -141,29 +142,9 @@ export function upsertSummoner(
     summonerLevel,
     now,
   );
+  // A new account changes who counts as a teammate
+  if (!known) invalidateAllCaches();
   return puuid;
-}
-
-export function getResolvedPlatform(): string | null {
-  const candidates = [
-    getSetting("riot_platform"),
-    getSetting("platform"),
-    (
-      db
-        .prepare(
-          "SELECT platform FROM riot_sync_state WHERE TRIM(platform) <> '' ORDER BY last_sync_at DESC LIMIT 1",
-        )
-        .get() as { platform?: string } | undefined
-    )?.platform,
-    (
-      db
-        .prepare(
-          "SELECT platform FROM summoner WHERE TRIM(platform) <> '' ORDER BY updated_at DESC LIMIT 1",
-        )
-        .get() as { platform?: string } | undefined
-    )?.platform,
-  ];
-  return candidates.find((value): value is string => Boolean(value?.trim()))?.trim() ?? null;
 }
 
 export function restoreSummonerFull(row: {
@@ -187,28 +168,34 @@ export function restoreSummonerFull(row: {
   riot_data_at?: number | null;
   client_data_at?: number | null;
 }): void {
+  const columns = [
+    "game_name",
+    "tag_line",
+    "summoner_id",
+    "account_id",
+    "profile_icon",
+    "updated_at",
+    "platform",
+    "summoner_level",
+    "ranked_solo_json",
+    "ranked_flex_json",
+    "mastery_json",
+    "last_seen",
+    "mastery_full_json",
+    "challenges_json",
+    "honor_json",
+    "riot_data_at",
+    "client_data_at",
+  ];
+  // The newer side (updated_at) wins; a value it lacks never erases the other side's
+  const merge = columns.map(
+    (c) => `${c} = CASE WHEN excluded.updated_at >= summoner.updated_at
+      THEN COALESCE(excluded.${c}, summoner.${c}) ELSE COALESCE(summoner.${c}, excluded.${c}) END`,
+  );
   db.prepare(`
-    INSERT OR REPLACE INTO summoner (
-      puuid,
-      game_name,
-      tag_line,
-      summoner_id,
-      account_id,
-      profile_icon,
-      updated_at,
-      platform,
-      summoner_level,
-      ranked_solo_json,
-      ranked_flex_json,
-      mastery_json,
-      last_seen,
-      mastery_full_json,
-      challenges_json,
-      honor_json,
-      riot_data_at,
-      client_data_at
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO summoner (puuid, ${columns.join(", ")})
+    VALUES (?, ${columns.map(() => "?").join(", ")})
+    ON CONFLICT(puuid) DO UPDATE SET ${merge.join(", ")}
   `).run(
     row.puuid,
     row.game_name,
@@ -257,8 +244,10 @@ export function saveAccountSnapshot(snapshot: {
 
     const rankedSoloJson = snapshot.rankedSolo == null ? null : JSON.stringify(snapshot.rankedSolo);
     const rankedFlexJson = snapshot.rankedFlex == null ? null : JSON.stringify(snapshot.rankedFlex);
-    const masteryJson =
-      snapshot.topMasteryChampions == null ? null : JSON.stringify(snapshot.topMasteryChampions);
+    // An empty list is what a failed request leaves behind
+    const masteryJson = snapshot.topMasteryChampions?.length
+      ? JSON.stringify(snapshot.topMasteryChampions)
+      : null;
 
     db.prepare(`
       UPDATE summoner
@@ -742,22 +731,21 @@ export function deleteSavedSummoner(puuid: string): {
     console.log("[db] delete tracked_game_stats", deletedTrackedRows);
 
     if (ids.length > 0) {
-      const placeholders = ids.map(() => "?").join(", ");
       const orphanIds = (
         db
           .prepare(
             `SELECT g.game_id
              FROM games g
-             WHERE g.game_id IN (${placeholders})
+             WHERE g.game_id IN (SELECT value FROM json_each(?))
                AND NOT EXISTS (
                  SELECT 1 FROM tracked_game_stats tgs WHERE tgs.game_id = g.game_id
                )`,
           )
-          .all(...ids) as { game_id: number }[]
+          .all(JSON.stringify(ids)) as { game_id: number }[]
       ).map((row) => row.game_id);
 
       if (orphanIds.length > 0) {
-        const orphanPlaceholders = orphanIds.map(() => "?").join(", ");
+        const orphanList = JSON.stringify(orphanIds);
         // match_teams, match_bans and challenges follow through ON DELETE CASCADE
         for (const table of [
           "player_stats",
@@ -773,8 +761,8 @@ export function deleteSavedSummoner(puuid: string): {
           "games",
         ]) {
           const removed = db
-            .prepare(`DELETE FROM ${table} WHERE game_id IN (${orphanPlaceholders})`)
-            .run(...orphanIds).changes;
+            .prepare(`DELETE FROM ${table} WHERE game_id IN (SELECT value FROM json_each(?))`)
+            .run(orphanList).changes;
           console.log(`[db] delete ${table}`, removed);
         }
       }

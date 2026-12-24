@@ -1,7 +1,8 @@
 import { createWebSocketConnection, LeagueWebSocket } from "league-connect";
 import { BrowserWindow } from "electron";
 import * as db from "../db";
-import { createPostGameCapture } from "../post-game";
+import { isDeletedGame } from "../db/matches";
+import { CHAMP_SELECT_URL, createPostGameCapture } from "../post-game";
 import {
   status,
   setStatus,
@@ -96,12 +97,13 @@ async function captureEogGame(
 
   // A retry can be scheduled minutes out, by which time the ordinary poll may
   // have picked the game up anyway
-  if (db.gameExists(gameId)) {
-    eogPending.delete(gameId);
-    return;
-  }
-
   try {
+    // Inside the try: a restore may have the database closed, and that is worth a retry
+    if (db.gameExists(gameId) || isDeletedGame(gameId)) {
+      eogPending.delete(gameId);
+      return;
+    }
+
     // Cheap, and it keeps the stored identity current the same way the poll
     // does — the capture may well be the first thing to run after a switch.
     const summoner = await getCurrentSummoner();
@@ -111,7 +113,8 @@ async function captureEogGame(
 
     const game = await fetchGameDetails(gameId);
 
-    if (db.insertGameFull(game, trackedSummoner.puuid, "lcu")) {
+    // Asked again: it may have been deleted while the client answered
+    if (!isDeletedGame(gameId) && db.insertGameFull(game, trackedSummoner.puuid, "lcu")) {
       console.log(`Stored League game ${gameId} from the post-game screen`);
       notifyGamesUpdated(win, [gameId]);
       db.runScoreBackfillIfNeeded();
@@ -153,6 +156,13 @@ function handleFrame(win: BrowserWindow, payload: any): void {
     const gameId = Number(gameData?.gameId);
     if (Number.isFinite(gameId) && gameId > 0) {
       liveGame = { gameId, queueId: Number(gameData?.queue?.id) };
+    }
+    return;
+  }
+
+  if (path === CHAMP_SELECT_URL) {
+    if (payload.eventType !== "Delete" && payload.data) {
+      postGame.onChampSelect(payload.data, payload.eventType === "Create");
     }
     return;
   }

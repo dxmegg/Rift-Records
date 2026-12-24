@@ -8,6 +8,12 @@ import { useActiveMode } from "../hooks/useActiveMode";
 // Folders for what is not finished: each one opens the page holding it
 const FOLDERS = [
   {
+    to: "/wip/collected-data",
+    name: "Collected data",
+    kind: "Reference",
+    text: "What the app stores and where it comes from",
+  },
+  {
     to: "/wip/random",
     name: "Random panels",
     kind: "Working panels",

@@ -1,4 +1,8 @@
 import { useViewState } from "../hooks/useViewState";
+import { QualityValue } from "./QualityValue";
+import { rateColor, rateTier, WinRate } from "./TrendRate";
+import { qualityClass } from "../lib/quality";
+import { qualityMode } from "../../shared/queues";
 import { useScopedIpc } from "../hooks/useIpc";
 import { scoreClass } from "../lib/quality";
 import { formatNumber } from "../lib/format";
@@ -27,7 +31,7 @@ const SESSION_ICONS = 14;
 const AUGMENTS_COLLAPSED = 5;
 // Name column is capped so Picks sits right beside it and the champions fill the middle
 const AUGMENT_COLS =
-  "grid-cols-[minmax(130px,1.3fr)_46px_minmax(122px,1fr)_minmax(102px,1.1fr)_54px_60px_minmax(85px,1fr)_36px]";
+  "grid-cols-[minmax(160px,1.4fr)_46px_138px_minmax(90px,1fr)_56px_72px_minmax(96px,1fr)_32px]";
 
 const RARITIES = [
   {
@@ -58,7 +62,6 @@ const SORTS: Array<{ id: AugmentSort; label: string }> = [
 ];
 
 const rate = (wins: number, games: number) => (games > 0 ? (wins / games) * 100 : 0);
-const rateColor = (r: number) => (r >= 50 ? "text-lol-win" : "text-lol-loss-text");
 
 export function ProfileAugments({
   account,
@@ -177,7 +180,7 @@ export function ProfileAugments({
         ) : (
           // The columns need 720px: a narrow window scrolls them instead of cutting them off
           <div className="overflow-x-auto">
-            <div className="min-w-[720px]">
+            <div className="min-w-[760px]">
               <div
                 className={`grid ${AUGMENT_COLS} items-center gap-x-2 px-2 pb-1.5 font-display text-label font-bold text-lol-text`}
               >
@@ -190,7 +193,7 @@ export function ProfileAugments({
                 <span>Avg K / D / A</span>
                 <span className="text-right">Score</span>
               </div>
-              <div className="flex flex-col gap-1">
+              <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
                 {visible.map((s) => {
                   const wr = rate(s.wins, s.picks);
                   const meta = augmentData[s.augment_id];
@@ -205,7 +208,7 @@ export function ProfileAugments({
                       ]
                         .filter(Boolean)
                         .join("\n")}
-                      className={`grid ${AUGMENT_COLS} items-center gap-x-2 rounded-tile bg-white/[0.03] px-2 py-1 [&_.text-caption]:leading-tight transition-colors hover:bg-white/[0.07]`}
+                      className={`grid ${AUGMENT_COLS} items-center gap-x-2 px-2 py-1.5 [&_.text-caption]:leading-tight transition-colors hover:bg-white/[0.04]`}
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <AugmentIcon augmentId={s.augment_id} size={40} />
@@ -240,7 +243,7 @@ export function ProfileAugments({
                           >
                             <ChampionIcon
                               championId={c.champion_id}
-                              size={30}
+                              size={26}
                               className="rounded-tile"
                             />
                             <span className="text-caption font-semibold leading-tight text-lol-text-bright">
@@ -250,11 +253,17 @@ export function ProfileAugments({
                         ))}
                       </div>
                       <div className="flex items-center gap-2">
-                        <b className={`w-14 tabular-nums text-caption ${rateColor(wr)}`}>
-                          {wr.toFixed(1)}%
+                        <b className="w-14 tabular-nums text-caption">
+                          <WinRate rate={wr} games={s.picks} mode={qualityMode(queue)} />
                         </b>
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-lol-loss/40">
-                          <i className="block h-full bg-lol-win" style={{ width: `${wr}%` }} />
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                          <i
+                            className="block h-full"
+                            style={{
+                              width: `${wr}%`,
+                              backgroundColor: rateColor(wr, s.picks, qualityMode(queue)),
+                            }}
+                          />
                         </div>
                       </div>
                       <b
@@ -266,7 +275,7 @@ export function ProfileAugments({
                           : (wr - overallRate).toFixed(1)}{" "}
                         pp
                       </b>
-                      <div className="whitespace-nowrap font-mono tabular-nums text-caption">
+                      <div className="whitespace-nowrap tabular-nums text-caption">
                         <span className="text-lol-win">{s.wins}W</span>{" "}
                         <span className="text-lol-loss-text">{s.picks - s.wins}L</span>
                       </div>
@@ -311,12 +320,12 @@ export function ProfileAugments({
 
       <Panel variant="tile" className="flex flex-col">
         <SectionTitle>Highlights</SectionTitle>
-        <div className="flex flex-1 flex-col gap-2">
+        <div className="flex flex-1 flex-col divide-y divide-line overflow-hidden rounded-card border border-line">
           {highlights.map((h) => (
             <Link
               key={h.label}
               to={`/augments/${h.row.augment_id}`}
-              className="flex flex-1 items-center gap-2 rounded-card border border-lol-border/60 transition-colors hover:border-lol-crimson/50 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--theme-crimson)_12%,transparent),transparent_70%)] px-3 py-1"
+              className="flex flex-1 items-center gap-3 px-4 py-2 transition-colors hover:bg-white/[0.04]"
             >
               <AugmentIcon augmentId={h.row.augment_id} size={46} />
               <div className="min-w-0">
@@ -329,7 +338,7 @@ export function ProfileAugments({
             </Link>
           ))}
           {rarityPicks.total > 0 && (
-            <div className="rounded-card border border-lol-border/50 bg-black/20 px-3 py-1">
+            <div className="px-4 py-3">
               <div className="mb-2 font-display text-label font-bold text-lol-text">
                 Picks by rarity
               </div>
@@ -347,7 +356,7 @@ export function ProfileAugments({
                       }}
                     />
                   </div>
-                  <span className="text-right font-mono tabular-nums text-lol-text">
+                  <span className="text-right tabular-nums text-lol-text">
                     {((r.picks / rarityPicks.total) * 100).toFixed(0)}%
                   </span>
                 </div>
@@ -416,6 +425,27 @@ const shortDay = (ms: number) =>
 const fmtTime = (ms: number) =>
   new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
+// Figures side by side in one outlined strip, like the summary above Match History
+function StatStrip({
+  items,
+}: {
+  items: { label: string; value: string; sub: string; tone: string }[];
+}) {
+  return (
+    <div className="grid grid-cols-3 divide-x divide-line rounded-card border border-line">
+      {items.map(({ label, value, sub, tone }) => (
+        <div key={label} className="px-4 py-2.5">
+          <div className="text-caption text-lol-text">{label}</div>
+          <b className={`font-display text-section font-bold leading-tight tabular-nums ${tone}`}>
+            {value}
+          </b>
+          <div className="text-caption text-lol-text">{sub}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SessionRow({ session }: { session: Session }) {
   const wins = winsOf(session.games);
   const losses = session.games.length - wins;
@@ -429,8 +459,8 @@ function SessionRow({ session }: { session: Session }) {
   });
   return (
     <div
-      className={`flex items-center gap-4 rounded-card border py-2 pl-3 pr-4 ${
-        wins >= losses ? "border-lol-win/30 bg-lol-win/5" : "border-lol-loss/30 bg-lol-loss/5"
+      className={`flex items-center gap-4 border-l-2 py-2 pl-3 pr-4 ${
+        wins >= losses ? "border-l-lol-win" : "border-l-lol-loss"
       }`}
     >
       <div className="w-36 shrink-0">
@@ -448,8 +478,8 @@ function SessionRow({ session }: { session: Session }) {
           <Link
             key={g.game_id}
             to={`/match/${g.game_id}`}
-            className={`rounded-tile border-b-2 pb-0.5 transition-[filter] hover:brightness-150 ${
-              g.win ? "border-lol-win" : "border-lol-loss"
+            className={`rounded-tile border-2 transition-[filter] hover:brightness-125 ${
+              g.win ? "border-lol-win/70" : "border-lol-loss/70"
             }`}
             title={`${g.win ? "Win" : "Loss"} · ${getChampionName(champData, g.champion_id)} · ${g.kills}/${g.deaths}/${g.assists}`}
           >
@@ -499,15 +529,9 @@ function Delta({
     return <span className="text-caption text-lol-text">no change</span>;
   const up = value > 0;
   const good = lowerBetter ? !up : up;
-  const tone = neutral
-    ? "bg-white/[0.07] text-lol-text-bright"
-    : good
-      ? "bg-lol-win/15 text-lol-win"
-      : "bg-lol-loss/15 text-lol-loss-text";
+  const tone = neutral ? "text-lol-text-bright" : good ? "text-lol-win" : "text-lol-loss-text";
   return (
-    <span
-      className={`whitespace-nowrap rounded-tile px-2 py-1 font-display text-body font-semibold ${tone}`}
-    >
+    <span className={`whitespace-nowrap text-body font-semibold tabular-nums ${tone}`}>
       {up ? "▲" : "▼"} {digits ? Math.abs(value).toFixed(digits) : formatNumber(Math.abs(value))}
       {suffix}
     </span>
@@ -516,14 +540,13 @@ function Delta({
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const SLOTS = [
-  { label: "00–04", from: 0, to: 4 },
-  { label: "04–08", from: 4, to: 8 },
-  { label: "08–12", from: 8, to: 12 },
-  { label: "12–16", from: 12, to: 16 },
-  { label: "16–20", from: 16, to: 20 },
-  { label: "20–24", from: 20, to: 24 },
-];
+const hh = (hour: number) => String(hour).padStart(2, "0");
+const SLOTS = Array.from({ length: 24 }, (_, hour) => ({
+  label: `${hh(hour)}–${hh(hour + 1)}`,
+  short: hh(hour),
+  from: hour,
+  to: hour + 1,
+}));
 
 // Sessions, period-over-period comparison and time-of-day form all read the same list of games.
 export function ProfilePlayInsights({
@@ -595,10 +618,6 @@ export function ProfilePlayInsights({
     .sort((a, b) => rate(b.wins, b.games) - rate(a.wins, a.games))[0];
 
   // Weekday form, Monday first; getDay() counts from Sunday
-  const average = rate(
-    slots.reduce((sum, slot) => sum + slot.wins, 0),
-    slots.reduce((sum, slot) => sum + slot.games, 0),
-  );
 
   const weekdays = useMemo(
     () =>
@@ -629,14 +648,18 @@ export function ProfilePlayInsights({
       neutral?: boolean;
     } = {},
   ) => {
-    // Two-column grid of small cards: the old full-width rows left a wide gap between label and value
     return (
-      <div
-        key={label}
-        className="flex flex-col justify-between gap-2 rounded-card border border-lol-border/50 bg-black/20 px-4 py-2"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-display text-label font-bold text-lol-text">{label}</span>
+      <tr key={label} className="border-t border-line">
+        <th scope="row" className="px-4 py-2.5 text-left font-medium text-lol-text">
+          {label}
+        </th>
+        <td className="px-2 text-right font-display text-title font-semibold tabular-nums text-lol-text-bright">
+          {cur != null ? fmt(cur) : "—"}
+        </td>
+        <td className="px-2 text-right tabular-nums text-lol-text">
+          {prev != null ? fmt(prev) : "—"}
+        </td>
+        <td className="px-4 text-right">
           <Delta
             value={cur != null && prev != null ? cur - prev : null}
             suffix={opts.suffix}
@@ -644,14 +667,8 @@ export function ProfilePlayInsights({
             lowerBetter={opts.lowerBetter}
             neutral={opts.neutral}
           />
-        </div>
-        <div className="flex items-baseline gap-2">
-          <span className="font-display text-headline font-semibold leading-none text-lol-text-bright">
-            {cur != null ? fmt(cur) : "—"}
-          </span>
-          <span className="text-caption text-lol-text">was {prev != null ? fmt(prev) : "—"}</span>
-        </div>
-      </div>
+        </td>
+      </tr>
     );
   };
 
@@ -678,51 +695,45 @@ export function ProfilePlayInsights({
             {timePeriod === "full" ? "No games yet." : `No games in the last ${timePeriod}.`}
           </p>
         ) : (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-3">
             {records && (
-              <div className="mb-1 grid grid-cols-3 gap-2">
-                {[
-                  [
-                    "Record games",
-                    String(records.most.games.length),
-                    `${shortDay(records.most.start)}`,
-                    "text-lol-gold",
-                  ],
-                  [
-                    "Longest session",
-                    fmtDuration(Math.round((records.longest.end - records.longest.start) / 60_000)),
-                    shortDay(records.longest.start),
-                    "text-lol-text-bright",
-                  ],
-                  [
-                    "Best session",
-                    `${winsOf(records.best.games)}W ${records.best.games.length - winsOf(records.best.games)}L`,
-                    `${shortDay(records.best.start)} · ${
+              <StatStrip
+                items={[
+                  {
+                    label: "Record games",
+                    value: String(records.most.games.length),
+                    sub: shortDay(records.most.start),
+                    tone: "text-lol-gold",
+                  },
+                  {
+                    label: "Longest session",
+                    value: fmtDuration(
+                      Math.round((records.longest.end - records.longest.start) / 60_000),
+                    ),
+                    sub: shortDay(records.longest.start),
+                    tone: "text-lol-text-bright",
+                  },
+                  {
+                    label: "Best session",
+                    value: `${winsOf(records.best.games)}W ${records.best.games.length - winsOf(records.best.games)}L`,
+                    sub: `${shortDay(records.best.start)} · ${
                       winsOf(records.best.games) === records.best.games.length
                         ? "Flawless"
                         : `${rate(winsOf(records.best.games), records.best.games.length).toFixed(1)}%`
                     }`,
-                    winsOf(records.best.games) === records.best.games.length
-                      ? "text-lol-gold"
-                      : "text-lol-win",
-                  ],
-                ].map(([label, value, sub, tone]) => (
-                  <div
-                    key={label}
-                    className="rounded-card border border-lol-border/50 bg-black/20 px-3 py-2"
-                  >
-                    <div className="font-display text-label font-bold text-lol-text">{label}</div>
-                    <b className={`font-display text-section font-bold leading-tight ${tone}`}>
-                      {value}
-                    </b>
-                    <div className="text-caption text-lol-text">{sub}</div>
-                  </div>
-                ))}
-              </div>
+                    tone:
+                      winsOf(records.best.games) === records.best.games.length
+                        ? "text-lol-gold"
+                        : "text-lol-win",
+                  },
+                ]}
+              />
             )}
-            {sessions.slice(0, SESSIONS_SHOWN).map((s) => (
-              <SessionRow key={s.start} session={s} />
-            ))}
+            <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
+              {sessions.slice(0, SESSIONS_SHOWN).map((s) => (
+                <SessionRow key={s.start} session={s} />
+              ))}
+            </div>
           </div>
         )}
       </Panel>
@@ -744,57 +755,69 @@ export function ProfilePlayInsights({
             No games in the last {spanLabel}.
           </p>
         ) : (
-          <div className="grid flex-1 auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
-            {metric("Games", compare.cur.length, compare.prev.length, (n) => String(n), {
-              digits: 0,
-              neutral: true,
-            })}
-            {metric("Wins", winsOf(compare.cur), winsOf(compare.prev), (n) => String(n), {
-              digits: 0,
-            })}
-            {metric(
-              "Win rate",
-              rate(winsOf(compare.cur), compare.cur.length),
-              compare.prev.length ? rate(winsOf(compare.prev), compare.prev.length) : null,
-              (n) => `${n.toFixed(1)}%`,
-              { suffix: " pp" },
-            )}
-            {metric(
-              "KDA",
-              kdaOf(compare.cur),
-              compare.prev.length ? kdaOf(compare.prev) : null,
-              (n) => n.toFixed(2),
-              { digits: 2 },
-            )}
-            {metric(
-              "Avg score",
-              avgScore(compare.cur),
-              compare.prev.length ? avgScore(compare.prev) : null,
-              (n) => n.toFixed(1),
-            )}
-            {metric(
-              "Deaths per game",
-              avgOf(compare.cur, "deaths"),
-              avgOf(compare.prev, "deaths"),
-              (n) => n.toFixed(1),
-              {
-                lowerBetter: true,
-              },
-            )}
-            {metric(
-              "Damage per game",
-              avgOf(compare.cur, "total_damage_dealt"),
-              avgOf(compare.prev, "total_damage_dealt"),
-              (n) => formatNumber(n),
-              { digits: 0 },
-            )}
-            {metric(
-              "Game length",
-              avgLengthMin(compare.cur),
-              avgLengthMin(compare.prev),
-              (n) => `${n.toFixed(1)} min`,
-              { suffix: " min", neutral: true },
-            )}
+          <div className="flex-1 overflow-hidden rounded-card border border-line">
+            <table className="h-full w-full text-body">
+              <thead>
+                <tr className="text-caption text-lol-text">
+                  <th className="px-4 py-2 text-left font-medium">Figure</th>
+                  <th className="px-2 text-right font-medium">Last {spanLabel}</th>
+                  <th className="px-2 text-right font-medium">Previous</th>
+                  <th className="px-4 text-right font-medium">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {metric("Games", compare.cur.length, compare.prev.length, (n) => String(n), {
+                  digits: 0,
+                  neutral: true,
+                })}
+                {metric("Wins", winsOf(compare.cur), winsOf(compare.prev), (n) => String(n), {
+                  digits: 0,
+                })}
+                {metric(
+                  "Win rate",
+                  rate(winsOf(compare.cur), compare.cur.length),
+                  compare.prev.length ? rate(winsOf(compare.prev), compare.prev.length) : null,
+                  (n) => `${n.toFixed(1)}%`,
+                  { suffix: " pp" },
+                )}
+                {metric(
+                  "KDA",
+                  kdaOf(compare.cur),
+                  compare.prev.length ? kdaOf(compare.prev) : null,
+                  (n) => n.toFixed(2),
+                  { digits: 2 },
+                )}
+                {metric(
+                  "Avg score",
+                  avgScore(compare.cur),
+                  compare.prev.length ? avgScore(compare.prev) : null,
+                  (n) => n.toFixed(1),
+                )}
+                {metric(
+                  "Deaths per game",
+                  avgOf(compare.cur, "deaths"),
+                  avgOf(compare.prev, "deaths"),
+                  (n) => n.toFixed(1),
+                  {
+                    lowerBetter: true,
+                  },
+                )}
+                {metric(
+                  "Damage per game",
+                  avgOf(compare.cur, "total_damage_dealt"),
+                  avgOf(compare.prev, "total_damage_dealt"),
+                  (n) => formatNumber(n),
+                  { digits: 0 },
+                )}
+                {metric(
+                  "Game length",
+                  avgLengthMin(compare.cur),
+                  avgLengthMin(compare.prev),
+                  (n) => `${n.toFixed(1)} min`,
+                  { suffix: " min", neutral: true },
+                )}
+              </tbody>
+            </table>
           </div>
         )}
       </Panel>
@@ -822,34 +845,27 @@ export function ProfilePlayInsights({
         ) : (
           <>
             {slotStats && (
-              <div className="mb-2 grid grid-cols-3 gap-2">
-                {[
-                  ["Best hours", slotStats.best, "text-lol-win"],
-                  ["Worst hours", slotStats.worst, "text-lol-loss-text"],
-                  ["Busiest hours", slotStats.busiest, "text-lol-text-bright"],
-                ].map(([label, slot, tone]) => {
-                  const s = slot as (typeof slots)[number];
-                  return (
-                    <div
-                      key={label as string}
-                      className="rounded-card border border-lol-border/50 bg-black/20 px-3 py-2"
-                    >
-                      <div className="font-display text-label font-bold text-lol-text">
-                        {label as string}
-                      </div>
-                      <b className={`font-display text-section font-bold leading-tight ${tone}`}>
-                        {s.label}
-                      </b>
-                      <div className="text-caption text-lol-text">
-                        {rate(s.wins, s.games).toFixed(1)}% · {s.games} games
-                      </div>
-                    </div>
-                  );
-                })}
+              <div className="mb-2">
+                <StatStrip
+                  items={(
+                    [
+                      ["Best hour", slotStats.best],
+                      ["Worst hour", slotStats.worst],
+                      ["Busiest hour", slotStats.busiest],
+                    ] as const
+                  ).map(([label, s]) => ({
+                    label,
+                    value: s.label,
+                    sub: `${rate(s.wins, s.games).toFixed(1)}% · ${s.games} games`,
+                    tone:
+                      qualityClass(rateTier(rate(s.wins, s.games), s.games, qualityMode(queue))) ||
+                      "text-lol-text-bright",
+                  }))}
+                />
               </div>
             )}
             {/* Bar height = win rate on a 35–75% scale */}
-            <div className="flex items-stretch gap-2.5 py-2">
+            <div className="flex items-stretch gap-1 py-2">
               {slots.map((s) => {
                 const wr = rate(s.wins, s.games);
                 const height = s.games ? Math.min(100, Math.max(6, ((wr - 35) / 40) * 100)) : 0;
@@ -858,28 +874,30 @@ export function ProfilePlayInsights({
                   <div
                     key={s.label}
                     title={`${s.games} games · ${s.wins}W ${s.games - s.wins}L`}
-                    className="group relative z-10 flex flex-1 flex-col items-center justify-end gap-1.5"
+                    className="group relative z-10 flex min-w-0 flex-1 flex-col items-center justify-end gap-1.5"
                   >
                     <div className="flex h-[150px] w-full flex-col items-center justify-end gap-1">
-                      <span
-                        className={`font-mono tabular-nums text-caption font-bold ${s.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
-                      >
-                        {s.games ? `${wr.toFixed(1)}%` : "—"}
+                      <span className="tabular-nums text-caption font-bold">
+                        <QualityValue
+                          tier={rateTier(wr, s.games, qualityMode(queue))}
+                          games={s.games}
+                        >
+                          {s.games ? `${wr.toFixed(0)}%` : "—"}
+                        </QualityValue>
                       </span>
                       <div
-                        className={`grow-y w-full rounded-t-tile transition-[filter] group-hover:brightness-125 ${
-                          wr >= average
-                            ? "bg-gradient-to-t from-lol-win/30 to-lol-win/85"
-                            : "bg-gradient-to-t from-lol-loss/30 to-lol-loss/85"
-                        } ${best ? "ring-2 ring-lol-gold/70" : ""}`}
-                        style={{ height: `${(height / 100) * 120}px` }}
+                        className={`grow-y w-full rounded-t-item opacity-80 transition-opacity group-hover:opacity-100 ${best ? "ring-2 ring-lol-gold/70" : ""}`}
+                        style={{
+                          height: `${(height / 100) * 120}px`,
+                          backgroundColor: rateColor(wr, s.games, qualityMode(queue)),
+                        }}
                       />
                     </div>{" "}
-                    <span className="text-caption font-semibold font-mono tabular-nums text-lol-text-bright">
-                      {s.label}
+                    <span className="text-caption font-semibold tabular-nums text-lol-text-bright">
+                      {s.short}
                     </span>
-                    <span className="-mt-1 text-caption font-mono tabular-nums text-fg-subtle">
-                      {s.games} {s.games === 1 ? "game" : "games"}
+                    <span className="-mt-1 text-caption tabular-nums text-fg-subtle">
+                      {s.games}
                     </span>
                   </div>
                 );
@@ -887,38 +905,33 @@ export function ProfilePlayInsights({
             </div>
             <div className="mt-auto border-t border-lol-border/40 pt-3">
               <div className="mb-2 font-display text-label font-bold text-lol-text">By weekday</div>
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-7 divide-x divide-line rounded-card border border-line">
                 {weekdays.map((d) => {
                   const wr = rate(d.wins, d.games);
-                  // Colour strength follows distance from the average, capped at ±10 points
-                  const strength = d.games ? Math.min(1, Math.abs(wr - average) / 10) : 0;
-                  const tint = wr >= average ? "var(--color-lol-win)" : "var(--color-lol-loss)";
                   return (
                     <div
                       key={d.label}
                       title={`${d.games} games · ${d.wins}W ${d.games - d.wins}L`}
-                      className="rounded-tile border border-lol-border/40 px-1 py-1.5 text-center"
-                      style={{
-                        background: `color-mix(in srgb, ${tint} ${Math.round(strength * 16)}%, transparent)`,
-                      }}
+                      className="px-1 py-2 text-center"
                     >
                       <div className="text-caption font-semibold text-lol-text">{d.label}</div>
-                      <b
-                        className={`font-mono tabular-nums text-body ${d.games ? rateColor(wr - average + 50) : "text-fg-subtle"}`}
-                      >
-                        {d.games ? `${wr.toFixed(1)}%` : "—"}
+                      <b className="tabular-nums text-body">
+                        <QualityValue
+                          tier={rateTier(wr, d.games, qualityMode(queue))}
+                          games={d.games}
+                        >
+                          {d.games ? `${wr.toFixed(1)}%` : "—"}
+                        </QualityValue>
                       </b>
-                      <div className="text-caption font-mono tabular-nums text-fg-subtle">
-                        {d.games}
-                      </div>
+                      <div className="text-caption tabular-nums text-fg-subtle">{d.games}</div>
                     </div>
                   );
                 })}
               </div>
             </div>
             <p className="mt-3 text-caption text-fg-subtle">
-              Bar height = win rate; green = above your {average.toFixed(1)}% average, red = below.
-              Gold ring = best slot with 10+ games. Local time.
+              Bar height = win rate; number under the hour = games; colour = win rate step, hover a
+              number for the scale. Gold ring = best slot with 10+ games. Local time.
             </p>
           </>
         )}

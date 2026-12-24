@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useMemo, useState } from "react";
 import type { MatchListItem } from "../../shared/api";
 import {
@@ -34,26 +35,26 @@ const LABELS: Record<ScoreComponentKey, string> = {
 
 // What each part measures, in plain words
 const EXPLAIN: Record<ScoreComponentKey, string> = {
-  kda: "Kills plus assists, divided by deaths.",
-  kp: "How many of your team's kills you were in on.",
-  dmg: "Damage to champions, against your team's average.",
-  taken: "Damage taken plus damage you mitigated, against your team's average.",
-  heal: "Healing and shields on allies, against your team's average.",
-  gold: "Gold earned, against your team's average.",
-  cc: "Seconds of crowd control a minute, against what your champion usually applies.",
-  cs: "Minions killed a minute, against your team's average. Summoner's Rift only.",
-  vision: "Vision score a minute, against your team's average. Summoner's Rift only.",
-  obj: "Objective damage and epic monster takedowns. Summoner's Rift only.",
+  kda: "Takedowns you got for every time you died.",
+  kp: "The share of your team's kills that had your hand in them.",
+  dmg: "What you put into enemy champions, next to a typical teammate.",
+  taken: "Hits you soaked up or blocked, next to a typical teammate.",
+  heal: "Health and shields you gave teammates, next to a typical teammate.",
+  gold: "The money you made, next to a typical teammate.",
+  cc: "How long you locked enemies down each minute, judged by what is normal for your champion.",
+  cs: "Your farming pace next to a typical teammate. Used on Summoner's Rift.",
+  vision: "How fast your vision score grew next to a typical teammate. Used on Summoner's Rift.",
+  obj: "Your work on objectives and epic monsters. Used on Summoner's Rift.",
 };
 
-// How the weights are chosen: the first row that fits the way you played
+// Which role you are judged as: the first row that fits the way you played
 const PROFILES: Array<[string, string]> = [
-  ["Tank", "Frontline without high damage"],
-  ["Battlemage", "Frontline and high damage, a Mage champion"],
-  ["Bruiser", "Frontline and high damage, a melee champion"],
-  ["Support", "Heals and shields allies far above the team"],
-  ["Damage class", "High damage: the champion's own class, else Fighter or Marksman"],
-  ["Mixed", "Nothing above: the average of the champion's two classes"],
+  ["Tank", "You stood in front, but were not a main damage source"],
+  ["Battlemage", "You stood in front and hit hard on a mage"],
+  ["Bruiser", "You stood in front and hit hard on a melee champion"],
+  ["Support", "You kept teammates alive much more than anyone else did"],
+  ["Damage class", "You hit hard: judged as your champion's class, otherwise Fighter or Marksman"],
+  ["Mixed", "None of these fit: a blend of your champion's two classes"],
 ];
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -147,13 +148,13 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
         <div className="mb-5 flex items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-[22px] font-extrabold text-lol-text-bright">
-              Build a game
+              Try other numbers
             </h2>
             <p className="mt-1 text-[14px]">
-              Drag a number and watch the score move. Nothing is saved.
+              Move the sliders to see how the result reacts. Your history stays untouched.
             </p>
           </div>
-          <FilterChip onClick={reset}>Back to the real game</FilterChip>
+          <FilterChip onClick={reset}>Restore the real numbers</FilterChip>
         </div>
 
         <div className="grid grid-cols-1 gap-x-8 gap-y-5 md:grid-cols-2">
@@ -224,14 +225,14 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
             </label>
           </div>
           <p className="mt-3 text-[13px]">
-            The damage lead only counts for the top damage dealer, and only above 1.2×.
+            This extra needs you to be first in damage, at least 1.2× ahead of second place.
           </p>
         </div>
       </Panel>
 
       <Panel variant="featured" className="xl:sticky xl:top-0 xl:self-start">
         <p className="text-[13px] font-semibold uppercase tracking-widest text-lol-text">
-          This game scores
+          Your result
         </p>
         <div className="mt-1 flex items-end gap-4">
           <span
@@ -282,8 +283,8 @@ function Simulator({ match, breakdown }: { match: MatchListItem; breakdown: Scor
           ))}
         </ul>
         <p className="mt-4 text-[13px]">
-          Full credit stays where it was in the real game, because your team's averages came from
-          the real numbers. Points are added up, rounded, and held between 10 and 100.
+          The targets do not move while you experiment: they come from what your team really did.
+          The total is a whole number from 10 to 100.
         </p>
       </Panel>
     </div>
@@ -297,14 +298,14 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
   return (
     <Panel>
       <h2 className="font-display text-[22px] font-extrabold text-lol-text-bright">
-        What everything is worth
+        Where the points come from
       </h2>
       <p className="mt-1 mb-5 text-stat-label">
         {breakdown.cls
-          ? `This game was scored as ${breakdown.cls}: ${breakdown.styleLabel}.`
+          ? `In this game you were judged as ${breakdown.cls}: ${breakdown.styleLabel}.`
           : breakdown.styleLabel}{" "}
-        Each part earns its points by how close you get to full credit, and a part can never earn
-        more than its share.
+        Every category has its own ceiling. The nearer you get to its target, the more of it you
+        collect.
       </p>
       <div className="grid grid-cols-1 divide-line md:grid-cols-2 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none xl:divide-x">
         {rows.map((c) => (
@@ -323,26 +324,29 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
             </div>
             <p className="flex-1 text-[16px] leading-normal">{EXPLAIN[c.key]}</p>
             <p className="mt-2 text-[15px]">
-              Full credit at <b className="text-lol-text-bright">{valueText(c.key, c.reference)}</b>
+              Maxed at <b className="text-lol-text-bright">{valueText(c.key, c.reference)}</b>
             </p>
           </div>
         ))}
       </div>
       <div className="mt-6 grid grid-cols-1 gap-6 border-t border-lol-border/60 pt-5 lg:grid-cols-2">
         <div>
-          <h3 className="mb-2 text-name font-semibold text-lol-text-bright">Bonuses and limits</h3>
+          <h3 className="mb-2 text-name font-semibold text-lol-text-bright">
+            Extras and boundaries
+          </h3>
           <ul className="flex flex-col gap-2 text-[16px]">
+            <li>Your best multikill adds: double 1.75, triple 3.5, quadra 5.25, penta 7.</li>
             <li>
-              Penta kill +7, quadra +5.25, triple +3.5, double +1.75 (only the biggest counts).
+              Being far ahead in damage adds up to 7: it starts at 20% over second place and tops
+              out at 70%.
             </li>
-            <li>Damage lead: up to +7 for out-damaging the runner-up by 20 to 70%.</li>
-            <li>Winning or losing adds nothing: it grades how you played.</li>
-            <li>The score is rounded and held between 10 and 100. An idle player stays at 10.</li>
+            <li>Victory and defeat are not counted, only your own play.</li>
+            <li>Results run from 10 to 100 in whole points. Doing nothing leaves you at 10.</li>
           </ul>
         </div>
         <div>
           <h3 className="mb-2 text-name font-semibold text-lol-text-bright">
-            How the weights are chosen
+            Which role you are judged as
           </h3>
           <table className="w-full text-left text-[16px]">
             <tbody>
@@ -360,7 +364,7 @@ function Worth({ breakdown }: { breakdown: ScoreBreakdown }) {
   );
 }
 
-export default function Tools() {
+export default function ScoreSimulator() {
   const champData = useChampionData();
   const [account] = useActiveAccount();
   const queue = useScopedQueue(undefined);
@@ -387,11 +391,16 @@ export default function Tools() {
         chips={<ScopeChips label="Rift Records" />}
         plainSubtitle
         artKey="Viktor"
-        title={<span className="block text-[0.69em] tracking-[-0.06em]">How your score works</span>}
+        title={
+          <span className="block text-[0.69em] tracking-[-0.06em]">What makes your score</span>
+        }
         subtitle={
           <span className="block max-w-3xl">
-            Pick one of your games, then change its numbers to see what moves the score. The score
-            grades how you played, from 10 to 100.
+            Choose a recent match and play with its stats to learn what matters most. The result,
+            from 10 to 100, rates your performance.
+            <Link to="/tools" className="mt-2 block text-caption hover:text-lol-text-bright">
+              ← Tools
+            </Link>
           </span>
         }
       >

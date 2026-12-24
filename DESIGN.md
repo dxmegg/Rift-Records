@@ -1,6 +1,6 @@
 ---
 name: Rift Records
-description: A solid, matte-black desktop archive of your League of Legends games.
+description: A solid desktop archive of your League of Legends games, matte black by default with a light theme.
 colors:
   window-black: "#0c0c0f"
   sidebar-black: "#0d0d10"
@@ -49,12 +49,12 @@ typography:
     lineHeight: 1
   title:
     fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
-    fontSize: "15px"
+    fontSize: "16px"
     fontWeight: 600
     lineHeight: 1.2
   body:
     fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
-    fontSize: "13px"
+    fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.45
   panel-heading:
@@ -68,14 +68,15 @@ typography:
     fontWeight: 500
   label:
     fontFamily: "Geist Variable, Geist, Segoe UI, system-ui, sans-serif"
-    fontSize: "11px"
+    fontSize: "12px"
     fontWeight: 600
     letterSpacing: "0.08em"
 rounded:
   item: "3px"
   pill: "9999px"
   button: "9px"
-  nav: "15px"
+  nav: "9px"
+  nav-collapsed: "15px"
   card: "14px"
   panel: "22px"
 spacing:
@@ -99,7 +100,7 @@ components:
   chip:
     textColor: "{colors.ink}"
     rounded: "{rounded.pill}"
-    padding: "4px 10px"
+    padding: "4px 12px"
   chip-active:
     textColor: "{colors.ink-bright}"
   input:
@@ -118,10 +119,10 @@ components:
   nav-item:
     textColor: "{colors.ink}"
     rounded: "{rounded.nav}"
-    padding: "8px 10px"
+    padding: "0 12px"
   nav-item-active:
     backgroundColor: "{colors.card-active}"
-    textColor: "{colors.accent-mayhem-light}"
+    textColor: "{colors.ink-bright}"
 ---
 
 # Design System: Rift Records
@@ -134,7 +135,7 @@ components:
 
 Rift Records is an archive cut from obsidian: matte near-black, large type and splash art, with colour that shows where it means something. It is a dashboard, an archive and a repository at once: every game, score and record kept in one durable store. There is no parchment and no ornament.
 
-The mood is dark and tournament-like. The window is near-black, panels are flat rounded slabs a step lighter with hairline edges, and colour is earned: green and red for good and bad, gold for prestige, the mode accent and lavender for where you are. Champion splash art heads the pages. It is a desktop tool used between games, so it favours scanning over decoration, with enough breathing room that dense data stays readable.
+The default mood is dark and tournament-like; the colours and names below describe the dark theme, and [Appearance](#appearance) says what Light changes. The window is near-black, panels are flat rounded slabs a step lighter with hairline edges, and colour is earned: green and red for good and bad, gold for prestige, the mode accent and lavender for where you are. Champion splash art heads the pages. It is a desktop tool used between games, so it favours scanning over decoration, with enough breathing room that dense data stays readable.
 
 Controls are rounded and compact, and answer the pointer: they rise, brighten and sink when pressed. The app borrows the _genre_ of a game client; champion, item and augment art is game data, while Riot's logos and brand marks are never used. Surfaces are matte; there is no glossy variant.
 
@@ -153,9 +154,9 @@ Black stone, one accent, and a small, fixed set of meaning colours.
 
 ### Primary
 
-The **mode accent** marks the active mode, active navigation, panel headings, the sorted table column, focus rings and active filters. The global switch offers Mayhem by default and All when **All matches mode** is enabled in Settings. Panel headings and the active sidebar item use the light step.
+The **mode accent** marks the active mode, active navigation, the sorted table column, focus rings and active filters. The global switch offers Mayhem by default and All when **All matches mode** is enabled in Settings. The active sidebar item has bright ink on the active card tone.
 
-Every mode uses the same violet ({colors.accent-mayhem}, light step {colors.accent-mayhem-light}) until modes get their own themes.
+Every mode uses the same accent, violet ({colors.accent-mayhem}, light step {colors.accent-mayhem-light}) unless the user picks another one in [Appearance](#appearance), until modes get their own themes.
 
 ### Neutral
 
@@ -164,7 +165,7 @@ Every mode uses the same violet ({colors.accent-mayhem}, light step {colors.acce
 - **Lavender** ({colors.lavender}): the detail accent (focus rings, the current rail icon).
 
 - **Ink:** **Ink Bright** ({colors.ink-bright}) for values and headings of pages, **Ink** ({colors.ink}) for body text, **Ink Muted** ({colors.ink-muted}) for captions and table headers, **Ink Disabled** ({colors.ink-disabled}), for disabled controls only: it sits near 4:1 on a card, below the 4.5:1 that readable text needs. All neutral; no warm or tinted greys.
-- **Button White** ({colors.button-white}) with **On Button White** ({colors.on-button-white}): the primary button in every mode.
+- **Button White** ({colors.button-white}) with **On Button White** ({colors.on-button-white}): the primary button in every mode (near-black with white text in Light).
 
 ### Quality ladder
 
@@ -179,7 +180,7 @@ Stat values are coloured by how good they are, like item rarity in games: each s
 | q5       | elite                                          | **Quality Elite** ({colors.quality-elite})                 |
 | prestige | top tier for the stat, or a Rift Rating of 100 | **Prestige Gold** ({colors.prestige-gold}), animated shine |
 
-The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distribution for KDA and damage per minute (bottom 20% poor, top 10% elite, top 3% prestige). Mayhem win rate has its own thresholds. Rift Rating runs from 0 to 100 and uses fixed thresholds across modes (50, 70, 85, 95 and 100). A win rate needs at least 10 games. Small samples are weighted toward the mode's middle step, using the equivalent of 10 extra games at that step. The hover names the step and the game count. Mixed-mode win rates use neutral ink. The ladder uses colour alone. Every graded value carries its step's colour, the average included.
+The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distribution for KDA and damage per minute (bottom 20% poor, top 10% elite, top 3% prestige). Mayhem win rate has its own thresholds. Rift Rating runs from 0 to 100 and uses fixed thresholds across modes (50, 70, 85, 95 and 100). A win rate needs at least 10 games. Small samples are weighted toward the mode's middle step, using the equivalent of 10 extra games at that step. Only a win rate has a hover: the step, the game count and the colour legend. Mixed-mode win rates use neutral ink. The ladder uses colour alone. Every graded value carries its step's colour, the average included.
 
 ### Semantic
 
@@ -187,8 +188,8 @@ The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distrib
 - **Assist Blue** ({colors.assist-blue}): assists and team figures.
 - **ACE** ({colors.ace}): the ACE tag and its share bar have their own token (`--theme-ace`), apart from chart series and the mode accent; it does not follow the mode. **On Win, On Loss, On Ace** ({colors.on-win}, {colors.on-loss}, {colors.on-ace}): dark text on solid win, loss and ACE fills (result badges, the Wins filter, the ACE tag). **Slate** ({colors.slate}) marks something with no tier or rarity yet.
 - **Warning Yellow** ({colors.warning-yellow}): warnings that need the owner's attention (a paused download, a link that failed). Lemon yellow, kept apart from the sand Prestige Gold and the orange q5; never for values. It is the only warning colour: gold, red and the accent never mark a warning.
-- Chart series colours (`--theme-violet`, `--theme-orange`, `--theme-yellow`, `--theme-sky`, `--theme-blue`, `--theme-teal`, `--theme-orange-dark`, `--theme-brown` in `global.css`) are for chart series only.
-- **Game palettes** are colours the game itself defines and are kept as written, in one place: `src/renderer/lib/gamePalettes.ts` (achievement tiers, augment rarities, rune trees, ability text colours, live stat accents, record categories). They never reach chrome (borders, buttons, navigation). The test `scripts/check-colors.mjs` (part of `npm test`) keeps hexes out of every file except `gamePalettes.ts` and `global.css`. Known exceptions, not yet moved: `#000` stroke in `MatchTimeline.tsx` and the Dev page `pages/DebugTesting.tsx`.
+- Chart series colours (`--theme-violet`, `--theme-orange`, `--theme-yellow`, `--theme-sky`, `--theme-blue`, `--theme-teal` in `global.css`) are for chart series only.
+- **Game palettes** are colours the game itself defines and are kept as written, in one place: `src/renderer/lib/gamePalettes.ts` (achievement tiers, augment rarities, rune trees, ability text colours, live stat accents, record categories). They never reach chrome (borders, buttons, navigation). The test `scripts/check-colors.mjs` (part of `npm test`) keeps hexes out of every file except `gamePalettes.ts` and `global.css`. The Dev page `pages/DebugTesting.tsx` is not checked, and the test still allows `MatchTimeline.tsx`.
 
 ### Named Rules
 
@@ -199,6 +200,29 @@ The thresholds in `src/renderer/lib/quality.ts` use the owner's per-mode distrib
 **The Prestige Rule.** Gold means prestige and nothing else: records, perfect results and MVP (the MVP badge carries the sweep, MVP counts and bars are plain gold; ACE has its own token, {colors.ace}). Damage dealt is shown in red, following the game, and does not mean bad. Sorting, focus and selection use the mode accent, never gold. Warnings, prompts and retry links never use gold either.
 
 **The Chrome Is Ink Rule.** Chart series colours never appear on borders, buttons or navigation.
+
+## Appearance
+
+Settings → Appearance. Every default keeps the look described in this document; the switches are stored in the settings table and applied as attributes on `<html>` (`src/renderer/lib/appearance.ts`), and `global.css` keys the look off them.
+
+| Setting        | Choices (default first)     | What it changes                                                          |
+| -------------- | --------------------------- | ------------------------------------------------------------------------ |
+| Animations     | on, off                     | transitions and decorative animations                                    |
+| Theme          | Dark, Light, System         | `data-theme="light"`; System follows Windows, also while the app is open |
+| Accent colour  | violet, blue, amber, pink   | `--theme-crimson` and its two light steps; win and loss never change     |
+| List density   | Normal, Compact             | match rows and table rows                                                |
+| Interface size | 100%, 90%, 110%             | window zoom                                                              |
+| Splash art     | on at 100%, 30–150%, or off | the art only, never text or scrims                                       |
+| Header art     | per page                    | champion, skin, framing and Reset, the same picker as on the header      |
+
+### Light theme
+
+- **Surfaces:** a light grey window, white rail, panels and popups, near-black ink, dark seams. The primary button turns near-black with white text.
+- **Meaning colours:** win, loss, quality ladder, gold, chart series and ACE use darker shades of the same hues. Game palettes are darkened through `--theme-game-mix`.
+- **Art stays dark:** page headers and art cards with text on them carry `.on-art`, which restores the dark colours inside them; a header ends with its art instead of fading into the page. With splash art off, headers and cards follow the light theme.
+- **Match rows** keep the light card, with the art fainter behind it.
+
+**The Two Themes Rule.** Take colours from the theme variables so both themes follow. `--color-white` and `--color-black` turn to ink and soft grey in Light, so `white/..` hairlines and `black/..` wells work in both; a label that must stay white on a solid fill takes `.keep-white`, and text placed on splash art takes `.on-art` on the card.
 
 ## Typography
 
@@ -217,17 +241,17 @@ Sizes are tokens in `global.css` (`--text-*`, `--rr-display`, `--rr-context`); m
 - **Panel** and **Card** (`text-panel`, `text-card`, 18–30px) head panels and cards; **Title** (600, `text-title`, 16–18px) heads rows.
 - **Body** (400, `text-body`, 14–16px): running text and list rows; `text-caption` (13–14px) for secondary text.
 - **Numeric** (500, Plex Mono): numbers in tables, tiles and lists.
-- **Label** (600, `text-label`, 12–13px): group headings and table headers.
+- **Label** (600, `text-label`, 12–13px): group headings. Table headers are 11px (see [Tables](#tables)).
 
 ### Named Rules
 
 **Numeric alignment.** Right-align numeric table columns in IBM Plex Mono. Page titles, hero values and the Rift Rating badges in Match History and match details use Geist.
 
-**The Neutral Page Heading Rule.** Page titles are neutral ink; panel headings take the mode's light step. Values carry meaning colours; headings never do.
+**The Neutral Page Heading Rule.** Page titles, section and panel headings are neutral ink. Values carry meaning colours; headings never do.
 
 ## Layout
 
-The full-height desktop window is framed by a black rail on the left and a top bar (back arrow, status, account, actions) that share one background; the scrolling content sits inside that frame with a rounded top-left corner. The rail holds the navigation; the data mode is chosen with the scope tiles on the expanded rail or the scope pill on the top bar. Home is a dashboard of panels and tiles. Matches are grouped by day.
+The full-height desktop window is framed by a black rail on the left and a top bar (back arrow, status, account, actions) that share one background; the scrolling content sits inside that frame with a rounded top-left corner. The rail holds the navigation; the data mode is chosen from the scope tile on the expanded rail or the scope pill on the top bar. Home is a dashboard of panels and tiles. Matches are grouped by day.
 
 Panels and shared tiles use `--theme-space-panel` (18–34px) and sit `--theme-space-gap` (16–30px) apart; both scale with the content width, as does the page gutter (`--rr-gutter`). The sidebar collapses to icons by user choice.
 
@@ -259,7 +283,7 @@ There is no glossy variant.
 
 ## Shapes
 
-Corners come from tokens: `rounded-item` 3px (items, stat pills), `rounded-tile` 9px (buttons, inputs, selects, shortcut tiles), `rounded-card` and the inner radius 14px, `rounded-panel` 22px (panels, tiles, match cards), 15px on rail buttons. Filter chips, hero actions and top-bar controls are pills. Surface borders are 1px hairlines in the seam colour.
+Corners come from tokens: `rounded-item` 3px (items, stat pills), `rounded-tile` 9px (buttons, inputs, selects, shortcut tiles), `rounded-card` and the inner radius 14px, `rounded-panel` 22px (panels, tiles, match cards), 9px on expanded rail rows and 15px on collapsed rail buttons. Filter chips, hero actions and top-bar controls are pills. Surface borders are 1px hairlines in the seam colour.
 
 No angular cuts (bevelled corners) and no coloured top edges; both were rejected on the mock-up.
 
@@ -269,7 +293,7 @@ Rounded, compact and responsive to the pointer; no ornament.
 
 ### Buttons
 
-- **Primary:** Button White fill with dark text in every mode, `rounded-tile` (a pill on hero headers), 36px high.
+- **Primary:** Button White fill with dark text in every mode (reversed in Light), `rounded-tile` (a pill on hero headers), 36px high.
 - **Secondary:** the active card tone with bright ink; hover one tone lighter.
 - **Ghost:** no fill; hover takes the hover card tone.
 - **Focus:** a 2px ring in the mode accent, offset 2px from the button so it stays visible on the white fill; at least 3:1 against the background. Disabled: Ink Disabled text, no fill change.
@@ -300,14 +324,14 @@ Rounded, compact and responsive to the pointer; no ornament.
 
 ### Navigation
 
-- **Rail, expanded:** brand, the two scope tiles, Home, every page listed under Live, Account, Analytics and Collect, then Tools, Storage and the Dev tab.
-- **Rail, collapsed:** 86px wide: the logo, Home, one button per group, then Tools, Storage and the Dev tab, each an icon over a short label. No scope tiles. The current button is a filled slab with an accent icon.
+- **Rail, expanded:** brand, the current scope tile (it opens a menu with both modes; a plain tile when All is off), Home, every page listed under Live, Account, Analytics and Collect, then Tools, Storage and Help. The Dev tab, when on, is a button in the top bar.
+- **Rail, collapsed:** 86px wide: the logo, Home, one button per group, then Tools, Storage and Help, each an icon over a short label. No scope tile. The current button is a filled slab with an accent icon.
 - **Menu:** on the collapsed rail a group opens a 244px list to its right, level with its button, with the group title and its pages. It closes after a pick, on a click outside and on Esc, and never pushes the page.
 - **In game:** a small pulsing dot on Live Game (on the Live button when collapsed).
 
 ### Header art
 
-- **Where:** page headers (`PageHeader`, `StatHeader`, Home) draw a champion splash behind the title, faded into the window.
+- **Where:** page headers (`PageHeader`, `StatHeader`, Home) draw a champion splash behind the title, faded into the window (in Light the header is a dark slab and the art ends with it).
 - **Art button:** a pill in the top right corner opens a panel to pick the champion, skin, full or centered splash, position and zoom; **Original art** restores the automatic pick. One choice is saved per page. A header that already shows a match or champion has no button.
 - **Sources:** the default skin uses the League wiki HD splash at 2560px (`useSplashSrc`), with the Data Dragon splash (1215×717) when the wiki has none. Other skins and centered art come from CommunityDragon (up to 1280×720), which wide windows upscale.
 
@@ -336,7 +360,8 @@ Right-aligned numeric columns in Plex Mono, left-aligned first column, 11px uppe
 
 - **Do** use the window black and the card tone with a 1px seam for every panel.
 - **Do** use the shared corner sizes for list items, controls, panels and tiles.
-- **Do** make the primary button white with dark text in every mode.
+- **Do** make the primary button white with dark text in every mode of the dark theme, and let `--theme-button` reverse it in Light.
+- **Do** check a new view in both themes.
 - **Do** colour every graded value with the quality ladder, average in lilac, and give perfect results animated gold.
 - **Do** make charts and percentage bars green or red by whether the result is good, unless the series is a category.
 - **Do** build cards from `.app-tile` or `.glass-card`, and give a clickable card `rounded-card` or `rounded-panel` on a link or button so it lifts.

@@ -6,7 +6,12 @@ import {
   HONOR_URL,
   MASTERY_UPDATES_URL,
   challengeChanges,
+  lpChanges,
 } from "../src/main/post-game.ts";
+import { highlightGameId, readReplayMetadata, replayGameId } from "../src/main/game-files.ts";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   eogExtras,
   findEogPlayer,
@@ -265,3 +270,58 @@ assert.deepEqual(summary.threats, [{ championId: 103, damage: 300, games: 2, kil
 // A picked champion narrows everything but the list of your champions
 const picked = summarizeDeaths([game(10, stored), game(20, [])], 20);
 assert.deepEqual([picked.games, picked.deaths, picked.yourChampions.length], [1, 0, 2]);
+
+// Data kept for later: LP change, swap offers and the names of client files
+assert.deepEqual(
+  lpChanges(
+    {
+      queueMap: {
+        RANKED_SOLO_5x5: { tier: "GOLD", leaguePoints: 40 },
+        RANKED_FLEX_SR: { leaguePoints: 1 },
+      },
+    },
+    {
+      queueMap: {
+        RANKED_SOLO_5x5: { tier: "GOLD", leaguePoints: 61 },
+        RANKED_FLEX_SR: { leaguePoints: 1 },
+      },
+    },
+  ).map((c) => [c.queue, c.before.leaguePoints, c.after.leaguePoints]),
+  [["RANKED_SOLO_5x5", 40, 61]],
+);
+
+const swapped = new Map();
+const swaps = createPostGameCapture({
+  get: async () => {
+    throw new Error("404");
+  },
+  save: (gameId, kind, data) => swapped.set(`${gameId}:${kind}`, data),
+  delays: [],
+});
+const offer = (state) => ({
+  localPlayerCellId: 0,
+  myTeam: [{ cellId: 0, championId: 1 }],
+  trades: [{ id: 5, cellId: 1, state }],
+});
+swaps.onChampSelect(offer("SENT"), true);
+swaps.onChampSelect(offer("SENT"), false);
+swaps.onChampSelect(offer("AVAILABLE"), false);
+swaps.onGameEnd(9);
+assert.equal(swapped.get("9:champ_select").swaps.length, 1);
+
+assert.equal(replayGameId("EUN1-3812345678.rofl"), 3812345678);
+assert.equal(replayGameId("notes.txt"), null);
+assert.equal(highlightGameId("16-16_EUN1-3812345678_01.webm"), 3812345678);
+
+const replayDir = mkdtempSync(join(tmpdir(), "rr-rofl-"));
+try {
+  const meta = Buffer.from(JSON.stringify({ gameLength: 1, statsJson: '[{"PING":"3"}]' }));
+  const length = Buffer.alloc(4);
+  length.writeUInt32LE(meta.length);
+  writeFileSync(join(replayDir, "ok.rofl"), Buffer.concat([Buffer.from("RIOT..."), meta, length]));
+  writeFileSync(join(replayDir, "bad.rofl"), "not a replay");
+  assert.equal(readReplayMetadata(join(replayDir, "ok.rofl")).statsJson[0].PING, "3");
+  assert.equal(readReplayMetadata(join(replayDir, "bad.rofl")), null);
+} finally {
+  rmSync(replayDir, { recursive: true, force: true });
+}

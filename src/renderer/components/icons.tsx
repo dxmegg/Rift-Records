@@ -36,20 +36,6 @@ export function SwordsIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function HourglassIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <path d="M5 22h14" />
-      <path d="M5 2h14" />
-      {/* front diagonal: unbroken from top-left to bottom-right */}
-      <path d="M7 2v4.172a2 2 0 0 0 .586 1.414L16.414 16.414a2 2 0 0 1 .586 1.414V22" />
-      {/* back diagonal: gap where it passes behind the front one */}
-      <path d="M17 2v4.172a2 2 0 0 1-.586 1.414L15 9" />
-      <path d="M9 15 7.586 16.414A2 2 0 0 0 7 18.828V22" />
-    </Icon>
-  );
-}
-
 export function TrophyIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
@@ -145,15 +131,6 @@ export function RefreshIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function SearchIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </Icon>
-  );
-}
-
 export function MinusIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
@@ -214,16 +191,6 @@ export function XIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function XCircleIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <circle cx="12" cy="12" r="10" />
-      <path d="m15 9-6 6" />
-      <path d="m9 9 6 6" />
-    </Icon>
-  );
-}
-
 export function StarIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
@@ -269,14 +236,6 @@ export function ShieldIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function HeartIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-    </Icon>
-  );
-}
-
 export function CoinsIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
@@ -288,32 +247,12 @@ export function CoinsIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function SkullIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <path d="m12.5 17-.5-1-.5 1h1z" />
-      <path d="M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z" />
-      <circle cx="15" cy="12" r="1" />
-      <circle cx="9" cy="12" r="1" />
-    </Icon>
-  );
-}
-
 export function TimerIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
       <line x1="10" x2="14" y1="2" y2="2" />
       <line x1="12" x2="15" y1="14" y2="11" />
       <circle cx="12" cy="14" r="8" />
-    </Icon>
-  );
-}
-
-export function TrendingDownIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <Icon {...props}>
-      <path d="M16 17h6v-6" />
-      <path d="m22 17-8.5-8.5-5 5L2 7" />
     </Icon>
   );
 }

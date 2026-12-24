@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { MatchDetail, ParsedParticipant } from "../../shared/api";
 import { qualityMode } from "../../shared/queues";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { formatDuration, formatFullDate, kdaRatio } from "../lib/format";
+import { formatDuration, formatFullDate, formatPatch, kdaRatio } from "../lib/format";
 import { heroSentence, scoreOf, sidesOf, sum, teamOf } from "../lib/matchPlayers";
 import { kdaValue, qualityTier } from "../lib/quality";
 import { CountUp } from "./CountUp";
@@ -56,7 +56,7 @@ export function MatchHero({
         </button>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-lol-text-bright">
           <span>{queueLabel(detail.game.queue_id)}</span>
-          {detail.game.game_version && <span>· Patch {detail.game.game_version}</span>}
+          {detail.game.game_version && <span>· Patch {formatPatch(detail.game.game_version)}</span>}
           <span className="tabular-nums">· {formatDuration(detail.game.game_duration)}</span>
           <span>· {formatFullDate(detail.game.game_creation)}</span>
         </div>
@@ -97,7 +97,7 @@ export function MatchHero({
                   {kdaRatio(focus.kills, focus.deaths, focus.assists)} KDA
                 </QualityValue>
               </div>
-              <div className="mt-1 text-[clamp(26px,2.3vw,44px)] font-[615] leading-none tracking-[-0.04em] tabular-nums text-lol-text-bright">
+              <div className="mt-1 min-w-[12ch] text-[clamp(26px,2.3vw,44px)] font-[615] leading-none tracking-[-0.04em] tabular-nums text-lol-text-bright">
                 {focus.kills} / <span className="text-lol-loss-text">{focus.deaths}</span> /{" "}
                 {focus.assists}
               </div>
@@ -112,6 +112,7 @@ export function MatchHero({
                 <span className="grid size-[48px] place-items-center rounded-full bg-bg-base">
                   {own ? (
                     <ScoreBreakdownTrigger
+                      plain
                       score={score}
                       badge={focus.score_badge ?? null}
                       gameId={detail.game.game_id}

@@ -8,7 +8,7 @@ import {
   type Versus,
 } from "../../shared/lastGame";
 import { MAYHEM_QUEUE_IDS, QUEUE_SCOPE_MAYHEM } from "../../shared/queues";
-import { cachedQuery } from "./cache";
+import { cachedQuery, DEFAULT_TTL_MS } from "./cache";
 import { applyQueueFilter, localGamesFilter, statsSource, EXCLUDED_STATS_SQL } from "./filters";
 
 // The games one champion is compared over: in the mode of the given queue, or, with under
@@ -57,7 +57,7 @@ export function getScoreSpread(
   champion: number,
   puuid?: string,
 ): { queue: number; rows: { score: number; n: number }[] } {
-  return cachedQuery("getScoreSpread", [queue, champion, puuid], 60_000, () => {
+  return cachedQuery("getScoreSpread", [queue, champion, puuid], DEFAULT_TTL_MS, () => {
     const sample = baselineSample(champion, queue, puuid ?? null);
     const rows = db
       .prepare(
@@ -86,7 +86,7 @@ export function getScoreParts(
   puuid?: string,
 ): ScoreParts | null {
   if (participantId == null && !puuid) return null;
-  return cachedQuery("getScoreParts", [gameId, participantId, puuid], 60_000, () => {
+  return cachedQuery("getScoreParts", [gameId, participantId, puuid], DEFAULT_TTL_MS, () => {
     const own = db
       .prepare(
         `SELECT mp.champion_id AS champion, mp.score_breakdown_json AS json,
@@ -222,7 +222,7 @@ export function getMatchInsights(
   // Only games from this many days back
   days?: number,
 ): MatchInsights {
-  return cachedQuery("getMatchInsights", [queue, account, days], 60_000, () => {
+  return cachedQuery("getMatchInsights", [queue, account, days], DEFAULT_TTL_MS, () => {
     const source = statsSource(account);
     const owner = account ? `${source.alias}.puuid` : "g.puuid";
     const where = ["g.is_remake = 0", source.accountFilter];

@@ -1,6 +1,7 @@
 import { db, type GameSource } from "../db";
 import type { PlayerScore } from "../../shared/opScore";
 import { setSetting } from "./settings";
+import { invalidateAllCaches } from "./cache";
 import { invalidateDashboardCache } from "./dashboard-cache";
 import {
   packRaw,
@@ -332,7 +333,10 @@ export function insertGameFull(
     return true;
   });
 
-  return tx() as boolean;
+  const inserted = tx() as boolean;
+  // Inside a caller's transaction the rows are not committed yet; that caller invalidates
+  if (inserted && !db.inTransaction) invalidateAllCaches();
+  return inserted;
 }
 
 export function refreshParticipantTelemetry(gameData: any): number {
@@ -385,20 +389,6 @@ export function refreshParticipantTelemetry(gameData: any): number {
   tx();
   if (updated > 0 || scoresChanged) invalidateDashboardCache();
   return updated;
-}
-
-export function setParticipantPentakillTime(
-  gameId: number,
-  puuid: string,
-  pentakillTime: number,
-): number {
-  return db
-    .prepare(
-      `UPDATE match_participants
-       SET pentakill_time = ?
-       WHERE game_id = ? AND puuid = ? AND penta_kills >= 1`,
-    )
-    .run(pentakillTime, gameId, puuid).changes;
 }
 
 // A game whose owner is correct but whose tracked_game_stats row is missing

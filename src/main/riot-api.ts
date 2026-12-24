@@ -246,21 +246,6 @@ export async function accountByRiotId(
   );
 }
 
-export async function resolveRiotPuuid(
-  gameName: string,
-  tagLine: string,
-  platform: string,
-): Promise<string> {
-  const route = regionalRoute(platform);
-  const url = `https://${route}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(gameName)}/${encodeURIComponent(tagLine)}`;
-  const data = await riotFetch<{ puuid: string }>(url, route, undefined, "account-v1");
-  if (!data?.puuid) {
-    console.warn("[riot] resolveRiotPuuid missing puuid");
-    throw new Error("Could not resolve the account's puuid");
-  }
-  return data.puuid;
-}
-
 export async function getProfileDataByRiotId(
   gameName: string,
   tagLine: string,

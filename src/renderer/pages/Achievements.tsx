@@ -9,7 +9,7 @@ import { formatCompact, formatNumber } from "../lib/format";
 import { FilterChip } from "../components/FilterChip";
 import { Button } from "../components/ui/button";
 import { ACHIEVEMENTS, TIERS, UNITS, progressOf } from "../lib/achievements";
-import { achievementTiers } from "../lib/gamePalettes";
+import { achievementTiers, onTheme } from "../lib/gamePalettes";
 
 const CATEGORIES = ["All", ...new Set(ACHIEVEMENTS.map((a) => a.category))];
 
@@ -79,7 +79,7 @@ export default function Achievements() {
                 return (
                   <div
                     key={key}
-                    className={`relative flex flex-col overflow-hidden rounded-panel bg-lol-card px-6 text-lol-text-bright ${index === 0 ? "min-h-[clamp(280px,calc(var(--cw,1200px)*0.205),420px)] justify-end py-6 lg:row-span-3" : "justify-center py-4"}`}
+                    className={`on-art relative flex flex-col overflow-hidden rounded-panel bg-lol-card px-6 text-lol-text-bright ${index === 0 ? "min-h-[clamp(280px,calc(var(--cw,1200px)*0.205),420px)] justify-end py-6 lg:row-span-3" : "justify-center py-4"}`}
                   >
                     <img
                       src={CHAMPION_SPLASH_URL(art)}
@@ -128,7 +128,9 @@ export default function Achievements() {
           <div className="flex-1">
             <p
               className="text-hero-stat font-bold tracking-tight"
-              style={{ color: TIERS[overall]?.color }}
+              style={{
+                color: TIERS[overall] && onTheme(TIERS[overall].color),
+              }}
             >
               {TIERS[overall]?.name ?? "Unranked"}
             </p>
@@ -218,7 +220,10 @@ export default function Achievements() {
                     <span className="font-display text-title font-bold text-lol-text-bright">
                       {a.name}
                     </span>
-                    <span className="shrink-0 text-label font-bold" style={{ color }}>
+                    <span
+                      className="shrink-0 text-label font-bold"
+                      style={{ color: onTheme(color) }}
+                    >
                       {a.tier < 0 ? "Locked" : TIERS[a.tier].name}
                     </span>
                   </div>

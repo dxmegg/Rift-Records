@@ -18,6 +18,15 @@ try {
     configFile: false,
     logLevel: "warn",
     root,
+    // Worker imports are electron-vite syntax; no test path starts one
+    plugins: [
+      {
+        name: "no-workers",
+        enforce: "pre",
+        resolveId: (source) => (source.endsWith("?nodeWorker") ? "\0no-worker" : null),
+        load: (id) => (id === "\0no-worker" ? "export default () => null;" : null),
+      },
+    ],
     resolve: { alias: { electron: path.join(root, "scripts/transfer-test/electron-stub.ts") } },
     build: {
       ssr: path.join(root, "scripts/transfer-test/run.ts"),
@@ -25,7 +34,9 @@ try {
       emptyOutDir: true,
       target: "node22",
       minify: false,
-      rollupOptions: { output: { format: "es", entryFileNames: "run.mjs" } },
+      rollupOptions: {
+        output: { format: "es", entryFileNames: "run.mjs" },
+      },
     },
   });
   const result = spawnSync(electron, ["--no-deprecation", path.join(outDir, "run.mjs")], {

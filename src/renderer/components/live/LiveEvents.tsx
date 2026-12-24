@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { LiveEvent, LivePlayer } from "../../../shared/api";
 import {
@@ -37,14 +37,23 @@ export function LiveEvents({
   eventsAvailable = true,
   players,
   allyTeam,
+  mapNumber,
 }: {
+  mapNumber?: number;
   events: LiveEvent[];
   eventsAvailable?: boolean;
   players: LivePlayer[];
   allyTeam: string;
 }) {
+  // Howling Abyss and Arena have no dragons, barons or other objectives
+  const objectives = mapNumber !== 12 && mapNumber !== 30;
   const [filter, setFilter] = useState<EventCategory | "all">("all");
   const list = useRef<HTMLDivElement>(null);
+  const toLatest = () => {
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  };
+  // The feed opens on the latest event
+  useLayoutEffect(toLatest, []);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: events.length };
@@ -214,7 +223,7 @@ export function LiveEvents({
       />
       <div className="rounded-card border border-lol-border bg-lol-card p-5">
         <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Event filters">
-          {FILTERS.map((f) => (
+          {FILTERS.filter((f) => objectives || f.id !== "objectives").map((f) => (
             <FilterChip key={f.id} active={filter === f.id} onClick={() => setFilter(f.id)}>
               {f.label} <span className="font-mono">{counts[f.id] ?? 0}</span>
             </FilterChip>
@@ -224,10 +233,7 @@ export function LiveEvents({
             variant="outline"
             className="ml-auto"
             disabled={shown.length === 0}
-            onClick={() => {
-              const node = list.current;
-              if (node) node.scrollTop = node.scrollHeight;
-            }}
+            onClick={toLatest}
           >
             Jump to latest
           </Button>

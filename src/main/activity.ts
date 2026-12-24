@@ -11,6 +11,17 @@ export function isBusy(): boolean {
   return count > 0;
 }
 
+// The import or restore that is writing now: other writers and the League sync wait for it
+let transfer: "Import" | "Restore" | null = null;
+
+export function setTransfer(next: typeof transfer): void {
+  transfer = next;
+}
+
+export function currentTransfer(): typeof transfer {
+  return transfer;
+}
+
 export async function tracked<T>(work: Promise<T>): Promise<T> {
   if (count++ === 0) listener(true);
   try {

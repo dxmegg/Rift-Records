@@ -17,6 +17,8 @@ import { parseTimeline } from "./timeline";
 export type DeepWorkerInput =
   | { task: "games"; dbPath: string; gameIds: number[] }
   | { task: "file"; dbPath: string; full: boolean }
+  // quick_check alone, for the backup module
+  | { task: "quick-check"; dbPath: string }
   // Rows per table and every game id, for a backup's check and its comparison
   | { task: "counts"; dbPath: string }
   // The Maintenance panel's measure: rows and bytes of every table and index
@@ -278,12 +280,18 @@ async function main(): Promise<void> {
     else if (input.task === "counts") countRows(conn);
     else if (input.task === "size") measureSize(conn);
     else if (input.task === "used-ids") usedIds(conn);
-    else checkFile(conn, input.full);
+    else if (input.task === "quick-check") {
+      const rows = conn.pragma("quick_check") as { quick_check: string }[];
+      const problems = rows.map((row) => row.quick_check).filter((line) => line !== "ok");
+      send({ type: "file", problems });
+    } else checkFile(conn, input.full);
   } finally {
     conn.close();
   }
   notePeak();
   send({ type: "done", peakHeapBytes: peakHeap, stopped: stopping });
+  // The listener above would keep the finished thread alive
+  port?.unref();
 }
 
 // A rejection ends the worker; the job hears it through the worker's error event

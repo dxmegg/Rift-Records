@@ -10,24 +10,31 @@ export function SplashHero({
   championId,
   artKey,
   art,
+  place,
   picker,
   children,
   backdrop = "detail",
+  compact = false,
 }: {
   // The player's own pick, drawn instead of the champion's default splash
   art?: SplashArt | null;
+  // A landscape drawn instead of champion art
+  place?: string;
   // Art picker, pinned to the top right corner
   picker?: ReactNode;
   backdrop?: "detail" | "page" | "live";
+  // A low header for views where the content below must fit the window
+  compact?: boolean;
   championId: number | null | undefined;
   artKey?: string;
   children: ReactNode;
 }) {
   const champData = useChampionData();
   const key = (championId != null ? champData[championId]?.key : undefined) ?? artKey;
-  const src = useSplashSrc(key, key && CHAMPION_SPLASH_URL(key));
+  const splash = useSplashSrc(place ? undefined : key, key && CHAMPION_SPLASH_URL(key));
+  const src = place ?? splash;
   return (
-    <section className="relative -mx-[var(--rr-gutter)] shrink-0 first:-mt-6">
+    <section className="on-art relative -mx-[var(--rr-gutter)] shrink-0 first:-mt-6">
       <div className={`hero-art ${backdrop === "page" ? "" : `hero-art-${backdrop}`}`}>
         {art && <div className="absolute inset-0 bg-no-repeat" style={artStyle(art)} />}
         {!art && src && (
@@ -36,14 +43,16 @@ export function SplashHero({
             src={src}
             alt=""
             decoding="async"
-            className="absolute inset-0 h-full w-full object-cover object-[50%_24%]"
+            className={`absolute inset-0 h-full w-full object-cover ${place ? "" : "object-[50%_24%]"}`}
             onError={(e) => {
               e.currentTarget.style.display = "none";
             }}
           />
         )}
       </div>
-      <div className="relative grid grid-cols-1 items-center gap-6 px-[var(--rr-gutter)] pb-8 pt-[calc(var(--rr-titlebar)*0.84)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+      <div
+        className={`relative grid grid-cols-1 items-center gap-6 px-[var(--rr-gutter)] ${compact ? "pb-3" : "pb-8"} pt-[calc(var(--rr-titlebar)*0.84)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]`}
+      >
         {children}
       </div>
       {picker && <div className="absolute right-3 top-3 z-30">{picker}</div>}
@@ -68,7 +77,7 @@ export function PageHeader({
   subtitle?: ReactNode;
   // A smaller, white context line
   plainSubtitle?: boolean;
-  titleStyle?: "standard" | "roomy" | "live" | "utility";
+  titleStyle?: "standard" | "roomy" | "live" | "utility" | "compact";
   // Top right, level with the scope pills
   actions?: ReactNode;
   // Level with the subtitle, right edge
@@ -86,41 +95,51 @@ export function PageHeader({
   return (
     <SplashHero
       art={pickable ? header.art : null}
+      place={pickable && artKey ? header.place : undefined}
       picker={pickable && header.picker}
       championId={championId}
       artKey={artKey}
       backdrop={titleStyle === "live" ? "live" : "page"}
+      compact={titleStyle === "compact"}
     >
-      <div className="min-w-0 lg:col-span-2">
-        <div
-          className={`flex flex-wrap items-center justify-between gap-3 ${chips === false && !actions && !pickable ? "mb-4" : titleStyle === "roomy" ? "mb-11" : "mb-8"}`}
-        >
-          <div className="flex flex-wrap items-center gap-2">{chips ?? <ScopeChips />}</div>
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
+      {titleStyle === "compact" ? (
+        // The top bar already names the page, so only the controls take height
+        <div className="flex min-w-0 flex-wrap items-center gap-x-8 gap-y-2 lg:col-span-2">
+          <div className="flex flex-wrap items-center gap-2">{chips}</div>
+          <div className="min-w-0 flex-1 basis-[440px]">{children}</div>
         </div>
-        <h1
-          className={`font-[650] leading-[1.01] tracking-[-0.079em] text-lol-text-bright ${titleStyle === "live" ? "text-[clamp(58px,calc(var(--cw,1200px)*0.07),148px)]" : titleStyle === "utility" ? "text-[clamp(62px,calc(var(--cw,1200px)*0.08),155px)]" : "text-[length:var(--rr-display)]"}`}
-        >
-          {title}
-        </h1>
-        {(subtitle || subtitleActions) && (
-          <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
-            <p
-              className={
-                plainSubtitle
-                  ? "text-[18px] font-medium text-lol-text-bright"
-                  : "text-[length:var(--rr-context)] font-semibold text-lol-text"
-              }
-            >
-              {subtitle}
-            </p>
-            {subtitleActions}
+      ) : (
+        <div className="min-w-0 lg:col-span-2">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-3 ${chips === false && !actions && !pickable ? "mb-4" : titleStyle === "roomy" ? "mb-11" : "mb-8"}`}
+          >
+            <div className="flex flex-wrap items-center gap-2">{chips ?? <ScopeChips />}</div>
+            <div className="flex flex-wrap items-center gap-2">{actions}</div>
           </div>
-        )}
-        {children && (
-          <div className="mt-5 flex flex-wrap items-center gap-2 empty:hidden">{children}</div>
-        )}
-      </div>
+          <h1
+            className={`font-[650] leading-[1.01] tracking-[-0.079em] text-lol-text-bright ${titleStyle === "live" ? "text-[clamp(58px,calc(var(--cw,1200px)*0.07),148px)]" : titleStyle === "utility" ? "text-[clamp(62px,calc(var(--cw,1200px)*0.08),155px)]" : "text-[length:var(--rr-display)]"}`}
+          >
+            {title}
+          </h1>
+          {(subtitle || subtitleActions) && (
+            <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+              <p
+                className={
+                  plainSubtitle
+                    ? "text-[18px] font-medium text-lol-text-bright"
+                    : "text-[length:var(--rr-context)] font-semibold text-lol-text"
+                }
+              >
+                {subtitle}
+              </p>
+              {subtitleActions}
+            </div>
+          )}
+          {children && (
+            <div className="mt-5 flex flex-wrap items-center gap-2 empty:hidden">{children}</div>
+          )}
+        </div>
+      )}
     </SplashHero>
   );
 }

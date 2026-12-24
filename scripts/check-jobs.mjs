@@ -3,6 +3,23 @@ import { filterLogs, isActive, jobStats, newlyEnded } from "../src/shared/jobs.t
 import { createJobEngine } from "../src/main/jobs/engine.ts";
 import { isBusy, onBusyChange, tracked } from "../src/main/activity.ts";
 import { createConfirmRegistry } from "../src/main/confirm-registry.ts";
+import { connectSkips, repairDue, repairStamp } from "../src/shared/schedule.ts";
+
+// Connect backoff: three quick tries, then slower, never more than 30 s (6 ticks of 5 s)
+assert.deepEqual([1, 3, 4, 5, 8, 100].map(connectSkips), [0, 0, 1, 2, 5, 5]);
+
+// Startup rating repair: due after an update, after a week, or with no or a future stamp
+const week = 7 * 24 * 60 * 60_000;
+const stamp = repairStamp("1.2.0", 1000);
+for (const [saved, version, now, due] of [
+  [null, "1.2.0", 1000, true],
+  [stamp, "1.2.0", 1000 + week - 1, false],
+  [stamp, "1.2.0", 1000 + week, true],
+  [stamp, "1.3.0", 1001, true],
+  [stamp, "1.2.0", 999, true],
+]) {
+  assert.equal(repairDue(saved, version, now), due, `${saved} ${version} ${now}`);
+}
 
 // Job lifecycle and progress
 const job = {

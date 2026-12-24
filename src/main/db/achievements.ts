@@ -1,11 +1,11 @@
 import { db } from "../db";
 import { applyQueueFilter, statsSource } from "./filters";
-import { cachedQuery } from "./cache";
+import { cachedQuery, DEFAULT_TTL_MS } from "./cache";
 import type { AchievementTotals } from "../../shared/api";
 
 // Lifetime numbers the Achievements tab grades against its tier thresholds
 export function getAchievementTotals(queue?: number, account?: string): AchievementTotals {
-  return cachedQuery("getAchievementTotals", [queue, account], 60_000, () => {
+  return cachedQuery("getAchievementTotals", [queue, account], DEFAULT_TTL_MS, () => {
     const source = statsSource(account);
     const where = ["g.is_remake = 0", source.accountFilter];
     const params: unknown[] = account && account !== "all" ? [account] : [];

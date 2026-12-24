@@ -51,7 +51,7 @@ export function UpdateButton() {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100vh-80px)] w-[416px] overflow-y-auto rounded-panel border border-line bg-lol-card p-5 shadow-xl text-left">
+        <div className="rr-menu rr-menu-in absolute right-0 top-full z-50 mt-2 max-h-[calc(100vh-80px)] w-[416px] overflow-y-auto p-5 text-left">
           <UpdatePanel />
         </div>
       )}

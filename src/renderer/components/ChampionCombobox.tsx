@@ -15,6 +15,19 @@ interface ChampionComboboxProps {
   showControls?: boolean;
 }
 
+// Every champion by name, one entry each: the mode copies share the champion's name
+export function useAllChampions() {
+  const champData = useChampionData();
+  return useMemo(
+    () =>
+      Object.entries(champData)
+        .map(([id, c]) => ({ id: Number(id), name: c.name }))
+        .filter((c) => c.id < MODE_CHAMPION_OFFSET)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [champData],
+  );
+}
+
 export function ChampionCombobox({
   value,
   onChange,
@@ -31,20 +44,12 @@ export function ChampionCombobox({
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const allChampions = useMemo(() => {
-    return (
-      Object.entries(champData)
-        .map(([id, c]) => ({ id: Number(id), name: c.name }))
-        // The mode copies share the champion's name: one entry per champion
-        .filter((c) => c.id < MODE_CHAMPION_OFFSET)
-        .sort((a, b) => a.name.localeCompare(b.name))
-    );
-  }, [champData]);
+  const allChampions = useAllChampions();
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return allChampions.slice(0, 40);
-    return allChampions.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 40);
+    if (!q) return allChampions;
+    return allChampions.filter((c) => c.name.toLowerCase().includes(q));
   }, [allChampions, query]);
 
   useEffect(() => {
@@ -152,7 +157,7 @@ export function ChampionCombobox({
       {open && filtered.length > 0 && (
         <ul
           role="listbox"
-          className="absolute left-0 top-full z-40 mt-1 max-h-72 w-72 overflow-y-auto rounded-tile border border-lol-border bg-lol-card"
+          className="rr-menu rr-menu-in scroll-themed absolute left-0 top-full z-40 mt-2 flex max-h-80 w-72 flex-col gap-0.5 overflow-y-auto p-1.5"
         >
           {filtered.map((c, i) => (
             <li
@@ -164,10 +169,8 @@ export function ChampionCombobox({
                 e.preventDefault();
                 commit(c.id);
               }}
-              className={`flex cursor-pointer items-center gap-2 px-3 py-1.5 text-body transition-colors ${
-                i === highlight
-                  ? "bg-lol-crimson/20 text-lol-text-bright"
-                  : "text-lol-text hover:bg-white/[0.04] hover:text-lol-text-bright"
+              className={`flex shrink-0 cursor-pointer items-center gap-3 px-2 py-1.5 text-body ${
+                i === highlight ? "font-medium" : "text-lol-text"
               }`}
             >
               <ChampionIcon championId={c.id} size={30} className="rounded-tile" />

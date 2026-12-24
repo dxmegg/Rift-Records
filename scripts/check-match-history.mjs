@@ -161,7 +161,7 @@ assert.equal(premadeGroups(undefined).size, 0);
   assert.deepEqual(sizes("day"), [1, 1, 1]);
   assert.deepEqual(sizes("week"), [2, 1]);
   assert.deepEqual(sizes("patch"), [1, 2]);
-  assert.match(groupDaysAndSessions(matches, "patch")[0].label, /16\.23/);
+  assert.match(groupDaysAndSessions(matches, "patch")[0].label, /26\.23/);
   // A list not in date order (shown while a new sort loads) still gets unique keys
   for (const grouping of ["day", "week", "patch"]) {
     const keys = groupDaysAndSessions([matches[0], matches[2], matches[1]], grouping).map(
@@ -252,6 +252,7 @@ assert.equal(premadeGroups(undefined).size, 0);
     assert.equal(qualityTier("winRate", 70, "mayhem", 40), "great");
     assert.equal(qualityTier("winRate", 100, "mayhem", 10), "prestige");
     assert.equal(qualityTier("winRate", 60, "mayhem", 30), "good");
+    assert.equal(qualityTier("winRate", 100, "mayhem", 9), null);
     assert.equal(qualityTier("winRate", 40, "mayhem", 10), "fair");
     assert.equal(qualityTier("winRate", 40, "mayhem", 100), "poor");
     // ARAM, Arena and SR keep the plain 45 / 50 / 55 / 60 / 70; the ALL view (no mode) gets no colour

@@ -6,6 +6,7 @@ import { TopBar } from "./TopBar";
 import { NewGameToasts } from "./NewGameToasts";
 import { ConfirmHost } from "./ConfirmHost";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { NativeUiReplacements } from "./NativeUiReplacements";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { startUpdater } from "../hooks/useUpdater";
 import { useActiveAccount } from "../hooks/useActiveAccount";
@@ -90,6 +91,7 @@ export function AppShell() {
       </div>
       <NewGameToasts />
       <ConfirmHost />
+      <NativeUiReplacements />
     </div>
   );
 }

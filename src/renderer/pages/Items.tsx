@@ -21,7 +21,7 @@ import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useViewState } from "../hooks/useViewState";
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
 import { isAugmentQueue, qualityMode } from "../../shared/queues";
-import { formatNumber } from "../lib/format";
+import { formatNumber, formatPatch } from "../lib/format";
 import { PageHeader } from "../components/SplashHero";
 
 type ItemClass = "All" | "AD" | "AP" | "Tank" | "Boots" | "Other";
@@ -202,7 +202,7 @@ function ListPanel({
             key={r.id}
             type="button"
             onClick={() => onOpen(r.id)}
-            className="flex min-h-[clamp(65px,calc(var(--cw,1200px)*0.06),120px)] min-w-0 items-center gap-3 rounded-inner border-b border-line px-1 py-2.5 text-left outline-none transition-colors hover:bg-card-active focus-visible:ring-2 focus-visible:ring-lavender"
+            className="flex min-h-[clamp(65px,calc(var(--cw,1200px)*0.06),120px)] min-w-0 items-center gap-3 rounded-inner border-b border-line px-1 py-2.5 compact:min-h-0 compact:py-1 text-left outline-none transition-colors hover:bg-card-active focus-visible:ring-2 focus-visible:ring-lavender"
           >
             <ItemIcon itemId={r.id} size={48} patch={patch} />
             <span className="min-w-0 flex-1">
@@ -463,7 +463,7 @@ export default function Items() {
               {scopeGames != null && ` across ${formatNumber(scopeGames)} games`}
             </span>
             <i aria-hidden className="h-[1em] w-px bg-white/25" />
-            <span>{patch ? `Patch ${patch}` : "All patches"}</span>
+            <span>{patch ? `Patch ${formatPatch(patch)}` : "All patches"}</span>
           </span>
         }
         actions={
@@ -491,7 +491,7 @@ export default function Items() {
             Top of the patch <span className="text-lol-text">›</span>
           </h2>
           <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] min-[75rem]:grid-cols-[minmax(0,2.05fr)_minmax(0,1fr)]">
-            <div className="relative flex min-h-[23rem] flex-col overflow-hidden rounded-panel border border-line bg-lol-card px-[var(--theme-space-panel)] py-5">
+            <div className="on-art relative flex min-h-[23rem] flex-col overflow-hidden rounded-panel border border-line bg-lol-card px-[var(--theme-space-panel)] py-5">
               {heroSplash && (
                 <img
                   src={CHAMPION_SPLASH_URL(heroSplash)}

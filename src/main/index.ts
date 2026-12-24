@@ -7,6 +7,7 @@ import {
   closeDatabase,
   optimizeDatabase,
   getSetting,
+  setSetting,
   checkScoreBackfill,
   repairDerivedScores,
   backfillMissingTrackedRows,
@@ -16,6 +17,7 @@ import {
   handOverOwnedGames,
   reconcileAllParticipantNames,
 } from "./db";
+import { repairDue, repairStamp } from "../shared/schedule";
 import { initDatabaseWithRecovery, startBackupSchedule, stopBackupSchedule } from "./backup";
 import { registerIpcHandlers } from "./ipc-handlers";
 import { deleteUserData, ensureDbFolderAvailable, migrateLegacyBackups } from "./storage";
@@ -39,7 +41,6 @@ import { removeOldShortcut } from "./shortcut";
 import { syncAutoStart, takeStartHiddenNote, HIDDEN_FLAG } from "./autostart";
 import { removeUpdateLeftovers } from "./updater";
 import { startReports } from "./report";
-import { PROXY_BASE_URL } from "../shared/proxy";
 import { registerDragonAssetProtocol, registerDragonAssetScheme } from "./dragon-assets";
 import { invalidateDashboardCache } from "./db/dashboard-cache";
 
@@ -133,7 +134,7 @@ function showMigrationProgress(text: string): void {
       <style>@keyframes spin{to{transform:rotate(360deg)}}</style>
       <div style="width:24px;height:24px;border:3px solid #334155;border-top-color:#c8aa6e;border-radius:50%;animation:spin 1s linear infinite"></div>
       <div id="step"></div>
-      <div style="color:#94a3b8;font-size:12px">Rift Records is upgrading its database. This takes a minute or two.</div></body>`;
+      <div style="color:#94a3b8;font-size:12px">This can take a minute or two.</div></body>`;
     void migrationWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
   }
   migrationWindow.webContents
@@ -207,18 +208,21 @@ function createWindow(): BrowserWindow {
     }, 6_000);
   });
 
-  // Electron shows no right-click menu of its own: offer copy and paste where they apply.
+  // Electron shows no right-click menu of its own: the window draws one for copy and paste.
   // Views with their own menu prevent the default, and then this event does not fire.
   mainWindow.webContents.on("context-menu", (_event, params) => {
-    const { editFlags, isEditable, selectionText } = params;
-    const items: Electron.MenuItemConstructorOptions[] = [];
-    if (isEditable) items.push({ role: "cut", enabled: editFlags.canCut });
-    if (isEditable || selectionText.trim())
-      items.push({ role: "copy", enabled: editFlags.canCopy });
-    if (isEditable) items.push({ role: "paste", enabled: editFlags.canPaste });
-    if (items.length === 0) return;
-    items.push({ type: "separator" }, { role: "selectAll" });
-    Menu.buildFromTemplate(items).popup({ window: mainWindow ?? undefined });
+    const { x, y, editFlags, isEditable, selectionText } = params;
+    if (!isEditable && !selectionText.trim()) return;
+    // Electron reports window pixels; the menu is placed in CSS pixels, which Interface size scales
+    const zoom = mainWindow?.webContents.getZoomFactor() ?? 1;
+    mainWindow?.webContents.send("edit-menu:open", {
+      x: x / zoom,
+      y: y / zoom,
+      editable: isEditable,
+      canCut: editFlags.canCut,
+      canCopy: editFlags.canCopy,
+      canPaste: editFlags.canPaste,
+    });
   });
 
   // A frameless window carries no menu bar, so Electron's default
@@ -295,42 +299,6 @@ function createTray() {
 app
   .whenReady()
   .then(async () => {
-    void fetch(
-      `${PROXY_BASE_URL}/proxy/riot/account/v1/accounts/by-riot-id/test/test?platform=europe`,
-    )
-      .then((res) => {
-        if (res.status === 401 || res.status === 403) {
-          console.warn("[startup] Proxy reached, but the Riot API key appears invalid.");
-        } else if (res.status >= 500) {
-          console.error("[startup] Cannot reach the Riot API proxy. Profile lookups will fail.");
-        } else if (res.status === 200) {
-          return res
-            .json()
-            .then((body: unknown) => {
-              const isObject = typeof body === "object" && body !== null;
-              const record = isObject ? (body as Record<string, unknown>) : null;
-              const status = record?.status;
-              const hasStatusCode =
-                typeof status === "object" && status !== null && "status_code" in status;
-              const hasPuuid = record !== null && "puuid" in record;
-              const isEmpty = isObject && Object.keys(body).length === 0;
-              if (hasPuuid || hasStatusCode || isEmpty) {
-                console.log("[startup] Proxy is reachable and the Riot API key is working.");
-              } else {
-                console.warn("[startup] Proxy returned an unexpected body.");
-              }
-            })
-            .catch(() => {
-              console.warn("[startup] Proxy returned an unexpected body.");
-            });
-        } else {
-          console.warn("[startup] Unexpected proxy response:", res.status);
-        }
-      })
-      .catch((err) => {
-        console.error("[startup] Cannot reach the Riot API proxy. Profile lookups will fail.", err);
-      });
-
     // Windows groups taskbar entries and attributes notifications by this id;
     // without it the app is identified by the Electron executable instead.
     app.setAppUserModelId("com.dxmegg.leaguetracker");
@@ -350,7 +318,11 @@ app
         return;
       }
       await migrateLegacyBackups();
-      await initDatabaseWithRecovery(showMigrationProgress);
+      await initDatabaseWithRecovery(
+        showMigrationProgress,
+        // A start into the tray stays silent
+        launchedHidden ? undefined : () => showMigrationProgress("Checking the database"),
+      );
     } catch (err: unknown) {
       // Recovery handles expected missing/corrupt databases. Keep an unexpected
       // migration failure from becoming an unhandled rejection in whenReady.
@@ -387,7 +359,13 @@ app
       .then(async () => {
         const trackedRowsAdded = backfillMissingTrackedRows();
         const rescored = await checkScoreBackfill();
-        const { repaired } = rescored ? { repaired: 0 } : await repairDerivedScores();
+        let repaired = 0;
+        const version = app.getVersion();
+        const due = repairDue(getSetting("score_repair_stamp"), version, Date.now());
+        if (rescored || due || trackedRowsAdded > 0) {
+          if (!rescored) ({ repaired } = await repairDerivedScores());
+          setSetting("score_repair_stamp", repairStamp(version, Date.now()));
+        }
         runScoreBackfillIfNeeded();
         if (rescored || repaired > 0 || trackedRowsAdded > 0) {
           if (rescored) console.log("[score] formula changed, stored scores recomputed");

@@ -79,9 +79,10 @@ export function useAccountSettings() {
         setSummonerStatus("Working...");
         const result = await window.api.deleteSummoner(puuid);
         if ("cancelled" in result) {
-          setSummonerStatus(null);
+          setSummonerStatus(result.error ?? null);
           return;
         }
+        if (puuid === activeAccount) setActiveAccount(ALL_ACCOUNTS_SENTINEL);
         setSummonerStatus(
           `Deleted account: ${result.deletedGames} game(s) removed, ${result.deletedTrackedRows} tracked row(s) removed`,
         );
@@ -91,7 +92,7 @@ export function useAccountSettings() {
         setSummonerStatus(`Error: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
-    [refreshSavedSummoners],
+    [refreshSavedSummoners, activeAccount, setActiveAccount],
   );
 
   const handleAccountToggle = useCallback(
@@ -142,10 +143,7 @@ export function AccountsSections({
       <Section
         title="Saved accounts"
         action={
-          <Link
-            to="/wip/database-manager/repair"
-            className="text-body text-lol-crimson-bright hover:underline"
-          >
+          <Link to="/tools/repair" className="text-body text-lol-crimson-bright hover:underline">
             Merge duplicates in Repair Center ›
           </Link>
         }

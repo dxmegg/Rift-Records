@@ -32,7 +32,7 @@ Confirm the release tag and publication date. A version bump, commit, or local t
 
 ## User guide in docs/
 
-Use the outline below as needed for game modes, Live Game, Database Manager, backups, export/import, or quality grades. Reuse an existing guide if it owns the topic. `docs/live-game-data.md` is a starting point for Live Game. Recheck its claims in code for the intended version.
+Use the outline below as needed for game modes, Live Game, the Tools pages, backups, export/import, or quality grades. Reuse an existing guide if it owns the topic. `docs/live-game-data.md` is a starting point for Live Game. Recheck its claims in code for the intended version.
 
 ```markdown
 # <Task or feature>

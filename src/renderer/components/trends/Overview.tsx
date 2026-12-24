@@ -145,7 +145,10 @@ function OverTime({
   const margin = metric === "winRate" ? 10 : 1;
   const yMin = values.length ? Math.max(0, Math.floor(Math.min(...values) - margin)) : 0;
   const yMax = values.length
-    ? Math.min(metric === "winRate" ? 100 : 30, Math.ceil(Math.max(...values) + margin))
+    ? Math.min(
+        metric === "winRate" || metric === "score" ? 100 : 30,
+        Math.ceil(Math.max(...values) + margin),
+      )
     : 1;
 
   const counted = periods.filter((p) => p.games > 0 && valueOf(p) != null).length;
@@ -363,7 +366,7 @@ function Takeaways({
             return (
               <div
                 key={item.kind}
-                className={`relative flex min-w-0 min-h-32 flex-col justify-center gap-1 overflow-hidden rounded-panel bg-lol-card p-4`}
+                className={`on-art relative flex min-w-0 min-h-32 flex-col justify-center gap-1 overflow-hidden rounded-panel bg-lol-card p-4`}
               >
                 {splash && (
                   <img

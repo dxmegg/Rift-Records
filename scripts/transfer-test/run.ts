@@ -7,7 +7,9 @@ import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
 import Database from "better-sqlite3";
-import { BrowserWindow } from "electron";
+import { BrowserWindow, dialog, ipcMain } from "electron";
+import { registerIpcHandlers } from "../../src/main/ipc-handlers";
+import { setOutsideWriter, writeBlocker } from "../../src/main/jobs";
 import { standoutStat } from "../../src/shared/lastGame";
 import { changeDbFolder, ensureDbFolderAvailable } from "../../src/main/storage";
 import {
@@ -21,7 +23,9 @@ import {
   writeExportTo,
   importData,
   deleteSavedSummoner,
+  mergeDuplicateAccounts,
   reconcileOwnerPuuids,
+  repairPuuids,
   getSetting,
   listGamesMissingFullData,
   listDownloadTargets,
@@ -41,6 +45,8 @@ import {
   getScoreSpread,
   getScoreParts,
   getLastGame,
+  getChampionSkillOrders,
+  getChampionItemStats,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
 import {
@@ -67,7 +73,12 @@ import {
   type ScoreRow,
 } from "../../src/main/db/scoring";
 import { getOwnedItemStats } from "../../src/main/db/stats/items";
-import { listAccountsWithData, restoreSummonerFull } from "../../src/main/db/summoner";
+import {
+  getAccountSnapshot,
+  listAccountsWithData,
+  restoreSummonerFull,
+  saveAccountSnapshot,
+} from "../../src/main/db/summoner";
 import { getChampionData } from "../../src/main/dragon";
 import { getTimeline, insertTimeline, writeTimeline } from "../../src/main/db/timeline";
 import { fillTimelineDeaths, getDeathSummary } from "../../src/main/db/deaths";
@@ -80,6 +91,7 @@ import {
   getRecoveryReport,
   initDatabaseWithRecovery,
   listBackups,
+  renewQuickCheck,
   restoreBackup,
 } from "../../src/main/backup";
 import {
@@ -438,6 +450,20 @@ await openDb("imported");
 const imported = await importData(exportFile);
 assert.equal(imported.imported, 4);
 assert.deepEqual(fingerprint(), original);
+// A favorite added after the export survives importing it again, in both formats
+const oldFavorites = path.join(base, "export-v4-favorite.json");
+fs.writeFileSync(
+  oldFavorites,
+  JSON.stringify({ version: 4, games: [{ gameId: 1001, _ownerPuuid: ALICE }] }),
+);
+for (const file of [exportFile, oldFavorites]) {
+  db.prepare("UPDATE games SET favorite = 1 WHERE game_id = 1001").run();
+  await importData(file);
+  assert.deepEqual(db.prepare("SELECT favorite FROM games WHERE game_id = 1001").get(), {
+    favorite: 1,
+  });
+}
+db.prepare("UPDATE games SET favorite = 0 WHERE game_id = 1001").run();
 
 // ---- a whole timeline already stored is kept, a damaged one is rewritten ----
 const gold = (gameId: number) =>
@@ -648,6 +674,140 @@ setSetting("auto_start", "false");
 for (const file of [oldFile, oldJson]) await importData(file);
 assert.equal(getSetting("auto_start"), "false");
 assert.equal(getSetting("hide_remakes"), "true");
+// Consent to error reporting never travels with a file
+await openDb("consent-source");
+const consent = ["report_enabled", "report_notice_seen", "report_install_id"];
+for (const key of consent) setSetting(key, "x");
+const consentFile = path.join(base, "export-consent.json.gz");
+await writeExportTo(consentFile);
+await openDb("consent-imported");
+await importData(consentFile);
+assert.deepEqual(
+  consent.map((key) => getSetting(key)),
+  [null, null, null],
+);
+
+// ---- an older file never erases account data nor rolls a newer account back ----
+await openDb("stale-summoner");
+const current = {
+  puuid: ALICE,
+  game_name: "New",
+  tag_line: "EUNE",
+  summoner_id: null,
+  account_id: null,
+  profile_icon: 2,
+  updated_at: 100,
+  platform: "eun1",
+  summoner_level: 200,
+  ranked_solo_json: '{"tier":"GOLD"}',
+  ranked_flex_json: null,
+  mastery_json: null,
+  last_seen: 100,
+  mastery_full_json: "[]",
+  riot_data_at: 90,
+};
+restoreSummonerFull(current);
+restoreSummonerFull({
+  ...current,
+  game_name: "Old",
+  profile_icon: 1,
+  updated_at: 1,
+  ranked_solo_json: '{"tier":"IRON"}',
+  ranked_flex_json: '{"tier":"IRON"}',
+  last_seen: 1,
+  mastery_full_json: undefined,
+  riot_data_at: undefined,
+});
+const stale = () =>
+  db
+    .prepare(
+      "SELECT game_name, profile_icon, ranked_solo_json, ranked_flex_json, mastery_full_json, riot_data_at, updated_at FROM summoner WHERE puuid = ? LIMIT 1",
+    )
+    .get(ALICE);
+const kept = {
+  game_name: "New",
+  profile_icon: 2,
+  ranked_solo_json: '{"tier":"GOLD"}',
+  // Filled from the old file: this database had nothing there
+  ranked_flex_json: '{"tier":"IRON"}',
+  mastery_full_json: "[]",
+  riot_data_at: 90,
+  updated_at: 100,
+};
+assert.deepEqual(stale(), kept);
+// A newer file wins, but a value it lacks leaves the stored one
+restoreSummonerFull({ ...current, game_name: null, updated_at: 200, mastery_full_json: undefined });
+assert.deepEqual(stale(), { ...kept, updated_at: 200 });
+
+// A mastery list the client failed to give arrives empty and leaves the saved one
+for (const list of [[{ championId: 1, level: 7, points: 900 }], []]) {
+  saveAccountSnapshot({ puuid: ALICE, topMasteryChampions: list });
+  assert.equal(getAccountSnapshot(ALICE)?.topMasteryChampions[0]?.points, 900);
+}
+
+// ---- Repair keeps an account whole when a stored game knows it by another id ----
+await openDb("repair-ids");
+await seed();
+// Fetched later, so the stored game does not hold it
+db.prepare(
+  "UPDATE match_participants SET danger_pings = 77 WHERE game_id = 1004 AND puuid = ?",
+).run(ALICE);
+assert.equal(repairPuuids().discoveredAccounts, 2);
+assert.deepEqual(
+  db
+    .prepare(
+      `SELECT g.puuid, mp.danger_pings FROM games g
+       JOIN match_participants mp ON mp.game_id = g.game_id AND mp.puuid = g.puuid
+       WHERE g.game_id = 1004`,
+    )
+    .get(),
+  { puuid: ALICE, danger_pings: 77 },
+);
+// The same Riot ID saved for another server does not take the game over
+db.prepare(
+  "INSERT INTO summoner (puuid, game_name, tag_line, updated_at, platform) VALUES ('alice-na', 'Alice', 'EUNE', 1, 'na1')",
+).run();
+repairPuuids();
+assert.deepEqual(
+  db
+    .prepare(
+      "SELECT g.puuid, mp.puuid AS player FROM games g JOIN match_participants mp USING (game_id) WHERE game_id = 1004 AND participant_id = 1",
+    )
+    .get(),
+  { puuid: ALICE, player: ALICE },
+);
+
+// ---- merging accounts moves what still names the removed one ----
+for (const [hidden, left] of [
+  [[ALICE, BOB], [BOB]],
+  [[ALICE, "alice-old"], [ALICE]],
+  [["alice-old"], []],
+]) {
+  await openDb(`merge-${hidden.join("-")}`);
+  await seed();
+  db.prepare(
+    `INSERT INTO summoner (puuid, game_name, tag_line, updated_at, platform, ranked_solo_json, summoner_level)
+     VALUES ('alice-old', 'Alice', 'EUNE', 1, 'eun1', '{"tier":"GOLD"}', 5)`,
+  ).run();
+  setSetting("active_account", "alice-old");
+  setSetting("hidden_accounts", JSON.stringify(hidden));
+  db.prepare(
+    `INSERT INTO live_stat_peaks (game_id, puuid, stat, peak, final, recorded_at)
+     VALUES (1002, 'alice-old', 'armor', 300, 200, 1)`,
+  ).run();
+  assert.equal(mergeDuplicateAccounts().merged, 1);
+  assert.equal(getSetting("active_account"), ALICE);
+  assert.deepEqual(JSON.parse(getSetting("hidden_accounts") ?? ""), left);
+  assert.equal(
+    db.prepare("SELECT puuid FROM live_stat_peaks WHERE game_id = 1002").pluck().get(),
+    ALICE,
+  );
+  // A value the kept account lacks comes from the removed one; its own values stay
+  assert.deepEqual(
+    db.prepare("SELECT ranked_solo_json, summoner_level FROM summoner WHERE puuid = ?").get(ALICE),
+    { ranked_solo_json: '{"tier":"GOLD"}', summoner_level: 100 },
+  );
+}
 
 // ---- a game owned by an unsaved account goes to the saved one that played it ----
 await openDb("orphan-source");
@@ -723,15 +883,16 @@ deleteSavedSummoner(ALICE);
 assert.equal(await restoreBackup(snapshot.file, async () => false), null);
 assert.equal((db.prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }).n, 1);
 
-// The "before restore" snapshot replaces the very file being restored
+// The "before restore" snapshot shares the slot of the file being restored, which stays because it
+// holds over twice the games
 const restored = await restoreBackup(snapshot.file, async () => {
   await createBackup("pre-restore");
   return true;
 });
 assert.deepEqual(restored, { games: 4 });
 assert.deepEqual(fingerprint(), original);
-assert.ok(!files().includes(snapshot.file));
-assert.equal(files().length, 3); // pre-restore, monthly and the plain .db
+assert.ok(files().includes(snapshot.file));
+assert.equal(files().length, 4); // pre-restore, the fuller manual one, monthly and the plain .db
 
 // ---- recovery from a damaged database, from either kind of snapshot ----
 // The one-game "before restore" snapshot is the newest whenever a second ticks over before it
@@ -750,6 +911,45 @@ for (const kind of [".db.gz", ".db"]) {
   assert.ok(report?.restoredFrom?.endsWith(kind), JSON.stringify(report));
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }).n, 4);
 }
+
+// A deleted file with snapshots on disk is restored, not started empty
+closeDatabase();
+for (const suffix of ["", "-wal", "-shm"]) {
+  fs.rmSync(path.join(getDbDir(), `matches.db${suffix}`), { force: true });
+}
+await initDatabaseWithRecovery();
+assert.equal(getRecoveryReport()?.problem, "missing");
+assert.equal((db.prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }).n, 4);
+
+// The background check leaves a recent result alone. Without a clean answer (no thread can start in
+// this test) the next start checks for itself.
+for (const [hoursAgo, checksAtStart] of [
+  [1, false],
+  [5, true],
+] as const) {
+  setSetting("last_quick_check", String(Date.now() - hoursAgo * 3_600_000));
+  await renewQuickCheck();
+  closeDatabase();
+  let checkedAtStart = false;
+  await initDatabaseWithRecovery(undefined, () => (checkedAtStart = true));
+  assert.equal(checkedAtStart, checksAtStart, `checked ${hoursAgo} h ago`);
+  assert.equal(getRecoveryReport(), null);
+}
+
+// A scheduled copy of a damaged database is refused, so it can't push out a good one
+db.exec("CREATE TABLE damaged (n); INSERT INTO damaged VALUES (NULL)");
+db.unsafeMode(true).pragma("writable_schema = ON");
+db.exec(
+  "UPDATE sqlite_master SET sql = 'CREATE TABLE damaged (n NOT NULL)' WHERE name = 'damaged'",
+);
+db.pragma("writable_schema = OFF");
+db.unsafeMode(false);
+const goodFiles = files();
+for (const reason of ["auto", "monthly"] as const) {
+  await assert.rejects(createBackup(reason), /integrity check failed/, reason);
+}
+assert.deepEqual(files(), goodFiles);
+db.exec("DROP TABLE damaged");
 
 // A snapshot taken with automatic backups off doesn't switch them off again
 setSetting("auto_backup", "false");
@@ -980,7 +1180,10 @@ const livePayload = {
 };
 setCachedDashboard("live-test", getDashboardData());
 assert.ok(getCachedDashboard("live-test"));
+// A checkpoint keeps the cache, the save at game end clears it
 saveLiveGameData(liveId, ALICE, livePayload);
+assert.ok(getCachedDashboard("live-test"));
+saveLiveGameData(liveId, ALICE, livePayload, true);
 assert.equal(getCachedDashboard("live-test"), undefined);
 
 // Both source shapes report independent CC counters. Only an explicit zero normalizes to zero.
@@ -1374,6 +1577,25 @@ assert.equal(getTrendsData(undefined, ALICE, "7d").combatEconomy?.ccTime, 0);
 // The date range applies to it too: these games are older than a week
 assert.deepEqual(getTrendsData(undefined, ALICE, "7d").streaks.recentGames, []);
 
+// Days in a row across both clock changes (29 March and 25 October 2026): 23 and 25 hours apart
+await openDb("day-streak");
+await seed();
+const zone = process.env.TZ;
+process.env.TZ = "Europe/Warsaw";
+for (const [i, day] of ["03-28", "03-29", "03-30", "10-24", "10-25", "10-26", "10-27"].entries()) {
+  const played = {
+    ...game(2101 + i, ALICE, "x"),
+    gameCreation: Date.parse(`2026-${day}T12:00:00Z`),
+  };
+  played.participants[0].win = i < 5;
+  assert.ok(insertGameFull(played, ALICE, "lcu"));
+}
+const dayTrends = getTrendsData(undefined, ALICE, "all");
+assert.equal(dayTrends.summaryStats.longestActiveStreak, 4);
+assert.deepEqual(dayTrends.streaks.currentStreak, { type: "L", count: 2 });
+if (zone === undefined) delete process.env.TZ;
+else process.env.TZ = zone;
+
 // ---- Augments tab: the owner's own augments of Mayhem games, in the range and the one before ----
 await openDb("trends-augments");
 await seed();
@@ -1586,6 +1808,29 @@ assert.equal(rebuildGamesFromRaw([1003]).rebuilt, 1);
 assert.deepEqual(teamsOf(1003), teams1003);
 assert.equal(challengesOf(1003), challenges1003);
 
+// ---- an ability evolution is not a skill point in the max order ----
+{
+  const me = db
+    .prepare(
+      `SELECT mp.champion_id, mp.participant_id FROM games g
+       JOIN match_participants mp ON mp.game_id = g.game_id AND mp.puuid = g.puuid
+       WHERE g.game_id = 1001`,
+    )
+    .get() as { champion_id: number; participant_id: number };
+  db.prepare(
+    "DELETE FROM match_timeline_events WHERE game_id = 1001 AND event_type = 'SKILL_LEVEL_UP'",
+  ).run();
+  const levelUp = db.prepare(
+    "INSERT INTO match_timeline_events (game_id, event_index, timestamp_ms, event_type, participant_id, skill_slot, level_up_type) VALUES (1001, ?, ?, 'SKILL_LEVEL_UP', ?, ?, ?)",
+  );
+  for (let i = 0; i < 15; i++)
+    levelUp.run(9000 + i, 1000 * (i + 1), me.participant_id, 1, "NORMAL");
+  levelUp.run(9100, 500, me.participant_id, 2, "EVOLVE");
+  assert.deepEqual(getChampionSkillOrders(me.champion_id).topOrders, [
+    { order: Array(15).fill(1).join(","), picks: 1 },
+  ]);
+}
+
 // ---- deleting one game removes its rows from every table and keeps it from coming back ----
 const withGame = (gameId: number) =>
   (
@@ -1630,6 +1875,7 @@ assert.equal(isDeletedGame(1999), false);
 const mayhem = { ...game(2001, ALICE, BOB), queueId: 2400 };
 Object.assign(mayhem.participants[0], {
   item0: 226617,
+  item6: 3340,
   playerAugment1: 25,
   playerAugment6: 20,
   magicDamageDealtToChampions: 10000,
@@ -1641,6 +1887,27 @@ assert.ok(insertGameFull(mayhem, ALICE, "lcu"));
 assert.ok(insertGameFull(mayhem, BOB, "lcu"));
 const item = getOwnedItemStats(undefined, 2400, ALICE).find((i) => i.item_id === 226617);
 assert.deepEqual([item?.picks, item?.kills, item?.deaths, item?.assists], [1, 0, 3, 7]);
+const championItem = getChampionItemStats(
+  mayhem.participants[0].championId,
+  undefined,
+  2400,
+  ALICE,
+).find((i) => i.item_id === 226617);
+assert.deepEqual(
+  [championItem?.picks, championItem?.wins, championItem?.isTrinket],
+  [1, Number(mayhem.participants[0].win), false],
+);
+// The champion page hides trinkets by this mark
+assert.deepEqual(
+  reads
+    .getGlobalChampionDetail(mayhem.participants[0].championId, undefined, 2400, ALICE)
+    .items.map((i) => [i.item_id, i.isTrinket])
+    .sort(),
+  [
+    [226617, false],
+    [3340, true],
+  ],
+);
 assert.equal(getTrendsData(2400, ALICE, "all").daily.at(-1)?.damage_per_game, 20000);
 const lobbyScores = db
   .prepare("SELECT score FROM match_participants WHERE game_id = 2001 ORDER BY participant_id")
@@ -1802,6 +2069,68 @@ assert.equal(
   0,
 );
 
+// ---- import, restore and account deletion never run beside another writer ----
+const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
+ipcMain.handle = (channel, listener) => {
+  handlers.set(channel, listener as (...args: unknown[]) => Promise<unknown>);
+};
+registerIpcHandlers();
+await openDb("guards");
+await seed();
+const invoke = (channel: string, ...args: unknown[]) =>
+  handlers.get(channel)!({ sender: {} }, ...args);
+const during: Promise<unknown>[] = [];
+const fakeWindow = {
+  isDestroyed: () => false,
+  webContents: {
+    id: 1,
+    send: (channel: string) => {
+      if (channel !== "data:import-progress" || during.length) return;
+      during.push(invoke("backup:restore", "none"), invoke("db:delete-summoner", BOB));
+    },
+  },
+};
+BrowserWindow.fromWebContents = () => fakeWindow as unknown as BrowserWindow;
+dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [exportFile] });
+let onQuestion = () => {};
+dialog.showMessageBox = async () => {
+  onQuestion();
+  // "Continue without backup"
+  return { response: 1, checkboxChecked: false };
+};
+const refused = (what: string, by: string) => `${what} is unavailable while ${by} is running`;
+assert.equal(((await invoke("data:import")) as { success: boolean }).success, true);
+assert.deepEqual(await Promise.all(during), [
+  { success: false, error: refused("Restore", "Import") },
+  { cancelled: true, error: refused("Delete", "Import") },
+]);
+assert.equal(writeBlocker(), null);
+// A writer that starts while the backup question is open
+const questionBackup = await createBackup("manual");
+// A restore holds the database the same way, until it is done
+const held: (string | null)[] = [];
+fakeWindow.webContents.send = (channel) => {
+  if (channel === "lcu:games-updated") held.push(writeBlocker());
+};
+const swapped = (await invoke("backup:restore", questionBackup.file)) as { success: boolean };
+assert.equal(swapped.success, true);
+assert.deepEqual(held, ["Restore"]);
+assert.equal(writeBlocker(), null);
+for (const [what, channel, arg, extra] of [
+  ["Import", "data:import", undefined, { success: false }],
+  ["Restore", "backup:restore", questionBackup.file, { success: false }],
+  ["Delete", "db:delete-summoner", BOB, { cancelled: true }],
+] as const) {
+  let writer: string | null = null;
+  setOutsideWriter(() => writer);
+  onQuestion = () => {
+    writer = "Other job";
+  };
+  assert.deepEqual(await invoke(channel, arg), { ...extra, error: refused(what, "Other job") });
+}
+assert.ok(listAccountsWithData().some((a) => a.puuid === BOB));
+// The sections below start with nobody writing
+setOutsideWriter(() => null);
 closeDatabase();
 
 // The reader thread's connection: every query in its list exists, and it can run one
@@ -1810,23 +2139,17 @@ openReadOnly(getDbPath());
 const readArgs: Partial<Record<keyof typeof reads, unknown[]>> = {
   getMatchHistory: [1, 0],
   getChampionDetailStats: [1],
-  getChampionChallengeAggregates: ["x", 1],
-  getChampionTeamObjectives: ["x", 1],
-  getChampionStatBaseline: [1],
   getChampionSkillOrders: [1],
   getChampionRecords: [1],
-  getChampionTimelineAverages: [1],
-  getChampionKillDeathPositions: [1],
   getChampionQueueStats: [1],
   getChampionRoleStats: [1],
   getChampionKeystones: [1],
-  getChampionRuneStats: [1],
   getChampionWeeklyWinRate: [1],
-  getChampionWeeklyMetrics: [1],
   getChampionMatchupList: [1],
   getChampionAllyStats: [1],
   getAugmentDetail: [1],
   getLastGame: ["all"],
+  getDeathSummary: [{}],
   getChampionMatchHistory: [1, 1, 0],
   getChampionItemStats: [1],
   getScoreSpread: [2400, 1],
@@ -1872,6 +2195,28 @@ try {
   });
   assert.match((await cacheDragonAsset(`${CDN}/latest/b.png`)) ?? "", /^dragon-asset:\/\//);
   assert.equal(requested.length, 2);
+  // A missing icon is not asked for again; one a busy server refused is, after a minute
+  const now = Date.now;
+  for (const [status, requests] of [
+    [404, 1],
+    [503, 4],
+  ]) {
+    const url = `${CDN}/latest/${status}.png`;
+    let up = false;
+    serve({
+      [url]: () => (up ? new Response(Buffer.from("png")) : new Response(null, { status })),
+    });
+    assert.equal(await cacheDragonAsset(url), null);
+    up = true;
+    assert.equal(await cacheDragonAsset(url), null);
+    Date.now = () => now() + 61_000;
+    try {
+      assert.equal((await cacheDragonAsset(url)) !== null, status === 503);
+    } finally {
+      Date.now = now;
+    }
+    assert.equal(requested.length, requests);
+  }
 } finally {
   globalThis.fetch = realFetch;
 }

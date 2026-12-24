@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useIpc } from "../hooks/useIpc";
 import { useHistoryScopeQueue } from "../lib/historyScope";
-import { getAccountsWithData, invalidateAccountsCache } from "../hooks/useChampions";
+import { getAccountsWithData } from "../hooks/useChampions";
 import type { AccountListItem, RecordsData } from "../lib/types";
 import { RecordsView } from "../components/RecordsView";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
@@ -73,11 +73,6 @@ export default function Records() {
       .catch((error: unknown) => {
         console.warn("Could not load accounts for records:", error);
       });
-  }, []);
-
-  useEffect(() => {
-    // The records themselves reload through useIpc
-    return window.api.onGamesUpdated(invalidateAccountsCache);
   }, []);
 
   const activeAccount = accounts.find((item) => item.puuid === accountForFetch);

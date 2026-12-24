@@ -6,8 +6,11 @@ import { qualityClass, type QualityMode, type QualityTier } from "../lib/quality
 export const QualityModeContext = createContext<QualityMode | null>(null);
 export const useQualityMode = () => useContext(QualityModeContext);
 
-// A value coloured by the quality ladder; the hover names the step ("good", "elite", "prestige")
-// and, for a win rate, the games it rests on (few games are graded closer to the middle)
+const WIN_RATE_LEGEND =
+  "red poor · lilac average · green good · blue great · orange elite · gold prestige";
+
+// A value coloured by the quality ladder. Only a win rate has a hover: it names the step,
+// the games it rests on (few games are graded closer to the middle) and what the colours mean
 export function QualityValue({
   tier,
   games,
@@ -19,9 +22,17 @@ export function QualityValue({
   className?: string;
   children: ReactNode;
 }) {
-  const title = tier && games != null ? `${tier} · based on ${games} games` : tier;
+  // games is passed for win rates only: those carry the colour legend
+  const title =
+    games == null
+      ? undefined
+      : tier
+        ? `${tier} · based on ${games} games\n${WIN_RATE_LEGEND}`
+        : games < 10
+          ? `Under 10 games: no colour\n${WIN_RATE_LEGEND}`
+          : `No colour in the All view: pick a mode\n${WIN_RATE_LEGEND}`;
   return (
-    <span className={cn(qualityClass(tier), className)} title={title ?? undefined}>
+    <span className={cn(qualityClass(tier), className)} title={title}>
       {children}
     </span>
   );

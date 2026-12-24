@@ -17,7 +17,7 @@ import {
 } from "./scoring";
 import { createTimelineImporter, TIMELINE_PAGE_SIZE } from "./transfer-timeline";
 import { invalidateDashboardCache } from "./dashboard-cache";
-import { rebuildParticipantsFromPayloads } from "./schema";
+import { alignOwnerPuuids, rebuildParticipantsFromPayloads } from "./schema";
 import type { ExportProgress, ImportProgress } from "../../shared/api";
 import { MAYHEM_QUEUE_IDS } from "../../shared/queues";
 
@@ -38,6 +38,10 @@ const LOCAL_SETTINGS = new Set([
   "vacuum_pending",
   // Set by the repairs on this database; the file's value says nothing about the one here
   "puuid_reconciled_v1",
+  // Error reporting is consented to on this computer, under this computer's id
+  "report_enabled",
+  "report_notice_seen",
+  "report_install_id",
 ]);
 // Rough cost of importing one record, for the progress bar: a game costs far more than an event
 const IMPORT_WEIGHTS: Record<string, number> = {
@@ -406,10 +410,14 @@ export async function writeExportTo(
         data: { ...row, payload: row.payload.toString("base64") },
       });
     }
-    const postGame = db
-      .prepare(`SELECT * FROM post_game_data WHERE 1=1${timelineWhere}`)
-      .all() as Array<{ payload: Buffer }>;
-    for (const row of postGame) {
+    const postGames = db
+      .prepare(`SELECT game_id, puuid, kind FROM post_game_data WHERE 1=1${timelineWhere}`)
+      .all() as Array<{ game_id: number; puuid: string; kind: string }>;
+    const postGame = db.prepare(
+      "SELECT * FROM post_game_data WHERE game_id = ? AND puuid = ? AND kind = ?",
+    );
+    for (const key of postGames) {
+      const row = postGame.get(key.game_id, key.puuid, key.kind) as { payload: Buffer };
       await write({
         type: "postGameData",
         data: { ...row, payload: row.payload.toString("base64") },
@@ -506,7 +514,8 @@ function importLegacyData(data: any): ImportResult {
         if (!puuid) continue;
         const source: GameSource = game._source ?? "lcu";
         if (insertGameFull(game, puuid, source, source === "search-import")) imported++;
-        restoreFavorite.run(game._favorite ?? 0, game.gameId);
+        // Only ever sets it: an older file must not clear a favorite added since
+        if (game._favorite) restoreFavorite.run(game._favorite, game.gameId);
       } catch (err: unknown) {
         console.warn("[db] v4 game restore failed:", {
           gameId: game?.gameId,
@@ -722,8 +731,9 @@ export async function importData(
           imported++;
           rescore.add(game.gameId);
         }
-        const favorite = game._favorite ?? 0;
-        restoreFavorite.run(favorite, game.gameId, favorite);
+        // Only ever sets it: an older file must not clear a favorite added since
+        const favorite = game._favorite;
+        if (favorite) restoreFavorite.run(favorite, game.gameId, favorite);
       } catch (err: unknown) {
         console.warn("[db] game restore failed:", {
           gameId: game?.gameId,
@@ -990,6 +1000,8 @@ export function repairPuuids(): {
   // step could see it, let alone fix it. The payloads are kept precisely so
   // this is recoverable, and Repair is where that recovery belongs.
   const { unusable } = rebuildParticipantsFromPayloads();
+  // Otherwise the owner's other id would pass for a new account in step 3
+  alignOwnerPuuids();
   if (unusable > 0) {
     console.warn(`Repair: ${unusable} stored payloads could not be read`);
   }

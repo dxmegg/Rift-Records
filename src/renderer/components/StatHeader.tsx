@@ -69,9 +69,12 @@ export function StatHeader({
   const key = artKey ?? (championId != null ? champData[championId]?.key : undefined);
   const header = useHeaderArt(key);
   const art = ownArt ?? header.art;
-  const src = useSplashSrc(key, key && CHAMPION_SPLASH_URL(key));
+  // A page header with no champion of its own shows a landscape
+  const place = championId == null && !artPicker ? header.place : undefined;
+  const splash = useSplashSrc(place ? undefined : key, key && CHAMPION_SPLASH_URL(key));
+  const src = place ?? splash;
   return (
-    <section className="relative -mx-[var(--rr-gutter)] -mt-6 shrink-0">
+    <section className="on-art relative -mx-[var(--rr-gutter)] -mt-6 shrink-0">
       <div className="hero-art">
         {art ? (
           <div className="absolute inset-0 bg-no-repeat" style={artStyle(art)} />
@@ -82,7 +85,7 @@ export function StatHeader({
               src={src}
               alt=""
               decoding="async"
-              className="absolute inset-0 h-full w-full object-cover object-[50%_24%]"
+              className={`absolute inset-0 h-full w-full object-cover ${place ? "" : "object-[50%_24%]"}`}
               onError={(e) => {
                 e.currentTarget.style.display = "none";
               }}

@@ -40,9 +40,3 @@ export function invalidateDashboardCache(): void {
   dashboardCache.clear();
   invalidateAllCaches();
 }
-
-export function invalidateDashboardCacheForAccount(account: string): void {
-  for (const key of dashboardCache.keys()) {
-    if (key.startsWith(`${account}|`)) dashboardCache.delete(key);
-  }
-}

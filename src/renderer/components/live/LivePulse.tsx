@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import type { LiveEvent, LivePlayer } from "../../../shared/api";
+import { livePlayerKey } from "../../../shared/live-identity";
 import { findPlayer, fmtClock, sideName, streakLabel } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import { MatchHeading } from "../MatchHeading";
@@ -27,7 +28,7 @@ type Pulse = {
 // Everything here is derived from the game's own event feed: who is on a run right now, who has been
 // trading kills lately, and which moments stood out so far.
 function computePulse(events: LiveEvent[], players: LivePlayer[], nowSec: number): Pulse {
-  const key = (p: LivePlayer) => p.puuid || p.riotId || p.summonerName;
+  const key = (p: LivePlayer) => p.puuid || livePlayerKey(p);
   const streak = new Map<string, number>();
   const kills = new Map<string, number>();
   const deaths = new Map<string, number>();
@@ -178,13 +179,13 @@ function Roster({
         const id = championId(p);
         return (
           <span
-            key={p.riotId || p.summonerName}
+            key={livePlayerKey(p)}
             title={`${p.championName}${p.isDead && !p.missing?.includes("respawnTimer") ? ` · back in ${Math.ceil(p.respawnTimer)}s` : ""}`}
             className={`relative inline-flex rounded-tile ring-1 ${tone.ring} ${p.isDead ? "opacity-40 grayscale" : ""}`}
           >
             {id != null && <ChampionIcon championId={id} size={38} className="rounded-tile" />}
             {p.isDead && p.respawnTimer > 0 && (
-              <b className="absolute inset-0 flex items-center justify-center font-display text-caption text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
+              <b className="keep-white absolute inset-0 flex items-center justify-center font-display text-caption text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]">
                 {Math.ceil(p.respawnTimer)}
               </b>
             )}
@@ -490,10 +491,7 @@ export function LivePulse({
               ) : (
                 <div className="flex flex-col gap-1.5">
                   {pulse.streaks.slice(0, 4).map(({ player, streak }) => (
-                    <div
-                      key={player.riotId || player.summonerName}
-                      className="flex items-center gap-2"
-                    >
+                    <div key={livePlayerKey(player)} className="flex items-center gap-2">
                       <Who player={player} fallback={player.championName} ally={side(player)} />
                       <b className="font-display text-body text-lol-crimson-bright">
                         {streak} in a row
@@ -509,7 +507,7 @@ export function LivePulse({
                   </div>
                   {pulse.tally.slice(0, 3).map(({ player, kills, deaths }) => (
                     <div
-                      key={player.riotId || player.summonerName}
+                      key={livePlayerKey(player)}
                       className="flex flex-wrap items-center justify-between gap-x-2 py-0.5"
                     >
                       <Who

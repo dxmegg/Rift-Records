@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webFrame } from "electron";
 import type { DataDownloadOptions, DataDownloadState } from "../shared/data-download";
 import type { JobsUpdate } from "../shared/jobs";
 import type { BrowseQuery } from "../shared/table-browser";
@@ -10,14 +10,9 @@ import type {
   BackfillProgress,
   GamesUpdate,
   BackfillResult,
-  ChampionChallengeAggregates,
   ChampionDetailStats,
   ActivityHeatmapDay,
-  ChampionStatBaseline,
-  ChampionKillDeathPosition,
   ChampionRoleStat,
-  ChampionTimelineAverages,
-  ChampionWeeklyMetrics,
   ElectronAPI,
   LcuStatus,
   MatchFilters,
@@ -27,8 +22,9 @@ import type {
   ImportProgress,
   OwnedItemStats,
   OwnedItemStatsResult,
-  ChampionTeamObjectives,
   TrendsRange,
+  EditCommand,
+  EditMenuRequest,
 } from "../shared/api";
 
 // Annotated rather than inferred, so the compiler checks this object against
@@ -54,24 +50,6 @@ const api: ElectronAPI = {
     ipcRenderer.invoke("db:match-detail", gameId, account),
 
   getTimeline: (gameId: number) => ipcRenderer.invoke("db:timeline-get", gameId),
-
-  getChampionTimelineAverages: (
-    championId: number | null,
-    patch?: string,
-    queue?: number,
-    account?: string,
-  ): Promise<ChampionTimelineAverages> =>
-    ipcRenderer.invoke("db:champion-timeline-averages", championId, patch, queue, account),
-
-  getChampionKillDeathPositions: (
-    championId: number,
-    limit?: number,
-    account?: string,
-  ): Promise<ChampionKillDeathPosition[]> =>
-    ipcRenderer.invoke("db:champion-kill-death-positions", championId, limit, account),
-
-  reparseTimelines: (limit: number): Promise<number> =>
-    ipcRenderer.invoke("db:timeline-reparse", limit),
 
   onExportProgress: (callback: (progress: ExportProgress) => void) => {
     const handler = (_event: unknown, progress: ExportProgress) => callback(progress);
@@ -110,23 +88,6 @@ const api: ElectronAPI = {
   ): Promise<ChampionDetailStats> =>
     ipcRenderer.invoke("db:champion-detail-stats", championId, patch, queue, account, timePeriod),
 
-  getChampionChallengeAggregates: (
-    puuid: string,
-    championId: number,
-  ): Promise<ChampionChallengeAggregates> =>
-    ipcRenderer.invoke("db:get-champion-challenge-aggregates", puuid, championId),
-
-  getChampionTeamObjectives: (puuid: string, championId: number): Promise<ChampionTeamObjectives> =>
-    ipcRenderer.invoke("db:get-champion-team-objectives", puuid, championId),
-
-  getChampionStatBaseline: (
-    championId: number,
-    patch?: string,
-    queue?: number,
-    account?: string,
-  ): Promise<ChampionStatBaseline> =>
-    ipcRenderer.invoke("db:champion-stat-baseline", championId, patch, queue, account),
-
   getChampionQueueStats: (
     championId: number | null,
     account?: string,
@@ -152,13 +113,6 @@ const api: ElectronAPI = {
     patch?: string,
   ) => ipcRenderer.invoke("db:champion-keystones", championId, account, timePeriod, queue, patch),
 
-  getChampionRuneStats: (
-    championId: number | null,
-    patch?: string,
-    queue?: number,
-    account?: string,
-  ) => ipcRenderer.invoke("db:champion-rune-stats", championId, patch, queue, account),
-
   getChampionWeeklyWinRate: (
     championId: number | null,
     account?: string,
@@ -167,14 +121,6 @@ const api: ElectronAPI = {
     timePeriod?: HomeTimePeriod,
   ) =>
     ipcRenderer.invoke("db:champion-weekly-winrate", championId, account, queue, patch, timePeriod),
-
-  getChampionWeeklyMetrics: (
-    championId: number,
-    patch?: string,
-    queue?: string,
-    account?: string,
-  ): Promise<ChampionWeeklyMetrics[]> =>
-    ipcRenderer.invoke("db:champion-weekly-metrics", championId, patch, queue, account),
 
   getChampionMatchupList: (
     championId: number | null,
@@ -267,8 +213,6 @@ const api: ElectronAPI = {
 
   refreshGames: () => ipcRenderer.invoke("lcu:refresh"),
 
-  getProfileData: (gameName: string, tagLine: string, platform: string, force = false) =>
-    ipcRenderer.invoke("riot:profile", gameName, tagLine, platform, force),
   startDataDownload: (options: DataDownloadOptions) =>
     ipcRenderer.invoke("data-download:start", options),
   continueDataDownload: () => ipcRenderer.invoke("data-download:continue"),
@@ -326,7 +270,6 @@ const api: ElectronAPI = {
   },
 
   getLcuStatus: () => ipcRenderer.invoke("lcu:status"),
-  getLiveGame: () => ipcRenderer.invoke("lcu:live-game"),
   getLiveFull: () => ipcRenderer.invoke("lcu:live-full"),
   getLiveHistory: () => ipcRenderer.invoke("lcu:live-history"),
   getLiveSession: () => ipcRenderer.invoke("lcu:live-session"),
@@ -365,12 +308,8 @@ const api: ElectronAPI = {
 
   getChampionSkins: (championId: number) => ipcRenderer.invoke("dragon:champion-skins", championId),
 
-  getChampionItemStats: (
-    championId: number | null,
-    patch?: string,
-    queue?: number,
-    account?: string,
-  ) => ipcRenderer.invoke("db:champion-item-stats", championId, patch, queue, account),
+  getChampionItemStats: (championId: number, patch?: string, queue?: number, account?: string) =>
+    ipcRenderer.invoke("db:champion-item-stats", championId, patch, queue, account),
 
   getChampionSkillOrders: (championId: number, patch?: string, queue?: number, account?: string) =>
     ipcRenderer.invoke("db:champion-skill-orders", championId, patch, queue, account),
@@ -438,8 +377,9 @@ const api: ElectronAPI = {
   getCurrentSummonerProfileIcon: () => ipcRenderer.invoke("lcu:current-summoner-icon"),
   getCurrentSummoner: () => ipcRenderer.invoke("lcu:current-summoner"),
   getProfileExtras: () => ipcRenderer.invoke("lcu:profile-extras"),
+  getChampionMastery: (championId: number) =>
+    ipcRenderer.invoke("lcu:champion-mastery", championId),
   getDebugEnabled: () => ipcRenderer.invoke("dbg:get"),
-  setDebugEnabled: (enabled: boolean) => ipcRenderer.invoke("dbg:set", enabled),
 
   onStatusChanged: (callback: (status: LcuStatus) => void) => {
     const handler = (_event: unknown, status: LcuStatus) => callback(status);
@@ -453,6 +393,13 @@ const api: ElectronAPI = {
     ipcRenderer.on("lcu:games-updated", handler);
     return () => ipcRenderer.removeListener("lcu:games-updated", handler);
   },
+
+  onEditMenu: (callback: (request: EditMenuRequest) => void) => {
+    const handler = (_event: unknown, request: EditMenuRequest) => callback(request);
+    ipcRenderer.on("edit-menu:open", handler);
+    return () => ipcRenderer.removeListener("edit-menu:open", handler);
+  },
+  runEdit: (command: EditCommand) => ipcRenderer.invoke("edit-menu:run", command),
 
   onConfirmAsk: (callback: (request: ConfirmRequest) => void) => {
     const handler = (_event: unknown, request: ConfirmRequest) => callback(request);
@@ -468,6 +415,7 @@ const api: ElectronAPI = {
   isAutoStartSupported: () => ipcRenderer.invoke("autostart:supported"),
 
   setSetting: (key: string, value: string) => ipcRenderer.invoke("settings:set", key, value),
+  setZoom: (factor: number) => webFrame.setZoomFactor(factor),
 
   exportData: () => ipcRenderer.invoke("data:export"),
   getDbStats: () => ipcRenderer.invoke("data:get-db-stats"),

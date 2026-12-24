@@ -21,6 +21,8 @@ export function useJobs() {
       }
       setState((current) => {
         if (!current) return current;
+        // The same list, so the log is not drawn again for progress alone
+        if (update.logs.length === 0) return { jobs: update.jobs, logs: current.logs };
         const logs = [...current.logs];
         pushCapped(logs, update.logs, MAX_LOGS);
         return { jobs: update.jobs, logs };

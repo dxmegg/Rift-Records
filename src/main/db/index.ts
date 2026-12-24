@@ -25,6 +25,10 @@ export {
   saveLiveGameData,
   getLiveGameData,
   savePostGameData,
+  saveGameExtra,
+  getGameExtra,
+  hasGameExtra,
+  listGamesMissingSummary,
   getRecentPostGameData,
 } from "./live-stats";
 export type { LiveStatRecording } from "./live-stats";
@@ -61,7 +65,6 @@ export { fillTimelineDeaths, getDeathSummary } from "./deaths";
 export {
   insertGameFull,
   refreshParticipantTelemetry,
-  setParticipantPentakillTime,
   backfillMissingTrackedRows,
   findOwnerRow,
   insertTrackedStatsOnly,
@@ -85,7 +88,6 @@ export {
   unpackRaw,
   realPuuid,
   displayName,
-  normalizeTeamPosition,
   participantRowsFromRaw,
   participantStatements,
   writeParticipants,
@@ -98,11 +100,9 @@ export {
   getChampionQueueStats,
   getChampionRoleStats,
   getChampionKeystones,
-  getChampionRuneStats,
   getChampionAllyStats,
   getOtherPlayersStats,
   getChampionWeeklyWinRate,
-  getChampionWeeklyMetrics,
   getChampionMatchupList,
   getAugmentStatsAll,
   getDashboardData,
@@ -114,9 +114,6 @@ export {
   getOwnedRuneStats,
   getGlobalChampionDetail,
   getChampionDetailStats,
-  getChampionChallengeAggregates,
-  getChampionTeamObjectives,
-  getChampionStatBaseline,
   getChampionSkillOrders,
   getChampionRecords,
   getTrendsData,
@@ -132,7 +129,6 @@ export {
 } from "./stats";
 export type { ChampionRecord, ChampionRecordsResult } from "./stats";
 export type { ActivityHeatmapDay } from "./stats";
-export type { ChampionTeamObjectives } from "./stats";
 export {
   upsertSummoner,
   saveAccountSnapshot,
@@ -147,7 +143,6 @@ export {
   getProfile,
   getAllPuuids,
   getVisiblePuuids,
-  getResolvedPlatform,
   listSavedSummoners,
   deleteSavedSummoner,
   handOverOwnedGames,
@@ -202,8 +197,6 @@ export {
   listDownloadTargets,
   getTimelineStatus,
   getTimeline,
-  getChampionTimelineAverages,
-  getChampionKillDeathPositions,
   insertTimeline,
   markTimelineFetchError,
   reparsedTimelines,

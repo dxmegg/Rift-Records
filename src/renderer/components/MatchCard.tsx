@@ -26,7 +26,7 @@ import { RuneCompact } from "./RuneSetup";
 // Keep loadouts in the row at desktop widths. At narrower list widths they wrap below
 // the metrics without shifting the column labels.
 const GRID =
-  "grid-cols-[72px_minmax(138px,1.3fr)_60px_minmax(95px,0.8fr)_minmax(75px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(43px,0.5fr)] @min-[1100px]:grid-cols-[70px_minmax(140px,1.3fr)_60px_minmax(87px,0.8fr)_minmax(80px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(43px,0.5fr)_152px_74px_minmax(112px,0.9fr)] @min-[1400px]:grid-cols-[86px_minmax(185px,1.4fr)_72px_minmax(110px,1fr)_repeat(3,minmax(95px,1fr))_minmax(87px,0.85fr)_64px_180px_100px_minmax(148px,1.1fr)]";
+  "grid-cols-[72px_minmax(138px,1.3fr)_60px_minmax(95px,0.8fr)_minmax(75px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(43px,0.5fr)] @min-[1100px]:grid-cols-[70px_minmax(128px,1.3fr)_60px_minmax(82px,0.8fr)_minmax(72px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(46px,0.5fr)_152px_84px_minmax(93px,0.9fr)] @min-[1400px]:grid-cols-[86px_minmax(185px,1.4fr)_72px_minmax(110px,1fr)_repeat(3,minmax(95px,1fr))_minmax(87px,0.85fr)_64px_180px_100px_minmax(148px,1.1fr)]";
 
 export const MATCH_LIST_CLASS = "@container min-w-[790px]";
 
@@ -169,9 +169,8 @@ export const MatchCard = memo(function MatchCard({
   const pctOf = (v: number, max: number) => (max > 0 ? Math.min(100, (v / max) * 100) : 0);
   const ratio = kdaRatio(match.kills, match.deaths, match.assists);
   const augmentIds = parseAugmentIds(match.augment_ids).slice(0, 6);
-  // 1-3 augments sit in one row, 4 in a 2x2 block, 5-6 in two rows of three
-  const augmentCols =
-    augmentIds.length <= 3 ? Math.max(augmentIds.length, 1) : augmentIds.length === 4 ? 2 : 3;
+  // The wide layout's augment column holds two icons side by side; 5-6 get three smaller rows
+  const augmentCols = Math.min(augmentIds.length, 2) || 1;
   const runeIds = parseRuneIds(match.rune_ids);
   const runeSetup = splitRuneSelections(runeIds, match.primary_style, match.secondary_style);
   const items = [match.item0, match.item1, match.item2, match.item3, match.item4, match.item5];
@@ -192,7 +191,7 @@ export const MatchCard = memo(function MatchCard({
   // The pill and portrait frame mark the result
   const band = {
     win: "bg-lol-win text-on-win",
-    loss: "bg-lol-loss text-white",
+    loss: "keep-white bg-lol-loss text-white",
     remake: "bg-white/10 text-lol-text",
   }[tone];
   const iconFrame = {
@@ -216,20 +215,20 @@ export const MatchCard = memo(function MatchCard({
         onClick={activate}
         onKeyDown={onKeyDown}
         onContextMenu={onContextMenu && ((e) => onContextMenu(e, match))}
-        className={`group/card relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] items-center gap-x-2 gap-y-2 overflow-hidden rounded-panel border border-line bg-lol-card py-3 hover:border-line-hover @min-[1100px]:min-h-[94px] @min-[1400px]:min-h-[110px] @min-[1100px]:gap-y-0 @min-[1100px]:py-0${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-8 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
+        className={`group/card relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] light:[text-shadow:0_1px_8px_var(--theme-card)] items-center gap-x-2 gap-y-2 overflow-hidden rounded-panel border border-line bg-lol-card py-3 hover:border-line-hover @min-[1100px]:min-h-[94px] @min-[1400px]:min-h-[110px] @min-[1100px]:gap-y-0 @min-[1100px]:py-0 compact:gap-y-1 compact:py-1 compact:@min-[1100px]:min-h-[68px] compact:@min-[1400px]:min-h-[76px] compact:@min-[1100px]:py-0${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-8 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
       >
         {splashKey && (
           // A scrim keeps the text readable; on hover it lifts and the art comes forward
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-12 -z-10 w-[40%] overflow-hidden [mask-image:linear-gradient(90deg,black_30%,transparent)]"
+            className="pointer-events-none absolute inset-y-0 left-12 -z-10 w-[40%] overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_30%,black_45%,transparent)]"
           >
             <img
               src={CHAMPION_CENTERED_URL(splashKey)}
               alt=""
               loading="lazy"
               decoding="async"
-              className={`h-full w-full object-cover object-[50%_32%] transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${isRemake ? "opacity-20 grayscale" : "opacity-60 group-hover/card:opacity-90"}`}
+              className={`h-full w-full object-cover object-[50%_32%] transition-opacity duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${isRemake ? "opacity-20 grayscale" : "opacity-60 light:opacity-40 group-hover/card:opacity-90"}`}
               onError={(e) => {
                 e.currentTarget.style.display = "none";
               }}
@@ -238,7 +237,7 @@ export const MatchCard = memo(function MatchCard({
           </div>
         )}
         {/* The result remains aligned with both rows in the compact layout. */}
-        <div className="-my-3 row-span-2 flex flex-col items-center justify-center gap-0.5 self-stretch px-2 text-center @min-[1100px]:m-0 @min-[1100px]:row-span-1">
+        <div className="-my-3 compact:-my-1 compact:@min-[1100px]:my-0 row-span-2 flex flex-col items-center justify-center gap-0.5 self-stretch px-2 text-center @min-[1100px]:m-0 @min-[1100px]:row-span-1">
           <span className={`rounded-full px-3 py-0.5 text-caption font-semibold ${band}`}>
             {isRemake ? "Remake" : isWin ? "Win" : "Loss"}
           </span>
@@ -248,16 +247,16 @@ export const MatchCard = memo(function MatchCard({
           <span className="text-[13px] text-lol-text">{formatTimeAgo(gameEndedAt(match))}</span>
         </div>
 
-        <div className="flex min-w-0 items-center gap-3 py-3">
+        <div className="flex min-w-0 items-center gap-3 py-3 compact:py-1">
           <ChampionIcon
             championId={match.champion_id}
             size={62}
-            className={`size-[50px]! @min-[1400px]:size-[62px]! shrink-0 rounded-tile border object-cover ${iconFrame}`}
+            className={`size-[50px]! @min-[1400px]:size-[62px]! compact:size-[42px]! compact:@min-[1400px]:size-[48px]! shrink-0 rounded-tile border object-cover ${iconFrame}`}
           />
           <div className="min-w-0">
             <div
               title={championName}
-              className="font-display text-name font-bold leading-tight text-lol-text-bright [overflow-wrap:anywhere]"
+              className="font-display text-title font-bold leading-tight text-lol-text-bright [overflow-wrap:anywhere] @min-[1400px]:text-name"
             >
               {championName}
             </div>
@@ -360,7 +359,7 @@ export const MatchCard = memo(function MatchCard({
           {isAugmentQueue(match.queue_id) ? (
             <div
               // One row in the compact layout, the balanced block in the wide one
-              className="grid gap-1 @min-[1400px]:[zoom:1.2] [grid-template-columns:repeat(var(--all),34px)] @min-[1100px]:[grid-template-columns:repeat(var(--cols),34px)]"
+              className={`grid gap-1 ${augmentIds.length > 4 ? "@min-[1100px]:[zoom:0.76] @min-[1400px]:[zoom:0.92]" : "@min-[1400px]:[zoom:1.2]"} [grid-template-columns:repeat(var(--all),34px)] @min-[1100px]:[grid-template-columns:repeat(var(--cols),34px)]`}
               style={
                 {
                   "--all": Math.max(augmentIds.length, 1),
@@ -404,7 +403,7 @@ export const MatchCard = memo(function MatchCard({
           )}
         </div>
 
-        <div className="col-span-3 flex flex-wrap content-center gap-1 @min-[1100px]:col-span-1 @min-[1100px]:grid @min-[1100px]:grid-cols-2 @min-[1100px]:justify-center @min-[1100px]:py-2">
+        <div className="col-span-3 flex flex-wrap content-center gap-1 @min-[1100px]:col-span-1 @min-[1100px]:justify-center @min-[1100px]:py-2 compact:@min-[1100px]:py-1">
           {MULTIKILLS.map(({ key, label, tone: pill }) =>
             match[key] > 0 ? (
               <span

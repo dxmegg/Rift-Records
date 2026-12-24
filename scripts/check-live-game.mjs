@@ -11,6 +11,7 @@ function resolveTypeScript(specifier, context, next) {
 }
 
 const loader = registerHooks({ resolve: resolveTypeScript });
+const { livePlayerKey } = await import("../src/shared/live-identity.ts");
 const { normalizeLiveSnapshot } = await import("../src/shared/live-snapshot.ts");
 const {
   advanceLiveSession,
@@ -26,6 +27,7 @@ const {
   statGroups,
   isZeroRow,
   newBests,
+  skillPriority,
   teamOfBuilding,
   turretLabel,
   inhibLabel,
@@ -119,6 +121,14 @@ test("item value uses the full shop price, not the last combine cost", () => {
     ).players[0];
   assert.equal(value([item(3031, 725), item(220013, 0)]).itemValue, 3450);
   assert.ok(value([item(9999, 500)]).missing.includes("itemValue"));
+});
+
+test("players whose name the game hides stay apart", () => {
+  const { players } = snapshot({
+    ...rawGame(1),
+    allPlayers: ["Ahri", "Jinx"].map((championName) => ({ riotId: "#", championName })),
+  });
+  assert.deepEqual(players.map(livePlayerKey), ["|Ahri", "|Jinx"]);
 });
 
 test("unresolved ability name templates are blanked, keeping the ability", () => {
@@ -383,6 +393,11 @@ test("the main-process recorder saves from the game endpoint without a renderer"
           }
           const stream = Object.assign(new EventEmitter(), { statusCode: 200, setEncoding() {} });
           receive(stream);
+          if (response === "cut") {
+            stream.emit("data", "{");
+            stream.emit("error", Object.assign(new Error("aborted"), { code: "ECONNRESET" }));
+            return;
+          }
           stream.emit("data", JSON.stringify(response));
           stream.emit("end");
         });
@@ -426,7 +441,8 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     discoveryAvailable = false;
     setStatus("ingame");
 
-    const { recordTick, persistRecording } = await import("../src/main/lcu/live.ts");
+    const { recordTick, persistRecording, getLiveHistory } =
+      await import("../src/main/lcu/live.ts");
     await recordTick();
     assert.equal(saves[0][0], 10);
     assert.equal(saves[0][1], "local-fixture");
@@ -435,6 +451,8 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     // A recording started mid-game carries on from the saved one instead of replacing it
     assert.equal(saves[0][2].series[0].t, 1);
     assert.equal(saves[0][2].itemLog[0].p, "gone");
+    // The live view gets only your own purchases, not the whole lobby's
+    assert.ok(getLiveHistory().log.items.every((e) => e.p !== "gone"));
     assert.equal(globalThis.__liveRecorderFixture.peaks.abilityPower, 9999);
     // An item the list does not know asks for a fresh list, once however often it is seen
     response = rawGame(25);
@@ -442,6 +460,10 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     await recordTick();
     await recordTick();
     assert.deepEqual(globalThis.__liveRecorderFixture.refreshed, ["items"]);
+    assert.ok(
+      getLiveHistory().log.items.some((e) => e.id === 424242),
+      "your purchase is listed",
+    );
     response = null;
     for (let attempt = 0; attempt < 4; attempt++) await recordTick();
     assert.equal(saves.length, 1, "LCU still identifies this match during the timeout");
@@ -469,8 +491,27 @@ test("the main-process recorder saves from the game endpoint without a renderer"
       globalThis.__liveRecorderFixture.errorCode = code;
       assert.equal((await fetchLiveFull()).readFailed, failed, code);
     }
+    // The game closed halfway through its answer: a failed read, not one that never ends
+    response = "cut";
+    const late = new Promise((resolve) => setTimeout(resolve, 5_000).unref());
+    assert.equal((await Promise.race([fetchLiveFull(), late]))?.readFailed, true);
   } finally {
     recorderLoader.deregister();
     delete globalThis.__liveRecorderFixture;
   }
+});
+
+test("skill max order merges full orders by priority", () => {
+  const rows = skillPriority([
+    { order: "1,2,3,1,1,4,1,3,1,4,3,3,3,4,2", picks: 2 },
+    { order: "1,3,2,1,1,4,1,3,1,4,3,3,3,4,2", picks: 1 },
+    { order: "2,1,3,2,2,4,2,1,2,4,1,1,1,4,3", picks: 1 },
+  ]);
+  assert.deepEqual(rows, [
+    { order: "Q > E > W", picks: 3 },
+    { order: "W > Q > E", picks: 1 },
+  ]);
+  // Only Q maxed: the other two go by points. Udyr levels slot 4 like a basic ability
+  assert.equal(skillPriority([{ order: "1,1,1,1,1,3,3,2,3", picks: 1 }])[0].order, "Q > E > W");
+  assert.equal(skillPriority([{ order: "4,4,4,4,4,1,1,2", picks: 1 }])[0].order, "R > Q > W > E");
 });

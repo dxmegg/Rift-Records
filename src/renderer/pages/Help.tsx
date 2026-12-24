@@ -1,0 +1,77 @@
+import { ChevronDown } from "lucide-react";
+import { Panel } from "../components/Panel";
+import { PageHeader } from "../components/SplashHero";
+
+const SECTIONS: { title: string; items: [question: string, answer: string][] }[] = [
+  {
+    title: "Rift Rating",
+    items: [
+      [
+        "What is Rift Rating?",
+        "A score from 10 to 100 for how you played one match. It grades your own game: winning or losing adds nothing.",
+      ],
+      [
+        "What goes into it?",
+        "KDA, kill participation, damage dealt, damage taken and mitigated, healing and shielding, crowd control and gold. Summoner's Rift adds objectives, vision and CS. The weights depend on how you played (tank, support, damage and so on), and multikills or a clear damage lead add a bonus.",
+      ],
+      [
+        "Where do I see why I got a score?",
+        "Hover a score to see each part and your place in the lobby, or click it to open the breakdown.",
+      ],
+      [
+        "What are MVP and ACE?",
+        "MVP is the best player of the winning team, ACE the best of the losing team.",
+      ],
+      [
+        "Why does a match have no score?",
+        "Remakes, custom games and lobbies without a single kill are not scored.",
+      ],
+      [
+        "A score looks wrong or is missing",
+        "Open Tools → Repair Center and run Recalculate scores.",
+      ],
+    ],
+  },
+  {
+    title: "Data and backups",
+    items: [
+      [
+        "Where is my data?",
+        "On this computer, in %APPDATA%\\rift-records unless you chose other folders in Settings. There is no Rift Records account. The Storage page shows what is kept.",
+      ],
+      [
+        "Are backups made automatically?",
+        "With automatic backups turned on, a weekly and a monthly snapshot are taken. Before risky steps such as an import or a delete, Rift Records asks about a backup. The newest snapshot of each kind is kept, and so is an older one that holds more than twice as many games.",
+      ],
+      [
+        "How do I move my data to another computer?",
+        "In Settings → Backups, use Export to save your matches to a file, then Import on the other computer.",
+      ],
+      ["Does uninstalling delete my matches?", "No, unless you choose to delete them."],
+    ],
+  },
+];
+
+export default function Help() {
+  return (
+    <>
+      <PageHeader titleStyle="utility" artKey="Soraka" title="Help" />
+      <div className="grid max-w-3xl gap-4">
+        {SECTIONS.map((section) => (
+          <Panel key={section.title}>
+            <h2 className="text-section font-bold text-lol-text-bright">{section.title}</h2>
+            {section.items.map(([question, answer]) => (
+              <details key={question} className="group border-b border-lol-border/50 last:border-0">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-body font-medium text-lol-text-bright">
+                  {question}
+                  <ChevronDown className="size-4 shrink-0 text-lol-text transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="pb-3 text-body text-lol-text">{answer}</p>
+              </details>
+            ))}
+          </Panel>
+        ))}
+      </div>
+    </>
+  );
+}

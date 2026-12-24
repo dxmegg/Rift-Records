@@ -49,12 +49,8 @@ export function ManagerHeader({ title }: { title: keyof typeof PANEL_HELP | "Dat
   const help = title === "Data Downloader" ? null : PANEL_HELP[title];
   return (
     <div className="space-y-1.5">
-      <Link
-        to="/settings"
-        state={{ tab: "manager" }}
-        className="text-caption text-lol-text hover:text-lol-text-bright"
-      >
-        ← Database Manager
+      <Link to="/tools" className="text-caption text-lol-text hover:text-lol-text-bright">
+        ← Tools
       </Link>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="font-display text-headline font-bold leading-none text-lol-text-bright">

@@ -7,7 +7,8 @@ import {
   useRuneData,
   useSummonerSpellData,
 } from "../../hooks/useChampions";
-import { STAT_ITEM_ICONS, spellIdByName, statIconUrl } from "../../lib/live";
+import { loadAsset } from "../../lib/dragonAsset";
+import { STAT_ITEM_ICONS, spellIdByName, STAT_SPRITE_RATIOS, statIconUrl } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import RuneIcon from "../RuneIcon";
 import SummonerSpellIcon from "../SummonerSpellIcon";
@@ -118,7 +119,7 @@ function StatItemIcon({ itemId, label, size }: { itemId: number; label: string; 
     void (async () => {
       const version = await getChampionDataVersion();
       if (!version || version === "none") return;
-      const cached = await window.api.cacheDragonAsset(
+      const cached = await loadAsset(
         `https://ddragon.leagueoflegends.com/cdn/${version}/img/item/${itemId}.png`,
       );
       if (!cancelled && cached) setSrc(cached);
@@ -143,16 +144,19 @@ export function StatIcon({
 }) {
   const [failed, setFailed] = useState(false);
   const url = statIconUrl(iconKey);
+  const ratio = iconKey ? STAT_SPRITE_RATIOS[iconKey] : undefined;
   if (url && !failed) {
     return (
       <img
         src={url}
         alt=""
         width={size}
-        height={size}
+        height={ratio ? size / ratio : size}
+        // The global img rule sets height: auto, which would show both halves of a sprite
+        style={ratio ? { width: size, height: size / ratio } : undefined}
         loading="lazy"
         onError={() => setFailed(true)}
-        className="shrink-0"
+        className={ratio ? "shrink-0 object-cover object-top" : "shrink-0"}
       />
     );
   }

@@ -1,7 +1,7 @@
 import type { OwnedItemStats, OwnedItemStatsResult } from "../../shared/api";
 
 // Writes call invalidateAllCaches, so this only bounds how stale a missed path can get
-const DEFAULT_TTL_MS = 5 * 60_000;
+export const DEFAULT_TTL_MS = 5 * 60_000;
 const MAX_ENTRIES = 200;
 
 interface Entry {

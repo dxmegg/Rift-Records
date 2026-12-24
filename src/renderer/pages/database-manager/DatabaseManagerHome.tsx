@@ -13,17 +13,17 @@ import { getLastBackupCheck } from "../../lib/lastBackupCheck";
 import { STATE_LABELS } from "../../components/jobs/JobPanel";
 import { REPAIR_TOOLS } from "../../../shared/repairs";
 
-// Database Manager: what the database holds and the state of each tool, each opening its page
+// The Tools cabinet: what the database holds and each tool with its state, sorted into folders
 
 const PAGE_OF: Record<string, string> = {
-  download: "/wip/database-manager/downloader",
-  scan: "/wip/database-manager/scanner",
-  repair: "/wip/database-manager/repair",
-  backup: "/wip/database-manager/backups",
-  accounts: "/wip/database-manager/accounts",
-  static: "/wip/database-manager/static",
-  maintenance: "/wip/database-manager/maintenance",
-  tables: "/wip/database-manager/tables",
+  download: "/tools/downloader",
+  scan: "/tools/scanner",
+  repair: "/tools/repair",
+  backup: "/tools/backups",
+  accounts: "/tools/accounts",
+  static: "/tools/static",
+  maintenance: "/tools/maintenance",
+  tables: "/tools/tables",
 };
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -42,7 +42,7 @@ function Card({ title, to, children }: { title: string; to?: string; children: R
   const body = (
     <Panel
       variant="tile"
-      className={`flex flex-col gap-3 ${to ? "h-full min-h-60 [&>p:last-child:nth-child(n+3)]:mt-auto" : "col-span-full"}`}
+      className={`flex flex-col gap-3 ${to ? "h-full min-h-60 [&>p:last-child:nth-child(n+3)]:mt-auto" : ""}`}
     >
       <div className="flex items-baseline justify-between gap-2">
         <div className="font-display text-title font-semibold text-lol-text-bright">{title}</div>
@@ -63,6 +63,15 @@ function Card({ title, to, children }: { title: string; to?: string; children: R
     >
       {body}
     </Link>
+  );
+}
+
+function Folder({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-3">
+      <h2 className="font-display text-title font-semibold text-lol-text-bright">{title}</h2>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{children}</div>
+    </section>
   );
 }
 
@@ -212,8 +221,7 @@ function MaintenanceLine({ lastEnded }: { lastEnded: string | null }) {
   return <p className="text-body text-fg">{line ?? "Loading…"}</p>;
 }
 
-// embedded: inside the Settings tab, which already names it
-export default function DatabaseManagerHome({ embedded = false }: { embedded?: boolean }) {
+export default function DatabaseManagerHome() {
   const { jobs, ready, error, now } = useJobs();
   const running = jobs.filter(isActive);
   const lastEnded = jobs.filter((job) => !isActive(job)).at(-1)?.id ?? null;
@@ -226,20 +234,18 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
-      {!embedded && (
-        <PageHeader
-          artKey="Bard"
-          title={<span className="block text-[0.67em] tracking-[-0.06em]">Database Manager</span>}
-          chips={false}
-        />
-      )}
+      <PageHeader
+        artKey="Bard"
+        title={<span className="block text-[0.67em] tracking-[-0.06em]">Tools</span>}
+        chips={false}
+      />
 
       {running.map((job) => {
         const { percent } = jobStats(job, now);
         return (
           <Link
             key={job.id}
-            to={PAGE_OF[job.kind] ?? "/wip/database-manager/jobs"}
+            to={PAGE_OF[job.kind] ?? "/tools/jobs"}
             className="rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
           >
             <Panel>
@@ -253,11 +259,12 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
         );
       })}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <Card title="Overview">
-          <Overview lastEnded={lastEnded} />
-        </Card>
-        <Card title="Data Downloader" to="/wip/database-manager/downloader">
+      <Card title="Overview">
+        <Overview lastEnded={lastEnded} />
+      </Card>
+
+      <Folder title="Get data">
+        <Card title="Data Downloader" to="/tools/downloader">
           <p className="text-body text-lol-text">
             Every download source, with limits, results and logs.
           </p>
@@ -265,7 +272,21 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
             {lastDownload ? jobLine(lastDownload) : "Nothing has run yet in this session."}
           </p>
         </Card>
-        <Card title="Database Scanner" to="/wip/database-manager/scanner">
+        <Card title="Static data" to="/tools/static">
+          <p className="text-body text-fg-muted">
+            Champion, item and augment data the views draw from, and the ids it does not know.
+          </p>
+        </Card>
+        <Card title="Accounts" to="/tools/accounts">
+          <p className="text-body text-fg-muted">
+            Every saved account's rank, mastery and challenges, refreshed as a job.
+          </p>
+          <AccountsLine lastEnded={lastEnded} />
+        </Card>
+      </Folder>
+
+      <Folder title="Fix">
+        <Card title="Database Scanner" to="/tools/scanner">
           <p className="text-body text-lol-text">
             Which stored games lack data the app shows or disagree with themselves.
           </p>
@@ -275,12 +296,7 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
               : "No scan yet in this session."}
           </p>
         </Card>
-        <Card title="Game Inspector" to="/wip/database-manager/game">
-          <p className="text-body text-lol-text">
-            Everything stored about one game, table by table, and each check for it.
-          </p>
-        </Card>
-        <Card title="Repair Center" to="/wip/database-manager/repair">
+        <Card title="Repair Center" to="/tools/repair">
           <p className="text-body text-lol-text">
             {REPAIR_TOOLS.length} repair tools, each as a job with its backup question.
           </p>
@@ -290,35 +306,35 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
               : "No repair yet in this session."}
           </p>
         </Card>
-        <Card title="Backups" to="/wip/database-manager/backups">
+        <Card title="Game Inspector" to="/tools/game">
+          <p className="text-body text-lol-text">
+            Everything stored about one game, table by table, and each check for it.
+          </p>
+        </Card>
+      </Folder>
+
+      <Folder title="Keep safe">
+        <Card title="Backups" to="/tools/backups">
           <p className="text-body text-lol-text">
             Every backup, checked or compared with the current database.
           </p>
           <BackupsCard lastEnded={lastEnded} />
         </Card>
-        <Card title="Accounts" to="/wip/database-manager/accounts">
-          <p className="text-body text-fg-muted">
-            Every saved account's rank, mastery and challenges, refreshed as a job.
-          </p>
-          <AccountsLine lastEnded={lastEnded} />
-        </Card>
-        <Card title="Static data" to="/wip/database-manager/static">
-          <p className="text-body text-fg-muted">
-            Champion, item and augment data the views draw from, and the ids it does not know.
-          </p>
-        </Card>
-        <Card title="Maintenance" to="/wip/database-manager/maintenance">
+        <Card title="Maintenance" to="/tools/maintenance">
           <p className="text-body text-fg-muted">
             Size of every table and index, and compacting the file at the next start.
           </p>
           <MaintenanceLine lastEnded={lastEnded} />
         </Card>
-        <Card title="Table Browser" to="/wip/database-manager/tables">
+      </Folder>
+
+      <Folder title="Advanced">
+        <Card title="Table Browser" to="/tools/tables">
           <p className="text-body text-fg-muted">
             Read-only pages of any table, with player ids masked.
           </p>
         </Card>
-        <Card title="Jobs & Logs" to="/wip/database-manager/jobs">
+        <Card title="Jobs & Logs" to="/tools/jobs">
           <p className="text-body text-lol-text">Every job of this session and its log.</p>
           {error ? (
             <p className="text-body text-lol-loss-text">Could not load the jobs: {error}</p>
@@ -342,7 +358,15 @@ export default function DatabaseManagerHome({ embedded = false }: { embedded?: b
             </>
           )}
         </Card>
-      </div>
+      </Folder>
+
+      <Folder title="Score">
+        <Card title="Score simulator" to="/tools/score">
+          <p className="text-body text-fg-muted">
+            What makes your score: play with the stats of a recent match.
+          </p>
+        </Card>
+      </Folder>
     </div>
   );
 }

@@ -31,7 +31,7 @@ export function WindowControls() {
         type="button"
         onClick={() => window.api.closeWindow()}
         title="Close"
-        className="titlebar-no-drag flex h-8 w-8 items-center justify-center text-lol-text transition-colors hover:bg-lol-loss hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-loss"
+        className="keep-white titlebar-no-drag flex h-8 w-8 items-center justify-center text-lol-text transition-colors hover:bg-lol-loss hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-loss"
       >
         <XIcon className="h-3.5 w-3.5" />
       </button>

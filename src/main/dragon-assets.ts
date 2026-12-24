@@ -20,7 +20,9 @@ const DRAGON_ASSET_SCHEME = "dragon-asset";
 const DRAGON_IMAGE_DIR = "dragon-images";
 const ALLOWED_REMOTE_HOSTS = new Set(["raw.communitydragon.org", "ddragon.leagueoflegends.com"]);
 
-const sessionFailures = new Set<string>();
+// When a failed icon may be asked for again: never this session, or once a network outage may be over
+const retryAt = new Map<string, number>();
+const RETRY_AFTER_MS = 60_000;
 const loggedErrors = new Set<string>();
 
 function logUnexpectedOnce(remoteUrl: string, error: unknown): void {
@@ -137,15 +139,12 @@ async function downloadDragonAsset(remoteUrl: string): Promise<string | null> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
       logUnexpectedOnce(remoteUrl, error);
-      sessionFailures.add(remoteUrl);
+      retryAt.set(remoteUrl, Date.now() + RETRY_AFTER_MS);
       return null;
     }
   }
 
-  if (sessionFailures.has(remoteUrl) || !isAllowedRemoteUrl(remoteUrl)) {
-    sessionFailures.add(remoteUrl);
-    return null;
-  }
+  if (!isAllowedRemoteUrl(remoteUrl) || (retryAt.get(remoteUrl) ?? 0) > Date.now()) return null;
 
   try {
     let bytes: Buffer | null = null;
@@ -154,7 +153,7 @@ async function downloadDragonAsset(remoteUrl: string): Promise<string | null> {
         const response = await fetchOnAllowedHosts(remoteUrl);
         if (!response) {
           console.error(`[dragon-assets] redirected off the allowed hosts: ${hash.slice(0, 8)}`);
-          sessionFailures.add(remoteUrl);
+          retryAt.set(remoteUrl, Infinity);
           return null;
         }
         if (!response.ok) {
@@ -162,7 +161,10 @@ async function downloadDragonAsset(remoteUrl: string): Promise<string | null> {
             console.error(
               `[dragon-assets] ${response.status} after ${attempt + 1} attempts: ${remoteUrl}`,
             );
-            sessionFailures.add(remoteUrl);
+            retryAt.set(
+              remoteUrl,
+              RETRYABLE_STATUSES.has(response.status) ? Date.now() + RETRY_AFTER_MS : Infinity,
+            );
             return null;
           }
           console.warn(`[dragon-assets] retrying ${hash.slice(0, 8)} after ${response.status}`);
@@ -175,7 +177,7 @@ async function downloadDragonAsset(remoteUrl: string): Promise<string | null> {
       } catch (error) {
         if (attempt === MAX_FETCH_ATTEMPTS - 1) {
           console.error(`[dragon-assets] failed after ${attempt + 1} attempts ${hash.slice(0, 8)}`);
-          sessionFailures.add(remoteUrl);
+          retryAt.set(remoteUrl, Date.now() + RETRY_AFTER_MS);
           return null;
         }
         const reason = error instanceof Error ? error.message : String(error);
@@ -188,17 +190,17 @@ async function downloadDragonAsset(remoteUrl: string): Promise<string | null> {
       console.error(
         `[dragon-assets] failed after ${MAX_FETCH_ATTEMPTS} attempts ${hash.slice(0, 8)}`,
       );
-      sessionFailures.add(remoteUrl);
+      retryAt.set(remoteUrl, Date.now() + RETRY_AFTER_MS);
       return null;
     }
     await fs.promises.mkdir(path.dirname(localPath), { recursive: true });
     // Renamed into place: a half-written icon would count as downloaded forever
     await fs.promises.writeFile(`${localPath}.part`, bytes);
     await fs.promises.rename(`${localPath}.part`, localPath);
-    sessionFailures.delete(remoteUrl);
+    retryAt.delete(remoteUrl);
     return `${DRAGON_ASSET_SCHEME}://${hash}`;
   } catch (error) {
-    sessionFailures.add(remoteUrl);
+    retryAt.set(remoteUrl, Date.now() + RETRY_AFTER_MS);
     if (error instanceof TypeError || (error as { name?: string }).name === "TimeoutError") {
       return null;
     }

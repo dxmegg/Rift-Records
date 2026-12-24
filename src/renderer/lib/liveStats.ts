@@ -2,13 +2,14 @@ import { formatNumber } from "./format";
 
 export type PeakFormat = "int" | "pct" | "ratio" | "dec";
 
-export type PeakGroup = "offense" | "defense" | "sustain" | "utility";
+export type PeakGroup = "offense" | "defense" | "sustain" | "utility" | "score";
 
 export const PEAK_GROUPS: Array<{ id: PeakGroup; label: string }> = [
   { id: "offense", label: "Offensive" },
   { id: "defense", label: "Defensive" },
   { id: "sustain", label: "Sustain" },
-  { id: "utility", label: "Mobility, resources and progress" },
+  { id: "utility", label: "Mobility and resources" },
+  { id: "score", label: "Score and progress" },
 ];
 
 export type PeakRow = {
@@ -70,14 +71,14 @@ export const PEAK_ROWS: PeakRow[] = [
   { key: "attackRange", label: "Attack range", fmt: "int", group: "utility" },
   { key: "resourceMax", label: "Max mana", fmt: "int", group: "utility" },
   { key: "resourceRegenRate", label: "Mana regen", fmt: "dec", group: "utility" },
-  { key: "level", label: "Level", fmt: "int", group: "utility" },
-  { key: "kills", label: "Kills", fmt: "int", group: "utility" },
-  { key: "deaths", label: "Deaths", fmt: "int", group: "utility" },
-  { key: "assists", label: "Assists", fmt: "int", group: "utility" },
-  { key: "creepScore", label: "Minions killed", fmt: "int", group: "utility" },
-  { key: "wardScore", label: "Ward score", fmt: "dec", group: "utility" },
-  { key: "itemValue", label: "Item value", fmt: "int", group: "utility" },
-  { key: "gold", label: "Gold held", fmt: "int", group: "utility" },
+  { key: "level", label: "Level", fmt: "int", group: "score" },
+  { key: "kills", label: "Kills", fmt: "int", group: "score" },
+  { key: "deaths", label: "Deaths", fmt: "int", group: "score" },
+  { key: "assists", label: "Assists", fmt: "int", group: "score" },
+  { key: "creepScore", label: "Minions killed", fmt: "int", group: "score" },
+  { key: "wardScore", label: "Ward score", fmt: "dec", group: "score" },
+  { key: "itemValue", label: "Item value", fmt: "int", group: "score" },
+  { key: "gold", label: "Gold held", fmt: "int", group: "score" },
 ];
 
 export const ratioToPercent = (ratio: number): number => ratio * 100;

@@ -288,7 +288,7 @@ export function AboutSection() {
             >
               {altPortraits && "✓"}
             </span>
-            tryb woliber
+            Volibear mode
           </button>
         </ContextMenu>
       )}

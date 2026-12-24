@@ -2,7 +2,7 @@ import zlib from "zlib";
 import type { DeathSummary, DeathSummaryFilter } from "../../shared/api";
 import { storedDeaths, summarizeDeaths, type DeathGame } from "../../shared/deaths";
 import { db } from "../db";
-import { cachedQuery, invalidateAllCaches } from "./cache";
+import { cachedQuery, invalidateAllCaches, DEFAULT_TTL_MS } from "./cache";
 import { applyQueueFilter, statsSource, EXCLUDED_STATS_SQL } from "./filters";
 
 type Progress = (done: number, total: number) => void;
@@ -37,9 +37,9 @@ async function fill(onProgress: Progress): Promise<void> {
     }
   });
   // Small chunks with a pause, so the window keeps answering
-  for (let i = 0; i < ids.length; i += 20) {
-    chunk(ids.slice(i, i + 20));
-    onProgress(Math.min(i + 20, ids.length), ids.length);
+  for (let i = 0; i < ids.length; i += 5) {
+    chunk(ids.slice(i, i + 5));
+    onProgress(Math.min(i + 5, ids.length), ids.length);
     await new Promise((resolve) => setImmediate(resolve));
   }
   // A summary kept from before these games were counted is out of date
@@ -56,8 +56,11 @@ export function fillTimelineDeaths(onProgress: Progress): Promise<void> {
 
 export function getDeathSummary(filter: DeathSummaryFilter): DeathSummary {
   const { queue, account, days, patch, championId } = filter;
-  return cachedQuery("getDeathSummary", [queue, account, days, patch, championId], 60_000, () =>
-    summaryFromDb(filter),
+  return cachedQuery(
+    "getDeathSummary",
+    [queue, account, days, patch, championId],
+    DEFAULT_TTL_MS,
+    () => summaryFromDb(filter),
   );
 }
 

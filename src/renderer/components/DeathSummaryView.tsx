@@ -166,7 +166,6 @@ export function DeathSummaryView({
                 values={data.byMinute}
                 xLabels={data.byMinute.map((_, minute) => `${minute} min`)}
                 format={(v) => `${formatNumber(v)} deaths`}
-                yFormat={formatNumber}
                 color="var(--theme-loss)"
                 min={0}
                 height={170}

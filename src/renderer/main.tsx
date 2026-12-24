@@ -6,8 +6,17 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { initAppearance } from "./hooks/useAppearance";
+import { invalidateAccountsCache } from "./hooks/useChampions";
 import { initShowAllMode } from "./hooks/useShowAllMode";
+import {
+  ACTIVE_ACCOUNT_KEY,
+  ALL_ACCOUNTS_SENTINEL,
+  applyAccount,
+  broadcastActiveAccount,
+  getLastAccount,
+} from "./lib/accountsEvent";
 import { APPEARANCE_KEYS } from "./lib/appearance";
+import { ACTIVE_MODE_KEY, applyMode, parseMode } from "./lib/dataMode";
 import { initViewState } from "./lib/viewState";
 import { fadeInImages } from "./lib/motion";
 import { dbg } from "../shared/debug";
@@ -32,6 +41,18 @@ window.api
   .then(addQueueLabels)
   .catch(() => {});
 
+// Before any page listens, so the reload that follows asks for the accounts again
+window.api?.onGamesUpdated?.(invalidateAccountsCache);
+
+// A merge, import or restore can change the selected account behind the window's back
+window.api?.onGamesUpdated?.(async () => {
+  const before = getLastAccount();
+  const saved = await window.api.getSetting(ACTIVE_ACCOUNT_KEY).catch(() => before);
+  // Another account picked while waiting wins
+  const account = saved ?? ALL_ACCOUNTS_SENTINEL;
+  if (getLastAccount() === before && account !== before) broadcastActiveAccount(account);
+});
+
 // Pages read their remembered filters as they mount, so whether to remember at
 // all has to be settled before the first render.
 Promise.resolve(window.api?.getDebugEnabled?.())
@@ -41,15 +62,19 @@ Promise.resolve(window.api?.getDebugEnabled?.())
     return Promise.all([
       window.api?.getSetting?.("remember_filters"),
       window.api?.getSetting?.("show_all_mode"),
+      window.api?.getSetting?.(ACTIVE_MODE_KEY),
+      window.api?.getSetting?.(ACTIVE_ACCOUNT_KEY),
       ...APPEARANCE_KEYS.map((key) => window.api?.getSetting?.(key)),
     ]);
   })
   .catch(() => null)
   .then((settings) => {
-    const [remember, showAll, ...appearance] = settings ?? [];
+    const [remember, showAll, mode, account, ...appearance] = settings ?? [];
     initViewState(remember !== "false");
     initShowAllMode(showAll);
     initAppearance(appearance);
+    applyMode(parseMode(mode));
+    applyAccount(account ?? ALL_ACCOUNTS_SENTINEL);
     root.render(
       <ErrorBoundary>
         <App />

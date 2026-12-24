@@ -22,7 +22,7 @@ function PlayerCard({
       onClick={onPick}
       aria-pressed={picked}
       title={`${player.summonerName} · ${getChampionName(champData, player.championId)}`}
-      className={`group relative isolate flex min-h-[clamp(128px,calc(var(--cw,1200px)*0.118),200px)] min-w-0 flex-col justify-end overflow-hidden rounded-inner border bg-lol-card/85 text-left transition-colors hover:bg-lol-card-hover ${
+      className={`on-art group relative isolate flex min-h-[clamp(128px,calc(var(--cw,1200px)*0.118),200px)] min-w-0 flex-col justify-end overflow-hidden rounded-inner border bg-lol-card/85 text-left transition-colors hover:bg-lol-card-hover ${
         picked ? "border-lavender ring-1 ring-lavender" : "border-line"
       }`}
     >

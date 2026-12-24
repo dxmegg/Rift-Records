@@ -341,7 +341,7 @@ export default function Storage() {
             <Title
               aside={
                 <Link
-                  to="/wip/database-manager/backups"
+                  to="/tools/backups"
                   className="text-caption text-lol-crimson-bright hover:underline"
                 >
                   Restore a snapshot

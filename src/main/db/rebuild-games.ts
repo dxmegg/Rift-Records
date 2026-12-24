@@ -1,6 +1,6 @@
 import { db } from "../db";
 import { unpackRaw, writeTeamsAndBans } from "./payloads";
-import { rebuildParticipantsFromPayloads } from "./schema";
+import { alignOwnerPuuids, rebuildParticipantsFromPayloads } from "./schema";
 import { backfillScores } from "./scoring";
 import { reparsedTimelines } from "./timeline";
 
@@ -37,18 +37,7 @@ export function rebuildGamesFromRaw(gameIds: readonly number[]): RebuildResult {
       withRaw.push(row.game_id);
     }
     rebuildParticipantsFromPayloads(withRaw);
-    // The stored game holds the owner under its own form of the id; the app keeps the owner's row
-    // under the saved account's id (as reconcileOwnerPuuids does), so the views find it
-    db.prepare(
-      `UPDATE match_participants SET puuid = s.puuid
-         FROM summoner s
-        WHERE match_participants.game_id IN (SELECT value FROM json_each(?))
-          AND s.game_name IS NOT NULL
-          AND match_participants.game_name = s.game_name
-          AND (match_participants.tag_line IS s.tag_line OR match_participants.tag_line = s.tag_line)
-          AND match_participants.puuid IS NOT NULL
-          AND match_participants.puuid != s.puuid`,
-    ).run(JSON.stringify(withRaw));
+    alignOwnerPuuids(withRaw);
     // A stored timeline rebuilds even when the stored game is missing
     timelines = reparsedTimelines(gameIds.length, gameIds);
     backfillScores(withRaw);

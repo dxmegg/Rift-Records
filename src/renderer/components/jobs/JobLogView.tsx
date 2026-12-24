@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import type { LogLevel } from "../../../shared/data-download";
 import { filterLogs, type JobLogEntry } from "../../../shared/jobs";
 import { redact } from "../../../shared/log-format";
@@ -22,8 +22,15 @@ const LEVEL_CLASS: Record<LogLevel, string> = {
 
 const clock = (at: number) => new Date(at).toLocaleTimeString();
 
-// The jobs' log, newest first; with jobId only that job's lines
-export function JobLogView({ logs, jobId }: { logs: JobLogEntry[]; jobId?: string }) {
+// The jobs' log, newest first; with jobId only that job's lines. Up to 1,000 of them, so the clock
+// ticking on the page must not draw them again.
+export const JobLogView = memo(function JobLogView({
+  logs,
+  jobId,
+}: {
+  logs: JobLogEntry[];
+  jobId?: string;
+}) {
   const [level, setLevel] = useState<LogLevel | "all">("all");
   const [text, setText] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
@@ -97,4 +104,4 @@ export function JobLogView({ logs, jobId }: { logs: JobLogEntry[]; jobId?: strin
       </p>
     </Panel>
   );
-}
+});

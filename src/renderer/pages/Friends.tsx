@@ -1,4 +1,7 @@
 import { recentTeammates } from "../lib/matchSessions";
+
+import { rateColor, WinRate } from "../components/TrendRate";
+import { qualityMode } from "../../shared/queues";
 import { useViewState } from "../hooks/useViewState";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -46,8 +49,6 @@ const PODIUM = [
   "border-lol-border text-lol-text-bright",
 ];
 
-const rateClass = (rate: number) => (rate >= 50 ? "text-lol-win" : "text-lol-loss-text");
-
 // Leader tile: champion art behind the name and win rate, falling back to the plain card
 function LeaderTile({ row, caption, big }: { row: Row; caption: string; big?: boolean }) {
   const champData = useChampionData();
@@ -56,7 +57,7 @@ function LeaderTile({ row, caption, big }: { row: Row; caption: string; big?: bo
   return (
     <Link
       to={row.to}
-      className={`group relative flex min-w-0 overflow-hidden rounded-panel border border-line bg-lol-card transition-colors hover:border-lavender/60 ${
+      className={`on-art group relative flex min-w-0 overflow-hidden rounded-panel border border-line bg-lol-card transition-colors hover:border-lavender/60 ${
         big ? "min-h-[22rem] xl:min-h-0" : "min-h-[7.5rem] xl:min-h-0"
       }`}
     >
@@ -534,11 +535,17 @@ export default function Friends() {
                     <span className="text-lol-loss-text">{row.games - row.wins}L</span>
                   </span>
                   <span className="flex items-center gap-2">
-                    <span className={`w-14 text-title font-bold tabular-nums ${rateClass(rate)}`}>
-                      {rate.toFixed(1)}%
+                    <span className="w-14 text-title font-bold tabular-nums">
+                      <WinRate rate={rate} games={row.games} mode={qualityMode(queue)} />
                     </span>
-                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-lol-loss/40">
-                      <span className="block h-full bg-lol-win" style={{ width: `${rate}%` }} />
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                      <span
+                        className="block h-full"
+                        style={{
+                          width: `${rate}%`,
+                          backgroundColor: rateColor(rate, row.games, qualityMode(queue)),
+                        }}
+                      />
                     </span>
                   </span>
                   <span className="text-right text-body tabular-nums text-lol-text">
