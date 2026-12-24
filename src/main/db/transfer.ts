@@ -464,7 +464,7 @@ function importLegacyData(data: any): ImportResult {
     for (const setting of data.settings ?? []) {
       if (LOCAL_SETTINGS.has(setting?.key)) continue;
       try {
-        restoreSetting.run(setting.key, setting.value);
+        restoreSetting.run(setting.key, importedSetting(setting.key, setting.value));
       } catch (err: unknown) {
         console.warn("[db] v4 setting restore failed:", {
           key: setting?.key,
@@ -557,6 +557,26 @@ function importLegacyData(data: any): ImportResult {
   return { imported, total, skipped: total - imported };
 }
 
+// A file must not show an account hidden on this computer: the two lists are joined
+function importedSetting(key: string, value: unknown): unknown {
+  if (key !== "hidden_accounts") return value;
+  const list = (json: unknown): unknown[] => {
+    try {
+      const parsed: unknown = JSON.parse(String(json));
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return []; // not a list: it hides nothing
+    }
+  };
+  return JSON.stringify([...new Set([...list(getSetting(key)), ...list(value)])]);
+}
+
+// A file may hold games from another computer or person: the online ranking gets only games
+// played after this. Call before the first record is stored
+function skipImportedGames(): void {
+  if (getSetting("ladder_since")) setSetting("ladder_since", String(Date.now()));
+}
+
 // Writes whichever of the table's columns the record carries. Column names come from the
 // database, never from the file, so older and newer backups both fit.
 type Statement = { run: (...values: any[]) => unknown };
@@ -585,9 +605,6 @@ export async function importData(
   filePath: string,
   onProgress?: (progress: ImportProgress) => void,
 ): Promise<ImportDataResult> {
-  // A file may hold games from another computer or person: the online ranking gets only games
-  // played after this. Moved before the first record, so a running upload cannot pick one up
-  if (getSetting("ladder_since")) setSetting("ladder_since", String(Date.now()));
   const handle = await fs.promises.open(filePath, "r");
   const magic = Buffer.alloc(2);
   try {
@@ -604,6 +621,7 @@ export async function importData(
     if (!data || typeof data !== "object" || !Array.isArray(data.games)) {
       throw new Error("That file isn't a Rift Records backup");
     }
+    skipImportedGames();
     const result = importLegacyData(data);
     handOverOwnedGames();
     const { repaired: repairedScores } = await repairDerivedScores();
@@ -827,6 +845,7 @@ export async function importData(
         throw new Error("That file isn't a supported Rift Records backup (v6 or newer)");
       }
       headerSeen = true;
+      skipImportedGames();
       fileVersion = record.version;
       totalWeight = Object.entries(IMPORT_WEIGHTS).reduce(
         (sum, [type, weight]) => sum + (record.totals?.[type] ?? 0) * weight,
@@ -847,7 +866,7 @@ export async function importData(
         break;
       case "setting":
         if (!LOCAL_SETTINGS.has(record.data.key)) {
-          restoreSetting.run(record.data.key, record.data.value);
+          restoreSetting.run(record.data.key, importedSetting(record.data.key, record.data.value));
         }
         break;
       case "ignoredGame":

@@ -676,6 +676,8 @@ fs.writeFileSync(
 await openDb("local-imported");
 setSetting("auto_start", "false");
 setSetting("ladder_since", "1");
+await assert.rejects(importData(path.join(base, "missing.json.gz")));
+assert.equal(getSetting("ladder_since"), "1", "a failed import keeps the games waiting");
 for (const file of [oldFile, oldJson]) await importData(file);
 assert.ok(Number(getSetting("ladder_since")) > 1);
 assert.equal(getSetting("auto_start"), "false");
@@ -692,6 +694,19 @@ assert.deepEqual(
   consent.map((key) => getSetting(key)),
   [null, null, null, null],
 );
+
+// An import adds to the hidden accounts of this computer, it never shows one again
+setSetting("hidden_accounts", '["here"]');
+fs.writeFileSync(
+  oldJson,
+  JSON.stringify({
+    version: 4,
+    games: [],
+    settings: [{ key: "hidden_accounts", value: '["file"]' }],
+  }),
+);
+await importData(oldJson);
+assert.equal(getSetting("hidden_accounts"), '["here","file"]');
 
 // ---- an older file never erases account data nor rolls a newer account back ----
 await openDb("stale-summoner");
@@ -2342,6 +2357,11 @@ assert.deepEqual(
     "tripleKills win"
   ).split(" "),
 );
+
+// A recent game without its full stats waits for them
+db.prepare("UPDATE games SET game_creation = ? WHERE game_id = 2").run(Date.now());
+assert.deepEqual(pendingLadderGames(0, 10), [1]);
+db.prepare("UPDATE games SET game_creation = ? WHERE game_id = 2").run(since);
 
 // The account's games can be keyed by an older row's id: the uploader is then found by Riot ID
 db.prepare("UPDATE summoner SET puuid = ?").run("r".repeat(78));

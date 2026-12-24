@@ -548,8 +548,6 @@ export function createIndexes() {
   `);
 }
 
-// ---- Migrations ----
-//
 const LADDER_UPLOADS_SQL = `
     CREATE TABLE IF NOT EXISTS ladder_uploads (
       game_id INTEGER PRIMARY KEY,
@@ -557,6 +555,8 @@ const LADDER_UPLOADS_SQL = `
       result  TEXT NOT NULL
     );`;
 
+// ---- Migrations ----
+//
 // Stamped in PRAGMA user_version. Version 0 means the database predates
 // versioning, so it could be missing any subset of the columns v1 adds — which
 // is why each step checks for its column rather than assuming. A database that

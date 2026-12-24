@@ -1,7 +1,11 @@
 // Which games go to the online ranking, and what each upload holds
 import { LADDER_PLATFORMS, type LadderResult } from "../../shared/ladder";
-import { MAYHEM_QUEUE_IDS } from "../../shared/queues";
+import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM } from "../../shared/queues";
 import { db } from "../db";
+import { HAS_FULL_DATA } from "./timeline";
+
+// A sent game is never sent again, so it waits this long for its full stats before going as it is
+const FULL_DATA_WAIT_MS = 24 * 60 * 60 * 1000;
 
 // Exactly the fields of the server's MatchSchema (rift-ladder/src/schema.ts): it refuses unknown ones
 export interface LadderMatch {
@@ -53,11 +57,13 @@ export function pendingLadderGames(since: number, limit: number): number[] {
           AND ${SENDABLE} AND ${SHOWN} AND ${UPLOADER} IS NOT NULL
           AND LOWER(s.platform) IN (${LADDER_PLATFORMS.map((p) => `'${p}'`).join(",")})
           AND g.game_creation >= ?
+          -- the history service holds no custom Mayhem games
+          AND (g.game_creation < ? OR g.queue_id = ${QUEUE_ID_MAYHEM_CUSTOM} OR ${HAS_FULL_DATA})
           AND NOT EXISTS (SELECT 1 FROM ladder_uploads u WHERE u.game_id = g.game_id)
         ORDER BY g.game_creation
         LIMIT ?`,
     )
-    .all(since, limit) as { gameId: number }[];
+    .all(since, Date.now() - FULL_DATA_WAIT_MS, limit) as { gameId: number }[];
   return rows.map((row) => row.gameId);
 }
 
