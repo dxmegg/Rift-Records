@@ -196,15 +196,21 @@ export default function Friends() {
     () => window.api.getTeammateStats(queue, relation),
     [queue, relation],
   );
-  const champions = useScopedIpc<TeammateChampionStats[]>(
-    () => window.api.getTeammateChampions(queue, relation),
-    [queue, relation],
-  );
-
-  const groups = useScopedIpc<TeammateGroup[]>(() => window.api.getTeammateGroups(queue), [queue]);
   // Only your own side forms groups
   const shownSubject: Subject =
     relation === "enemies" && subject === "groups" ? "players" : subject;
+  // Each list scans every stored game on the one reader thread, so only the one on screen is read
+  const wantChampions = shownSubject === "champions";
+  const wantGroups = shownSubject === "groups";
+  const champions = useScopedIpc<TeammateChampionStats[] | null>(
+    () =>
+      wantChampions ? window.api.getTeammateChampions(queue, relation) : Promise.resolve(null),
+    [queue, relation, wantChampions ? 1 : 0],
+  );
+  const groups = useScopedIpc<TeammateGroup[] | null>(
+    () => (wantGroups ? window.api.getTeammateGroups(queue) : Promise.resolve(null)),
+    [queue, wantGroups ? 1 : 0],
+  );
 
   useEffect(() => {
     if (scopedQueue !== undefined) setQueue(scopedQueue);
@@ -455,7 +461,7 @@ export default function Friends() {
             </FilterChip>
           ))}
           <span className="ml-auto text-caption text-lol-text">
-            {formatNumber(shown.length)} {shownSubject}
+            {loading ? "" : `${formatNumber(shown.length)} ${shownSubject}`}
           </span>
           <SearchInput
             className="w-56 !bg-white/[0.065] !text-body"

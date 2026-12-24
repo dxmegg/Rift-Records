@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { memo, useMemo, useState } from "react";
+import { useNavigate, type NavigateFunction } from "react-router-dom";
 import type { MasteryChampion } from "../../shared/api";
 import type { SavedAccountData } from "../../shared/account-data";
 import ChampionIcon from "../components/ChampionIcon";
@@ -35,6 +35,54 @@ function combine(accounts: SavedAccountData[]): MasteryChampion[] {
   }
   return [...byChampion.values()].sort((a, b) => b.points - a.points);
 }
+
+// Memoized: the page redraws when the saved data is read again, usually with nothing changed
+const MasteryRow = memo(function MasteryRow({
+  championId,
+  name,
+  level,
+  points,
+  share,
+  rank,
+  navigate,
+}: {
+  championId: number;
+  name: string;
+  level: number;
+  points: number;
+  share: number;
+  rank: number | undefined;
+  navigate: NavigateFunction;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => navigate(`/champions/${championId}`)}
+      className="grid grid-cols-[40px_36px_minmax(140px,1fr)_72px_minmax(160px,2fr)_110px] items-center gap-3 border-t border-lol-border/40 px-2 py-3.5 text-left transition-colors hover:bg-lavender/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+    >
+      <span className="text-body tabular-nums text-lol-text">{rank}</span>
+      <ChampionIcon championId={championId} size={40} className="rounded-tile" />
+      <span className="truncate text-body font-semibold text-lol-text-bright">{name}</span>
+      <span className="w-fit min-w-8 rounded-tile bg-white/[0.09] px-1.5 py-0.5 text-center text-caption font-semibold text-lol-text-bright">
+        {level}
+      </span>
+      <span
+        className="flex items-center gap-2"
+        title={`${share.toFixed(1)}% of all mastery points`}
+      >
+        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+          <span className="block h-full rounded-full bg-lavender" style={{ width: `${share}%` }} />
+        </span>
+        <span className="w-16 text-right text-caption tabular-nums text-lol-text">
+          {share.toFixed(1)}%
+        </span>
+      </span>
+      <span className="text-right text-title font-bold tracking-[-0.02em] tabular-nums text-lol-text-bright">
+        {formatNumber(points)}
+      </span>
+    </button>
+  );
+});
 
 export default function Masteries() {
   const navigate = useNavigate();
@@ -148,44 +196,18 @@ export default function Masteries() {
                 <span>Share of points</span>
                 <span className="text-right">Points</span>
               </div>
-              {visible.map((row) => {
-                const rank = rankOf.get(row.championId);
-                const share = total > 0 ? (row.points / total) * 100 : 0;
-                return (
-                  <button
-                    key={row.championId}
-                    type="button"
-                    onClick={() => navigate(`/champions/${row.championId}`)}
-                    className="grid grid-cols-[40px_36px_minmax(140px,1fr)_72px_minmax(160px,2fr)_110px] items-center gap-3 border-t border-lol-border/40 px-2 py-3.5 text-left transition-colors hover:bg-lavender/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
-                  >
-                    <span className="text-body tabular-nums text-lol-text">{rank}</span>
-                    <ChampionIcon championId={row.championId} size={40} className="rounded-tile" />
-                    <span className="truncate text-body font-semibold text-lol-text-bright">
-                      {getChampionName(champData, row.championId)}
-                    </span>
-                    <span className="w-fit min-w-8 rounded-tile bg-white/[0.09] px-1.5 py-0.5 text-center text-caption font-semibold text-lol-text-bright">
-                      {row.level}
-                    </span>
-                    <span
-                      className="flex items-center gap-2"
-                      title={`${share.toFixed(1)}% of all mastery points`}
-                    >
-                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
-                        <span
-                          className="block h-full rounded-full bg-lavender"
-                          style={{ width: `${share}%` }}
-                        />
-                      </span>
-                      <span className="w-16 text-right text-caption tabular-nums text-lol-text">
-                        {share.toFixed(1)}%
-                      </span>
-                    </span>
-                    <span className="text-right text-title font-bold tracking-[-0.02em] tabular-nums text-lol-text-bright">
-                      {formatNumber(row.points)}
-                    </span>
-                  </button>
-                );
-              })}
+              {visible.map((row) => (
+                <MasteryRow
+                  key={row.championId}
+                  championId={row.championId}
+                  name={getChampionName(champData, row.championId)}
+                  level={row.level}
+                  points={row.points}
+                  share={total > 0 ? (row.points / total) * 100 : 0}
+                  rank={rankOf.get(row.championId)}
+                  navigate={navigate}
+                />
+              ))}
             </div>
           </>
         )}

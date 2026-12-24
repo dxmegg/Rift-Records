@@ -6,7 +6,7 @@ import { qualityMode } from "../../shared/queues";
 import { useScopedIpc } from "../hooks/useIpc";
 import { scoreClass } from "../lib/quality";
 import { formatNumber } from "../lib/format";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { AugmentStats, HomeTimePeriod, MatchListItem } from "../../shared/api";
 import {
@@ -63,7 +63,7 @@ const SORTS: Array<{ id: AugmentSort; label: string }> = [
 
 const rate = (wins: number, games: number) => (games > 0 ? (wins / games) * 100 : 0);
 
-export function ProfileAugments({
+export const ProfileAugments = memo(function ProfileAugments({
   account,
   timePeriod,
 }: {
@@ -367,7 +367,7 @@ export function ProfileAugments({
       </Panel>
     </div>
   );
-}
+});
 
 type Session = { start: number; end: number; games: MatchListItem[] };
 
@@ -544,12 +544,10 @@ const hh = (hour: number) => String(hour).padStart(2, "0");
 const SLOTS = Array.from({ length: 24 }, (_, hour) => ({
   label: `${hh(hour)}–${hh(hour + 1)}`,
   short: hh(hour),
-  from: hour,
-  to: hour + 1,
 }));
 
 // Sessions, period-over-period comparison and time-of-day form all read the same list of games.
-export function ProfilePlayInsights({
+export const ProfilePlayInsights = memo(function ProfilePlayInsights({
   account,
   timePeriod,
 }: {
@@ -561,7 +559,7 @@ export function ProfilePlayInsights({
     () =>
       window.api
         // A negative limit means no limit in SQLite
-        .getMatchHistory(-1, 0, { account, queue, lean: true })
+        .getMatchHistory(-1, 0, { account, queue, statsOnly: true })
         .then((res) => loadGames(res.matches)),
     [account, queue],
   );
@@ -602,31 +600,31 @@ export function ProfilePlayInsights({
     return { cur, prev };
   }, [games, span]);
 
-  const slots = useMemo(
-    () =>
-      SLOTS.map((slot) => {
-        const inSlot = inPeriod.filter((g) => {
-          const h = new Date(g.game_creation).getHours();
-          return h >= slot.from && h < slot.to;
-        });
-        return { ...slot, games: inSlot.length, wins: winsOf(inSlot) };
-      }),
-    [inPeriod],
-  );
+  const slots = useMemo(() => {
+    // One slot per hour, so the hour is the index
+    const out = SLOTS.map((slot) => ({ ...slot, games: 0, wins: 0 }));
+    for (const g of inPeriod) {
+      const slot = out[new Date(g.game_creation).getHours()];
+      slot.games += 1;
+      if (g.win) slot.wins += 1;
+    }
+    return out;
+  }, [inPeriod]);
   const bestSlot = [...slots]
     .filter((s) => s.games >= 10)
     .sort((a, b) => rate(b.wins, b.games) - rate(a.wins, a.games))[0];
 
   // Weekday form, Monday first; getDay() counts from Sunday
 
-  const weekdays = useMemo(
-    () =>
-      WEEKDAYS.map((label, i) => {
-        const inDay = inPeriod.filter((g) => (new Date(g.game_creation).getDay() + 6) % 7 === i);
-        return { label, games: inDay.length, wins: winsOf(inDay) };
-      }),
-    [inPeriod],
-  );
+  const weekdays = useMemo(() => {
+    const out = WEEKDAYS.map((label) => ({ label, games: 0, wins: 0 }));
+    for (const g of inPeriod) {
+      const day = out[(new Date(g.game_creation).getDay() + 6) % 7];
+      day.games += 1;
+      if (g.win) day.wins += 1;
+    }
+    return out;
+  }, [inPeriod]);
   const slotStats = (() => {
     const played = slots.filter((s) => s.games >= 10);
     // One slot alone would be both the best and the worst
@@ -938,4 +936,4 @@ export function ProfilePlayInsights({
       </Panel>
     </div>
   );
-}
+});

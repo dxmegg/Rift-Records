@@ -26,6 +26,9 @@ import { useScopedQueue } from "../lib/historyScope";
 // The full list, with its filters, lives in the Match History tab
 const RECENT_GAMES = 10;
 
+// Stable while loading, so the memoized heatmap is not redrawn
+const NO_DAYS: ActivityHeatmapDay[] = [];
+
 // The period filter also sets what one heatmap tile covers
 const HEATMAP_UNIT: Record<HomeTimePeriod, HeatmapUnit> = {
   "24h": "hour",
@@ -228,7 +231,7 @@ export function YourProfileSections({
       >
         {hasTiles && <StatTiles dashboard={dashboard} tiles="score" />}
         <div className="flex min-w-0 flex-col [&>section]:flex-1">
-          <ActivityHeatmap days={activityRows ?? []} fluid unit={HEATMAP_UNIT[timePeriod]} />
+          <ActivityHeatmap days={activityRows ?? NO_DAYS} fluid unit={HEATMAP_UNIT[timePeriod]} />
         </div>
       </div>
 

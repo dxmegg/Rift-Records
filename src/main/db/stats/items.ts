@@ -267,8 +267,10 @@ export function getOwnedItemDetail(
 
       topPairings = db
         .prepare(
+          // The items are read here: joining back to match_participants per slot was 20x slower
           `WITH target_participants AS MATERIALIZED (
-             SELECT mp.game_id, mp.participant_id, ps.win
+             SELECT mp.game_id, mp.participant_id, ps.win,
+                    mp.item0, mp.item1, mp.item2, mp.item3, mp.item4, mp.item5, mp.item6
              FROM ${from}
              JOIN match_participants mp ON mp.game_id = ps.game_id AND mp.puuid = ${player}
              WHERE ${where.join(" AND ")}
@@ -276,10 +278,8 @@ export function getOwnedItemDetail(
            paired_items AS (
              ${[0, 1, 2, 3, 4, 5, 6]
                .map(
-                 (i) => `SELECT tp.game_id, tp.participant_id, tp.win, mp.item${i} AS item_id
-                   FROM target_participants tp
-                   JOIN match_participants mp
-                     ON mp.game_id = tp.game_id AND mp.participant_id = tp.participant_id`,
+                 (i) =>
+                   `SELECT game_id, participant_id, win, item${i} AS item_id FROM target_participants`,
                )
                .join(" UNION ")}
            )

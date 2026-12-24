@@ -1156,6 +1156,11 @@ assert.equal(getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, result: "win" }).t
 {
   const lean = getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, lean: true }).matches;
   const full = getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS }).matches;
+  // Stats-only rows drop payload and breakdown work, not games or the figures whole-history reads use
+  const slim = getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, statsOnly: true }).matches;
+  const figures = (m: (typeof slim)[number]) =>
+    [m.game_id, m.win, m.kills, m.deaths, m.assists, m.score, m.total_damage_dealt].join();
+  assert.deepEqual(slim.map(figures), full.map(figures));
   assert.deepEqual(
     lean.map((m) => m.game_id),
     full.map((m) => m.game_id),

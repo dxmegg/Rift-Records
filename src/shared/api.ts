@@ -174,6 +174,8 @@ export interface MatchFilters {
   account?: string;
   // Skips unpacking the stored payload, so cs and runes come back empty
   lean?: boolean;
+  // For whole-history reads: lean, and no rating breakdown, augments or game maxima
+  statsOnly?: boolean;
   sort?: MatchSort;
   sortDir?: MatchSortDir;
   multikills?: MultikillType[];
