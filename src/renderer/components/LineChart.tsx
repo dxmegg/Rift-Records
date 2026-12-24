@@ -124,8 +124,6 @@ export function LineChart({
               stroke={color}
               strokeWidth="2.5"
               strokeLinejoin="round"
-              opacity={1}
-              style={hoverIndex !== null ? { color } : undefined}
             />
           ))}
           {values.map((value, index) =>

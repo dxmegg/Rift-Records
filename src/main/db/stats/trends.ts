@@ -641,24 +641,10 @@ export function getTrendsData(
     `)
       .get(...params) as { lastPlayed: number | null };
 
-    const streakRows = db
-      .prepare(`
-      SELECT ps.win as win
-      ${fromSql}
-      ${whereSql}
-      ORDER BY g.game_creation DESC, g.game_id DESC
-    `)
-      .all(...params) as { win: number }[];
-    let currentStreak: TrendsData["streaks"]["currentStreak"] = { type: null, count: 0 };
-    if (streakRows.length > 0) {
-      const firstResult: "W" | "L" = streakRows[0].win === 1 ? "W" : "L";
-      let streakLength = 0;
-      for (const row of streakRows) {
-        if ((row.win === 1 ? "W" : "L") !== firstResult) break;
-        streakLength++;
-      }
-      currentStreak = { type: firstResult, count: streakLength };
-    }
+    const currentStreak: TrendsData["streaks"]["currentStreak"] =
+      currentWinStreak > 0
+        ? { type: "W", count: currentWinStreak }
+        : { type: currentLossStreak > 0 ? "L" : null, count: currentLossStreak };
 
     let longestActiveStreak = 0;
     let activeStreak = 0;
