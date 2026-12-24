@@ -142,8 +142,10 @@ function RecentGames({ onOpen }: { onOpen: (id: number) => void }) {
             className="flex items-center gap-3 border-t border-white/[0.05] px-2 py-2 text-left text-body hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
           >
             <ChampionIcon championId={g.champion_id} size={32} className="rounded-tile" />
-            <span className={`w-10 font-bold ${g.win ? "text-lol-win" : "text-lol-loss-text"}`}>
-              {g.win ? "Win" : "Loss"}
+            <span
+              className={`w-16 font-bold ${g.is_remake ? "text-lol-text" : g.win ? "text-lol-win" : "text-lol-loss-text"}`}
+            >
+              {g.is_remake ? "Remake" : g.win ? "Win" : "Loss"}
             </span>
             <span className="min-w-0 flex-1 truncate text-lol-text-bright">
               {champData[g.champion_id]?.name} · {queueLabel(g.queue_id)}

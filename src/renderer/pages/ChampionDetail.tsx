@@ -43,7 +43,13 @@ import { DeathSummaryView } from "../components/DeathSummaryView";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useSplashSrc } from "../hooks/useSplashSrc";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
-import { formatDuration, formatNumber, formatPlain, formatPlaytime } from "../lib/format";
+import {
+  formatDuration,
+  formatNumber,
+  formatPatch,
+  formatPlain,
+  formatPlaytime,
+} from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import { useActiveMode } from "../hooks/useActiveMode";
 import AugmentIcon from "../components/AugmentIcon";
@@ -460,7 +466,7 @@ function EveryoneBuild({
 
   const mode = qualityMode(queue);
   const hasAugments = mode === "mayhem" || mode === "arena";
-  const hint = `${formatNumber(data.games)} saved picks · all players · ${queue === QUEUE_SCOPE_MAYHEM ? "Mayhem" : modeLabel(queue)} · ${patch ? `patch ${patch}` : "all time"}`;
+  const hint = `${formatNumber(data.games)} saved picks · all players · ${queue === QUEUE_SCOPE_MAYHEM ? "Mayhem" : modeLabel(queue)} · ${patch ? `patch ${formatPatch(patch)}` : "all time"}`;
   const best = `Best win rate, at least ${TIER_MIN_GAMES} games`;
   return (
     <div
@@ -789,7 +795,7 @@ export default function ChampionDetail() {
   return (
     <QualityModeContext.Provider value={qualityMode(scopedQueue)}>
       <div ref={place.ref} className="flex w-full flex-col gap-[var(--theme-space-gap)]">
-        <section className="on-art relative isolate -mx-[var(--rr-gutter)] -mt-6 flex shrink-0 overflow-hidden">
+        <section className="on-art relative isolate -mx-[var(--rr-gutter)] -mt-4 flex shrink-0 overflow-hidden">
           {heroSrc && (
             <img
               key={heroSrc}

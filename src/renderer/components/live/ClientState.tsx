@@ -469,7 +469,7 @@ function Preparation({ s }: { s: LiveSessionData | null }) {
                   <Link
                     to={`/match/${g.game_id}`}
                     title={`${champData[g.champion_id]?.name ?? "Champion"} · ${g.win ? "Win" : "Loss"} · ${g.kills}/${g.deaths}/${g.assists}`}
-                    className={`block border-b-2 pb-0.5${g.win ? "border-lol-win" : "border-lol-loss-text"}`}
+                    className={`block border-b-2 pb-0.5 ${g.win ? "border-lol-win" : "border-lol-loss-text"}`}
                   >
                     <ChampionIcon championId={g.champion_id} size={36} className="rounded-tile" />
                   </Link>

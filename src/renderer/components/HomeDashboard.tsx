@@ -577,7 +577,7 @@ export function HomeDashboard({
 
   return (
     <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)] [--theme-space-gap:12px] [--theme-space-panel:16px] [--tile-padding:14px] [--tile-radius:var(--theme-radius-card)] [&>*]:shrink-0">
-      <section className="on-art relative -mx-[var(--rr-gutter)] -mt-6">
+      <section className="on-art relative -mx-[var(--rr-gutter)] -mt-4">
         <div className="hero-art hero-art-home h-full">
           {header.art && (
             <div className="absolute inset-0 bg-no-repeat" style={artStyle(header.art)} />

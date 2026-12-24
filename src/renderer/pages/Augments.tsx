@@ -88,11 +88,13 @@ type LeaderRow = { row: Row; value: ReactNode; ratio: number };
 function AugmentLeaderTile({
   title,
   rows,
+  empty,
   patch,
   onPick,
 }: {
   title: string;
   rows: LeaderRow[];
+  empty?: string;
   patch: string | undefined;
   onPick: (id: number) => void;
 }) {
@@ -104,7 +106,7 @@ function AugmentLeaderTile({
       </h3>
       {!first ? (
         <p className="py-6 text-center text-caption text-fg-subtle">
-          No augments with {HIGHLIGHT_MIN_PICKS}+ picks
+          {empty ?? `No augments with ${HIGHLIGHT_MIN_PICKS}+ picks`}
         </p>
       ) : (
         <>
@@ -261,8 +263,8 @@ export default function Augments() {
       strongest: best(enough, winRate),
       weakest: best(enough, (r) => -winRate(r)),
       rising: best(
-        enough.filter((r) => r.trend != null),
-        (r) => r.trend!,
+        enough.filter((r) => (r.trend ?? 0) > 0),
+        (r) => r.trend ?? 0,
       ),
     };
   }, [rows]);
@@ -326,8 +328,11 @@ export default function Augments() {
     { title: "Worst win rate", rows: top(enough, (r) => -winRate(r), rated) },
     {
       title: "Rising since last patch",
+      empty: enough.some((r) => r.trend != null)
+        ? "No augment is rising"
+        : "Not enough games to compare patches",
       rows: top(
-        enough.filter((r) => r.trend != null),
+        enough.filter((r) => (r.trend ?? 0) > 0),
         (r) => r.trend ?? 0,
         (r) => <span className={tone(r.trend ?? 0)}>{signed(r.trend ?? 0)}</span>,
       ),
@@ -505,6 +510,7 @@ export default function Augments() {
                     key={t.title}
                     title={t.title}
                     rows={t.rows}
+                    empty={t.empty}
                     patch={patch}
                     onPick={setPicked}
                   />

@@ -4,7 +4,8 @@ import { useViewState } from "../hooks/useViewState";
 // still works while the client is closed.
 import { useEffect, useState } from "react";
 import type { ChallengesData } from "../../shared/api";
-import { useIpc } from "../hooks/useIpc";
+import { useActiveAccount } from "../hooks/useActiveAccount";
+import { useScopedIpc } from "../hooks/useIpc";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { formatNumber, formatTimeAgo } from "../lib/format";
 import { achievementTiers, onTheme } from "../lib/gamePalettes";
@@ -119,9 +120,11 @@ function Details({ c }: { c: Challenge }) {
 
 export default function Challenges() {
   const status = useLcuStatus();
-  const { data, loading, error, refetch } = useIpc<ChallengesData>(
+  // With the client closed the main process answers with the chosen account's saved copy
+  const [account] = useActiveAccount();
+  const { data, loading, error, refetch } = useScopedIpc<ChallengesData>(
     () => window.api.getChallenges(),
-    [status === "disconnected"],
+    [status === "disconnected" ? "closed" : "open", account],
   );
   const [category, setCategory] = useViewState("challenges.category", "All");
   const [sort, setSort] = useViewState<(typeof SORTS)[number]>(

@@ -168,6 +168,9 @@ export default function Profile() {
               }
             }
 
+            // The client has just closed: its blanks must not replace the header on screen
+            if (silent && !currentSummoner && profileRef.current?.puuid === puuid) return;
+
             const localProfile = await window.api.getProfile();
             if (requestId !== loadRequestIdRef.current) return;
             if (!localProfile.puuid) {

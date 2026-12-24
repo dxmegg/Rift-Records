@@ -23,7 +23,7 @@ function hasData<T extends object>(obj: T | null): obj is T {
   return obj !== null && Object.keys(obj).length > 0;
 }
 
-// After "Refresh static data": the next view asks for the new names and icons
+// After "Refresh static data" ends: the next view asks for the new names and icons
 export function invalidateStaticCaches(): void {
   champCache = null;
   championDataVersionPromise = null;

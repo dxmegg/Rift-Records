@@ -331,7 +331,7 @@ export default function Champions() {
     { value: "games", label: "Most played" },
     { value: "wr", label: "Win rate" },
     { value: "kda", label: "KDA" },
-    { value: "score", label: "Score" },
+    { value: "score", label: "Rating" },
     { value: "dmg", label: "Avg damage" },
     { value: "champion", label: "Name" },
   ];
@@ -450,7 +450,7 @@ export default function Champions() {
               ))}
             </div>
             <p className="text-caption text-lol-text">
-              Win rate, KDA and score records need 10+ games, damage 5+ games; bars compare each
+              Win rate, KDA and rating records need 10+ games, damage 5+ games; bars compare each
               place with the leader.
             </p>
           </div>

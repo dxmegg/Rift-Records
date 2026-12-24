@@ -184,6 +184,9 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
       copy = response === 2;
     }
 
+    // A backup may have started while the questions were open. Waited for before the checks:
+    // from them to setTransfer nothing else can start
+    await waitForBackups();
     // Whatever is written after the copy would be left behind in the old folder
     const by = writeBlocker();
     if (by) throw new Error(`The database cannot be moved while ${by} is running`);
@@ -194,8 +197,6 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
     // Jobs, imports and the League sync hold back; every other write throws until the restart.
     // A game finished meanwhile stays in the client's history and is synced after the restart.
     persistRecording();
-    // A backup may have started while the questions were open
-    await waitForBackups();
     setTransfer("Folder move");
     let moved = false;
     try {

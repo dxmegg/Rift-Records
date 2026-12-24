@@ -5,7 +5,7 @@ import { pipeline as pipelineDone } from "stream/promises";
 import { db, type GameSource } from "../db";
 import { unpackRaw } from "./payloads";
 import { insertGameFull, insertTrackedStatsOnly } from "./ingest";
-import { isDeletedGame } from "./matches";
+import { getDeletedGameIds, isDeletedGame } from "./matches";
 import { TELEMETRY_COLUMNS } from "./payload-parse";
 import { upsertSummoner, restoreSummonerFull, getAllPuuids, handOverOwnedGames } from "./summoner";
 import { getSetting, setSetting } from "./settings";
@@ -844,6 +844,8 @@ async function importFile(
     flushPlayerExtras();
   };
   let lastType: string | undefined;
+  // Asked for every line, so kept in memory
+  const deletedGames = getDeletedGameIds();
 
   let pending = Buffer.alloc(0);
   let headerSeen = false;
@@ -887,6 +889,12 @@ async function importFile(
       reportProgress("reading", "Reading backup", true);
       return;
     }
+    // Timelines and live recordings are stored without a games row, so what the file holds about
+    // a deleted game is turned away here; the game itself in flushGames
+    if (record.type !== "ignoredGame" && deletedGames.has(record.data?.game_id)) {
+      doneWeight += IMPORT_WEIGHTS[record.type ?? ""] ?? 0;
+      return;
+    }
     let progressPhase: ImportProgress["phase"] = "reading";
     let progressLabel = "Reading backup";
     // Each kind refers to the ones before it: a timeline status still buffered when its frames
@@ -907,6 +915,7 @@ async function importFile(
         break;
       case "deletedGame":
         restoreDeletedGame.run(record.data.game_id);
+        deletedGames.add(record.data.game_id);
         break;
       case "riotSyncState":
         restoreSyncState.run(

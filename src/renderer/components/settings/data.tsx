@@ -197,8 +197,8 @@ export function useDataSettings() {
           skipped === 0 && imported > 0
             ? `Imported ${imported} games`
             : imported === 0 && total > 0
-              ? `All ${total} games were already in the database`
-              : `Imported ${imported} new games (${skipped} already present)`;
+              ? `All ${total} games were already in the database or deleted here`
+              : `Imported ${imported} new games (${skipped} already present or deleted here)`;
         const skippedTimelines = result.skippedTimelines ?? 0;
         const message = skippedTimelines
           ? `${summary}. Kept the saved timelines for ${skippedTimelines} ${skippedTimelines === 1 ? "game" : "games"} because the backup did not contain complete replacements.`

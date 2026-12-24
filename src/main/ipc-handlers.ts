@@ -1220,8 +1220,8 @@ export function registerIpcHandlers() {
           if (!(await askBackupFirst(senderWindow(event), "restoring", "pre-restore", true))) {
             return false;
           }
-          // A writer may have started while the question was open
-          late = writeBlocker();
+          // A job may have started while the question was open
+          late = writeBlocker() ?? jobs.active();
           if (late) return false;
           setTransfer("Restore");
           mine = true;

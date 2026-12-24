@@ -67,7 +67,7 @@ export function getDeathSummary(filter: DeathSummaryFilter): DeathSummary {
 // Reads every matching game, so the result is kept for a moment
 function summaryFromDb(filter: DeathSummaryFilter): DeathSummary {
   const { queue, account, days, patch, championId } = filter;
-  const source = statsSource(account);
+  const source = statsSource(account, championId !== null ? "champion" : "game");
   const where = ["g.is_remake = 0", source.accountFilter];
   const params: unknown[] = account && account !== "all" ? [account] : [];
   applyQueueFilter(where, params as any[], queue);

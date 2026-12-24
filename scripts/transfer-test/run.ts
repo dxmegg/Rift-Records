@@ -9,7 +9,7 @@ import zlib from "node:zlib";
 import Database from "better-sqlite3";
 import { BrowserWindow, dialog, ipcMain } from "electron";
 import { registerIpcHandlers } from "../../src/main/ipc-handlers";
-import { setOutsideWriter, writeBlocker } from "../../src/main/jobs";
+import { jobs, setOutsideWriter, writeBlocker } from "../../src/main/jobs";
 import { standoutStat } from "../../src/shared/lastGame";
 import { changeDbFolder, ensureDbFolderAvailable } from "../../src/main/storage";
 import {
@@ -83,7 +83,12 @@ import {
   type ScoreRow,
 } from "../../src/main/db/scoring";
 import { getOwnedItemDetail, getOwnedItemStats } from "../../src/main/db/stats/items";
-import { getAugmentDetail, getAugmentStatsWithChampions } from "../../src/main/db/stats/augments";
+import {
+  getAugmentDetail,
+  getAugmentStatsAll,
+  getAugmentStatsWithChampions,
+} from "../../src/main/db/stats/augments";
+import { runRepairTool } from "../../src/main/repair-job";
 import {
   getAccountSnapshot,
   listAccountsWithData,
@@ -820,6 +825,22 @@ assert.deepEqual(
   { puuid: ALICE, player: ALICE },
 );
 
+// The repair job leaves every player's score in place, though it writes their rows again
+const scoredPlayers = () =>
+  db.prepare("SELECT COUNT(*) FROM match_participants WHERE score IS NOT NULL").pluck().get();
+await recalculateAllScores();
+const scoredBefore = scoredPlayers();
+assert.ok(Number(scoredBefore) > 0);
+assert.equal((await runRepairTool("repair", null)).ok, true);
+assert.equal(scoredPlayers(), scoredBefore);
+// 1003 is Bob's; Alice's champion there keeps its augments and deaths under all accounts
+db.prepare(
+  "INSERT INTO match_participant_augments (game_id, participant_id, slot, augment_id) VALUES (1003, 6, 1, 77)",
+).run();
+assert.equal(getAugmentStatsAll(15, undefined, undefined, "all").length, 1);
+const bobGameDeaths = getDeathSummary({ account: "all", days: null, championId: 15 });
+assert.equal(bobGameDeaths.games + bobGameDeaths.withoutTimeline, 1);
+
 // ---- merging accounts moves what still names the removed one ----
 for (const [hidden, left] of [
   [[ALICE, BOB], [BOB]],
@@ -1534,6 +1555,37 @@ for (const outcome of ["success", "backup-error", "rename-error", "interrupted"]
   fs.copyFileSync(`${walFixture}-wal`, `${destination}-wal`);
   writer.close();
 
+  if (outcome === "success") {
+    // A backup starts while the question is open, and a writer while the move waits for that backup
+    const backup = Database.prototype.backup;
+    let writing: string | null = null;
+    Database.prototype.backup = async function (file, options) {
+      const done = await backup.call(this, file, options);
+      // Long enough for the move to reach its checks
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      writing = "Other job";
+      return done;
+    };
+    setOutsideWriter(() => writing);
+    const ask = dialog.showMessageBox;
+    let running: Promise<unknown> | undefined;
+    dialog.showMessageBox = async () => {
+      running = createBackup("manual");
+      return { response: 2, checkboxChecked: false };
+    };
+    try {
+      assert.deepEqual(await changeDbFolder(new BrowserWindow(), true), {
+        status: "error",
+        message: "The database cannot be moved while Other job is running",
+      });
+      await running;
+    } finally {
+      dialog.showMessageBox = ask;
+      Database.prototype.backup = backup;
+      setOutsideWriter(() => null);
+    }
+  }
+
   const rename = fs.renameSync;
   const openIds = (file: string) => {
     const connection = new Database(file, { readonly: true, fileMustExist: true });
@@ -1942,7 +1994,11 @@ await importData(deletedFile);
 assert.equal(isDeletedGame(1001), true);
 // An older file that still holds the game does not bring it back
 await importData(exportFile);
-assert.equal(db.prepare("SELECT 1 FROM games WHERE game_id = 1001").get(), undefined);
+assert.equal(withGame(1001), 0);
+// Nor its live recordings, which stand without a games row
+deleteGame(1003);
+await importData(exportFile);
+assert.equal(withGame(1003), 0);
 assert.equal(isDeletedGame(1999), false);
 
 // Late summary data rescores the lobby, including both tracked accounts.
@@ -2216,6 +2272,24 @@ for (const [what, channel, arg, extra] of [
 assert.ok(listAccountsWithData().some((a) => a.puuid === BOB));
 // The sections below start with nobody writing
 setOutsideWriter(() => null);
+// A job that only reads has the database open too, so a restore waits for it
+let endScan = () => {};
+onQuestion = () => {
+  jobs.start({
+    kind: "scan",
+    title: "Deep scan",
+    phases: [],
+    writes: false,
+    logFile: "database-manager",
+    run: () => new Promise<void>((resolve) => (endScan = resolve)),
+  });
+};
+assert.deepEqual(await invoke("backup:restore", questionBackup.file), {
+  success: false,
+  error: refused("Restore", "Deep scan"),
+});
+endScan();
+onQuestion = () => {};
 // A game that ends while an import runs is our own, so it is not held back from the ranking
 await openDb("during-import");
 const importing = importData(exportFile);

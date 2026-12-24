@@ -54,6 +54,14 @@ export async function connect(): Promise<Credentials> {
     const fallback = error instanceof ClientNotFoundError ? lockfileCredentials() : null;
     if (!fallback) throw error;
     credentials = fallback;
+    try {
+      // A crashed client's lockfile can name a pid another program has since taken: ask first
+      await lcuRequest("/lol-gameflow/v1/gameflow-phase");
+    } catch {
+      credentials = null;
+      // The reason worth showing is that no client was found
+      throw error;
+    }
   }
   return credentials;
 }

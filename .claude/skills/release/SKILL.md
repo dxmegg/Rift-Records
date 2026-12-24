@@ -29,7 +29,7 @@ Show the user the version and both texts and wait for a yes. That yes covers pre
 
 ## 3. Check, bump, build
 
-Quit the dev app first: `npm run rebuild` cannot replace a native module in use. Restarting or closing the app mid-game is fine (project rule), so no need to ask.
+Quit the dev app first: the build overwrites `out/`, which it runs from. Restarting or closing the app mid-game is fine (project rule), so no need to ask.
 
 ```powershell
 npm version X.Y.Z --no-git-tag-version
@@ -40,7 +40,7 @@ node --no-warnings scripts/check-postgame.mjs && npm run check:scores && node --
 ```
 
 ```powershell
-npm run rebuild && npx electron-vite build && npx electron-builder --win --publish never
+npx electron-vite build && npx electron-builder --win --publish never
 ```
 
 `npm version` runs typecheck, lint, format check and a build first (`preversion`). Run any other `scripts/check-*.mjs` that covers what changed.

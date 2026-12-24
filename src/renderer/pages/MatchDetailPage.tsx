@@ -20,6 +20,7 @@ import { MatchTable } from "../components/MatchTable";
 import { MatchTimeline } from "../components/MatchTimeline";
 import { useChampionData } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
+import { gameEndedAt } from "../lib/format";
 import { homeOf, teamOf } from "../lib/matchPlayers";
 import { parseParticipants } from "../lib/participants";
 import type { MatchDetail } from "../lib/types";
@@ -193,7 +194,11 @@ export default function MatchDetailPage() {
                         note="Recorded live while you played"
                       />
                       <div className="rounded-card border border-lol-border bg-lol-card p-5">
-                        <PeakStats gameId={parsedGameId} championId={detail.stats.champion_id} />
+                        <PeakStats
+                          gameId={parsedGameId}
+                          championId={detail.stats.champion_id}
+                          endedAt={gameEndedAt(detail.game)}
+                        />
                       </div>
                     </section>
                   </>

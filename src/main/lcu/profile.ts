@@ -349,8 +349,8 @@ export async function getChallenges(): Promise<ChallengesData> {
     };
     db.setSetting(CHALLENGES_CACHE_KEY, JSON.stringify(result));
     // Kept per account too, so the chosen account's list shows while the client is closed
-    const me = rec(await lcuRequest("/lol-summoner/v1/current-summoner").catch(() => null));
-    const puuid = str(me.puuid);
+    // under the id the account is saved with, which can differ from the client's
+    const puuid = (await getCurrentSummoner().catch(() => null))?.puuid;
     if (puuid) db.setSetting(challengesKey(puuid), JSON.stringify(result));
     return result;
   } catch (err) {
@@ -358,8 +358,8 @@ export async function getChallenges(): Promise<ChallengesData> {
     // Credentials from a client that has since restarted would keep failing
     forgetCredentials();
     const active = db.getSetting("active_account");
-    const saved =
-      (active && db.getSetting(challengesKey(active))) || db.getSetting(CHALLENGES_CACHE_KEY);
+    // The shared copy is the last signed-in account's, so it never stands in for a chosen one
+    const saved = db.getSetting(active ? challengesKey(active) : CHALLENGES_CACHE_KEY);
     if (saved) return { ...(JSON.parse(saved) as ChallengesData), live: false };
     return {
       challenges: [],

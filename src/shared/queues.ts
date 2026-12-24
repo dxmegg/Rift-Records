@@ -13,8 +13,7 @@ export const HIDDEN_QUEUE_IDS: ReadonlyArray<number> = [0, 31, 32, 33, 830, 840,
 // or minion waves. These games still count toward kills/damage/gold averages.
 export const NO_CS_QUEUE_IDS = [1700, 1740, 1750] as const;
 
-// Custom games, tutorials, and the practice tool. Their stats are excluded
-// from every average and record, but the games still count in totalGames.
+// Custom games, tutorials, and the practice tool: left out of every average, record and game total.
 export const NO_STATS_QUEUE_IDS = [0, 30, 2000, 2010, 2020, 3140, QUEUE_ID_MAYHEM_CUSTOM] as const;
 
 // False for queues whose games never enter the statistics

@@ -33,7 +33,7 @@ export function SplashHero({
   const splash = useSplashSrc(place ? undefined : key, key && CHAMPION_SPLASH_URL(key));
   const src = place ?? splash;
   return (
-    <section className="on-art relative -mx-[var(--rr-gutter)] shrink-0 first:-mt-6">
+    <section className="on-art relative -mx-[var(--rr-gutter)] shrink-0 first:-mt-4">
       <div className={`hero-art ${backdrop === "page" ? "" : `hero-art-${backdrop}`}`}>
         {art && <div className="absolute inset-0 bg-no-repeat" style={artStyle(art)} />}
         {!art && src && (

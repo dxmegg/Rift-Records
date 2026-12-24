@@ -49,10 +49,14 @@ const TOOLS: Record<RepairToolId, (ctx: JobContext) => Promise<string>> = {
       const batch = ids.slice(start, start + BATCH);
       unusable += rebuildParticipantsFromPayloads(batch).unusable;
       alignOwnerPuuids(batch);
+      // Rebuilt rows come without a score
+      backfillScores(batch);
       ctx.progress({ done: start + batch.length, total: ids.length });
       await new Promise<void>((resolve) => setImmediate(resolve));
     }
     if (unusable > 0) console.warn(`Repair: ${unusable} stored payloads could not be read`);
+    // Games with no stored payload too: the owner's other id would pass for a new account
+    alignOwnerPuuids();
     const result = db.repairPuuids(true);
     return `${result.repairedGames} games reassigned, ${result.discoveredAccounts} accounts found, ${result.rebuiltGames} games rebuilt`;
   },
