@@ -155,7 +155,8 @@ Every claimed change is in the code. Two were incomplete (icons after an outage,
 
 - `transfer-test/run.ts`: Repair with another owner id, three account merges, mastery after an empty answer, day and current streaks across clock changes, trinket mark, icon retry.
 - `check-live-game.mjs`: an answer cut off halfway. `check-match-history.mjs`: corrected patch label.
-- Seen failing without their fix: Repair, lost counters and merge (this pass); day streak, mastery, trinkets, icon retry and cut answer (agent 3, on scratch copies).
+- `transfer-test/run.ts`: a weekly or monthly copy of a damaged database is refused and the good copies stay.
+- Seen failing without their fix: the weekly copy, Repair, lost counters and merge (this pass); day streak, mastery, trinkets, icon retry and cut answer (agent 3, on scratch copies).
 
 ### Results
 
@@ -167,6 +168,13 @@ Run on the final code of this pass:
 - The built check thread on a synthetic database: the file was locked during the check (`EPERM`) and free after the thread ended.
 - One-off run with the real check thread on a synthetic database of 4000 matches: Repair and a merge left players, owners, counters and scores as they should be; a restore during the background check worked; the background check stamped a clean result and found a damaged database; the weekly copy of the damaged database was refused and the good one stayed.
 - The program in a hidden window: the main pages opened without an error page, and patch labels read 26.x in the Match History groups and on an item page. No speed gain was measured.
+
+Checked later on the running program:
+
+- The built check thread read the real database (879 MB, read-only) in 2.3 s, found no problems and ended.
+- Read-only counts on the real database: no participant row that the id alignment in Repair would change, and no Riot ID saved twice, so a merge has nothing to do there now.
+- The account shown follows a changed `active_account` after the merge tool ran, without a reload. Done in a separate copy of the program with its own database.
+- The client patch label reads 26.24. During a match with no hidden names, all ten players had their own key and the console showed no errors.
 
 ### Ponytail review of the whole diff
 
@@ -195,4 +203,6 @@ Left as it is: a merge keeps the remaining account's rank and mastery even when 
 - **Downloader patch field** expects 16.23 while the rest of the program shows 26.23. Needs a decision.
 - **Damage already done:** counters dropped by an earlier Repair, or account data lost in an earlier merge, are not brought back by these fixes.
 - **Unchanged:** unread fields in `getChampionDetailStats`, the `.tier` style, and full minification stay as they are.
-- **Needs a look or a copy of the real database:** Repair and merge on real data, the account shown after a merge, the client patch label, and real timings of start, closing, frames and memory.
+- **Needs a copy of the real database:** Repair and merge on real data.
+- **Not measured:** real timings of start, closing, frames and memory.
+- **Needs a match with hidden names:** the Live Game fix is covered by a test only.
