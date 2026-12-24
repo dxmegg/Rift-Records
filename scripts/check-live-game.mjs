@@ -515,3 +515,20 @@ test("skill max order merges full orders by priority", () => {
   assert.equal(skillPriority([{ order: "1,1,1,1,1,3,3,2,3", picks: 1 }])[0].order, "Q > E > W");
   assert.equal(skillPriority([{ order: "4,4,4,4,4,1,1,2", picks: 1 }])[0].order, "R > Q > W > E");
 });
+
+test("lockfile gives the client's address while its window process is closed", async () => {
+  const { parseLockfile, installPath } = await import("../src/main/lcu/lockfile.ts");
+  const cases = [
+    ["LeagueClient:12:5000:secret:https\n", [12, 5000, "secret"]],
+    ["Riot Client:12:5000:secret:https", null],
+    ["LeagueClient:12:5000", null],
+    ["", null],
+  ];
+  for (const [text, expected] of cases) {
+    const found = parseLockfile(text);
+    assert.deepEqual(found && [found.pid, found.port, found.password], expected);
+  }
+  const yaml = 'locale: "x"\r\nproduct_install_full_path: "D:/Riot Games/League of Legends"\r\n';
+  assert.equal(installPath(yaml), "D:/Riot Games/League of Legends");
+  assert.equal(installPath("locale: x"), null);
+});

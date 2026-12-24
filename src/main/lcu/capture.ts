@@ -1,4 +1,9 @@
-import { createWebSocketConnection, LeagueWebSocket } from "league-connect";
+import {
+  ClientNotFoundError,
+  createWebSocketConnection,
+  type Credentials,
+  LeagueWebSocket,
+} from "league-connect";
 import { BrowserWindow } from "electron";
 import * as db from "../db";
 import { isDeletedGame } from "../db/matches";
@@ -16,6 +21,7 @@ import {
 } from "./connection";
 import { autoFetchTimelineQuiet } from "./historyService";
 import { notifyGamesUpdated } from "./backfill";
+import { lockfileCredentials } from "./lockfile";
 import { restartConnectLoop } from "./polling";
 
 // --- Instant capture from the post-game screen ----------------------------
@@ -196,12 +202,37 @@ function handleFrame(win: BrowserWindow, payload: any): void {
 // the in-game status down with it.
 const EOG_ATTACH_TIMEOUT_MS = 15_000;
 
+// league-connect only finds the client by its process, which is closed during a game, so
+// the lockfile needs a socket of its own
+function openLockfileSocket({
+  port,
+  password,
+  certificate,
+}: Credentials): Promise<LeagueWebSocket> {
+  return new Promise((resolve, reject) => {
+    const socket = new LeagueWebSocket(`wss://127.0.0.1:${port}`, {
+      headers: { Authorization: `Basic ${Buffer.from(`riot:${password}`).toString("base64")}` },
+      ca: certificate,
+      handshakeTimeout: EOG_ATTACH_TIMEOUT_MS,
+    });
+    socket.once("error", reject);
+    socket.once("open", () => {
+      socket.off("error", reject);
+      resolve(socket);
+    });
+  });
+}
+
 function connectEogSocket(): Promise<LeagueWebSocket> {
   const pending = createWebSocketConnection({
     authenticationOptions: { windowsShell: "powershell" },
     // The connect loop in startPolling is already the retry policy; a second
     // one inside the socket would stack reconnect attempts on top of it.
     maxRetries: 0,
+  }).catch((err: unknown) => {
+    const fallback = err instanceof ClientNotFoundError ? lockfileCredentials() : null;
+    if (!fallback) throw err;
+    return openLockfileSocket(fallback);
   });
 
   return new Promise<LeagueWebSocket>((resolve, reject) => {
