@@ -11,8 +11,8 @@ export function isBusy(): boolean {
   return count > 0;
 }
 
-// The import or restore that is writing now: other writers and the League sync wait for it
-let transfer: "Import" | "Restore" | null = null;
+// The import, restore or folder move under way: other writers and the League sync wait for it
+let transfer: "Import" | "Restore" | "Folder move" | null = null;
 
 export function setTransfer(next: typeof transfer): void {
   transfer = next;

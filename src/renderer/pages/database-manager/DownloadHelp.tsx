@@ -175,7 +175,7 @@ export function DownloadHelp() {
         </Term>
         <Term name="Targets">
           Narrow the games: pasted game ids (up to {MAX_TARGET_IDS}, with or without the server
-          prefix), a date range, a patch like 16.23 or one queue. Empty means all.
+          prefix), a date range, a patch like 26.23 or one queue. Empty means all.
         </Term>
         <Term name="Sent from another page">
           The Scanner's findings, a repair plan and the Game Inspector's Download again open this

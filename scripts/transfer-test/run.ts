@@ -104,7 +104,8 @@ import {
 import { reads } from "../../src/main/db/reads";
 import { getCachedDashboard, setCachedDashboard } from "../../src/main/db/dashboard-cache";
 import { ladderMatch, markLadderUpload, pendingLadderGames } from "../../src/main/db/ladder";
-import { sendPendingLadderGames } from "../../src/main/ladder";
+import { ladderAwaits, sendPendingLadderGames } from "../../src/main/ladder";
+import { autoFetchTimelineQuiet } from "../../src/main/lcu/historyService";
 import { LADDER_BASE_URL } from "../../src/shared/ladder";
 
 const base = process.env.RR_TEST_DIR as string;
@@ -2402,5 +2403,22 @@ assert.deepEqual(requests, []);
 setSetting("ladder_enabled", "true");
 await sendPendingLadderGames();
 assert.deepEqual(requests, [`${LADDER_BASE_URL}/api/register`]);
+
+// A game whose full stats are still being fetched is not sent until the fetch ends, here in failure
+setSetting("ladder_token", "t");
+requests.length = 0;
+const ingest = `${LADDER_BASE_URL}/api/ingest`;
+// The asserts above narrow `requests` to an empty array
+const ingested = () => (requests as string[]).includes(ingest);
+assert.ok(ladderAwaits(2400, Date.now()));
+assert.ok(!ladderAwaits(2400, 0), "a game older than the consent is not waited for");
+assert.ok(!ladderAwaits(450, Date.now()), "only Mayhem goes to the ranking");
+void autoFetchTimelineQuiet(6, 2400, () => assert.fail("the fetch cannot succeed here"));
+await sendPendingLadderGames();
+assert.ok(!ingested());
+for (let i = 0; i < 600 && !ingested(); i++) {
+  await new Promise((resolve) => setTimeout(resolve, 100));
+}
+assert.ok(ingested());
 closeDatabase();
 console.log("transfer checks passed");

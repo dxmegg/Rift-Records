@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog } from "electron";
 import Database from "better-sqlite3";
 import fs from "fs";
 import path from "path";
+import { setTransfer } from "./activity";
 import { waitForBackups } from "./backup";
 import { getDatabase } from "./db";
 import {
@@ -14,10 +15,12 @@ import {
   getRootDir,
   setLocations,
 } from "./paths";
-import { DB_FILE, deleteDataFiles, moveBackupFiles, samePath } from "./storage-files";
+import { DB_FILE, deleteDataFiles, freezeWrites, moveBackupFiles, samePath } from "./storage-files";
 import { confirm } from "./confirm";
 import { LADDER_CONSENT } from "../shared/ladder";
 import { writeBlocker } from "./jobs";
+import { postGamePending } from "./lcu/capture";
+import { isRecording, persistRecording } from "./lcu/live";
 import type { StorageInfo, StorageResult } from "../shared/api";
 
 let busy = false;
@@ -170,71 +173,87 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
       copy = response === 2;
     }
 
-    // Whatever a running writer adds after the copy would be left behind in the old folder
-    // shortcut: a job started while the copy runs is not held back, lock the engine if it happens
+    // Whatever is written after the copy would be left behind in the old folder
     const by = writeBlocker();
     if (by) throw new Error(`The database cannot be moved while ${by} is running`);
-
-    if (copy) {
-      const partial = `${dest}.part`;
-      try {
-        const games = (
-          getDatabase().prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }
-        ).n;
-        await getDatabase().backup(partial);
-        if (countGames(partial) < games) throw new Error("The copy is missing games");
-
-        if (fs.existsSync(dest)) {
-          // Publish the recovery copy before removing the destination.
-          const preserved = `${dest}.old`;
-          const snapshotPartial = `${preserved}.part`;
-          const previous = new Database(dest, { readonly: true, fileMustExist: true });
-          try {
-            // The old database may still have committed changes in its WAL.
-            await previous.backup(snapshotPartial);
-            countGames(snapshotPartial);
-            fs.renameSync(snapshotPartial, preserved);
-          } finally {
-            previous.close();
-            fs.rmSync(snapshotPartial, { force: true });
-          }
-
-          fs.unlinkSync(dest);
-          try {
-            removeDatabaseSidecars(dest);
-            fs.renameSync(partial, dest);
-          } catch (error) {
-            try {
-              recoverFolderReplacement(dest);
-            } catch {
-              throw new Error(
-                `The database could not be replaced or restored. Its saved copy is at ${preserved}`,
-                {
-                  cause: error,
-                },
-              );
-            }
-            throw error;
-          }
-          archiveFolderSnapshot(dest);
-        } else {
-          removeDatabaseSidecars(dest);
-          fs.renameSync(partial, dest);
-        }
-      } finally {
-        fs.rmSync(partial, { force: true });
-      }
-    } else {
-      countGames(dest);
-      forgetLadderConsent(dest);
+    if (isRecording() || postGamePending()) {
+      throw new Error("The database cannot be moved until the current game has been saved");
     }
 
-    const locations = getLocations();
-    if (!locations.backupDir) await moveBackupFiles(getBackupDir(), path.join(target, "backups"));
-    setLocations({
-      ...locations,
-      dbDir: samePath(target, getDataDir()) ? undefined : target,
-    });
+    // Jobs, imports and the League sync hold back; every other write throws until the restart.
+    // A game finished meanwhile stays in the client's history and is synced after the restart.
+    persistRecording();
+    setTransfer("Folder move");
+    let moved = false;
+    try {
+      await freezeWrites(getDatabase(), async () => {
+        if (copy) {
+          const partial = `${dest}.part`;
+          try {
+            const games = (
+              getDatabase().prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }
+            ).n;
+            await getDatabase().backup(partial);
+            if (countGames(partial) < games) throw new Error("The copy is missing games");
+
+            if (fs.existsSync(dest)) {
+              // Publish the recovery copy before removing the destination.
+              const preserved = `${dest}.old`;
+              const snapshotPartial = `${preserved}.part`;
+              const previous = new Database(dest, { readonly: true, fileMustExist: true });
+              try {
+                // The old database may still have committed changes in its WAL.
+                await previous.backup(snapshotPartial);
+                countGames(snapshotPartial);
+                fs.renameSync(snapshotPartial, preserved);
+              } finally {
+                previous.close();
+                fs.rmSync(snapshotPartial, { force: true });
+              }
+
+              fs.unlinkSync(dest);
+              try {
+                removeDatabaseSidecars(dest);
+                fs.renameSync(partial, dest);
+              } catch (error) {
+                try {
+                  recoverFolderReplacement(dest);
+                } catch {
+                  throw new Error(
+                    `The database could not be replaced or restored. Its saved copy is at ${preserved}`,
+                    {
+                      cause: error,
+                    },
+                  );
+                }
+                throw error;
+              }
+              archiveFolderSnapshot(dest);
+            } else {
+              removeDatabaseSidecars(dest);
+              fs.renameSync(partial, dest);
+            }
+          } finally {
+            fs.rmSync(partial, { force: true });
+          }
+        } else {
+          countGames(dest);
+          forgetLadderConsent(dest);
+        }
+
+        const locations = getLocations();
+        if (!locations.backupDir)
+          await moveBackupFiles(getBackupDir(), path.join(target, "backups"));
+        setLocations({
+          ...locations,
+          dbDir: samePath(target, getDataDir()) ? undefined : target,
+        });
+      });
+      moved = true;
+    } finally {
+      if (!moved) setTransfer(null);
+    }
+
     await confirm(win, {
       tone: "info",
       message: "The program will restart now",

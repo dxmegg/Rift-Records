@@ -122,9 +122,10 @@ async function captureEogGame(
     // Asked again: it may have been deleted while the client answered
     if (!isDeletedGame(gameId) && db.insertGameFull(game, trackedSummoner.puuid, "lcu")) {
       console.log(`Stored League game ${gameId} from the post-game screen`);
+      // Before the notify, which would otherwise send the game to the ranking right away
+      void autoFetchTimelineQuiet(gameId, game.queueId, () => notifyGamesUpdated(win));
       notifyGamesUpdated(win, [gameId]);
       db.runScoreBackfillIfNeeded();
-      autoFetchTimelineQuiet(gameId, game.queueId, () => notifyGamesUpdated(win));
     }
     eogPending.delete(gameId);
   } catch (err) {
@@ -142,6 +143,11 @@ async function captureEogGame(
     timer.unref?.();
     eogPending.set(gameId, timer);
   }
+}
+
+// The post-game screen is still being saved; the client does not offer most of it again
+export function postGamePending(): boolean {
+  return eogPending.size > 0 || postGame.pending();
 }
 
 function startCapture(win: BrowserWindow, gameId: number, _queueId: number): void {

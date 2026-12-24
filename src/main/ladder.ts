@@ -15,6 +15,7 @@ import {
   type Leaderboard,
   type LadderPeriod,
 } from "../shared/ladder";
+import { MAYHEM_QUEUE_IDS } from "../shared/queues";
 
 const RETRY_EVERY_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 15_000;
@@ -81,6 +82,10 @@ async function register(): Promise<string | null> {
 // Games the server failed on wait some hours or for the next start: every try counts against the
 // server's daily limit
 const failed = new Set<number>();
+// Games whose full stats are still being fetched: sent now, they would go out without them
+const held = new Set<number>();
+// The fetch has its own request timeouts; this only keeps a hold from lasting for good
+const MAX_HOLD_MS = 5 * 60 * 1000;
 // One timeout may be the connection's fault, a second one of the same game counts against it
 const timedOut = new Set<number>();
 // The server refuses this installation; asking again before the next start is pointless
@@ -90,8 +95,10 @@ async function send(): Promise<void> {
   let errorsInRow = 0;
   while (!blocked && sharing() && errorsInRow < LADDER_MAX_SERVER_ERRORS) {
     const since = Number(getSetting("ladder_since") || Date.now());
-    // One more than the failed ones, so a game that never failed is found if there is one
-    const gameId = pendingLadderGames(since, failed.size + 1).find((id) => !failed.has(id));
+    // One more than the skipped ones, so a game ready to be sent is found if there is one
+    const gameId = pendingLadderGames(since, failed.size + held.size + 1).find(
+      (id) => !failed.has(id) && !held.has(id),
+    );
     if (gameId === undefined) return;
     const token = getSetting("ladder_token") || (await register());
     // The switch may have been turned off while registering
@@ -140,6 +147,24 @@ export function sendPendingLadderGames(): Promise<void> {
   return sending;
 }
 
+// A just stored game the ranking is going to take: its full stats are worth waiting for
+export function ladderAwaits(queueId: number, gameCreation: number): boolean {
+  const since = Number(getSetting("ladder_since") || Date.now());
+  return sharing() && MAYHEM_QUEUE_IDS.includes(queueId) && gameCreation >= since;
+}
+
+// Keeps a game back until the returned release is called, which also sends what waits
+export function holdLadderGame(gameId: number): () => void {
+  held.add(gameId);
+  const release = () => {
+    clearTimeout(timer);
+    if (held.delete(gameId)) void sendPendingLadderGames();
+  };
+  const timer = setTimeout(release, MAX_HOLD_MS);
+  timer.unref();
+  return release;
+}
+
 // Closing the notice without a button sends nothing and asks again next start
 async function askOnce(win: BrowserWindow): Promise<void> {
   if (getSetting("ladder_notice_seen") === "true") return;
@@ -157,11 +182,11 @@ async function askOnce(win: BrowserWindow): Promise<void> {
 
 export async function startLadder(win: BrowserWindow): Promise<void> {
   if (!ladderAvailable()) return;
-  setInterval(() => void sendPendingLadderGames(), RETRY_EVERY_MS);
+  setInterval(() => void sendPendingLadderGames(), RETRY_EVERY_MS).unref();
   setInterval(() => {
     failed.clear();
     timedOut.clear();
-  }, RETRY_FAILED_EVERY_MS);
+  }, RETRY_FAILED_EVERY_MS).unref();
   await askOnce(win);
   await sendPendingLadderGames();
 }

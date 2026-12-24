@@ -373,7 +373,7 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
     kp: 1,
     dpm: 1,
     damageShare: 1,
-    multikills: { double: 0, triple: 0, quadra: 0, penta: 0 },
+    multikills: { triple: 0, quadra: 0, penta: 0 },
   };
   const board = { minGames: 10, players: [player], pending: [] };
   const cases = [

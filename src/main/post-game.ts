@@ -192,9 +192,9 @@ export function createPostGameCapture({ get, save, delays = [3_000, 20_000, 90_0
         swaps = new Map();
       }
       for (const delay of delays) {
+        // Stays in the set while it collects, so pending() covers the writes too
         const timer = setTimeout(() => {
-          timers.delete(timer);
-          void collect(gameId);
+          void collect(gameId).finally(() => timers.delete(timer));
         }, delay);
         timer.unref?.();
         timers.add(timer);
@@ -214,6 +214,8 @@ export function createPostGameCapture({ get, save, delays = [3_000, 20_000, 90_0
     async catchUp() {
       await storeHonor(await read(HONOR_URL));
     },
+
+    pending: () => timers.size > 0,
 
     stop() {
       for (const timer of timers) clearTimeout(timer);

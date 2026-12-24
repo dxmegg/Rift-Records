@@ -222,3 +222,18 @@ export function deleteDataFiles(dbDir: string, backupDir: string): void {
     // Not empty or already gone: leave it
   }
 }
+
+// What is written after the database was copied would be left in the old file, so writes on this
+// connection throw from here on. They work again only if the move fails; after it, the app restarts.
+export async function freezeWrites(
+  db: { pragma(source: string): unknown },
+  move: () => Promise<void>,
+): Promise<void> {
+  db.pragma("query_only = ON");
+  try {
+    await move();
+  } catch (err) {
+    db.pragma("query_only = OFF");
+    throw err;
+  }
+}

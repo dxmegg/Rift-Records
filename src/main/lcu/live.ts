@@ -222,6 +222,10 @@ let recording: Recording | null = null;
 
 let recordBusy = false;
 
+export function isRecording(): boolean {
+  return recording !== null;
+}
+
 export function persistRecording(final = false) {
   if (!recording) return;
   try {
