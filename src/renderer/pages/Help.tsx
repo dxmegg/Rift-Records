@@ -99,9 +99,9 @@ export default function Help() {
   return (
     <>
       <PageHeader titleStyle="utility" artKey="Soraka" title="Help" />
-      <div className="grid max-w-3xl gap-4">
+      <div className="columns-1 gap-4 xl:columns-2">
         {SECTIONS.map((section) => (
-          <Panel key={section.title}>
+          <Panel key={section.title} className="mb-4 break-inside-avoid">
             <h2 className="text-section font-bold text-lol-text-bright">{section.title}</h2>
             {section.items.map(([question, answer]) => (
               <details key={question} className="group border-b border-lol-border/50 last:border-0">

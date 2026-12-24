@@ -26,14 +26,29 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Row({ name, to, children }: { name: string; to: string; children: ReactNode }) {
+function Card({
+  name,
+  to,
+  about,
+  children,
+}: {
+  name: string;
+  to: string;
+  about: string;
+  children: ReactNode;
+}) {
   return (
     <Link
       to={to}
-      className="grid grid-cols-1 gap-x-4 rounded-item border-b border-line px-2 py-2.5 last:border-0 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson md:grid-cols-[11rem_minmax(0,1fr)]"
+      className="rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson"
     >
-      <span className="text-body font-semibold text-lol-text-bright">{name}</span>
-      <div className="min-w-0 text-body text-lol-text">{children}</div>
+      <Panel variant="tile" className="flex h-full flex-col gap-2 hover:bg-white/5">
+        <h2 className="font-display text-title font-semibold text-lol-text-bright">{name}</h2>
+        <p className="text-body text-lol-text">{about}</p>
+        <div className="mt-auto min-w-0 border-t border-line pt-2 text-caption text-lol-text-bright">
+          {children}
+        </div>
+      </Panel>
     </Link>
   );
 }
@@ -108,10 +123,7 @@ function Overview({ lastEnded }: { lastEnded: string | null }) {
   return (
     <div className="grid grid-cols-2 gap-y-4 py-2 divide-line xl:grid-cols-5 xl:divide-x">
       <Fact label="Games stored" value={formatNumber(facts.games)} />
-      <Fact
-        label="Size now (file + log)"
-        value={`${formatBytes(facts.dbBytes)} (${formatBytes(facts.freeBytes)} unused)`}
-      />
+      <Fact label="Size now (file + log)" value={formatBytes(facts.dbBytes)} />
       <Fact label="Schema" value={`v${facts.schemaVersion}`} />
       <Fact
         label="Last game added"
@@ -224,31 +236,58 @@ export default function DatabaseManagerHome() {
         <Overview lastEnded={lastEnded} />
       </Panel>
 
-      <Panel variant="tile">
-        <h2 className="mb-2 font-display text-title font-semibold text-lol-text-bright">Status</h2>
-        <Row name="Data Downloader" to="/tools/downloader">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <Card
+          name="Data Downloader"
+          to="/tools/downloader"
+          about="Fetch missing games, timelines and augments."
+        >
           {lastDownload ? jobLine(lastDownload) : "Nothing has run yet in this session."}
-        </Row>
-        <Row name="Database Scanner" to="/tools/scanner">
+        </Card>
+        <Card
+          name="Database Scanner"
+          to="/tools/scanner"
+          about="Find games with missing or broken data."
+        >
           {scan
             ? `${gaps === 0 ? "Nothing missing" : `${gaps} of ${scan.checks.length} checks found gaps`} · ${formatNumber(scan.games)} games of ${last.scope} · ${formatTimeAgo(scan.at)}`
             : "No scan yet in this session."}
-        </Row>
-        <Row name="Repair Center" to="/tools/repair">
+        </Card>
+        <Card
+          name="Repair Center"
+          to="/tools/repair"
+          about="Rebuild what can be rebuilt from stored data."
+        >
           {lastRepair
             ? `Last run: ${lastRepair.title} · ${STATE_LABELS[lastRepair.state]} · ${formatTimeAgo(lastRepair.endedAt ?? lastRepair.startedAt)}`
             : `${REPAIR_TOOLS.length} repair tools · no repair yet in this session.`}
-        </Row>
-        <Row name="Backups" to="/tools/backups">
+        </Card>
+        <Card
+          name="Backups"
+          to="/tools/backups"
+          about="Take, verify and restore database snapshots."
+        >
           <BackupsLine lastEnded={lastEnded} />
-        </Row>
-        <Row name="Accounts" to="/tools/accounts">
+        </Card>
+        <Card
+          name="Accounts"
+          to="/tools/accounts"
+          about="Ranks, mastery and challenges per account."
+        >
           <AccountsLine lastEnded={lastEnded} />
-        </Row>
-        <Row name="Maintenance" to="/tools/maintenance">
+        </Card>
+        <Card
+          name="Maintenance"
+          to="/tools/maintenance"
+          about="Database size by table, and compacting."
+        >
           <MaintenanceLine lastEnded={lastEnded} />
-        </Row>
-        <Row name="Jobs & Logs" to="/tools/jobs">
+        </Card>
+        <Card
+          name="Jobs & Logs"
+          to="/tools/jobs"
+          about="Finished jobs of this session and the log."
+        >
           {error ? (
             <p className="text-lol-loss-text">Could not load the jobs: {error}</p>
           ) : !ready ? (
@@ -267,8 +306,8 @@ export default function DatabaseManagerHome() {
               )}
             </>
           )}
-        </Row>
-      </Panel>
+        </Card>
+      </div>
     </div>
   );
 }

@@ -3,13 +3,17 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import type { GameInspection, RepairRunResult } from "../../../shared/api";
 import { isActive } from "../../../shared/jobs";
 import { EmptyState } from "../../components/EmptyState";
+import ChampionIcon from "../../components/ChampionIcon";
 import { JobPanel } from "../../components/jobs/JobPanel";
 import { Panel } from "../../components/Panel";
 import { queueLabel } from "../../components/QueueSelect";
 import { TransferProgress } from "../../components/TransferProgress";
 import { Button, INPUT_CLASS } from "../../components/settings/parts";
 import { useJobs } from "../../hooks/useJobs";
-import { formatDuration, formatFullDate, formatNumber } from "../../lib/format";
+import { useChampionData } from "../../hooks/useChampions";
+import { useIpc } from "../../hooks/useIpc";
+import { uniqueGames } from "../../lib/matchSessions";
+import { formatDuration, formatFullDate, formatNumber, formatTimeAgo } from "../../lib/format";
 import { DOWNLOADER_PATH, downloaderLink } from "../../lib/downloaderLink";
 import { ManagerHeader } from "./Header";
 import { VerifyPanel } from "./DownloadVerify";
@@ -106,6 +110,49 @@ function StoredData({ gameId }: { gameId: number }) {
             </pre>
           </>
         ))}
+    </Panel>
+  );
+}
+
+// Nothing picked yet: the newest saved games, so no ID has to be typed
+function RecentGames({ onOpen }: { onOpen: (id: number) => void }) {
+  const champData = useChampionData();
+  const { data, loading, error } = useIpc(
+    () => window.api.getHomeMatchList("all", undefined, 30),
+    [],
+  );
+  const games = uniqueGames(data?.matches ?? []);
+  if (error) return <EmptyState text="Could not read the recent games." variant="roomy" />;
+  if (games.length === 0)
+    return (
+      <EmptyState
+        variant="roomy"
+        text={loading ? "Loading recent games…" : "No saved games yet. Enter a game ID above."}
+      />
+    );
+  return (
+    <Panel>
+      <h2 className="mb-2 font-display text-title font-bold text-lol-text-bright">Recent games</h2>
+      <div className="grid gap-x-4 lg:grid-cols-2">
+        {games.map((g) => (
+          <button
+            key={g.game_id}
+            type="button"
+            onClick={() => onOpen(g.game_id)}
+            className="flex items-center gap-3 border-t border-white/[0.05] px-2 py-2 text-left text-body hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+          >
+            <ChampionIcon championId={g.champion_id} size={32} className="rounded-tile" />
+            <span className={`w-10 font-bold ${g.win ? "text-lol-win" : "text-lol-loss-text"}`}>
+              {g.win ? "Win" : "Loss"}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-lol-text-bright">
+              {champData[g.champion_id]?.name} · {queueLabel(g.queue_id)}
+            </span>
+            <span className="text-caption text-lol-text">{formatTimeAgo(g.game_creation)}</span>
+            <span className="font-mono text-caption tabular-nums text-lol-text">{g.game_id}</span>
+          </button>
+        ))}
+      </div>
     </Panel>
   );
 }
@@ -215,7 +262,7 @@ function GameDetails({ param }: { param: string | undefined }) {
       {actionError && <EmptyState text={actionError} className="text-lol-loss-text" />}
 
       {gameId === null ? (
-        <EmptyState variant="roomy" text="Enter a game ID, or open one from the scanner." />
+        <RecentGames onOpen={(id) => navigate(inspectorPath(id))} />
       ) : error ? (
         <EmptyState
           variant="roomy"

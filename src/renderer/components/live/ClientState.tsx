@@ -8,7 +8,15 @@ import { useChampionData } from "../../hooks/useChampions";
 import { useScopedIpc } from "../../hooks/useIpc";
 import { Button } from "@/components/ui/button";
 import type { LcuStatus } from "../../lib/types";
-import { formatNumber, formatPatch, winRatePercent } from "../../lib/format";
+import {
+  formatNumber,
+  formatPatch,
+  formatPlaytime,
+  formatTimeAgo,
+  kdaRatio,
+  winRatePercent,
+} from "../../lib/format";
+import { latestSession, uniqueGames } from "../../lib/matchSessions";
 import { fmtClock, mapLabel, modeLabel } from "../../lib/live";
 import { qualityClass, qualityTier } from "../../lib/quality";
 import ChampionIcon from "../ChampionIcon";
@@ -422,8 +430,55 @@ function Preparation({ s }: { s: LiveSessionData | null }) {
   }
   const afterGame = ["WaitingForStats", "PreEndOfGame", "EndOfGame"].includes(s?.phase ?? "");
 
+  // shortcut: a sitting longer than the recent games the dashboard returns is cut off there
+  const session = latestSession(uniqueGames(d.recentForm));
+  const counted = session.filter((g) => !g.is_remake);
+  const won = counted.filter((g) => g.win).length;
+  const sum = (key: "kills" | "deaths" | "assists") => counted.reduce((n, g) => n + g[key], 0);
+
   return (
     <>
+      {session.length > 0 && (
+        <Panel variant="tile" className="col-span-full">
+          <Title
+            aside={
+              <span className="text-caption text-lol-text">
+                {label} · {formatTimeAgo(session[0].game_creation)}
+              </span>
+            }
+          >
+            Last session
+          </Title>
+          <div className="flex flex-wrap items-center gap-x-10 gap-y-3">
+            {[
+              ["Games", String(session.length)],
+              ["Record", `${won}W ${counted.length - won}L`],
+              ["KDA", kdaRatio(sum("kills"), sum("deaths"), sum("assists"))],
+              ["Played", formatPlaytime(session.reduce((n, g) => n + g.game_duration, 0))],
+            ].map(([name, value]) => (
+              <div key={name}>
+                <div className="text-title font-bold tabular-nums text-lol-text-bright">
+                  {value}
+                </div>
+                <div className="text-caption text-lol-text">{name}</div>
+              </div>
+            ))}
+            <ul className="ml-auto flex flex-wrap gap-1">
+              {session.map((g) => (
+                <li key={g.game_id}>
+                  <Link
+                    to={`/match/${g.game_id}`}
+                    title={`${champData[g.champion_id]?.name ?? "Champion"} · ${g.win ? "Win" : "Loss"} · ${g.kills}/${g.deaths}/${g.assists}`}
+                    className={`block border-b-2 pb-0.5${g.win ? "border-lol-win" : "border-lol-loss-text"}`}
+                  >
+                    <ChampionIcon championId={g.champion_id} size={36} className="rounded-tile" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Panel>
+      )}
       <Panel variant="tile">
         <Title
           aside={
