@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.2 (2026-12-24)
+
+- Help, Others' picks, Masteries, Live Game without League open and three Tools pages now show more and use the space better. Masteries has a new tile view.
+- With two saved accounts, games you played together now count for both, also after a rebuild and when one account is hidden.
+- "Last Riot sync" now changes only after match history is downloaded, and blank answers from the League client no longer overwrite your account details.
+- Filtered pages no longer show results from the previous filters, Masteries follows the selected queue, and missing figures show as dashes.
+- Backups, imports, merges and repairs are safer and lighter on the app, and an export now says which games it left out.
+- Games from your other regions can still be fetched.
+- A game that a hidden account played in is no longer sent to the online ranking.
+- Error reports remove more names and folder paths.
+- Updated the underlying Electron and database components.
+
 ## 1.3.1 (2026-12-24)
 
 - 30 new achievements, including new Objectives, Skill and Records groups.
