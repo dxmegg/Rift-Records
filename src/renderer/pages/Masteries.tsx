@@ -236,7 +236,7 @@ export default function Masteries() {
             <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-section font-semibold tracking-[-0.044em] text-lol-text-bright">
-                  {rows.length} champions · {formatNumber(total)} points
+                  All champions
                 </h2>
                 <p className="mt-1 text-caption text-lol-text">
                   {account === ALL_ACCOUNTS_SENTINEL
@@ -313,34 +313,36 @@ export default function Masteries() {
                 })}
               </div>
             )}
-            <div className={layout === "table" ? "flex flex-col" : "hidden"}>
-              <div
-                className={`${COLUMNS} rounded-tile bg-white/[0.03] px-2 py-2.5 text-caption font-bold text-lol-text`}
-              >
-                <span>#</span>
-                <span />
-                <span>Champion</span>
-                <span>Level</span>
-                <span>Share of points</span>
-                <span className="text-right">Games</span>
-                <span className="text-right">Win rate</span>
-                <span className="text-right">Points</span>
+            {layout === "table" && (
+              <div className="flex flex-col">
+                <div
+                  className={`${COLUMNS} rounded-tile bg-white/[0.03] px-2 py-2.5 text-caption font-bold text-lol-text`}
+                >
+                  <span>#</span>
+                  <span />
+                  <span>Champion</span>
+                  <span>Level</span>
+                  <span>Share of points</span>
+                  <span className="text-right">Games</span>
+                  <span className="text-right">Win rate</span>
+                  <span className="text-right">Points</span>
+                </div>
+                {visible.map((row) => (
+                  <MasteryRow
+                    key={row.championId}
+                    championId={row.championId}
+                    name={getChampionName(champData, row.championId)}
+                    level={row.level}
+                    points={row.points}
+                    share={total > 0 ? (row.points / total) * 100 : 0}
+                    rank={rankOf.get(row.championId)}
+                    games={stats.data ? (played.get(row.championId)?.games ?? 0) : undefined}
+                    wins={played.get(row.championId)?.wins ?? 0}
+                    navigate={navigate}
+                  />
+                ))}
               </div>
-              {visible.map((row) => (
-                <MasteryRow
-                  key={row.championId}
-                  championId={row.championId}
-                  name={getChampionName(champData, row.championId)}
-                  level={row.level}
-                  points={row.points}
-                  share={total > 0 ? (row.points / total) * 100 : 0}
-                  rank={rankOf.get(row.championId)}
-                  games={stats.data ? (played.get(row.championId)?.games ?? 0) : undefined}
-                  wins={played.get(row.championId)?.wins ?? 0}
-                  navigate={navigate}
-                />
-              ))}
-            </div>
+            )}
           </>
         )}
       </Panel>
