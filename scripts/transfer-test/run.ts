@@ -936,6 +936,21 @@ for (const [hoursAgo, checksAtStart] of [
   assert.equal(getRecoveryReport(), null);
 }
 
+// A scheduled copy of a damaged database is refused, so it can't push out a good one
+db.exec("CREATE TABLE damaged (n); INSERT INTO damaged VALUES (NULL)");
+db.unsafeMode(true).pragma("writable_schema = ON");
+db.exec(
+  "UPDATE sqlite_master SET sql = 'CREATE TABLE damaged (n NOT NULL)' WHERE name = 'damaged'",
+);
+db.pragma("writable_schema = OFF");
+db.unsafeMode(false);
+const goodFiles = files();
+for (const reason of ["auto", "monthly"] as const) {
+  await assert.rejects(createBackup(reason), /integrity check failed/, reason);
+}
+assert.deepEqual(files(), goodFiles);
+db.exec("DROP TABLE damaged");
+
 // A snapshot taken with automatic backups off doesn't switch them off again
 setSetting("auto_backup", "false");
 const switchedOff = await createBackup("manual");
