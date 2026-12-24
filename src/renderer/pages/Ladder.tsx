@@ -19,9 +19,8 @@ const PERIODS: [LadderPeriod, string][] = [
   ["7d", "Last 7 days"],
 ];
 const MODES: [LadderMode, string, string][] = [
-  ["avg", "Average", "Avg points"],
+  ["lp", "Rift Points", "Rift Points"],
   ["total", "Total", "Total points"],
-  ["lp", "LP", "LP"],
 ];
 
 const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
@@ -33,25 +32,27 @@ function Row({ player: p, position }: { player: LadderPlayer; position: string }
     ["Triple", p.multikills.triple],
   ] as const;
   return (
-    <tr className="border-t border-lol-border/40">
-      <td className="px-3 py-2">{position}</td>
-      <td className="px-3 py-2 text-left">
+    <tr className="border-t border-lol-border/40 hover:bg-card-active">
+      <td className="px-3 py-1.5">{position}</td>
+      <td className="px-3 py-1.5 text-left">
         <span className="flex items-center gap-2">
-          <SummonerIcon iconId={p.profileIcon} size={32} />
+          <SummonerIcon iconId={p.profileIcon} size={28} />
           <span className="font-semibold text-lol-text-bright">
             {p.gameName}
             <span className="font-normal text-fg-subtle">#{p.tagLine}</span>
           </span>
         </span>
       </td>
-      <td className="px-3 py-2">{formatNumber(p.games)}</td>
-      <td className="px-3 py-2">{percent(p.winRate)}</td>
-      <td className="px-3 py-2 font-semibold text-lol-text-bright">{p.score.toFixed(1)}</td>
-      <td className="px-3 py-2">{p.kda.toFixed(2)}</td>
-      <td className="px-3 py-2">{percent(p.kp)}</td>
-      <td className="px-3 py-2">{formatNumber(p.dpm)}</td>
-      <td className="px-3 py-2">{percent(p.damageShare)}</td>
-      <td className="px-3 py-2 text-left">
+      <td className="px-3 py-1.5 text-base font-bold text-accent">{p.score.toFixed(1)}</td>
+      <td className="px-3 py-1.5">{formatNumber(p.games)}</td>
+      <td className={`px-3 py-1.5 ${p.winRate >= 0.5 ? "text-positive" : "text-negative"}`}>
+        {percent(p.winRate)}
+      </td>
+      <td className="px-3 py-1.5 text-lol-text-bright">{p.kda.toFixed(2)}</td>
+      <td className="px-3 py-1.5">{percent(p.kp)}</td>
+      <td className="px-3 py-1.5">{formatNumber(p.dpm)}</td>
+      <td className="px-3 py-1.5">{percent(p.damageShare)}</td>
+      <td className="px-3 py-1.5 text-left">
         {multikills
           .filter(([, count]) => count > 0)
           .map(([name, count]) => `${name} ×${count}`)
@@ -63,7 +64,7 @@ function Row({ player: p, position }: { player: LadderPlayer; position: string }
 
 export default function Ladder() {
   const [period, setPeriod] = useState<LadderPeriod>("all");
-  const [mode, setMode] = useState<LadderMode>("avg");
+  const [mode, setMode] = useState<LadderMode>("lp");
   // Scoped to the filters, so one selection's numbers never show under another's label
   const scope = `${period}:${mode}`;
   const { data, loading, error, refetch } = useIpc(
@@ -76,9 +77,9 @@ export default function Ladder() {
   const headers = [
     "#",
     "Player",
+    scoreName,
     "Games",
     "Win rate",
-    scoreName,
     "KDA",
     "KP",
     "DPM",
@@ -88,7 +89,7 @@ export default function Ladder() {
 
   let body;
   if (loading) body = <EmptyState text="Loading the ladder..." variant="roomy" />;
-  else if (error) {
+  else if (error && !data) {
     body = (
       <div className="flex flex-col items-center gap-3">
         <EmptyState text="Could not load the ladder." variant="roomy" className="w-full" />
@@ -102,9 +103,10 @@ export default function Ladder() {
   } else {
     body = (
       <Panel>
-        <div className="overflow-x-auto">
-          <table className="w-full whitespace-nowrap text-right text-body text-lol-text">
-            <thead>
+        {/* Its own scroll box in both directions, so the header can stick */}
+        <div className="max-h-[75vh] overflow-auto">
+          <table className="w-full whitespace-nowrap text-right text-body text-lol-text tabular-nums">
+            <thead className="sticky top-0 z-10 bg-lol-card">
               <tr className="text-caption text-fg-subtle">
                 {headers.map((header, i) => (
                   <th
@@ -151,14 +153,17 @@ export default function Ladder() {
         artKey="Jinx"
         chips={false}
         actions={
-          <a
-            href={LADDER_BASE_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="rounded-full border border-line bg-lol-card px-3 py-1 text-caption font-medium text-lol-text hover:bg-card-active hover:text-lol-text-bright"
-          >
-            Open website
-          </a>
+          <div className="flex items-center gap-2">
+            <FilterChip onClick={refetch}>Refresh</FilterChip>
+            <a
+              href={LADDER_BASE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-full border border-line bg-lol-card px-3 py-1 text-caption font-medium text-lol-text hover:bg-card-active hover:text-lol-text-bright"
+            >
+              Open website
+            </a>
+          </div>
         }
       />
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -177,6 +182,11 @@ export default function Ladder() {
           ))}
         </div>
       </div>
+      {error && data && (
+        <p role="alert" className="text-caption text-fg-subtle">
+          Could not refresh the ladder. Showing the last loaded ranking.
+        </p>
+      )}
       {body}
     </div>
   );

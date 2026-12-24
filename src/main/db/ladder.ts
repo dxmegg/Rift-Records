@@ -32,6 +32,14 @@ const UPLOADER = `COALESCE(
         AND LOWER(TRIM(p.tag_line)) = LOWER(TRIM(s.tag_line))
       LIMIT 1))`;
 
+// An account switched off in Settings sends nothing. Its other summoner rows share the Riot ID, and
+// hiding any of them counts.
+const SHOWN = `NOT EXISTS (SELECT 1 FROM summoner h
+    WHERE h.puuid NOT IN (SELECT puuid FROM visible_summoner)
+      AND (h.puuid = s.puuid
+        OR (LOWER(TRIM(h.game_name)) = LOWER(TRIM(s.game_name))
+          AND LOWER(TRIM(h.tag_line)) = LOWER(TRIM(s.tag_line)))))`;
+
 // Only games the League client reported
 export function pendingLadderGames(since: number, limit: number): number[] {
   const rows = db
@@ -42,7 +50,7 @@ export function pendingLadderGames(since: number, limit: number): number[] {
         WHERE g.queue_id IN (${MAYHEM_QUEUE_IDS.join(",")})
           AND g.is_remake = 0 AND g.source = 'lcu' AND g.puuid <> ''
           AND g.game_version <> ''
-          AND ${SENDABLE} AND ${UPLOADER} IS NOT NULL
+          AND ${SENDABLE} AND ${SHOWN} AND ${UPLOADER} IS NOT NULL
           AND LOWER(s.platform) IN (${LADDER_PLATFORMS.map((p) => `'${p}'`).join(",")})
           AND g.game_creation >= ?
           AND NOT EXISTS (SELECT 1 FROM ladder_uploads u WHERE u.game_id = g.game_id)
@@ -62,7 +70,7 @@ export function ladderMatch(gameId: number): { uploaderPuuid: string; match: Lad
               COALESCE(g.game_version, '') AS gameVersion
          FROM games g
          JOIN summoner s ON s.puuid = g.puuid
-        WHERE g.game_id = ? AND ${SENDABLE}
+        WHERE g.game_id = ? AND ${SENDABLE} AND ${SHOWN}
         LIMIT 1`,
     )
     .get(gameId) as

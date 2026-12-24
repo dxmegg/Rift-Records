@@ -41,7 +41,7 @@ export function ladderAction(status: number): LadderAction {
 // Server errors in a row that end a run: an outage costs a few requests, not one per game
 export const LADDER_MAX_SERVER_ERRORS = 3;
 
-export type LadderMode = "avg" | "total" | "lp";
+export type LadderMode = "total" | "lp";
 export type LadderPeriod = "all" | "30d" | "7d";
 
 export type LadderPlayer = {

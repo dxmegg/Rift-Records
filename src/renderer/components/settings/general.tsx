@@ -220,12 +220,16 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
                   Share games with the online ranking
                 </p>
                 <p className="text-body text-lol-text">
-                  Sends each ARAM Mayhem game you play from now on, with the Riot IDs and stats of
-                  all ten players, to a public ranking at {LADDER_BASE_URL}. Games already sent stay
-                  there when you turn this off.
+                  Sends each ARAM Mayhem game you play from now on, with the Riot IDs, player IDs
+                  and stats of all ten players, to a public ranking at {LADDER_BASE_URL}, where
+                  anyone can see it. Games already sent stay there when you turn this off.
                 </p>
               </div>
-              <Switch checked={ladder} onChange={handleLadderToggle} />
+              <Switch
+                checked={ladder}
+                onChange={handleLadderToggle}
+                label="Share games with the online ranking"
+              />
             </div>
           )}
         </div>

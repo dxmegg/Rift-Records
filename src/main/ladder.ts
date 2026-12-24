@@ -37,7 +37,11 @@ export function setLadderEnabled(on: boolean): void {
 const sharing = () => ladderAvailable() && getSetting("ladder_enabled") === "true";
 
 // The answer, or null when the server could not be reached
-async function request(path: string, init: RequestInit): Promise<Response | null> {
+async function request(
+  path: string,
+  init: RequestInit,
+  onTimeout?: () => void,
+): Promise<Response | null> {
   const startedAt = performance.now();
   try {
     const response = await fetch(`${baseUrl()}${path}`, {
@@ -47,7 +51,8 @@ async function request(path: string, init: RequestInit): Promise<Response | null
     });
     logNetwork("ladder", response.status, startedAt);
     return response;
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") onTimeout?.();
     // Tried again by the next start, game or timer
     logNetwork("ladder", "unreachable", startedAt);
     return null;
@@ -80,10 +85,14 @@ async function register(): Promise<string | null> {
 // Games the server failed on wait some hours or for the next start: every try counts against the
 // server's daily limit
 const failed = new Set<number>();
+// One timeout may be the connection's fault, a second one of the same game counts against it
+const timedOut = new Set<number>();
+// The server refuses this installation; asking again before the next start is pointless
+let blocked = false;
 
 async function send(): Promise<void> {
   let errorsInRow = 0;
-  while (sharing() && errorsInRow < LADDER_MAX_SERVER_ERRORS) {
+  while (!blocked && sharing() && errorsInRow < LADDER_MAX_SERVER_ERRORS) {
     const since = Number(getSetting("ladder_since") || Date.now());
     // One more than the failed ones, so a game that never failed is found if there is one
     const gameId = pendingLadderGames(since, failed.size + 1).find((id) => !failed.has(id));
@@ -95,11 +104,17 @@ async function send(): Promise<void> {
     const upload = ladderMatch(gameId);
     // Changed meanwhile: left unmarked, the next run looks again
     if (!upload) return;
-    const response = await request("/api/ingest", {
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify(upload),
-    });
+    const response = await request(
+      "/api/ingest",
+      {
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify(upload),
+      },
+      // A game that keeps timing out must not stay first in line
+      () => (timedOut.has(gameId) ? failed : timedOut).add(gameId),
+    );
     if (!response) return;
+    blocked = response.status === 403;
     const action = ladderAction(response.status);
     if (action === "stop") return;
     if (action === "reset-token") {
@@ -147,7 +162,10 @@ async function askOnce(win: BrowserWindow): Promise<void> {
 export async function startLadder(win: BrowserWindow): Promise<void> {
   if (!ladderAvailable()) return;
   setInterval(() => void sendPendingLadderGames(), RETRY_EVERY_MS);
-  setInterval(() => failed.clear(), RETRY_FAILED_EVERY_MS);
+  setInterval(() => {
+    failed.clear();
+    timedOut.clear();
+  }, RETRY_FAILED_EVERY_MS);
   await askOnce(win);
   await sendPendingLadderGames();
 }

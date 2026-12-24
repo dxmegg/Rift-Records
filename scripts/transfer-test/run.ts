@@ -2350,6 +2350,20 @@ assert.equal(ladderMatch(2), null);
 setPuuid.run(clientId(2));
 assert.deepEqual(pendingLadderGames(0, 10), [1, 2]);
 
+// A hidden account's games wait, also when the hidden row is another one with the same Riot ID
+db.prepare(
+  `INSERT INTO summoner (puuid, game_name, tag_line, updated_at)
+   VALUES ('alice-old', 'alice', 'eune', 1)`,
+).run();
+for (const hidden of [ALICE, "alice-old"]) {
+  setSetting("hidden_accounts", JSON.stringify([hidden]));
+  assert.deepEqual(pendingLadderGames(0, 10), []);
+  assert.equal(ladderMatch(2), null);
+}
+setSetting("hidden_accounts", "[]");
+db.prepare("DELETE FROM summoner WHERE puuid = 'alice-old'").run();
+assert.deepEqual(pendingLadderGames(0, 10), [1, 2]);
+
 markLadderUpload(2, "created");
 assert.deepEqual(pendingLadderGames(0, 10), [1]);
 db.prepare("DELETE FROM match_participants WHERE game_id = 1 AND participant_id = 10").run();
