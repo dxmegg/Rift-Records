@@ -11,6 +11,7 @@ import { readRating } from "../../../shared/opScore";
 import { MAYHEM_QUEUE_IDS, QUEUE_SCOPE_MAYHEM } from "../../../shared/queues";
 import { useActiveAccount } from "../../hooks/useActiveAccount";
 import { useActiveMode } from "../../hooks/useActiveMode";
+import { MODES } from "../../lib/dataMode";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import { useIpc, useScopedIpc } from "../../hooks/useIpc";
 import {
@@ -427,7 +428,7 @@ export function LiveLastGame() {
   const [mode] = useActiveMode();
   const [activeAccount] = useActiveAccount();
   const account = activeAccount || "all";
-  const queue = mode === "mayhem" ? QUEUE_SCOPE_MAYHEM : undefined;
+  const queue = MODES[mode].queue;
   const [versus, setVersus] = useState<Versus>("everyone");
   const last = useScopedIpc(
     () => window.api.getLastGame(account, queue, versus),
@@ -455,5 +456,7 @@ export function LiveLastGame() {
         onVersus={setVersus}
       />
     );
-  return <Message hero>{last.loading || game ? "Loading…" : "No games stored yet."}</Message>;
+  const empty =
+    mode === "all" ? "No games stored yet." : `No ${MODES[mode].label} games stored yet.`;
+  return <Message hero>{last.loading || game ? "Loading…" : empty}</Message>;
 }

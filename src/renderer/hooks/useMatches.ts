@@ -65,7 +65,8 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
         setHasMore(false);
       }
       // Stays on with a remembered page drawn: the list shows, and no next page is asked yet
-      if (!quiet) setLoading(true);
+      // With nothing on screen a quiet reload shows it too, not "no games"
+      if (!quiet || shown === 0) setLoading(true);
       setError(null);
       const offset = reset ? 0 : offsetRef.current;
       // A reload or a return to the list asks again for every row that was already on screen

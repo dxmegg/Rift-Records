@@ -53,6 +53,13 @@ export async function connect(): Promise<Credentials> {
   } catch (error) {
     const fallback = error instanceof ClientNotFoundError ? lockfileCredentials() : null;
     if (!fallback) throw error;
+    try {
+      // A crashed client's lockfile can name a pid another program has since taken: ask first
+      await lcuRequest("/lol-gameflow/v1/gameflow-phase", "GET", fallback);
+    } catch {
+      // The reason worth showing is that no client was found
+      throw error;
+    }
     credentials = fallback;
   }
   return credentials;
@@ -63,16 +70,18 @@ export function forgetCredentials() {
   credentials = null;
 }
 
-export async function lcuRequest(url: string, method: HttpRequestOptions["method"] = "GET") {
-  if (!credentials) {
-    await connect();
-  }
+export async function lcuRequest(
+  url: string,
+  method: HttpRequestOptions["method"] = "GET",
+  using?: Credentials,
+) {
+  const auth = using ?? credentials ?? (await connect());
   // The request has no timeout of its own, and one that hangs would leave the sync guard set
   // for the rest of the session
   let timer: ReturnType<typeof setTimeout> | undefined;
   const startedAt = performance.now();
   const response = await Promise.race([
-    createHttp1Request({ url, method }, credentials!),
+    createHttp1Request({ url, method }, auth),
     new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => reject(new Error(`LCU request timed out: ${url}`)), 30_000);
     }),

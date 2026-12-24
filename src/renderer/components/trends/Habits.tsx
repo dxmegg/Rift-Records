@@ -8,6 +8,7 @@ import {
   streakEffects,
   MIN_GAMES,
 } from "../../lib/trendStats";
+import { useActiveMode } from "../../hooks/useActiveMode";
 import { useSummonerSpellData } from "../../hooks/useChampions";
 import SummonerSpellIcon from "../SummonerSpellIcon";
 import { TipBody } from "../TimeSeriesChart";
@@ -202,6 +203,7 @@ export function Habits({ data, average }: { data: TrendsData; average: number })
     streaks[2],
     streaks[3],
   ];
+  const [mode] = useActiveMode();
   const { team1, team2 } = data.sides;
   const { winningConditions } = data;
   const conditions = [
@@ -259,26 +261,29 @@ export function Habits({ data, average }: { data: TrendsData; average: number })
         </div>
       </Tile>
       <Spells data={data} average={average} />
-      <Tile
-        title="Blue side vs Red side"
-        info="Win rate on each side of the map: blue starts at the bottom, red at the top. The verdict uses a two-proportion test at 95%: a gap that chance alone could explain is shown as no clear difference."
-      >
-        <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          <div className="flex w-full items-center justify-around gap-2">
-            <RateRing label="Blue side" games={team1.games} wins={team1.wins} average={average} />
-            <RateRing label="Red side" games={team2.games} wins={team2.wins} average={average} />
+      {/* Arena has no blue and red side */}
+      {mode !== "arena" && (
+        <Tile
+          title="Blue side vs Red side"
+          info="Win rate on each side of the map: blue starts at the bottom, red at the top. The verdict uses a two-proportion test at 95%: a gap that chance alone could explain is shown as no clear difference."
+        >
+          <div className="flex flex-1 flex-col items-center justify-center gap-3">
+            <div className="flex w-full items-center justify-around gap-2">
+              <RateRing label="Blue side" games={team1.games} wins={team1.wins} average={average} />
+              <RateRing label="Red side" games={team2.games} wins={team2.wins} average={average} />
+            </div>
+            <span
+              className={`rounded-tile border px-3 py-1.5 font-display text-title font-bold ${
+                verdict && verdict !== "No clear difference"
+                  ? "border-lol-win/50 bg-lol-win/10 text-lol-win"
+                  : "border-lol-border/60 bg-white/[0.04] text-lol-text-bright"
+              }`}
+            >
+              {verdict ?? "No games yet"}
+            </span>
           </div>
-          <span
-            className={`rounded-tile border px-3 py-1.5 font-display text-title font-bold ${
-              verdict && verdict !== "No clear difference"
-                ? "border-lol-win/50 bg-lol-win/10 text-lol-win"
-                : "border-lol-border/60 bg-white/[0.04] text-lol-text-bright"
-            }`}
-          >
-            {verdict ?? "No games yet"}
-          </span>
-        </div>
-      </Tile>
+        </Tile>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// Whether the rail offers "All" next to Mayhem. Read once before the first render, so the button
+// Whether the rail offers "All" next to the single modes. Read once before the first render, so the button
 // does not flash in and out.
 const KEY = "show_all_mode";
 const EVENT = "show-all-mode-changed";

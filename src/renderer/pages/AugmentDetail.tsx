@@ -10,6 +10,8 @@ import { useViewState } from "../hooks/useViewState";
 import { useListPlace } from "../hooks/useListPlace";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatDuration, formatNumber, kdaRatio } from "../lib/format";
+import { useActiveMode } from "../hooks/useActiveMode";
+import { MODES, modeHasAugments } from "../lib/dataMode";
 import { useScopedQueue } from "../lib/historyScope";
 import AugmentIcon from "../components/AugmentIcon";
 import { BentoStats } from "../components/BentoStats";
@@ -69,6 +71,7 @@ export default function AugmentDetail() {
   const [queue] = useViewState<number | undefined>("augments.queue", undefined);
   const [timePeriod] = useViewState<HomeTimePeriod>("augments.timePeriod", "full");
   const scopedQueue = useScopedQueue(queue);
+  const [dataMode] = useActiveMode();
   const [accountRaw] = useActiveAccount();
   const account = accountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : accountRaw;
   const augments = useAugmentData(patch);
@@ -92,7 +95,9 @@ export default function AugmentDetail() {
             ? "Could not load this augment."
             : loading || !data
               ? "Loading augment details…"
-              : "No games with this augment for the selected filters."}
+              : modeHasAugments(dataMode)
+                ? "No games with this augment for the selected filters."
+                : `${MODES[dataMode].label} has no augments.`}
         </p>
         {error && (
           <Button

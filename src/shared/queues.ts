@@ -13,8 +13,7 @@ export const HIDDEN_QUEUE_IDS: ReadonlyArray<number> = [0, 31, 32, 33, 830, 840,
 // or minion waves. These games still count toward kills/damage/gold averages.
 export const NO_CS_QUEUE_IDS = [1700, 1740, 1750] as const;
 
-// Custom games, tutorials, and the practice tool. Their stats are excluded
-// from every average and record, but the games still count in totalGames.
+// Custom games, tutorials, and the practice tool: left out of every average, record and game total.
 export const NO_STATS_QUEUE_IDS = [0, 30, 2000, 2010, 2020, 3140, QUEUE_ID_MAYHEM_CUSTOM] as const;
 
 // False for queues whose games never enter the statistics
@@ -77,6 +76,7 @@ export const QUEUE_SCOPE_RANKED = -4;
 export const QUEUE_SCOPE_NORMAL = -5;
 export const QUEUE_SCOPE_ARAM = -6;
 export const QUEUE_SCOPE_ARENA = -7;
+export const QUEUE_SCOPE_SR = -8;
 export const QUEUE_GROUP_ARENA = -3;
 
 export const RANKED_QUEUE_IDS = [420, 440];
@@ -84,6 +84,23 @@ export const NORMAL_QUEUE_IDS = [
   400, 480, 830, 840, 850, 870, 880, 890, 900, 2000, 2010, 2020, 3140, 4310,
 ];
 export const ARAM_QUEUE_IDS = [65, 67, 100, QUEUE_ID_ARAM];
+// Every matchmade game on Summoner's Rift: normals, ranked, Clash, rotating modes and bots
+export const SR_QUEUE_IDS = [
+  ...RANKED_QUEUE_IDS,
+  ...[2, 4, 6, 7, 14, 41, 42, 61, 400, 410, 430, 480, 490, 700],
+  ...[70, 75, 76, 310, 313, 315, 318, 325, 900, 1020, 1400, 1900],
+  ...[31, 32, 33, 83, 820, 830, 840, 850, 870, 880, 890, 4200, 4210, 4220],
+];
+
+// The queues each scope stands for; every query and filter list reads this one table
+export const QUEUE_SCOPE_IDS: Partial<Record<number, number[]>> = {
+  [QUEUE_SCOPE_MAYHEM]: MAYHEM_QUEUE_IDS,
+  [QUEUE_SCOPE_RANKED]: RANKED_QUEUE_IDS,
+  [QUEUE_SCOPE_NORMAL]: NORMAL_QUEUE_IDS,
+  [QUEUE_SCOPE_ARAM]: ARAM_QUEUE_IDS,
+  [QUEUE_SCOPE_ARENA]: ARENA_QUEUE_IDS,
+  [QUEUE_SCOPE_SR]: SR_QUEUE_IDS,
+};
 
 // The history tab a queue belongs to; "Other" covers the queues no tab lists
 export function modeLabel(queueId: number): string {
@@ -233,6 +250,11 @@ export function qualityMode(
   if (queue === QUEUE_SCOPE_ARENA || queue === QUEUE_GROUP_ARENA || ARENA_QUEUE_IDS.includes(queue))
     return "arena";
   if (queue === QUEUE_SCOPE_ARAM || queue === QUEUE_ID_ARAM) return "aram";
-  if (queue === QUEUE_SCOPE_RANKED || [400, 420, 440, 480].includes(queue)) return "sr";
+  if (
+    queue === QUEUE_SCOPE_RANKED ||
+    queue === QUEUE_SCOPE_SR ||
+    [400, 420, 440, 480].includes(queue)
+  )
+    return "sr";
   return null;
 }

@@ -9,7 +9,7 @@ import { Link } from "react-router-dom";
 import type { TeammateChampionStats, TeammateStats } from "../lib/types";
 import { useScopedIpc } from "../hooks/useIpc";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { useHistoryScopeQueue } from "../lib/historyScope";
+import { useScopedQueue } from "../lib/historyScope";
 import { formatDate, formatNumber, formatTimeAgo } from "../lib/format";
 import { QueueFilterChips } from "../components/QueueFilterChips";
 import { PeriodButtons } from "../components/PeriodButtons";
@@ -182,10 +182,10 @@ function RecentSessions({ players }: { players: TeammateStats[] }) {
 }
 
 export default function Friends() {
-  const scopedQueue = useHistoryScopeQueue();
   const championData = useChampionData();
   // The keys keep their old prefix, so remembered filters survive the update
-  const [queue, setQueue] = useViewState<number | undefined>("friendsExp.queue", scopedQueue);
+  const [localQueue, setQueue] = useViewState<number | undefined>("friendsExp.queue", undefined);
+  const queue = useScopedQueue(localQueue);
   const [relation, setRelation] = useViewState<Relation>("friendsExp.relation", "friends");
   const [subject, setSubject] = useViewState<Subject>("friendsExp.subject", "players");
   const [minGames, setMinGames] = useViewState("friendsExp.minGames", 0);
@@ -224,9 +224,6 @@ export default function Friends() {
     [queue, timePeriod, account, wantGroups ? 1 : 0],
   );
 
-  useEffect(() => {
-    if (scopedQueue !== undefined) setQueue(scopedQueue);
-  }, [scopedQueue, setQueue]);
   useEffect(
     () => setVisible(SCROLL_PAGE),
     [queue, relation, subject, minGames, search, sort, timePeriod, account],

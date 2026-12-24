@@ -30,7 +30,6 @@ Windows 10/11 (64-bit) with Node.js 24 (the version the checks run on):
 
 ```
 npm install
-npm run rebuild
 npm run dev
 ```
 

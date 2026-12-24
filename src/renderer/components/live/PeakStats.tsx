@@ -15,23 +15,19 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
 
   useEffect(() => {
     let cancelled = false;
-    let tries = 0;
-    let timer: number | undefined;
-    // The stats are written a few seconds after the game ends, so an empty answer is retried for a while
-    const load = async () => {
-      const rows = await window.api.getGameStatPeaks(gameId).catch(() => []);
-      if (cancelled) return;
-      setPeaks(rows);
-      if (rows.length === 0 && ++tries < 6) timer = window.setTimeout(load, 10_000);
-      // "Not recorded" is said only once the last retry came back empty
-      else setLoaded(true);
-    };
     setPeaks([]);
     setLoaded(false);
-    void load();
+    // Saved from the first sample of the game on, so an empty answer after it is final
+    window.api
+      .getGameStatPeaks(gameId)
+      .catch(() => [])
+      .then((rows) => {
+        if (cancelled) return;
+        setPeaks(rows);
+        setLoaded(true);
+      });
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
     };
   }, [gameId]);
 

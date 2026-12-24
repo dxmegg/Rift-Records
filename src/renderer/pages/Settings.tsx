@@ -116,7 +116,7 @@ export default function Settings() {
           {tab === "data" && <DataSections settings={data} mode={mode} />}
           {tab === "general" && <GeneralSections settings={general} />}
           {tab === "appearance" && <AppearanceSections />}
-          {tab === "match" && <MatchSections settings={general} setMode={setMode} />}
+          {tab === "match" && <MatchSections settings={general} mode={mode} setMode={setMode} />}
           {tab === "diagnostics" && <DiagnosticsSections />}
           {tab === "about" && <AboutSection />}
         </div>

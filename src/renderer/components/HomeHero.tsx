@@ -256,7 +256,7 @@ export function HomeHero({
               AVG CS / GOLD
             </span>
             <b className="mt-1 block font-display text-section font-bold tabular-nums text-lol-text-bright">
-              {dashboard?.summary.statsEligibleGames
+              {dashboard?.summary.csPerMin != null
                 ? `${formatNumber(Math.round(dashboard.summary.avgCs))} CS`
                 : "—"}
               {dashboard?.summary.statsEligibleGames && (

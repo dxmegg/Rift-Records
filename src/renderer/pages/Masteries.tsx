@@ -208,7 +208,7 @@ export default function Masteries() {
               rows.length > 0 && stats.data
                 ? formatNumber(rows.filter((r) => !played.has(r.championId)).length)
                 : "—",
-            sub: "champions with mastery",
+            sub: queue === undefined ? "champions with mastery" : "in this mode",
           },
         ]}
       />

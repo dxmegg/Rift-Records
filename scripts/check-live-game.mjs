@@ -372,6 +372,10 @@ test("the main-process recorder saves from the game endpoint without a renderer"
       export class ClientElevatedPermsError extends Error {}
       export class ClientNotFoundError extends Error {}`,
     ],
+    [
+      "./lockfile",
+      "export const lockfileCredentials = () => globalThis.__liveRecorderFixture.lockfile;",
+    ],
     ["../last-success", "export const markSuccess = () => {}"],
     [
       "../dragon",
@@ -422,6 +426,7 @@ test("the main-process recorder saves from the game endpoint without a renderer"
         },
         "/lol-summoner/v1/current-summoner": { puuid: credentials.puuid },
         "/lol-login/v1/session": { platformId: "EUW1" },
+        "/lol-gameflow/v1/gameflow-phase": "InProgress",
       };
       assert.ok(url in payloads, `Unexpected LCU request: ${url}`);
       return { ok: true, status: 200, json: async () => payloads[url] };
@@ -436,8 +441,27 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     },
   });
   try {
-    const { getCurrentSummoner, setStatus } = await import("../src/main/lcu/connection.ts");
+    const { connect, forgetCredentials, getCurrentSummoner, lcuRequest, setStatus } =
+      await import("../src/main/lcu/connection.ts");
     assert.equal((await getCurrentSummoner()).puuid, "local-fixture");
+
+    // No client process: a lockfile counts only once the client behind it has answered
+    const fixture = globalThis.__liveRecorderFixture;
+    const { discover } = fixture;
+    const { ClientNotFoundError } = await import(
+      `data:text/javascript,${encodeURIComponent(fixtures.get("league-connect"))}`
+    );
+    fixture.discover = async () => {
+      throw new ClientNotFoundError();
+    };
+    fixture.lockfile = { puuid: "crashed-client" };
+    forgetCredentials();
+    await assert.rejects(connect(), ClientNotFoundError);
+    await assert.rejects(lcuRequest("/lol-login/v1/session"), ClientNotFoundError);
+    fixture.lockfile = activeCredentials;
+    assert.equal(await connect(), activeCredentials);
+    fixture.discover = discover;
+
     discoveryAvailable = false;
     setStatus("ingame");
 

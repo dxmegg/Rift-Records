@@ -19,6 +19,11 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.3**
+
+- **(NEW)** ARAM, Summoner's Rift, Ranked and Arena modes in the switch under the logo
+- Various small fixes
+
 **1.3.2**
 
 - **(IMPROVED)** Help, Others' picks, Masteries, Live Game and Tools pages; safer backups, imports and repairs
@@ -42,12 +47,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(NEW)** Live Game: your usual on the champion, mastery, skill and build order
 - **(IMPROVED)** Safer backups, restores, imports and account merges; faster pages
 - Various small fixes
-
-**1.2.0**
-
-- **(NEW)** Redesigned interface, collapsible rail, Masteries and Tools pages
-- **(IMPROVED)** Rebuilt match page and expanded match cards
-- **(CHANGED)** "After the game" moved to developer mode
 
 ## Features
 
@@ -87,7 +86,7 @@ The executable is not signed by a trusted certificate authority, so Windows may 
 
 ## Data and network
 
-Match history is stored in `%APPDATA%\rift-records`; the database and backup folders can be changed in Settings. Uninstalling keeps your data unless you choose to delete it. There is no Rift Records account. The app talks to the League client, the Riot Games API (through a small proxy that holds the API key), Data Dragon, CommunityDragon, the League of Legends wiki and Riot's Universe site (game art) and GitHub (update checks).
+Match history is stored in `%APPDATA%\rift-records`; the database and backup folders can be changed in Settings. Uninstalling keeps your data unless you choose to delete it. There is no Rift Records account. The app talks to the League client, the Riot Games API (through a small proxy that holds the API key), Data Dragon, CommunityDragon, the League of Legends wiki and Riot's Universe site (game art), the Rift Ladder server (the online ranking pages, and uploads if you agree) and GitHub (update checks).
 
 ### Online ranking
 
@@ -101,7 +100,6 @@ Rift Records sends a diagnostic report to its author, through the same proxy, at
 
 ```
 npm install
-npm run rebuild   # Rebuild native modules for Electron
 npm run dev       # Start the application in development mode
 npm run dist      # Build the Windows installer (dist/Rift Records Setup.exe)
 ```

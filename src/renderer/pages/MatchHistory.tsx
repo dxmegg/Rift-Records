@@ -268,7 +268,7 @@ export default function MatchHistoryTab() {
     selectedDay != null ||
     championFilter !== undefined ||
     patchFilter !== undefined ||
-    localQueue !== undefined ||
+    (dataMode === "all" && localQueue !== undefined) ||
     resultFilter !== undefined ||
     favoritesOnly;
   const clearFilters = () => {
@@ -410,7 +410,7 @@ export default function MatchHistoryTab() {
               label: `Patch ${formatPatch(patch)}`,
             }))}
           />
-          {dataMode !== "mayhem" && (
+          {dataMode === "all" && (
             <FilterSelect
               className={SELECT_CLASS}
               title="Filter by queue type"

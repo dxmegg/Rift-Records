@@ -17,6 +17,7 @@ import { useScopedIpc } from "../hooks/useIpc";
 import { useViewState } from "../hooks/useViewState";
 import { formatNumber } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
+import { qualityMode } from "../../shared/queues";
 import { mergeItemsByName } from "../../shared/item-merge";
 import { StatHeader } from "../components/StatHeader";
 import { LeadCards, type LeadCard } from "../components/ChampionMeta";
@@ -128,6 +129,8 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
 
 export default function MiscData() {
   const queue = useScopedQueue(undefined);
+  // ARAM and Summoner's Rift games have no augments
+  const hasAugments = !["aram", "sr"].includes(qualityMode(queue) ?? "");
   const champData = useChampionData();
   const navigate = useNavigate();
   const augmentData = useAugmentData(undefined);
@@ -185,8 +188,12 @@ export default function MiscData() {
   const augs = highlights(augments);
   const its = highlights(items);
   const stats = [
-    { label: "Most picked augment", row: augs.top },
-    { label: "Best augment", row: augs.best },
+    ...(hasAugments
+      ? [
+          { label: "Most picked augment", row: augs.top },
+          { label: "Best augment", row: augs.best },
+        ]
+      : []),
     { label: "Most built item", row: its.top },
     { label: "Best item", row: its.best },
   ].map(({ label, row }) => ({
@@ -232,12 +239,12 @@ export default function MiscData() {
       <div
         className={
           data && !loading
-            ? "grid grid-cols-1 divide-y divide-line rounded-panel border border-line bg-lol-card xl:grid-cols-3 xl:divide-x xl:divide-y-0"
+            ? `grid grid-cols-1 divide-y divide-line rounded-panel border border-line bg-lol-card ${hasAugments ? "xl:grid-cols-3" : "xl:grid-cols-2"} xl:divide-x xl:divide-y-0`
             : "hidden"
         }
       >
         <CountTable title="Champions" viewKey="champions" rows={champions} />
-        <CountTable title="Augments" viewKey="augments" rows={augments} />
+        {hasAugments && <CountTable title="Augments" viewKey="augments" rows={augments} />}
         <CountTable title="Items" viewKey="items" rows={items} />
       </div>
     </div>

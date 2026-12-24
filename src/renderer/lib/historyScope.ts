@@ -7,6 +7,7 @@ import {
   QUEUE_SCOPE_RANKED,
 } from "../../shared/queues";
 import { useActiveMode } from "../hooks/useActiveMode";
+import { MODES } from "./dataMode";
 
 export function useHistoryScopeQueue(scopeOverride?: string): number | undefined {
   const { scope: routeScope } = useParams<{ scope?: string }>();
@@ -18,15 +19,15 @@ export function useHistoryScopeQueue(scopeOverride?: string): number | undefined
   if (scope === "ranked") return QUEUE_SCOPE_RANKED;
   if (scope === "normal") return QUEUE_SCOPE_NORMAL;
   // No explicit route scope: the global data mode decides.
-  return mode === "mayhem" ? QUEUE_SCOPE_MAYHEM : undefined;
+  return MODES[mode].queue;
 }
 
-// Page-local queue filters are ignored in Mayhem mode so the global mode always wins.
+// Page-local queue filters only apply in All; any other global mode always wins.
 export function useScopedQueue(
   local: number | undefined,
   scopeOverride?: string,
 ): number | undefined {
   const [mode] = useActiveMode();
   const scoped = useHistoryScopeQueue(scopeOverride);
-  return mode === "mayhem" ? scoped : (local ?? scoped);
+  return mode === "all" ? (local ?? scoped) : scoped;
 }

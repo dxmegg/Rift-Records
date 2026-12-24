@@ -1,4 +1,4 @@
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { formatNumber } from "../lib/format";
 import { EmptyState } from "./EmptyState";
@@ -66,13 +66,12 @@ export default function ScorePartsCard({
   // Page layout in a narrow column: two small cards a row, no big heading
   compact?: boolean;
 }) {
-  const { data, error, loading } = useIpc<ScoreParts | null>(
+  const { data, error, loading } = useScopedIpc<ScoreParts | null>(
     () => window.api.getScoreParts(gameId, participantId, account),
     [gameId, participantId, account],
   );
   const champions = useChampionData();
-  // While another player loads, the previous one's numbers are not shown
-  if (!data || loading) {
+  if (!data) {
     const text = loading && !error ? "Loading..." : "Comparison unavailable.";
     return page ? <EmptyState text={text} /> : <p className="p-1">{text}</p>;
   }

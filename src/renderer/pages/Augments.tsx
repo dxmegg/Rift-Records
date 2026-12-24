@@ -11,6 +11,9 @@ import {
   getAugmentName,
   getChampionName,
 } from "../hooks/useChampions";
+import { useActiveMode } from "../hooks/useActiveMode";
+import { MODES, modeHasAugments } from "../lib/dataMode";
+import { EmptyState } from "../components/EmptyState";
 import { useScopedQueue } from "../lib/historyScope";
 import { useViewState } from "../hooks/useViewState";
 import AugmentIcon from "../components/AugmentIcon";
@@ -88,11 +91,13 @@ type LeaderRow = { row: Row; value: ReactNode; ratio: number };
 function AugmentLeaderTile({
   title,
   rows,
+  empty,
   patch,
   onPick,
 }: {
   title: string;
   rows: LeaderRow[];
+  empty?: string;
   patch: string | undefined;
   onPick: (id: number) => void;
 }) {
@@ -104,7 +109,7 @@ function AugmentLeaderTile({
       </h3>
       {!first ? (
         <p className="py-6 text-center text-caption text-fg-subtle">
-          No augments with {HIGHLIGHT_MIN_PICKS}+ picks
+          {empty ?? `No augments with ${HIGHLIGHT_MIN_PICKS}+ picks`}
         </p>
       ) : (
         <>
@@ -177,6 +182,7 @@ export default function Augments() {
   const [patch, setPatch] = useViewState<string | undefined>("augments.patch", undefined);
   const [queue, setQueue] = useViewState<number | undefined>("augments.queue", undefined);
   const scopedQueue = useScopedQueue(queue);
+  const [dataMode] = useActiveMode();
   const mode = qualityMode(scopedQueue);
   const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("augments.timePeriod", "full");
   const [group, setGroup] = useViewState("augments.group", "All");
@@ -261,8 +267,8 @@ export default function Augments() {
       strongest: best(enough, winRate),
       weakest: best(enough, (r) => -winRate(r)),
       rising: best(
-        enough.filter((r) => r.trend != null),
-        (r) => r.trend!,
+        enough.filter((r) => (r.trend ?? 0) > 0),
+        (r) => r.trend ?? 0,
       ),
     };
   }, [rows]);
@@ -326,8 +332,11 @@ export default function Augments() {
     { title: "Worst win rate", rows: top(enough, (r) => -winRate(r), rated) },
     {
       title: "Rising since last patch",
+      empty: enough.some((r) => r.trend != null)
+        ? "No augment is rising"
+        : "Not enough games to compare patches",
       rows: top(
-        enough.filter((r) => r.trend != null),
+        enough.filter((r) => (r.trend ?? 0) > 0),
         (r) => r.trend ?? 0,
         (r) => <span className={tone(r.trend ?? 0)}>{signed(r.trend ?? 0)}</span>,
       ),
@@ -390,6 +399,13 @@ export default function Augments() {
         r.trend == null ? "—" : <span className={tone(r.trend)}>{signed(r.trend)}</span>,
     },
   ];
+  if (!modeHasAugments(dataMode))
+    return (
+      <EmptyState
+        variant="roomy"
+        text={`${MODES[dataMode].label} has no augments. Switch to ARAM Mayhem, Arena or All matches.`}
+      />
+    );
   return (
     <HoverTipsContext.Provider value={false}>
       <QualityModeContext.Provider value={mode}>
@@ -505,6 +521,7 @@ export default function Augments() {
                     key={t.title}
                     title={t.title}
                     rows={t.rows}
+                    empty={t.empty}
                     patch={patch}
                     onPick={setPicked}
                   />

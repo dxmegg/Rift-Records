@@ -9,7 +9,7 @@ import { getBackupDir } from "./paths";
 import { LADDER_CONSENT, LADDER_SETTINGS } from "../shared/ladder";
 // oxlint-disable-next-line import/default -- electron-vite turns this import into a worker factory
 import createDeepWorker from "./scan-deep-worker?nodeWorker";
-import { tracked } from "./activity";
+import { currentTransfer, tracked } from "./activity";
 import {
   BACKUP_FILE_RE as FILE_RE,
   dueBackup,
@@ -349,6 +349,8 @@ export async function renewQuickCheck(): Promise<void> {
 export function startBackupSchedule(): void {
   if (scheduleTimer) return;
   const tick = () => {
+    // The database is being replaced or moved: the next tick looks again
+    if (currentTransfer()) return;
     void renewQuickCheck().catch((err) => console.error("Background database check failed:", err));
     // "0" is a check that was not clean: a copy would fail the same check, every hour
     if (!autoBackupOn() || getSetting("last_quick_check") === "0") return;

@@ -1,16 +1,7 @@
-import type { SVGProps } from "react";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useShowAllMode } from "../hooks/useShowAllMode";
-import type { DataMode } from "../lib/dataMode";
+import { MODE_IDS, MODES } from "../lib/dataMode";
 import { LayersIcon, SparklesIcon } from "./icons";
-
-type ModeIcon = (props: SVGProps<SVGSVGElement>) => React.JSX.Element;
-
-// Mayhem is the primary mode; "All" is the secondary, wider scope.
-const MODES: Array<{ id: DataMode; label: string; title: string; Icon: ModeIcon }> = [
-  { id: "mayhem", label: "MAYHEM", title: "ARAM Mayhem only", Icon: SparklesIcon },
-  { id: "all", label: "ALL", title: "All matches: every saved queue", Icon: LayersIcon },
-];
 
 // Global data-scope switch: the whole app reads from whichever mode is lit here.
 export function ModePicker() {
@@ -19,13 +10,14 @@ export function ModePicker() {
 
   return (
     <div className="flex flex-wrap gap-3">
-      {MODES.filter((m) => showAll || m.id === "mayhem").map(({ id, label, title, Icon }) => {
+      {MODE_IDS.filter((id) => showAll || id !== "all").map((id) => {
         const active = mode === id;
+        const Icon = id === "all" ? LayersIcon : SparklesIcon;
         return (
           <button
             key={id}
             type="button"
-            title={title}
+            title={MODES[id].description}
             aria-pressed={active}
             onClick={() => setMode(id)}
             className={`group flex h-9 px-4 items-center justify-center gap-1.5 rounded-item border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
@@ -35,7 +27,9 @@ export function ModePicker() {
             }`}
           >
             <Icon className="size-4" />
-            <span className="text-caption font-extrabold leading-none tracking-tight">{label}</span>
+            <span className="text-caption font-extrabold leading-none tracking-tight">
+              {MODES[id].label}
+            </span>
           </button>
         );
       })}

@@ -184,6 +184,12 @@ const untilStopped = (ctx) =>
 }
 
 {
+  // A restore closes the database, so it holds back reading jobs too
+  const { engine } = setup({ busy: "Restore" });
+  assert.equal(engine.start(spec(async () => {}, { writes: false })).started, false);
+}
+
+{
   // writer() names the writing job while it runs, for the writers outside the engine
   const { engine } = setup();
   assert.equal(engine.writer(), null);

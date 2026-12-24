@@ -18,7 +18,7 @@ export function getAugmentStatsAll(
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
 ): any[] {
-  const source = statsSource(account);
+  const source = statsSource(account, championId !== undefined ? "champion" : "game");
   const where = ["g.is_remake = 0"];
   where.push(source.accountFilter);
   const params: any[] = account && account !== "all" ? [account] : [];

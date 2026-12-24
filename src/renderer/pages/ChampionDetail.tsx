@@ -43,9 +43,16 @@ import { DeathSummaryView } from "../components/DeathSummaryView";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useSplashSrc } from "../hooks/useSplashSrc";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
-import { formatDuration, formatNumber, formatPlain, formatPlaytime } from "../lib/format";
+import {
+  formatDuration,
+  formatNumber,
+  formatPatch,
+  formatPlain,
+  formatPlaytime,
+} from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import { useActiveMode } from "../hooks/useActiveMode";
+import { MODES, modeHasAugments, modeHasRoles, modeHasRunes, type DataMode } from "../lib/dataMode";
 import AugmentIcon from "../components/AugmentIcon";
 import ChampionIcon from "../components/ChampionIcon";
 import ItemIcon from "../components/ItemIcon";
@@ -200,7 +207,7 @@ function sumChampionStats(rows: ChampionStats[]): ChampionStats {
 }
 
 // Shown only on the all-champions summary
-function SummaryPanels({ detail }: { detail: ChampionDetailStats }) {
+function SummaryPanels({ detail, mode }: { detail: ChampionDetailStats; mode: DataMode }) {
   const num = (v: number | null | undefined) => formatNumber(Math.round(v ?? 0));
   const dec = (v: number | null | undefined) => (v ?? 0).toFixed(2);
   const secs = (v: number | null | undefined) => formatDuration(Math.round(v ?? 0));
@@ -240,7 +247,14 @@ function SummaryPanels({ detail }: { detail: ChampionDetailStats }) {
       [
         ["Gold earned", num(detail.avgGoldEarned)],
         ["Gold spent", num(detail.avgGoldSpent)],
-        ["CS", num(detail.avgTotalMinionsKilled + detail.avgNeutralMinionsKilled)],
+        ...(mode === "arena"
+          ? []
+          : [
+              ["CS", num(detail.avgTotalMinionsKilled + detail.avgNeutralMinionsKilled)] as [
+                string,
+                string,
+              ],
+            ]),
       ],
     ],
     [
@@ -255,9 +269,13 @@ function SummaryPanels({ detail }: { detail: ChampionDetailStats }) {
       ],
     ],
   ];
+  // Arena has no turrets or inhibitors
+  const shown = mode === "arena" ? panels.slice(0, -1) : panels;
   return (
-    <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] md:grid-cols-2 xl:grid-cols-5">
-      {panels.map(([title, rows]) => (
+    <div
+      className={`grid grid-cols-1 gap-[var(--theme-space-gap)] md:grid-cols-2 ${mode === "arena" ? "xl:grid-cols-4" : "xl:grid-cols-5"}`}
+    >
+      {shown.map(([title, rows]) => (
         <Section key={title} title={title}>
           {rows.map(([label, value]) => (
             <MiniStat key={label} label={label} value={value} />
@@ -459,8 +477,9 @@ function EveryoneBuild({
   if (data.games === 0) return <Empty text="No saved games with this champion" />;
 
   const mode = qualityMode(queue);
+  const scope = Object.values(MODES).find((m) => m.queue === queue);
   const hasAugments = mode === "mayhem" || mode === "arena";
-  const hint = `${formatNumber(data.games)} saved picks · all players · ${queue === QUEUE_SCOPE_MAYHEM ? "Mayhem" : modeLabel(queue)} · ${patch ? `patch ${patch}` : "all time"}`;
+  const hint = `${formatNumber(data.games)} saved picks · all players · ${scope?.label ?? modeLabel(queue)} · ${patch ? `patch ${formatPatch(patch)}` : "all time"}`;
   const best = `Best win rate, at least ${TIER_MIN_GAMES} games`;
   return (
     <div
@@ -543,6 +562,9 @@ export default function ChampionDetail() {
   const [queue, setQueue] = useViewState<number | undefined>("champions.queue", undefined);
   const scopedQueue = useScopedQueue(queue);
   const [dataMode] = useActiveMode();
+  const hasRoles = modeHasRoles(dataMode);
+  const hasRunes = modeHasRunes(dataMode);
+  const hasAugments = modeHasAugments(dataMode);
   const [buildScope, setBuildScope] = useViewState("champions.buildScope", "mine");
   // Modes are never mixed; with no single mode picked it is Mayhem, as on the tier list
   const everyoneQueue = scopedQueue ?? QUEUE_SCOPE_MAYHEM;
@@ -599,10 +621,10 @@ export default function ChampionDetail() {
   const { data: keystones } = tracked(
     useIpc<ChampionKeystoneStat[]>(
       () =>
-        dataMode === "mayhem"
-          ? Promise.resolve([])
-          : window.api.getChampionKeystones(id, account, timePeriod, scopedQueue, patch),
-      [id, account, timePeriod, scopedQueue, patch, dataMode],
+        hasRunes
+          ? window.api.getChampionKeystones(id, account, timePeriod, scopedQueue, patch)
+          : Promise.resolve([]),
+      [id, account, timePeriod, scopedQueue, patch, hasRunes],
     ),
   );
   const { data: augments } = tracked(
@@ -756,10 +778,14 @@ export default function ChampionDetail() {
       sub: id === null ? `${formatNumber(stats.aces)} ACE` : undefined,
     },
     { label: "Kill participation", value: pct(detail?.killParticipation), cls: "text-lol-assist" },
-    {
-      label: "CS / min",
-      value: stats.avg_cs_per_min != null ? stats.avg_cs_per_min.toFixed(1) : "—",
-    },
+    ...(dataMode === "arena"
+      ? []
+      : [
+          {
+            label: "CS / min",
+            value: stats.avg_cs_per_min != null ? stats.avg_cs_per_min.toFixed(1) : "—",
+          },
+        ]),
     {
       label: "Avg damage",
       value: formatNumber(stats.avg_damage),
@@ -784,12 +810,12 @@ export default function ChampionDetail() {
           .join(" ") || null;
 
   // Beside the two build lists, or a full row when "Everyone" stands above it
-  const recordsSpan = id !== null && buildScope === "everyone" ? "xl:col-span-3" : "";
+  const recordsSpan = id !== null && buildScope === "everyone" ? "xl:col-span-full" : "";
 
   return (
     <QualityModeContext.Provider value={qualityMode(scopedQueue)}>
       <div ref={place.ref} className="flex w-full flex-col gap-[var(--theme-space-gap)]">
-        <section className="on-art relative isolate -mx-[var(--rr-gutter)] -mt-6 flex shrink-0 overflow-hidden">
+        <section className="on-art relative isolate -mx-[var(--rr-gutter)] -mt-4 flex shrink-0 overflow-hidden">
           {heroSrc && (
             <img
               key={heroSrc}
@@ -914,14 +940,14 @@ export default function ChampionDetail() {
           </div>
         </div>
 
-        {id === null && detail && <SummaryPanels detail={detail} />}
+        {id === null && detail && <SummaryPanels detail={detail} mode={dataMode} />}
 
-        {/* ARAM Mayhem has no positions or runes, and one queue would only repeat the header */}
-        {id !== null && (dataMode !== "mayhem" || (queues?.length ?? 0) > 1) && (
+        {/* Roles and runes only where the mode has them; one queue alone would only repeat the header */}
+        {id !== null && (hasRoles || hasRunes || (queues?.length ?? 0) > 1) && (
           <div
-            className={`grid grid-cols-1 gap-[var(--theme-space-gap)] ${dataMode === "mayhem" ? "" : "xl:grid-cols-3"}`}
+            className={`grid grid-cols-1 gap-[var(--theme-space-gap)] ${hasRoles ? "xl:grid-cols-3" : hasRunes ? "xl:grid-cols-2" : ""}`}
           >
-            {dataMode !== "mayhem" && (
+            {hasRoles && (
               <Section title="Roles">
                 {(roles ?? []).length > 0 ? (
                   (roles ?? [])
@@ -959,7 +985,7 @@ export default function ChampionDetail() {
                 <Empty />
               )}
             </Section>
-            {dataMode !== "mayhem" && (
+            {hasRunes && (
               <Section title="Keystones">
                 {topKeystones.length > 0 ? (
                   topKeystones.map((k) => (
@@ -1002,7 +1028,9 @@ export default function ChampionDetail() {
         {id !== null && buildScope === "everyone" && (
           <EveryoneBuild championId={id} queue={everyoneQueue} patch={patch} />
         )}
-        <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-3">
+        <div
+          className={`grid grid-cols-1 gap-[var(--theme-space-gap)] ${hasAugments ? "xl:grid-cols-3" : "xl:grid-cols-2"}`}
+        >
           {(id === null || buildScope === "mine") && (
             <>
               <Section title="Most built items">
@@ -1023,24 +1051,26 @@ export default function ChampionDetail() {
                   <Empty />
                 )}
               </Section>
-              <Section title="Most picked augments">
-                {topAugments.length > 0 ? (
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2">
-                    {topAugments.map((a) => (
-                      <RateTile
-                        key={a.augment_id}
-                        to={`/augments/${a.augment_id}`}
-                        icon={<AugmentIcon augmentId={a.augment_id} size={38} />}
-                        name={getAugmentName(augmentData, a.augment_id)}
-                        games={a.picks}
-                        wins={a.wins}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <Empty />
-                )}
-              </Section>
+              {hasAugments && (
+                <Section title="Most picked augments">
+                  {topAugments.length > 0 ? (
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2">
+                      {topAugments.map((a) => (
+                        <RateTile
+                          key={a.augment_id}
+                          to={`/augments/${a.augment_id}`}
+                          icon={<AugmentIcon augmentId={a.augment_id} size={38} />}
+                          name={getAugmentName(augmentData, a.augment_id)}
+                          games={a.picks}
+                          wins={a.wins}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <Empty />
+                  )}
+                </Section>
+              )}
             </>
           )}
           {shownRecords.length > 0 && (

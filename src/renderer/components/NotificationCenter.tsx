@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { newlyEnded, type JobSnapshot } from "../../shared/jobs";
+import { invalidateStaticCaches } from "../hooks/useChampions";
 import { useUpdater } from "../hooks/useUpdater";
 import { formatTimeAgo } from "../lib/format";
 import {
@@ -33,6 +34,8 @@ function useJobNotifications() {
       const ended = newlyEnded(known, jobs);
       known = new Map(jobs.map((job) => [job.id, job.state]));
       for (const job of ended) {
+        // Here, not on the Static data page: the job may end after the user has left it
+        if (job.kind === "static") invalidateStaticCaches();
         notify({
           icon: "transfer",
           title: `${ENDED[job.state]}: ${job.title}`,

@@ -1,6 +1,8 @@
 import { ChampionCard, LeaderTile } from "./ChampionMeta";
 import { QualityModeContext } from "./QualityValue";
 import { qualityMode } from "../../shared/queues";
+import { useActiveMode } from "../hooks/useActiveMode";
+import { modeHasAugments } from "../lib/dataMode";
 import { formatCompact } from "../lib/format";
 import { useCallback, useState, type ReactNode } from "react";
 import type { MatchListItem } from "../../shared/api";
@@ -228,6 +230,7 @@ export function YourProfileSections({
   leading?: ReactNode;
 }) {
   const queue = useScopedQueue(undefined);
+  const [mode] = useActiveMode();
   const { matches, loading, error } = useMatches({ queue, account, timePeriod }, RECENT_GAMES);
   // One match open at a time; the combined view can list a game once per account
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -315,7 +318,7 @@ export function YourProfileSections({
         </div>
       </div>
 
-      <ProfileAugments account={account} timePeriod={timePeriod} />
+      {modeHasAugments(mode) && <ProfileAugments account={account} timePeriod={timePeriod} />}
       <ProfilePlayInsights account={account} timePeriod={timePeriod} />
 
       <Panel variant="featured">

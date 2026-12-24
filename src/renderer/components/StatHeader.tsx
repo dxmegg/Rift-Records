@@ -76,7 +76,7 @@ export function StatHeader({
   const splash = useSplashSrc(place ? undefined : key, key && CHAMPION_SPLASH_URL(key));
   const src = place ?? splash;
   return (
-    <section className="on-art relative -mx-[var(--rr-gutter)] -mt-6 shrink-0">
+    <section className="on-art relative -mx-[var(--rr-gutter)] -mt-4 shrink-0">
       <div className="hero-art">
         {art ? (
           <div className="absolute inset-0 bg-no-repeat" style={artStyle(art)} />
