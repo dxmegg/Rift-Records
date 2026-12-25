@@ -19,6 +19,14 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.4**
+
+- **(NEW)** Tier List group with champions, augments, items and runes; Runes page
+- **(NEW)** 30 achievements, 24 Personal Best records, champion matchups and role filter
+- **(IMPROVED)** Far more data on the match page and in Live Game; correct Summoner's Rift lanes
+- **(CHANGED)** Calmer, more consistent look on every page
+- Various small fixes
+
 **1.3.3**
 
 - **(NEW)** ARAM, Summoner's Rift, Ranked and Arena modes in the switch under the logo
@@ -41,13 +49,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(CHANGED)** New violet look; "After the game" shows without developer mode
 - Various small fixes
 
-**1.2.1**
-
-- **(NEW)** Light and system themes, Runeterra header art, Help page, score simulator
-- **(NEW)** Live Game: your usual on the champion, mastery, skill and build order
-- **(IMPROVED)** Safer backups, restores, imports and account merges; faster pages
-- Various small fixes
-
 ## Features
 
 |                                          |                                                                                                                                                             |
@@ -56,7 +57,7 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 | **Live Game**                            | your stats, both teams, lead charts, events and peak stats while a match is running                                                                         |
 | **Last Game**                            | the finished match compared with your average or with all players on the same champion, an "Only you" switch, a rating percentile tile, and what killed you |
 | **Match history**                        | grouped by day and session, with a detailed page per match (items, runes, augments, per-player stats)                                                       |
-| **Champions, Items, Augments**           | win rates, KDA, damage, gold, multikills and detailed breakdowns                                                                                            |
+| **Champions, Items, Augments, Runes**    | win rates, KDA, damage, gold, multikills and detailed breakdowns                                                                                            |
 | **Match timeline**                       | gold and XP lead and a kill map for ARAM Mayhem games                                                                                                       |
 | **Others' Picks**                        | what the other players in your games picked and built                                                                                                       |
 | **Rift Rating**                          | 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, rating percentile and MVP/ACE badges                             |

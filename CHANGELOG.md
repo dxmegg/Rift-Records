@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.4 (2026-12-25)
+
+- Tier List is now its own group in the side menu, with Best Champions, Best Augments, Best Items and Best Runes. Mayhem Classic games no longer count in it.
+- New Runes page with rune trees, open to everyone in modes that have runes.
+- Champion pages show strong and weak matchups from all players in your saved games, and a role filter.
+- The match page shows much more: surrenders, clips, trade offers, replay stats, each player's path, a chart for a stat you pick, damage and gold before each death, level times, used items and rune numbers.
+- Live Game charts your stats over time and shows summoner spell changes.
+- 30 new achievements and 24 new Personal Best records, with a new Abilities & teamwork group. Trends shows the most banned champions.
+- Summoner's Rift lanes now come from the full match summary. Games you already have are corrected once, when the app first starts after the update.
+- Calmer, more consistent look on every page, and a Retry button when a page fails to load its data.
+
 ## 1.3.3 (2026-12-24)
 
 - The mode switch under the logo now has ARAM, Summoner's Rift, Ranked and Arena next to ARAM Mayhem and All matches. The whole app follows the mode you pick.
