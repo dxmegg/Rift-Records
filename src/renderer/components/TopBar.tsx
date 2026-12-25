@@ -1,6 +1,6 @@
 import { ChevronDown, Ellipsis, FlaskConical } from "lucide-react";
 import { ModeTiles } from "./Rail";
-import { WIP_PATHS, isPathActive } from "./Sidebar";
+import { TABS, WIP_PATHS, isPathActive } from "./Sidebar";
 import { Popover, PopoverTrigger, PopoverContent } from "./ui/popover";
 import { useChampionData } from "../hooks/useChampions";
 import { useCallback, useState } from "react";
@@ -45,7 +45,6 @@ const PAGE_TITLES: Record<string, string> = {
   trends: "Trends",
   ranking: "Ranking",
   "online-records": "Records",
-  "tier-list": "Tier List",
   records: "Personal Best",
   achievements: "Achievements",
   challenges: "Challenges",
@@ -106,7 +105,7 @@ export function TopBar({
   const champions = useChampionData();
   const champion =
     segment === "champions" ? champions[Number(pathname.split("/")[2])]?.name : undefined;
-  const title = PAGE_TITLES[segment] ?? segment;
+  const title = TABS[pathname] ?? PAGE_TITLES[segment] ?? segment;
   const status = useLcuStatus();
   const { running: backfilling } = useBackfill();
   const [mode] = useActiveMode();

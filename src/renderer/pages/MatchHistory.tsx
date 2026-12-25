@@ -390,7 +390,10 @@ export default function MatchHistoryTab() {
       />
 
       <div className="flex flex-col">
-        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-panel border border-line bg-lol-card/75 p-3 backdrop-blur-[16px]">
+        <div
+          data-surface="operate"
+          className="mb-2 flex flex-wrap items-center gap-2 rounded-panel border border-line bg-lol-card p-3"
+        >
           <ResultTabs value={resultFilter} onChange={setResultFilter} className="h-[33px]" />
           <span className="mx-1 h-6 w-px bg-line" aria-hidden="true" />
           <ChampionCombobox
@@ -502,12 +505,14 @@ export default function MatchHistoryTab() {
                       <div className="flex flex-col gap-4">
                         {day.sessions.map((session, i) => (
                           <div key={session.key}>
-                            <SessionHeader
-                              session={session}
-                              total={day.sessions.length}
-                              partialDay={partial}
-                              cut={partial && i === day.sessions.length - 1}
-                            />
+                            {(partial || day.sessions.length > 1) && (
+                              <SessionHeader
+                                session={session}
+                                total={day.sessions.length}
+                                partialDay={partial}
+                                cut={partial && i === day.sessions.length - 1}
+                              />
+                            )}
                             <div className="rr-rows flex flex-col gap-1 compact:gap-0.5">
                               {session.matches.map(renderCard)}
                             </div>

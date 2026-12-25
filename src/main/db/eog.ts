@@ -46,6 +46,36 @@ export function applyEogTelemetry(gameId: number): void {
   }
 }
 
+// The client only guesses the lanes; the match history service's summary has the real ones. Safe to
+// repeat; it runs both when the summary arrives and when the match is written.
+export function applySummaryPositions(gameId: number): boolean {
+  const row = db
+    .prepare(
+      "SELECT payload FROM post_game_data WHERE game_id = ? AND kind = 'sgp_summary' ORDER BY recorded_at DESC LIMIT 1",
+    )
+    .get(gameId) as { payload: Buffer } | undefined;
+  if (!row) return false;
+  const update = db.prepare(
+    `UPDATE match_participants SET team_position = ?
+     WHERE game_id = ? AND participant_id = ? AND champion_id = ? AND team_position IS NOT ?`,
+  );
+  let changed = false;
+  for (const player of unpack(row.payload)?.participants ?? []) {
+    const position = player?.teamPosition;
+    // Empty outside Summoner's Rift
+    if (typeof position !== "string" || !position) continue;
+    const { changes } = update.run(
+      position,
+      gameId,
+      player.participantId,
+      player.championId,
+      position,
+    );
+    if (changes > 0) changed = true;
+  }
+  return changed;
+}
+
 // One-time cleanup of what earlier versions stored, then the backfill from the stored blocks
 export function scrubStoredSecrets(): void {
   const rewrite = (table: string, where: string, clean: (data: any) => any) => {

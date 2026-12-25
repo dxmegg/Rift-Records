@@ -94,7 +94,7 @@ function SetupContents({
 // (gold ring) and everything else dimmed to grayscale. `treeData` is the raw
 // runesReforged.json slot structure ({treeId: {slots: number[][]}}); `setup`
 // carries which of those ids were selected.
-function FullTreeContents({
+export function FullTreeContents({
   setup,
   data,
   treeData,

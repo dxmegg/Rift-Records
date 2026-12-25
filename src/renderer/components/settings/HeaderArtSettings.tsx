@@ -39,7 +39,9 @@ function HeaderRow({ segment, name, artKey }: { segment: string; name: string; a
           Last champion
         </div>
       )}
-      <span className="min-w-0 flex-1 font-display font-semibold text-lol-text-bright">{name}</span>
+      <span className="min-w-0 flex-1 font-display text-body font-semibold text-lol-text-bright">
+        {name}
+      </span>
       {picker}
       <button
         type="button"

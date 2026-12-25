@@ -201,10 +201,6 @@ export default function Champions() {
 
   const totalGames = filtered.reduce((sum, champion) => sum + champion.games, 0);
   const totalWins = filtered.reduce((sum, champion) => sum + champion.wins, 0);
-  const mostPlayed = filtered.reduce<ChampionStats | null>(
-    (best, champion) => (best == null || champion.games > best.games ? champion : best),
-    null,
-  );
   const wrOf = (c: ChampionStats) => (c.games > 0 ? (c.wins / c.games) * 100 : 0);
   const kdaOf = (c: ChampionStats) => (c.kills + c.assists) / Math.max(1, c.deaths);
   // Top three by one measure, among champions with enough games for the measure to mean something
@@ -351,11 +347,6 @@ export default function Champions() {
       value: totalGames > 0 ? `${((totalWins / totalGames) * 100).toFixed(1)}%` : "—",
       caption: `over ${formatNumber(totalGames)} games shown`,
     },
-    {
-      label: "Most played",
-      value: mostPlayed ? getChampionName(champData, mostPlayed.champion_id) : "—",
-      caption: mostPlayed ? `${formatNumber(mostPlayed.games)} games` : undefined,
-    },
   ];
   const emptyTableMessage = loading
     ? "Updating champion statistics…"
@@ -423,7 +414,7 @@ export default function Champions() {
 
           {data && data.length > 1 && (
             <section className="flex flex-col gap-4">
-              <h2 className="mt-6 text-[clamp(30px,calc(var(--cw,1200px)*0.034),64px)] font-semibold leading-[1.05] tracking-[-0.065em] text-lol-text-bright">
+              <h2 className="mt-4 text-lead font-semibold tracking-[-0.045em] text-lol-text-bright">
                 Your meta <span className="text-lol-text">at a glance.</span>
               </h2>
               <MetaBoard
@@ -435,7 +426,7 @@ export default function Champions() {
             </section>
           )}
           <div className={data ? "flex flex-col gap-4" : "hidden"}>
-            <h2 className="mt-6 text-[clamp(30px,calc(var(--cw,1200px)*0.034),64px)] font-semibold leading-[1.05] tracking-[-0.065em] text-lol-text-bright">
+            <h2 className="mt-4 text-lead font-semibold tracking-[-0.045em] text-lol-text-bright">
               Your records. <span className="text-lol-text">Who leads in what.</span>
             </h2>
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -456,7 +447,7 @@ export default function Champions() {
           </div>
 
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 className="mt-6 text-[clamp(30px,calc(var(--cw,1200px)*0.034),64px)] font-semibold leading-[1.05] tracking-[-0.065em] text-lol-text-bright">
+            <h2 className="mt-4 text-lead font-semibold tracking-[-0.045em] text-lol-text-bright">
               Every champion. <span className="text-lol-text">Pick one to look closer.</span>
             </h2>
             <span className="text-caption tabular-nums text-lol-text">

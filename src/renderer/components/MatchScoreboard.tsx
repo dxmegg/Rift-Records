@@ -6,6 +6,7 @@ import { parseParticipants, groupByTeam } from "../lib/participants";
 import { getChampionName, useRuneData } from "../hooks/useChampions";
 import { formatKDA, formatNumber, kdaRatio } from "../lib/format";
 import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
+import { ROLE_LABELS } from "../lib/dataMode";
 import {
   arenaVictory,
   completeArenaLobby,
@@ -755,6 +756,9 @@ function PlayerRow({
           </button>
           <div className="truncate text-caption text-lol-text">
             {getChampionName(champData, p.championId)}
+            {mode === "sr" && p.teamPosition
+              ? ` · ${ROLE_LABELS[p.teamPosition] ?? p.teamPosition}`
+              : null}
             {p.premadeGroup ? (
               <span className="ml-1 text-lol-text">· premade {p.premadeGroup}</span>
             ) : null}

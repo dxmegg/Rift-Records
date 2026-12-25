@@ -75,7 +75,7 @@ export function AccountPicker({
               />
               <span className="min-w-0 flex-1 truncate">{accountLabel(account)}</span>
               <span className="shrink-0 font-mono tabular-nums text-lol-text">
-                {account.games} games
+                {account.games} {account.games === 1 ? "game" : "games"}
               </span>
             </label>
           ))}

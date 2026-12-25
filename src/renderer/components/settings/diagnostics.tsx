@@ -18,7 +18,7 @@ type Tone = "good" | "wait" | "bad" | "idle";
 
 const DOTS: Record<Tone, string> = {
   good: "bg-lol-win",
-  wait: "bg-amber-400",
+  wait: "bg-warning",
   bad: "bg-lol-loss",
   idle: "bg-lol-text/40",
 };
@@ -129,9 +129,8 @@ function Toast({ children }: { children: ReactNode }) {
   return (
     <div
       role="status"
-      className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-card border border-white/15 bg-white/[0.08] px-4 py-3 text-body font-semibold text-lol-text-bright backdrop-saturate-150 animate-in fade-in-0 slide-in-from-bottom-3"
+      className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 rounded-card border border-line bg-lol-card px-4 py-3 text-body font-semibold text-lol-text-bright animate-in fade-in-0 slide-in-from-bottom-3"
     >
-      <span className="h-2 w-2 rounded-full bg-lol-win" />
       {children}
     </div>
   );
@@ -305,7 +304,7 @@ export function DiagnosticsSections() {
                     {service.details.map((detail) => (
                       <p
                         key={detail}
-                        className={`text-caption ${detail.startsWith("New version") ? "font-semibold text-lol-gold" : "text-lol-text"}`}
+                        className={`text-caption ${detail.startsWith("New version") ? "font-semibold text-lavender" : "text-lol-text"}`}
                       >
                         {detail}
                       </p>

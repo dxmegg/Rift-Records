@@ -15,7 +15,8 @@ export default function GameTooltip({
   // Price for an item, rarity for an augment
   chip?: string;
   chipClass?: string;
-  hint: string;
+  // Left out where the icon opens nothing
+  hint?: string;
   children: ReactNode;
 }) {
   return (
@@ -42,9 +43,11 @@ export default function GameTooltip({
         )}
       </div>
       <div className="px-4 py-3 text-[14px] leading-relaxed text-lol-text">{children}</div>
-      <div className="border-t border-lol-border/60 bg-white/[0.03] px-4 py-2 text-[12px] font-semibold uppercase tracking-wider text-fg-subtle">
-        {hint} →
-      </div>
+      {hint && (
+        <div className="border-t border-lol-border/60 bg-white/[0.03] px-4 py-2 text-[12px] font-semibold uppercase tracking-wider text-fg-subtle">
+          {hint} →
+        </div>
+      )}
     </div>
   );
 }

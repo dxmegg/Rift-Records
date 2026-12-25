@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { PANEL_HEADING } from "../components/live/shared";
 import { Panel } from "../components/Panel";
 import { PageHeader } from "../components/SplashHero";
 
@@ -54,11 +55,11 @@ const SECTIONS: { title: string; items: [question: string, answer: string][] }[]
     items: [
       [
         "Whose games does the Tier List count?",
-        "Every player in your saved games, searched players included. Each mode is ranked on its own, and All matches shows Mayhem.",
+        "Every player in your saved games, searched players included. Each mode is ranked on its own, and All matches shows Mayhem (ARAM in Best Runes, because Mayhem has no runes). Mayhem Classic games do not count.",
       ],
       [
-        "How are champions placed in S to D?",
-        "By win rate pulled toward 50% with 20 extra games (10 wins, 10 losses), so a few lucky games do not put a champion on top. S is 4 points or more above 50%, A 1.5 or more, B within 1.5 either way, C down to 4 below, D lower. A champion needs at least 5 games to get a tier.",
+        "How are champions, augments, items and runes placed in S to D?",
+        "By win rate pulled toward 50% with 20 extra games (10 wins, 10 losses), so a few lucky games do not put anything on top. S is 4 points or more above 50%, A 1.5 or more, B within 1.5 either way, C down to 4 below, D lower. Each needs at least 5 games to get a tier. Best Items counts finished items and upgraded boots, not components or starting items.",
       ],
     ],
   },
@@ -99,13 +100,13 @@ export default function Help() {
   return (
     <>
       <PageHeader titleStyle="utility" artKey="Soraka" title="Help" />
-      <div className="columns-1 gap-4 xl:columns-2">
+      <div data-surface="operate" className="columns-1 gap-4 xl:columns-2">
         {SECTIONS.map((section) => (
           <Panel key={section.title} className="mb-4 break-inside-avoid">
-            <h2 className="text-section font-bold text-lol-text-bright">{section.title}</h2>
+            <h2 className={PANEL_HEADING}>{section.title}</h2>
             {section.items.map(([question, answer]) => (
               <details key={question} className="group border-b border-lol-border/50 last:border-0">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-body font-medium text-lol-text-bright">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3 text-body font-medium text-lol-text-bright hover:text-lavender">
                   {question}
                   <ChevronDown className="size-4 shrink-0 text-lol-text transition-transform group-open:rotate-180" />
                 </summary>

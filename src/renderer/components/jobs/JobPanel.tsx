@@ -83,7 +83,7 @@ export function JobPanel({
         }
       />
       {job.error && <EmptyState text={job.error} className="text-lol-loss-text" />}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2">
         <Counter
           label="Done"
           value={job.total === null ? job.done : `${job.done} / ${job.total}`}

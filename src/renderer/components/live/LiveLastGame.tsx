@@ -24,6 +24,7 @@ import {
 import { homeOf, teamOf } from "../../lib/matchPlayers";
 import { parseParticipants } from "../../lib/participants";
 import AugmentIcon from "../AugmentIcon";
+import { FilterChip } from "../FilterChip";
 import ChampionIcon from "../ChampionIcon";
 import ItemIcon from "../ItemIcon";
 import { MatchDeaths } from "../MatchDeaths";
@@ -116,7 +117,7 @@ function Metric({
           </div>
           <div className="mt-1.5 text-[14px] tabular-nums text-lol-text">
             Better than <span className={`font-semibold ${colour.text}`}>{standing.percent}%</span>{" "}
-            of {formatNumber(standing.games)} games
+            of <span className="whitespace-nowrap">{formatNumber(standing.games)} games</span>
           </div>
         </div>
       )}
@@ -194,7 +195,14 @@ function HeaderTiles({ game }: { game: LastGame }) {
 
 function Deaths({ gameId, players, self }: { gameId: number; players: Player[]; self: Player }) {
   // Reloads by itself: the app announces a game again once its timeline arrives
-  const { data, loading } = useIpc(() => window.api.getTimeline(gameId), [gameId]);
+  const { data, loading, error, refetch } = useIpc(() => window.api.getTimeline(gameId), [gameId]);
+  if (error && !data)
+    return (
+      <Message>
+        Could not read the deaths of this game.{" "}
+        <FilterChip onClick={() => void refetch()}>Retry</FilterChip>
+      </Message>
+    );
   if (!data || data.frames.length === 0)
     return (
       <Message>
@@ -341,7 +349,6 @@ function Game({
               Full match <span aria-hidden>↗</span>
             </Link>
           </div>
-          <HeaderTiles game={game} />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <SegmentedControl
               label="Compare with"
@@ -361,6 +368,7 @@ function Game({
                   }.`}
             </p>
           </div>
+          <HeaderTiles game={game} />
           <SegmentedControl
             label="Last game view"
             size="lg"

@@ -33,7 +33,7 @@ export function getHomeDashboard(
     avgScore: number | null;
     teamAvgScore: number;
   };
-  const records = getRecords(queue, account, timePeriod) as RecordsData;
+  const records = getRecords(queue, account, timePeriod, false) as RecordsData;
   const championStats = getChampionStatsAll(undefined, queue, account, timePeriod) as Array<{
     champion_id: number;
     games: number;

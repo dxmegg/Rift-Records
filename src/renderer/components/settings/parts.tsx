@@ -79,7 +79,7 @@ export function AccountCard({
       </span>
       <div className={`min-w-0 flex-1 ${dimmed ? "opacity-50" : ""}`}>
         <p
-          className="truncate font-display text-name font-semibold text-lol-text-bright"
+          className="line-clamp-2 [overflow-wrap:anywhere] font-display text-name font-semibold text-lol-text-bright"
           title={name}
         >
           {game}

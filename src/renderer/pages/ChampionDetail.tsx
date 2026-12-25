@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { QualityModeContext, QualityValue, useQualityMode } from "../components/QualityValue";
 import { rateColor, rateTier, WinRate } from "../components/TrendRate";
 import { modeLabel, qualityMode, QUEUE_SCOPE_MAYHEM } from "../../shared/queues";
@@ -11,6 +11,7 @@ import type {
   ChampionDetailStats,
   ChampionKeystoneStat,
   ChampionMatchupRow,
+  ChampionMeta,
   ChampionQueueStat,
   ChampionRecordsResult,
   ChampionRoleStat,
@@ -52,7 +53,15 @@ import {
 } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 import { useActiveMode } from "../hooks/useActiveMode";
-import { MODES, modeHasAugments, modeHasRoles, modeHasRunes, type DataMode } from "../lib/dataMode";
+import {
+  MODES,
+  modeHasAugments,
+  modeHasRoles,
+  modeHasRunes,
+  ROLE_LABELS,
+  type DataMode,
+} from "../lib/dataMode";
+import { FilterChip } from "../components/FilterChip";
 import AugmentIcon from "../components/AugmentIcon";
 import ChampionIcon from "../components/ChampionIcon";
 import ItemIcon from "../components/ItemIcon";
@@ -161,16 +170,6 @@ function Empty({ text = "Not enough data" }: { text?: string }) {
 function rateOf(row: { games: number; wins: number }): number {
   return row.games > 0 ? row.wins / row.games : 0;
 }
-
-// Riot's position codes; ARAM-style queues report none
-const ROLE_LABELS: Record<string, string> = {
-  TOP: "Top",
-  JUNGLE: "Jungle",
-  MIDDLE: "Mid",
-  BOTTOM: "Bot",
-  UTILITY: "Support",
-  UNKNOWN: "No role",
-};
 
 // One line over every champion. Per-game averages are weighted by each champion's game count.
 function sumChampionStats(rows: ChampionStats[]): ChampionStats {
@@ -551,6 +550,103 @@ function EveryoneBuild({
   );
 }
 
+const PROFILE_LABELS: Record<ChampionMeta["profile"][number]["key"], string> = {
+  damage: "Damage to champions",
+  taken: "Damage taken",
+  healing: "Healing",
+  crowdControl: "Crowd control",
+  deaths: "Deaths",
+};
+
+// A bar growing from the average in the middle; a full half is 100% away from it
+function ProfileBar({
+  stat,
+  percent,
+}: {
+  stat: ChampionMeta["profile"][number]["key"];
+  percent: number;
+}) {
+  // Damage taken is neither good nor bad by itself
+  const color =
+    stat === "taken" || percent === 0
+      ? "bg-lavender"
+      : percent > 0 === (stat !== "deaths")
+        ? "bg-lol-win"
+        : "bg-lol-loss";
+  return (
+    <div className="rounded-tile border border-lol-border/40 bg-black/25 px-3 py-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="truncate text-body text-lol-text-bright">{PROFILE_LABELS[stat]}</span>
+        <span className="text-body font-semibold tabular-nums text-lol-text-bright">
+          {`${percent > 0 ? "+" : ""}${percent}%`}
+        </span>
+      </div>
+      <div className="relative mt-1.5 h-2 rounded-full bg-white/10">
+        <i
+          className={`absolute inset-y-0 rounded-full ${color} ${percent < 0 ? "right-1/2" : "left-1/2"}`}
+          style={{ width: `${Math.min(Math.abs(percent), 100) / 2}%` }}
+        />
+        <i className="absolute -inset-y-0.5 left-1/2 w-px bg-white/50" />
+      </div>
+    </div>
+  );
+}
+
+// Who the champion beats and loses to, and what it does more of, over every participant
+function EveryoneMatchups({
+  championId,
+  queue,
+  patch,
+}: {
+  championId: number;
+  queue: number;
+  patch?: string;
+}) {
+  const champData = useChampionData();
+  const { data } = useScopedIpc(
+    () => window.api.getChampionMeta(championId, queue, patch),
+    [championId, queue, patch],
+  );
+  // The build section above already reports loading and errors for the same read
+  if (!data || data.games === 0) return null;
+  const scope = Object.values(MODES).find((m) => m.queue === queue);
+  const hint = `All players · ${scope?.label ?? modeLabel(queue)} · ${patch ? `patch ${formatPatch(patch)}` : "all time"}`;
+  return (
+    <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-3">
+      {(
+        [
+          ["Strong against", data.strongAgainst],
+          ["Weak against", data.weakAgainst],
+        ] as const
+      ).map(([title, rows]) => (
+        <Section key={title} title={title} hint={`${hint} · min ${TIER_MIN_GAMES} games`}>
+          {rows.length > 0 ? (
+            rows.map((r) => (
+              <RateRow
+                key={r.id}
+                to={`/champions/${r.id}`}
+                icon={<ChampionIcon championId={r.id} size={34} className="rounded-tile" />}
+                name={getChampionName(champData, r.id)}
+                games={r.games}
+                wins={r.wins}
+              />
+            ))
+          ) : (
+            <Empty />
+          )}
+        </Section>
+      ))}
+      <Section title="Compared with average" hint={`${hint} · per minute`}>
+        <div className="grid grid-cols-1 gap-3">
+          {data.profile.map(({ key, percent }) => (
+            <ProfileBar key={key} stat={key} percent={percent} />
+          ))}
+        </div>
+      </Section>
+    </div>
+  );
+}
+
 export default function ChampionDetail() {
   const { championId = "" } = useParams<{ championId: string }>();
   // "/champions/all" is the same page over every champion; the queries read null as "no champion filter"
@@ -563,6 +659,8 @@ export default function ChampionDetail() {
   const scopedQueue = useScopedQueue(queue);
   const [dataMode] = useActiveMode();
   const hasRoles = modeHasRoles(dataMode);
+  const [pickedRole, setPickedRole] = useState<string>();
+  const role = hasRoles ? pickedRole : undefined;
   const hasRunes = modeHasRunes(dataMode);
   const hasAugments = modeHasAugments(dataMode);
   const [buildScope, setBuildScope] = useViewState("champions.buildScope", "mine");
@@ -584,26 +682,26 @@ export default function ChampionDetail() {
 
   const { data: allStats, loading: allStatsLoading } = tracked(
     useIpc<ChampionStats[]>(
-      () => window.api.getChampionStats(patch, scopedQueue, account, timePeriod),
-      [patch, scopedQueue, account, timePeriod],
+      () => window.api.getChampionStats(patch, scopedQueue, account, timePeriod, role),
+      [patch, scopedQueue, account, timePeriod, role],
     ),
   );
   const { data: detail } = tracked(
     useIpc<ChampionDetailStats>(
-      () => window.api.getChampionDetailStats(id, patch, scopedQueue, account, timePeriod),
-      [id, patch, scopedQueue, account, timePeriod],
+      () => window.api.getChampionDetailStats(id, patch, scopedQueue, account, timePeriod, role),
+      [id, patch, scopedQueue, account, timePeriod, role],
     ),
   );
   const { data: globalDetail } = tracked(
     useIpc<GlobalChampionDetail | null>(
-      () => window.api.getGlobalChampionDetail(id, patch, scopedQueue, account, timePeriod),
-      [id, patch, scopedQueue, account, timePeriod],
+      () => window.api.getGlobalChampionDetail(id, patch, scopedQueue, account, timePeriod, role),
+      [id, patch, scopedQueue, account, timePeriod, role],
     ),
   );
   const { data: weekly } = tracked(
     useIpc<ChampionWeeklyWinRate[]>(
-      () => window.api.getChampionWeeklyWinRate(id, account, scopedQueue, patch, timePeriod),
-      [id, account, scopedQueue, patch, timePeriod],
+      () => window.api.getChampionWeeklyWinRate(id, account, scopedQueue, patch, timePeriod, role),
+      [id, account, scopedQueue, patch, timePeriod, role],
     ),
   );
   const { data: roles } = tracked(
@@ -614,47 +712,58 @@ export default function ChampionDetail() {
   );
   const { data: queues } = tracked(
     useIpc<ChampionQueueStat[]>(
-      () => window.api.getChampionQueueStats(id, account, scopedQueue, patch, timePeriod),
-      [id, account, scopedQueue, patch, timePeriod],
+      () => window.api.getChampionQueueStats(id, account, scopedQueue, patch, timePeriod, role),
+      [id, account, scopedQueue, patch, timePeriod, role],
     ),
   );
   const { data: keystones } = tracked(
     useIpc<ChampionKeystoneStat[]>(
       () =>
         hasRunes
-          ? window.api.getChampionKeystones(id, account, timePeriod, scopedQueue, patch)
+          ? window.api.getChampionKeystones(id, account, timePeriod, scopedQueue, patch, role)
           : Promise.resolve([]),
-      [id, account, timePeriod, scopedQueue, patch, hasRunes],
+      [id, account, timePeriod, scopedQueue, patch, hasRunes, role],
     ),
   );
   const { data: augments } = tracked(
     useIpc<AugmentStats[]>(
-      () => window.api.getAugmentStats(id ?? undefined, patch, scopedQueue, account, timePeriod),
-      [id, patch, scopedQueue, account, timePeriod],
+      () =>
+        window.api.getAugmentStats(id ?? undefined, patch, scopedQueue, account, timePeriod, role),
+      [id, patch, scopedQueue, account, timePeriod, role],
     ),
   );
   const { data: matchups } = tracked(
     useIpc<ChampionMatchupRow[] | null>(
-      () => window.api.getChampionMatchupList(id, patch, scopedQueue, account, timePeriod),
-      [id, patch, scopedQueue, account, timePeriod],
+      () =>
+        window.api.getChampionMatchupList(
+          id,
+          patch,
+          scopedQueue,
+          account,
+          timePeriod,
+          undefined,
+          role,
+        ),
+      [id, patch, scopedQueue, account, timePeriod, role],
     ),
   );
   const { data: allies } = tracked(
     useIpc<ChampionAllyRow[] | null>(
-      () => window.api.getChampionAllyStats(id, patch, scopedQueue, account, timePeriod),
-      [id, patch, scopedQueue, account, timePeriod],
+      () => window.api.getChampionAllyStats(id, patch, scopedQueue, account, timePeriod, role),
+      [id, patch, scopedQueue, account, timePeriod, role],
     ),
   );
   const { data: records } = tracked(
     useIpc<ChampionRecordsResult | null>(
-      () => window.api.getChampionRecords(id, patch, scopedQueue, account, timePeriod),
-      [id, patch, scopedQueue, account, timePeriod],
+      () => window.api.getChampionRecords(id, patch, scopedQueue, account, timePeriod, role),
+      [id, patch, scopedQueue, account, timePeriod, role],
     ),
   );
   const { data: history } = tracked(
     useIpc<{ matches: MatchListItem[]; total: number }>(
-      () => window.api.getChampionMatchHistory(id, 8, 0, patch, scopedQueue, account, timePeriod),
-      [id, patch, scopedQueue, account, timePeriod],
+      () =>
+        window.api.getChampionMatchHistory(id, 8, 0, patch, scopedQueue, account, timePeriod, role),
+      [id, patch, scopedQueue, account, timePeriod, role],
     ),
   );
 
@@ -709,11 +818,11 @@ export default function ChampionDetail() {
   const topItems = mergeItemsByName(
     (globalDetail?.items ?? []).filter((item) => !item.isTrinket),
     (itemId) => getItemName(itemData, itemId),
-  ).slice(0, 6);
+  ).slice(0, 12);
   const topAugments = (augments ?? [])
     .slice()
     .sort((a, b) => b.picks - a.picks)
-    .slice(0, 6);
+    .slice(0, 12);
   const topKeystones = (keystones ?? [])
     .slice()
     .sort((a, b) => b.picks - a.picks)
@@ -744,16 +853,34 @@ export default function ChampionDetail() {
       </Button>
     </div>
   );
+  // The roles this champion was played in; the picked one stays, so it can always be cleared
+  const playedRoles = Object.keys(ROLE_LABELS).filter(
+    (r) => r !== "UNKNOWN" && (r === role || roles?.some((row) => row.role === r)),
+  );
+  const roleFilter = hasRoles && playedRoles.length > 0 && (
+    <div className="flex flex-wrap gap-1">
+      <FilterChip active={!role} onClick={() => setPickedRole(undefined)}>
+        All roles
+      </FilterChip>
+      {playedRoles.map((r) => (
+        <FilterChip key={r} active={r === role} onClick={() => setPickedRole(r)}>
+          {ROLE_LABELS[r]}
+        </FilterChip>
+      ))}
+    </div>
+  );
   if (!stats || stats.games === 0) {
     return (
       <div className="flex w-full flex-col gap-[var(--theme-space-gap)]">
         {backButton}
+        {role && roleFilter}
         {failedNotice || (
           <p className="py-10 text-center text-body text-lol-text">
             {id === null ? "No games" : "No games with this champion"} for the selected filters.
           </p>
         )}
         {id !== null && <EveryoneBuild championId={id} queue={everyoneQueue} patch={patch} />}
+        {id !== null && <EveryoneMatchups championId={id} queue={everyoneQueue} patch={patch} />}
       </div>
     );
   }
@@ -839,6 +966,7 @@ export default function ChampionDetail() {
                 <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
               </div>
             </div>
+            {roleFilter}
             {failedNotice}
             <div className="max-w-[min(880px,76%)]">
               <h1 className="text-[length:var(--rr-display)] [overflow-wrap:anywhere] font-[645] leading-[1.04] tracking-[-0.072em] text-lol-text-bright">
@@ -1035,7 +1163,7 @@ export default function ChampionDetail() {
             <>
               <Section title="Most built items">
                 {topItems.length > 0 ? (
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2">
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2">
                     {topItems.map((item) => (
                       <RateTile
                         key={item.item_id}
@@ -1054,7 +1182,7 @@ export default function ChampionDetail() {
               {hasAugments && (
                 <Section title="Most picked augments">
                   {topAugments.length > 0 ? (
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2">
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-2">
                       {topAugments.map((a) => (
                         <RateTile
                           key={a.augment_id}
@@ -1124,6 +1252,7 @@ export default function ChampionDetail() {
             </Section>
           ))}
         </div>
+        {id !== null && <EveryoneMatchups championId={id} queue={everyoneQueue} patch={patch} />}
 
         <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-12">
           <Section title="Details" className="xl:col-span-4">

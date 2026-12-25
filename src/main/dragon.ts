@@ -328,18 +328,32 @@ let runeDataCache: Record<
 export async function loadRuneData() {
   if (!runeDataCache) {
     const fresh = readDragonCache<NonNullable<typeof runeDataCache>>("runes");
-    if (fresh) runeDataCache = fresh;
+    // A copy saved before the end-of-game texts were kept is read again
+    if (fresh && Object.values<{ statTexts?: string[] }>(fresh).some((rune) => rune.statTexts))
+      runeDataCache = fresh;
   }
   if (runeDataCache) return runeDataCache;
   try {
     const roots = (await fetchJson(await runesUrl())) as any[];
     const data: Record<
       number,
-      { name: string; longDesc: string; icon: string; category: "keystone" | "secondary" | "tree" }
+      {
+        name: string;
+        longDesc: string;
+        icon: string;
+        category: "keystone" | "secondary" | "tree";
+        statTexts?: string[];
+      }
     > = {};
     let communityPerks: Record<
       number,
-      { name?: string; shortDesc?: string; longDesc?: string; iconPath?: string }
+      {
+        name?: string;
+        shortDesc?: string;
+        longDesc?: string;
+        iconPath?: string;
+        endOfGameStatDescs?: string[];
+      }
     > = {};
     try {
       const perks = (await fetchJson(
@@ -366,6 +380,7 @@ export async function loadRuneData() {
             longDesc: rune.longDesc,
             icon: communityPerks[rune.id]?.iconPath ?? rune.icon,
             category: slot === root.slots[0] ? "keystone" : "secondary",
+            statTexts: communityPerks[rune.id]?.endOfGameStatDescs,
           };
         }
       }

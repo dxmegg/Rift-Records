@@ -254,6 +254,25 @@ export function ownerFilter(
   return account ? `${alias}.puuid = ?` : `${alias}.puuid = g.puuid`;
 }
 
+const POSITIONS = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
+
+// Only games played in this position. `alias` holds participant rows, or games when `puuidSql`
+// names whose position it is. Only Riot's own codes get into the SQL.
+export function pushPositionFilter(
+  where: string[],
+  position: string | undefined,
+  alias: string,
+  puuidSql?: string,
+): void {
+  if (!position || !POSITIONS.includes(position)) return;
+  where.push(
+    puuidSql
+      ? `EXISTS (SELECT 1 FROM match_participants r WHERE r.game_id = ${alias}.game_id
+           AND r.puuid = ${puuidSql} AND r.team_position = '${position}')`
+      : `${alias}.team_position = '${position}'`,
+  );
+}
+
 // An augment taken in two slots is still one pick: keeps only its first slot. `keys` name whose it is.
 export function firstAugmentSlot(table: string, alias: string, keys: readonly string[]): string {
   const same = keys.map((key) => `d.${key} = ${alias}.${key}`).join(" AND ");

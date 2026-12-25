@@ -188,6 +188,7 @@ export function MatchRow({
             {isRemake ? "Remake" : isWin ? "Win" : "Loss"}
           </b>
           <span>{queueLabel(match.queue_id)}</span>
+          {match.surrender && !isRemake && <span className="block">Surrender</span>}
         </div>
 
         <div className={`m-champ${secondaryParticipant ? " dual" : ""}`}>

@@ -131,18 +131,18 @@ export function NotificationCenter() {
         {list.length === 0 ? (
           <p className="px-3 py-6 text-center text-body">Nothing yet.</p>
         ) : (
-          <ul className="max-h-[min(430px,72vh)] overflow-y-auto">
+          <ul data-surface="operate" className="max-h-[min(430px,72vh)] overflow-y-auto">
             {list.map((item) => (
               <li
                 key={item.id}
                 className="group flex items-center gap-3 border-b border-lol-border/40 px-5 py-[11px] last:border-b-0 hover:bg-white/5"
               >
                 {item.championId != null ? (
-                  <ChampionIcon size={48} championId={item.championId} className="rounded-inner" />
+                  <ChampionIcon size={40} championId={item.championId} className="rounded-inner" />
                 ) : item.icon === "transfer" ? (
-                  <Globe className="size-10 shrink-0 rounded-inner bg-lol-win/10 p-2.5 text-lol-win" />
+                  <Globe className="size-10 shrink-0 rounded-inner bg-lavender/10 p-2.5 text-lavender" />
                 ) : item.icon === "update" ? (
-                  <Download className="size-10 shrink-0 rounded-inner bg-lol-assist/10 p-2.5 text-lol-assist" />
+                  <Download className="size-10 shrink-0 rounded-inner bg-lavender/10 p-2.5 text-lavender" />
                 ) : item.path === "/whats-new" || item.icon === "release" ? (
                   <Sparkles className="size-10 shrink-0 rounded-inner bg-lavender/10 p-2.5 text-lavender" />
                 ) : (
@@ -171,7 +171,7 @@ export function NotificationCenter() {
                   title="Remove"
                   aria-label="Remove"
                   onClick={() => removeNotification(item.id)}
-                  className="mt-0.5 shrink-0 text-fg-subtle hover:text-lol-text-bright"
+                  className="shrink-0 text-fg-subtle hover:text-lol-text-bright"
                 >
                   <XIcon className="h-3.5 w-3.5" strokeWidth={3} />
                 </button>

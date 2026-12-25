@@ -169,9 +169,10 @@ export default function Challenges() {
     <div className="flex min-h-full w-full flex-col gap-6">
       <StatHeader large title="Challenges" artKey="Ezreal" stats={[]} />
       {error && (
-        <p role="alert" className="text-lol-loss-text">
-          Could not refresh challenges. Try Refresh again.
-        </p>
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-lol-loss-text">
+          {data ? "Could not refresh challenges." : "Could not load challenges."}
+          <FilterChip onClick={refetch}>Retry</FilterChip>
+        </div>
       )}
       {loading && !data ? (
         <div className="py-10 text-center text-body text-lol-text">Loading…</div>
@@ -232,7 +233,7 @@ export default function Challenges() {
                   aria-pressed={c === selected}
                   data-tip={`${c.name}: ${c.description}`}
                   onClick={() => setSelectedId(c.id)}
-                  className={`flex h-[132px] flex-col items-center gap-1.5 rounded-card border px-2.5 py-2.5 ${c === selected ? "border-primary bg-lol-card-hover text-lol-text-bright" : "border-line bg-lol-card text-lol-text hover:border-line-hover hover:bg-lol-card-hover"}`}
+                  className={`flex h-[132px] flex-col items-center gap-1.5 rounded-card border px-2.5 py-2.5 ${c === selected ? "border-lavender bg-card-active text-lol-text-bright shadow-[inset_0_-2px_var(--theme-lavender)]" : "border-line bg-lol-card text-lol-text hover:border-line-hover hover:bg-lol-card-hover"}`}
                 >
                   <Medal color={tierColor(shownTier(c))} earned={tierIndex(c.level) >= 0} />
                   <span className="line-clamp-2 text-center text-caption">{c.name}</span>

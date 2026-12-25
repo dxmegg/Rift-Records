@@ -7,6 +7,7 @@ import { unpackRaw } from "./payloads";
 import { insertGameFull, insertTrackedStatsOnly } from "./ingest";
 import { getDeletedGameIds, isDeletedGame } from "./matches";
 import { TELEMETRY_COLUMNS } from "./payload-parse";
+import { applySummaryPositions } from "./eog";
 import { upsertSummoner, restoreSummonerFull, getAllPuuids, handOverOwnedGames } from "./summoner";
 import { getSetting, setSetting } from "./settings";
 import {
@@ -970,6 +971,12 @@ async function importFile(
         break;
       case "postGameData":
         restorePostGame({ ...record.data, payload: Buffer.from(record.data.payload, "base64") });
+        if (
+          record.data.kind === "sgp_summary" &&
+          applySummaryPositions(Number(record.data.game_id))
+        ) {
+          rescore.add(record.data.game_id);
+        }
         break;
       default:
         throw new Error(`Unknown record type on backup line ${lineNumber}`);

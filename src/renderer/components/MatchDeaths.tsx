@@ -104,7 +104,10 @@ function DeathRow({
   death,
   byId,
   abilities,
+  gold,
 }: {
+  // Unspent gold at the last timeline frame before the death
+  gold?: { ms: number; value: number };
   death: Death;
   byId: Map<number, Player>;
   abilities: Abilities;
@@ -155,6 +158,17 @@ function DeathRow({
               <span className="tabular-nums text-lol-text">
                 {percent(totalDamage(biggest), total)}%
               </span>
+            </span>
+          )}
+          {(death.dealt != null || gold) && (
+            <span className="col-span-full text-caption tabular-nums text-lol-text">
+              {[
+                death.dealt != null && `Dealt before death ${formatNumber(death.dealt)}`,
+                gold &&
+                  `Unspent gold ${formatNumber(gold.value)} (at ${formatDuration(Math.round(gold.ms / 1000))})`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             </span>
           )}
         </summary>
@@ -219,6 +233,14 @@ export function MatchDeaths({
   );
   const byId = new Map(players.map((p) => [p.participantId, p]));
   const deaths = playerDeaths(data.events, player.participantId);
+  const goldBefore = (ms: number) => {
+    const frame = data.frames.findLast(
+      (f) => f.participant_id === player.participantId && f.timestamp_ms <= ms,
+    );
+    return frame?.pocket_gold != null
+      ? { ms: frame.timestamp_ms, value: frame.pocket_gold }
+      : undefined;
+  };
   const whole = data.frames.findLast((f) => f.participant_id === player.participantId)?.taken;
   const beforeDeaths = sumDamage(deaths);
   // The game sometimes credits an ally with damage; in Arena the side is the subteam
@@ -258,7 +280,13 @@ export function MatchDeaths({
       ) : (
         <ol className="flex flex-col gap-2">
           {deaths.map((death) => (
-            <DeathRow key={death.ms} death={death} byId={byId} abilities={abilities ?? {}} />
+            <DeathRow
+              key={death.ms}
+              death={death}
+              byId={byId}
+              abilities={abilities ?? {}}
+              gold={goldBefore(death.ms)}
+            />
           ))}
         </ol>
       )}

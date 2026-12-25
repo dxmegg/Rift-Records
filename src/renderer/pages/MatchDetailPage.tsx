@@ -10,6 +10,7 @@ import { PeakStats } from "../components/live/PeakStats";
 import { MatchBuild } from "../components/MatchBuild";
 import { MatchCompareMine } from "../components/MatchCompareMine";
 import { MatchGraphs } from "../components/MatchGraphs";
+import { MatchExtras } from "../components/MatchExtras";
 import { MatchHeading } from "../components/MatchHeading";
 import { MatchHero } from "../components/MatchHero";
 import { MatchPostGame } from "../components/MatchPostGame";
@@ -161,7 +162,12 @@ export default function MatchDetailPage() {
                     objectives={detail.teams}
                     bans={detail.bans}
                   >
-                    <MatchPostGame data={detail.postGame} players={players} />
+                    <MatchExtras detail={detail} />
+                    <MatchPostGame
+                      data={detail.postGame}
+                      accountXp={detail.accountXp}
+                      players={players}
+                    />
                   </MatchOverview>
                 )}
                 {active === "graphs" && (

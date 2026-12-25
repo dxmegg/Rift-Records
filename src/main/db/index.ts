@@ -35,6 +35,7 @@ export {
 export type { LiveStatRecording } from "./live-stats";
 export {
   checkScoreBackfill,
+  fixStoredPositions,
   getMissingScoreCount,
   backfillParticipantScores,
   repairDerivedScores,
@@ -112,7 +113,7 @@ export {
   getChampionItemStats,
   getOwnedItemStats,
   getOwnedItemDetail,
-  getOwnedRuneStats,
+  getOwnedRunePages,
   getGlobalChampionDetail,
   getChampionDetailStats,
   getChampionSkillOrders,
@@ -121,6 +122,9 @@ export {
   getTrendsAugments,
   getRecords,
   getTierList,
+  getAugmentTierList,
+  getItemTierList,
+  getRuneTierList,
   getChampionMeta,
   getTeammateStats,
   getTeammateGroups,

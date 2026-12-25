@@ -41,6 +41,7 @@ import {
   setSetting,
   recalculateAllScores,
   checkScoreBackfill,
+  fixStoredPositions,
   repairDerivedScores,
   saveLiveGameData,
   getChampionStatsAll,
@@ -2315,9 +2316,130 @@ const meta = reads.getChampionMeta(picked.id, picked.queue, { 3001: 3001, 3002: 
 assert.deepEqual(meta.build, { items: [3001, 3002, 3003], games: meta.games, wins: meta.wins });
 assert.equal(meta.items.length, meta.games >= TIER_MIN_GAMES ? 3 : 0);
 assert.equal(
-  reads.getTierList(picked.queue).find((row) => row.championId === picked.id)?.games,
+  reads.getTierList(picked.queue).find((row) => row.id === picked.id)?.games,
   meta.games,
 );
+// Matchups: enough games, the champion's own wins, each enemy on one side of 50% only
+for (const row of [...meta.strongAgainst, ...meta.weakAgainst]) {
+  assert.ok(row.games >= TIER_MIN_GAMES && row.wins <= row.games);
+}
+assert.ok(meta.strongAgainst.every((row) => row.wins * 2 > row.games));
+assert.ok(meta.weakAgainst.every((row) => row.wins * 2 < row.games));
+assert.ok(meta.profile.every((row) => Number.isInteger(row.percent) && row.percent >= -100));
+// 3002 counts as 3001 here, so a player holding both is still one game with it
+const itemTiers = reads.getItemTierList(picked.queue, { 3001: 3001, 3002: 3001 });
+assert.deepEqual(itemTiers, [{ id: 3001, games: meta.games, wins: meta.wins }]);
+// Runes: everyone's and the user's own pages read the same stored slots
+db.prepare(
+  `UPDATE match_participants SET primary_style = 8000, secondary_style = 8100,
+     rune0 = 8005, rune1 = 1, rune2 = 2, rune3 = 3, rune4 = 4, rune5 = NULL WHERE champion_id = ?`,
+).run(picked.id);
+invalidateAllCaches();
+assert.deepEqual(
+  reads.getRuneTierList(picked.queue).find((row) => row.id === 8005),
+  { id: 8005, games: meta.games, wins: meta.wins },
+);
+const ownPages = reads.getOwnedRunePages(undefined, undefined, "all");
+assert.ok(ownPages.length > 0);
+for (const page of ownPages) {
+  assert.ok(page.runes[0] > 0 && page.runes.length === 6 && page.wins <= page.games);
+}
+// A game two saved accounts played in counts once
+assert.equal(
+  ownPages.reduce((sum, page) => sum + page.games, 0),
+  db
+    .prepare(
+      `SELECT COUNT(DISTINCT mp.game_id) FROM match_participants mp JOIN games g USING (game_id)
+       WHERE mp.rune0 > 0 AND mp.is_remake = 0 AND g.source != 'search-import'
+         AND mp.puuid IN (SELECT puuid FROM visible_summoner)`,
+    )
+    .pluck()
+    .get(),
+);
+// An augment taken in two slots is one pick
+db.exec("DELETE FROM match_participant_augments");
+db.prepare(
+  `INSERT INTO match_participant_augments
+     (game_id, participant_id, slot, augment_id, champion_id, win, is_remake, queue_id, game_version)
+   SELECT mp.game_id, mp.participant_id, s.slot, 77, mp.champion_id, mp.win, mp.is_remake, mp.queue_id, mp.game_version
+   FROM match_participants mp, (SELECT 0 AS slot UNION SELECT 1) s WHERE mp.champion_id = ?`,
+).run(picked.id);
+invalidateAllCaches();
+assert.deepEqual(reads.getAugmentTierList(picked.queue), [
+  { id: 77, games: meta.games, wins: meta.wins },
+]);
+// The summary's positions replace the client's guesses, and the champion page can filter by them
+db.exec("UPDATE match_participants SET team_position = 'UTILITY', queue_id = 420");
+db.exec("UPDATE games SET queue_id = 420");
+const placed = db
+  .prepare(
+    `SELECT mp.game_id AS gameId, mp.participant_id AS participantId, mp.champion_id AS championId, mp.puuid
+     FROM match_participants mp JOIN games g ON g.game_id = mp.game_id AND g.puuid = mp.puuid
+     WHERE mp.is_remake = 0 AND g.source != 'search-import'
+       AND g.puuid IN (SELECT puuid FROM visible_summoner) LIMIT 1`,
+  )
+  .get() as { gameId: number; participantId: number; championId: number; puuid: string };
+const positionOf = () =>
+  db
+    .prepare(
+      "SELECT team_position FROM match_participants WHERE game_id = ? AND participant_id = ?",
+    )
+    .pluck()
+    .get(placed.gameId, placed.participantId);
+savePostGameData(placed.gameId, placed.puuid, "sgp_summary", {
+  participants: [
+    { ...placed, teamPosition: "TOP" },
+    // Another champion on this seat is not the same player; no position means no change
+    { participantId: placed.participantId, championId: -5, teamPosition: "JUNGLE" },
+    { ...placed, teamPosition: "" },
+  ],
+});
+assert.equal(positionOf(), "TOP");
+db.exec("UPDATE match_participants SET team_position = 'UTILITY'");
+assert.equal(fixStoredPositions(), 1);
+assert.equal(fixStoredPositions(), 0);
+assert.equal(positionOf(), "TOP");
+invalidateAllCaches();
+for (const account of [undefined, "all", placed.puuid]) {
+  const { championId: id } = placed;
+  const F = "full" as const;
+  const none = undefined;
+  const counts = [
+    reads.getChampionStatsAll(none, none, account, F, "TOP").map((row) => row.games),
+    [reads.getChampionDetailStats(id, none, none, account, F, "TOP").games],
+    [reads.getGlobalChampionDetail(id, none, none, account, F, "TOP").games],
+    reads.getChampionQueueStats(id, account, none, none, F, "TOP").map((row) => row.games),
+    reads.getChampionWeeklyWinRate(id, account, none, none, F, "TOP").map((row) => row.games),
+    [reads.getChampionMatchHistory(id, 8, 0, none, none, account, F, "TOP").total],
+  ];
+  assert.deepEqual(counts, [[1], [1], [1], [1], [1], [1]], `role filter, ${account}`);
+  for (const rows of [
+    reads.getChampionMatchupList(id, none, none, account, F, none, "TOP"),
+    reads.getChampionAllyStats(id, none, none, account, F, "TOP"),
+  ]) {
+    assert.ok(rows.length > 0 && rows.every((row) => row.games === 1));
+  }
+  reads.getChampionKeystones(id, account, F, none, none, "TOP");
+  reads.getAugmentStatsAll(id, none, none, account, F, "TOP");
+  reads.getChampionRecords(id, none, none, account, F, "TOP");
+}
+// A champion both teams banned is one game
+db.exec("DELETE FROM match_bans");
+db.prepare(
+  "INSERT INTO match_bans (game_id, team_id, pick_turn, champion_id) VALUES (?, 100, 1, 55), (?, 200, 2, 55), (?, 200, 3, -1)",
+).run(placed.gameId, placed.gameId, placed.gameId);
+assert.deepEqual(reads.getTrendsData(420, "all").bans, {
+  games: 1,
+  top: [{ championId: 55, games: 1 }],
+});
+// Mayhem Classic counts in no tier list
+db.exec("UPDATE match_participants SET queue_id = 2450");
+db.exec("UPDATE match_participant_augments SET queue_id = 2450");
+invalidateAllCaches();
+assert.deepEqual(reads.getItemTierList(2450, { 3001: 3001 }), []);
+assert.deepEqual(reads.getAugmentTierList(2450), []);
+assert.deepEqual(reads.getTierList(2450), []);
+assert.deepEqual(reads.getRuneTierList(2450), []);
 db.exec("ROLLBACK");
 invalidateAllCaches();
 
@@ -2330,6 +2452,7 @@ const readArgs: Partial<Record<keyof typeof reads, unknown[]>> = {
   getMatchHistory: [1, 0],
   getChampionDetailStats: [1],
   getChampionMeta: [1, 2400, {}],
+  getItemTierList: [2400, {}],
   getChampionSkillOrders: [1],
   getChampionRecords: [1],
   getChampionQueueStats: [1],

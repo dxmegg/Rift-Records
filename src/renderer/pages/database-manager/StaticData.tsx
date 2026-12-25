@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import type { StaticDataState } from "../../../shared/api";
 import type { StaticSet } from "../../../shared/static-data";
 import { isActive } from "../../../shared/jobs";
-import { EmptyState } from "../../components/EmptyState";
 import { JobPanel } from "../../components/jobs/JobPanel";
 import { Panel } from "../../components/Panel";
+import { ReadError } from "../../components/ReadError";
 import { TransferProgress } from "../../components/TransferProgress";
 import { Button } from "../../components/settings/parts";
 import { useJobs } from "../../hooks/useJobs";
@@ -37,6 +37,7 @@ export default function StaticData() {
   const { jobs, now } = useJobs();
   const [state, setState] = useState<StaticDataState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const job = useMemo(() => jobs.filter((j) => j.kind === "static").at(-1) ?? null, [jobs]);
   const running = job !== null && isActive(job);
@@ -57,7 +58,7 @@ export default function StaticData() {
     return () => {
       mounted = false;
     };
-  }, [lastEnded]);
+  }, [lastEnded, attempt]);
 
   const refresh = async () => {
     setMessage(null);
@@ -86,7 +87,13 @@ export default function StaticData() {
       {job && <JobPanel job={job} now={now} />}
 
       {error ? (
-        <EmptyState text={`Could not read the static data: ${error}`} className="text-brand-loss" />
+        <ReadError
+          text={`Could not read the static data: ${error}`}
+          onRetry={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
       ) : state === null ? (
         <TransferProgress label="Loading" percent={null} />
       ) : (
@@ -97,7 +104,10 @@ export default function StaticData() {
                 <tr>
                   {["Set", "Source", "Version", "Downloaded", "Entries", "Unknown ids"].map(
                     (head) => (
-                      <th key={head} className="whitespace-nowrap px-3 py-2 font-semibold">
+                      <th
+                        key={head}
+                        className={`whitespace-nowrap px-3 py-2 font-semibold ${head === "Entries" || head === "Unknown ids" ? "text-right" : ""}`}
+                      >
                         {head}
                       </th>
                     ),
@@ -107,16 +117,18 @@ export default function StaticData() {
               <tbody className="font-mono tabular-nums text-fg">
                 {state.sets.map((set) => (
                   <tr key={set.id} className="border-t border-line/40">
-                    <td className="px-3 py-1.5 font-semibold">{SETS[set.id].label}</td>
-                    <td className="px-3 py-1.5 text-fg-muted">{SETS[set.id].source}</td>
+                    <td className="px-3 py-1.5 font-sans font-semibold">{SETS[set.id].label}</td>
+                    <td className="px-3 py-1.5 font-sans text-fg-muted">{SETS[set.id].source}</td>
                     <td className="px-3 py-1.5">{version(set.id, state.championVersion)}</td>
                     <td className={`px-3 py-1.5 ${set.savedAt === 0 ? "text-brand-loss" : ""}`}>
                       {downloaded(set.savedAt)}
                     </td>
-                    <td className="px-3 py-1.5">
+                    <td className="px-3 py-1.5 text-right">
                       {set.entries === null ? "–" : formatNumber(set.entries)}
                     </td>
-                    <td className="px-3 py-1.5">{set.unknown.length || "none"}</td>
+                    <td className="px-3 py-1.5 text-right">
+                      {set.unknown.length ? formatNumber(set.unknown.length) : "none"}
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -2,6 +2,7 @@ import { invalidateDashboardCache } from "./dashboard-cache";
 import { db } from "../db";
 import { hasScoreBreakdownColumns } from "./schema";
 import { reportedDamageSelfMitigated, unpackRaw } from "./payload-parse";
+import { applySummaryPositions } from "./eog";
 import { getSetting, setSetting } from "./settings";
 import {
   SCORE_FORMULA_VERSION,
@@ -34,6 +35,23 @@ export async function checkScoreBackfill(): Promise<boolean> {
   if (getSetting("score_formula_version") === scoreFormulaKey()) return false;
   await recalculateAllScores();
   return true;
+}
+
+// Once per database: gives the games stored earlier the positions from their summaries and scores
+// them again. One transaction, so a crash cannot leave new positions with old scores. Call after
+// champion data has loaded; returns how many games changed.
+export function fixStoredPositions(): number {
+  if (getSetting("summary_positions_v1") === "1") return 0;
+  return db.transaction(() => {
+    const games = db
+      .prepare("SELECT DISTINCT game_id FROM post_game_data WHERE kind = 'sgp_summary'")
+      .pluck()
+      .all() as number[];
+    const changed = games.filter((gameId) => applySummaryPositions(gameId));
+    if (changed.length > 0) backfillScores(changed);
+    setSetting("summary_positions_v1", "1");
+    return changed.length;
+  })();
 }
 
 // Scoring grades a player against the other nine, so it always works on a whole

@@ -35,7 +35,7 @@ export function LadderFilters({
   onPeriod: (period: LadderPeriod) => void;
 }) {
   return (
-    <div className="flex flex-wrap justify-end gap-x-6 gap-y-2">
+    <div data-surface="operate" className="flex flex-wrap justify-end gap-x-6 gap-y-2">
       <div role="group" aria-label="Game mode" className="flex flex-wrap gap-2">
         {MODES.map(([value, label]) => (
           <FilterChip key={value} active={mode === value} onClick={() => onMode(value)}>

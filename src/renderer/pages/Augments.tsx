@@ -125,7 +125,7 @@ function AugmentLeaderTile({
               <AugmentIcon augmentId={first.row.id} size={56} patch={patch} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-name font-semibold text-lol-text-bright">
+              <span className="line-clamp-2 text-name font-semibold text-lol-text-bright">
                 {first.row.name}
               </span>
               <span className="block truncate text-caption" style={{ color: first.row.color }}>
@@ -320,14 +320,7 @@ export default function Augments() {
   };
   const enough = rows.filter((r) => r.games >= HIGHLIGHT_MIN_PICKS);
   const leaderTiles = [
-    {
-      title: "Most picked",
-      rows: top(
-        rows,
-        (r) => r.games,
-        (r) => formatNumber(r.games),
-      ),
-    },
+    // The strip above opens on the most picked ones
     { title: "Best win rate", rows: top(enough, winRate, rated) },
     { title: "Worst win rate", rows: top(enough, (r) => -winRate(r), rated) },
     {
@@ -515,7 +508,7 @@ export default function Augments() {
           )}
           {!loading && totals.games > 0 && (
             <div className="flex flex-col gap-2">
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 min-[77rem]:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 {leaderTiles.map((t) => (
                   <AugmentLeaderTile
                     key={t.title}
@@ -535,7 +528,7 @@ export default function Augments() {
           )}
           <section className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-[clamp(26px,2.1vw,44px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
+              <h2 className="text-lead font-semibold tracking-[-0.044em] text-lol-text-bright">
                 Every augment. <span className="text-lol-text">Pick one to look closer.</span>
               </h2>
               <div className="flex flex-wrap items-center gap-2">
@@ -637,7 +630,7 @@ export default function Augments() {
                             %
                           </span>
                         </div>
-                        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,285px),1fr))] xl:grid-cols-3 gap-3 compact:gap-1.5">
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,285px),1fr))] gap-3 compact:gap-1.5">
                           {(all ? s.list : s.list.slice(0, PREVIEW)).map((r) => (
                             <button
                               type="button"

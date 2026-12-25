@@ -56,9 +56,9 @@ export default function ToolsLayout() {
                 to={to}
                 end={to === "/tools"}
                 className={({ isActive }) =>
-                  `rounded-item px-3 py-1.5 text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
+                  `relative rounded-item px-3 py-1.5 text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
                     isActive
-                      ? "bg-card-active font-semibold text-lol-text-bright"
+                      ? "bg-card-active font-semibold text-lol-text-bright before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:bg-brand"
                       : "text-lol-text hover:bg-white/5 hover:text-lol-text-bright"
                   }`
                 }

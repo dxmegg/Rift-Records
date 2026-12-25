@@ -5,15 +5,17 @@ import {
   setCachedOwnedItemStats,
   DEFAULT_TTL_MS,
 } from "../cache";
-import zlib from "zlib";
 import type {
   HomeTimePeriod,
   ItemDetail,
   OwnedItemStats,
   OwnedItemStatsResult,
+  OwnedRunePage,
 } from "../../../shared/api";
 import {
   applyQueueFilter,
+  ownerFilter,
+  participantFilter,
   pushTimeFilter,
   statsSource,
   EXCLUDED_ITEM_IDS,
@@ -318,139 +320,35 @@ export function getOwnedItemDetail(
   });
 }
 
-export function getOwnedRuneStats(queue?: number, patch?: string, account?: string) {
-  return cachedQuery("getOwnedRuneStats", [queue, patch, account], 5 * 60_000, () => {
-    const source = statsSource(account);
-    const where = ["g.is_remake = 0", "g.raw_gz IS NOT NULL"];
-    where.push(source.accountFilter);
-    const params: any[] = account && account !== "all" ? [account] : [];
-    if (patch) {
-      where.push("g.game_version = ?");
-      params.push(patch);
-    }
-    applyQueueFilter(where, params, queue);
-    where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
+// The user's own full rune pages, one row per champion and page; games without runes are left out
+export function getOwnedRunePages(
+  queue?: number,
+  patch?: string,
+  account?: string,
+): OwnedRunePage[] {
+  return cachedQuery("getOwnedRunePages", [queue, patch, account], DEFAULT_TTL_MS, () => {
+    const participant = participantFilter(patch, queue, "mp", undefined, undefined, account);
+    const params = account && account !== "all" ? [account] : [];
     const rows = db
       .prepare(
-        `SELECT g.raw_gz, g.puuid, ${source.alias}.win, ${source.alias}.champion_id, ${source.alias}.kills, ${source.alias}.deaths, ${source.alias}.assists
-       FROM games g JOIN ${source.table} ${source.alias} ON g.game_id = ${source.alias}.game_id
-       WHERE ${where.join(" AND ")}`,
+        `SELECT mp.champion_id, mp.primary_style, mp.secondary_style,
+                mp.rune0, mp.rune1, mp.rune2, mp.rune3, mp.rune4, mp.rune5,
+                COUNT(*), SUM(mp.win)
+         FROM match_participants mp
+         JOIN games g ON g.game_id = mp.game_id
+         WHERE ${ownerFilter("mp", account)} AND ${participant.sql} AND mp.rune0 > 0
+         GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9
+         LIMIT 100000`,
       )
-      .iterate(...params) as IterableIterator<{
-      raw_gz: Buffer;
-      puuid: string;
-      win: number;
-      champion_id: number;
-      kills: number;
-      deaths: number;
-      assists: number;
-    }>;
-    const totals = new Map<number, { picks: number; wins: number }>();
-    const champions = new Map<number, { games: number; keystones: Map<number, number> }>();
-    for (const row of rows) {
-      let raw: any;
-      try {
-        raw = JSON.parse(zlib.gunzipSync(row.raw_gz).toString("utf8"));
-      } catch {
-        continue;
-      }
-      const participants = raw.info?.participants ?? raw.participants ?? [];
-      const identities = raw.participantIdentities ?? raw.info?.participantIdentities ?? [];
-      const participantIndex = participants.findIndex((p: any, index: number) => {
-        const participantId = Number(p.participantId ?? index + 1);
-        const identity = identities[participantId - 1]?.player;
-        return (
-          p.puuid === row.puuid ||
-          identity?.puuid === row.puuid ||
-          identity?.summonerId === row.puuid
-        );
-      });
-      const participant =
-        participantIndex >= 0
-          ? participants[participantIndex]
-          : participants.find((p: any) => {
-              const stats = p.stats ?? p;
-              return (
-                Number(p.championId ?? stats.championId) === row.champion_id &&
-                Number(stats.kills ?? p.kills) === row.kills &&
-                Number(stats.deaths ?? p.deaths) === row.deaths &&
-                Number(stats.assists ?? p.assists) === row.assists
-              );
-            });
-      const championId = Number(participant?.championId ?? participant?.stats?.championId ?? 0);
-      const champion = champions.get(championId) ?? { games: 0, keystones: new Map() };
-      if (championId > 0) champion.games++;
-      const perks =
-        participant?.perks ??
-        participant?.stats?.perks ??
-        participant?.stats?.runes ??
-        participant?.runes;
-      const styles = perks?.styles ?? perks?.perkStyles ?? [];
-      const legacyRunes = Array.isArray(perks) ? perks : [];
-      const legacyIds = [
-        participant?.perk0,
-        participant?.perk1,
-        participant?.perk2,
-        participant?.perk3,
-        participant?.perk4,
-        participant?.perk5,
-        participant?.stats?.perk0,
-        participant?.stats?.perk1,
-        participant?.stats?.perk2,
-        participant?.stats?.perk3,
-        participant?.stats?.perk4,
-        participant?.stats?.perk5,
-      ]
-        .map(Number)
-        .filter(Boolean);
-      for (const id of legacyIds) {
-        const current = totals.get(id) ?? { picks: 0, wins: 0 };
-        current.picks++;
-        current.wins += row.win;
-        totals.set(id, current);
-      }
-      for (const style of styles) {
-        const keystone = Number(style.selections?.[0]?.perk);
-        if (championId > 0 && keystone) {
-          champion.keystones.set(keystone, (champion.keystones.get(keystone) ?? 0) + 1);
-        }
-        // Only the selected perks are runes a player actually picked;
-        // style.style is the tree ID (e.g. 8000/8100) and must not be
-        // counted as a rune itself.
-        for (const selection of style.selections ?? []) {
-          const id = Number(selection?.perk);
-          if (!id) continue;
-          const current = totals.get(id) ?? { picks: 0, wins: 0 };
-          current.picks++;
-          current.wins += row.win;
-          totals.set(id, current);
-        }
-      }
-      for (const rune of legacyRunes) {
-        const id = Number(rune.runeId ?? rune.perk ?? rune.id);
-        if (!id) continue;
-        const current = totals.get(id) ?? { picks: 0, wins: 0 };
-        current.picks++;
-        current.wins += row.win;
-        totals.set(id, current);
-      }
-      if (championId > 0) champions.set(championId, champion);
-    }
-    return {
-      runes: [...totals.entries()]
-        .map(([rune_id, value]) => ({ rune_id, ...value }))
-        .sort((a, b) => b.picks - a.picks),
-      champions: [...champions.entries()]
-        .filter(([id]) => id > 0)
-        .map(([champion_id, value]) => ({
-          champion_id,
-          games: value.games,
-          keystones: [...value.keystones.entries()]
-            .map(([rune_id, picks]) => ({ rune_id, picks }))
-            .sort((a, b) => b.picks - a.picks)
-            .slice(0, 3),
-        }))
-        .sort((a, b) => b.games - a.games),
-    };
+      .raw()
+      .all(...params, ...participant.params) as (number | null)[][];
+    return rows.map(([championId, primaryStyle, secondaryStyle, ...rest]) => ({
+      championId: championId ?? 0,
+      primaryStyle,
+      secondaryStyle,
+      runes: rest.slice(0, 6).map((id) => id ?? 0),
+      games: rest[6] ?? 0,
+      wins: rest[7] ?? 0,
+    }));
   });
 }

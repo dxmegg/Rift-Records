@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 // Self-check for the Trends aggregations: node scripts/check-trend-stats.mjs
 import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
 import { registerHooks } from "node:module";
 import { byGameLength, byMonth, winRateBoost } from "../src/renderer/lib/itemStats.ts";
 import { mergeItemsByName } from "../src/shared/item-merge.ts";
-import { completedItemIds, tierOf } from "../src/shared/tiers.ts";
+import { completedItemIds, tierItemIds, tierOf } from "../src/shared/tiers.ts";
 import { unknownIds, withModeChampions } from "../src/shared/static-data.ts";
 import {
   buildPeriods,
@@ -528,6 +529,21 @@ assert.deepEqual(
   { 2: 2, 4: 4, 5: 5, 7: 2 },
 );
 
+// The item tier list also leaves out starters, quest rewards and cheap items bought whole
+assert.deepEqual(
+  tierItemIds({
+    1: { name: "Shard", price: 700 },
+    2: { name: "Blade", from: [1], price: 3000 },
+    3: { name: "Boots", categories: ["Boots"], price: 300 },
+    4: { name: "Greaves", categories: ["Boots"], from: [3], price: 900 },
+    5: { name: "Doran's Ring", price: 400 },
+    6: { name: "Guardian's Horn", price: 950 },
+    7: { name: "Quest Reward" },
+    8: { name: "Prismatic", price: 2500 },
+  }),
+  { 2: 2, 4: 4, 8: 8 },
+);
+
 // Achievement thresholds. The hook resolves the renderer's extensionless imports.
 registerHooks({
   resolve: (specifier, context, next) =>
@@ -542,6 +558,8 @@ for (const a of ACHIEVEMENTS) {
   );
   assert.ok(UNITS[a.key], a.key);
 }
+assert.equal(ACHIEVEMENTS.length, 94);
+assert.equal(new Set(ACHIEVEMENTS.map((a) => a.key)).size, ACHIEVEMENTS.length);
 const pentas = ACHIEVEMENTS.find((a) => a.key === "pentas");
 for (const [value, tier, next] of [
   [0, -1, 1],
@@ -642,6 +660,69 @@ assert.equal(progressOf(pentas, {}).tier, -1);
   // A saved account reads its own row; two accounts in one game are one game that day
   assert.equal(getAchievementTotals(undefined, "me").turretKills, 2);
   assert.equal(getAchievementTotals(undefined, "all").bestDay, 1);
+
+  // Team shares, on their exact thresholds: 30% of the team's damage, 80% of its kills.
+  // getRecords runs on the same database.
+  sqlite.exec(schema.match(/CREATE TABLE IF NOT EXISTS live_stat_peaks \([^;]*;/)[0]);
+  sqlite.exec(
+    "CREATE TABLE match_timeline_events (game_id, event_type, killer_id, victim_id, timestamp_ms, shutdown_bounty)",
+  );
+  if (!sqlite.prepare("SELECT 1 FROM pragma_table_info('games') WHERE name = 'raw_gz'").get())
+    sqlite.exec("ALTER TABLE games ADD COLUMN raw_gz BLOB");
+  const recordStubs = {
+    "../../db": stubs["../db"],
+    "../cache": stubs["./cache"],
+    "../filters": `${stubs["./filters"]}
+      export const applyTimeFilter = () => ({ sql: "", params: [] });
+      export const participantFilter = null, ownerFilter = null, firstAugmentSlot = null;
+      export const EXCLUDED_ITEM_IDS = [], EXCLUDED_CS_SQL = "0";`,
+    "./items": "export const TRINKET_ITEM_IDS = []",
+  };
+  registerHooks({
+    resolve: (specifier, context, next) => {
+      if (context.parentURL?.endsWith("/db/stats/overview.ts") && recordStubs[specifier])
+        return { url: stub(recordStubs[specifier]), shortCircuit: true };
+      const bare = context.parentURL?.includes("/src/") && /^\.[^?]*\/[\w-]+$/.test(specifier);
+      return next(bare ? `${specifier}.ts` : specifier, context);
+    },
+  });
+  const { getRecords } = await import("../src/main/db/stats/overview.ts");
+  const shares = () => {
+    const { carryGames, bloodyGames } = getAchievementTotals();
+    const { damageShare, killParticipation } = getRecords().extras;
+    return [carryGames, bloodyGames, damageShare?.value, killParticipation?.value];
+  };
+  sqlite.exec(`UPDATE player_stats SET kills = 1, assists = 7, total_damage_dealt = 30;
+    UPDATE tracked_game_stats SET kills = 1, assists = 7, total_damage_dealt = 30;
+    UPDATE match_participants SET team_id = 100, kills = 1, assists = 7, total_damage_dealt = 30`);
+  // A lone saved row is no team
+  assert.deepEqual(shares().slice(0, 2), [0, 0]);
+  const other = { game_id: 1, participant_id: 4, puuid: "mate", team_id: 100 };
+  insert("match_participants", { ...other, kills: 9, total_damage_dealt: 70 });
+  const enemy = { game_id: 1, participant_id: 8, puuid: "enemy", team_id: 200 };
+  insert("match_participants", { ...enemy, kills: 50, total_damage_dealt: 900 });
+  assert.deepEqual(shares(), [1, 1, 30, 80]);
+  // More takedowns than team kills (Arena) sets no participation record
+  sqlite.exec("UPDATE player_stats SET assists = 20; UPDATE tracked_game_stats SET assists = 20");
+  assert.equal(shares()[3], undefined);
+  // The biggest shutdown is yours alone; damage to everything comes from the stored payload
+  const own = sqlite
+    .prepare("SELECT game_id, participant_id FROM match_participants WHERE puuid = 'me' LIMIT 1")
+    .get();
+  sqlite
+    .prepare("INSERT INTO match_timeline_events VALUES (?, 'CHAMPION_KILL', ?, 0, 1, ?)")
+    .run(own.game_id, own.participant_id, 450);
+  const payload = {
+    participants: [{ participantId: own.participant_id, stats: { magicDamageDealt: 1234 } }],
+  };
+  sqlite
+    .prepare("UPDATE games SET raw_gz = ? WHERE game_id = ?")
+    .run(gzipSync(JSON.stringify(payload)), own.game_id);
+  const { extras } = getRecords();
+  assert.deepEqual([extras.shutdown?.value, extras.magicDamageAll?.value], [450, 1234]);
+  // Without the player's own participant row there is nothing to count
+  sqlite.exec("DELETE FROM match_participants WHERE puuid = 'me'");
+  assert.deepEqual(shares(), [0, 0, undefined, undefined]);
 }
 
 // Play-style labels: strongest first, at most three, none on a tiny sample

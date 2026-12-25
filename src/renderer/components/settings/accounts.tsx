@@ -84,7 +84,7 @@ export function useAccountSettings() {
         }
         if (puuid === activeAccount) setActiveAccount(ALL_ACCOUNTS_SENTINEL);
         setSummonerStatus(
-          `Deleted account: ${result.deletedGames} game(s) removed, ${result.deletedTrackedRows} tracked row(s) removed`,
+          `Deleted account: ${result.deletedGames} ${result.deletedGames === 1 ? "game" : "games"} removed, ${result.deletedTrackedRows} tracked ${result.deletedTrackedRows === 1 ? "row" : "rows"} removed`,
         );
         await refreshSavedSummoners();
       } catch (err) {

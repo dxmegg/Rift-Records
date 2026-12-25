@@ -2,7 +2,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { db } from "../db";
 import { invalidateDashboardCache } from "./dashboard-cache";
 import { applyQueueFilter } from "./filters";
-import { applyEogTelemetry, getEogBlock } from "./eog";
+import { applyEogTelemetry, applySummaryPositions, getEogBlock } from "./eog";
 import { backfillScores } from "./scoring";
 import { stripEogSecrets, withGameEnd } from "../../shared/eog";
 import { QUEUE_ID_MAYHEM_CUSTOM } from "../../shared/queues";
@@ -158,9 +158,15 @@ export function savePostGameData(gameId: number, puuid: string, kind: string, da
     backfillScores([gameId]);
     invalidateDashboardCache();
   }
+  // The position decides how farm counts towards the score
+  if (kind === "sgp_summary" && applySummaryPositions(gameId)) {
+    backfillScores([gameId]);
+    invalidateDashboardCache();
+  }
 }
 
-// Whole answers and files kept for later use: large, and no view reads them yet
+// Whole answers and files: large, so they stay out of what a match page gets as post-game data.
+// Views that need one read it with getGameExtra.
 const STORED_ONLY = "('sgp_summary', 'match_v5', 'rofl', 'highlights', 'champ_select')";
 
 // Filed under the account that owns the stored game; a game that isn't stored gets nothing

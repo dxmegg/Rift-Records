@@ -9,7 +9,6 @@ import {
   Handshake,
   Hexagon,
   History,
-  ListOrdered,
   Medal,
   Radio,
   Shuffle,
@@ -34,7 +33,10 @@ export const NAV_ICONS: Record<string, NavIcon> = {
   "/trends": TrendingUpIcon,
   "/ranking": Crown,
   "/online-records": Medal,
-  "/tier-list": ListOrdered,
+  "/tier-list/champions": Swords,
+  "/tier-list/augments": Hexagon,
+  "/tier-list/items": Backpack,
+  "/tier-list/runes": Component,
   "/misc": Shuffle,
   "/achievements": BadgeCheck,
   "/records": TrophyIcon,
@@ -55,7 +57,10 @@ export const TABS: Record<string, string> = {
   "/trends": "Trends",
   "/ranking": "Ranking",
   "/online-records": "Records",
-  "/tier-list": "Tier List",
+  "/tier-list/champions": "Best Champions",
+  "/tier-list/augments": "Best Augments",
+  "/tier-list/items": "Best Items",
+  "/tier-list/runes": "Best Runes",
   "/misc": "Others’ picks",
   "/achievements": "Achievements",
   "/records": "Personal Best",
@@ -86,7 +91,13 @@ export const NAV_GROUPS = [
   {
     id: "analytics",
     railLabel: "Analytics",
-    paths: ["/trends", "/misc", "/tier-list"],
+    paths: ["/trends", "/misc"],
+  },
+  {
+    id: "tierlist",
+    railLabel: "Tier List",
+    shortLabel: "Tiers",
+    paths: ["/tier-list/champions", "/tier-list/augments", "/tier-list/items", "/tier-list/runes"],
   },
   {
     id: "leaderboards",
@@ -103,9 +114,6 @@ export const NAV_GROUPS = [
 ] as const;
 
 export const LIVE_PATH = "/test";
-
-// Pages that exist only in the dev build; Runes also has no meaning in Mayhem (see App.tsx)
-export const DEV_ONLY_PATHS = ["/runes"];
 
 // The pages reached through the Dev tab keep its top bar button lit
 export const WIP_PATHS = ["/wip", "/debug", "/season-recap"];

@@ -75,7 +75,7 @@ const MasteryRow = memo(function MasteryRow({
     >
       <span className="text-body tabular-nums text-lol-text">{rank}</span>
       <ChampionIcon championId={championId} size={40} className="rounded-tile" />
-      <span className="truncate text-body font-semibold text-lol-text-bright">{name}</span>
+      <span className="line-clamp-2 text-body font-semibold text-lol-text-bright">{name}</span>
       <span className="w-fit min-w-8 rounded-tile bg-white/[0.09] px-1.5 py-0.5 text-center text-caption font-semibold text-lol-text-bright">
         {level}
       </span>
@@ -92,7 +92,7 @@ const MasteryRow = memo(function MasteryRow({
       </span>
       <span className="text-right text-body tabular-nums text-lol-text">{games ?? "—"}</span>
       <span className="text-right text-body tabular-nums text-lol-text">
-        {games ? `${((wins / games) * 100).toFixed(0)}% (${games})` : "—"}
+        {games ? `${((wins / games) * 100).toFixed(0)}%` : "—"}
       </span>
       <span className="text-right text-title font-bold tracking-[-0.02em] tabular-nums text-lol-text-bright">
         {formatNumber(points)}
@@ -176,7 +176,7 @@ export default function Masteries() {
                         }}
                       />
                     )}
-                    <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(0,0,0,0.85)_0%,rgba(0,0,0,0.35)_45%,transparent_75%)]" />
+                    <div className="absolute inset-0 bg-[linear-gradient(0deg,rgba(0,0,0,0.92)_0%,rgba(0,0,0,0.6)_45%,transparent_75%)]" />
                     <span className="absolute left-4 top-4 rounded-item border border-line bg-black/55 px-3 py-1 text-caption font-semibold text-lol-text-bright backdrop-blur">
                       Level {row.level}
                     </span>
@@ -298,7 +298,7 @@ export default function Masteries() {
                         size={64}
                         className="rounded-tile"
                       />
-                      <span className="w-full truncate text-body font-semibold text-lol-text-bright">
+                      <span className="line-clamp-2 w-full grow text-body leading-tight font-semibold text-lol-text-bright">
                         {getChampionName(champData, row.championId)}
                       </span>
                       <span className="text-title font-bold tabular-nums text-lol-text-bright">
@@ -316,7 +316,7 @@ export default function Masteries() {
               </div>
             )}
             {layout === "table" && (
-              <div className="flex flex-col">
+              <div data-surface="operate" className="flex flex-col">
                 <div
                   className={`${COLUMNS} rounded-tile bg-white/[0.03] px-2 py-2.5 text-caption font-bold text-lol-text`}
                 >

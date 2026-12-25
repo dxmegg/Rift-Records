@@ -51,7 +51,7 @@ export function RankLine({ player: { rank, valor, streak } }: { player: LadderPl
               value={progress}
               aria-label="Progress to the next division"
               className="h-1.5 w-16 bg-line"
-              indicatorClassName="bg-accent"
+              indicatorClassName="bg-lavender"
             />
             <span className="text-fg-subtle">{progress}/100</span>
           </span>

@@ -10,6 +10,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { FilterChip } from "../../components/FilterChip";
 import { FilterSelect } from "../../components/FilterSelect";
 import { Panel } from "../../components/Panel";
+import { ReadError } from "../../components/ReadError";
 import { TransferProgress } from "../../components/TransferProgress";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "../../components/ui/popover";
@@ -50,6 +51,9 @@ export default function TableBrowser() {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [copied, setCopied] = useState(false);
+  // Bumped by Retry after a failed read
+  const [schemaReload, setSchemaReload] = useState(0);
+  const [pageReload, setPageReload] = useState(0);
 
   useEffect(() => {
     let mounted = true;
@@ -64,7 +68,7 @@ export default function TableBrowser() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [schemaReload]);
 
   const pick = (name: string, gameId?: number) => {
     setTable(name);
@@ -121,7 +125,7 @@ export default function TableBrowser() {
     return () => {
       mounted = false;
     };
-  }, [table, columns, sort, filter, page, pageSize, showIds]);
+  }, [table, columns, sort, filter, page, pageSize, showIds, pageReload]);
 
   const info = table && schema ? schema[table] : null;
   const usable = info ? [...(info.rowid ? ["rowid"] : []), ...info.indexed] : [];
@@ -140,26 +144,31 @@ export default function TableBrowser() {
     <div className="flex min-h-full w-full flex-col gap-5">
       <ManagerHeader title="Table Browser" />
       {loadError ? (
-        <EmptyState
+        <ReadError
           text={`Could not read the tables: ${loadError}`}
-          className="text-lol-loss-text"
+          onRetry={() => {
+            setLoadError(null);
+            setSchemaReload((n) => n + 1);
+          }}
         />
       ) : !schema ? (
         <TransferProgress label="Loading" percent={null} />
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <div data-surface="operate" className="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
           <Panel className="max-h-[75vh] space-y-0.5 overflow-y-auto p-2">
             {Object.keys(schema).map((name) => (
               <button
                 key={name}
                 type="button"
                 onClick={() => pick(name)}
-                className={`flex w-full justify-between gap-2 rounded-tile px-2 py-1 text-left text-caption hover:bg-surface-hover ${
-                  name === table ? "bg-surface-hover text-lol-text-bright" : "text-lol-text"
+                className={`flex w-full justify-between gap-2 rounded-tile px-2 py-1 text-left text-caption ${
+                  name === table
+                    ? "bg-card-active text-lavender"
+                    : "text-lol-text hover:bg-surface-hover"
                 }`}
                 title={name}
               >
-                <span className="min-w-0 truncate font-mono">{name}</span>
+                <span className="line-clamp-2 min-w-0 break-all font-mono">{name}</span>
                 <span className="shrink-0 font-mono tabular-nums">
                   {rowCounts[name] == null ? "–" : formatNumber(rowCounts[name])}
                 </span>
@@ -180,7 +189,9 @@ export default function TableBrowser() {
                     {table}
                   </span>
                   <span className="text-caption text-lol-text">
-                    {rows == null ? "counting rows…" : `${formatNumber(rows)} rows`}
+                    {rows == null
+                      ? "counting rows…"
+                      : `${formatNumber(rows)} ${rows === 1 ? "row" : "rows"}`}
                   </span>
                   <Popover>
                     <PopoverTrigger asChild>
@@ -311,8 +322,10 @@ export default function TableBrowser() {
                   ‹ Prev
                 </Button>
                 <span className="text-caption font-mono tabular-nums text-lol-text">
-                  Rows {formatNumber(page * pageSize + 1)}–
-                  {formatNumber(page * pageSize + (result?.rows.length ?? 0))}
+                  Rows{" "}
+                  {result?.rows.length
+                    ? `${formatNumber(page * pageSize + 1)}–${formatNumber(page * pageSize + result.rows.length)}`
+                    : "–"}
                 </span>
                 <Button
                   variant="subtle"
@@ -341,7 +354,7 @@ export default function TableBrowser() {
               </div>
 
               {browseError ? (
-                <EmptyState text={browseError} className="text-lol-loss-text" />
+                <ReadError text={browseError} onRetry={() => setPageReload((n) => n + 1)} />
               ) : !result ? (
                 <TransferProgress label="Loading" percent={null} />
               ) : result.rows.length === 0 ? (

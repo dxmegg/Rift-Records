@@ -39,6 +39,8 @@ function StatPills({ s }: { s: GroupStats }) {
 }
 
 export function DayHeader({ day, partial }: { day: MatchDay; partial?: boolean }) {
+  // A lone session has no header of its own (MatchHistory), so its hours go here
+  const only = day.sessions.length === 1 ? day.sessions[0] : null;
   return (
     <div className="mb-2 mt-1">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -53,6 +55,9 @@ export function DayHeader({ day, partial }: { day: MatchDay; partial?: boolean }
               {formatNumber(day.games)} {day.games === 1 ? "game" : "games"} ·{" "}
               {formatPlaytime(day.playedSec)} played
             </span>
+            {only && (
+              <span className="text-body tabular-nums text-lol-text">{sessionHours(only)}</span>
+            )}
             <div className="ml-auto flex flex-wrap items-center gap-1.5">
               <WinBar s={day} />
               <StatPills s={day} />
@@ -67,6 +72,10 @@ export function DayHeader({ day, partial }: { day: MatchDay; partial?: boolean }
 
 function clock(ms: number) {
   return new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+function sessionHours(s: MatchSession) {
+  return `${s.dated ? `${formatDate(s.startMs)} · ` : ""}${clock(s.startMs)} – ${clock(s.endMs)}`;
 }
 
 export function SessionHeader({
@@ -92,10 +101,7 @@ export function SessionHeader({
         <span className="text-body text-lol-text">More games load as you scroll</span>
       ) : (
         <>
-          <span className="text-body tabular-nums text-lol-text">
-            {session.dated && `${formatDate(session.startMs)} · `}
-            {clock(session.startMs)} – {clock(session.endMs)}
-          </span>
+          <span className="text-body tabular-nums text-lol-text">{sessionHours(session)}</span>
           <span className="text-body text-lol-text">
             {formatNumber(session.games)} {session.games === 1 ? "game" : "games"}
           </span>

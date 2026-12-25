@@ -9,10 +9,11 @@ import { isActive } from "../../../shared/jobs";
 import { EmptyState } from "../../components/EmptyState";
 import { JobPanel } from "../../components/jobs/JobPanel";
 import { Panel } from "../../components/Panel";
+import { ReadError } from "../../components/ReadError";
 import { Button } from "../../components/settings/parts";
 import { TransferProgress } from "../../components/TransferProgress";
 import { useJobs } from "../../hooks/useJobs";
-import { formatBytes, formatNumber } from "../../lib/format";
+import { formatBytes, formatFullDate, formatNumber } from "../../lib/format";
 import { setLastBackupCheck } from "../../lib/lastBackupCheck";
 import { ManagerHeader } from "./Header";
 
@@ -20,14 +21,6 @@ import { ManagerHeader } from "./Header";
 // job. Create and Restore are the ones from Settings, with the same questions.
 
 const SHOWN_IDS = 100;
-
-const when = (at: number) =>
-  new Date(at).toLocaleString(undefined, {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 
 const failure = (result: BackupCheckResult<unknown>) =>
   result.ok ? null : result.reason === "busy" ? `Busy: ${result.message}` : result.message;
@@ -80,7 +73,7 @@ function ComparePanel({ compare, created }: { compare: BackupCompare; created: n
   return (
     <Panel className="space-y-3">
       <h2 className="font-display text-title font-bold text-lol-text-bright">
-        Backup of {created === null ? compare.file : when(created)} vs current database
+        Backup of {created === null ? compare.file : formatFullDate(created)} vs current database
       </h2>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] max-w-[760px] text-left text-body">
@@ -201,7 +194,10 @@ export default function Backups() {
       if (result.success) setCompare(null);
       setNote(
         result.success
-          ? { text: `Restored: ${formatNumber(result.games ?? 0)} games.`, bad: false }
+          ? {
+              text: `Restored: ${formatNumber(result.games ?? 0)} ${result.games === 1 ? "game" : "games"}.`,
+              bad: false,
+            }
           : { text: `The restore failed: ${result.error ?? "unknown error"}`, bad: true },
       );
       setReload((n) => n + 1);
@@ -238,10 +234,12 @@ export default function Backups() {
       {job && isActive(job) && <JobPanel job={job} now={now} />}
 
       {error ? (
-        <EmptyState
-          variant="roomy"
+        <ReadError
           text={`Could not list the backups: ${error}`}
-          className="text-lol-loss-text"
+          onRetry={() => {
+            setError(null);
+            setReload((n) => n + 1);
+          }}
         />
       ) : backups === null ? (
         <TransferProgress label="Reading the backups" percent={null} />
@@ -249,7 +247,7 @@ export default function Backups() {
         <EmptyState variant="roomy" text="No backups yet. Use Create backup above to make one." />
       ) : (
         <Panel className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-body">
+          <table className="w-full text-left text-body">
             <thead className="text-label uppercase tracking-wider text-lol-text">
               <tr>
                 <th className="px-2 py-1.5 font-semibold">Date</th>
@@ -265,8 +263,8 @@ export default function Backups() {
                 return (
                   <Fragment key={backup.file}>
                     <tr className="border-t border-white/[0.05] text-lol-text-bright">
-                      <td className="whitespace-nowrap px-2 py-2" title={backup.file}>
-                        {when(backup.created)}
+                      <td className="px-2 py-2" title={backup.file}>
+                        {formatFullDate(backup.created)}
                       </td>
                       <td className="px-2 py-2 text-lol-text">{backup.reason}</td>
                       <td className="whitespace-nowrap px-2 py-2 text-right font-mono tabular-nums">
@@ -309,8 +307,8 @@ export default function Backups() {
                         >
                           {check.ok
                             ? check.result.problems.length === 0
-                              ? `OK · schema v${check.result.schema} · ${formatNumber(check.result.games)} games · ${check.result.accounts === null ? "accounts unknown" : `${formatNumber(check.result.accounts)} accounts`}`
-                              : `${check.result.problems.length} problems: ${check.result.problems.slice(0, 3).join("; ")}`
+                              ? `OK · schema v${check.result.schema} · ${formatNumber(check.result.games)} ${check.result.games === 1 ? "game" : "games"} · ${check.result.accounts === null ? "accounts unknown" : `${formatNumber(check.result.accounts)} ${check.result.accounts === 1 ? "account" : "accounts"}`}`
+                              : `${check.result.problems.length} ${check.result.problems.length === 1 ? "problem" : "problems"}: ${check.result.problems.slice(0, 3).join("; ")}`
                             : failure(check)}
                         </td>
                       </tr>

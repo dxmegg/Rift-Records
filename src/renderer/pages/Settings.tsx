@@ -78,12 +78,15 @@ export default function Settings() {
         title="Settings"
         subtitle={SETTINGS_TABS.find((t) => t.id === tab)?.hint}
       />
-      <div className="grid items-start gap-5 md:grid-cols-[clamp(195px,17%,280px)_minmax(0,1fr)]">
+      <div
+        data-surface="operate"
+        className="grid items-start gap-5 md:grid-cols-[clamp(195px,17%,280px)_minmax(0,1fr)]"
+      >
         <div
           aria-label="Settings sections"
           aria-orientation="vertical"
           role="tablist"
-          className="flex flex-col gap-1 rounded-panel border border-line bg-lol-card/94 p-3 backdrop-blur-[18px] md:sticky md:top-2"
+          className="flex flex-col gap-1 rounded-panel border border-line bg-lol-card p-3 md:sticky md:top-2"
         >
           {SETTINGS_TABS.map((t) => (
             <button

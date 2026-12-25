@@ -65,8 +65,10 @@ const RAW_STATS = [
 
 function formatValue(key: string, value: number): string {
   if (DURATION_KEYS.has(key)) return formatDuration(value);
-  if (key === "kda" || key === "csPerMinute" || key === "damagePerGold") return value.toFixed(2);
-  if (key === "ccTime") return formatDuration(Math.round(value));
+  if (["kda", "csPerMinute", "damagePerGold", "takedownsPerMinute"].includes(key))
+    return value.toFixed(2);
+  if (key === "ccTime" || key === "ccDealt") return formatDuration(Math.round(value));
+  if (key === "damageShare" || key === "killParticipation") return `${Math.round(value)}%`;
   if (key === "winStreak" || key === "lossStreak") return `${value} games`;
   return formatNumber(Math.round(value));
 }
@@ -77,7 +79,9 @@ const VISION_KEYS = new Set(["visionScore", "wardsPlaced", "wardsKilled"]);
 const CS_KEYS = new Set(["cs", "csPerMinute"]);
 const shownIn = (key: string, scopedQueue: number | undefined) =>
   (hasVision(scopedQueue) || !VISION_KEYS.has(key)) &&
-  (qualityMode(scopedQueue) !== "arena" || !CS_KEYS.has(key));
+  (qualityMode(scopedQueue) !== "arena" || !CS_KEYS.has(key)) &&
+  // Snowball is an ARAM summoner spell
+  (key !== "snowballsHit" || !["arena", "sr"].includes(qualityMode(scopedQueue) ?? ""));
 
 type Entry = {
   key: string;
@@ -157,6 +161,10 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         extra("quadraKills", "Most quadra kills", "in one game"),
         extra("pentaKills", "Most pentakills", "in one game"),
         extra("longestAlive", "Longest time alive", "without dying"),
+        extra("soloKills", "Most solo kills", "without help"),
+        extra("takedownsPerMinute", "Best takedowns/min", "kills + assists pace"),
+        extra("shutdown", "Biggest shutdown", "bounty gold from one kill"),
+        extra("killParticipation", "Best kill participation", "share of team kills"),
       ],
     },
     {
@@ -174,6 +182,15 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         extra("selfMitigated", "Most damage mitigated", "blocked by resistances and shields"),
         extra("damagePerMinute", "Best damage/min", "to champions"),
         extra("takenPerMinute", "Most damage taken/min", "front line pace"),
+        extra("damageShare", "Highest damage share", "of your team's damage to champions"),
+        extra("physicalDamage", "Most physical damage", "to champions"),
+        extra("magicDamage", "Most magic damage", "to champions"),
+        extra("physicalTaken", "Most physical damage taken", "in one game"),
+        extra("magicTaken", "Most magic damage taken", "in one game"),
+        extra("trueTaken", "Most true damage taken", "in one game"),
+        extra("physicalDamageAll", "Most total physical damage", "everything you hit"),
+        extra("magicDamageAll", "Most total magic damage", "everything you hit"),
+        extra("trueDamageAll", "Most total true damage", "everything you hit"),
       ],
     },
     {
@@ -187,6 +204,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         stat("csPerMinute", "Best CS/min", "farming pace", bests.csPerMinute),
         stat("goldPerMinute", "Best gold/min", "income pace", data.goldPerMinute),
         stat("damagePerGold", "Best damage per gold", "to champions", data.damagePerGold),
+        extra("goldSpent", "Most gold spent", "in one game"),
       ],
     },
     {
@@ -202,6 +220,24 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         stat("ccTime", "Most crowd control", "time spent on others", data.ccTime),
         stat("wardsPlaced", "Most wards placed", "in one game", data.wardsPlaced),
         extra("wardsKilled", "Most wards destroyed", "in one game"),
+      ],
+    },
+    {
+      id: "teamwork",
+      title: "Abilities & teamwork",
+      note: "Spells, saves and support",
+      color: recordCategories.objectives,
+      entries: [
+        extra("allyHealing", "Most ally healing", "healing on teammates"),
+        extra("allyShielding", "Most ally shielding", "shields on teammates"),
+        extra("saves", "Most allies saved", "from death"),
+        extra("ccDealt", "Most total crowd control", "on any target"),
+        extra("skillshotsHit", "Most skillshots hit", "in one game"),
+        extra("skillshotsDodged", "Most skillshots dodged", "in one game"),
+        extra("snowballsHit", "Most snowballs hit", "in one game"),
+        extra("spellCasts", "Most abilities cast", "in one game"),
+        extra("summonerCasts", "Most summoner spells cast", "in one game"),
+        extra("pings", "Most pings", "in one game"),
       ],
     },
     {
@@ -542,8 +578,9 @@ export function RecordsView({
         <section className="mt-10 [&_h2]:text-section">
           <Title
             aside={
-              featured.length > 4 && (
-                <span className="flex gap-1">
+              // Two cards fit below xl, four from there on
+              featured.length > 2 && (
+                <span className={`flex gap-1 ${featured.length > 4 ? "" : "xl:hidden"}`}>
                   {[-1, 1].map((dir) => (
                     <button
                       key={dir}
@@ -596,17 +633,17 @@ export function RecordsView({
           </div>
         </section>
       )}
-      <div className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 rounded-panel bg-lol-card/95 p-3 backdrop-blur-md">
+      <div
+        data-surface="operate"
+        className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-2 rounded-panel bg-lol-card p-3"
+      >
         <nav className="flex flex-wrap items-center gap-1" aria-label="Record groups">
-          {groups.length > 0 && (
-            <span className="mr-1 text-caption font-medium text-lol-text">Jump to section</span>
-          )}
           {groups.map((group) => (
             <button
               type="button"
               key={group.id}
               onClick={() => jumpTo(group.id)}
-              className="flex items-center gap-1.5 rounded-item bg-card-active px-3 py-2 text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
+              className="flex items-center gap-1.5 rounded-item bg-card-active px-2.5 py-1.5 text-caption font-semibold text-lol-text transition-colors hover:text-lol-text-bright"
             >
               <i className="h-2 w-2 rounded-full" style={{ backgroundColor: group.color }} />
               {group.title}

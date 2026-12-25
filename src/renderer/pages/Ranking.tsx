@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
@@ -6,6 +6,10 @@ import { PlayerAvatar, RankLine, RecentLine, RvScore } from "../components/ladde
 import { LadderFilters, useLadderMode } from "../components/ladder/Filters";
 import { Panel } from "../components/Panel";
 import { PageHeader } from "../components/SplashHero";
+import { PlaceBadge } from "../components/PlaceBadge";
+import { QualityValue } from "../components/QualityValue";
+import { ReadError } from "../components/ReadError";
+import { rateTier } from "../components/TrendRate";
 import { getAccountsWithData, useChampionData } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
 import { formatNumber } from "../lib/format";
@@ -14,6 +18,7 @@ import {
   LADDER_SITE_URL,
   ownStandings,
   riotIdKey,
+  type LadderMode,
   type LadderPeriod,
   type LadderPlayer,
   type Standing,
@@ -86,11 +91,13 @@ function Row({
   position,
   own,
   champions,
+  mode,
 }: {
   player: LadderPlayer;
-  position: string;
+  position: ReactNode;
   own: boolean;
   champions: ChampionData;
+  mode: LadderMode;
 }) {
   const multikills = [
     ["Penta", p.multikills.penta],
@@ -98,9 +105,7 @@ function Row({
     ["Triple", p.multikills.triple],
   ] as const;
   return (
-    <tr
-      className={`border-t border-lol-border/40 hover:bg-card-active ${own ? "bg-lol-crimson/10" : ""}`}
-    >
+    <tr className={`border-t border-line hover:bg-card-active ${own ? "bg-lol-crimson/10" : ""}`}>
       <td className="px-3 py-1.5">{position}</td>
       <td className="px-3 py-1.5 text-left">
         <span className="flex items-center gap-3">
@@ -111,19 +116,21 @@ function Row({
                 {p.gameName}
                 <span className="font-normal text-fg-subtle">#{p.tagLine}</span>
               </span>
-              {own && <span className="text-caption text-lol-crimson-bright">You</span>}
+              {own && <span className="text-caption text-lavender">You</span>}
             </span>
             <RankLine player={p} />
             <RecentLine player={p} />
           </span>
         </span>
       </td>
-      <td className="px-3 py-1.5 text-base font-bold text-accent">
+      <td className="px-3 py-1.5 text-title font-bold text-lavender">
         <RvScore player={p} />
       </td>
       <td className="px-3 py-1.5">{formatNumber(p.games)}</td>
-      <td className={`px-3 py-1.5 ${p.winRate >= 0.5 ? "text-positive" : "text-negative"}`}>
-        {percent(p.winRate)}
+      <td className="px-3 py-1.5">
+        <QualityValue tier={rateTier(p.winRate * 100, p.games, mode)} games={p.games}>
+          {percent(p.winRate)}
+        </QualityValue>
       </td>
       <td className="px-3 py-1.5 text-lol-text-bright">{p.kda.toFixed(2)}</td>
       <td className="px-3 py-1.5">{percent(p.kp)}</td>
@@ -133,7 +140,7 @@ function Row({
         {multikills
           .filter(([, count]) => count > 0)
           .map(([name, count]) => `${name} ×${count}`)
-          .join(", ")}
+          .join(", ") || "—"}
       </td>
     </tr>
   );
@@ -181,12 +188,7 @@ export default function Ranking() {
   let body;
   if (loading) body = <EmptyState text="Loading the ranking..." variant="roomy" />;
   else if (error && !data) {
-    body = (
-      <div className="flex flex-col items-center gap-3">
-        <EmptyState text="Could not load the ranking." variant="roomy" className="w-full" />
-        <FilterChip onClick={refetch}>Retry</FilterChip>
-      </div>
-    );
+    body = <ReadError text="Could not load the ranking." onRetry={refetch} />;
   } else if (!data) {
     body = <EmptyState text="The online ranking is not available in this build." variant="roomy" />;
   } else if (data.players.length + data.pending.length === 0) {
@@ -219,54 +221,56 @@ export default function Ranking() {
             )}
           </Panel>
         )}
-        <Panel>
-          {/* Its own scroll box in both directions, so the header can stick */}
-          <div className="max-h-[75vh] overflow-auto">
-            <table className="w-full whitespace-nowrap text-right text-body text-lol-text tabular-nums">
-              <thead className="sticky top-0 z-10 bg-lol-card">
-                <tr className="text-caption text-fg-subtle">
-                  {headers.map((header, i) => (
-                    <th
-                      key={header}
-                      className={`px-3 py-2 font-medium ${i === 1 || i === 9 ? "text-left" : ""}`}
-                    >
-                      {header}
-                    </th>
-                  ))}
+        <div className="overflow-x-auto rounded-panel border border-line bg-lol-card">
+          <table className="w-full whitespace-nowrap text-right text-body text-lol-text tabular-nums">
+            <thead>
+              <tr className="border-b border-line text-caption text-lol-text">
+                {headers.map((header, i) => (
+                  <th
+                    key={header}
+                    className={`px-3 py-2 font-semibold ${i === 1 || i === 9 ? "text-left" : ""}`}
+                  >
+                    {header}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.players.map((p, i) => (
+                <Row
+                  key={`${p.gameName}#${p.tagLine}:${i}`}
+                  player={p}
+                  position={<PlaceBadge index={i} />}
+                  own={isOwn(p)}
+                  champions={champions}
+                  mode={mode}
+                />
+              ))}
+            </tbody>
+            {data.pending.length > 0 && (
+              <tbody className="opacity-60">
+                <tr className="border-t border-line">
+                  <th
+                    colSpan={headers.length}
+                    className="px-3 pt-4 pb-1 text-left text-caption font-semibold text-lol-text"
+                  >
+                    Not ranked yet: {data.minGames} games needed
+                  </th>
                 </tr>
-              </thead>
-              <tbody>
-                {data.players.map((p, i) => (
+                {data.pending.map((p, i) => (
                   <Row
                     key={`${p.gameName}#${p.tagLine}:${i}`}
                     player={p}
-                    position={`${i + 1}`}
+                    position={`${p.totalGames}/${data.minGames}`}
                     own={isOwn(p)}
                     champions={champions}
+                    mode={mode}
                   />
                 ))}
               </tbody>
-              {data.pending.length > 0 && (
-                <tbody className="opacity-60">
-                  <tr className="border-t border-lol-border/40">
-                    <th colSpan={headers.length} className="px-3 pt-4 pb-1 text-left">
-                      Not ranked yet: {data.minGames} games needed
-                    </th>
-                  </tr>
-                  {data.pending.map((p, i) => (
-                    <Row
-                      key={`${p.gameName}#${p.tagLine}:${i}`}
-                      player={p}
-                      position={`${p.totalGames}/${data.minGames}`}
-                      own={isOwn(p)}
-                      champions={champions}
-                    />
-                  ))}
-                </tbody>
-              )}
-            </table>
-          </div>
-        </Panel>
+            )}
+          </table>
+        </div>
       </>
     );
   }

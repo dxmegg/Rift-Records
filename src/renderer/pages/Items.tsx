@@ -137,7 +137,7 @@ function Poster({
       type="button"
       onClick={() => onOpen(row.id)}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 240px" }}
-      className={`group relative min-w-0 animate-in fade-in-0 overflow-hidden rounded-card border border-lol-border/70 bg-lol-card/60 text-left duration-500 transition-all hover:-translate-y-1 hover:border-lol-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender ${className}`}
+      className={`group relative min-w-0 animate-in fade-in-0 overflow-hidden rounded-card border border-lol-border/70 bg-lol-card/60 text-left duration-500 hover:border-lol-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender ${className}`}
     >
       <div className="absolute inset-0 bg-[radial-gradient(130px_130px_at_50%_30%,transparent,transparent_75%)]" />
       <div className="absolute inset-x-0 top-[12%] flex justify-center transition-transform duration-300 group-hover:scale-110">
@@ -180,7 +180,7 @@ function ListPanel({
   return (
     <section className="min-w-0 rounded-panel border border-line bg-lol-card p-[var(--theme-space-panel)]">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-[length:clamp(24px,calc(var(--cw,1200px)*0.0185),37px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
+        <h2 className="text-lead font-semibold tracking-[-0.044em] text-lol-text-bright">
           {title} <span className="text-lol-text">›</span>
         </h2>
         {pages > 1 && (
@@ -531,7 +531,7 @@ export default function Items() {
         )}
         {!loading && !query && hero && heroText && (
           <section className="relative -mt-7 flex flex-col gap-4">
-            <h2 className="text-[length:clamp(24px,calc(var(--cw,1200px)*0.0185),37px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
+            <h2 className="text-lead font-semibold tracking-[-0.044em] text-lol-text-bright">
               Top of the patch <span className="text-lol-text">›</span>
             </h2>
             <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] min-[75rem]:grid-cols-[minmax(0,2.05fr)_minmax(0,1fr)]">
@@ -557,7 +557,7 @@ export default function Items() {
                       <p className="text-body font-semibold text-lol-text-bright">
                         Most built · {hero.group}
                       </p>
-                      <h3 className="mt-2 break-words text-[clamp(2rem,3.1vw,4rem)] font-[650] leading-none tracking-[-0.05em] text-lol-text-bright">
+                      <h3 className="mt-2 break-words text-hero-stat font-[650] tracking-[-0.05em] text-lol-text-bright">
                         {hero.name}
                       </h3>
                       {playedWith(hero) && (
@@ -632,19 +632,17 @@ export default function Items() {
                     >
                       <ItemIcon itemId={c.row.id} size={48} patch={patch} />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-caption text-lol-text">{c.label}</span>
-                        <span className="block truncate text-title font-semibold text-lol-text-bright">
+                        <span className="block text-caption text-lol-text">
+                          {c.label}
+                          {c.tagged && <span className="text-lavender"> · {c.row.group}</span>}
+                        </span>
+                        <span className="line-clamp-2 text-title leading-tight font-semibold text-lol-text-bright">
                           {c.row.name}
                         </span>
                         <span className="block min-h-[1.25em] truncate text-caption text-lol-text">
                           {playedWith(c.row)}
                         </span>
                       </span>
-                      {c.tagged && (
-                        <span className="-mt-7 shrink-0 text-label font-semibold text-lavender">
-                          {c.row.group}
-                        </span>
-                      )}
                       <span className="shrink-0 text-right tabular-nums">
                         <span className="block text-[length:var(--rr-context)] font-semibold leading-tight text-lol-text-bright">
                           {c.big(c.row)}
@@ -672,7 +670,7 @@ export default function Items() {
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-[length:clamp(24px,calc(var(--cw,1200px)*0.0185),37px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
+            <h2 className="text-lead font-semibold tracking-[-0.044em] text-lol-text-bright">
               {loading ? "…" : formatNumber(pool.length)} items
             </h2>
             <Segmented

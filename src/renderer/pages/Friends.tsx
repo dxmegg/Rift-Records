@@ -1,5 +1,6 @@
 import { recentTeammates } from "../lib/matchSessions";
 
+import { PlaceBadge } from "../components/PlaceBadge";
 import { rateColor, rateTier } from "../components/TrendRate";
 import { QualityValue } from "../components/QualityValue";
 import { qualityMode } from "../../shared/queues";
@@ -46,13 +47,6 @@ type Row = {
   // Champion whose art backs a leader tile: the player's most played one, or the champion itself
   artChampionId?: number;
 };
-
-// The three rows on top of the current sort get a medal: gold, then plain
-const PODIUM = [
-  "border-lol-gold/70 bg-lol-gold/15 text-lol-gold-light",
-  "border-lol-border text-lol-text-bright",
-  "border-lol-border text-lol-text-bright",
-];
 
 // Leader tile: champion art behind the name and win rate, falling back to the plain card
 function LeaderTile({ row, caption, big }: { row: Row; caption: string; big?: boolean }) {
@@ -145,9 +139,14 @@ function RecentSession({ player }: { player: TeammateStats }) {
     >
       <ChampionIcon championId={match.champion_id} size={52} className="rounded-item" />
       <div className="min-w-0 flex-1">
-        <div className="truncate text-title font-semibold text-lol-text-bright">{player.name}</div>
+        <div className="line-clamp-2 break-words text-title font-semibold text-lol-text-bright">
+          {player.name}
+        </div>
         <div className="text-caption tabular-nums text-lol-text">
-          {formatDate(detail.game.game_creation)} · {match.kills} / {match.deaths} / {match.assists}
+          {formatDate(detail.game.game_creation)} ·{" "}
+          <span className="whitespace-nowrap">
+            {match.kills} / {match.deaths} / {match.assists}
+          </span>
         </div>
       </div>
       <strong
@@ -165,7 +164,7 @@ function RecentSessions({ players }: { players: TeammateStats[] }) {
   return (
     <section>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-[clamp(24px,2vw,44px)] font-semibold tracking-[-0.044em] text-lol-text-bright">
+        <h2 className="text-lead font-semibold tracking-[-0.044em] text-lol-text-bright">
           Recent sessions
         </h2>
         <Link to="/match-history" className="text-body font-semibold hover:text-lavender">
@@ -343,7 +342,7 @@ export default function Friends() {
       type="button"
       onClick={() => setSort((s) => ({ key, desc: s.key === key ? !s.desc : key !== "name" }))}
       className={`${align} text-label font-bold hover:text-lol-text-bright ${
-        sort.key === key ? "text-fg-subtle" : "text-lol-text"
+        sort.key === key ? "text-lavender" : "text-lol-text"
       }`}
     >
       {label}
@@ -401,7 +400,7 @@ export default function Friends() {
             </div>
           </>
         )}
-        <section className="flex min-w-0 flex-col rounded-panel border border-line bg-lol-card/85 p-[var(--theme-space-panel)] backdrop-blur-[19px]">
+        <section className="flex min-w-0 flex-col rounded-panel border border-line bg-lol-card p-[var(--theme-space-panel)]">
           <div className="flex flex-1 flex-col justify-between gap-4">
             {highlights.map(({ label, row, value, note, empty }) => {
               const rate = row ? winRate(row) : 0;
@@ -530,15 +529,12 @@ export default function Friends() {
               const rate = winRate(row);
               return (
                 <Link
+                  data-surface="operate"
                   key={row.id}
                   to={row.to}
                   className={`${columns} border-b border-line py-4 transition-colors hover:bg-white/[0.03]`}
                 >
-                  <span
-                    className={`mx-auto grid size-8 place-items-center rounded-tile border text-caption font-bold tabular-nums ${PODIUM[index] ?? "border-transparent text-fg-subtle"}`}
-                  >
-                    {index + 1}
-                  </span>
+                  <PlaceBadge index={index} />
                   <span className="flex min-w-0 items-center gap-3">
                     <span className="shrink-0">{row.icon(42)}</span>
                     <span className="text-title font-semibold text-lol-text-bright [overflow-wrap:anywhere]">

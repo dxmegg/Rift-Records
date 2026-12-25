@@ -1,4 +1,6 @@
 import { db } from "../../db";
+import zlib from "zlib";
+import { damageToAll } from "../../../shared/match-extras";
 import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import { NO_STATS_QUEUE_IDS } from "../../../shared/queues";
 import type { OtherPlayersStats, RecordsData, StatRecord } from "../../../shared/api";
@@ -404,6 +406,30 @@ export function getDashboardData(
   };
 }
 
+// A stored payload never changes, so each one is unpacked once while the program runs
+const damageToAllByPlayer = new Map<string, number[]>();
+
+function storedDamageToAll(gameId: number, participantId: number): number[] | null {
+  const key = `${gameId}:${participantId}`;
+  let damage: number[] | null = damageToAllByPlayer.get(key) ?? null;
+  if (damage) return damage;
+  const row = db.prepare("SELECT raw_gz FROM games WHERE game_id = ? LIMIT 1").get(gameId) as
+    | { raw_gz: Buffer | null }
+    | undefined;
+  const raw = row?.raw_gz;
+  try {
+    damage = raw
+      ? damageToAll(JSON.parse(zlib.gunzipSync(raw).toString("utf8")), participantId)
+      : null;
+  } catch {
+    // An unreadable payload only means this game sets no record here
+    damage = null;
+  }
+  // A miss is asked again: a payload can arrive later
+  if (damage) damageToAllByPlayer.set(key, damage);
+  return damage;
+}
+
 // The trophy case: best single-game marks and longest streaks, from one
 // chronological pass over our own rows — streaks need the ordering anyway, and
 // the maxima fall out of the same loop. On ties the earliest game keeps the
@@ -412,10 +438,12 @@ export function getRecords(
   queue?: number | number[],
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
+  // Home shows none of them, and they cost unpacking every stored match
+  withDamageToAll = true,
 ): RecordsData {
   return cachedQuery(
     "getRecords",
-    [Array.isArray(queue) ? queue.join(",") : queue, account, timePeriod],
+    [Array.isArray(queue) ? queue.join(",") : queue, account, timePeriod, Number(withDamageToAll)],
     DEFAULT_TTL_MS,
     () => {
       if (account === undefined) account = "all";
@@ -425,6 +453,30 @@ export function getRecords(
       const params: any[] = account && account !== "all" ? [account] : [];
       applyQueueFilter(where, params, queue);
       const timeFilter = applyTimeFilter(timePeriod);
+      // NULL only when every column is NULL, so a game without the data sets no record
+      const sumColumns = (columns: string[]) =>
+        `CASE WHEN COALESCE(${columns.join(", ")}) IS NULL THEN NULL
+         ELSE ${columns.map((c) => `IFNULL(${c}, 0)`).join(" + ")} END`;
+      const pingColumns = [
+        "enemy_missing",
+        "danger",
+        "on_my_way",
+        "assist_me",
+        "get_back",
+        "vision_cleared",
+        "need_vision",
+        "push",
+        "all_in",
+        "basic",
+        "command",
+      ].map((ping) => `mp.${ping}_pings`);
+      const challenge = (key: string) =>
+        `(SELECT c.value FROM match_participant_challenges c WHERE c.game_id = mp.game_id
+          AND c.participant_id = mp.participant_id AND c.challenge_key = '${key}') AS ${key}`;
+      const teamTotal = (column: string) =>
+        // A lone row, or an Arena game saved without subteams, is not a team
+        `(SELECT CASE WHEN COUNT(*) BETWEEN 2 AND 5 THEN SUM(t.${column}) END FROM match_participants t WHERE t.game_id = mp.game_id
+          AND t.team_id = mp.team_id AND t.player_subteam_id IS mp.player_subteam_id)`;
 
       const rows = db
         .prepare(`
@@ -437,7 +489,25 @@ export function getRecords(
              ps.double_kills, ps.triple_kills, ps.quadra_kills, ps.penta_kills,
              mp.vision_score, mp.wards_placed, mp.damage_to_turrets, mp.damage_to_objectives,
              mp.participant_id, mp.pentakill_time, mp.turret_kills, mp.time_cc_others,
-             mp.damage_self_mitigated, mp.longest_alive, mp.wards_killed
+             mp.damage_self_mitigated, mp.longest_alive, mp.wards_killed,
+             mp.physical_damage_dealt, mp.magic_damage_dealt, mp.physical_damage_taken,
+             mp.magic_damage_taken, mp.true_damage_taken, mp.total_heal_on_teammates,
+             mp.total_damage_shielded_on_teammates, mp.total_cc_dealt, mp.gold_spent,
+             ${sumColumns([1, 2, 3, 4].map((n) => `mp.spell${n}_casts`))} AS spell_casts,
+             ${sumColumns(["mp.summoner1_casts", "mp.summoner2_casts"])} AS summoner_casts,
+             ${sumColumns(pingColumns)} AS pings,
+             ${challenge("saveAllyFromDeath")},
+             ${challenge("skillshotsHit")},
+             ${challenge("skillshotsDodged")},
+             ${challenge("snowballsHit")},
+             ${challenge("soloKills")},
+             (SELECT MAX(e.shutdown_bounty) FROM match_timeline_events e
+               WHERE e.game_id = mp.game_id AND e.event_type = 'CHAMPION_KILL'
+                 AND e.killer_id = mp.participant_id) AS shutdown,
+             ps.total_damage_dealt * 100.0 / NULLIF(${teamTotal("total_damage_dealt")}, 0)
+               AS damage_share,
+             (ps.kills + ps.assists) * 100.0 / NULLIF(${teamTotal("kills")}, 0)
+               AS kill_participation
       FROM games g
       JOIN ${source.table} ps ON g.game_id = ps.game_id
       LEFT JOIN match_participants mp ON mp.game_id = ps.game_id AND mp.puuid = ps.puuid
@@ -638,6 +708,10 @@ export function getRecords(
         multikillTotals.quadras += r.quadra_kills ?? 0;
         multikillTotals.pentakills += r.penta_kills ?? 0;
         visionScore = trackExtra(visionScore, r.vision_score, r);
+        const all =
+          withDamageToAll && r.participant_id != null
+            ? storedDamageToAll(r.game_id, r.participant_id)
+            : null;
         trackNamed(extras, "takedowns", r.kills + r.assists, r);
         trackNamed(extras, "doubleKills", r.double_kills, r);
         trackNamed(extras, "tripleKills", r.triple_kills, r);
@@ -646,6 +720,39 @@ export function getRecords(
         trackNamed(extras, "selfMitigated", r.damage_self_mitigated, r);
         trackNamed(extras, "longestAlive", r.longest_alive, r);
         trackNamed(extras, "wardsKilled", r.wards_killed, r);
+        // 0 is also the column default for games saved without the field, so it sets no record
+        for (const [key, value] of [
+          ["physicalDamage", r.physical_damage_dealt],
+          ["magicDamage", r.magic_damage_dealt],
+          ["physicalTaken", r.physical_damage_taken],
+          ["magicTaken", r.magic_damage_taken],
+          ["trueTaken", r.true_damage_taken],
+          ["allyHealing", r.total_heal_on_teammates],
+          ["allyShielding", r.total_damage_shielded_on_teammates],
+          ["saves", r.saveAllyFromDeath],
+          ["ccDealt", r.total_cc_dealt],
+          ["skillshotsHit", r.skillshotsHit],
+          ["skillshotsDodged", r.skillshotsDodged],
+          ["snowballsHit", r.snowballsHit],
+          ["soloKills", r.soloKills],
+          ["spellCasts", r.spell_casts],
+          ["summonerCasts", r.summoner_casts],
+          ["damageShare", r.damage_share],
+          // Arena counts more takedowns than team kills in some games; over 100% says nothing
+          ["killParticipation", r.kill_participation > 100 ? null : r.kill_participation],
+          [
+            "takedownsPerMinute",
+            r.game_duration >= 300 ? (r.kills + r.assists) / (r.game_duration / 60) : null,
+          ],
+          ["goldSpent", r.gold_spent],
+          ["pings", r.pings],
+          ["shutdown", r.shutdown],
+          ["physicalDamageAll", all?.[0]],
+          ["magicDamageAll", all?.[1]],
+          ["trueDamageAll", all?.[2]],
+        ] as const) {
+          if (value) trackNamed(extras, key, value, r);
+        }
         if (r.game_duration >= 300) {
           const minutes = r.game_duration / 60;
           trackNamed(extras, "damagePerMinute", r.total_damage_dealt / minutes, r);
@@ -866,6 +973,30 @@ export function getRecords(
       addRecent("takedowns", "Most takedowns", extras.takedowns);
       addRecent("damagePerMinute", "Best damage/min", extras.damagePerMinute);
       addRecent("selfMitigated", "Most damage mitigated", extras.selfMitigated);
+      addRecent("physicalDamage", "Most physical damage", extras.physicalDamage);
+      addRecent("magicDamage", "Most magic damage", extras.magicDamage);
+      addRecent("physicalTaken", "Most physical damage taken", extras.physicalTaken);
+      addRecent("magicTaken", "Most magic damage taken", extras.magicTaken);
+      addRecent("trueTaken", "Most true damage taken", extras.trueTaken);
+      addRecent("allyHealing", "Most ally healing", extras.allyHealing);
+      addRecent("allyShielding", "Most ally shielding", extras.allyShielding);
+      addRecent("saves", "Most allies saved", extras.saves);
+      addRecent("ccDealt", "Most total crowd control", extras.ccDealt);
+      addRecent("skillshotsHit", "Most skillshots hit", extras.skillshotsHit);
+      addRecent("skillshotsDodged", "Most skillshots dodged", extras.skillshotsDodged);
+      addRecent("snowballsHit", "Most snowballs hit", extras.snowballsHit);
+      addRecent("soloKills", "Most solo kills", extras.soloKills);
+      addRecent("spellCasts", "Most abilities cast", extras.spellCasts);
+      addRecent("summonerCasts", "Most summoner spells cast", extras.summonerCasts);
+      addRecent("damageShare", "Highest damage share", extras.damageShare);
+      addRecent("killParticipation", "Best kill participation", extras.killParticipation);
+      addRecent("takedownsPerMinute", "Best takedowns/min", extras.takedownsPerMinute);
+      addRecent("goldSpent", "Most gold spent", extras.goldSpent);
+      addRecent("pings", "Most pings", extras.pings);
+      addRecent("shutdown", "Biggest shutdown", extras.shutdown);
+      addRecent("physicalDamageAll", "Most total physical damage", extras.physicalDamageAll);
+      addRecent("magicDamageAll", "Most total magic damage", extras.magicDamageAll);
+      addRecent("trueDamageAll", "Most total true damage", extras.trueDamageAll);
       if (winStreak) {
         recentlyBrokenCandidates.push({
           key: "winStreak",

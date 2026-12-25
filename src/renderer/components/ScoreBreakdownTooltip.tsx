@@ -177,7 +177,7 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
     <>
       <nav
         aria-label="Players in this match"
-        className="flex w-[21%] min-w-36 max-w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-black/20 p-3"
+        className="flex w-[21%] min-w-36 max-w-64 shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-black/20 p-3 [zoom:0.85]"
       >
         {groups.map((group) => (
           <div key={group.label} className="flex flex-col">
@@ -221,7 +221,7 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
         ))}
       </nav>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col [zoom:0.85]">
         <header className="on-art relative isolate flex shrink-0 items-center gap-4 overflow-hidden px-6 py-8 pr-14">
           {artKey && (
             <img
