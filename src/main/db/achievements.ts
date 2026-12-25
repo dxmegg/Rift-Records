@@ -57,7 +57,23 @@ export function getAchievementTotals(queue?: number, account?: string): Achievem
            MAX(ps.total_heal) AS bestHealing,
            MAX(ps.total_damage_taken) AS bestDamageTaken,
            MAX(ps.gold_earned) AS bestGold,
-           MAX(g.game_duration) / 60 AS longestGame
+           MAX(g.game_duration) / 60 AS longestGame,
+           TOTAL(ps.kills + ps.assists) AS takedowns,
+           TOTAL(ps.win = 0) AS losses,
+           TOTAL(ps.total_damage_dealt_all) AS totalDamage,
+           TOTAL(ps.largest_killing_spree >= 8) AS legendaryGames,
+           TOTAL(ps.total_damage_dealt >= 50000) AS heavyDamageGames,
+           TOTAL(ps.total_damage_taken >= 40000) AS tankGames,
+           TOTAL(ps.deaths = 0) AS deathlessGames,
+           TOTAL(ps.deaths >= 15) AS feedingGames,
+           TOTAL(CAST(strftime('%H', g.game_creation / 1000, 'unixepoch', 'localtime') AS INTEGER) <= 4)
+             AS nightGames,
+           TOTAL(strftime('%w', g.game_creation / 1000, 'unixepoch', 'localtime') IN ('0', '6'))
+             AS weekendGames,
+           MAX(ps.kills + ps.assists) AS bestTakedowns,
+           CAST(MAX(ps.total_damage_dealt * 60.0 / NULLIF(g.game_duration, 0)) AS INTEGER) AS bestDpm,
+           COUNT(DISTINCT CASE WHEN ps.quadra_kills > 0 THEN ps.champion_id END) AS quadraChampions,
+           COUNT(DISTINCT CASE WHEN ps.score_badge = 'MVP' THEN ps.champion_id END) AS mvpChampions
          ${from}`,
       )
       .get(...params) as Record<string, number | null>;
@@ -102,6 +118,9 @@ export function getAchievementTotals(queue?: number, account?: string): Achievem
     const own = `FROM games g JOIN ${source.table} ps ON ps.game_id = g.game_id
       JOIN match_participants mp ON mp.game_id = g.game_id
        AND mp.puuid = ${account ? "ps.puuid" : "g.puuid"}`;
+    // The owner's team (Arena: subteam). A lone saved row is no team, so it must not count
+    const team = `FROM match_participants t WHERE t.game_id = mp.game_id
+      AND t.team_id = mp.team_id AND t.player_subteam_id IS mp.player_subteam_id`;
     const detail = db
       .prepare(
         `SELECT
@@ -124,7 +143,26 @@ export function getAchievementTotals(queue?: number, account?: string): Achievem
              + TOTAL(mp.assist_me_pings) + TOTAL(mp.get_back_pings)
              + TOTAL(mp.vision_cleared_pings) + TOTAL(mp.need_vision_pings)
              + TOTAL(mp.push_pings) + TOTAL(mp.all_in_pings) + TOTAL(mp.basic_pings)
-             + TOTAL(mp.command_pings) AS pings
+             + TOTAL(mp.command_pings) AS pings,
+           TOTAL(mp.damage_to_objectives) AS objectiveDamage,
+           TOTAL(mp.physical_damage_taken) AS physicalTaken,
+           TOTAL(mp.magic_damage_taken) AS magicTaken,
+           TOTAL(mp.true_damage_taken) AS trueTaken,
+           TOTAL(mp.total_heal_on_teammates) AS allyHealing,
+           TOTAL(mp.total_damage_shielded_on_teammates) AS allyShielding,
+           TOTAL(mp.total_cc_dealt) AS ccDealt,
+           TOTAL(mp.summoner1_casts) + TOTAL(mp.summoner2_casts) AS summonerCasts,
+           TOTAL(mp.spell4_casts) AS ultCasts,
+           TOTAL(mp.first_blood_assist) AS firstBloodAssists,
+           TOTAL(mp.on_my_way_pings) AS onMyWayPings,
+           MAX(mp.damage_self_mitigated) AS bestMitigated,
+           MAX(mp.damage_to_turrets) AS bestTurretDamage,
+           MAX(IFNULL(mp.spell1_casts, 0) + IFNULL(mp.spell2_casts, 0)
+             + IFNULL(mp.spell3_casts, 0) + IFNULL(mp.spell4_casts, 0)) AS bestSpellCasts,
+           TOTAL((SELECT COUNT(*) BETWEEN 2 AND 5 AND SUM(t.total_damage_dealt) > 0
+             AND mp.total_damage_dealt * 10 >= SUM(t.total_damage_dealt) * 3 ${team})) AS carryGames,
+           TOTAL((SELECT COUNT(*) BETWEEN 2 AND 5 AND SUM(t.kills) > 0
+             AND (mp.kills + mp.assists) * 10 >= SUM(t.kills) * 8 ${team})) AS bloodyGames
          ${own} WHERE ${where.join(" AND ")} LIMIT 1`,
       )
       .get(...params) as Record<string, number | null>;

@@ -542,6 +542,8 @@ for (const a of ACHIEVEMENTS) {
   );
   assert.ok(UNITS[a.key], a.key);
 }
+assert.equal(ACHIEVEMENTS.length, 94);
+assert.equal(new Set(ACHIEVEMENTS.map((a) => a.key)).size, ACHIEVEMENTS.length);
 const pentas = ACHIEVEMENTS.find((a) => a.key === "pentas");
 for (const [value, tier, next] of [
   [0, -1, 1],
@@ -642,6 +644,52 @@ assert.equal(progressOf(pentas, {}).tier, -1);
   // A saved account reads its own row; two accounts in one game are one game that day
   assert.equal(getAchievementTotals(undefined, "me").turretKills, 2);
   assert.equal(getAchievementTotals(undefined, "all").bestDay, 1);
+
+  // Team shares, on their exact thresholds: 30% of the team's damage, 80% of its kills.
+  // getRecords runs on the same database.
+  sqlite.exec(schema.match(/CREATE TABLE IF NOT EXISTS live_stat_peaks \([^;]*;/)[0]);
+  sqlite.exec(
+    "CREATE TABLE match_timeline_events (game_id, event_type, killer_id, victim_id, timestamp_ms)",
+  );
+  const recordStubs = {
+    "../../db": stubs["../db"],
+    "../cache": stubs["./cache"],
+    "../filters": `${stubs["./filters"]}
+      export const applyTimeFilter = () => ({ sql: "", params: [] });
+      export const participantFilter = null, ownerFilter = null, firstAugmentSlot = null;
+      export const EXCLUDED_ITEM_IDS = [], EXCLUDED_CS_SQL = "0";`,
+    "./items": "export const TRINKET_ITEM_IDS = []",
+  };
+  registerHooks({
+    resolve: (specifier, context, next) => {
+      if (context.parentURL?.endsWith("/db/stats/overview.ts") && recordStubs[specifier])
+        return { url: stub(recordStubs[specifier]), shortCircuit: true };
+      const bare = context.parentURL?.includes("/src/") && /^\.[^?]*\/[\w-]+$/.test(specifier);
+      return next(bare ? `${specifier}.ts` : specifier, context);
+    },
+  });
+  const { getRecords } = await import("../src/main/db/stats/overview.ts");
+  const shares = () => {
+    const { carryGames, bloodyGames } = getAchievementTotals();
+    const { damageShare, killParticipation } = getRecords().extras;
+    return [carryGames, bloodyGames, damageShare?.value, killParticipation?.value];
+  };
+  sqlite.exec(`UPDATE player_stats SET kills = 1, assists = 7, total_damage_dealt = 30;
+    UPDATE tracked_game_stats SET kills = 1, assists = 7, total_damage_dealt = 30;
+    UPDATE match_participants SET team_id = 100, kills = 1, assists = 7, total_damage_dealt = 30`);
+  // A lone saved row is no team
+  assert.deepEqual(shares().slice(0, 2), [0, 0]);
+  const other = { game_id: 1, participant_id: 4, puuid: "mate", team_id: 100 };
+  insert("match_participants", { ...other, kills: 9, total_damage_dealt: 70 });
+  const enemy = { game_id: 1, participant_id: 8, puuid: "enemy", team_id: 200 };
+  insert("match_participants", { ...enemy, kills: 50, total_damage_dealt: 900 });
+  assert.deepEqual(shares(), [1, 1, 30, 80]);
+  // More takedowns than team kills (Arena) sets no participation record
+  sqlite.exec("UPDATE player_stats SET assists = 20; UPDATE tracked_game_stats SET assists = 20");
+  assert.equal(shares()[3], undefined);
+  // Without the player's own participant row there is nothing to count
+  sqlite.exec("DELETE FROM match_participants WHERE puuid = 'me'");
+  assert.deepEqual(shares(), [0, 0, undefined, undefined]);
 }
 
 // Play-style labels: strongest first, at most three, none on a tiny sample
