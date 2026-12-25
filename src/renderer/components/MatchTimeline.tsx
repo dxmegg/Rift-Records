@@ -1,9 +1,11 @@
+import { useState } from "react";
 import type { TimelineData, TimelineEvent, TimelineFrame } from "../../shared/api";
 import { minimapForGameMode } from "../../shared/queues";
 import { useIpc } from "../hooks/useIpc";
 import { formatAxis, formatDuration, formatNumber } from "../lib/format";
 import type { parseParticipants } from "../lib/participants";
 import { EmptyState } from "./EmptyState";
+import { FilterChip } from "./FilterChip";
 import { MatchDeaths } from "./MatchDeaths";
 import { MatchHeading } from "./MatchHeading";
 import { MatchPlayerTimeline } from "./MatchPlayerTimeline";
@@ -135,6 +137,7 @@ export function MatchTimeline({
   gameMode?: string | null;
 }) {
   const minimap = minimapForGameMode(gameMode);
+  const [showPath, setShowPath] = useState(false);
   const { data, loading, error } = useIpc<TimelineData | null>(
     () => window.api.getTimeline(gameId),
     [gameId],
@@ -163,6 +166,20 @@ export function MatchTimeline({
     (e) => e.event_type === "CHAMPION_KILL" && e.position_x != null && e.position_y != null,
   );
 
+  // One position a minute, so the lines between them are only a guide
+  const path = data.frames.filter(
+    (f) => f.participant_id === focus.participantId && f.position_x != null && f.position_y != null,
+  );
+  const at = (x: number, y: number) =>
+    minimap
+      ? {
+          x: toMap(x, minimap.min[0], minimap.max[0]),
+          // Game coordinates grow upwards, SVG grows downwards
+          y: MAP_SIZE - toMap(y, minimap.min[1], minimap.max[1]),
+        }
+      : { x: 0, y: 0 };
+  const onPath = showPath && path.length > 0;
+
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
@@ -179,9 +196,28 @@ export function MatchTimeline({
       </section>
       <div className="grid grid-cols-1 items-start gap-x-5 gap-y-8 @min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section className="flex min-w-0 flex-col gap-3">
-          <MatchHeading title="Kill map." note={`${kills.length} champion kills`} />
+          <MatchHeading
+            title={onPath ? "Path." : "Kill map."}
+            note={
+              onPath
+                ? `Where ${focus.summonerName} stood each minute`
+                : `${kills.length} champion kills`
+            }
+          />
           <div className="flex flex-col gap-3 rounded-card border border-lol-border bg-lol-card p-4">
-            <div className="flex flex-wrap gap-x-5 gap-y-1 text-caption text-lol-text">
+            {path.length > 0 && (
+              <div className="flex gap-2">
+                <FilterChip active={!onPath} onClick={() => setShowPath(false)}>
+                  Kills
+                </FilterChip>
+                <FilterChip active={onPath} onClick={() => setShowPath(true)}>
+                  Path
+                </FilterChip>
+              </div>
+            )}
+            <div
+              className={`flex-wrap gap-x-5 gap-y-1 text-caption text-lol-text ${onPath ? "hidden" : "flex"}`}
+            >
               <span className="flex items-center gap-1.5">
                 <span className="size-2.5 rounded-full bg-lol-win" />
                 Your team's kills
@@ -202,19 +238,57 @@ export function MatchTimeline({
                 viewBox={`0 0 ${MAP_SIZE} ${MAP_SIZE}`}
                 className="mx-auto block w-full max-w-[560px] rounded-tile"
                 role="img"
-                aria-label={`Map of ${kills.length} champion kills`}
+                aria-label={
+                  onPath
+                    ? `Map of where ${focus.summonerName} stood`
+                    : `Map of ${kills.length} champion kills`
+                }
               >
                 <image href={minimap.image} width={MAP_SIZE} height={MAP_SIZE} />
-                {kills.map((e) => {
+                {onPath && (
+                  <polyline
+                    points={path
+                      .map((f) => at(f.position_x ?? 0, f.position_y ?? 0))
+                      .map((p) => `${p.x},${p.y}`)
+                      .join(" ")}
+                    fill="none"
+                    stroke="var(--theme-text-bright)"
+                    strokeOpacity={0.35}
+                    strokeWidth={2}
+                  />
+                )}
+                {onPath &&
+                  path.map((f) => {
+                    const p = at(f.position_x ?? 0, f.position_y ?? 0);
+                    const minute = Math.round(f.timestamp_ms / 60_000);
+                    return (
+                      <g
+                        key={f.frame_index}
+                        data-tip={formatDuration(Math.round(f.timestamp_ms / 1000))}
+                      >
+                        <circle cx={p.x} cy={p.y} r={10} fill="var(--theme-card)" />
+                        <text
+                          x={p.x}
+                          y={p.y}
+                          textAnchor="middle"
+                          dominantBaseline="central"
+                          fontSize={11}
+                          fill="var(--theme-text-bright)"
+                        >
+                          {minute}
+                        </text>
+                      </g>
+                    );
+                  })}
+                {(onPath ? [] : kills).map((e) => {
                   // The victim decides the colour: a turret kill still counts for the other team
                   const ours = !mine.has(e.victim_id ?? 0);
                   const involved = e.killer_id === playerId || e.victim_id === playerId;
                   return (
                     <circle
                       key={e.event_index}
-                      cx={toMap(e.position_x ?? 0, minimap.min[0], minimap.max[0])}
-                      // Game coordinates grow upwards, SVG grows downwards
-                      cy={MAP_SIZE - toMap(e.position_y ?? 0, minimap.min[1], minimap.max[1])}
+                      cx={at(e.position_x ?? 0, e.position_y ?? 0).x}
+                      cy={at(e.position_x ?? 0, e.position_y ?? 0).y}
                       r={involved ? 7 : 5}
                       fill={ours ? "var(--theme-win)" : "var(--theme-loss)"}
                       stroke={involved ? "var(--theme-text-bright)" : "var(--theme-card)"}

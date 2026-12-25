@@ -3,6 +3,7 @@ import type { LiveLog, LivePlayer, StoredLiveGame } from "../../../shared/api";
 import { livePlayerKey } from "../../../shared/live-identity";
 import { isArenaQueue } from "../../../shared/queues";
 import { cleanSkillLog } from "../../../shared/skills";
+import { spellChanges } from "../../../shared/match-extras";
 import { fmtClock } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import ItemIcon from "../ItemIcon";
@@ -11,6 +12,7 @@ import { Panel } from "../Panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { LiveEvents } from "./LiveEvents";
 import { LivePulse } from "./LivePulse";
+import { LiveStatSeries } from "./LiveStatSeries";
 import { LiveTrends } from "./LiveTrends";
 
 function Label({ children }: { children: React.ReactNode }) {
@@ -126,6 +128,28 @@ function BuildOrder({ data, players }: { data: StoredLiveGame; players: LivePlay
   );
 }
 
+function SpellChanges({ data }: { data: StoredLiveGame }) {
+  const changes = spellChanges(data.spellLog ?? []);
+  if (changes.length === 0) return null;
+  const name = (key: string) => {
+    const player = data.snapshot.players.find((p) => livePlayerKey(p) === key);
+    return player ? `${player.championName} · ${player.gameName || player.summonerName}` : key;
+  };
+  return (
+    <div>
+      <Label>Summoner spell changes</Label>
+      <ul className="flex flex-col gap-1 text-body text-lol-text">
+        {changes.map((c, i) => (
+          <li key={i}>
+            <span className="mr-2 font-mono tabular-nums">{fmtClock(c.t)}</span>
+            {name(c.p)}: {c.from} → <span className="text-lol-text-bright">{c.to}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function DraftInfo({ cs }: { cs: NonNullable<StoredLiveGame["champSelect"]> }) {
   const row = (label: string, ids: number[]) =>
     ids.length > 0 && (
@@ -214,8 +238,10 @@ export function LiveGameData({ gameId }: { gameId: number }) {
         />
         <div className="flex flex-col gap-6 rounded-card border border-lol-border bg-lol-card p-5">
           {allyTeam && <LiveTrends history={data.series} allyTeam={allyTeam} />}
+          {data.statSeries && <LiveStatSeries series={data.statSeries} />}
           {data.skillLog && data.skillLog.length > 0 && <SkillOrder log={data.skillLog} />}
           {data.itemLog && <BuildOrder data={data} players={players} />}
+          <SpellChanges data={data} />
           {data.champSelect && <DraftInfo cs={data.champSelect} />}
         </div>
       </section>

@@ -1,14 +1,21 @@
 import type { ReactNode } from "react";
 import type { ParsedParticipant, TimelineData } from "../../shared/api";
-import { purchaseOrder, skillOrder } from "../../shared/match-build";
+import {
+  levelTimes,
+  purchaseOrder,
+  runeStatLines,
+  skillOrder,
+  usedItems,
+} from "../../shared/match-build";
 import { getItemName, useAugmentData, useItemData, useRuneData } from "../hooks/useChampions";
-import { formatDuration } from "../lib/format";
+import { formatDuration, formatNumber } from "../lib/format";
 import AugmentIcon, { getAugmentRarityLabel } from "./AugmentIcon";
 import { EmptyState } from "./EmptyState";
 import ItemIcon from "./ItemIcon";
 import { MatchHeading } from "./MatchHeading";
 import RiotText from "./RiotText";
 import { RuneSetupGrid } from "./RuneSetup";
+import RuneTip from "./RuneTip";
 import SummonerSpellIcon from "./SummonerSpellIcon";
 
 const RARITY_TEXT: Record<string, string> = {
@@ -87,6 +94,22 @@ export function MatchBuild({
   const items = focus.items.filter((id) => id > 0);
   const buys = timeline ? purchaseOrder(timeline.events, focus.participantId) : [];
   const skills = timeline ? skillOrder(timeline.events, focus.participantId) : [];
+  const levels = timeline ? levelTimes(timeline.events, focus.participantId) : new Map();
+  // Items the game data does not name are hidden internals
+  const used = timeline
+    ? usedItems(timeline.events, focus.participantId).filter((u) => itemData[u.itemId])
+    : [];
+  const transforms =
+    timeline?.events.filter(
+      (e) => e.event_type === "CHAMPION_TRANSFORM" && e.participant_id === focus.participantId,
+    ) ?? [];
+  const runeLines = focus.runeIds.flatMap((id) => {
+    const values = focus.runeStats?.[id];
+    const texts = runeData[id]?.statTexts;
+    if (!values || !texts) return [];
+    const lines = runeStatLines(texts, values, formatNumber);
+    return lines.length > 0 ? [{ id, lines }] : [];
+  });
   // Purchases a minute apart or less belong to one visit to the shop
   const visits: (typeof buys)[] = [];
   for (const buy of buys) {
@@ -113,6 +136,13 @@ export function MatchBuild({
               {[focus.spell1Id, focus.spell2Id].map((spell, i) => (
                 <SummonerSpellIcon key={i} spellId={spell} size={48} />
               ))}
+              {!!focus.roleItem && itemData[focus.roleItem] && (
+                <>
+                  <span className="mx-2 h-10 w-px bg-lol-border" />
+                  <ItemIcon itemId={focus.roleItem} size={48} patch={patch} />
+                  <span className="text-caption text-lol-text">Role item</span>
+                </>
+              )}
             </div>
           )}
         </Section>
@@ -145,6 +175,24 @@ export function MatchBuild({
             </ol>
           )}
         </Section>
+        {used.length > 0 && (
+          <Section title="Used up or changed." note="Left the inventory without a purchase">
+            <ol className="flex flex-wrap gap-2.5">
+              {used.map((u, i) => (
+                <li
+                  key={i}
+                  title={getItemName(itemData, u.itemId)}
+                  className="flex flex-col items-center gap-1"
+                >
+                  <ItemIcon itemId={u.itemId} size={36} patch={patch} />
+                  <span className="font-mono text-caption tabular-nums text-lol-text">
+                    {formatDuration(Math.round(u.ms / 1000))}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </Section>
+        )}
       </div>
       <div className="flex min-w-0 flex-col gap-8">
         {showAugments ? (
@@ -169,9 +217,26 @@ export function MatchBuild({
               runeData={runeData}
               version={patch}
             />
+            {runeLines.length > 0 && (
+              <ul className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
+                {runeLines.map(({ id, lines }) => (
+                  <li key={id} className="flex items-center gap-2.5 text-caption text-lol-text">
+                    <RuneTip runeId={id} size={28} />
+                    <span className="w-36 shrink-0 font-semibold text-lol-text-bright">
+                      {runeData[id].name}
+                    </span>
+                    <span className="tabular-nums">{lines.join(" · ")}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Section>
         )}
-        <Section title="Skill order." note="One letter per level" grow>
+        <Section
+          title="Skill order."
+          note="One letter per level, with the time it was reached"
+          grow
+        >
           {skills.length === 0 ? (
             <EmptyState text={noTimeline} />
           ) : (
@@ -188,10 +253,21 @@ export function MatchBuild({
                 >
                   <span className="text-caption tabular-nums text-lol-text">{i + 1}</span>
                   <span className="font-display text-title font-bold">{key}</span>
+                  {levels.has(i + 1) && (
+                    <span className="font-mono text-caption tabular-nums text-lol-text">
+                      {formatDuration(Math.round(levels.get(i + 1) / 1000))}
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>
           )}
+          {transforms.map((e) => (
+            <p key={e.event_index} className="mt-3 text-body text-lol-text">
+              Transformed ({e.transform_type?.toLowerCase() ?? "unknown form"}) at{" "}
+              {formatDuration(Math.round(e.timestamp_ms / 1000))}
+            </p>
+          ))}
         </Section>
       </div>
     </div>

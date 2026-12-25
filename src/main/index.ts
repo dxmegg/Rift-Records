@@ -9,6 +9,7 @@ import {
   getSetting,
   setSetting,
   checkScoreBackfill,
+  fixStoredPositions,
   repairDerivedScores,
   backfillMissingTrackedRows,
   runScoreBackfillIfNeeded,
@@ -367,6 +368,7 @@ app
     waitForChampionData()
       .then(async () => {
         const trackedRowsAdded = backfillMissingTrackedRows();
+        const positioned = fixStoredPositions();
         const rescored = await checkScoreBackfill();
         let repaired = 0;
         const version = app.getVersion();
@@ -376,7 +378,7 @@ app
           setSetting("score_repair_stamp", repairStamp(version, Date.now()));
         }
         runScoreBackfillIfNeeded();
-        if (rescored || repaired > 0 || trackedRowsAdded > 0) {
+        if (rescored || repaired > 0 || trackedRowsAdded > 0 || positioned > 0) {
           if (rescored) console.log("[score] formula changed, stored scores recomputed");
           invalidateDashboardCache();
           mainWindow?.webContents.send("lcu:games-updated");

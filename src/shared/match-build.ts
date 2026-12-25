@@ -36,6 +36,71 @@ export function skillOrder(events: TimelineEvent[], participantId: number): stri
     .map((e) => "QWER"[(e.skill_slot ?? 0) - 1] ?? "?");
 }
 
+// What each rune counted during the game, by rune id; runes that counted nothing are left out
+export function runeNumbers(raw: any): Record<number, number[]> {
+  const stats = raw?.stats ?? raw ?? {};
+  const styles: any[] | undefined = raw?.perks?.styles ?? stats.perks?.styles;
+  const runes: [unknown, unknown[]][] = styles
+    ? styles.flatMap((style) =>
+        (style.selections ?? []).map((s: any) => [s.perk, [s.var1, s.var2, s.var3]]),
+      )
+    : [0, 1, 2, 3, 4, 5].map((n) => [
+        stats[`perk${n}`],
+        [1, 2, 3].map((v) => stats[`perk${n}Var${v}`]),
+      ]);
+  return Object.fromEntries(
+    runes
+      .map(([id, values]) => [Number(id), values.map((v) => Number(v) || 0)] as const)
+      .filter(([id, values]) => id > 0 && values.some((v) => v !== 0)),
+  );
+}
+
+// Riot's end-of-game texts for a rune ("Damage Dealt: @eogvar1@") with its numbers filled in
+export function runeStatLines(
+  texts: string[],
+  values: number[],
+  format: (value: number) => string,
+): string[] {
+  const value = (n: string) => values[Number(n) - 1] ?? 0;
+  return texts
+    .flatMap((text) => text.split(/<br\s*\/?>/i))
+    .map((text) =>
+      text
+        .replace(/<[^>]+>/g, "")
+        // Seconds after minutes; a longer time comes as separate digits instead
+        .replace(/:@eogvar(\d)@(?!@)/g, (_, n) => `:${String(value(n)).padStart(2, "0")}`)
+        .replace(/@eogvar(\d)@/g, (_, n) => format(value(n)))
+        .trim(),
+    )
+    .filter(Boolean);
+}
+
+// When each level was reached
+export function levelTimes(events: TimelineEvent[], participantId: number): Map<number, number> {
+  const times = new Map<number, number>();
+  for (const e of events) {
+    if (e.event_type === "LEVEL_UP" && e.participant_id === participantId && e.level) {
+      times.set(e.level, e.timestamp_ms);
+    }
+  }
+  return times;
+}
+
+// Items that left the inventory on their own: drunk, used up or turned into something else.
+// A component eaten by a purchase shares its moment, and the game's setup removals come at 0:00.
+export function usedItems(events: TimelineEvent[], participantId: number) {
+  const mine = events.filter((e) => e.participant_id === participantId && e.item_id);
+  const bought = mine.filter((e) => e.event_type === "ITEM_PURCHASED").map((e) => e.timestamp_ms);
+  return mine
+    .filter(
+      (e) =>
+        e.event_type === "ITEM_DESTROYED" &&
+        e.timestamp_ms >= 2000 &&
+        !bought.some((ms) => Math.abs(ms - e.timestamp_ms) <= 50),
+    )
+    .map((e) => ({ ms: e.timestamp_ms, itemId: e.item_id as number }));
+}
+
 export function lastTakedownMs(events: TimelineEvent[], participantId: number): number | null {
   const mine = events.filter((e) => {
     if (e.event_type !== "CHAMPION_KILL") return false;

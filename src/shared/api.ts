@@ -1,3 +1,4 @@
+import type { ReplayStats, TradeOffer } from "./match-extras";
 // The IPC contract: every shape that crosses the preload bridge, and the
 // ElectronAPI interface the bridge is checked against. It lives in shared/ so
 // src/preload can import it without the bridge depending on the display layer.
@@ -108,6 +109,8 @@ export interface MatchListItem {
   game_creation: number;
   game_duration: number;
   is_remake: number;
+  // Missing on lean reads, which skip the stored payload
+  surrender?: boolean;
   favorite: number;
   champion_id: number;
   win: number;
@@ -216,6 +219,9 @@ export interface ParticipantDetailStats {
   // Known only for games recorded live
   premadeGroup?: number | null;
   skinName?: string | null;
+  // Both only for games with a stored full summary
+  accountLevel?: number | null;
+  mayhem?: Record<string, number> | null;
   largestCriticalStrike?: number | null;
   trueDamageToChampions?: number | null;
   physicalDamageToChampions?: number | null;
@@ -244,6 +250,14 @@ export interface ParticipantDetailStats {
   neutralMinionsEnemyJungle?: number | null;
   // Numbers only the end-of-game block has; null for games it was not captured for
   eog?: Record<string, number> | null;
+  // What each rune counted, by rune id
+  runeStats?: Record<number, number[]>;
+  // The quest item of the player's role, on Summoner's Rift only
+  roleItem?: number | null;
+  // Only for games with a readable replay file
+  replay?: ReplayStats | null;
+  firstTowerKill?: boolean;
+  firstTowerAssist?: boolean;
 }
 
 export interface MatchTeamRecord {
@@ -342,6 +356,11 @@ export interface MatchDetail {
   bans?: { team_id: number; champion_id: number }[];
   // Client data captured after the game, keyed by kind (see main/post-game.ts)
   postGame?: Record<string, unknown>;
+  surrender?: boolean;
+  // File names in the client's Highlights folder
+  clips?: string[];
+  trades?: TradeOffer[];
+  accountXp?: { earned: number; level: number; levelBefore: number } | null;
 }
 
 export interface ChampionStats {
@@ -804,19 +823,15 @@ export interface OwnedItemStatsResult {
   rows: OwnedItemStats[];
   totalGames: number;
 }
-export interface RuneStats {
-  rune_id: number;
-  picks: number;
-  wins: number;
-}
-export interface RuneChampionStats {
-  champion_id: number;
+// One full rune page the user played on one champion
+export interface OwnedRunePage {
+  championId: number;
+  primaryStyle: number | null;
+  secondaryStyle: number | null;
+  // Keystone, three primary runes, two secondary ones; 0 where the game stored none
+  runes: number[];
   games: number;
-  keystones: { rune_id: number; picks: number }[];
-}
-export interface RuneOverview {
-  runes: RuneStats[];
-  champions: RuneChampionStats[];
+  wins: number;
 }
 export interface RuneData {
   [id: number]: {
@@ -824,6 +839,8 @@ export interface RuneData {
     longDesc: string;
     icon: string;
     category: "keystone" | "secondary" | "tree";
+    // End-of-game texts with @eogvarN@ places for the rune's numbers
+    statTexts?: string[];
   };
 }
 // Full tree layout (all options per slot, in row order) — used by the hover
@@ -1382,6 +1399,8 @@ export interface TrendsData {
   // 0 = Sunday, matching strftime('%w')
   weekdays: { weekday: number; games: number; wins: number }[];
   roleBreakdown: { role: string; games: number; wins: number }[];
+  // Champions either team banned, in games that have bans
+  bans: { games: number; top: { championId: number; games: number }[] };
   queueBreakdown: {
     queueId: number;
     games: number;
@@ -2442,6 +2461,8 @@ export interface ElectronAPI {
   ) => Promise<MatchFilterOptions>;
   getStoredQueues: () => Promise<number[]>;
   getMatchDetail: (gameId: number, account?: string) => Promise<MatchDetail>;
+  // Empty when the clip opened, otherwise why it did not
+  openClip: (gameId: number, name: string) => Promise<string>;
   getTimeline: (gameId: number) => Promise<TimelineData | null>;
   toggleFavorite: (gameId: number) => Promise<boolean>;
   getChampionStats: (
@@ -2449,6 +2470,7 @@ export interface ElectronAPI {
     queue?: number,
     account?: string,
     timePeriod?: HomeTimePeriod,
+    position?: string,
   ) => Promise<ChampionStats[]>;
   getActivityHeatmap: (
     account?: string,
@@ -2461,6 +2483,7 @@ export interface ElectronAPI {
     queue?: number,
     account?: string,
     timePeriod?: HomeTimePeriod,
+    position?: string,
   ) => Promise<ChampionDetailStats>;
   getChampionQueueStats: (
     championId: number | null,
@@ -2468,6 +2491,7 @@ export interface ElectronAPI {
     queue?: number,
     patch?: string,
     timePeriod?: HomeTimePeriod,
+    position?: string,
   ) => Promise<ChampionQueueStat[]>;
   getChampionRoleStats: (
     championId: number | null,
@@ -2482,6 +2506,7 @@ export interface ElectronAPI {
     timePeriod?: HomeTimePeriod,
     queue?: number,
     patch?: string,
+    position?: string,
   ) => Promise<ChampionKeystoneStat[]>;
   getChampionWeeklyWinRate: (
     championId: number | null,
@@ -2489,6 +2514,7 @@ export interface ElectronAPI {
     queue?: number,
     patch?: string,
     timePeriod?: HomeTimePeriod,
+    position?: string,
   ) => Promise<ChampionWeeklyWinRate[]>;
   getOtherPlayersStats: (queue?: number) => Promise<OtherPlayersStats>;
   getChampionMatchupList: (
@@ -2499,6 +2525,7 @@ export interface ElectronAPI {
     timePeriod?: HomeTimePeriod,
     // Only games from this many days back; replaces the period
     days?: number,
+    position?: string,
   ) => Promise<ChampionMatchupRow[]>;
   getChampionAllyStats: (
     championId: number | null,
@@ -2506,6 +2533,7 @@ export interface ElectronAPI {
     queue?: number,
     account?: string,
     timePeriod?: HomeTimePeriod,
+    position?: string,
   ) => Promise<ChampionAllyRow[]>;
   getAugmentStats: (
     championId?: number,
@@ -2513,6 +2541,7 @@ export interface ElectronAPI {
     queue?: number,
     account?: string,
     timePeriod?: HomeTimePeriod,
+    position?: string,
   ) => Promise<AugmentStats[]>;
   getAugmentDetail: (
     augmentId: number,
@@ -2553,6 +2582,7 @@ export interface ElectronAPI {
     queue?: number,
     account?: string,
     timePeriod?: HomeTimePeriod,
+    position?: string,
   ) => Promise<{ matches: MatchListItem[]; total: number }>;
   getChampionRecords: (
     championId: number | null,
@@ -2560,6 +2590,7 @@ export interface ElectronAPI {
     queue?: number,
     account?: string,
     timePeriod?: HomeTimePeriod,
+    position?: string,
   ) => Promise<ChampionRecordsResult>;
   getChampionItemStats: (
     championId: number,
@@ -2567,7 +2598,10 @@ export interface ElectronAPI {
     queue?: number,
     account?: string,
   ) => Promise<ItemStats[]>;
-  getTierList: (queue: number, patch?: string) => Promise<TierListRow[]>;
+  getTierList: (queue: number, patch?: string) => Promise<ChampionMetaRow[]>;
+  getAugmentTierList: (queue: number, patch?: string) => Promise<ChampionMetaRow[]>;
+  getItemTierList: (queue: number, patch?: string) => Promise<ChampionMetaRow[]>;
+  getRuneTierList: (queue: number, patch?: string) => Promise<ChampionMetaRow[]>;
   getChampionMeta: (championId: number, queue: number, patch?: string) => Promise<ChampionMeta>;
   getChampionSkillOrders: (
     championId: number,
@@ -2617,7 +2651,7 @@ export interface ElectronAPI {
     account?: string,
     timePeriod?: HomeTimePeriod,
   ) => Promise<OwnedItemStatsResult & OwnedItemStats[]>;
-  getOwnedRuneStats: (queue?: number, patch?: string, account?: string) => Promise<RuneOverview>;
+  getOwnedRunePages: (queue?: number, patch?: string, account?: string) => Promise<OwnedRunePage[]>;
   getRuneData: () => Promise<RuneData>;
   getRuneTrees: () => Promise<RuneTreeLayout>;
   getOwnedItemDetail: (
@@ -2645,6 +2679,7 @@ export interface ElectronAPI {
     queue?: number,
     account?: string,
     timePeriod?: HomeTimePeriod,
+    position?: string,
   ) => Promise<GlobalChampionDetail>;
   getAllSummonerPuuids: () => Promise<string[]>;
   listAccountsWithData: (scope?: {
@@ -2956,6 +2991,8 @@ export interface TimelineFrame {
   damage?: number | null;
   // Damage received so far, by type
   taken?: DamageSplit | null;
+  // Unspent gold at this moment
+  pocket_gold?: number | null;
 }
 
 export interface TimelineEvent {
@@ -2979,6 +3016,12 @@ export interface TimelineEvent {
   shutdown_bounty?: number | null;
   // Champion kills only: what hit the victim before dying
   damage_received?: DeathHit[];
+  // Champion kills only: damage the victim dealt just before dying
+  damage_dealt?: number;
+  // Level ups only
+  level?: number;
+  // Champion transforms only, such as Kayn's form
+  transform_type?: string;
 }
 
 export interface DeathSummaryFilter {
@@ -3043,15 +3086,9 @@ export interface TimelineData {
   events: TimelineEvent[];
 }
 
-// One champion over every participant of the saved games
-export interface TierListRow {
-  championId: number;
-  games: number;
-  wins: number;
-}
-
+// One entry over every participant of the saved games
 export interface ChampionMetaRow {
-  // Item or augment id
+  // Champion, item, augment or rune id
   id: number;
   games: number;
   wins: number;
@@ -3064,4 +3101,9 @@ export interface ChampionMeta {
   build: { items: number[]; games: number; wins: number } | null;
   items: ChampionMetaRow[];
   augments: ChampionMetaRow[];
+  // id is the enemy champion; wins are this champion's
+  strongAgainst: ChampionMetaRow[];
+  weakAgainst: ChampionMetaRow[];
+  // Per minute, in percent above or below the average participant of the same games
+  profile: { key: "damage" | "taken" | "healing" | "crowdControl" | "deaths"; percent: number }[];
 }

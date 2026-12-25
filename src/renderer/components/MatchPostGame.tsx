@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { FilterChip } from "./FilterChip";
 import { MatchHeading } from "./MatchHeading";
-import type { ParsedParticipant } from "../../shared/api";
+import type { MatchDetail, ParsedParticipant } from "../../shared/api";
 import { formatNumber } from "../lib/format";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 
@@ -53,9 +53,11 @@ function Table({
 // What the client only offers after a game: grades, mastery, honor, challenges
 export function MatchPostGame({
   data,
+  accountXp,
   players,
 }: {
   data: Record<string, unknown> | undefined;
+  accountXp?: MatchDetail["accountXp"];
   players: ParsedParticipant[];
 }) {
   const champData = useChampionData();
@@ -78,6 +80,19 @@ export function MatchPostGame({
       `Marks earned: ${mastery.tokensEarned ?? 0}`,
       `Points to next level: ${mastery.pointsUntilNextLevelAfterGame}`,
     );
+  }
+  // The mastery frames list every champion; only the played one is compared
+  const change = (post.mastery_changes as Data[] | undefined)?.find(
+    (c) => c.after && c.after.championId === mastery?.championId,
+  );
+  if (change?.before && change.before.championLevel !== change.after.championLevel) {
+    summary.push(`Mastery level up ${change.before.championLevel} → ${change.after.championLevel}`);
+  }
+  if (accountXp) {
+    summary.push(`+${formatNumber(accountXp.earned)} account XP`);
+    if (accountXp.level > accountXp.levelBefore) {
+      summary.push(`Account level up ${accountXp.levelBefore} → ${accountXp.level}`);
+    }
   }
   if (post.honor_profile) summary.push(`Honor level ${post.honor_profile.honorLevel}`);
 

@@ -12,6 +12,7 @@ const multikill = (p: ParsedParticipant) =>
 // The match history service reports the same numbers as the end-of-game screen, for every game
 const eog = (key: string) => (p: ParsedParticipant) => p.eog?.[key] ?? p.challenges?.[key] ?? null;
 const extra = (key: string) => (p: ParsedParticipant) => p.challenges?.[key] ?? null;
+const mayhem = (key: string) => (p: ParsedParticipant) => p.mayhem?.[key] ?? null;
 const rows = (list: Array<[string, Row["value"]]>): Row[] =>
   list.map(([label, value]) => ({ label, value }));
 
@@ -31,6 +32,8 @@ export const GROUPS: Array<{ title: string; rows: Row[] }> = [
         ["Unreal kills", eog("unrealKills")],
         ["Killing sprees", (p) => p.killingSprees ?? null],
         ["First blood", (p) => (p.firstBloodKill ? 1 : 0)],
+        ["First tower", (p) => (p.firstTowerKill ? 1 : 0)],
+        ["First tower assist", (p) => (p.firstTowerAssist ? 1 : 0)],
         ["Champion level", (p) => p.champLevel ?? null],
         ["Champion experience", eog("champExperience")],
         ["Longest time alive (s)", (p) => p.longestAlive ?? null],
@@ -182,6 +185,17 @@ export const GROUPS: Array<{ title: string; rows: Row[] }> = [
     ]),
   },
   {
+    title: "Mayhem",
+    rows: rows([
+      ["Augment damage", mayhem("AugmentDamage")],
+      ["Augment rerolls", mayhem("AugmentRerolls")],
+      ["Hats collected", (p) => p.mayhem?.CollectHats ?? p.mayhem?.HatCount ?? null],
+      ["Champions hit with abilities", mayhem("HitChampWithAbilities")],
+      ["Champions immobilized", mayhem("ImmobilizeChamps")],
+      ["Summoner spells used", mayhem("UseSummoners")],
+    ]),
+  },
+  {
     // Kept apart from Howling Abyss: these are filled on every map
     title: "Abilities",
     rows: rows([
@@ -221,12 +235,16 @@ export const GROUPS: Array<{ title: string; rows: Row[] }> = [
   {
     title: "Player",
     rows: rows([
-      ["Account level", eog("level")],
+      ["Account level", (p) => p.eog?.level ?? p.accountLevel ?? null],
       ["Wins", eog("wins")],
       ["Losses", eog("losses")],
       ["Games left", eog("leaves")],
-      ["Was AFK", eog("wasAfk")],
-      ["Left the game", eog("leaver")],
+      ["Was AFK", (p) => p.eog?.wasAfk ?? p.replay?.wasAfk ?? null],
+      ["Left the game", (p) => p.eog?.leaver ?? p.replay?.leaver ?? null],
+      ["Seconds disconnected", (p) => p.replay?.secondsDisconnected ?? null],
+      ["Muted everyone", (p) => p.replay?.mutedAll ?? null],
+      ["Players muted", (p) => p.replay?.playersMuted ?? null],
+      ["Muted by players", (p) => p.replay?.mutedBy ?? null],
       ["Severe behaviour flag", eog("severeTransgressor")],
       ["Game ended in surrender", eog("gameEndedInSurrender")],
       ["Caused early surrender", eog("causedEarlySurrender")],

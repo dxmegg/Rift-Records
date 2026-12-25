@@ -1,6 +1,6 @@
 import Database from "better-sqlite3";
 import { db } from "../db";
-import { applyEogTelemetry } from "./eog";
+import { applyEogTelemetry, applySummaryPositions } from "./eog";
 import { mergeTelemetry } from "../../shared/eog";
 import {
   challengeRowsFromRaw,
@@ -315,4 +315,5 @@ export function writeParticipants(
   }
   writeTeamsAndBans(gameId, raw);
   applyEogTelemetry(gameId);
+  applySummaryPositions(gameId);
 }

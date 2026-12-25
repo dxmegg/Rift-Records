@@ -4,8 +4,9 @@ import fs from "fs";
 import path from "path";
 import * as db from "./db";
 import * as lcu from "./lcu";
+import { openClip } from "./lcu/local-files";
 import * as dragon from "./dragon";
-import { completedItemIds } from "../shared/tiers";
+import { completedItemIds, tierItemIds } from "../shared/tiers";
 import * as updater from "./updater";
 import * as backup from "./backup";
 import * as dataDownload from "./data-download";
@@ -243,6 +244,10 @@ export function registerIpcHandlers() {
     return db.getMatchDetail(gameId, account);
   });
 
+  ipcMain.handle("files:open-clip", (_event, gameId: number, name: string) =>
+    openClip(Number(gameId), name),
+  );
+
   ipcMain.handle("db:timeline-get", (_event, gameId: number) => db.getTimeline(gameId));
 
   ipcMain.handle("db:toggle-favorite", (_event, gameId: number) => {
@@ -253,8 +258,15 @@ export function registerIpcHandlers() {
 
   ipcMain.handle(
     "db:champion-stats",
-    (_event, patch?: string, queue?: number, account?: string, timePeriod?: HomeTimePeriod) => {
-      return read("getChampionStatsAll", patch, queue, account, timePeriod);
+    (
+      _event,
+      patch?: string,
+      queue?: number,
+      account?: string,
+      timePeriod?: HomeTimePeriod,
+      position?: string,
+    ) => {
+      return read("getChampionStatsAll", patch, queue, account, timePeriod, position);
     },
   );
 
@@ -274,8 +286,17 @@ export function registerIpcHandlers() {
       queue?: number,
       account?: string,
       timePeriod?: HomeTimePeriod,
+      position?: string,
     ) => {
-      return read("getChampionDetailStats", championId, patch, queue, account, timePeriod);
+      return read(
+        "getChampionDetailStats",
+        championId,
+        patch,
+        queue,
+        account,
+        timePeriod,
+        position,
+      );
     },
   );
 
@@ -295,8 +316,9 @@ export function registerIpcHandlers() {
       queue?: number,
       account?: string,
       timePeriod?: HomeTimePeriod,
+      position?: string,
     ) => {
-      return read("getChampionRecords", championId, patch, queue, account, timePeriod);
+      return read("getChampionRecords", championId, patch, queue, account, timePeriod, position);
     },
   );
 
@@ -309,8 +331,9 @@ export function registerIpcHandlers() {
       queue?: number,
       patch?: string,
       timePeriod?: HomeTimePeriod,
+      position?: string,
     ) => {
-      return read("getChampionQueueStats", championId, account, queue, patch, timePeriod);
+      return read("getChampionQueueStats", championId, account, queue, patch, timePeriod, position);
     },
   );
 
@@ -337,8 +360,9 @@ export function registerIpcHandlers() {
       timePeriod?: HomeTimePeriod,
       queue?: number,
       patch?: string,
+      position?: string,
     ) => {
-      return read("getChampionKeystones", championId, account, timePeriod, queue, patch);
+      return read("getChampionKeystones", championId, account, timePeriod, queue, patch, position);
     },
   );
 
@@ -351,8 +375,17 @@ export function registerIpcHandlers() {
       queue?: number,
       patch?: string,
       timePeriod?: HomeTimePeriod,
+      position?: string,
     ) => {
-      return read("getChampionWeeklyWinRate", championId, account, queue, patch, timePeriod);
+      return read(
+        "getChampionWeeklyWinRate",
+        championId,
+        account,
+        queue,
+        patch,
+        timePeriod,
+        position,
+      );
     },
   );
 
@@ -366,8 +399,18 @@ export function registerIpcHandlers() {
       account?: string,
       timePeriod?: HomeTimePeriod,
       days?: number,
+      position?: string,
     ) => {
-      return read("getChampionMatchupList", championId, patch, queue, account, timePeriod, days);
+      return read(
+        "getChampionMatchupList",
+        championId,
+        patch,
+        queue,
+        account,
+        timePeriod,
+        days,
+        position,
+      );
     },
   );
 
@@ -380,8 +423,9 @@ export function registerIpcHandlers() {
       queue?: number,
       account?: string,
       timePeriod?: HomeTimePeriod,
+      position?: string,
     ) => {
-      return read("getChampionAllyStats", championId, patch, queue, account, timePeriod);
+      return read("getChampionAllyStats", championId, patch, queue, account, timePeriod, position);
     },
   );
 
@@ -398,8 +442,9 @@ export function registerIpcHandlers() {
       queue?: number,
       account?: string,
       timePeriod?: HomeTimePeriod,
+      position?: string,
     ) => {
-      return read("getAugmentStatsAll", championId, patch, queue, account, timePeriod);
+      return read("getAugmentStatsAll", championId, patch, queue, account, timePeriod, position);
     },
   );
 
@@ -491,6 +536,7 @@ export function registerIpcHandlers() {
       queue?: number,
       account?: string,
       timePeriod?: HomeTimePeriod,
+      position?: string,
     ) => {
       return read(
         "getChampionMatchHistory",
@@ -501,6 +547,7 @@ export function registerIpcHandlers() {
         queue,
         account,
         timePeriod,
+        position,
       );
     },
   );
@@ -760,6 +807,18 @@ export function registerIpcHandlers() {
   ipcMain.handle("db:tier-list", (_event, queue: number, patch?: string) =>
     read("getTierList", queue, patch),
   );
+  ipcMain.handle("db:augment-tier-list", (_event, queue: number, patch?: string) =>
+    read("getAugmentTierList", queue, patch),
+  );
+  ipcMain.handle("db:rune-tier-list", (_event, queue: number, patch?: string) =>
+    read("getRuneTierList", queue, patch),
+  );
+  ipcMain.handle("db:item-tier-list", async (_event, queue: number, patch?: string) => {
+    const ranked = tierItemIds(await dragon.loadItemData(patch));
+    // Without item data the list would read as empty; fail so the page offers a retry
+    if (Object.keys(ranked).length === 0) throw new Error("Item data is unavailable");
+    return read("getItemTierList", queue, ranked, patch);
+  });
   ipcMain.handle(
     "db:champion-meta",
     async (_event, championId: number, queue: number, patch?: string) => {
@@ -847,9 +906,9 @@ export function registerIpcHandlers() {
     },
   );
   ipcMain.handle(
-    "db:owned-rune-stats",
+    "db:owned-rune-pages",
     (_event, queue?: number, patch?: string, account?: string) => {
-      return read("getOwnedRuneStats", queue, patch, account);
+      return read("getOwnedRunePages", queue, patch, account);
     },
   );
   ipcMain.handle(
@@ -893,8 +952,17 @@ export function registerIpcHandlers() {
       queue?: number,
       account?: string,
       timePeriod?: HomeTimePeriod,
+      position?: string,
     ) => {
-      return read("getGlobalChampionDetail", championId, patch, queue, account, timePeriod);
+      return read(
+        "getGlobalChampionDetail",
+        championId,
+        patch,
+        queue,
+        account,
+        timePeriod,
+        position,
+      );
     },
   );
 

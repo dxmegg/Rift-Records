@@ -246,6 +246,25 @@ export function getTrendsData(
     `)
       .all(...params) as TrendsData["queueBreakdown"];
 
+    const bannedGames = db
+      .prepare(
+        `SELECT COUNT(DISTINCT b.game_id) ${fromSql} JOIN match_bans b ON b.game_id = g.game_id
+         ${whereSql} AND b.champion_id > 0`,
+      )
+      .pluck()
+      .get(...params) as number;
+    // Both teams can ban the same champion; that is still one game
+    const topBans = db
+      .prepare(
+        `SELECT b.champion_id AS championId, COUNT(DISTINCT b.game_id) AS games
+         ${fromSql} JOIN match_bans b ON b.game_id = g.game_id
+         ${whereSql} AND b.champion_id > 0
+         GROUP BY b.champion_id
+         ORDER BY games DESC, championId
+         LIMIT 10`,
+      )
+      .all(...params) as TrendsData["bans"]["top"];
+
     const recentSessionGames = db
       .prepare(`
     SELECT g.game_creation as date,
@@ -679,6 +698,7 @@ export function getTrendsData(
       hours,
       weekdays,
       roleBreakdown,
+      bans: { games: bannedGames, top: topBans },
       queueBreakdown,
       championTop,
       championMost,

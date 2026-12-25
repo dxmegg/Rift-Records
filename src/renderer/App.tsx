@@ -26,7 +26,7 @@ import SeasonRecap from "./pages/SeasonRecap";
 import Records from "./pages/Records";
 import Ranking from "./pages/Ranking";
 import OnlineRecords from "./pages/OnlineRecords";
-import TierList from "./pages/TierList";
+import { BestAugments, BestChampions, BestItems, BestRunes } from "./pages/TierList";
 import Achievements from "./pages/Achievements";
 import Challenges from "./pages/Challenges";
 import MatchDetailPage from "./pages/MatchDetailPage";
@@ -92,11 +92,9 @@ export default function App() {
           <Route
             path="/runes"
             element={
-              <DevOnly>
-                <HiddenWithoutRunes>
-                  <Runes />
-                </HiddenWithoutRunes>
-              </DevOnly>
+              <HiddenWithoutRunes>
+                <Runes />
+              </HiddenWithoutRunes>
             }
           />
           <Route path="/masteries" element={<Masteries />} />
@@ -114,7 +112,11 @@ export default function App() {
           <Route path="/records" element={<Records />} />
           <Route path="/ranking" element={<Ranking />} />
           <Route path="/online-records" element={<OnlineRecords />} />
-          <Route path="/tier-list" element={<TierList />} />
+          <Route path="/tier-list" element={<Navigate to="/tier-list/champions" replace />} />
+          <Route path="/tier-list/champions" element={<BestChampions />} />
+          <Route path="/tier-list/augments" element={<BestAugments />} />
+          <Route path="/tier-list/items" element={<BestItems />} />
+          <Route path="/tier-list/runes" element={<BestRunes />} />
           <Route path="/achievements" element={<Achievements />} />
           <Route path="/challenges" element={<Challenges />} />
           <Route path="/misc" element={<MiscData />} />

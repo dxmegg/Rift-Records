@@ -102,6 +102,9 @@ export function formatNumber(n: number): string {
   return formatPlain(n, 0);
 }
 
+export const formatGames = (games: number): string =>
+  `${formatNumber(games)} ${games === 1 ? "game" : "games"}`;
+
 export function formatPlain(value: number | null | undefined, maxDecimals = 2): string {
   if (value == null || !Number.isFinite(value)) return "—";
   const rounded = maxDecimals > 0 ? Number(value.toFixed(maxDecimals)) : Math.round(value);

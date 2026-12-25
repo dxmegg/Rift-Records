@@ -25,6 +25,8 @@ export interface Death extends DamageSplit {
   killerId: number;
   assistIds: number[];
   sources: DeathSource[]; // biggest first
+  // Damage dealt just before dying; missing when the timeline does not carry it
+  dealt?: number;
 }
 
 export const totalDamage = (d: DamageSplit): number => d.physical + d.magic + d.true;
@@ -83,6 +85,7 @@ export function playerDeaths(events: TimelineEvent[], participantId: number): De
         killerId: e.killer_id ?? 0,
         assistIds: assists(e.assisting_participant_ids),
         sources: list,
+        dealt: e.damage_dealt,
         ...sumDamage(list),
       };
     });

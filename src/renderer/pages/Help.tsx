@@ -55,11 +55,11 @@ const SECTIONS: { title: string; items: [question: string, answer: string][] }[]
     items: [
       [
         "Whose games does the Tier List count?",
-        "Every player in your saved games, searched players included. Each mode is ranked on its own, and All matches shows Mayhem.",
+        "Every player in your saved games, searched players included. Each mode is ranked on its own, and All matches shows Mayhem (ARAM in Best Runes, because Mayhem has no runes). Mayhem Classic games do not count.",
       ],
       [
-        "How are champions placed in S to D?",
-        "By win rate pulled toward 50% with 20 extra games (10 wins, 10 losses), so a few lucky games do not put a champion on top. S is 4 points or more above 50%, A 1.5 or more, B within 1.5 either way, C down to 4 below, D lower. A champion needs at least 5 games to get a tier.",
+        "How are champions, augments, items and runes placed in S to D?",
+        "By win rate pulled toward 50% with 20 extra games (10 wins, 10 losses), so a few lucky games do not put anything on top. S is 4 points or more above 50%, A 1.5 or more, B within 1.5 either way, C down to 4 below, D lower. Each needs at least 5 games to get a tier. Best Items counts finished items and upgraded boots, not components or starting items.",
       ],
     ],
   },

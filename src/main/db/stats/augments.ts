@@ -3,6 +3,7 @@ import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import type { AugmentDetail, HomeTimePeriod } from "../../../shared/api";
 import {
   applyQueueFilter,
+  pushPositionFilter,
   pushTimeFilter,
   statsSource,
   EXCLUDED_ITEM_IDS,
@@ -17,10 +18,12 @@ export function getAugmentStatsAll(
   queue?: number,
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
+  position?: string,
 ): any[] {
   const source = statsSource(account, championId !== undefined ? "champion" : "game");
   const where = ["g.is_remake = 0"];
   where.push(source.accountFilter);
+  pushPositionFilter(where, position, "g", account ? "ps.puuid" : "g.puuid");
   const params: any[] = account && account !== "all" ? [account] : [];
   if (championId !== undefined) {
     where.push("ps.champion_id = ?");

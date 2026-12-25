@@ -59,6 +59,7 @@ export function MatchHero({
           {detail.game.game_version && <span>· Patch {formatPatch(detail.game.game_version)}</span>}
           <span className="tabular-nums">· {formatMatchLength(detail.game.game_duration)}</span>
           <span>· {formatFullDate(detail.game.game_creation)}</span>
+          {detail.surrender && !remake && <span>· Surrender</span>}
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">
@@ -87,6 +88,7 @@ export function MatchHero({
             <div>
               <div className="text-body font-semibold text-lol-text-bright">
                 {champion} ·{" "}
+                {focus.skinName && focus.skinName !== champion && `${focus.skinName} · `}
                 <QualityValue
                   tier={qualityTier(
                     "kda",

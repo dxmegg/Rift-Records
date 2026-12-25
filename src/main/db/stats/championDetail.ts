@@ -1,6 +1,6 @@
 import { db } from "../../db";
 import { NO_STATS_QUEUE_IDS } from "../../../shared/queues";
-import { applyQueueFilter, pushTimeFilter, ownerFilter } from "../filters";
+import { applyQueueFilter, pushPositionFilter, pushTimeFilter, ownerFilter } from "../filters";
 import { CHAMPION_COUNTERS } from "../../../shared/champion-counters";
 
 export function getChampionDetailStats(
@@ -9,6 +9,7 @@ export function getChampionDetailStats(
   queue?: number | number[],
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
+  position?: string,
 ): {
   games: number;
   killParticipation: number;
@@ -145,6 +146,7 @@ export function getChampionDetailStats(
   pushTimeFilter(where, params, timePeriod);
 
   where.push(ownerFilter("mp", account, championId !== null));
+  pushPositionFilter(where, position, "mp");
   if (account && account !== "all") params.push(account);
 
   const result = db

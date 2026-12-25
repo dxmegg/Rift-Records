@@ -6,7 +6,7 @@ import {
   QUEUE_ID_MAYHEM_CUSTOM,
   TUTORIAL_QUEUE_IDS,
 } from "../../shared/queues";
-import { readHits } from "../../shared/deaths";
+import { readHits, sumDamage, totalDamage } from "../../shared/deaths";
 import { parseTimeline, wardPlacer, type ParsedTimeline } from "../timeline";
 import { fetchMatchTimeline } from "../riot-api";
 import { db } from "../db";
@@ -93,7 +93,9 @@ function addPayloadDetails(gameId: number, frames: TimelineFrame[], events: Time
   const raw = JSON.parse(zlib.gunzipSync(row.raw_gz).toString("utf8"));
   const source: any[] = raw?.info?.frames ?? raw?.frames ?? [];
   for (const frame of frames) {
-    const stats = source[frame.frame_index]?.participantFrames?.[frame.participant_id]?.damageStats;
+    const participant = source[frame.frame_index]?.participantFrames?.[frame.participant_id];
+    frame.pocket_gold = participant?.currentGold ?? null;
+    const stats = participant?.damageStats;
     frame.damage = stats?.totalDamageDoneToChampions ?? null;
     frame.taken =
       typeof stats?.physicalDamageTaken === "number" &&
@@ -113,6 +115,15 @@ function addPayloadDetails(gameId: number, frames: TimelineFrame[], events: Time
     const hits = rawEvent?.victimDamageReceived;
     if (event.event_type === "CHAMPION_KILL" && Array.isArray(hits)) {
       event.damage_received = readHits(hits);
+    }
+    if (event.event_type === "CHAMPION_KILL" && Array.isArray(rawEvent?.victimDamageDealt)) {
+      event.damage_dealt = totalDamage(sumDamage(readHits(rawEvent.victimDamageDealt)));
+    }
+    if (event.event_type === "LEVEL_UP" && typeof rawEvent?.level === "number") {
+      event.level = rawEvent.level;
+    }
+    if (event.event_type === "CHAMPION_TRANSFORM" && typeof rawEvent?.transformType === "string") {
+      event.transform_type = rawEvent.transformType;
     }
     if (event.event_type === "ITEM_UNDO") {
       event.item_id = rawEvent?.beforeId || rawEvent?.afterId || null;

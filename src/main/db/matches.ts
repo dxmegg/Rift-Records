@@ -3,8 +3,14 @@ import type { MatchSummary } from "../../shared/api";
 import { EOG_COLUMNS, eogExtras, findEogPlayer } from "../../shared/eog";
 import { getEogBlock } from "./eog";
 import { getLiveGameData } from "./live-stats";
-import { premadeGroups } from "../../shared/match-build";
-import { getPostGameKinds } from "./live-stats";
+import { premadeGroups, runeNumbers } from "../../shared/match-build";
+import { getGameExtra, getPostGameKinds } from "./live-stats";
+import {
+  endedInSurrender,
+  mayhemCounters,
+  replayStats,
+  tradeOffers,
+} from "../../shared/match-extras";
 import { db } from "../db";
 import zlib from "zlib";
 import type {} from "../../shared/api";
@@ -17,6 +23,7 @@ import {
 } from "../../shared/queues";
 import {
   applyQueueFilter,
+  pushPositionFilter,
   pushTimeFilter,
   applyTimeFilter,
   localGamesFilter,
@@ -207,9 +214,12 @@ ${GAME_MAX_STATS_SQL}`
       let secondary_style: number | null = null;
       let stat_shard_ids: number[] = [];
       let cs = 0;
+      let surrender = false;
       if (match.raw_gz) {
         try {
-          const raw = JSON.parse(zlib.gunzipSync(match.raw_gz).toString("utf8"));
+          const text = zlib.gunzipSync(match.raw_gz).toString("utf8");
+          surrender = endedInSurrender(text);
+          const raw = JSON.parse(text);
           const participants = raw.info?.participants ?? raw.participants ?? [];
           const identities = raw.participantIdentities ?? raw.info?.participantIdentities ?? [];
           const participant = participants.find((p: any, index: number) => {
@@ -252,6 +262,7 @@ ${GAME_MAX_STATS_SQL}`
       return {
         ...safeMatch,
         cs,
+        surrender,
         rune_ids: rune_ids.join(",") || null,
         primary_style,
         secondary_style,
@@ -543,8 +554,14 @@ export function getMatchParticipants(gameId: number): any[] {
   const eog = getEogBlock(gameId);
   const live = getLiveGameData(gameId)?.snapshot;
   const premade = premadeGroups(live?.session);
+  const replay = replayStats(getGameExtra(gameId, "rofl"));
+
+  const summary = getGameExtra(gameId, "sgp_summary") as {
+    participants?: Array<{ puuid?: string; summonerLevel?: number; missions?: unknown }>;
+  } | null;
 
   return rows.map((r) => {
+    const full = r.puuid ? summary?.participants?.find((p) => p.puuid === r.puuid) : undefined;
     const raw = rawParticipants.find((p: any) => Number(p.participantId) === r.participant_id);
     const eogPlayer = eog
       ? findEogPlayer(eog, { puuid: r.puuid, championId: r.champion_id, teamId: r.team_id })
@@ -609,6 +626,9 @@ export function getMatchParticipants(gameId: number): any[] {
       timeCcOthers: r.time_cc_others ?? null,
       damageToObjectives: r.damage_to_objectives ?? null,
       firstBloodKill: r.first_blood_kill === 1,
+      firstTowerKill: r.first_tower_kill === 1,
+      firstTowerAssist: r.first_tower_assist === 1,
+      replay: (r.puuid && replay.get(r.puuid)) || null,
       objectivesStolen: r.objectives_stolen ?? null,
       turretPlatesTaken: r.turret_plates_taken ?? null,
       largestCriticalStrike: r.largest_critical_strike ?? null,
@@ -639,6 +659,8 @@ export function getMatchParticipants(gameId: number): any[] {
       neutralMinionsTeamJungle: r.neutral_minions_team_jungle ?? null,
       neutralMinionsEnemyJungle: r.neutral_minions_enemy_jungle ?? null,
       eog: eogPlayer ? eogExtras(eogPlayer) : null,
+      accountLevel: full?.summonerLevel || null,
+      mayhem: mayhemCounters(full?.missions),
       premadeGroup: premade.get(`${r.team_id}:${r.champion_id}`) ?? null,
       skinName:
         live?.players.find(
@@ -650,6 +672,8 @@ export function getMatchParticipants(gameId: number): any[] {
       augments: augments.get(r.participant_id) ?? [],
       cs: r.cs ?? null,
       runeIds: runes.runeIds,
+      runeStats: runeNumbers(raw),
+      roleItem: (raw?.stats ?? raw)?.roleBoundItem || null,
       primaryStyle: runes.primaryStyle,
       secondaryStyle: runes.secondaryStyle,
       statShardIds: runes.statShardIds,
@@ -691,7 +715,24 @@ export function getMatchDetail(gameId: number, account?: string): any {
           "SELECT game_id, slot, augment_id FROM game_augments WHERE game_id=? ORDER BY slot",
         )
         .all(gameId);
+  const rawGz = db
+    .prepare("SELECT raw_gz FROM games WHERE game_id = ?")
+    .pluck()
+    .get(gameId) as Buffer | null;
+  let surrender = false;
+  try {
+    surrender = !!rawGz && endedInSurrender(zlib.gunzipSync(rawGz).toString("utf8"));
+  } catch {
+    // An unreadable payload must not take the rest of the match page with it
+  }
+  const eog = getEogBlock(gameId);
   return {
+    surrender,
+    clips: (getGameExtra(gameId, "highlights") as string[] | null) ?? [],
+    trades: tradeOffers(getGameExtra(gameId, "champ_select")),
+    accountXp: eog?.experienceEarned
+      ? { earned: eog.experienceEarned, level: eog.currentLevel, levelBefore: eog.previousLevel }
+      : null,
     game,
     stats,
     augments,
@@ -714,11 +755,13 @@ export function getChampionMatchHistory(
   queue?: number,
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
+  position?: string,
 ): { matches: any[]; total: number } {
   const source = statsSource(account, championId !== null ? "champion" : "game");
   const hasConcreteAccount = account !== undefined && account !== "all";
   const playerPuuidSql = account ? "ps.puuid" : "g.puuid";
   const where = [source.accountFilter];
+  pushPositionFilter(where, position, "g", playerPuuidSql);
   const params: any[] = hasConcreteAccount ? [account] : [];
   if (championId !== null) {
     where.push("ps.champion_id = ?");

@@ -28,6 +28,7 @@ export default function Achievements() {
     [queue, account],
   );
   const [category, setCategory] = useViewState("achievements.category", "All");
+  const [sort, setSort] = useViewState("achievements.sort", "");
 
   const graded = data ? ACHIEVEMENTS.map((a) => ({ ...a, ...progressOf(a, data) })) : [];
   const points = graded.reduce((sum, a) => sum + a.points, 0);
@@ -36,6 +37,8 @@ export default function Achievements() {
   const reached = graded.reduce((sum, a) => sum + a.tier + 1, 0);
   const overall = graded.length ? Math.floor(reached / graded.length) - 1 : -1;
   const shown = graded.filter((a) => category === "All" || a.category === category);
+  // Same tier: the one closer to its next threshold goes first
+  if (sort === "tier") shown.sort((a, b) => b.tier - a.tier || b.fraction - a.fraction);
   const closest = graded
     .filter((a) => a.next !== undefined)
     .sort((a, b) => b.fraction - a.fraction)
@@ -202,6 +205,14 @@ export default function Achievements() {
             {value}
           </FilterChip>
         ))}
+        <div className="ml-auto">
+          <FilterChip
+            active={sort === "tier"}
+            onClick={() => setSort(sort === "tier" ? "" : "tier")}
+          >
+            Highest tier first
+          </FilterChip>
+        </div>
       </div>
 
       {data && (

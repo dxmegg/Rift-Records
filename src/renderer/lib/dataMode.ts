@@ -35,6 +35,16 @@ export const MODE_IDS = Object.keys(MODES) as DataMode[];
 export const modeHasRunes = (mode: DataMode) => mode !== "mayhem" && mode !== "arena";
 export const modeHasAugments = (mode: DataMode) =>
   mode === "mayhem" || mode === "arena" || mode === "all";
+// Riot's position codes; ARAM-style queues report none
+export const ROLE_LABELS: Record<string, string> = {
+  TOP: "Top",
+  JUNGLE: "Jungle",
+  MIDDLE: "Mid",
+  BOTTOM: "Bot",
+  UTILITY: "Support",
+  UNKNOWN: "No role",
+};
+
 export const modeHasRoles = (mode: DataMode) =>
   mode === "sr" || mode === "ranked" || mode === "all";
 

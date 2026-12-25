@@ -1,4 +1,6 @@
 import { db } from "../../db";
+import zlib from "zlib";
+import { damageToAll } from "../../../shared/match-extras";
 import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import { NO_STATS_QUEUE_IDS } from "../../../shared/queues";
 import type { OtherPlayersStats, RecordsData, StatRecord } from "../../../shared/api";
@@ -404,6 +406,30 @@ export function getDashboardData(
   };
 }
 
+// A stored payload never changes, so each one is unpacked once while the program runs
+const damageToAllByPlayer = new Map<string, number[]>();
+
+function storedDamageToAll(gameId: number, participantId: number): number[] | null {
+  const key = `${gameId}:${participantId}`;
+  let damage: number[] | null = damageToAllByPlayer.get(key) ?? null;
+  if (damage) return damage;
+  const row = db.prepare("SELECT raw_gz FROM games WHERE game_id = ? LIMIT 1").get(gameId) as
+    | { raw_gz: Buffer | null }
+    | undefined;
+  const raw = row?.raw_gz;
+  try {
+    damage = raw
+      ? damageToAll(JSON.parse(zlib.gunzipSync(raw).toString("utf8")), participantId)
+      : null;
+  } catch {
+    // An unreadable payload only means this game sets no record here
+    damage = null;
+  }
+  // A miss is asked again: a payload can arrive later
+  if (damage) damageToAllByPlayer.set(key, damage);
+  return damage;
+}
+
 // The trophy case: best single-game marks and longest streaks, from one
 // chronological pass over our own rows — streaks need the ordering anyway, and
 // the maxima fall out of the same loop. On ties the earliest game keeps the
@@ -412,10 +438,12 @@ export function getRecords(
   queue?: number | number[],
   account?: string,
   timePeriod?: "24h" | "7d" | "30d" | "full",
+  // Home shows none of them, and they cost unpacking every stored match
+  withDamageToAll = true,
 ): RecordsData {
   return cachedQuery(
     "getRecords",
-    [Array.isArray(queue) ? queue.join(",") : queue, account, timePeriod],
+    [Array.isArray(queue) ? queue.join(",") : queue, account, timePeriod, Number(withDamageToAll)],
     DEFAULT_TTL_MS,
     () => {
       if (account === undefined) account = "all";
@@ -473,6 +501,9 @@ export function getRecords(
              ${challenge("skillshotsDodged")},
              ${challenge("snowballsHit")},
              ${challenge("soloKills")},
+             (SELECT MAX(e.shutdown_bounty) FROM match_timeline_events e
+               WHERE e.game_id = mp.game_id AND e.event_type = 'CHAMPION_KILL'
+                 AND e.killer_id = mp.participant_id) AS shutdown,
              ps.total_damage_dealt * 100.0 / NULLIF(${teamTotal("total_damage_dealt")}, 0)
                AS damage_share,
              (ps.kills + ps.assists) * 100.0 / NULLIF(${teamTotal("kills")}, 0)
@@ -677,6 +708,10 @@ export function getRecords(
         multikillTotals.quadras += r.quadra_kills ?? 0;
         multikillTotals.pentakills += r.penta_kills ?? 0;
         visionScore = trackExtra(visionScore, r.vision_score, r);
+        const all =
+          withDamageToAll && r.participant_id != null
+            ? storedDamageToAll(r.game_id, r.participant_id)
+            : null;
         trackNamed(extras, "takedowns", r.kills + r.assists, r);
         trackNamed(extras, "doubleKills", r.double_kills, r);
         trackNamed(extras, "tripleKills", r.triple_kills, r);
@@ -711,6 +746,10 @@ export function getRecords(
           ],
           ["goldSpent", r.gold_spent],
           ["pings", r.pings],
+          ["shutdown", r.shutdown],
+          ["physicalDamageAll", all?.[0]],
+          ["magicDamageAll", all?.[1]],
+          ["trueDamageAll", all?.[2]],
         ] as const) {
           if (value) trackNamed(extras, key, value, r);
         }
@@ -954,6 +993,10 @@ export function getRecords(
       addRecent("takedownsPerMinute", "Best takedowns/min", extras.takedownsPerMinute);
       addRecent("goldSpent", "Most gold spent", extras.goldSpent);
       addRecent("pings", "Most pings", extras.pings);
+      addRecent("shutdown", "Biggest shutdown", extras.shutdown);
+      addRecent("physicalDamageAll", "Most total physical damage", extras.physicalDamageAll);
+      addRecent("magicDamageAll", "Most total magic damage", extras.magicDamageAll);
+      addRecent("trueDamageAll", "Most total true damage", extras.trueDamageAll);
       if (winStreak) {
         recentlyBrokenCandidates.push({
           key: "winStreak",

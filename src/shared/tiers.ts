@@ -40,3 +40,14 @@ export function completedItemIds(
   }
   return completed;
 }
+
+// What the item tier list ranks: finished items without starters, jungle pets, quest rewards
+// and other items that are handed out or bought whole for little gold
+export function tierItemIds(items: Parameters<typeof completedItemIds>[0]): Record<number, number> {
+  return Object.fromEntries(
+    Object.entries(completedItemIds(items)).filter(([id]) => {
+      const { from, price = 0 } = items[Number(id)];
+      return price >= (from?.length ? 900 : 2000);
+    }),
+  );
+}

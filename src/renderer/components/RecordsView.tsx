@@ -163,6 +163,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         extra("longestAlive", "Longest time alive", "without dying"),
         extra("soloKills", "Most solo kills", "without help"),
         extra("takedownsPerMinute", "Best takedowns/min", "kills + assists pace"),
+        extra("shutdown", "Biggest shutdown", "bounty gold from one kill"),
         extra("killParticipation", "Best kill participation", "share of team kills"),
       ],
     },
@@ -187,6 +188,9 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         extra("physicalTaken", "Most physical damage taken", "in one game"),
         extra("magicTaken", "Most magic damage taken", "in one game"),
         extra("trueTaken", "Most true damage taken", "in one game"),
+        extra("physicalDamageAll", "Most total physical damage", "everything you hit"),
+        extra("magicDamageAll", "Most total magic damage", "everything you hit"),
+        extra("trueDamageAll", "Most total true damage", "everything you hit"),
       ],
     },
     {

@@ -62,7 +62,7 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 | **Rift Rating**                          | 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, rating percentile and MVP/ACE badges                             |
 | **Your Profile, Friends & Foes, Trends** | habits, time-of-day patterns and who you play with                                                                                                          |
 | **Personal Best**                        | your best single games                                                                                                                                      |
-| **Tier List**                            | champion tiers and most common builds from every player in your saved games                                                                                 |
+| **Tier List**                            | best champions, augments, items and runes in tiers, from every player in your saved games                                                                   |
 | **Achievements**                         | tiers from Scrap to Ascendant                                                                                                                               |
 | **Challenges**                           | the League client's challenges, kept for when the client is closed                                                                                          |
 | **Appearance**                           | dark, light or system theme, accent colour, list density, interface size, splash art and header art                                                         |

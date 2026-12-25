@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useActiveMode } from "../hooks/useActiveMode";
-import { useDevMode } from "../hooks/useDevMode";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { useShowAllMode } from "../hooks/useShowAllMode";
 import { MODE_IDS, MODES, modeHasAugments, modeHasRunes, type DataMode } from "../lib/dataMode";
@@ -16,17 +15,9 @@ import {
   ZapIcon,
 } from "./icons";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
-import {
-  type NavIcon,
-  DEV_ONLY_PATHS,
-  LIVE_PATH,
-  NAV_GROUPS,
-  NAV_ICONS,
-  TABS,
-  isPathActive,
-} from "./Sidebar";
+import { type NavIcon, LIVE_PATH, NAV_GROUPS, NAV_ICONS, TABS, isPathActive } from "./Sidebar";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
-import { Check, ChevronDown, CircleHelp, Crown } from "lucide-react";
+import { Check, ChevronDown, CircleHelp, Crown, ListOrdered } from "lucide-react";
 import die from "../../../assets/die.png";
 
 const COLLAPSED_KEY = "rr-sidebar-collapsed";
@@ -73,6 +64,7 @@ const GROUP_ICONS = {
   live: ZapIcon,
   account: UserIcon,
   analytics: TrendingUpIcon,
+  tierlist: ListOrdered,
   leaderboards: Crown,
   collectibles: TrophyIcon,
 };
@@ -264,7 +256,6 @@ function ModeMenu() {
 // The permanent left column: brand, scope, every page in five groups, and the utilities at the bottom
 export function Rail({ collapsed }: { collapsed: boolean }) {
   const { pathname } = useLocation();
-  const [devMode] = useDevMode();
   const [mode] = useActiveMode();
   const [closed, toggleGroup] = useClosedGroups();
   const inGame = useLcuStatus() === "ingame";
@@ -326,9 +317,8 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
           const live = inGame && (paths as readonly string[]).includes(LIVE_PATH);
           const visible = paths.filter(
             (to) =>
-              (devMode || !DEV_ONLY_PATHS.includes(to)) &&
-              !(to === "/runes" && !modeHasRunes(mode)) &&
-              !(to === "/augments" && !modeHasAugments(mode)),
+              !(to.endsWith("/runes") && !modeHasRunes(mode)) &&
+              !(to.endsWith("/augments") && !modeHasAugments(mode)),
           );
           if (compact)
             return (

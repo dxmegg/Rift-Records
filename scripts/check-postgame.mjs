@@ -9,6 +9,14 @@ import {
   lpChanges,
 } from "../src/main/post-game.ts";
 import { highlightGameId, readReplayMetadata, replayGameId } from "../src/main/game-files.ts";
+import {
+  damageToAll,
+  endedInSurrender,
+  mayhemCounters,
+  replayStats,
+  spellChanges,
+  tradeOffers,
+} from "../src/shared/match-extras.ts";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,6 +35,7 @@ import {
   topAttackers,
 } from "../src/shared/deaths.ts";
 import { mergeAccountData, EMPTY_ACCOUNT_DATA } from "../src/shared/account-data.ts";
+import { levelTimes, runeNumbers, runeStatLines, usedItems } from "../src/shared/match-build.ts";
 
 // Capture after a game
 const mastery = (points) => [
@@ -237,6 +246,24 @@ assert.deepEqual(
 );
 assert.deepEqual(topAttackers(deaths, 1), [{ attackerId: 7, total: 400 }]);
 
+// Levels and items that left the inventory without a purchase
+const at = (event_type, timestamp_ms, over) => ({
+  event_type,
+  timestamp_ms,
+  participant_id: 1,
+  ...over,
+});
+const build = [
+  at("LEVEL_UP", 90_000, { level: 6 }),
+  at("ITEM_DESTROYED", 0, { item_id: 2052 }),
+  at("ITEM_DESTROYED", 60_000, { item_id: 1036 }),
+  at("ITEM_PURCHASED", 60_020, { item_id: 3000 }),
+  at("ITEM_DESTROYED", 70_000, { item_id: 2003 }),
+  at("ITEM_DESTROYED", 70_000, { item_id: 2003, participant_id: 2 }),
+];
+assert.deepEqual([...levelTimes(build, 1)], [[6, 90_000]]);
+assert.deepEqual(usedItems(build, 1), [{ ms: 70_000, itemId: 2003 }]);
+
 const stored = storedDeaths({
   frames: [
     {
@@ -312,6 +339,7 @@ assert.equal(swapped.get("9:champ_select").swaps.length, 1);
 assert.equal(replayGameId("EUN1-3812345678.rofl"), 3812345678);
 assert.equal(replayGameId("notes.txt"), null);
 assert.equal(highlightGameId("16-16_EUN1-3812345678_01.webm"), 3812345678);
+assert.equal(highlightGameId("..\\16-16_EUN1-3812345678_01.exe"), null);
 
 const replayDir = mkdtempSync(join(tmpdir(), "rr-rofl-"));
 try {
@@ -325,3 +353,68 @@ try {
 } finally {
   rmSync(replayDir, { recursive: true, force: true });
 }
+
+// Match page extras: only offers to or from you, and only numbers a replay really has
+assert.equal(endedInSurrender('{"stats":{"gameEndedInSurrender":true}}'), true);
+assert.equal(endedInSurrender('{"stats":{"gameEndedInSurrender":false}}'), false);
+assert.deepEqual(
+  replayStats({ statsJson: [{ PUUID: "a", WAS_AFK: "0", TIME_SPENT_DISCONNECTED: "6" }] }).get("a"),
+  { wasAfk: 0, secondsDisconnected: 6 },
+);
+assert.equal(replayStats(null).size, 0);
+assert.deepEqual(
+  tradeOffers({
+    swaps: [
+      { list: "trades", cellId: 1, state: "BUSY" },
+      { list: "trades", cellId: 1, state: "SENT" },
+      { list: "pickOrderSwaps", cellId: 1, state: "RECEIVED" },
+    ],
+    team: [
+      { cellId: 0, championId: 10, isMe: true },
+      { cellId: 1, championId: 20, isMe: false },
+    ],
+  }),
+  [
+    { kind: "champion", sentByMe: true, myChampionId: 10, theirChampionId: 20 },
+    { kind: "pickOrder", sentByMe: false, myChampionId: 10, theirChampionId: 20 },
+  ],
+);
+assert.deepEqual(tradeOffers(null), []);
+
+// Rune numbers: both payload shapes, runes that counted nothing left out, seconds in two digits
+assert.deepEqual(runeNumbers({ stats: { perk0: 8230, perk0Var1: 8, perk1: 8226, perk1Var1: 0 } }), {
+  8230: [8, 0, 0],
+});
+assert.deepEqual(
+  runeNumbers({
+    perks: { styles: [{ selections: [{ perk: 8233, var1: 9, var2: 5, var3: 0 }] }] },
+  }),
+  { 8233: [9, 5, 0] },
+);
+assert.deepEqual(runeNumbers(undefined), {});
+for (const [texts, values, lines] of [
+  [["Total time active: @eogvar1@:@eogvar2@"], [9, 5, 0], ["Total time active: 9:05"]],
+  [["Boots Arrival Time: @eogvar1@:@eogvar2@@eogvar3@"], [10, 4, 0], ["Boots Arrival Time: 10:40"]],
+  [["A: <speed>@eogvar1@</speed><br>B: @eogvar2@"], [1, 2, 0], ["A: 1", "B: 2"]],
+]) {
+  assert.deepEqual(runeStatLines(texts, values, String), lines);
+}
+assert.deepEqual(
+  mayhemCounters({
+    "2026_S2A2_Kiwi_AugmentDamage": 5,
+    "2026_S3A2_Event_Kiwi_HatCount": 0,
+    Missions_X: 9,
+  }),
+  { AugmentDamage: 5 },
+);
+assert.equal(mayhemCounters(undefined), null);
+for (const payload of [
+  { participants: [{ participantId: 2, stats: { physicalDamageDealt: 7 } }] },
+  { info: { participants: [{ participantId: 2, physicalDamageDealt: 7 }] } },
+])
+  assert.deepEqual(damageToAll(payload, 2), [7, 0, 0]);
+assert.equal(damageToAll({}, 2), null);
+const spell = (t, slot, name) => ({ t, p: "a", slot, name });
+assert.deepEqual(spellChanges([spell(0, 1, "Flash"), spell(0, 2, "Mark"), spell(9, 2, "Ghost")]), [
+  { t: 9, p: "a", from: "Mark", to: "Ghost" },
+]);

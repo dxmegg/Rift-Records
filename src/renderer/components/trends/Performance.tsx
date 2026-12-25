@@ -3,7 +3,7 @@ import type { TrendsData } from "../../../shared/api";
 import { useActiveMode } from "../../hooks/useActiveMode";
 import { modeHasRoles } from "../../lib/dataMode";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
-import { formatCompact, formatNumber } from "../../lib/format";
+import { formatCompact, formatGames, formatNumber } from "../../lib/format";
 import { MIN_GAMES, per100 } from "../../lib/trendStats";
 import ChampionIcon from "../ChampionIcon";
 import SummonerIcon from "../SummonerIcon";
@@ -627,6 +627,33 @@ export function Performance({
           </Tile>
         )}
       </div>
+      {data.bans.top.length > 0 && <Bans bans={data.bans} />}
     </div>
+  );
+}
+
+function Bans({ bans }: { bans: TrendsData["bans"] }) {
+  const champions = useChampionData();
+  return (
+    <Tile title="Most banned" note={`by either team, ${formatNumber(bans.games)} games with bans`}>
+      <div className="grid grid-cols-5 gap-2 xl:grid-cols-10">
+        {bans.top.map((ban) => (
+          <Link
+            key={ban.championId}
+            to={`/champions/${ban.championId}`}
+            className={`flex min-w-0 flex-col items-center gap-0.5 p-2 text-center hover:bg-white/[0.06] ${ROW}`}
+          >
+            <ChampionIcon championId={ban.championId} size={44} className="rounded-tile" />
+            <span className="max-w-full truncate text-caption font-bold text-lol-text-bright">
+              {getChampionName(champions, ban.championId)}
+            </span>
+            <b className="font-display text-title tabular-nums text-lol-text-bright">
+              {rate(ban.games, bans.games).toFixed(0)}%
+            </b>
+            <span className="text-caption text-lol-text">{formatGames(ban.games)}</span>
+          </Link>
+        ))}
+      </div>
+    </Tile>
   );
 }
