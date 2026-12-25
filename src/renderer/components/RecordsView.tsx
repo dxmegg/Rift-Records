@@ -65,8 +65,10 @@ const RAW_STATS = [
 
 function formatValue(key: string, value: number): string {
   if (DURATION_KEYS.has(key)) return formatDuration(value);
-  if (key === "kda" || key === "csPerMinute" || key === "damagePerGold") return value.toFixed(2);
-  if (key === "ccTime") return formatDuration(Math.round(value));
+  if (["kda", "csPerMinute", "damagePerGold", "takedownsPerMinute"].includes(key))
+    return value.toFixed(2);
+  if (key === "ccTime" || key === "ccDealt") return formatDuration(Math.round(value));
+  if (key === "damageShare" || key === "killParticipation") return `${Math.round(value)}%`;
   if (key === "winStreak" || key === "lossStreak") return `${value} games`;
   return formatNumber(Math.round(value));
 }
@@ -77,7 +79,9 @@ const VISION_KEYS = new Set(["visionScore", "wardsPlaced", "wardsKilled"]);
 const CS_KEYS = new Set(["cs", "csPerMinute"]);
 const shownIn = (key: string, scopedQueue: number | undefined) =>
   (hasVision(scopedQueue) || !VISION_KEYS.has(key)) &&
-  (qualityMode(scopedQueue) !== "arena" || !CS_KEYS.has(key));
+  (qualityMode(scopedQueue) !== "arena" || !CS_KEYS.has(key)) &&
+  // Snowball is an ARAM summoner spell
+  (key !== "snowballsHit" || !["arena", "sr"].includes(qualityMode(scopedQueue) ?? ""));
 
 type Entry = {
   key: string;
@@ -157,6 +161,9 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         extra("quadraKills", "Most quadra kills", "in one game"),
         extra("pentaKills", "Most pentakills", "in one game"),
         extra("longestAlive", "Longest time alive", "without dying"),
+        extra("soloKills", "Most solo kills", "without help"),
+        extra("takedownsPerMinute", "Best takedowns/min", "kills + assists pace"),
+        extra("killParticipation", "Best kill participation", "share of team kills"),
       ],
     },
     {
@@ -174,6 +181,12 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         extra("selfMitigated", "Most damage mitigated", "blocked by resistances and shields"),
         extra("damagePerMinute", "Best damage/min", "to champions"),
         extra("takenPerMinute", "Most damage taken/min", "front line pace"),
+        extra("damageShare", "Highest damage share", "of your team's damage to champions"),
+        extra("physicalDamage", "Most physical damage", "to champions"),
+        extra("magicDamage", "Most magic damage", "to champions"),
+        extra("physicalTaken", "Most physical damage taken", "in one game"),
+        extra("magicTaken", "Most magic damage taken", "in one game"),
+        extra("trueTaken", "Most true damage taken", "in one game"),
       ],
     },
     {
@@ -187,6 +200,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         stat("csPerMinute", "Best CS/min", "farming pace", bests.csPerMinute),
         stat("goldPerMinute", "Best gold/min", "income pace", data.goldPerMinute),
         stat("damagePerGold", "Best damage per gold", "to champions", data.damagePerGold),
+        extra("goldSpent", "Most gold spent", "in one game"),
       ],
     },
     {
@@ -202,6 +216,24 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         stat("ccTime", "Most crowd control", "time spent on others", data.ccTime),
         stat("wardsPlaced", "Most wards placed", "in one game", data.wardsPlaced),
         extra("wardsKilled", "Most wards destroyed", "in one game"),
+      ],
+    },
+    {
+      id: "teamwork",
+      title: "Abilities & teamwork",
+      note: "Spells, saves and support",
+      color: recordCategories.objectives,
+      entries: [
+        extra("allyHealing", "Most ally healing", "healing on teammates"),
+        extra("allyShielding", "Most ally shielding", "shields on teammates"),
+        extra("saves", "Most allies saved", "from death"),
+        extra("ccDealt", "Most total crowd control", "on any target"),
+        extra("skillshotsHit", "Most skillshots hit", "in one game"),
+        extra("skillshotsDodged", "Most skillshots dodged", "in one game"),
+        extra("snowballsHit", "Most snowballs hit", "in one game"),
+        extra("spellCasts", "Most abilities cast", "in one game"),
+        extra("summonerCasts", "Most summoner spells cast", "in one game"),
+        extra("pings", "Most pings", "in one game"),
       ],
     },
     {
