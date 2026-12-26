@@ -1,5 +1,5 @@
 // Which games go to the online ranking, and what each upload holds
-import { LADDER_PLATFORMS, type LadderResult } from "../../shared/ladder";
+import { LADDER_PLATFORMS, LADDER_RECORD_STATS, type LadderResult } from "../../shared/ladder";
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM } from "../../shared/queues";
 import zlib from "node:zlib";
 import { damageToAll } from "../../shared/match-extras";
@@ -8,8 +8,9 @@ import { db } from "../db";
 import { goldSwingsOf } from "./gold-swings";
 import { HAS_FULL_DATA } from "./timeline";
 
-// A sent game is never sent again, so it waits this long for its full stats before going as it is
+// The score line goes out once. Old uploads can only be completed with record stats.
 const FULL_DATA_WAIT_MS = 24 * 60 * 60 * 1000;
+const peakKeys = new Set<string>(LADDER_RECORD_STATS.filter((key) => key.startsWith("raw_")));
 
 // Exactly the fields of the server's MatchSchema (rift-ladder/src/schema.ts): it refuses unknown ones
 export interface LadderMatch {
@@ -55,7 +56,16 @@ const SHOWN = `NOT EXISTS (SELECT 1 FROM summoner h
                 AND LOWER(TRIM(p.tag_line)) = LOWER(TRIM(h.tag_line)))))))`;
 
 // Only games the League client reported. aramSince: left out, no ARAM game is pending
-export function pendingLadderGames(since: number, limit: number, aramSince = Infinity): number[] {
+export function pendingLadderGames(
+  since: number,
+  limit: number,
+  aramSince = Infinity,
+  recordsOnly = false,
+): number[] {
+  // Only the original sender may complete a game. Imported, rejected and duplicate games stay out.
+  const pending = recordsOnly
+    ? "EXISTS (SELECT 1 FROM ladder_uploads u WHERE u.game_id = g.game_id AND u.result = 'created')"
+    : "NOT EXISTS (SELECT 1 FROM ladder_uploads u WHERE u.game_id = g.game_id)";
   const rows = db
     .prepare(
       `SELECT g.game_id AS gameId
@@ -69,7 +79,7 @@ export function pendingLadderGames(since: number, limit: number, aramSince = Inf
           AND g.game_creation >= ?
           AND (g.queue_id <> ${QUEUE_ID_ARAM} OR g.game_creation >= ?)
           AND (g.game_creation < ? OR ${HAS_FULL_DATA})
-          AND NOT EXISTS (SELECT 1 FROM ladder_uploads u WHERE u.game_id = g.game_id)
+          AND ${pending}
         ORDER BY g.game_creation
         LIMIT ?`,
     )
@@ -161,7 +171,11 @@ function recordExtras(gameId: number, uploaderPuuid: string): Map<number, Record
         magicDamageAll: all?.[1],
         trueDamageAll: all?.[2],
         ...(puuid === uploaderPuuid &&
-          Object.fromEntries(peaks.map(({ stat, peak }) => [`raw_${stat}`, peak]))),
+          Object.fromEntries(
+            peaks
+              .filter(({ stat }) => peakKeys.has(`raw_${stat}`))
+              .map(({ stat, peak }) => [`raw_${stat}`, peak]),
+          )),
       };
       // The server drops the whole block over one value out of range
       const kept = Object.entries(values).filter(
@@ -237,7 +251,20 @@ export function ladderMatch(gameId: number): { uploaderPuuid: string; match: Lad
   return { uploaderPuuid, match: { ...match, gameId, participants } };
 }
 
-export function markLadderUpload(gameId: number, result: LadderResult): void {
+export function ladderRecordPatch({
+  uploaderPuuid,
+  match,
+}: NonNullable<ReturnType<typeof ladderMatch>>) {
+  const { platform, gameId, participants } = match;
+  return {
+    platform,
+    gameId,
+    uploaderPuuid,
+    participants: participants.map(({ puuid, extra }) => ({ puuid, extra })),
+  };
+}
+
+export function markLadderUpload(gameId: number, result: LadderResult | "recorded"): void {
   db.prepare(
     "INSERT OR REPLACE INTO ladder_uploads (game_id, done_at, result) VALUES (?, ?, ?)",
   ).run(gameId, Date.now(), result);

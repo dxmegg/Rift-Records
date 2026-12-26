@@ -5,7 +5,7 @@ import { app, type BrowserWindow } from "electron";
 import { currentTransfer } from "./activity";
 import { confirm, whenConfirmReady } from "./confirm";
 import { getSetting, setSetting } from "./db";
-import { ladderMatch, markLadderUpload, pendingLadderGames } from "./db/ladder";
+import { ladderMatch, ladderRecordPatch, markLadderUpload, pendingLadderGames } from "./db/ladder";
 import { logNetwork } from "./logger";
 import {
   ladderAction,
@@ -135,11 +135,15 @@ async function send(): Promise<void> {
   while (!blocked && sharing() && errorsInRow < LADDER_MAX_SERVER_ERRORS) {
     const since = Number(getSetting("ladder_since") || Date.now());
     // One more than the skipped ones, so a game ready to be sent is found if there is one
-    const gameId = pendingLadderGames(since, failed.size + held.size + 1, aramSince()).find(
-      (id) => !failed.has(id) && !held.has(id),
-    );
+    const next = (recordsOnly: boolean) =>
+      pendingLadderGames(since, failed.size + held.size + 1, aramSince(), recordsOnly).find(
+        (id) => !failed.has(id) && !held.has(id),
+      );
+    const fresh = next(false);
+    const recordsOnly = fresh === undefined;
+    const gameId = fresh ?? next(true);
     if (gameId === undefined) return;
-    const token = getSetting("ladder_token") || (await register());
+    const token = getSetting("ladder_token") || (!recordsOnly && (await register()));
     // The switch may have been turned off while registering
     if (!token || !sharing()) return;
     // Read after the wait: a game deleted meanwhile is not sent
@@ -147,15 +151,15 @@ async function send(): Promise<void> {
     // Changed meanwhile: left unmarked, the next run looks again
     if (!upload) return;
     const response = await request(
-      "/api/ingest",
+      recordsOnly ? "/api/record-extras" : "/api/ingest",
       {
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify(upload),
+        body: JSON.stringify(recordsOnly ? ladderRecordPatch(upload) : upload),
       },
       // A game that keeps timing out must not stay first in line
       () => (timedOut.has(gameId) ? failed : timedOut).add(gameId),
     );
-    if (!response) return;
+    if (!response || !sharing() || getSetting("ladder_token") !== token) return;
     blocked = response.status === 403;
     const action = ladderAction(response.status);
     if (action === "stop") return;
@@ -164,14 +168,14 @@ async function send(): Promise<void> {
       setSetting("ladder_token", "");
       return;
     }
-    if (action === "skip") {
+    if (action === "skip" || (recordsOnly && action === "rejected")) {
       failed.add(gameId);
       errorsInRow++;
       continue;
     }
     errorsInRow = 0;
     if (action === "rejected") console.warn("[ladder] the server refused a game");
-    markLadderUpload(gameId, action);
+    markLadderUpload(gameId, recordsOnly || action === "created" ? "recorded" : action);
   }
 }
 
