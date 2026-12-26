@@ -102,18 +102,142 @@ export type Leaderboard = {
   updatedAt?: number;
 };
 
-export const LADDER_RECORD_STATS = [
-  "points",
-  "damage",
-  "damageTaken",
-  "mitigated",
-  "kills",
-  "assists",
-  "healing",
-  "cc",
-  "gold",
-  "pentas",
+// Mirrors the public record cards in rift-ladder/web/views/Records.tsx.
+export const LADDER_RECORD_GROUPS = [
+  {
+    id: "combat",
+    title: "Combat",
+    note: "Fighting in a single game",
+    stats: [
+      ["kills", "Most kills", "in one game", "whole"],
+      ["assists", "Most assists", "in one game", "whole"],
+      ["kda", "Best KDA", "kills and assists per death", "two"],
+      ["points", "Rift Rating", "out of 100", "whole"],
+      ["deaths", "Most deaths", "we don't talk about it", "whole"],
+      ["takedowns", "Most takedowns", "kills + assists", "whole"],
+      ["doubles", "Most double kills", "in one game", "whole"],
+      ["triples", "Most triple kills", "in one game", "whole"],
+      ["quadras", "Most quadra kills", "in one game", "whole"],
+      ["pentas", "Most pentakills", "in one game", "whole"],
+      ["takedownsPerMinute", "Best takedowns/min", "kills + assists pace", "two"],
+      ["killParticipation", "Best kill participation", "share of team kills", "share"],
+      ["killingSpree", "Longest killing spree", "kills without dying", "whole"],
+      ["longestAlive", "Longest time alive", "without dying", "clock"],
+      ["soloKills", "Most solo kills", "without help", "whole"],
+      ["shutdown", "Biggest shutdown", "bounty gold from one kill", "whole"],
+    ],
+  },
+  {
+    id: "damage",
+    title: "Damage & durability",
+    note: "Dealt, soaked and healed",
+    stats: [
+      ["damage", "Most damage", "to champions", "whole"],
+      ["damageTaken", "Most damage taken", "front line work", "whole"],
+      ["healing", "Most healing", "in one game", "whole"],
+      ["mitigated", "Most damage mitigated", "blocked by resistances and shields", "whole"],
+      ["damagePerMinute", "Best damage/min", "to champions", "whole"],
+      ["takenPerMinute", "Most damage taken/min", "front line pace", "whole"],
+      ["damageShare", "Highest damage share", "of your team's damage to champions", "share"],
+      ["totalDamage", "Most total damage", "everything you hit", "whole"],
+      ["trueDamage", "Most true damage", "ignores resistances", "whole"],
+      ["criticalStrike", "Biggest crit", "single hit", "whole"],
+      ["physicalDamage", "Most physical damage", "to champions", "whole"],
+      ["magicDamage", "Most magic damage", "to champions", "whole"],
+      ["physicalTaken", "Most physical damage taken", "in one game", "whole"],
+      ["magicTaken", "Most magic damage taken", "in one game", "whole"],
+      ["trueTaken", "Most true damage taken", "in one game", "whole"],
+      ["physicalDamageAll", "Most total physical damage", "everything you hit", "whole"],
+      ["magicDamageAll", "Most total magic damage", "everything you hit", "whole"],
+      ["trueDamageAll", "Most total true damage", "everything you hit", "whole"],
+    ],
+  },
+  {
+    id: "economy",
+    title: "Economy & farming",
+    note: "Gold and creeps",
+    stats: [
+      ["gold", "Most gold", "earned in one game", "whole"],
+      ["cs", "Most CS", "creeps killed", "whole"],
+      ["csPerMinute", "Best CS/min", "farming pace", "two"],
+      ["goldPerMinute", "Best gold/min", "income pace", "whole"],
+      ["damagePerGold", "Best damage per gold", "to champions", "two"],
+      ["comeback", "Biggest comeback", "gold behind before winning", "whole"],
+      ["goldSpent", "Most gold spent", "in one game", "whole"],
+    ],
+  },
+  {
+    id: "teamwork",
+    title: "Objectives & teamwork",
+    note: "Towers, control and support",
+    stats: [
+      ["turretDamage", "Most turret damage", "to towers", "whole"],
+      ["cc", "Most crowd control", "time spent on others", "seconds"],
+      ["allyHealing", "Most ally healing", "healing on teammates", "whole"],
+      ["allyShielding", "Most ally shielding", "shields on teammates", "whole"],
+      ["objectiveDamage", "Most objective damage", "all objectives", "whole"],
+      ["turretKills", "Most turrets destroyed", "in one game", "whole"],
+      ["saves", "Most allies saved", "from death", "whole"],
+      ["ccDealt", "Most total crowd control", "on any target", "seconds"],
+      ["skillshotsHit", "Most skillshots hit", "in one game", "whole"],
+      ["skillshotsDodged", "Most skillshots dodged", "in one game", "whole"],
+      ["snowballsHit", "Most snowballs hit", "in one game", "whole"],
+      ["spellCasts", "Most abilities cast", "in one game", "whole"],
+      ["summonerCasts", "Most summoner spells cast", "in one game", "whole"],
+      ["pings", "Most pings", "in one game", "whole"],
+    ],
+  },
+  {
+    id: "time",
+    title: "Streaks & game length",
+    note: "Runs, marathons and pentakills",
+    stats: [
+      ["winStreak", "Longest win streak", "wins in a row", "games"],
+      ["lossStreak", "Longest loss streak", "losses in a row", "games"],
+      ["longestGame", "Longest game", "either result", "clock"],
+      ["fastestPentakill", "Fastest pentakill", "game time", "clock"],
+    ],
+  },
+  {
+    id: "raw",
+    title: "Raw Numbers",
+    note: "Highest champion stats, from the uploading player's own games",
+    stats: [
+      ["raw_abilityPower", "Highest ability power", "peak reached in a game", "whole"],
+      ["raw_attackDamage", "Highest attack damage", "peak reached in a game", "whole"],
+      ["raw_lifeSteal", "Highest life steal", "peak reached in a game", "ratio"],
+      ["raw_omnivamp", "Highest omnivamp", "peak reached in a game", "ratio"],
+      ["raw_moveSpeed", "Highest move speed", "peak reached in a game", "whole"],
+      ["raw_attackSpeed", "Highest attack speed", "peak reached in a game", "two"],
+      ["raw_abilityHaste", "Highest ability haste", "peak reached in a game", "whole"],
+      ["raw_maxHealth", "Highest max health", "peak reached in a game", "whole"],
+      ["raw_armor", "Highest armor", "peak reached in a game", "whole"],
+      ["raw_magicResist", "Highest magic resist", "peak reached in a game", "whole"],
+      ["raw_critChance", "Highest crit chance", "peak reached in a game", "ratio"],
+      ["raw_critDamage", "Highest crit damage", "peak reached in a game", "share"],
+      ["raw_physicalLethality", "Highest lethality", "peak reached in a game", "whole"],
+      ["raw_magicLethality", "Highest magic lethality", "peak reached in a game", "whole"],
+      ["raw_magicPenetrationFlat", "Highest magic penetration", "peak reached in a game", "whole"],
+      ["raw_effectiveHpPhysical", "Highest effective HP (phys)", "peak reached in a game", "whole"],
+      ["raw_effectiveHpMagic", "Highest effective HP (magic)", "peak reached in a game", "whole"],
+      ["raw_tenacity", "Highest tenacity", "peak reached in a game", "share"],
+      ["raw_physicalVamp", "Highest physical vamp", "peak reached in a game", "ratio"],
+      ["raw_spellVamp", "Highest spell vamp", "peak reached in a game", "ratio"],
+      ["raw_healShieldPower", "Highest heal and shield power", "peak reached in a game", "ratio"],
+      ["raw_healthRegenRate", "Highest health regen", "peak reached in a game", "two"],
+      ["raw_attackRange", "Highest attack range", "peak reached in a game", "whole"],
+      ["raw_resourceMax", "Highest max resource", "peak reached in a game", "whole"],
+      ["raw_resourceRegenRate", "Highest resource regen", "peak reached in a game", "two"],
+      ["raw_itemValue", "Highest item value", "peak reached in a game", "whole"],
+      ["raw_gold", "Highest gold held", "peak reached in a game", "whole"],
+    ],
+  },
 ] as const;
+
+export type LadderRecordCard = (typeof LADDER_RECORD_GROUPS)[number]["stats"][number];
+export const LADDER_RECORD_STATS = LADDER_RECORD_GROUPS.flatMap((group): LadderRecordCard[] => [
+  ...group.stats,
+]).map(([key]) => key);
 
 export type LadderRecordStat = (typeof LADDER_RECORD_STATS)[number];
 
@@ -124,9 +248,20 @@ export type LadderRecordEntry = {
   championId: number;
   value: number;
   playedMs: number;
+  platform: string;
+  gameId: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  win: boolean;
+  since?: number;
 };
 
-export type LadderRecords = { records: Record<LadderRecordStat, LadderRecordEntry[]> };
+export type LadderRecords = {
+  records: Record<LadderRecordStat, LadderRecordEntry[]>;
+  totalGames: number;
+  multikills: Record<"doubles" | "triples" | "quadras" | "pentas", number>;
+};
 
 // Riot IDs compare without case
 export const riotIdKey = (gameName: string, tagLine: string) =>
@@ -220,11 +355,30 @@ const isRecordEntry = (value: unknown): boolean =>
   isRecord(value) &&
   typeof value.gameName === "string" &&
   typeof value.tagLine === "string" &&
-  hasNumbers(value, ["profileIcon", "championId", "value", "playedMs"]);
+  typeof value.platform === "string" &&
+  LADDER_PLATFORMS.includes(value.platform) &&
+  typeof value.win === "boolean" &&
+  optional(value.since, Number.isFinite) &&
+  hasNumbers(value, [
+    "profileIcon",
+    "championId",
+    "value",
+    "playedMs",
+    "gameId",
+    "kills",
+    "deaths",
+    "assists",
+  ]);
 
 // A stat the server does not send passes: the reader fills it with an empty list
 export function isLadderRecords(value: unknown): value is LadderRecords {
-  if (!isRecord(value) || !isRecord(value.records)) return false;
+  if (
+    !isRecord(value) ||
+    !isRecord(value.records) ||
+    !Number.isFinite(value.totalGames) ||
+    !hasNumbers(value.multikills, ["doubles", "triples", "quadras", "pentas"])
+  )
+    return false;
   const { records } = value;
   return LADDER_RECORD_STATS.every((stat) =>
     optional(records[stat], (list) => Array.isArray(list) && list.every(isRecordEntry)),

@@ -83,6 +83,10 @@ export const PEAK_ROWS: PeakRow[] = [
 
 export const ratioToPercent = (ratio: number): number => ratio * 100;
 
+// Keep collecting these peaks even when the client reports only zeros.
+export const showEmptyRecord = (stat: string) =>
+  !["magicLethality", "physicalVamp", "spellVamp"].includes(stat.replace(/^raw_/, ""));
+
 export function formatPeak(value: number, fmt: PeakFormat): string {
   if (fmt === "ratio") return `${Math.round(ratioToPercent(value))}%`;
   if (fmt === "pct") return `${Math.round(value)}%`;

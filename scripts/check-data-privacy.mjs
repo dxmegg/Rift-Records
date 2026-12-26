@@ -11,6 +11,7 @@ import { redactRiotPath } from "../src/shared/redact-riot-path.ts";
 import { anonymizeRaw } from "../src/shared/anonymize-raw.ts";
 import {
   isLadderRecords,
+  LADDER_RECORD_STATS,
   isLeaderboard,
   ladderAction,
   ownStandings,
@@ -436,15 +437,29 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
     championId: 1,
     value: 1.5,
     playedMs: 1,
+    platform: "euw1",
+    gameId: 1,
+    kills: 4,
+    deaths: 0,
+    assists: 6,
+    win: true,
   };
+  assert.equal(new Set(LADDER_RECORD_STATS).size, 86);
+  for (const key of ["fastestLoss", "fastestWin", "flawless"])
+    assert.ok(!LADDER_RECORD_STATS.includes(key));
+  const totals = { totalGames: 1, multikills: { doubles: 2, triples: 1, quadras: 0, pentas: 0 } };
   const records = [
-    [{ records: {} }, true],
-    [{ records: { points: [entry], pentas: [] } }, true],
+    [{ ...totals, records: {} }, true],
+    [{ ...totals, records: { points: [entry], pentas: [], raw_omnivamp: [entry] } }, true],
+    [{ ...totals, records: { winStreak: [{ ...entry, since: "1" }] } }, false],
+    [{ ...totals, records: { raw_armor: [{ ...entry, value: null }] } }, false],
+    [{ ...totals, records: { comeback: [{ ...entry, platform: "invalid" }] } }, false],
+    [{ records: {} }, false],
     [null, false],
     [{ error: "invalid parameter" }, false],
-    [{ records: { points: {} } }, false],
-    [{ records: { cc: [{ ...entry, value: "1" }] } }, false],
-    [{ records: { gold: [{ ...entry, tagLine: undefined }] } }, false],
+    [{ ...totals, records: { points: {} } }, false],
+    [{ ...totals, records: { cc: [{ ...entry, value: "1" }] } }, false],
+    [{ ...totals, records: { gold: [{ ...entry, tagLine: undefined }] } }, false],
   ];
   for (const [body, ok] of records) assert.equal(isLadderRecords(body), ok, JSON.stringify(body));
 }

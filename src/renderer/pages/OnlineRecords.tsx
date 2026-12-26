@@ -4,8 +4,8 @@ import type { LadderPeriod } from "../../shared/ladder";
 import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
 import { LadderFilters, useLadderMode } from "../components/ladder/Filters";
-import { Records } from "../components/ladder/Records";
-import { PageHeader } from "../components/SplashHero";
+import { Records, recordSummary } from "../components/ladder/Records";
+import { StatHeader } from "../components/StatHeader";
 import { getAccountsWithData } from "../hooks/useChampions";
 import { useIpc } from "../hooks/useIpc";
 
@@ -45,15 +45,22 @@ export default function OnlineRecords() {
     );
   } else if (!data) {
     body = <EmptyState text="Records are not available in this build." variant="roomy" />;
-  } else body = <Records data={data} own={own} />;
+  } else
+    body = <Records key={`${mode}:${period}`} data={data} own={own} mode={mode} period={period} />;
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <StatHeader
+        large
+        variant="inline"
+        titleSpacing="normal"
+        compactSubtitle
+        stats={recordSummary(data)}
+        championId={data?.records.points?.[0]?.championId}
         title="Records"
         subtitle={`Online ${mode === "aram" ? "ARAM" : "ARAM Mayhem"} records`}
         artKey="Jinx"
-        chips={false}
+        chips={<LadderFilters mode={mode} onMode={setMode} period={period} onPeriod={setPeriod} />}
         actions={
           <div className="flex items-center gap-2">
             <FilterChip onClick={refresh}>{refreshing ? "Refreshing..." : "Refresh"}</FilterChip>
@@ -68,7 +75,6 @@ export default function OnlineRecords() {
           </div>
         }
       />
-      <LadderFilters mode={mode} onMode={setMode} period={period} onPeriod={setPeriod} />
       {error && data && (
         <p role="alert" className="text-caption text-fg-subtle">
           Could not refresh the records. Showing the last loaded ones.

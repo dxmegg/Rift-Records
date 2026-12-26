@@ -122,7 +122,12 @@ import { reads } from "../../src/main/db/reads";
 import { invalidateAllCaches } from "../../src/main/db/cache";
 import { TIER_MIN_GAMES } from "../../src/shared/tiers";
 import { getCachedDashboard, setCachedDashboard } from "../../src/main/db/dashboard-cache";
-import { ladderMatch, markLadderUpload, pendingLadderGames } from "../../src/main/db/ladder";
+import {
+  ladderMatch,
+  ladderRecordPatch,
+  markLadderUpload,
+  pendingLadderGames,
+} from "../../src/main/db/ladder";
 import { ladderAwaits, sendPendingLadderGames } from "../../src/main/ladder";
 import { autoFetchTimelineQuiet } from "../../src/main/lcu/historyService";
 import { LADDER_BASE_URL } from "../../src/shared/ladder";
@@ -2705,6 +2710,14 @@ assert.deepEqual(pendingLadderGames(0, 10), [1, 2]);
 
 markLadderUpload(2, "created");
 assert.deepEqual(pendingLadderGames(0, 10), [1]);
+assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), [2]);
+assert.deepEqual(pendingLadderGames(Date.now(), 10, Infinity, true), []);
+assert.deepEqual(Object.keys(ladderRecordPatch(upload).participants[0]).sort(), ["extra", "puuid"]);
+setSetting("hidden_accounts", JSON.stringify([ALICE]));
+assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), []);
+setSetting("hidden_accounts", "[]");
+markLadderUpload(2, "recorded");
+assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), []);
 db.prepare("DELETE FROM match_participants WHERE game_id = 1 AND participant_id = 10").run();
 assert.deepEqual(pendingLadderGames(0, 10), []);
 assert.equal(ladderMatch(1), null);

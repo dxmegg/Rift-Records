@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.8 (2026-12-26)
+
+- Online Records now shows the same categories as Rift Ladder, with the top five players in each category and links to their matches.
+- If you share games, Rift Records can fill in missing record stats for games you already uploaded. This does not change ranking points.
+- Magic Lethality, Physical Vamp and Spell Vamp stay hidden in record lists until a positive value is recorded.
+
 ## 1.3.7 (2026-12-26)
 
 - Live games on the ranking website now shows your game. Before, the app never sent it.

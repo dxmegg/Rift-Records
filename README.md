@@ -19,6 +19,11 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.8**
+
+- **(IMPROVED)** Online Records matches Rift Ladder and fills in missing stats for games you shared
+- **(CHANGED)** Three rarely used stats appear in record lists only when they have a positive value
+
 **1.3.7**
 
 - **(IMPROVED)** Far more records on the ranking website
@@ -42,11 +47,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(NEW)** 30 achievements, 24 Personal Best records, champion matchups and role filter
 - **(IMPROVED)** Far more data on the match page and in Live Game; correct Summoner's Rift lanes
 - **(CHANGED)** Calmer, more consistent look on every page
-- Various small fixes
-
-**1.3.3**
-
-- **(NEW)** ARAM, Summoner's Rift, Ranked and Arena modes in the switch under the logo
 - Various small fixes
 
 ## Features
