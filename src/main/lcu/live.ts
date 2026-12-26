@@ -226,6 +226,15 @@ export function isRecording(): boolean {
   return recording !== null;
 }
 
+// The game running now, or null; read by the Live games report
+export function currentGame() {
+  const snap = recording?.snapshot;
+  if (!recording || !snap || recording.misses > 0) return null;
+  const { puuid: uploaderPuuid, championId, queueId } = recording;
+  if (championId == null || queueId == null) return null;
+  return { uploaderPuuid, championId, queueId, gameTime: Math.floor(snap.game?.timeSec ?? 0) };
+}
+
 export function persistRecording(final = false) {
   if (!recording) return;
   try {

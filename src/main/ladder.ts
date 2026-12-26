@@ -37,6 +37,8 @@ export const ladderAvailable = (): boolean => !!baseUrl();
 export function setLadderEnabled(on: boolean): void {
   setSetting("ladder_enabled", String(on));
   setSetting("ladder_notice_seen", "true");
+  // The consent question and the settings switch both tell about Live games
+  setSetting("ladder_live_notice", "true");
   if (!on) return;
   const now = String(Date.now());
   setSetting("ladder_since", now);
@@ -212,12 +214,51 @@ async function askOnce(win: BrowserWindow): Promise<void> {
   const response = await confirm(win, {
     tone: "info",
     message: "Share your Mayhem and ARAM games with the online ranking?",
-    detail: `From now on, the app can send each ARAM Mayhem and ARAM game you play to a public ranking at ${LADDER_SITE_URL}, where anyone can see it. A sent game holds the Riot IDs, player IDs and stats of all ten players. Games played before you agree are never sent. You can turn this off in Settings → General; games already sent stay on the ranking.`,
+    detail: `From now on, the app can send each ARAM Mayhem and ARAM game you play to a public ranking at ${LADDER_SITE_URL}, where anyone can see it. A sent game holds the Riot IDs, player IDs and stats of all ten players. Games played before you agree are never sent. While you are in such a game, the ranking's Live games page also shows your name, champion and game time. You can turn this off in Settings → General; games already sent stay on the ranking.`,
     buttons: ["Share games", "Don't share"],
     defaultId: 1,
     cancelId: -1,
   });
   if (response >= 0) setLadderEnabled(response === 0);
+}
+
+// Consent given before Live games existed: nothing is reported until the user has read about it
+async function tellAboutLive(win: BrowserWindow): Promise<void> {
+  if (getSetting("ladder_enabled") !== "true" || getSetting("ladder_live_notice") === "true")
+    return;
+  await whenConfirmReady(win);
+  const response = await confirm(win, {
+    tone: "info",
+    message: "The online ranking now shows live games",
+    detail: `While you are in an ARAM Mayhem or ARAM game, ${LADDER_SITE_URL} shows your name, champion and game time on its Live games page. Turning off sharing in Settings → General stops this.`,
+    buttons: ["OK", "Stop sharing"],
+    defaultId: 0,
+    cancelId: -1,
+  });
+  if (response === 0) setSetting("ladder_live_notice", "true");
+  if (response === 1) setLadderEnabled(false);
+}
+
+const LIVE_EVERY_MS = 60_000;
+let liveSentAt = 0;
+
+// Called on every recorder tick; one report a minute goes out. A lost one is not retried.
+export function sendLadderLive(game: {
+  uploaderPuuid: string;
+  championId: number;
+  queueId: number;
+  gameTime: number;
+}): void {
+  if (!sharing() || getSetting("ladder_live_notice") !== "true") return;
+  if (!MAYHEM_QUEUE_IDS.includes(game.queueId) && game.queueId !== QUEUE_ID_ARAM) return;
+  // Without a token nothing was ever sent, and the server only shows players it knows
+  const token = getSetting("ladder_token");
+  if (!token || blocked || Date.now() - liveSentAt < LIVE_EVERY_MS) return;
+  liveSentAt = Date.now();
+  void request("/api/live", {
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    body: JSON.stringify(game),
+  });
 }
 
 export async function startLadder(win: BrowserWindow): Promise<void> {
@@ -232,5 +273,6 @@ export async function startLadder(win: BrowserWindow): Promise<void> {
     setSetting("ladder_aram_since", String(Date.now()));
   }
   await askOnce(win);
+  await tellAboutLive(win);
   await sendPendingLadderGames();
 }

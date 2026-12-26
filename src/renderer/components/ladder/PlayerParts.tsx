@@ -97,20 +97,12 @@ export function RvScore({ player: { score, breakdown: b } }: { player: LadderPla
   if (!b) return formatNumber(score);
   // The same five groups as the website's tooltip
   const groups: [string, number][] = [
-    ["Wins", b.win],
     ["Fighting (KDA + KP)", b.kda + b.kp],
     ["Damage", b.damage],
     ["Frontline, support, CC", b.frontline + b.support + b.cc],
-    ["Turrets + multikills", b.turrets + b.multikills],
+    ["Gold", b.gold ?? 0],
+    ["Multikills + damage lead", b.multikills + (b.carry ?? 0)],
   ];
-  // An older server sends no bonuses
-  for (const [name, value] of [
-    ["MVP / ACE", b.mvp],
-    ["No deaths", b.deathless],
-    ["Win streak", b.streak],
-  ] as const) {
-    if (value !== undefined) groups.push([name, value]);
-  }
   return (
     <Hint
       text={
