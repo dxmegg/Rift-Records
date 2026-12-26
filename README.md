@@ -19,6 +19,11 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.6**
+
+- **(CHANGED)** Online ranking points come from your Rift Rating, with placements and your League rank in the first games
+- **(NEW)** Live games page on the ranking website for players who share their games
+
 **1.3.5**
 
 - **(NEW)** Season Recap, weekly missions, comebacks and thrown leads, kill and death maps, group pages, copy as image
@@ -42,11 +47,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 **1.3.2**
 
 - **(IMPROVED)** Help, Others' picks, Masteries, Live Game and Tools pages; safer backups, imports and repairs
-- Various small fixes
-
-**1.3.1**
-
-- **(NEW)** 30 achievements with Objectives, Skill and Records groups
 - Various small fixes
 
 ## Features
@@ -92,7 +92,7 @@ Match history is stored in `%APPDATA%\rift-records`; the database and backup fol
 
 ### Online ranking
 
-If you agree when the app asks, or turn it on in Settings → General, each ARAM Mayhem and ARAM game you play from then on is sent to the public [Rift Ladder ranking](https://rift-ladder.pages.dev/#ranking). A sent game holds the Riot IDs, player IDs and stats of all ten players. Nothing is sent before you agree, and earlier games are never sent. Turning it off stops new uploads; games already sent stay. See the ranking's [privacy page](https://rift-ladder.pages.dev/#privacy).
+If you agree when the app asks, or turn it on in Settings → General, each ARAM Mayhem and ARAM game you play from then on is sent to the public [Rift Ladder ranking](https://rift-ladder.pages.dev/#ranking). A sent game holds the Riot IDs, player IDs and stats of all ten players. While you are in such a game, the ranking's Live games page also shows your name, champion and game time. Nothing is sent before you agree, and earlier games are never sent. Turning it off stops new uploads; games already sent stay. See the ranking's [privacy page](https://rift-ladder.pages.dev/#privacy).
 
 ### Diagnostic reports
 
