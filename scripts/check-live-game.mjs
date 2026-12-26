@@ -32,10 +32,22 @@ const {
   turretLabel,
   inhibLabel,
 } = await import("../src/renderer/lib/live.ts");
-const { PEAK_ROWS, formatPeak, penetrationPercent } =
+const { PEAK_ROWS, formatPeak, penetrationPercent, showEmptyRecord } =
   await import("../src/renderer/lib/liveStats.ts");
 const { makeDemoHistory, makeDemoSnapshot } = await import("../src/renderer/lib/liveDemo.ts");
 loader.deregister();
+
+test("only dormant peaks stay off the empty record list", () => {
+  assert.deepEqual(
+    PEAK_ROWS.filter(({ key }) => !showEmptyRecord(key))
+      .map(({ key }) => key)
+      .sort(),
+    ["magicLethality", "physicalVamp", "spellVamp"],
+  );
+  for (const { key } of PEAK_ROWS) {
+    assert.equal(showEmptyRecord(`raw_${key}`), showEmptyRecord(key), key);
+  }
+});
 
 test("building names of both client formats give side and lane", () => {
   for (const [name, team, label] of [

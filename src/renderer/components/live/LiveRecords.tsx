@@ -3,7 +3,7 @@ import { formatFullDate } from "../../lib/format";
 import { Link } from "react-router-dom";
 import type { LiveStatRecord } from "../../../shared/api";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
-import { PEAK_ROWS, formatPeak } from "../../lib/liveStats";
+import { PEAK_ROWS, formatPeak, showEmptyRecord } from "../../lib/liveStats";
 import { ChampionCombobox } from "../ChampionCombobox";
 import ChampionIcon from "../ChampionIcon";
 import { Panel } from "../Panel";
@@ -33,7 +33,10 @@ export function LiveRecords() {
 
   const byStat = useMemo(() => new Map((rows ?? []).map((r) => [r.stat, r])), [rows]);
   // Penetration multipliers have no meaningful "highest value", so they stay out of the records
-  const shown = PEAK_ROWS.filter((r) => byStat.has(r.key) && !r.penetration);
+  const shown = PEAK_ROWS.filter((r) => {
+    const record = byStat.get(r.key);
+    return record && !r.penetration && (record.peak > 0 || showEmptyRecord(r.key));
+  });
 
   return (
     <Panel variant="tile">

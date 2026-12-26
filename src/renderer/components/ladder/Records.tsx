@@ -10,7 +10,7 @@ import {
   type LadderRecordEntry,
 } from "../../../shared/ladder";
 import { formatNumber, formatDuration, formatDate, formatKDA } from "../../lib/format";
-import { formatPeak } from "../../lib/liveStats";
+import { formatPeak, showEmptyRecord } from "../../lib/liveStats";
 import { motionOff } from "../../lib/motion";
 import { recordCategories } from "../../lib/gamePalettes";
 import { CHAMPION_SPLASH_URL } from "../../lib/constants";
@@ -50,7 +50,7 @@ function show([key, , , format]: LadderRecordCard, { value, deaths }: LadderReco
 
 export function recordSummary(data?: LadderRecords | null) {
   if (!data) return [];
-  const held = cards.filter(([key]) => data.records[key]?.length);
+  const held = cards.filter(([key]) => data.records[key]?.[0]?.value > 0);
   const latest = held.sort(
     ([a], [b]) => data.records[b][0].playedMs - data.records[a][0].playedMs,
   )[0];
@@ -95,7 +95,8 @@ export function Records({
   const champions = useChampionData();
   const strip = useRef<HTMLDivElement>(null);
   const best = ([key]: LadderRecordCard) => data.records[key]?.[0];
-  const held = cards.filter(best);
+  const hasRecord = (card: LadderRecordCard) => best(card)?.value > 0;
+  const held = cards.filter(hasRecord);
   if (!held.length) return <EmptyState text="No records in this period." variant="roomy" />;
   const top = featured.flatMap((key) => held.filter(([id]) => id === key));
   const holders = new Map<number, string[]>();
@@ -139,7 +140,7 @@ export function Records({
   function recordCard(card: LadderRecordCard) {
     const [key, title, hint] = card;
     const [first, ...others] = data.records[key] ?? [];
-    if (!first) return null;
+    if (!first || first.value <= 0) return null;
     return (
       <article key={key} className="min-w-0 overflow-hidden rounded-panel bg-lol-card">
         <a
@@ -291,7 +292,7 @@ export function Records({
         ))}
       </nav>
       {LADDER_RECORD_GROUPS.map(({ id, title, note, stats }) => {
-        const missing = stats.filter((card) => !best(card));
+        const missing = stats.filter((card) => !hasRecord(card) && showEmptyRecord(card[0]));
         return (
           <section key={id}>
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
