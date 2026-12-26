@@ -2,7 +2,11 @@ import https from "https";
 import * as db from "../db";
 import type { LiveFull, LiveSeriesPoint, StoredLiveBody, LiveSessionData } from "../../shared/api";
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM, QUEUE_LABELS } from "../../shared/queues";
-import { normalizeLiveSnapshot, type LiveSessionMetadata } from "../../shared/live-snapshot";
+import {
+  normalizeLiveSnapshot,
+  sessionChampionId,
+  type LiveSessionMetadata,
+} from "../../shared/live-snapshot";
 import { livePlayerKey } from "../../shared/live-identity";
 import { skillCap } from "../../shared/skills";
 import { loadItemData, refreshStaticSet } from "../dragon";
@@ -407,6 +411,7 @@ export async function recordTick() {
     }
     recording.misses = 0;
     recording.snapshot = snap;
+    recording.championId ??= sessionChampionId(snap.session, recording.puuid);
     const t = snap.game?.timeSec ?? 0;
     collectExtras(recording, snap, t, sample);
     const lastPoint = recording.series[recording.series.length - 1];

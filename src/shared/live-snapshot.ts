@@ -42,6 +42,20 @@ const fullId = (row: Record<string, unknown>) =>
 
 const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
+// The champion a player has in the gameflow session's game data. The Live Client API gives no
+// champion ids, and its players cannot be matched to the session by name (the session has none).
+export function sessionChampionId(data: unknown, puuid: string): number | null {
+  const game = rec(data);
+  const entry = [
+    ...list(game.teamOne),
+    ...list(game.teamTwo),
+    ...list(game.playerChampionSelections),
+  ]
+    .map(rec)
+    .find((p) => p.puuid === puuid && num(p.championId) > 0);
+  return entry ? num(entry.championId) : null;
+}
+
 export function normalizeLiveSnapshot(
   raw: Record<string, unknown>,
   session: LiveSessionMetadata,
