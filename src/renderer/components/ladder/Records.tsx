@@ -18,7 +18,7 @@ const TITLES: Record<LadderRecordStat, string> = {
   mitigated: "Damage self-mitigated",
   kills: "Kills",
   assists: "Assists",
-  healing: "Ally heal and shield",
+  healing: "Healing",
   cc: "Crowd control",
   gold: "Gold earned",
   pentas: "Penta kills",

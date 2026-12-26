@@ -2643,13 +2643,17 @@ assert.deepEqual(
   Object.keys(upload.match.participants[0]).sort(),
   (
     "assists championId cs damageDealtToChampions damageDealtToTurrets damageSelfMitigated " +
-    "damageTaken deaths doubleKills gameName goldEarned item0 item1 item2 item3 item4 item5 " +
+    "damageTaken deaths doubleKills extra gameName goldEarned item0 item1 item2 item3 item4 item5 " +
     "item6 kills pentaKills playerAugment1 playerAugment2 playerAugment3 playerAugment4 " +
     "playerAugment5 playerAugment6 profileIcon puuid quadraKills spell1 spell2 tagLine teamId " +
     "timeCCingOthers totalDamageShieldedOnTeammates totalHeal totalHealOnTeammates " +
     "tripleKills win"
   ).split(" "),
 );
+// The stats behind the ranking's record list: numbers only, and no 0
+for (const { extra } of upload.match.participants) {
+  assert.ok(Object.values(extra as Record<string, number>).every((value) => value > 0));
+}
 
 // A recent game without its full stats waits for them
 db.prepare("UPDATE games SET game_creation = ? WHERE game_id = 2").run(Date.now());

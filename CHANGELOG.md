@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.7 (2026-12-26)
+
+- Live games on the ranking website now shows your game. Before, the app never sent it.
+- Shared games now carry more stats, so the website's Records page can list damage types, pings, skillshots, shutdowns and more. Your highest champion stats in a game are sent for you only.
+
 ## 1.3.6 (2026-12-26)
 
 - The online ranking now uses your Rift Rating: a win adds it to your RV, a loss takes what it missed to 100. A win always gives RV and a loss always costs RV.

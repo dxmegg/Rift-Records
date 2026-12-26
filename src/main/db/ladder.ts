@@ -1,7 +1,11 @@
 // Which games go to the online ranking, and what each upload holds
 import { LADDER_PLATFORMS, type LadderResult } from "../../shared/ladder";
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM } from "../../shared/queues";
+import zlib from "node:zlib";
+import { damageToAll } from "../../shared/match-extras";
+import { pentakillMs } from "../../shared/match-insights";
 import { db } from "../db";
+import { goldSwingsOf } from "./gold-swings";
 import { HAS_FULL_DATA } from "./timeline";
 
 // A sent game is never sent again, so it waits this long for its full stats before going as it is
@@ -15,7 +19,7 @@ export interface LadderMatch {
   gameCreation: number;
   gameDuration: number;
   gameVersion: string;
-  participants: Record<string, string | number | boolean | null>[];
+  participants: Record<string, string | number | boolean | null | Record<string, number>>[];
 }
 
 // Ten named players with League client ids (36 characters). A game can also hold 78-character Riot
@@ -73,6 +77,101 @@ export function pendingLadderGames(since: number, limit: number, aramSince = Inf
   return rows.map((row) => row.gameId);
 }
 
+const PINGS = [
+  "enemy_missing",
+  "danger",
+  "on_my_way",
+  "assist_me",
+  "get_back",
+  "vision_cleared",
+  "need_vision",
+  "push",
+  "all_in",
+  "basic",
+  "command",
+];
+const sum = (columns: string[]) => columns.map((c) => `IFNULL(mp.${c}, 0)`).join(" + ");
+const challenge = (key: string, name: string) =>
+  `(SELECT c.value FROM match_participant_challenges c WHERE c.game_id = mp.game_id
+     AND c.participant_id = mp.participant_id AND c.challenge_key = '${key}') AS ${name}`;
+
+// The stats of the server's record list beyond the score line (EXTRA_STATS and RAW_STATS in
+// rift-ladder/src/schema.ts). A 0 or a missing value sets no record, so it is left out.
+function recordExtras(gameId: number, uploaderPuuid: string): Map<number, Record<string, number>> {
+  const rows = db
+    .prepare(
+      `SELECT mp.participant_id AS participantId, mp.puuid, mp.win, mp.penta_kills AS pentaKills,
+              mp.pentakill_time AS fastestPentakill,
+              mp.largest_killing_spree AS killingSpree, mp.longest_alive AS longestAlive,
+              mp.total_damage_dealt_all AS totalDamage, mp.true_damage_dealt AS trueDamage,
+              mp.largest_critical_strike AS criticalStrike,
+              mp.physical_damage_dealt AS physicalDamage, mp.magic_damage_dealt AS magicDamage,
+              mp.physical_damage_taken AS physicalTaken, mp.magic_damage_taken AS magicTaken,
+              mp.true_damage_taken AS trueTaken, mp.gold_spent AS goldSpent,
+              mp.damage_to_objectives AS objectiveDamage, mp.turret_kills AS turretKills,
+              mp.total_cc_dealt AS ccDealt,
+              ${sum([1, 2, 3, 4].map((n) => `spell${n}_casts`))} AS spellCasts,
+              ${sum(["summoner1_casts", "summoner2_casts"])} AS summonerCasts,
+              ${sum(PINGS.map((ping) => `${ping}_pings`))} AS pings,
+              ${challenge("soloKills", "soloKills")},
+              ${challenge("saveAllyFromDeath", "saves")},
+              ${challenge("skillshotsHit", "skillshotsHit")},
+              ${challenge("skillshotsDodged", "skillshotsDodged")},
+              ${challenge("snowballsHit", "snowballsHit")},
+              (SELECT MAX(e.shutdown_bounty) FROM match_timeline_events e
+                WHERE e.game_id = mp.game_id AND e.event_type = 'CHAMPION_KILL'
+                  AND e.killer_id = mp.participant_id) AS shutdown
+         FROM match_participants mp
+        WHERE mp.game_id = ?
+        LIMIT 10`,
+    )
+    .all(gameId) as (Record<string, number | null> & { participantId: number; puuid: string })[];
+  const comeback = goldSwingsOf([gameId]).get(gameId) ?? 0;
+  const raw = db.prepare("SELECT raw_gz FROM games WHERE game_id = ?").pluck().get(gameId) as
+    | Buffer
+    | null
+    | undefined;
+  let payload: unknown = null;
+  try {
+    if (raw) payload = JSON.parse(zlib.gunzipSync(raw).toString("utf8"));
+  } catch {
+    // An unreadable payload only means no total damage records from this game
+  }
+  const kills = db.prepare(
+    `SELECT timestamp_ms, victim_id FROM match_timeline_events
+      WHERE game_id = ? AND event_type = 'CHAMPION_KILL' AND killer_id = ?
+      ORDER BY timestamp_ms LIMIT 200`,
+  );
+  const peaks = db
+    .prepare("SELECT stat, peak FROM live_stat_peaks WHERE game_id = ? AND puuid = ?")
+    .all(gameId, uploaderPuuid) as { stat: string; peak: number }[];
+  return new Map(
+    rows.map(({ participantId, puuid, win, pentaKills, ...stats }) => {
+      if (stats.fastestPentakill == null && pentaKills) {
+        const ms = pentakillMs(
+          kills.all(gameId, participantId) as Parameters<typeof pentakillMs>[0],
+        );
+        stats.fastestPentakill = ms == null ? null : Math.round(ms / 1000);
+      }
+      const all = damageToAll(payload, participantId);
+      const values: Record<string, number | null | undefined> = {
+        ...stats,
+        comeback: win ? comeback : 0,
+        physicalDamageAll: all?.[0],
+        magicDamageAll: all?.[1],
+        trueDamageAll: all?.[2],
+        ...(puuid === uploaderPuuid &&
+          Object.fromEntries(peaks.map(({ stat, peak }) => [`raw_${stat}`, peak]))),
+      };
+      // The server drops the whole block over one value out of range
+      const kept = Object.entries(values).filter(
+        (e): e is [string, number] => typeof e[1] === "number" && e[1] > 0 && e[1] <= 10_000_000,
+      );
+      return [participantId, Object.fromEntries(kept)];
+    }),
+  );
+}
+
 // Null when the game is not sendable (see pendingLadderGames) or is gone
 export function ladderMatch(gameId: number): { uploaderPuuid: string; match: LadderMatch } | null {
   const game = db
@@ -121,8 +220,13 @@ export function ladderMatch(gameId: number): { uploaderPuuid: string; match: Lad
         LIMIT 100`,
     )
     .all(gameId) as { participantId: number; slot: number; augmentId: number }[];
+  const extras = recordExtras(gameId, game.uploaderPuuid);
   const participants = rows.map(({ participantId, ...row }) => {
-    const sent: LadderMatch["participants"][number] = { ...row, win: row.win === 1 };
+    const sent: LadderMatch["participants"][number] = {
+      ...row,
+      win: row.win === 1,
+      extra: extras.get(participantId) ?? {},
+    };
     for (let slot = 1; slot <= 6; slot++) {
       const taken = augments.find((a) => a.participantId === participantId && a.slot === slot);
       sent[`playerAugment${slot}`] = taken?.augmentId ?? 0;

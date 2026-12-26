@@ -12,7 +12,7 @@ function resolveTypeScript(specifier, context, next) {
 
 const loader = registerHooks({ resolve: resolveTypeScript });
 const { livePlayerKey } = await import("../src/shared/live-identity.ts");
-const { normalizeLiveSnapshot } = await import("../src/shared/live-snapshot.ts");
+const { normalizeLiveSnapshot, sessionChampionId } = await import("../src/shared/live-snapshot.ts");
 const {
   advanceLiveSession,
   initialLiveSession,
@@ -555,4 +555,14 @@ test("lockfile gives the client's address while its window process is closed", a
   const yaml = 'locale: "x"\r\nproduct_install_full_path: "D:/Riot Games/League of Legends"\r\n';
   assert.equal(installPath(yaml), "D:/Riot Games/League of Legends");
   assert.equal(installPath("locale: x"), null);
+});
+
+test("the own champion comes from the gameflow session by puuid", () => {
+  const data = {
+    teamOne: [{ puuid: "a", championId: 0 }],
+    playerChampionSelections: [{ puuid: "a", championId: 350 }],
+  };
+  assert.equal(sessionChampionId(data, "a"), 350);
+  assert.equal(sessionChampionId(data, "b"), null);
+  assert.equal(sessionChampionId(undefined, "a"), null);
 });

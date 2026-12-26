@@ -19,6 +19,11 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.7**
+
+- **(IMPROVED)** Far more records on the ranking website
+- **(FIXED)** Live games now appear on the ranking website
+
 **1.3.6**
 
 - **(CHANGED)** Online ranking points come from your Rift Rating, with placements and your League rank in the first games
@@ -42,11 +47,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 **1.3.3**
 
 - **(NEW)** ARAM, Summoner's Rift, Ranked and Arena modes in the switch under the logo
-- Various small fixes
-
-**1.3.2**
-
-- **(IMPROVED)** Help, Others' picks, Masteries, Live Game and Tools pages; safer backups, imports and repairs
 - Various small fixes
 
 ## Features
