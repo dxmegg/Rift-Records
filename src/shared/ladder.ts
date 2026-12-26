@@ -13,6 +13,8 @@ export const LADDER_SETTINGS = [
   // ARAM games are sent only from this moment: consent given before it was Mayhem only
   "ladder_aram_since",
   "ladder_token",
+  // The user knows that games being played show on the Live games page
+  "ladder_live_notice",
 ] as const;
 
 // The platforms the server accepts; a game under any other waits instead of being refused for good
@@ -88,9 +90,8 @@ export type LadderPlayer = {
     cc: number;
     turrets: number;
     multikills: number;
-    mvp?: number;
-    deathless?: number;
-    streak?: number;
+    gold?: number;
+    carry?: number;
   };
 };
 
@@ -210,7 +211,7 @@ function isPlayer(value: unknown): boolean {
       (parts) =>
         isRecord(parts) &&
         hasNumbers(parts, BREAKDOWN_NUMBERS) &&
-        ["mvp", "deathless", "streak"].every((key) => optional(parts[key], Number.isFinite)),
+        ["gold", "carry"].every((key) => optional(parts[key], Number.isFinite)),
     )
   );
 }

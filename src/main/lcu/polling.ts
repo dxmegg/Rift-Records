@@ -3,7 +3,8 @@ import { setStatus, connect, fetchGameflowPhase, friendlyErrorMessage } from "./
 import { currentTransfer } from "../activity";
 import { backfillRunning, syncGames } from "./backfill";
 import { eogSocket, attachEogListener, stopEogListener } from "./capture";
-import { persistRecording, recordTick } from "./live";
+import { sendLadderLive } from "../ladder";
+import { currentGame, persistRecording, recordTick } from "./live";
 import { connectSkips } from "../../shared/schedule";
 
 let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -86,7 +87,12 @@ export async function pollTick(win: BrowserWindow): Promise<string | undefined> 
 
 export function startPolling(win: BrowserWindow, firstAttempt = true) {
   pollingStopped = false;
-  if (!recorderTimer) recorderTimer = setInterval(() => void recordTick(), RECORD_INTERVAL_MS);
+  if (!recorderTimer)
+    recorderTimer = setInterval(async () => {
+      await recordTick();
+      const game = currentGame();
+      if (game) sendLadderLive(game);
+    }, RECORD_INTERVAL_MS);
 
   // Show "connecting" only on the very first attempt after app launch
   setStatus(firstAttempt ? "connecting" : "disconnected", win);

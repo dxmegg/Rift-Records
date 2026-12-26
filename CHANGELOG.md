@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.6 (2026-12-26)
+
+- The online ranking now uses your Rift Rating: a win adds it to your RV, a loss takes what it missed to 100. A win always gives RV and a loss always costs RV.
+- Your first 10 ranking games are placements and give up to 30 RV more each. In your first 20 games your League rank, the higher of Solo/Duo and Flex, changes each game by up to 20 RV.
+- The Ranking page explains the new scoring and shows what your match points come from.
+- The ranking website has a Live games page. If you share your games, it shows your name, champion and game time while you play ARAM Mayhem or ARAM. The app tells you before the first time, and you can stop it in Settings → General.
+
 ## 1.3.5 (2026-12-26)
 
 - New Season Recap page: a month or a year of your games against the period before, with your longest win streak, best day, most played champions and personal bests.

@@ -26,21 +26,15 @@ import {
 
 const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
 
-// Mirrors points.ts and queries.ts of the rift-ladder server
-const POINTS: [string, string][] = [
-  ["Win", "20 for a win."],
-  ["KDA", "2 per point of KDA, up to 16 (KDA 8)."],
-  ["Kill participation", "Up to 17.1, reached at 95%."],
-  ["Damage per minute", "12 at 1,800 per minute, up to 13.2."],
-  ["Damage share", "12 at 35% of your team's damage, up to 13.2."],
-  ["Frontline", "Damage taken and mitigated per minute, up to 12."],
-  ["Support", "Healing and shielding on allies per minute, up to 12."],
-  ["Crowd control", "Seconds of crowd control per minute, up to 6."],
-  ["Turrets", "Damage to turrets, up to 6."],
-  ["Multikills", "Double 1.5, triple 3.5, quadra 6, penta 10. No cap."],
-  ["MVP and ACE", "5 for the MVP, 8 for the ACE."],
-  ["No deaths", "5 for a game without a death."],
-  ["Win streak", "3 from the 3rd win in a row, growing up to 9."],
+// Mirrors points.ts of the rift-ladder server
+const RULES: [string, string][] = [
+  ["Win", "Adds your Rift Rating (10 to 100) to your RV. Always a gain."],
+  ["Loss", "Takes what your Rift Rating missed to 100, at least 15. Always a cost."],
+  ["First 10 games", "Placements: up to 30 RV more per game, the better the game the more."],
+  [
+    "First 20 games",
+    "Your League rank counts, the higher of Solo/Duo and Flex: from −20 for Iron, 0 for Gold, to +20 for Master and above. Unranked changes nothing.",
+  ],
 ];
 
 function RvExplainer() {
@@ -52,9 +46,12 @@ function RvExplainer() {
           <ChevronDown className="size-4 shrink-0 text-lol-text transition-transform group-open:rotate-180" />
         </summary>
         <div className="mt-3 max-w-3xl space-y-3 text-body text-lol-text">
-          <p>Every game scores match points in these categories:</p>
+          <p>
+            Match points are your Rift Rating, the same score as in Match History. It grades how you
+            played, not the result.
+          </p>
           <dl className="grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_1fr]">
-            {POINTS.map(([name, rule]) => (
+            {RULES.map(([name, rule]) => (
               <div key={name} className="contents">
                 <dt className="font-medium text-lol-text-bright">{name}</dt>
                 <dd>{rule}</dd>
@@ -63,12 +60,9 @@ function RvExplainer() {
           </dl>
           <p>
             AFK: in a game of 6 minutes or more, under 40 damage to champions and under 110 gold per
-            minute gives 0 match points. A loss still costs 90.
+            minute gives at most 10 match points.
           </p>
-          <p>
-            Rift Valor = all match points − 90 for each loss, rounded. A loss always takes at least
-            15 RV. A period counts only its own games. You need 10 games in total to be ranked.
-          </p>
+          <p>A period counts only its own games. You need 10 games in total to be ranked.</p>
           <p>Normal ARAM has its own ranking with the same scoring.</p>
         </div>
       </details>
