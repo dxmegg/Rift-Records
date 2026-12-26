@@ -10,6 +10,7 @@ import {
   EXCLUDED_STATS_SQL,
   firstAugmentSlot,
 } from "../filters";
+import { comparableGames, sameChampionAverage } from "../../../shared/augment-effect";
 import { TRINKET_ITEM_IDS } from "./items";
 
 export function getAugmentStatsAll(
@@ -202,7 +203,7 @@ export function getAugmentStatsWithChampions(
 }
 
 // Everything the augment detail page shows. The scope is every stat line with at least one augment, so
-// "without it" compares against games where an augment could have been this one.
+// "without it" compares against games where an augment could have been this one, on the same champions.
 export function getAugmentDetail(
   augmentId: number,
   patch?: string,
@@ -237,6 +238,7 @@ export function getAugmentDetail(
     type Line = AugmentDetail["champions"][number]["matches"][number] & {
       augment_id: number;
       patch: string | null;
+      cc: number | null;
     } & Record<`item${0 | 1 | 2 | 3 | 4 | 5 | 6}`, number | null>;
     const rows = db
       .prepare(
@@ -244,6 +246,7 @@ export function getAugmentDetail(
                 g.game_duration, g.queue_id, g.game_version AS patch, ps.win, ps.kills, ps.deaths,
                 ps.assists, ps.total_damage_dealt AS damage, ps.total_damage_taken AS taken,
                 ps.gold_earned AS gold, ps.total_heal AS heal, ps.score,
+                ${account ? "mp.time_cc_others" : "NULL"} AS cc,
                 ps.item0, ps.item1, ps.item2, ps.item3, ps.item4, ps.item5, ps.item6
          ${augmentSource}
          WHERE ${where.join(" AND ")}
@@ -265,9 +268,14 @@ export function getAugmentDetail(
 
     const sum = (list: Line[], pick: (line: Line) => number) =>
       list.reduce((total, line) => total + pick(line), 0);
-    const average = (list: Line[], pick: (line: Line) => number) =>
-      list.length ? sum(list, pick) / list.length : null;
-    const scored = without.filter((line) => line.score != null);
+    const compared = comparableGames(
+      withIt.map((e) => e.line),
+      without,
+    );
+    const onThem = comparableGames(without, compared);
+    const usual = (pick: (line: Line) => number | null) =>
+      sameChampionAverage(compared, onThem, pick);
+    const withCc = compared.flatMap((line) => (line.cc == null ? [] : [line.cc]));
 
     const championTotals = new Map<number, { games: number; wins: number }>();
     for (const { line } of all) {
@@ -332,18 +340,20 @@ export function getAugmentDetail(
       ),
       totalGames: all.length,
       baseline: {
-        games: without.length,
-        wins: sum(without, (l) => l.win),
-        kills: sum(without, (l) => l.kills),
-        deaths: sum(without, (l) => l.deaths),
-        assists: sum(without, (l) => l.assists),
-        damage: average(without, (l) => l.damage),
-        taken: average(without, (l) => l.taken),
-        gold: average(without, (l) => l.gold),
-        heal: average(without, (l) => l.heal),
-        score: average(scored, (l) => l.score!),
-        duration: average(without, (l) => l.game_duration),
+        games: onThem.length,
+        wins: sum(onThem, (l) => l.win),
+        kills: usual((l) => l.kills) ?? 0,
+        deaths: usual((l) => l.deaths) ?? 0,
+        assists: usual((l) => l.assists) ?? 0,
+        damage: usual((l) => l.damage),
+        taken: usual((l) => l.taken),
+        gold: usual((l) => l.gold),
+        heal: usual((l) => l.heal),
+        score: usual((l) => l.score),
+        duration: usual((l) => l.game_duration),
+        cc: usual((l) => l.cc),
       },
+      ccWith: withCc.length ? withCc.reduce((total, cc) => total + cc, 0) / withCc.length : null,
       champions: [...champions.values()].sort((a, b) => b.games - a.games),
       patchBreakdown: [...patches.values()]
         .sort((a, b) => b.patch.localeCompare(a.patch, undefined, { numeric: true }))

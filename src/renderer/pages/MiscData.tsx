@@ -45,10 +45,22 @@ function highlights(rows: Row[]) {
   return { top: byCount[0], best: rated[0], worst: rated.at(-1), rarest: byCount.at(-1) };
 }
 
-const GRID = "grid grid-cols-[minmax(0,1fr)_64px_70px] items-center gap-2 px-2.5";
-
-function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; rows: Row[] }) {
-  const [sort, setSort] = useViewState<"count" | "winRate">(`misc.${viewKey}.sort`, "count");
+// `winRates` is off for augments: Riot forbids showing theirs
+function CountTable({
+  title,
+  viewKey,
+  rows,
+  winRates = true,
+}: {
+  title: string;
+  viewKey: string;
+  rows: Row[];
+  winRates?: boolean;
+}) {
+  const grid = `grid ${winRates ? "grid-cols-[minmax(0,1fr)_64px_70px]" : "grid-cols-[minmax(0,1fr)_64px]"} items-center gap-2 px-2.5`;
+  const [savedSort, setSort] = useViewState<"count" | "winRate">(`misc.${viewKey}.sort`, "count");
+  // An older version may have left the sort on win rate
+  const sort = winRates ? savedSort : "count";
   const rate = (r: Row) => r.wins / r.count;
   const [asc, setAsc] = useViewState(`misc.${viewKey}.asc`, false);
   const [visible, setVisible] = useState(SCROLL_PAGE);
@@ -86,11 +98,11 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
         <span className="text-caption text-lol-text">{formatNumber(rows.length)} different</span>
       </div>
       <div
-        className={`${GRID} mb-1 border-b border-line pb-[7px] pt-1 text-label font-semibold text-lol-text`}
+        className={`${grid} mb-1 border-b border-line pb-[7px] pt-1 text-label font-semibold text-lol-text`}
       >
         <span>Name</span>
         {header("count", "Count")}
-        {header("winRate", "Win rate")}
+        {winRates && header("winRate", "Win rate")}
       </div>
       <div className="flex flex-col">
         {sorted.length === 0 && (
@@ -101,7 +113,7 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
         {sorted.slice(0, visible).map((r, i) => (
           <div
             key={r.id}
-            className={`${GRID} relative min-h-[49px] shrink-0 pt-2 first:min-h-[59px] text-body tabular-nums ${i === 0 ? "mb-0.5 rounded-tile bg-white/[0.035] pb-[12px]" : "pb-[9px]"}`}
+            className={`${grid} relative min-h-[49px] shrink-0 pt-2 first:min-h-[59px] text-body tabular-nums ${i === 0 ? "mb-0.5 rounded-tile bg-white/[0.035] pb-[12px]" : "pb-[9px]"}`}
           >
             <span className="flex min-w-0 items-center gap-2.5">
               <span className="shrink-0">{r.icon}</span>
@@ -113,11 +125,13 @@ function CountTable({ title, viewKey, rows }: { title: string; viewKey: string; 
               </span>
             </span>
             <span className="text-right text-caption text-lol-text">{formatNumber(r.count)}</span>
-            <span
-              className={`text-right font-bold ${rate(r) >= 0.5 ? "text-lol-win" : "text-lol-loss-text"}`}
-            >
-              {(rate(r) * 100).toFixed(1)}%
-            </span>
+            {winRates && (
+              <span
+                className={`text-right font-bold ${rate(r) >= 0.5 ? "text-lol-win" : "text-lol-loss-text"}`}
+              >
+                {(rate(r) * 100).toFixed(1)}%
+              </span>
+            )}
             {/* Count against the most picked entry of this table */}
             <span
               className={`absolute left-2.5 h-0.5 rounded-item ${i === 0 ? "bottom-1 bg-white/45" : "bottom-0 bg-white/25"}`}
@@ -190,22 +204,19 @@ export default function MiscData() {
         ]
       : [],
   );
-  const augs = highlights(augments);
+  const topAugment = highlights(augments).top;
   const its = highlights(items);
   const stats = [
-    ...(hasAugments
-      ? [
-          { label: "Most picked augment", row: augs.top },
-          { label: "Best augment", row: augs.best },
-        ]
-      : []),
-    { label: "Most built item", row: its.top },
-    { label: "Best item", row: its.best },
-  ].map(({ label, row }) => ({
+    ...(hasAugments ? [{ label: "Most picked augment", row: topAugment, winRate: false }] : []),
+    { label: "Most built item", row: its.top, winRate: true },
+    { label: "Best item", row: its.best, winRate: true },
+  ].map(({ label, row, winRate }) => ({
     label,
     value: row?.name ?? "—",
     display: <span title={row?.name}>{row?.name ?? "—"}</span>,
-    sub: row ? `${percent(row)} win rate · ${formatNumber(row.count)} games` : undefined,
+    sub: row
+      ? `${winRate ? `${percent(row)} win rate · ` : ""}${formatNumber(row.count)} games`
+      : undefined,
   }));
 
   return (
@@ -249,7 +260,9 @@ export default function MiscData() {
         }
       >
         <CountTable title="Champions" viewKey="champions" rows={champions} />
-        {hasAugments && <CountTable title="Augments" viewKey="augments" rows={augments} />}
+        {hasAugments && (
+          <CountTable title="Augments" viewKey="augments" rows={augments} winRates={false} />
+        )}
         <CountTable title="Items" viewKey="items" rows={items} />
       </div>
     </div>

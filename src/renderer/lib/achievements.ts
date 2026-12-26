@@ -1,5 +1,5 @@
 // Achievement definitions. Each has one threshold per ranking tier, Scrap to Ascendant.
-import type { AchievementTotals, DashboardData } from "../../shared/api";
+import type { AchievementTotals, DashboardData, TimelineEvent } from "../../shared/api";
 import { rankTiers } from "./gamePalettes";
 
 export const TIERS = [
@@ -692,6 +692,40 @@ export function progressOf(achievement: Achievement, totals: AchievementTotals) 
     fraction: next === undefined ? 1 : (value - previous) / (next - previous),
     points: TIERS.slice(0, tier + 1).reduce((sum, t) => sum + t.points, 0),
   };
+}
+
+const CLOSER_SHOWN = 4;
+
+// What one game changed: tiers it reached, then the achievements it brought closest to a tier
+export function achievementMoves(before: AchievementTotals, after: AchievementTotals) {
+  const moved = ACHIEVEMENTS.map((a) => {
+    const old = progressOf(a, before);
+    const now = progressOf(a, after);
+    return { ...a, ...now, gained: now.value - old.value, up: now.tier > old.tier };
+  }).filter((a) => a.gained > 0);
+  return {
+    reached: moved.filter((a) => a.up).sort((a, b) => b.tier - a.tier),
+    closer: moved
+      .flatMap((a) => (!a.up && a.next !== undefined ? [{ ...a, next: a.next }] : []))
+      .sort((a, b) => b.fraction - a.fraction)
+      .slice(0, CLOSER_SHOWN),
+  };
+}
+
+// The champions that killed one player, most kills first; towers and minions are not champions
+export function topKillers(
+  events: Pick<TimelineEvent, "event_type" | "killer_id" | "victim_id">[],
+  participantId: number,
+): { participantId: number; kills: number }[] {
+  const kills = new Map<number, number>();
+  for (const e of events) {
+    if (e.event_type !== "CHAMPION_KILL" || e.victim_id !== participantId || !e.killer_id) continue;
+    kills.set(e.killer_id, (kills.get(e.killer_id) ?? 0) + 1);
+  }
+  return [...kills]
+    .map(([killer, count]) => ({ participantId: killer, kills: count }))
+    .sort((x, y) => y.kills - x.kills)
+    .slice(0, 3);
 }
 
 type StyleInput = Pick<

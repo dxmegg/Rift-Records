@@ -4,6 +4,7 @@ import { rateColor } from "./TrendRate";
 import { scoreClass } from "../lib/quality";
 import { Link } from "react-router-dom";
 import type { ItemDetail } from "../lib/types";
+import type { AugmentDetail } from "../../shared/api";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import {
   formatDuration,
@@ -46,8 +47,19 @@ function Empty({ text = "Not enough data" }: { text?: string }) {
   return <p className="py-9 text-center text-body text-fg-subtle">{text}</p>;
 }
 
-// Averages of the games with the item next to the games without it
-function Comparison({ data, games, noun }: { data: Insights; games: Games; noun: string }) {
+// Averages of the games with the item next to the games without it. For an augment (`cc` given) the
+// games without it are on the same champions, and there is no win rate: Riot forbids showing it.
+function Comparison({
+  data,
+  games,
+  noun,
+  cc,
+}: {
+  data: Insights;
+  games: Games;
+  noun: string;
+  cc?: { mine: number | null; other: number | null };
+}) {
   const base = data.baseline;
   const average = (pick: (g: Games[number]) => number) =>
     games.length ? games.reduce((sum, g) => sum + pick(g), 0) / games.length : null;
@@ -62,12 +74,16 @@ function Comparison({ data, games, noun }: { data: Insights; games: Games; noun:
     other: number | null;
     show: (v: number) => string;
   }> = [
-    {
-      label: "Win rate",
-      mine: data.picks ? (data.wins / data.picks) * 100 : null,
-      other: base.games ? (base.wins / base.games) * 100 : null,
-      show: (v) => `${v.toFixed(1)}%`,
-    },
+    ...(cc
+      ? []
+      : [
+          {
+            label: "Win rate",
+            mine: data.picks ? (data.wins / data.picks) * 100 : null,
+            other: base.games ? (base.wins / base.games) * 100 : null,
+            show: (v: number) => `${v.toFixed(1)}%`,
+          },
+        ]),
     {
       label: "KDA",
       mine: games.length
@@ -84,6 +100,7 @@ function Comparison({ data, games, noun }: { data: Insights; games: Games; noun:
     { label: "Damage taken", mine: average((g) => g.taken), other: base.taken, show: whole },
     { label: "Gold earned", mine: average((g) => g.gold), other: base.gold, show: whole },
     { label: "Healing", mine: average((g) => g.heal), other: base.heal, show: whole },
+    ...(cc ? [{ label: "Crowd control", ...cc, show: (v: number) => `${v.toFixed(1)}s` }] : []),
     {
       label: "Rating",
       mine: scored.length ? scored.reduce((n, g) => n + g.score!, 0) / scored.length : null,
@@ -100,9 +117,21 @@ function Comparison({ data, games, noun }: { data: Insights; games: Games; noun:
 
   return (
     <Panel variant="tile">
-      <SectionTitle aside={hint(`${formatNumber(base.games)} games without it`)}>
-        With and without this {noun}
+      <SectionTitle
+        aside={hint(
+          cc
+            ? `${formatNumber(games.length)} games with it · ${formatNumber(base.games)} without`
+            : `${formatNumber(base.games)} games without it`,
+        )}
+      >
+        {cc ? "What changes with it" : `With and without this ${noun}`}
       </SectionTitle>
+      {cc && (
+        <p className="-mt-2 mb-4 text-caption text-lol-text">
+          Against games on the same champions without it. Part of the difference is the augment,
+          part is when and how it gets picked.
+        </p>
+      )}
       <div className="flex flex-col">
         {/* The dots are the colours of the two bars */}
         <div className={`${COMPARE} pb-2 text-label font-semibold text-lol-text`}>
@@ -394,10 +423,83 @@ function MonthBars({ months, label }: { months: Bucket[]; label: (month: string)
   );
 }
 
-export function ItemInsights({ data, noun = "item" }: { data: Insights; noun?: string }) {
-  const games = data.champions
-    .flatMap((row) => row.matches)
-    .sort((a, b) => b.game_creation - a.game_creation);
+const newestFirst = (champions: Insights["champions"]) =>
+  champions.flatMap((row) => row.matches).sort((a, b) => b.game_creation - a.game_creation);
+
+// Games per patch as bars against the busiest one
+function PatchPicks({ rows }: { rows: Insights["patchBreakdown"] }) {
+  const most = Math.max(1, ...rows.map((row) => row.games));
+  return (
+    <Panel variant="tile">
+      <SectionTitle aside={hint("games with it")}>By patch</SectionTitle>
+      <div className="flex flex-col gap-1.5">
+        {rows.map((row) => (
+          <div
+            key={row.patch}
+            className={`flex h-10 items-center gap-3 px-3 text-body tabular-nums ${ROW}`}
+          >
+            <span className="w-20 shrink-0 font-semibold text-lol-text-bright">
+              {formatPatch(row.patch.split(".").slice(0, 2).join("."))}
+            </span>
+            <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+              <i
+                className="block h-full rounded-full bg-lavender"
+                style={{ width: `${(row.games / most) * 100}%` }}
+              />
+            </span>
+            <span className="w-12 text-right text-caption text-lol-text">{row.games}x</span>
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
+const MIN_CHAMPION_GAMES = 5;
+
+export function AugmentInsights({ data }: { data: AugmentDetail }) {
+  const games = newestFirst(data.champions);
+  // Champions never played without it have nothing to be compared with
+  const compared = newestFirst(data.champions.filter((row) => row.championGames > row.games));
+  const usual = (data.picks / Math.max(1, data.totalGames)) * 100;
+  const share = (row: Insights["champions"][number]) => (row.games / row.championGames) * 100;
+  const keen = data.champions
+    .filter((row) => row.championGames >= MIN_CHAMPION_GAMES && share(row) > usual)
+    .sort((a, b) => share(b) - share(a) || b.games - a.games)
+    .slice(0, 6);
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <Comparison
+          data={data}
+          games={compared}
+          noun="augment"
+          cc={{ mine: data.ccWith, other: data.baseline.cc }}
+        />
+        <div className="flex min-w-0 flex-col gap-5">
+          <ChampionRanking
+            title="Taken more than usual on"
+            note={`usual: ${usual.toFixed(1)}% of games · min ${MIN_CHAMPION_GAMES} games`}
+            rows={keen.map((row) => ({
+              id: row.champion_id,
+              detail: `${row.games} of ${row.championGames} games`,
+              value: `${share(row).toFixed(0)}%`,
+            }))}
+          />
+          <PatchPicks rows={data.patchBreakdown} />
+        </div>
+      </div>
+      <Records games={games} noun="augment" />
+      <div id="recent-games" className="scroll-mt-4">
+        <RecentGames games={games} noun="augment" />
+      </div>
+    </>
+  );
+}
+
+export function ItemInsights({ data }: { data: Insights }) {
+  const noun = "item";
+  const games = newestFirst(data.champions);
   const months = byMonth(games).slice(-12);
   const monthName = (label: string) =>
     new Date(`${label}-01T12:00:00`).toLocaleDateString("en-US", { month: "short" });

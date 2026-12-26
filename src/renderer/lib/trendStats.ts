@@ -1,6 +1,13 @@
 // Pure aggregations behind the Trends page; checked by scripts/check-trend-stats.mjs
 import { SESSION_GAP_MS } from "../../shared/session.ts";
-import type { TrendsAugments, TrendsData, TrendsDay, TrendsRange } from "../../shared/api";
+import { tierPoints } from "../../shared/tiers.ts";
+import type {
+  ChampionMetaRow,
+  TrendsAugments,
+  TrendsData,
+  TrendsDay,
+  TrendsRange,
+} from "../../shared/api";
 
 export type TimelineGame = {
   owner: string;
@@ -218,7 +225,7 @@ export function buildPeriods(daily: TrendsDay[], unit: PeriodUnit): Period[] {
 // Percentage of `total`; 0 when there is nothing to divide by
 export const rate = (part: number, total: number) => (total > 0 ? (part / total) * 100 : 0);
 
-// Picks an augment needs before its win rate is ranked; a short range has fewer picks to go on
+// Games a pair of augments needs before it is listed; a short range has fewer to go on
 export const MIN_AUGMENT_PICKS: Record<TrendsRange, number> = {
   "7d": 4,
   "14d": 5,
@@ -258,12 +265,6 @@ export const mostPicked = (figures: AugmentFigure[], count: number) =>
     .sort((a, b) => b.picks - a.picks || a.augmentId - b.augmentId)
     .slice(0, count);
 
-export const bestWinRate = (figures: AugmentFigure[], range: TrendsRange, count: number) =>
-  figures
-    .filter((f) => f.picks >= MIN_AUGMENT_PICKS[range])
-    .sort((a, b) => b.wins / b.picks - a.wins / a.picks || b.picks - a.picks)
-    .slice(0, count);
-
 export function risingFading(figures: AugmentFigure[], count: number) {
   const moved = figures.filter(
     (f) => f.change != null && Math.max(f.picks, f.previousPicks) >= MIN_MOVE_PICKS,
@@ -294,9 +295,7 @@ export function recentFigures(data: TrendsAugments): AugmentFigure[] {
     return {
       ...row,
       picks: row.recentPicks,
-      wins: row.recentWins,
       previousPicks,
-      previousWins: row.wins - row.recentWins,
       rate: pick,
       previousRate,
       change: previousRate == null ? null : pick - previousRate,
@@ -304,11 +303,11 @@ export function recentFigures(data: TrendsAugments): AugmentFigure[] {
   });
 }
 
-// Augment pairs with enough games, best win rate first
-export const bestCombos = (combos: TrendsAugments["combos"], range: TrendsRange, count: number) =>
+// Augment pairs with enough games, most common first
+export const commonCombos = (combos: TrendsAugments["combos"], range: TrendsRange, count: number) =>
   combos
     .filter((c) => c.games >= MIN_AUGMENT_PICKS[range])
-    .sort((a, b) => b.wins / b.games - a.wins / a.games || b.games - a.games)
+    .sort((a, b) => b.games - a.games || a.augmentA - b.augmentA || a.augmentB - b.augmentB)
     .slice(0, count);
 
 export const RARITY_GROUPS = ["Silver", "Gold", "Prismatic", "Other"] as const;
@@ -322,22 +321,17 @@ export function rarityGroup(rarity: string | undefined): RarityGroup {
   return "Other";
 }
 
-// Picks and wins per rarity in the range and in the period before
-export function rarityRates(figures: AugmentFigure[], groupOf: (augmentId: number) => RarityGroup) {
-  const rates = Object.fromEntries(
-    RARITY_GROUPS.map((g) => [g, { picks: 0, wins: 0, previousPicks: 0, previousWins: 0 }]),
-  ) as Record<
-    RarityGroup,
-    { picks: number; wins: number; previousPicks: number; previousWins: number }
-  >;
+// Picks per rarity in the range and in the period before
+export function rarityPicks(figures: AugmentFigure[], groupOf: (augmentId: number) => RarityGroup) {
+  const taken = Object.fromEntries(
+    RARITY_GROUPS.map((g) => [g, { picks: 0, previousPicks: 0 }]),
+  ) as Record<RarityGroup, { picks: number; previousPicks: number }>;
   for (const f of figures) {
-    const r = rates[groupOf(f.augmentId)];
+    const r = taken[groupOf(f.augmentId)];
     r.picks += f.picks;
-    r.wins += f.wins;
     r.previousPicks += f.previousPicks;
-    r.previousWins += f.previousWins;
   }
-  return rates;
+  return taken;
 }
 
 // Picks per rarity in each period of the unit, oldest first
@@ -596,8 +590,29 @@ export function opponentLists(rows: Opponent[], minGames: number, count: number)
 export const matchupMinGames = (games: number) =>
   Math.min(8, Math.max(MIN_GAMES, Math.round(games / 40)));
 
+// The win rate after each game, oldest first; the first MIN_GAMES games only build up to it
+export function runningWinRate(games: { game_creation: number; win: number }[]) {
+  let wins = 0;
+  return games.flatMap((game, i) => {
+    wins += game.win;
+    return i + 1 < MIN_GAMES
+      ? []
+      : [{ time: game.game_creation, games: i + 1, rate: (wins / (i + 1)) * 100 }];
+  });
+}
+
 // Fewer games than this on either patch and the change is noise, not a trend
-const TREND_MIN_GAMES = 10;
+export const TREND_MIN_GAMES = 10;
+
+// Pick-rate change of an augment between two patches, in points of games
+export function pickTrend(
+  now: { picks: number; games: number },
+  before: { picks: number; games: number },
+): number | undefined {
+  if (now.games < TREND_MIN_GAMES || before.games < TREND_MIN_GAMES) return;
+  if (Math.max(now.picks, before.picks) < MIN_MOVE_PICKS) return;
+  return rate(now.picks, now.games) - rate(before.picks, before.games);
+}
 
 // Win-rate change between two patches, in points
 export function patchTrend(
@@ -606,4 +621,73 @@ export function patchTrend(
 ): number | undefined {
   if (!now || !before || now.picks < TREND_MIN_GAMES || before.picks < TREND_MIN_GAMES) return;
   return (now.wins / now.picks - before.wins / before.picks) * 100;
+}
+
+export interface PatchChange {
+  id: number;
+  // Percent on the older and the newer patch, and the games behind each
+  before: number;
+  now: number;
+  gamesBefore: number;
+  gamesNow: number;
+}
+
+// Champions that moved most between two patches: win rate, and share of games they were picked in.
+// The win rate order shrinks both sides like the tier list, so a handful of games does not lead it.
+export function patchChanges(
+  now: ChampionMetaRow[],
+  before: ChampionMetaRow[],
+  playersPerGame: number,
+  shown = 5,
+): Record<"winsUp" | "winsDown" | "picksUp" | "picksDown", PatchChange[]> {
+  const total = (rows: ChampionMetaRow[]) =>
+    rows.reduce((sum, row) => sum + row.games, 0) / playersPerGame;
+  const totals = { now: total(now), before: total(before) };
+  const empty = (id: number): ChampionMetaRow => ({ id, games: 0, wins: 0 });
+  const old = new Map(before.map((row) => [row.id, row]));
+  const fresh = new Map(now.map((row) => [row.id, row]));
+  const pairs = [...new Set([...old.keys(), ...fresh.keys()])].map((id) => ({
+    a: old.get(id) ?? empty(id),
+    b: fresh.get(id) ?? empty(id),
+  }));
+  const list = (
+    rows: typeof pairs,
+    value: (row: ChampionMetaRow, side: "now" | "before") => number,
+    order: (pair: (typeof pairs)[number]) => number,
+    sign: 1 | -1,
+  ) =>
+    rows
+      .map((pair) => ({ pair, move: order(pair) * sign }))
+      .filter(({ move, pair }) => {
+        // The shrunk order and the shown figures must point the same way
+        const raw = (value(pair.b, "now") - value(pair.a, "before")) * sign;
+        return move > 0 && raw > 0;
+      })
+      .sort((x, y) => y.move - x.move || y.pair.b.games - x.pair.b.games)
+      .slice(0, shown)
+      .map(({ pair: { a, b } }) => ({
+        id: a.id,
+        before: value(a, "before"),
+        now: value(b, "now"),
+        gamesBefore: a.games,
+        gamesNow: b.games,
+      }));
+  const rated = pairs.filter(
+    ({ a, b }) => a.games >= TREND_MIN_GAMES && b.games >= TREND_MIN_GAMES,
+  );
+  const winRate = (row: ChampionMetaRow) => rate(row.wins, row.games);
+  const winMove = ({ a, b }: (typeof pairs)[number]) =>
+    tierPoints(b.wins, b.games) - tierPoints(a.wins, a.games);
+  const enough = totals.now >= TREND_MIN_GAMES && totals.before >= TREND_MIN_GAMES;
+  const picked = enough
+    ? pairs.filter(({ a, b }) => Math.max(a.games, b.games) >= MIN_MOVE_PICKS)
+    : [];
+  const pickRate = (row: ChampionMetaRow, side: "now" | "before") => rate(row.games, totals[side]);
+  const pickMove = ({ a, b }: (typeof pairs)[number]) => pickRate(b, "now") - pickRate(a, "before");
+  return {
+    winsUp: list(rated, winRate, winMove, 1),
+    winsDown: list(rated, winRate, winMove, -1),
+    picksUp: list(picked, pickRate, pickMove, 1),
+    picksDown: list(picked, pickRate, pickMove, -1),
+  };
 }

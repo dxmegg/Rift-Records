@@ -234,8 +234,7 @@ export default function Friends() {
       return (groups.data ?? []).map((g) => ({
         id: g.id,
         name: g.names.join(", "),
-        // A group has no page of its own, so it opens the last game it played
-        to: `/match/${g.lastGameId}`,
+        to: `/friends/group/${encodeURIComponent(g.id)}`,
         icon: (size) => <UsersIcon width={size * 0.7} height={size * 0.7} />,
         games: g.games,
         wins: g.wins,

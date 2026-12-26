@@ -1,7 +1,7 @@
 import https from "https";
 import * as db from "../db";
 import type { LiveFull, LiveSeriesPoint, StoredLiveBody, LiveSessionData } from "../../shared/api";
-import { QUEUE_ID_MAYHEM_CUSTOM, QUEUE_LABELS } from "../../shared/queues";
+import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM, QUEUE_LABELS } from "../../shared/queues";
 import { normalizeLiveSnapshot, type LiveSessionMetadata } from "../../shared/live-snapshot";
 import { livePlayerKey } from "../../shared/live-identity";
 import { skillCap } from "../../shared/skills";
@@ -473,6 +473,19 @@ const QUEUE_LABEL_BY_ID: Record<number, string> = {
   [QUEUE_ID_MAYHEM_CUSTOM]: "ARAM Mayhem - Custom game",
 };
 
+// The champions Mayhem offers this player, in the client's order. The endpoint is undocumented and
+// missing in some client versions, so any failure only means there is no list to show.
+async function offeredChampions(): Promise<number[]> {
+  try {
+    const offered = list(
+      await lcuRequest("/lol-lobby-team-builder/champ-select/v1/subset-champion-list"),
+    );
+    return offered.map((item) => num(rec(item).championId ?? item)).filter((id) => id > 0);
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchLiveSessionData(): Promise<LiveSessionData | null> {
   if (!isClientConnected()) {
     return null;
@@ -513,6 +526,7 @@ export async function fetchLiveSessionData(): Promise<LiveSessionData | null> {
       const localPuuid = str(rec(lobby.localMember).puuid);
       members = list(lobby.members).map((m) => ({
         name: str(m.summonerName) || str(m.gameName) || "Player",
+        puuid: str(m.puuid),
         isLeader: Boolean(m.isLeader),
         ready: Boolean(m.ready),
         isMe: !!localPuuid && str(m.puuid) === localPuuid,
@@ -618,10 +632,13 @@ export async function fetchLiveSessionData(): Promise<LiveSessionData | null> {
             .map(num)
             .filter((id) => id > 0);
         const rerolls = (session as { rerollsRemaining?: unknown }).rerollsRemaining;
+        const offered =
+          queueId != null && MAYHEM_QUEUE_IDS.includes(queueId) ? await offeredChampions() : [];
         champSelect = {
           myChampionId,
           myTeam,
           bench,
+          ...(offered.length > 0 && { offered }),
           isMyTurn,
           timeLeftMs: num(timer.adjustedTimeLeftInPhase) || null,
           timerPhase: timer.phase ? str(timer.phase) : null,

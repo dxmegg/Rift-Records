@@ -4,8 +4,19 @@ import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { registerHooks } from "node:module";
 import { byGameLength, byMonth, winRateBoost } from "../src/renderer/lib/itemStats.ts";
+import { comparableGames, sameChampionAverage } from "../src/shared/augment-effect.ts";
+import {
+  bestDay,
+  buildRecap,
+  longestWinStreak,
+  previousKey,
+  recapPeriods,
+} from "../src/renderer/lib/recap.ts";
+import { weeklyMissions, weekStart } from "../src/renderer/lib/missions.ts";
+import { goldTurn } from "../src/renderer/lib/format.ts";
 import { mergeItemsByName } from "../src/shared/item-merge.ts";
-import { completedItemIds, tierItemIds, tierOf } from "../src/shared/tiers.ts";
+import { completedItemIds, coreItemIds, tierItemIds, tierOf } from "../src/shared/tiers.ts";
+import { buildOrder, itemsByEnemyType, maxOrder, teamTypes } from "../src/shared/build-order.ts";
 import { unknownIds, withModeChampions } from "../src/shared/static-data.ts";
 import {
   buildPeriods,
@@ -15,11 +26,12 @@ import {
   sessionEffects,
   standouts,
   augmentFigures,
-  bestWinRate,
   mostPicked,
-  bestCombos,
+  commonCombos,
   comparesRecent,
-  rarityRates,
+  pickTrend,
+  patchChanges,
+  rarityPicks,
   recentFigures,
   rate,
   per100,
@@ -129,23 +141,68 @@ assert.deepEqual(
   [1, 2, 3],
 );
 
+// ---- Season Recap ----
+{
+  const played = (id, date, over = {}) => ({
+    game_id: id,
+    game_creation: new Date(...date).getTime(),
+    game_duration: 600,
+    champion_id: 1,
+    win: 1,
+    kills: 5,
+    deaths: 2,
+    assists: 5,
+    damage: 100,
+    taken: 100,
+    heal: 0,
+    gold: 100,
+    score: 50,
+    penta_kills: 0,
+    ...over,
+  });
+  const games = [
+    played(4, [2027, 0, 1, 0, 5], { win: 0, score: null }),
+    played(1, [2026, 10, 30, 23, 59], { kills: 9 }),
+    played(2, [2026, 11, 1, 0, 1], { damage: 200, score: 70 }),
+    played(3, [2026, 11, 31, 23, 50], { damage: 300, kills: 9, champion_id: 2, win: 0 }),
+  ];
+  assert.deepEqual(recapPeriods(games, "month"), ["2027-01", "2026-12", "2026-11"]);
+  assert.deepEqual(recapPeriods(games, "year"), ["2027", "2026"]);
+  assert.deepEqual(["2027-01", "2026-12", "2026"].map(previousKey), ["2026-12", "2026-11", "2025"]);
+  const december = buildRecap(games, "2026-12", "month");
+  assert.deepEqual(
+    [december.totals.games, december.totals.wins, december.totals.rating],
+    [2, 1, 60],
+  );
+  assert.equal(december.previous.games, 1);
+  assert.equal(december.bestGame.game_id, 2);
+  assert.equal(december.bars.length, 31);
+  assert.deepEqual([december.bars[0].wins, december.bars[30].losses], [1, 1]);
+  // Nine kills only tie November's; damage and rating are beaten
+  assert.deepEqual(
+    december.records.map((r) => [r.key, r.value, r.before, r.game.game_id]),
+    [
+      ["damage", 300, 100, 3],
+      ["score", 70, 50, 2],
+    ],
+  );
+  assert.equal(december.firstSaved, null);
+  // The first period has nothing before it: no comparison, no records, and it may be incomplete
+  const first = buildRecap(games, "2026", "year");
+  assert.deepEqual([first.previous, first.records], [null, []]);
+  assert.equal(first.firstSaved, games[1].game_creation);
+  assert.equal(first.bars.length, 12);
+  // A game without a rating leaves the average empty rather than zero
+  const january = buildRecap(games, "2027-01", "month");
+  assert.deepEqual([january.totals.rating, january.bestGame], [null, null]);
+}
+
 // ---- Augments tab ----
-const pick = (
+const pick = (augmentId, picks, previousPicks, recentPicks = 0) => ({
   augmentId,
   picks,
-  wins,
   previousPicks,
-  previousWins,
-  recentPicks = 0,
-  recentWins = 0,
-) => ({
-  augmentId,
-  picks,
-  wins,
-  previousPicks,
-  previousWins,
   recentPicks,
-  recentWins,
   firstPlayed: 0,
 });
 const augments = {
@@ -153,12 +210,7 @@ const augments = {
   previousGames: 100,
   recentGames: 10,
   since: 1000,
-  rows: [
-    pick(1, 25, 20, 10, 5, 5, 4),
-    pick(2, 3, 3, 20, 10),
-    pick(3, 10, 4, 0, 0, 8, 3),
-    pick(4, 5, 0, 5, 0),
-  ],
+  rows: [pick(1, 25, 10, 5), pick(2, 3, 20), pick(3, 10, 0, 8), pick(4, 5, 5)],
   daily: [
     { day: "2026-03-09", augmentId: 1, picks: 2 },
     { day: "2026-03-10", augmentId: 2, picks: 1 },
@@ -166,9 +218,9 @@ const augments = {
     { day: "2026-03-17", augmentId: 3, picks: 1 },
   ],
   combos: [
-    { augmentA: 1, augmentB: 3, games: 8, wins: 6 },
-    { augmentA: 1, augmentB: 2, games: 3, wins: 3 },
-    { augmentA: 2, augmentB: 3, games: 6, wins: 6 },
+    { augmentA: 1, augmentB: 3, games: 8 },
+    { augmentA: 1, augmentB: 2, games: 3 },
+    { augmentA: 2, augmentB: 3, games: 6 },
   ],
 };
 assert.equal(rate(25, 50), 50);
@@ -181,15 +233,25 @@ assert.deepEqual(
   mostPicked(figures, 2).map((f) => f.augmentId),
   [1, 3],
 );
-// Three picks are too few for 30 days (needs 6); augment 4 has 0% and ranks last
-assert.deepEqual(
-  bestWinRate(figures, "30d", 8).map((f) => f.augmentId),
-  [1, 3],
-);
-assert.deepEqual(
-  bestWinRate(figures, "7d", 8).map((f) => f.augmentId),
-  [1, 3, 4],
-);
+// 5 in 20 games against 1 in 10: +15 points; too few games on a patch or too few picks: no trend
+assert.equal(pickTrend({ picks: 5, games: 20 }, { picks: 1, games: 10 }), 15);
+assert.equal(pickTrend({ picks: 0, games: 10 }, { picks: 5, games: 10 }), -50);
+assert.equal(pickTrend({ picks: 5, games: 20 }, { picks: 1, games: 9 }), undefined);
+assert.equal(pickTrend({ picks: 4, games: 20 }, { picks: 1, games: 10 }), undefined);
+// Champion 1 usually deals 10, champion 2 deals 40; two games on 1 and one on 2 should give 20,
+// whatever the number of games without the augment. Champion 3 was never played without it.
+{
+  const line = (champion_id, damage) => ({ champion_id, damage });
+  const withIt = [line(1, 12), line(1, 14), line(2, 50), line(3, 99)];
+  const without = [line(1, 5), line(1, 15), line(1, 10), line(2, 40), line(4, 70)];
+  const damage = (l) => l.damage;
+  assert.equal(sameChampionAverage(withIt, without, damage), 20);
+  assert.deepEqual(comparableGames(withIt, without).map(damage), [12, 14, 50]);
+  assert.equal(sameChampionAverage([line(3, 99)], without, damage), null);
+  assert.equal(sameChampionAverage(withIt, [line(1, null), line(2, 40)], damage), 40);
+  // A game with the augment but without the value adds no weight
+  assert.equal(sameChampionAverage([line(1, null), line(2, 50)], without, damage), 40);
+}
 // Augment 4: 10% against 5% is a rise; augment 2 fell from 20% to 6%
 const moves = risingFading(figures, 4);
 assert.deepEqual(
@@ -209,12 +271,12 @@ assert.deepEqual(risingFading(augmentFigures(everything), 4), { rising: [], fadi
 assert.ok(comparesRecent("all") && comparesRecent("1y") && !comparesRecent("180d"));
 const recent = recentFigures(everything);
 assert.deepEqual(
-  recent.map((f) => [f.augmentId, f.picks, f.wins, f.previousPicks, f.previousWins, f.change]),
+  recent.map((f) => [f.augmentId, f.picks, f.previousPicks, f.change]),
   [
-    [1, 5, 4, 20, 16, 0],
-    [2, 0, 0, 3, 3, -7.5],
-    [3, 8, 3, 2, 1, 75],
-    [4, 0, 0, 5, 0, -12.5],
+    [1, 5, 20, 0],
+    [2, 0, 3, -7.5],
+    [3, 8, 2, 75],
+    [4, 0, 5, -12.5],
   ],
 );
 assert.deepEqual(
@@ -223,27 +285,20 @@ assert.deepEqual(
 );
 // No games in the last 30 days: nothing to compare
 assert.ok(recentFigures({ ...everything, recentGames: 0 }).every((f) => f.change == null));
-// Pairs need the range's minimum (6 for 30 days); a tie in win rate goes to more games
-assert.deepEqual(
-  bestCombos(augments.combos, "30d", 5).map((c) => [c.augmentA, c.augmentB]),
-  [
-    [2, 3],
-    [1, 3],
-  ],
-);
-assert.equal(bestCombos(augments.combos, "7d", 5).length, 2);
-assert.deepEqual(
-  bestCombos(augments.combos, "7d", 5).map((c) => c.games),
-  [6, 8],
-);
+// Pairs need the range's minimum (6 for 30 days, 4 for 7), most common first
+for (const range of ["30d", "7d"])
+  assert.deepEqual(
+    commonCombos(augments.combos, range, 5).map((c) => c.games),
+    [8, 6],
+  );
 assert.equal(rarityGroup("kGold"), "Gold");
 assert.equal(rarityGroup("kEventChoice"), "Other");
 assert.equal(rarityGroup(undefined), "Other");
 const groupOf = (id) => ["Silver", "Gold", "Prismatic", "Other"][id - 1];
-const byRarity = rarityRates(figures, (id) => (id === 2 ? "Gold" : "Silver"));
-assert.deepEqual(byRarity.Silver, { picks: 40, wins: 24, previousPicks: 15, previousWins: 5 });
-assert.deepEqual(byRarity.Gold, { picks: 3, wins: 3, previousPicks: 20, previousWins: 10 });
-assert.deepEqual(byRarity.Other, { picks: 0, wins: 0, previousPicks: 0, previousWins: 0 });
+const byRarity = rarityPicks(figures, (id) => (id === 2 ? "Gold" : "Silver"));
+assert.deepEqual(byRarity.Silver, { picks: 40, previousPicks: 15 });
+assert.deepEqual(byRarity.Gold, { picks: 3, previousPicks: 20 });
+assert.deepEqual(byRarity.Other, { picks: 0, previousPicks: 0 });
 assert.deepEqual(
   rarityMix(augments.daily, groupOf, "week").map((p) => [p.start.getDate(), p.picks]),
   [
@@ -677,6 +732,7 @@ assert.equal(progressOf(pentas, {}).tier, -1);
       export const participantFilter = null, ownerFilter = null, firstAugmentSlot = null;
       export const EXCLUDED_ITEM_IDS = [], EXCLUDED_CS_SQL = "0";`,
     "./items": "export const TRINKET_ITEM_IDS = []",
+    "../gold-swings": "export const allGoldSwings = () => new Map([[1, 6200]])",
   };
   registerHooks({
     resolve: (specifier, context, next) => {
@@ -743,3 +799,171 @@ assert.deepEqual(
   ["Survivor", "Frontline", "Damage dealer"],
 );
 assert.deepEqual(styleLabels({ ...style, statsEligibleGames: 9 }), []);
+
+// The order skills are maxed in; null while it could still change
+for (const [skills, order] of [
+  ["QWEQQRQQ", null],
+  ["QWEQQRQQW", "QWE"],
+  ["QWEQQRQEQEREEWWRWW", "QEW"],
+  ["QWE", null],
+])
+  assert.equal(maxOrder([...skills]), order, skills);
+
+const buy = (item_id, timestamp_ms, event_type = "ITEM_PURCHASED") => ({
+  event_type,
+  timestamp_ms,
+  participant_id: 1,
+  item_id,
+});
+const order = buildOrder(
+  [
+    // A component, a finished item bought and undone (no item id is stored), then two finished ones
+    {
+      win: 1,
+      participantId: 1,
+      events: [buy(9, 1), buy(1, 5), buy(null, 6, "ITEM_UNDO"), buy(2, 10), buy(1, 20)],
+    },
+    // A copy of the same item counts once
+    { win: 0, participantId: 1, events: [buy(2, 30), buy(12, 40), buy(3, 50)] },
+  ],
+  { 1: 1, 2: 2, 12: 2, 3: 3 },
+);
+assert.deepEqual(order.slots[0], {
+  games: 2,
+  avgMs: 20,
+  items: [{ id: 2, games: 2, wins: 1, avgMs: 20 }],
+});
+assert.deepEqual(
+  order.slots.slice(1).map((slot) => slot.items.map((item) => item.id)),
+  [[1, 3], []],
+);
+assert.deepEqual(
+  coreItemIds({
+    1: { name: "Boots", categories: ["Boots"], from: [2], price: 1100 },
+    3: { name: "Sword", from: [4], price: 3000 },
+  }),
+  { 3: 3 },
+);
+
+// Only the top quarter gets a type, and a number that is zero for everyone gives none
+const none = { magic: 0, physical: 0, healing: 0, crowdControl: 0 };
+const types = teamTypes([1, 2, 3, 4].map((tanky) => ({ key: `t${tanky}`, tanky, ...none })));
+assert.deepEqual([...types], [["t4", ["tanky"]]]);
+
+// Item 7 in all 10 games against tanky teams and in none of the other 10
+const lift = itemsByEnemyType(
+  Array.from({ length: 20 }, (_, i) => ({
+    items: i < 10 ? [7, 8] : [8],
+    types: i < 10 ? ["tanky"] : [],
+  })),
+);
+assert.deepEqual(lift[0], {
+  type: "tanky",
+  games: 10,
+  items: [{ id: 7, games: 10, share: 100, usual: 50 }],
+});
+assert.deepEqual(lift[1], { type: "magic", games: 0, items: [] });
+
+const moved = patchChanges(
+  [
+    { id: 1, games: 20, wins: 14 },
+    { id: 2, games: 20, wins: 6 },
+    { id: 3, games: 60, wins: 30 },
+  ],
+  [
+    { id: 1, games: 20, wins: 8 },
+    { id: 2, games: 20, wins: 12 },
+    { id: 4, games: 60, wins: 30 },
+  ],
+  1,
+);
+assert.deepEqual(
+  [moved.winsUp, moved.winsDown, moved.picksUp, moved.picksDown].map((rows) =>
+    rows.map((r) => r.id),
+  ),
+  [[1], [2], [3], [4]],
+);
+assert.deepEqual([moved.winsUp[0].before, moved.winsUp[0].now].map(Math.round), [40, 70]);
+console.log("champion build and patch checks passed");
+
+// Win streaks stay within one account; the best day needs three games and more wins than losses
+{
+  const at = (day, hour) => new Date(2026, 11, day, hour).getTime();
+  const game = (day, hour, win, puuid = "a") => ({ game_creation: at(day, hour), win, puuid });
+  const games = [
+    game(1, 10, 1),
+    game(1, 11, 1, "b"),
+    game(1, 12, 1),
+    game(2, 10, 0, "b"),
+    game(2, 11, 1),
+    game(3, 10, 1),
+    game(3, 11, 1),
+  ];
+  assert.equal(longestWinStreak(games).length, 5);
+  assert.deepEqual(longestWinStreak([game(1, 1, 0)]), []);
+  assert.deepEqual(bestDay(games), { time: at(1, 10), games: 3, wins: 3 });
+  assert.equal(bestDay([game(1, 1, 1), game(1, 2, 0), game(1, 3, 0)]), null);
+}
+
+// Missions: goals come from earlier weeks only, so a game this week moves progress and no goal
+{
+  const monday = new Date(2026, 11, 21).getTime();
+  assert.equal(weekStart(new Date(2026, 11, 27, 23, 59).getTime()), monday);
+  assert.equal(weekStart(monday), monday);
+  const game = (day, champion_id) => ({
+    game_creation: new Date(2026, 11, day, 12).getTime(),
+    champion_id,
+    win: 1,
+    kills: 10,
+    deaths: 1,
+    assists: 20,
+    damage: 30000,
+    score: 80,
+  });
+  const now = new Date(2026, 11, 23).getTime();
+  const past = Array.from({ length: 12 }, (_, i) => game(14, i));
+  const before = weeklyMissions(past, now);
+  const after = weeklyMissions([...past, game(22, 1)], now);
+  assert.equal(before.length, 4);
+  assert.equal(new Set(before.map((m) => m.key)).size, 4);
+  assert.deepEqual(
+    after.map((m) => m.target),
+    before.map((m) => m.target),
+  );
+  assert.ok(before.every((m) => m.value === 0) && after.every((m) => m.value > 0));
+  // Two accounts' wins in a row are no streak
+  const streak = weeklyMissions(
+    ["a", "b", "a", "b"].map((puuid) => ({ ...game(22, 1), puuid })),
+    now,
+  ).find((m) => m.key === "streak");
+  assert.equal(streak?.value, 2);
+  assert.ok(weeklyMissions([], now).every((m) => m.target > 0 && !m.done));
+  const next = weeklyMissions(past, new Date(2026, 11, 28).getTime());
+  assert.notDeepEqual(
+    next.map((m) => m.key),
+    before.map((m) => m.key),
+  );
+}
+
+assert.deepEqual(
+  [goldTurn(true, 6200), goldTurn(false, 4000), goldTurn(true, null)],
+  ["Won from 6.2k behind", "Lost from 4.0k ahead", null],
+);
+
+// What one game moved: a tier reached is not also listed as closer
+{
+  const { achievementMoves, topKillers } = await import("../src/renderer/lib/achievements.ts");
+  const moves = achievementMoves({ wins: 0, games: 0 }, { wins: 1e6, games: 1 });
+  assert.ok(moves.reached.some((a) => a.key === "wins"));
+  assert.ok(!moves.closer.some((a) => a.key === "wins"));
+  const kill = (killer_id, victim_id = 1) => ({
+    event_type: "CHAMPION_KILL",
+    killer_id,
+    victim_id,
+  });
+  assert.deepEqual(topKillers([kill(7), kill(8), kill(8), kill(0), kill(9, 2)], 1), [
+    { participantId: 8, kills: 2 },
+    { participantId: 7, kills: 1 },
+  ]);
+}
+console.log("missions, streak and last game checks passed");

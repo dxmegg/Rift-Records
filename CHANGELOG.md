@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.5 (2026-12-26)
+
+- New Season Recap page: a month or a year of your games against the period before, with your longest win streak, best day, most played champions and personal bests.
+- Champion pages show how everyone builds the champion: item order, skill order, items by enemy team and strong partners. A map shows where you die and kill, also in Trends.
+- Comebacks and thrown leads (4,000 gold or more) are marked in Match History, have their own filters and a Personal Best record.
+- Four weekly missions on Home and Achievements, with goals set from your own earlier weeks.
+- Last Game shows which achievements the game moved and who killed you most. A game, a session or a recap can be copied as an image; other players' names stay hidden unless you turn them on.
+- Friend pages compare your games with and without that friend, and regular groups have their own page.
+- Live Game shows your shared history with people in the lobby, your latest games on the picked champion and, when the client provides them, the champions Mayhem offers you.
+- Best Champions shows what the latest patch changed.
+- Augments no longer show win rates, because Riot does not allow it. They show pick rates and what changes in your games instead, and Best Augments is now Most Picked.
+
 ## 1.3.4 (2026-12-25)
 
 - Tier List is now its own group in the side menu, with Best Champions, Best Augments, Best Items and Best Runes. Mayhem Classic games no longer count in it.

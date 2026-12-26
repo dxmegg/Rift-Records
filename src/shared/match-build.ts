@@ -9,10 +9,16 @@ export interface Purchase {
 }
 
 // Buys and sales in order. An undo takes back the purchase or the sale it names.
-export function purchaseOrder(events: TimelineEvent[], participantId: number): Purchase[] {
+// The stored event has no item (only the raw timeline does); then it is the latest one, as in the game.
+export function purchaseOrder(
+  events: Pick<TimelineEvent, "event_type" | "timestamp_ms" | "participant_id" | "item_id">[],
+  participantId: number,
+): Purchase[] {
   const out: Purchase[] = [];
   for (const e of events) {
-    if (e.participant_id !== participantId || !e.item_id) continue;
+    if (e.participant_id !== participantId) continue;
+    if (e.event_type === "ITEM_UNDO" && !e.item_id) out.pop();
+    if (!e.item_id) continue;
     if (e.event_type === "ITEM_PURCHASED" || e.event_type === "ITEM_SOLD") {
       out.push({ ms: e.timestamp_ms, itemId: e.item_id, sold: e.event_type === "ITEM_SOLD" });
     } else if (e.event_type === "ITEM_UNDO") {
@@ -24,7 +30,10 @@ export function purchaseOrder(events: TimelineEvent[], participantId: number): P
 }
 
 // "Q", "W", "E" or "R" for every skill point, in the order they were spent
-export function skillOrder(events: TimelineEvent[], participantId: number): string[] {
+export function skillOrder(
+  events: Pick<TimelineEvent, "event_type" | "participant_id" | "skill_slot" | "level_up_type">[],
+  participantId: number,
+): string[] {
   return events
     .filter(
       (e) =>

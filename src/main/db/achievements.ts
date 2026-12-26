@@ -3,9 +3,14 @@ import { applyQueueFilter, EXCLUDED_STATS_SQL, statsSource } from "./filters";
 import { cachedQuery, DEFAULT_TTL_MS } from "./cache";
 import type { AchievementTotals } from "../../shared/api";
 
-// Lifetime numbers the Achievements tab grades against its tier thresholds
-export function getAchievementTotals(queue?: number, account?: string): AchievementTotals {
-  return cachedQuery("getAchievementTotals", [queue, account], DEFAULT_TTL_MS, () => {
+// Lifetime numbers the Achievements tab grades against its tier thresholds. `without` leaves one
+// game out: for the newest game that is how things stood before it.
+export function getAchievementTotals(
+  queue?: number,
+  account?: string,
+  without?: number,
+): AchievementTotals {
+  return cachedQuery("getAchievementTotals", [queue, account, without], DEFAULT_TTL_MS, () => {
     const source = statsSource(account);
     // Custom and practice games would hand out achievements for free
     const where = [
@@ -15,6 +20,10 @@ export function getAchievementTotals(queue?: number, account?: string): Achievem
     ];
     const params: unknown[] = account && account !== "all" ? [account] : [];
     applyQueueFilter(where, params, queue);
+    if (without !== undefined) {
+      where.push("g.game_id <> ?");
+      params.push(without);
+    }
     const from = `FROM games g JOIN ${source.table} ps ON ps.game_id = g.game_id
       WHERE ${where.join(" AND ")}`;
 

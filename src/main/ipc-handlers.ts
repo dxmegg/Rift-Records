@@ -1,4 +1,4 @@
-import { ipcMain, BrowserWindow, dialog, app, shell, clipboard } from "electron";
+import { ipcMain, BrowserWindow, dialog, app, shell, clipboard, ClipboardItem } from "electron";
 import { read } from "./read-client";
 import fs from "fs";
 import path from "path";
@@ -6,7 +6,7 @@ import * as db from "./db";
 import * as lcu from "./lcu";
 import { openClip } from "./lcu/local-files";
 import * as dragon from "./dragon";
-import { completedItemIds, tierItemIds } from "../shared/tiers";
+import { completedItemIds, coreItemIds, tierItemIds } from "../shared/tiers";
 import * as updater from "./updater";
 import * as backup from "./backup";
 import * as dataDownload from "./data-download";
@@ -764,6 +764,7 @@ export function registerIpcHandlers() {
       return {};
     }
   });
+  ipcMain.handle("db:kill-map", (_event, filter: DeathSummaryFilter) => read("getKillMap", filter));
   ipcMain.handle("db:death-summary", async (event, filter: DeathSummaryFilter) => {
     await db.fillTimelineDeaths((done, total) => {
       if (!event.sender.isDestroyed()) event.sender.send("db:death-progress", { done, total });
@@ -828,6 +829,15 @@ export function registerIpcHandlers() {
       return read("getChampionMeta", championId, queue, completed, patch);
     },
   );
+  ipcMain.handle(
+    "db:champion-builds",
+    async (_event, championId: number, queue: number, patch?: string) => {
+      const items = await dragon.loadItemData(patch);
+      const completed = completedItemIds(items);
+      if (Object.keys(completed).length === 0) throw new Error("Item data is unavailable");
+      return read("getChampionBuilds", championId, queue, completed, coreItemIds(items), patch);
+    },
+  );
 
   ipcMain.handle(
     "db:teammate-stats",
@@ -855,6 +865,16 @@ export function registerIpcHandlers() {
     },
   );
 
+  ipcMain.handle(
+    "db:teammate-group",
+    (_event, id: string, queue?: number, timePeriod?: HomeTimePeriod, account?: string) =>
+      read("getTeammateGroup", id, queue, timePeriod, account),
+  );
+  ipcMain.handle(
+    "db:friend-impact",
+    (_event, key: string, queue?: number, timePeriod?: HomeTimePeriod, account?: string) =>
+      read("getFriendImpact", key, queue, timePeriod, account),
+  );
   ipcMain.handle(
     "db:teammate-groups",
     (_event, queue?: number, timePeriod?: HomeTimePeriod, account?: string) =>
@@ -938,6 +958,10 @@ export function registerIpcHandlers() {
       return read("getTrendsAugments", queue, account, timePeriod);
     },
   );
+
+  ipcMain.handle("db:recap-games", (_event, queue?: number, account?: string) => {
+    return read("getRecapGames", queue, account);
+  });
 
   ipcMain.handle("db:records", (_event, queue?: number, account?: string) => {
     return read("getRecords", queue, account);
@@ -1171,8 +1195,10 @@ export function registerIpcHandlers() {
     read("getDbStats", db.getDbPath(), getBackupDir(), path.join(getDataDir(), "dragon-images")),
   );
 
-  ipcMain.handle("db:achievement-totals", (_event, queue?: number, account?: string) =>
-    read("getAchievementTotals", queue, account),
+  ipcMain.handle(
+    "db:achievement-totals",
+    (_event, queue?: number, account?: string, without?: number) =>
+      read("getAchievementTotals", queue, account, without),
   );
 
   ipcMain.handle("lcu:challenges", () => lcu.getChallenges());
@@ -1450,6 +1476,22 @@ export function registerIpcHandlers() {
   ipcMain.handle("app:copy-text", (_event, text: unknown) => {
     if (typeof text === "string") clipboard.writeText(text);
   });
+  ipcMain.handle(
+    "app:copy-image",
+    async (event, area: { x: number; y: number; width: number; height: number }) => {
+      const zoom = event.sender.getZoomFactor();
+      const image = await event.sender.capturePage({
+        x: Math.round(area.x * zoom),
+        y: Math.round(area.y * zoom),
+        width: Math.round(area.width * zoom),
+        height: Math.round(area.height * zoom),
+      });
+      if (image.isEmpty()) return false;
+      const png = new Blob([new Uint8Array(image.toPNG())], { type: "image/png" });
+      await clipboard.write([new ClipboardItem({ "image/png": png })]);
+      return true;
+    },
+  );
   ipcMain.handle("app:save-report", async (event, text: unknown, data: unknown) => {
     if (typeof text !== "string") return false;
     const win = senderWindow(event);

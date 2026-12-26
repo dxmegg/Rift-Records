@@ -52,8 +52,6 @@ export function getTrendsAugments(
     // An augment can sit in two slots (event choices): a pick counts once per player and game
     const rowKey = account ? "mpa.game_id * 100 + mpa.participant_id" : "ga.game_id";
     const picksIn = (cond: string) => `COUNT(DISTINCT CASE WHEN ${cond} THEN ${rowKey} END)`;
-    const winsIn = (cond: string) =>
-      `COUNT(DISTINCT CASE WHEN ${cond} AND ps.win = 1 THEN ${rowKey} END)`;
     const augmentSource = account
       ? `FROM match_participant_augments mpa
          JOIN match_participants mp
@@ -71,28 +69,15 @@ export function getTrendsAugments(
       .prepare(`
       SELECT ${augmentId} AS augmentId,
              ${picksIn("g.game_creation >= ?")} AS picks,
-             ${winsIn("g.game_creation >= ?")} AS wins,
              ${picksIn("g.game_creation >= ? AND g.game_creation < ?")} AS previousPicks,
-             ${winsIn("g.game_creation >= ? AND g.game_creation < ?")} AS previousWins,
              ${picksIn("g.game_creation >= ?")} AS recentPicks,
-             ${winsIn("g.game_creation >= ?")} AS recentWins,
              MIN(g.game_creation) AS firstPlayed
       ${augmentSource}
       WHERE ${whereSql}
       GROUP BY ${augmentId}
       HAVING picks > 0 OR previousPicks > 0
     `)
-      .all(
-        from,
-        from,
-        previousFrom,
-        previousTo,
-        previousFrom,
-        previousTo,
-        recentFrom,
-        recentFrom,
-        ...params,
-      ) as TrendsAugments["rows"];
+      .all(from, previousFrom, previousTo, recentFrom, ...params) as TrendsAugments["rows"];
 
     const daily = db
       .prepare(`
@@ -126,8 +111,7 @@ export function getTrendsAugments(
     const combos = db
       .prepare(`
       SELECT a.augment_id AS augmentA, b.augment_id AS augmentB,
-             COUNT(DISTINCT ${pickKey}) AS games,
-             COUNT(DISTINCT CASE WHEN ps.win = 1 THEN ${pickKey} END) AS wins
+             COUNT(DISTINCT ${pickKey}) AS games
       ${pairSource}
       WHERE ${whereSql} AND g.game_creation >= ?
       GROUP BY a.augment_id, b.augment_id

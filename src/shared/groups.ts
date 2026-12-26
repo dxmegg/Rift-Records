@@ -20,28 +20,37 @@ export interface TeammateGroup {
   deaths: number;
   assists: number;
   lastPlayed: number;
-  lastGameId: number;
 }
 
 // A teammate met this often is no longer a random one
 const MIN_GAMES = 2;
 
-// A group is the set of regulars on your team in one game; it counts once it repeats
-export function groupTeammates(rows: TeammateGameRow[]): TeammateGroup[] {
+// The regulars on your team in each game, by the id of their group
+function regularTeams<T extends Pick<TeammateGameRow, "game_id" | "key">>(rows: T[]) {
   const met = new Map<string, number>();
-  const games = new Map<number, TeammateGameRow[]>();
+  const games = new Map<number, T[]>();
   for (const row of rows) {
     met.set(row.key, (met.get(row.key) ?? 0) + 1);
     games.set(row.game_id, [...(games.get(row.game_id) ?? []), row]);
   }
-
-  const groups = new Map<string, TeammateGroup>();
-  for (const team of games.values()) {
+  return [...games.values()].flatMap((team) => {
     const regulars = team
-      .filter((r) => met.get(r.key)! >= MIN_GAMES)
+      .filter((row) => (met.get(row.key) ?? 0) >= MIN_GAMES)
       .sort((a, b) => a.key.localeCompare(b.key));
-    if (regulars.length < 2) continue;
-    const id = regulars.map((r) => r.key).join("|");
+    return regulars.length < 2 ? [] : [{ id: regulars.map((row) => row.key).join("|"), regulars }];
+  });
+}
+
+// The members' rows of every game one group played, in the order of `rows`
+export const groupGames = <T extends Pick<TeammateGameRow, "game_id" | "key">>(
+  rows: T[],
+  id: string,
+): T[][] => regularTeams(rows).flatMap((team) => (team.id === id ? [team.regulars] : []));
+
+// A group is the set of regulars on your team in one game; it counts once it repeats
+export function groupTeammates(rows: TeammateGameRow[]): TeammateGroup[] {
+  const groups = new Map<string, TeammateGroup>();
+  for (const { id, regulars } of regularTeams(rows)) {
     const group = groups.get(id) ?? {
       id,
       names: [],
@@ -51,18 +60,16 @@ export function groupTeammates(rows: TeammateGameRow[]): TeammateGroup[] {
       deaths: 0,
       assists: 0,
       lastPlayed: 0,
-      lastGameId: 0,
     };
     group.games++;
-    group.wins += team[0].win;
+    group.wins += regulars[0].win;
     for (const r of regulars) {
       group.kills += r.kills;
       group.deaths += r.deaths;
       group.assists += r.assists;
     }
-    if (team[0].game_creation > group.lastPlayed) {
-      group.lastPlayed = team[0].game_creation;
-      group.lastGameId = team[0].game_id;
+    if (regulars[0].game_creation > group.lastPlayed) {
+      group.lastPlayed = regulars[0].game_creation;
       group.names = regulars.map((r) => r.name);
     }
     groups.set(id, group);

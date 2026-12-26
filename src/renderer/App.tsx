@@ -11,6 +11,7 @@ import Profile from "./pages/Profile";
 import Masteries from "./pages/Masteries";
 import ScoreSimulator from "./pages/ScoreSimulator";
 import FriendDetail from "./pages/FriendDetail";
+import GroupDetail from "./pages/GroupDetail";
 import ChampionDetail from "./pages/ChampionDetail";
 import ItemDetail from "./pages/ItemDetail";
 import AugmentDetail from "./pages/AugmentDetail";
@@ -26,7 +27,7 @@ import SeasonRecap from "./pages/SeasonRecap";
 import Records from "./pages/Records";
 import Ranking from "./pages/Ranking";
 import OnlineRecords from "./pages/OnlineRecords";
-import { BestAugments, BestChampions, BestItems, BestRunes } from "./pages/TierList";
+import { BestChampions, BestItems, BestRunes, MostPickedAugments } from "./pages/TierList";
 import Achievements from "./pages/Achievements";
 import Challenges from "./pages/Challenges";
 import MatchDetailPage from "./pages/MatchDetailPage";
@@ -99,22 +100,16 @@ export default function App() {
           />
           <Route path="/masteries" element={<Masteries />} />
           <Route path="/friends" element={<Friends />} />
+          <Route path="/friends/group/:id" element={<GroupDetail />} />
           <Route path="/friends/:key" element={<FriendDetail />} />
           <Route path="/trends" element={<Trends />} />
-          <Route
-            path="/season-recap"
-            element={
-              <DevOnly>
-                <SeasonRecap />
-              </DevOnly>
-            }
-          />
+          <Route path="/season-recap" element={<SeasonRecap />} />
           <Route path="/records" element={<Records />} />
           <Route path="/ranking" element={<Ranking />} />
           <Route path="/online-records" element={<OnlineRecords />} />
           <Route path="/tier-list" element={<Navigate to="/tier-list/champions" replace />} />
           <Route path="/tier-list/champions" element={<BestChampions />} />
-          <Route path="/tier-list/augments" element={<BestAugments />} />
+          <Route path="/tier-list/augments" element={<MostPickedAugments />} />
           <Route path="/tier-list/items" element={<BestItems />} />
           <Route path="/tier-list/runes" element={<BestRunes />} />
           <Route path="/achievements" element={<Achievements />} />

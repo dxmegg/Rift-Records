@@ -111,6 +111,8 @@ export interface MatchListItem {
   is_remake: number;
   // Missing on lean reads, which skip the stored payload
   surrender?: boolean;
+  // The most gold the winners were behind, when it was a lot; also missing on lean reads
+  gold_swing?: number | null;
   favorite: number;
   champion_id: number;
   win: number;
@@ -185,6 +187,8 @@ export interface MatchFilters {
   multikills?: MultikillType[];
   favorites?: boolean;
   result?: "win" | "loss";
+  // Won after being far behind in gold, or lost after a big lead
+  turn?: "comeback" | "thrown";
   timePeriod?: HomeTimePeriod;
 }
 
@@ -357,6 +361,8 @@ export interface MatchDetail {
   // Client data captured after the game, keyed by kind (see main/post-game.ts)
   postGame?: Record<string, unknown>;
   surrender?: boolean;
+  // The most gold the winners were behind, when it was a lot
+  goldSwing?: number | null;
   // File names in the client's Highlights folder
   clips?: string[];
   trades?: TradeOffer[];
@@ -907,9 +913,13 @@ export interface ItemDetail {
 
 export type AugmentDetail = Pick<
   ItemDetail,
-  "picks" | "wins" | "totalGames" | "baseline" | "champions" | "patchBreakdown"
+  "picks" | "wins" | "totalGames" | "champions" | "patchBreakdown"
 > & {
   augment_id: number;
+  // The same champions without the augment; `cc` is seconds of crowd control on enemies
+  baseline: ItemDetail["baseline"] & { cc: number | null };
+  // Average crowd control in the games the baseline is compared with
+  ccWith: number | null;
   // Other augments and items taken in the same games
   pairings: { id: number; games: number; wins: number }[];
   topItems: { id: number; games: number; wins: number }[];
@@ -1314,6 +1324,25 @@ export type TrendsMultikills = {
   longestSpree: number;
 };
 
+// One saved game as Season Recap needs it
+export interface RecapGame {
+  game_id: number;
+  puuid: string;
+  game_creation: number;
+  game_duration: number;
+  champion_id: number;
+  win: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+  damage: number;
+  taken: number;
+  heal: number;
+  gold: number;
+  score: number | null;
+  penta_kills: number;
+}
+
 // The Augments tab of Trends; the earlier period is empty for "all" (previousGames and since are null)
 export type TrendsAugments = {
   games: number;
@@ -1323,16 +1352,13 @@ export type TrendsAugments = {
   rows: {
     augmentId: number;
     picks: number;
-    wins: number;
     previousPicks: number;
-    previousWins: number;
     recentPicks: number; // picks of the last 30 days of the range
-    recentWins: number;
     firstPlayed: number; // ms, first pick in the whole scope
   }[];
   daily: { day: string; augmentId: number; picks: number }[];
   // Pairs of augments taken together in one game of the range, at least 2 games
-  combos: { augmentA: number; augmentB: number; games: number; wins: number }[];
+  combos: { augmentA: number; augmentB: number; games: number }[];
 };
 
 export type TrendsRange = "7d" | "14d" | "30d" | "90d" | "180d" | "1y" | "all";
@@ -1759,7 +1785,13 @@ export interface LiveSessionData {
   mapId: number | null;
   isCustom: boolean;
   // Lobby members; empty outside a lobby
-  members: Array<{ name: string; isLeader: boolean; ready: boolean; isMe: boolean }>;
+  members: Array<{
+    name: string;
+    puuid: string;
+    isLeader: boolean;
+    ready: boolean;
+    isMe: boolean;
+  }>;
   // Whether the local player can press the start / find match button
   canStart: boolean | null;
   search: {
@@ -1774,6 +1806,8 @@ export interface LiveSessionData {
     myChampionId: number | null;
     myTeam: Array<{ summonerName: string; championId: number; isMe: boolean }>;
     bench: Array<{ championId: number }>;
+    // Mayhem: the champions the client offers to pick from, in its order; absent when it says nothing
+    offered?: number[];
     isMyTurn: boolean;
     timeLeftMs: number | null;
     timerPhase: string | null;
@@ -2603,6 +2637,7 @@ export interface ElectronAPI {
   getItemTierList: (queue: number, patch?: string) => Promise<ChampionMetaRow[]>;
   getRuneTierList: (queue: number, patch?: string) => Promise<ChampionMetaRow[]>;
   getChampionMeta: (championId: number, queue: number, patch?: string) => Promise<ChampionMeta>;
+  getChampionBuilds: (championId: number, queue: number, patch?: string) => Promise<ChampionBuilds>;
   getChampionSkillOrders: (
     championId: number,
     patch?: string,
@@ -2621,6 +2656,18 @@ export interface ElectronAPI {
     timePeriod?: HomeTimePeriod,
     account?: string,
   ) => Promise<import("./groups").TeammateGroup[]>;
+  getTeammateGroup: (
+    id: string,
+    queue?: number,
+    timePeriod?: HomeTimePeriod,
+    account?: string,
+  ) => Promise<GroupDetail | null>;
+  getFriendImpact: (
+    key: string,
+    queue?: number,
+    timePeriod?: HomeTimePeriod,
+    account?: string,
+  ) => Promise<FriendImpact>;
   getScoreSpread: (
     queue: number,
     champion: number,
@@ -2672,6 +2719,7 @@ export interface ElectronAPI {
     account?: string,
     timePeriod?: TrendsRange,
   ) => Promise<TrendsAugments>;
+  getRecapGames: (queue?: number, account?: string) => Promise<RecapGame[]>;
   getRecords: (queue?: number, account?: string) => Promise<RecordsData>;
   getGlobalChampionDetail: (
     championId: number | null,
@@ -2779,6 +2827,7 @@ export interface ElectronAPI {
   getSummonerSpellData: () => Promise<SummonerSpellData>;
   getChampionAbilities: (championIds: number[]) => Promise<Record<number, ChampionAbilities>>;
   getChampionSkins: (championId: number) => Promise<ChampionSkin[]>;
+  getKillMap: (filter: DeathSummaryFilter) => Promise<KillMapMode[]>;
   getDeathSummary: (filter: DeathSummaryFilter) => Promise<DeathSummary>;
   onDeathProgress: (callback: (progress: { done: number; total: number }) => void) => () => void;
   onStatusChanged: (callback: (status: LcuStatus) => void) => () => void;
@@ -2849,7 +2898,12 @@ export interface ElectronAPI {
   // One of the existing repairs as a job, with the backup question when it writes much
   runRepairTool: (id: RepairToolId) => Promise<RepairRunResult>;
   inspectGame: (gameId: number) => Promise<GameInspection | null>;
-  getAchievementTotals: (queue?: number, account?: string) => Promise<AchievementTotals>;
+  // `without`: leave this game out
+  getAchievementTotals: (
+    queue?: number,
+    account?: string,
+    without?: number,
+  ) => Promise<AchievementTotals>;
   getChallenges: () => Promise<ChallengesData>;
   importData: () => Promise<{
     success: boolean;
@@ -2886,6 +2940,8 @@ export interface ElectronAPI {
   // Asks where to save; false when the dialog was cancelled
   saveReport: (text: string, data: unknown) => Promise<boolean>;
   copyText: (text: string) => Promise<void>;
+  // Copies that part of the window as an image; false when nothing could be captured
+  copyImage: (area: { x: number; y: number; width: number; height: number }) => Promise<boolean>;
   checkForUpdate: () => Promise<UpdateInfo>;
   cancelDownload: () => Promise<boolean>;
   downloadUpdate: (assetUrl: string) => Promise<{ success: boolean; error?: string }>;
@@ -3034,6 +3090,47 @@ export interface DeathSummaryFilter {
   championId: number | null;
 }
 
+// One mode's kills and deaths on its map, counted per cell; each side of the map on its own
+export interface KillMapMode {
+  label: string;
+  gameMode: string;
+  // Game units along one side of a cell
+  cellSize: number;
+  // Games with a timeline, by team id
+  games: Record<number, number>;
+  cells: { team: number; x: number; y: number; deaths: number; kills: number }[];
+}
+
+export interface ImpactSide {
+  games: number;
+  wins: number;
+  kills: number;
+  deaths: number;
+  assists: number;
+}
+
+// Your own games with and without one friend, and whose kills each of you assisted
+export interface FriendImpact {
+  together: ImpactSide;
+  apart: ImpactSide;
+  // Games together that have a timeline
+  kills: { games: number; yours: number; theyHelped: number; theirs: number; youHelped: number };
+}
+
+export interface GroupDetail {
+  // You first, with a null key
+  members: {
+    key: string | null;
+    name: string;
+    kills: number;
+    deaths: number;
+    assists: number;
+    champions: { championId: number; games: number; wins: number }[];
+  }[];
+  // Newest first; the champions follow the order of the members
+  games: { game_id: number; game_creation: number; win: number; champions: number[] }[];
+}
+
 // Your deaths over many games
 export interface DeathSummary {
   // Games with a timeline, and matching games that have none
@@ -3094,6 +3191,25 @@ export interface ChampionMetaRow {
   wins: number;
 }
 
+export type EnemyTeamType = "tanky" | "magic" | "physical" | "healing" | "crowdControl";
+
+// How every player of a champion builds it, from the timelines and final items of saved games
+export interface ChampionBuilds {
+  order: {
+    // First, second and third finished item; the times are averages
+    slots: { games: number; avgMs: number; items: (ChampionMetaRow & { avgMs: number })[] }[];
+    // Games where the skill order was settled, and the most common orders ("QEW")
+    skillGames: number;
+    skills: { order: string; games: number; wins: number }[];
+  };
+  // Items bought more often against a kind of enemy team; shares in percent of games
+  enemyTypes: {
+    type: EnemyTeamType;
+    games: number;
+    items: { id: number; games: number; share: number; usual: number }[];
+  }[];
+}
+
 export interface ChampionMeta {
   games: number;
   wins: number;
@@ -3104,6 +3220,8 @@ export interface ChampionMeta {
   // id is the enemy champion; wins are this champion's
   strongAgainst: ChampionMetaRow[];
   weakAgainst: ChampionMetaRow[];
+  // id is the ally champion
+  strongWith: ChampionMetaRow[];
   // Per minute, in percent above or below the average participant of the same games
   profile: { key: "damage" | "taken" | "healing" | "crowdControl" | "deaths"; percent: number }[];
 }

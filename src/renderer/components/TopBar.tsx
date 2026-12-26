@@ -55,7 +55,7 @@ const PAGE_TITLES: Record<string, string> = {
   "whats-new": "What's new",
   wip: "Dev tab",
   debug: "Your Profile Redesign",
-  "season-recap": "Season recap",
+  "season-recap": "Season Recap",
   history: "History",
   match: "Match details",
   test: "Live Game",

@@ -2,6 +2,7 @@ import { db } from "../../db";
 import zlib from "zlib";
 import { damageToAll } from "../../../shared/match-extras";
 import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
+import { allGoldSwings } from "../gold-swings";
 import { NO_STATS_QUEUE_IDS } from "../../../shared/queues";
 import type { OtherPlayersStats, RecordsData, StatRecord } from "../../../shared/api";
 import { ARENA_QUEUE_IDS, QUEUE_LABELS } from "../../../shared/queues";
@@ -626,6 +627,7 @@ export function getRecords(
         else peaksByRow.set(key, [p]);
       }
       const rawStats: Record<string, StatRecord> = {};
+      const swings = withDamageToAll ? allGoldSwings() : null;
       let bestScoreRaw = -Infinity;
       let bestDeathlessRaw = -Infinity;
       const multikillTotals = {
@@ -712,6 +714,7 @@ export function getRecords(
           withDamageToAll && r.participant_id != null
             ? storedDamageToAll(r.game_id, r.participant_id)
             : null;
+        if (swings && r.win) trackNamed(extras, "comeback", swings.get(r.game_id) ?? null, r);
         trackNamed(extras, "takedowns", r.kills + r.assists, r);
         trackNamed(extras, "doubleKills", r.double_kills, r);
         trackNamed(extras, "tripleKills", r.triple_kills, r);

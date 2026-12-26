@@ -37,6 +37,8 @@ import { CHIP } from "../StatHeader";
 import { queueLabel, scopeLabel } from "../QueueSelect";
 import { Breakdown } from "../ScoreBreakdownTooltip";
 import { SegmentedControl } from "../SegmentedControl";
+import { ShareImage, ShareStats } from "../ShareImage";
+import { GameMoved } from "./GameMoved";
 import { PeakStats } from "./PeakStats";
 import { Title } from "./shared";
 
@@ -214,6 +216,83 @@ function Deaths({ gameId, players, self }: { gameId: number; players: Player[]; 
   return <MatchDeaths data={data} players={players} player={self} />;
 }
 
+// The card "Copy as image" copies: your game, then every player by champion
+function GameCard({
+  detail,
+  players,
+  self,
+  showNames,
+}: {
+  detail: MatchDetail;
+  players: Player[];
+  self: Player;
+  showNames: boolean;
+}) {
+  const champData = useChampionData();
+  const ours = (p: Player) => teamOf(p) === teamOf(self);
+  const sides = [players.filter(ours), players.filter((p) => !ours(p))];
+  return (
+    <>
+      <div className="flex items-center gap-4">
+        <ChampionIcon championId={self.championId} size={64} className="rounded-tile" />
+        <div className="min-w-0 flex-1">
+          <div className="text-headline font-bold leading-tight text-lol-text-bright">
+            {getChampionName(champData, self.championId)}
+          </div>
+          <div className="text-body">
+            <b className={self.win ? "text-lol-win" : "text-lol-loss-text"}>
+              {self.win ? "Victory" : "Defeat"}
+            </b>{" "}
+            · {queueLabel(detail.game.queue_id)} · {formatMatchLength(detail.game.game_duration)} ·{" "}
+            {new Date(detail.game.game_creation).toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })}
+          </div>
+        </div>
+        <div className="flex max-w-[260px] flex-wrap justify-end gap-1">
+          {detail.augments.map((a) => (
+            <AugmentIcon key={a.slot} augmentId={a.augment_id} size={34} tip={false} />
+          ))}
+        </div>
+      </div>
+      <ShareStats
+        stats={[
+          { label: "K / D / A", value: `${self.kills} / ${self.deaths} / ${self.assists}` },
+          { label: "Rift Rating", value: self.score?.toFixed(0) ?? "—" },
+          { label: "Damage", value: formatNumber(self.totalDamageDealtToChampions) },
+          { label: "Damage taken", value: formatNumber(self.totalDamageTaken) },
+          { label: "Gold", value: formatNumber(self.goldEarned) },
+        ]}
+      />
+      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1">
+        {sides.map((side, i) => (
+          <div key={i} className="flex min-w-0 flex-col gap-1">
+            {side.map((p) => (
+              <div
+                key={p.participantId}
+                className={`flex items-center gap-2 rounded-tile px-2 py-1 ${p === self ? "bg-lavender/20" : "bg-lol-card"}`}
+              >
+                <ChampionIcon championId={p.championId} size={26} className="rounded-item" />
+                <span className="min-w-0 flex-1 truncate text-caption text-lol-text-bright">
+                  {getChampionName(champData, p.championId)}
+                  {(showNames || p === self) && p.gameName && (
+                    <span className="text-lol-text"> · {p.gameName}</span>
+                  )}
+                </span>
+                <span className="text-caption tabular-nums">
+                  {p.kills} / {p.deaths} / {p.assists}
+                </span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
 const VERSUS_OPTIONS = [
   { value: "everyone", label: "All players" },
   { value: "mine", label: "Only you" },
@@ -223,11 +302,13 @@ function Game({
   game,
   detail,
   account,
+  queue,
   versus,
   onVersus,
 }: {
   game: LastGame;
   account: string;
+  queue?: number;
   detail: MatchDetail;
   versus: Versus;
   onVersus: (versus: Versus) => void;
@@ -341,10 +422,15 @@ function Game({
                 </div>
               </div>
             )}
+            <ShareImage names className="ml-auto !px-4 !py-2 !text-nav">
+              {(showNames) => (
+                <GameCard detail={detail} players={players} self={self} showNames={showNames} />
+              )}
+            </ShareImage>
             <Link
               to={`/match/${game.gameId}`}
               state={{ account: game.puuid }}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-item bg-button px-4 py-2 text-nav font-medium text-on-button transition-opacity hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-item bg-button px-4 py-2 text-nav font-medium text-on-button transition-opacity hover:opacity-90"
             >
               Full match <span aria-hidden>↗</span>
             </Link>
@@ -381,6 +467,7 @@ function Game({
 
       {tab === "overview" && (
         <>
+          <GameMoved game={game} players={players} self={self} queue={queue} account={account} />
           <Panel variant="tile">
             <h2 className="mb-4 text-section font-semibold tracking-tight text-lol-text-bright">
               Rating breakdown
@@ -460,6 +547,7 @@ export function LiveLastGame() {
         game={game}
         detail={match.data}
         account={account}
+        queue={queue}
         versus={versus}
         onVersus={setVersus}
       />

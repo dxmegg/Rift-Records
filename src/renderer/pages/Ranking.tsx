@@ -63,11 +63,11 @@ function RvExplainer() {
           </dl>
           <p>
             AFK: in a game of 6 minutes or more, under 40 damage to champions and under 110 gold per
-            minute gives 0 match points. A loss still costs 30.
+            minute gives 0 match points. A loss still costs 90.
           </p>
           <p>
-            Rift Valor = (all match points − 30 for each loss) ÷ 3, rounded. A period counts only
-            its own games. You need 10 games in total to be ranked.
+            Rift Valor = all match points − 90 for each loss, rounded. A loss always takes at least
+            15 RV. A period counts only its own games. You need 10 games in total to be ranked.
           </p>
           <p>Normal ARAM has its own ranking with the same scoring.</p>
         </div>

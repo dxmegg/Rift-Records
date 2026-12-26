@@ -2,13 +2,8 @@ import { useState, useEffect } from "react";
 import { formatPatch } from "../lib/format";
 import { FilterSelect } from "./FilterSelect";
 
-export default function PatchSelect({
-  value,
-  onChange,
-}: {
-  value: string | undefined;
-  onChange: (patch: string | undefined) => void;
-}) {
+// Patches with saved games, newest first
+export function usePatches(): string[] {
   const [patches, setPatches] = useState<string[]>([]);
 
   useEffect(() => {
@@ -25,6 +20,17 @@ export default function PatchSelect({
     const unsub = window.api.onGamesUpdated(fetchPatches);
     return unsub;
   }, []);
+  return patches;
+}
+
+export default function PatchSelect({
+  value,
+  onChange,
+}: {
+  value: string | undefined;
+  onChange: (patch: string | undefined) => void;
+}) {
+  const patches = usePatches();
 
   // Clear the selection if new data leaves it without any matching games
   useEffect(() => {

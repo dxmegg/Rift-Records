@@ -1,6 +1,11 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { ChampionStats, ClientProfile, LiveSessionData } from "../../../shared/api";
+import type {
+  ChampionStats,
+  ClientProfile,
+  LiveSessionData,
+  TeammateStats,
+} from "../../../shared/api";
 import { MAYHEM_QUEUE_IDS, QUEUE_SCOPE_MAYHEM, qualityMode } from "../../../shared/queues";
 import { useActiveAccount } from "../../hooks/useActiveAccount";
 import { useActiveMode } from "../../hooks/useActiveMode";
@@ -10,6 +15,7 @@ import { useScopedIpc } from "../../hooks/useIpc";
 import { Button } from "@/components/ui/button";
 import type { LcuStatus } from "../../lib/types";
 import {
+  formatGames,
   formatNumber,
   formatPatch,
   formatPlaytime,
@@ -182,6 +188,38 @@ function QueueProgress({ elapsed, estimated }: { elapsed: number; estimated: num
   );
 }
 
+type Member = LiveSessionData["members"][number];
+
+// Games and wins you share with everyone in the lobby, over all modes. Lobby only: in champion
+// select the client may hide names, and those stay hidden.
+function useSharedHistory(members: Member[]): TeammateStats[] | null {
+  const players = members.filter((m) => !m.isMe && m.puuid).map((m) => m.puuid);
+  const key = [...players].sort().join(",");
+  const { data } = useScopedIpc(
+    async () =>
+      key
+        ? window.api.getTeammateStats(undefined, "friends", undefined, "all", {
+            players: key.split(","),
+            limit: 20,
+          })
+        : null,
+    [key],
+  );
+  return data;
+}
+
+function Together({ history, member }: { history: TeammateStats[] | null; member: Member }) {
+  if (!history || !member.puuid) return null;
+  const own = history.find((row) => row.puuid === member.puuid);
+  if (!own) return <span className="text-caption text-lol-text">first game together</span>;
+  return (
+    <span className="text-caption tabular-nums text-lol-text">
+      {formatGames(own.games)} together · {own.wins}W {own.games - own.wins}L (
+      {winRatePercent(own.wins, own.games)})
+    </span>
+  );
+}
+
 function StatusBand({
   info,
   s,
@@ -195,6 +233,7 @@ function StatusBand({
   const inLobby = s != null && ["Lobby", "Matchmaking", "ReadyCheck"].includes(s.phase);
   const cs = s?.phase === "ChampSelect" ? s.champSelect : null;
   const q = s?.search;
+  const together = useSharedHistory(inLobby ? s.members : []);
   const bans = cs ? [...cs.bans.mine, ...cs.bans.theirs] : [];
   return (
     <Panel variant="tile">
@@ -275,6 +314,7 @@ function StatusBand({
                     <span className={m.isMe ? "text-lol-crimson-bright" : "text-lol-text-bright"}>
                       {m.name}
                     </span>
+                    {!m.isMe && <Together history={together} member={m} />}
                     {m.isLeader && (
                       <Pill className="border-lol-border bg-card-active text-lol-text-bright">
                         Leader
@@ -299,16 +339,19 @@ function PickRecords({
   s,
   stats,
   queue,
+  account,
 }: {
   s: NonNullable<LiveSessionData["champSelect"]>;
   stats: ChampionStats[];
   queue?: number;
+  account: string;
 }) {
   const champData = useChampionData();
   const byId = new Map(stats.map((c) => [c.champion_id, c]));
   const mine = s.myChampionId ?? 0;
   const groups = [
     { title: "Your pick", ids: mine > 0 ? [mine] : [] },
+    { title: "Offered to you", ids: s.offered ?? [] },
     { title: "Bench", ids: s.bench.map((b) => b.championId) },
     { title: "Your team", ids: s.myTeam.filter((m) => !m.isMe).map((m) => m.championId) },
   ];
@@ -347,11 +390,55 @@ function PickRecords({
                   );
                 })}
               </ul>
+              {title === "Your pick" && (
+                <RecentOnChampion championId={mine} queue={queue} account={account} />
+              )}
             </section>
           );
         })}
       </div>
     </Panel>
+  );
+}
+
+// Your latest games on the picked champion
+function RecentOnChampion({
+  championId,
+  queue,
+  account,
+}: {
+  championId: number;
+  queue?: number;
+  account: string;
+}) {
+  const { data } = useScopedIpc(
+    () => window.api.getChampionMatchHistory(championId, 5, 0, undefined, queue, account),
+    [championId, queue, account],
+  );
+  if (!data?.matches.length) return null;
+  return (
+    <ul className="mt-2 flex flex-wrap gap-2" aria-label="Your latest games on this champion">
+      {data.matches.map((g) => (
+        <li key={g.game_id}>
+          <Link
+            to={`/match/${g.game_id}`}
+            className="flex items-baseline gap-2 rounded-tile border border-lol-border/50 bg-black/25 px-3 py-1.5 text-body tabular-nums hover:bg-card-active"
+          >
+            <b
+              className={
+                g.is_remake ? "text-lol-text" : g.win ? "text-lol-win" : "text-lol-loss-text"
+              }
+            >
+              {g.is_remake ? "Remake" : g.win ? "Win" : "Loss"}
+            </b>
+            <span className="text-lol-text-bright">
+              {g.kills}/{g.deaths}/{g.assists}
+            </span>
+            <span className="text-caption text-lol-text">{formatTimeAgo(g.game_creation)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -414,7 +501,7 @@ function Preparation({ s }: { s: LiveSessionData | null }) {
   if (picking && champions.data) {
     return (
       <div className="col-span-full min-w-0">
-        <PickRecords s={picking} stats={champions.data} queue={queue} />
+        <PickRecords s={picking} stats={champions.data} queue={queue} account={account} />
       </div>
     );
   }

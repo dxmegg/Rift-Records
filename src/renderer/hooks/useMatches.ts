@@ -17,6 +17,7 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
     multikills,
     favorites,
     result: resultFilter,
+    turn,
     fromMs,
     untilMs,
     timePeriod,
@@ -51,7 +52,7 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
       if (reset && !quiet) offsetRef.current = 0;
       resetting.current = reset;
       // The first page seen for these filters draws at once and refreshes behind it
-      const key = `matches|${JSON.stringify([championId, patch, queue, account, sort, sortDir, multikillsKey, favorites, resultFilter, fromMs, untilMs, timePeriod, pageSize])}`;
+      const key = `matches|${JSON.stringify([championId, patch, queue, account, sort, sortDir, multikillsKey, favorites, resultFilter, turn, fromMs, untilMs, timePeriod, pageSize])}`;
       const known = reset && !quiet ? (lastAnswers.get(key) as FirstPage | undefined) : undefined;
       if (known) {
         setMatches(known.matches);
@@ -83,6 +84,7 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
           sortDir,
           favorites,
           result: resultFilter,
+          turn,
           fromMs,
           untilMs,
           timePeriod,
@@ -123,6 +125,7 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
       multikillsKey,
       favorites,
       resultFilter,
+      turn,
       fromMs,
       untilMs,
       timePeriod,

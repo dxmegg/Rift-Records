@@ -17,6 +17,7 @@ import type {
   ChampionRoleStat,
   ChampionStats,
   ChampionWeeklyWinRate,
+  EnemyTeamType,
   GlobalChampionDetail,
   HomeTimePeriod,
   MatchListItem,
@@ -35,17 +36,20 @@ import {
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
 import { ChampionCounters, ChampionWinsLosses } from "../components/ChampionSplit";
 import { Segmented } from "../components/ChampionMeta";
+import { ENEMY_TYPE_MIN_GAMES } from "../../shared/build-order";
 import { TIER_MIN_GAMES } from "../../shared/tiers";
 import { useViewState } from "../hooks/useViewState";
 import { useListPlace } from "../hooks/useListPlace";
 import { BentoStats } from "../components/BentoStats";
 import { BackLink } from "../components/BackLink";
 import { DeathSummaryView } from "../components/DeathSummaryView";
+import { KillMap } from "../components/KillMap";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useSplashSrc } from "../hooks/useSplashSrc";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import {
   formatDuration,
+  formatGames,
   formatNumber,
   formatPatch,
   formatPlain,
@@ -66,6 +70,7 @@ import AugmentIcon from "../components/AugmentIcon";
 import ChampionIcon from "../components/ChampionIcon";
 import ItemIcon from "../components/ItemIcon";
 import { MATCH_LIST_CLASS, MatchCard, MatchCardHeader } from "../components/MatchCard";
+import { ReadError } from "../components/ReadError";
 import RuneIcon from "../components/RuneIcon";
 import { PeriodButtons } from "../components/PeriodButtons";
 import QueueSelect from "../components/QueueSelect";
@@ -285,7 +290,8 @@ function SummaryPanels({ detail, mode }: { detail: ChampionDetailStats; mode: Da
   );
 }
 
-// Tile for one item, augment or champion: icon, name, sample, and a win rate bar
+// Tile for one item, augment or champion: icon, name, sample, and a win rate bar. Augments come
+// without `wins`: Riot forbids showing their win rates.
 function RateTile({
   icon,
   name,
@@ -296,10 +302,10 @@ function RateTile({
   icon: ReactNode;
   name: string;
   games: number;
-  wins: number;
+  wins?: number;
   to?: string;
 }) {
-  const rate = games > 0 ? (wins / games) * 100 : 0;
+  const rate = wins != null && games > 0 ? (wins / games) * 100 : null;
   const mode = useQualityMode();
   const className =
     "group flex min-w-0 animate-in fade-in-0 flex-col gap-2 rounded-card border border-transparent bg-white/[0.035] px-2 py-2 text-left duration-300 hover:border-lol-border-hover";
@@ -312,16 +318,24 @@ function RateTile({
             {name}
           </span>
           <span className="block text-[13px] tabular-nums text-lol-text-bright/80">
-            {formatNumber(games)}x · <WinRate rate={rate} games={games} mode={mode} />
+            {formatNumber(games)}x
+            {rate != null && (
+              <>
+                {" "}
+                · <WinRate rate={rate} games={games} mode={mode} />
+              </>
+            )}
           </span>
         </span>
       </span>
-      <span className="mx-1 h-[3px] overflow-hidden rounded-full bg-white/10">
-        <i
-          className="block h-full"
-          style={{ width: `${rate}%`, backgroundColor: rateColor(rate, games, mode) }}
-        />
-      </span>
+      {rate != null && (
+        <span className="mx-1 h-[3px] overflow-hidden rounded-full bg-white/10">
+          <i
+            className="block h-full"
+            style={{ width: `${rate}%`, backgroundColor: rateColor(rate, games, mode) }}
+          />
+        </span>
+      )}
     </>
   );
   return to ? (
@@ -527,7 +541,7 @@ function EveryoneBuild({
         )}
       </Section>
       {hasAugments && (
-        <Section title="Augments by win rate" hint={best}>
+        <Section title="Most picked augments" hint={hint}>
           {data.augments.length > 0 ? (
             <div className="grid grid-cols-1 gap-2">
               {data.augments.map((augment) => (
@@ -537,7 +551,6 @@ function EveryoneBuild({
                   icon={<AugmentIcon augmentId={augment.id} size={38} />}
                   name={getAugmentName(augmentData, augment.id)}
                   games={augment.games}
-                  wins={augment.wins}
                 />
               ))}
             </div>
@@ -547,6 +560,168 @@ function EveryoneBuild({
         </Section>
       )}
     </div>
+  );
+}
+
+const ORDER_TITLES = ["First item", "Second item", "Third item"];
+const ENEMY_TYPE_LABELS: Record<EnemyTeamType, { title: string; note: string }> = {
+  tanky: { title: "Tanky teams", note: "damage absorbed per death" },
+  magic: { title: "Magic teams", note: "share of magic damage" },
+  physical: { title: "Physical teams", note: "share of physical damage" },
+  healing: { title: "Healing teams", note: "healing per minute" },
+  crowdControl: { title: "Crowd control teams", note: "crowd control per minute" },
+};
+
+// An item with one or two figures, in the lists of what everyone builds
+function ItemShare({
+  itemId,
+  patch,
+  value,
+  note,
+}: {
+  itemId: number;
+  patch?: string;
+  value: string;
+  note: string;
+}) {
+  const itemData = useItemData(patch);
+  return (
+    <Link
+      to={`/items/${itemId}`}
+      className="flex min-w-0 items-center gap-2.5 rounded-tile border border-transparent bg-white/[0.035] px-2 py-1.5 hover:border-lol-border-hover"
+    >
+      <ItemIcon itemId={itemId} size={34} patch={patch} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-body text-lol-text-bright">
+          {getItemName(itemData, itemId)}
+        </span>
+        <span className="block truncate text-caption tabular-nums text-lol-text">{note}</span>
+      </span>
+      <span className="text-body font-semibold tabular-nums text-lol-text-bright">{value}</span>
+    </Link>
+  );
+}
+
+// The order everyone buys items and maxes skills in, and what changes with the enemy team
+function EveryoneBuildOrder({
+  championId,
+  queue,
+  patch,
+}: {
+  championId: number;
+  queue: number;
+  patch?: string;
+}) {
+  const { data, loading, error, refetch } = useScopedIpc(
+    () => window.api.getChampionBuilds(championId, queue, patch),
+    [championId, queue, patch],
+  );
+  if (error && !data)
+    return <ReadError text="The build order could not be loaded." onRetry={refetch} />;
+  if (loading || !data) return <Empty text="Loading…" />;
+  const { slots, skills, skillGames } = data.order;
+  const percent = (part: number, all: number) => `${((part / all) * 100).toFixed(0)}%`;
+  const time = (ms: number) => formatDuration(Math.round(ms / 1000));
+  return (
+    <>
+      <Section
+        title="Build order"
+        hint="Finished items without boots · share of games · all players"
+      >
+        {slots[0].games > 0 ? (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {slots.map((slot, i) => (
+              <div key={ORDER_TITLES[i]} className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-body font-semibold text-lol-text-bright">
+                    {ORDER_TITLES[i]}
+                  </h3>
+                  <span className="text-caption tabular-nums text-lol-text">
+                    {slot.games > 0 && `avg ${time(slot.avgMs)} · `}
+                    {formatGames(slot.games)}
+                  </span>
+                </div>
+                {slot.items.map((item) => (
+                  <ItemShare
+                    key={item.id}
+                    itemId={item.id}
+                    patch={patch}
+                    value={percent(item.games, slot.games)}
+                    note={`${formatGames(item.games)} · at ${time(item.avgMs)}`}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <Empty text="No saved purchases with this champion" />
+        )}
+        {skills.length > 0 && (
+          <div className="mt-4">
+            <div className="mb-1.5 flex items-baseline justify-between gap-2">
+              <h3 className="text-body font-semibold text-lol-text-bright">Skills maxed first</h3>
+              <span className="text-caption tabular-nums text-lol-text">
+                {formatGames(skillGames)}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {skills.map((row) => (
+                <div
+                  key={row.order}
+                  className="flex items-center justify-between gap-2 rounded-tile bg-white/[0.035] px-3 py-2 tabular-nums"
+                >
+                  <span className="text-body font-semibold text-lol-text-bright">
+                    {[...row.order].join(" › ")}
+                  </span>
+                  <span className="text-caption text-lol-text">
+                    <b className="text-lol-text-bright">{percent(row.games, skillGames)}</b> ·{" "}
+                    {formatGames(row.games)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </Section>
+      {data.enemyTypes.length > 0 && (
+        <Section
+          title="Items by enemy team"
+          hint={`Top quarter of teams of each kind · all players · min ${ENEMY_TYPE_MIN_GAMES} games`}
+        >
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 min-[1700px]:grid-cols-5">
+            {data.enemyTypes.map(({ type, games, items }) => (
+              <div key={type} className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3
+                    title={`Ranked by ${ENEMY_TYPE_LABELS[type].note}`}
+                    className="text-body font-semibold text-lol-text-bright"
+                  >
+                    {ENEMY_TYPE_LABELS[type].title}
+                  </h3>
+                  <span className="shrink-0 text-caption tabular-nums text-lol-text">
+                    {formatGames(games)}
+                  </span>
+                </div>
+                {items.map((item) => (
+                  <ItemShare
+                    key={item.id}
+                    itemId={item.id}
+                    patch={patch}
+                    value={`${item.share.toFixed(0)}%`}
+                    note={`usually ${item.usual.toFixed(0)}% · ${formatGames(item.games)}`}
+                  />
+                ))}
+                {items.length === 0 && (
+                  <p className="py-2 text-caption text-fg-subtle">
+                    {games < ENEMY_TYPE_MIN_GAMES ? "Not enough games" : "Nothing stands out"}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+    </>
   );
 }
 
@@ -592,7 +767,7 @@ function ProfileBar({
   );
 }
 
-// Who the champion beats and loses to, and what it does more of, over every participant
+// Who the champion beats, loses to and wins with, and what it does more of, over every participant
 function EveryoneMatchups({
   championId,
   queue,
@@ -612,11 +787,12 @@ function EveryoneMatchups({
   const scope = Object.values(MODES).find((m) => m.queue === queue);
   const hint = `All players · ${scope?.label ?? modeLabel(queue)} · ${patch ? `patch ${formatPatch(patch)}` : "all time"}`;
   return (
-    <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-2">
       {(
         [
           ["Strong against", data.strongAgainst],
           ["Weak against", data.weakAgainst],
+          ["Strong together with", data.strongWith],
         ] as const
       ).map(([title, rows]) => (
         <Section key={title} title={title} hint={`${hint} · min ${TIER_MIN_GAMES} games`}>
@@ -880,6 +1056,7 @@ export default function ChampionDetail() {
           </p>
         )}
         {id !== null && <EveryoneBuild championId={id} queue={everyoneQueue} patch={patch} />}
+        {id !== null && <EveryoneBuildOrder championId={id} queue={everyoneQueue} patch={patch} />}
         {id !== null && <EveryoneMatchups championId={id} queue={everyoneQueue} patch={patch} />}
       </div>
     );
@@ -1154,7 +1331,10 @@ export default function ChampionDetail() {
           )}
         </div>
         {id !== null && buildScope === "everyone" && (
-          <EveryoneBuild championId={id} queue={everyoneQueue} patch={patch} />
+          <>
+            <EveryoneBuild championId={id} queue={everyoneQueue} patch={patch} />
+            <EveryoneBuildOrder championId={id} queue={everyoneQueue} patch={patch} />
+          </>
         )}
         <div
           className={`grid grid-cols-1 gap-[var(--theme-space-gap)] ${hasAugments ? "xl:grid-cols-3" : "xl:grid-cols-2"}`}
@@ -1190,7 +1370,6 @@ export default function ChampionDetail() {
                           icon={<AugmentIcon augmentId={a.augment_id} size={38} />}
                           name={getAugmentName(augmentData, a.augment_id)}
                           games={a.picks}
-                          wins={a.wins}
                         />
                       ))}
                     </div>
@@ -1305,6 +1484,16 @@ export default function ChampionDetail() {
             />
           </Section>
         </div>
+
+        <KillMap
+          filter={{
+            queue: scopedQueue,
+            account,
+            days: DEATH_DAYS[timePeriod],
+            patch,
+            championId: id,
+          }}
+        />
 
         <div id="champion-games" className="scroll-mt-4">
           <section className="app-tile min-w-0">

@@ -23,7 +23,7 @@ import {
   skillOrder,
 } from "../src/shared/match-build.ts";
 import { deathInsights, heroSentence, pentakillMs } from "../src/shared/match-insights.ts";
-import { groupTeammates } from "../src/shared/groups.ts";
+import { groupGames, groupTeammates } from "../src/shared/groups.ts";
 import {
   breakdown,
   dayStart,
@@ -115,8 +115,18 @@ assert.equal(premadeGroups(undefined).size, 0);
   ]);
   assert.equal(groups.length, 1);
   assert.deepEqual(
-    [groups[0].names, groups[0].games, groups[0].wins, groups[0].kills, groups[0].lastGameId],
-    [["A", "B"], 2, 1, 4, 2],
+    [groups[0].names, groups[0].games, groups[0].wins, groups[0].kills],
+    [["A", "B"], 2, 1, 4],
+  );
+  // The group's page shows the games its row counts
+  assert.deepEqual(
+    groupGames([row(1, "a"), row(1, "b"), row(2, "b"), row(2, "a"), row(3, "a")], groups[0].id).map(
+      (team) => [team[0].game_id, team.map((r) => r.key)],
+    ),
+    [
+      [1, ["a", "b"]],
+      [2, ["a", "b"]],
+    ],
   );
 }
 

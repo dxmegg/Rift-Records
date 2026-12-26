@@ -202,6 +202,7 @@ function buildGroups(data: RecordsData, scopedQueue: number | undefined): Group[
         stat("gold", "Most gold", "earned in one game", bests.gold),
         stat("cs", "Most CS", "creeps killed", bests.cs),
         stat("csPerMinute", "Best CS/min", "farming pace", bests.csPerMinute),
+        extra("comeback", "Biggest comeback", "gold behind before winning"),
         stat("goldPerMinute", "Best gold/min", "income pace", data.goldPerMinute),
         stat("damagePerGold", "Best damage per gold", "to champions", data.damagePerGold),
         extra("goldSpent", "Most gold spent", "in one game"),

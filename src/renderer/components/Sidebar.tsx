@@ -3,6 +3,7 @@ import {
   Award,
   Backpack,
   BadgeCheck,
+  CalendarDays,
   Component,
   Crown,
   Flag,
@@ -31,6 +32,7 @@ export const NAV_ICONS: Record<string, NavIcon> = {
   "/masteries": Award,
   "/friends": Handshake,
   "/trends": TrendingUpIcon,
+  "/season-recap": CalendarDays,
   "/ranking": Crown,
   "/online-records": Medal,
   "/tier-list/champions": Swords,
@@ -55,10 +57,11 @@ export const TABS: Record<string, string> = {
   "/masteries": "Masteries",
   "/friends": "Friends & Foes",
   "/trends": "Trends",
+  "/season-recap": "Season Recap",
   "/ranking": "Ranking",
   "/online-records": "Records",
   "/tier-list/champions": "Best Champions",
-  "/tier-list/augments": "Best Augments",
+  "/tier-list/augments": "Most Picked",
   "/tier-list/items": "Best Items",
   "/tier-list/runes": "Best Runes",
   "/misc": "Others’ picks",
@@ -91,7 +94,7 @@ export const NAV_GROUPS = [
   {
     id: "analytics",
     railLabel: "Analytics",
-    paths: ["/trends", "/misc"],
+    paths: ["/trends", "/season-recap", "/misc"],
   },
   {
     id: "tierlist",
@@ -116,7 +119,7 @@ export const NAV_GROUPS = [
 export const LIVE_PATH = "/test";
 
 // The pages reached through the Dev tab keep its top bar button lit
-export const WIP_PATHS = ["/wip", "/debug", "/season-recap"];
+export const WIP_PATHS = ["/wip", "/debug"];
 
 export const isPathActive = (pathname: string, to: string) =>
   pathname === to || pathname.startsWith(`${to}/`);
