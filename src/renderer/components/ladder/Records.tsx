@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import {
   LADDER_RECORD_GROUPS,
   LADDER_SITE_URL,
@@ -9,13 +9,20 @@ import {
   type LadderRecordCard,
   type LadderRecordEntry,
 } from "../../../shared/ladder";
-import { formatNumber, formatDuration, formatDate, formatKDA } from "../../lib/format";
+import {
+  formatNumber,
+  formatDuration,
+  formatDate,
+  formatFullDate,
+  formatKDA,
+} from "../../lib/format";
 import { formatPeak, showEmptyRecord } from "../../lib/liveStats";
 import { motionOff } from "../../lib/motion";
-import { recordCategories } from "../../lib/gamePalettes";
 import { CHAMPION_SPLASH_URL } from "../../lib/constants";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import ChampionIcon from "../ChampionIcon";
+import { FilterChip } from "../FilterChip";
+import SummonerIcon from "../SummonerIcon";
 import { EmptyState } from "../EmptyState";
 import { Title } from "../live/shared";
 
@@ -93,19 +100,36 @@ export function Records({
   mode: LadderMode;
 }) {
   const champions = useChampionData();
+  const [category, setCategory] = useState("");
+  const filters = useRef<HTMLElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const best = ([key]: LadderRecordCard) => data.records[key]?.[0];
   const hasRecord = (card: LadderRecordCard) => best(card)?.value > 0;
   const held = cards.filter(hasRecord);
   if (!held.length) return <EmptyState text="No records in this period." variant="roomy" />;
   const top = featured.flatMap((key) => held.filter(([id]) => id === key));
-  const holders = new Map<number, string[]>();
+  const holders = new Map<number | string, { entry: LadderRecordEntry; titles: string[] }>();
   for (const card of held) {
-    const id = best(card).championId;
-    holders.set(id, [...(holders.get(id) ?? []), card[1]]);
+    if (card[0] === "longestGame") continue;
+    const entry = best(card);
+    const id = entry.id ?? riotIdKey(entry.gameName, entry.tagLine);
+    const holder = holders.get(id) ?? { entry, titles: [] };
+    holder.titles.push(card[1]);
+    holders.set(id, holder);
   }
-  const link = ({ platform, gameId }: LadderRecordEntry) => ({
-    href: `${LADDER_SITE_URL}/#match?${new URLSearchParams({ platform, gameId: String(gameId), period, mode })}`,
+  const broken = held
+    .flatMap((card) => {
+      const previous = data.previous?.[card[0]];
+      return previous ? [{ card, current: best(card), previous }] : [];
+    })
+    .sort((a, b) => b.current.playedMs - a.current.playedMs)
+    .slice(0, 5);
+  const link = ({
+    platform,
+    gameId,
+    id,
+  }: Pick<LadderRecordEntry, "platform" | "gameId" | "id">) => ({
+    href: `${LADDER_SITE_URL}/#match?${new URLSearchParams({ platform, gameId: String(gameId), period, mode, ...(id && { player: String(id) }) })}`,
     target: "_blank",
     rel: "noreferrer",
   });
@@ -139,6 +163,43 @@ export function Records({
 
   function recordCard(card: LadderRecordCard) {
     const [key, title, hint] = card;
+    if (key === "longestGame" && data.longestGames?.length) {
+      return (
+        <article key={key} className="min-w-0 rounded-panel bg-lol-card p-4">
+          <h3 className="text-title font-semibold text-lol-text-bright">{title}</h3>
+          <p className="mb-2 text-caption text-lol-text">One place per match · both teams</p>
+          {data.longestGames.map((game, i) => (
+            <a
+              key={game.platform + game.gameId}
+              {...link(game)}
+              className="block border-t border-line py-2 hover:bg-card-active"
+              title={formatFullDate(game.playedMs)}
+            >
+              <div className="mb-1.5 flex items-center gap-2 text-caption text-lol-text">
+                #{i + 1}
+                <strong
+                  className={`mr-auto tabular-nums ${i ? "text-title text-lol-text-bright" : "text-section text-accent"}`}
+                >
+                  {formatDuration(game.value)}
+                </strong>
+                {formatDate(game.playedMs)}
+              </div>
+              <div className="grid grid-cols-10 gap-0.5">
+                {game.participants.map((p, index) => (
+                  <span
+                    key={index}
+                    className={`flex justify-center border-b-2 pb-1 ${index < 5 ? "border-lol-assist" : "border-lol-loss"}`}
+                    title={`${p.gameName || "Hidden player"} · ${getChampionName(champions, p.championId)}`}
+                  >
+                    <ChampionIcon championId={p.championId} size={26} className="rounded-tile" />
+                  </span>
+                ))}
+              </div>
+            </a>
+          ))}
+        </article>
+      );
+    }
     const [first, ...others] = data.records[key] ?? [];
     if (!first || first.value <= 0) return null;
     return (
@@ -146,7 +207,7 @@ export function Records({
         <a
           {...link(first)}
           title="Open the match on Rift Ladder"
-          className="on-art group relative flex min-h-56 flex-col justify-between gap-5 p-5 hover:bg-card-active"
+          className="on-art group relative flex min-h-48 flex-col justify-between gap-5 p-5 hover:bg-card-active"
         >
           {splash(first.championId)}
           <div className="relative">
@@ -182,10 +243,7 @@ export function Records({
           </div>
         </a>
         {others.length > 0 && (
-          <details className="border-t border-lol-border/40 px-4 py-2 text-caption text-lol-text">
-            <summary className="cursor-pointer py-1 font-semibold hover:text-lol-text-bright">
-              {others.length === 1 ? "Place 2" : `Places 2–${others.length + 1}`}
-            </summary>
+          <div className="border-t border-lol-border/40 px-4 py-2 text-caption text-lol-text">
             <ol start={2}>
               {others.map((entry, i) => (
                 <li key={i}>
@@ -202,7 +260,7 @@ export function Records({
                 </li>
               ))}
             </ol>
-          </details>
+          </div>
         )}
       </article>
     );
@@ -210,7 +268,25 @@ export function Records({
 
   return (
     <div className="flex flex-col gap-5">
-      {top.length > 0 && (
+      <nav
+        ref={filters}
+        aria-label="Record groups"
+        className="sticky top-0 z-20 flex flex-wrap gap-1 rounded-panel bg-lol-card p-2"
+      >
+        {[{ id: "", title: "All records" }, ...LADDER_RECORD_GROUPS].map(({ id, title }) => (
+          <FilterChip
+            key={id}
+            active={category === id}
+            onClick={() => {
+              setCategory(id);
+              filters.current?.closest("main")?.scrollTo({ top: 0, behavior: behavior() });
+            }}
+          >
+            {title}
+          </FilterChip>
+        ))}
+      </nav>
+      {!category && top.length > 0 && (
         <section>
           <Title
             aside={
@@ -265,113 +341,139 @@ export function Records({
           </div>
         </section>
       )}
-      <nav
-        aria-label="Record groups"
-        className="sticky top-0 z-20 flex flex-wrap gap-1 rounded-panel bg-lol-card p-3"
-      >
-        {LADDER_RECORD_GROUPS.map(({ id, title }) => (
-          <button
-            type="button"
-            key={id}
-            onClick={(event) => {
-              const heading = document.getElementById(`online-${id}`);
-              if (!heading) return;
-              // The sticky bar starts below the main pane's 16px top padding.
-              heading.style.scrollMarginTop = `${(event.currentTarget.parentElement?.offsetHeight ?? 0) + 28}px`;
-              heading.focus({ preventScroll: true });
-              heading.scrollIntoView({ behavior: behavior() });
-            }}
-            className="flex items-center gap-1.5 rounded-item bg-card-active px-2.5 py-1.5 text-caption font-semibold text-lol-text hover:text-lol-text-bright"
-          >
-            <i
-              className="size-2 rounded-full"
-              style={{ backgroundColor: recordCategories[id === "teamwork" ? "objectives" : id] }}
-            />
-            {title}
-          </button>
-        ))}
-      </nav>
-      {LADDER_RECORD_GROUPS.map(({ id, title, note, stats }) => {
-        const missing = stats.filter((card) => !hasRecord(card) && showEmptyRecord(card[0]));
-        return (
-          <section key={id}>
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2
-                id={`online-${id}`}
-                tabIndex={-1}
-                className="text-section font-semibold text-lol-text-bright"
-              >
-                {title}
-              </h2>
-              <span className="text-caption text-lol-text">{note}</span>
-            </div>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))] items-start gap-4">
-              {stats.map(recordCard)}
-            </div>
-            {missing.length > 0 && (
-              <details className="mt-3 rounded-card bg-lol-card px-4 py-3 text-body text-lol-text">
-                <summary className="cursor-pointer font-semibold hover:text-lol-text-bright">
-                  No record yet in this period ({missing.length})
-                </summary>
-                <ul className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
-                  {missing.map(([key, label, hint]) => (
-                    <li key={key} className="rounded-item bg-black/25 p-3">
-                      <b className="block text-lol-text-bright">{label}</b>
-                      <span className="text-caption">{hint}</span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
+      {!category && (
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
+          <section className="min-w-0 rounded-panel bg-lol-card p-4">
+            <Title>Recently broken</Title>
+            {!broken.length && (
+              <p className="text-body text-lol-text">
+                No previous results to compare in this period.
+              </p>
             )}
-          </section>
-        );
-      })}
-      <section className="rounded-panel bg-lol-card p-4">
-        <Title>Record holders</Title>
-        <ol className="space-y-1.5">
-          {[...holders]
-            .sort((a, b) => b[1].length - a[1].length)
-            .slice(0, 5)
-            .map(([id, titles], i) => (
-              <li
-                key={id}
-                className="flex items-center gap-3 rounded-card bg-black/25 px-3 py-2 text-lol-text"
-              >
-                {i + 1}
-                <ChampionIcon championId={id} size={46} />
-                <div className="flex-1">
-                  <b className="block text-lol-text-bright">{getChampionName(champions, id)}</b>
-                  <span className="text-caption">{titles.join(" · ")}</span>
-                </div>
-                <b className="text-title text-accent">{titles.length}</b>
-              </li>
-            ))}
-        </ol>
-      </section>
-      <section className="rounded-panel bg-lol-card p-4">
-        <Title>Multikills</Title>
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {Object.entries(multi).map(([key, label]) => {
-            const count = data.multikills[key as keyof typeof multi];
-            return (
-              <div
-                key={key}
-                className="flex flex-col-reverse gap-2 rounded-card bg-black/25 p-4 text-center"
-              >
-                <dt className="text-title text-lol-text">
-                  {label}
-                  <span className="block text-caption">
-                    {(count / data.totalGames).toFixed(2)} per game
+            {broken.map(({ card, current, previous }) => (
+              <div key={card[0]} className="border-t border-line py-2.5">
+                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-1">
+                  <h3 className="text-body font-semibold text-lol-text-bright">{card[1]}</h3>
+                  <span className="text-caption text-lol-text">
+                    {formatFullDate(current.playedMs)}
                   </span>
-                </dt>
-                <dd className="text-section font-semibold text-lol-text-bright">
-                  {formatNumber(count)}
-                </dd>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {[current, previous].map((e, index) => (
+                    <a
+                      key={index}
+                      {...link(e)}
+                      title={formatFullDate(e.playedMs)}
+                      className="flex min-w-0 flex-wrap items-center gap-2 rounded-item text-caption text-lol-text hover:bg-card-active"
+                    >
+                      <ChampionIcon championId={e.championId} size={36} />
+                      <div className="min-w-0 flex-1">
+                        {player(e)}
+                        {getChampionName(champions, e.championId)}
+                      </div>
+                      <div>
+                        {index ? "Previous" : "New"}
+                        <strong
+                          className={`block text-body tabular-nums ${index ? "text-lol-text-bright" : "text-lol-win"}`}
+                        >
+                          {show(card, e)}
+                        </strong>
+                      </div>
+                    </a>
+                  ))}
+                </div>
               </div>
-            );
-          })}
-        </dl>
-      </section>
+            ))}
+          </section>
+          <section className="min-w-0 rounded-panel bg-lol-card p-4">
+            <Title>Record holders</Title>
+            <ol>
+              {[...holders]
+                .sort((a, b) => b[1].titles.length - a[1].titles.length)
+                .slice(0, 5)
+                .map(([id, { entry, titles }], i) => (
+                  <li
+                    key={id}
+                    className="flex items-center gap-3 border-t border-line py-3 text-lol-text"
+                  >
+                    {i + 1}
+                    <SummonerIcon iconId={entry.profileIcon} size={36} />
+                    <div className="min-w-0 flex-1">
+                      {player(entry)}
+                      <span className="line-clamp-2 text-caption" title={titles.join(" · ")}>
+                        {titles.join(" · ")}
+                      </span>
+                    </div>
+                    <b className="text-title text-accent">{titles.length}</b>
+                  </li>
+                ))}
+            </ol>
+          </section>
+        </div>
+      )}
+      {LADDER_RECORD_GROUPS.filter((group) => !category || group.id === category).map(
+        ({ id, title, note, stats }) => {
+          const missing = stats.filter((card) => !hasRecord(card) && showEmptyRecord(card[0]));
+          return (
+            <section key={id}>
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h2
+                  id={`online-${id}`}
+                  tabIndex={-1}
+                  className="text-section font-semibold text-lol-text-bright"
+                >
+                  {title}
+                </h2>
+                <span className="text-caption text-lol-text">{note}</span>
+              </div>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,350px),1fr))] items-start gap-4">
+                {stats.map(recordCard)}
+              </div>
+              {missing.length > 0 && (
+                <details className="mt-3 rounded-card bg-lol-card px-4 py-3 text-body text-lol-text">
+                  <summary className="cursor-pointer font-semibold hover:text-lol-text-bright">
+                    No record yet in this period ({missing.length})
+                  </summary>
+                  <ul className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
+                    {missing.map(([key, label, hint]) => (
+                      <li key={key} className="rounded-item bg-black/25 p-3">
+                        <b className="block text-lol-text-bright">{label}</b>
+                        <span className="text-caption">{hint}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </section>
+          );
+        },
+      )}
+      {!category && (
+        <section className="rounded-panel bg-lol-card p-4">
+          <Title>Multikills</Title>
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {Object.entries(multi).map(([key, label]) => {
+              const count = data.multikills[key as keyof typeof multi];
+              return (
+                <div
+                  key={key}
+                  className="flex flex-col-reverse gap-2 rounded-card bg-black/25 p-4 text-center"
+                >
+                  <dt className="text-title text-lol-text">
+                    {label}
+                    <span className="block text-caption">
+                      {(count / data.totalGames).toFixed(2)} per game
+                    </span>
+                  </dt>
+                  <dd className="text-section font-semibold text-lol-text-bright">
+                    {formatNumber(count)}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </section>
+      )}
     </div>
   );
 }

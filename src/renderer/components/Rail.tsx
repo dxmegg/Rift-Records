@@ -14,6 +14,7 @@ import {
   WrenchIcon,
   ZapIcon,
 } from "./icons";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { type NavIcon, LIVE_PATH, NAV_GROUPS, NAV_ICONS, TABS, isPathActive } from "./Sidebar";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
@@ -253,6 +254,53 @@ function ModeMenu() {
   );
 }
 
+// Mirrors the all-time placement rules in Rift Ladder's src/ranks.ts.
+const thresholds = [
+  ["Ascendant", "2,800+ · #1–3"],
+  ["Sovereign", "2,800+ · #4–10"],
+  ["Mythic", "2,800+ · #11+"],
+  ["Obsidian", "2,400–2,799"],
+  ["Jade", "2,000–2,399"],
+  ["Cobalt", "1,600–1,999"],
+  ["Brass", "1,200–1,599"],
+  ["Pewter", "800–1,199"],
+  ["Copper", "400–799"],
+  ["Scrap", "< 400"],
+];
+
+function RankGuide({ compact }: { compact: boolean }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger aria-label="Rank thresholds" className={rowClass(false, compact)}>
+        <Crown className="size-5 shrink-0 text-lavender" />
+        {compact ? "Ranks" : "Rank thresholds"}
+      </TooltipTrigger>
+      <TooltipContent
+        side="right"
+        align="end"
+        collisionPadding={10}
+        className="w-72 rounded-panel border-line bg-lol-card p-4 text-lol-text shadow-xl"
+      >
+        <h2 className="text-title font-semibold text-lol-text-bright">Rift Valor · RV</h2>
+        <p className="my-2">
+          All-time rank after 10 games in a mode. Each division from IV to I takes 100 RV.
+        </p>
+        <dl>
+          {thresholds.map(([tier, range]) => (
+            <div
+              key={tier}
+              className="flex items-center justify-between border-t border-line py-1.5"
+            >
+              <dt className="font-semibold text-lol-text-bright">{tier}</dt>
+              <dd className="tabular-nums">{range}</dd>
+            </div>
+          ))}
+        </dl>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 // The permanent left column: brand, scope, every page in five groups, and the utilities at the bottom
 export function Rail({ collapsed }: { collapsed: boolean }) {
   const { pathname } = useLocation();
@@ -376,6 +424,7 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
             : "gap-0.5 border-t border-line px-3 py-3"
         }`}
       >
+        <RankGuide compact={compact} />
         <Item
           to="/tools"
           label="Tools"

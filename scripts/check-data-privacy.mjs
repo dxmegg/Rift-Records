@@ -444,12 +444,23 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
     assists: 6,
     win: true,
   };
-  assert.equal(new Set(LADDER_RECORD_STATS).size, 86);
-  for (const key of ["fastestLoss", "fastestWin", "flawless"])
+  assert.equal(new Set(LADDER_RECORD_STATS).size, 85);
+  for (const key of ["fastestLoss", "fastestWin", "flawless", "shutdown"])
     assert.ok(!LADDER_RECORD_STATS.includes(key));
   const totals = { totalGames: 1, multikills: { doubles: 2, triples: 1, quadras: 0, pentas: 0 } };
+  const game = {
+    platform: "euw1",
+    gameId: 1,
+    playedMs: 1,
+    value: 900,
+    participants: Array(10).fill({ gameName: "", championId: 1 }),
+  };
   const records = [
     [{ ...totals, records: {} }, true],
+    [{ ...totals, records: {}, previous: { kills: entry }, longestGames: [game] }, true],
+    [{ ...totals, records: {}, previous: { kills: { ...entry, id: "1" } } }, false],
+    [{ ...totals, records: {}, longestGames: [{ ...game, participants: [] }] }, false],
+    [{ ...totals, records: {}, longestGames: [{ ...game, platform: "invalid" }] }, false],
     [{ ...totals, records: { points: [entry], pentas: [], raw_omnivamp: [entry] } }, true],
     [{ ...totals, records: { winStreak: [{ ...entry, since: "1" }] } }, false],
     [{ ...totals, records: { raw_armor: [{ ...entry, value: null }] } }, false],
