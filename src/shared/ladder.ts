@@ -124,7 +124,6 @@ export const LADDER_RECORD_GROUPS = [
       ["killingSpree", "Longest killing spree", "kills without dying", "whole"],
       ["longestAlive", "Longest time alive", "without dying", "clock"],
       ["soloKills", "Most solo kills", "without help", "whole"],
-      ["shutdown", "Biggest shutdown", "bounty gold from one kill", "whole"],
     ],
   },
   {
@@ -242,6 +241,7 @@ export const LADDER_RECORD_STATS = LADDER_RECORD_GROUPS.flatMap((group): LadderR
 export type LadderRecordStat = (typeof LADDER_RECORD_STATS)[number];
 
 export type LadderRecordEntry = {
+  id?: number;
   gameName: string;
   tagLine: string;
   profileIcon: number;
@@ -258,6 +258,14 @@ export type LadderRecordEntry = {
 };
 
 export type LadderRecords = {
+  previous?: Partial<Record<LadderRecordStat, LadderRecordEntry>>;
+  longestGames?: {
+    platform: string;
+    gameId: number;
+    playedMs: number;
+    value: number;
+    participants: { championId: number; gameName: string }[];
+  }[];
   records: Record<LadderRecordStat, LadderRecordEntry[]>;
   totalGames: number;
   multikills: Record<"doubles" | "triples" | "quadras" | "pentas", number>;
@@ -358,6 +366,7 @@ const isRecordEntry = (value: unknown): boolean =>
   typeof value.platform === "string" &&
   LADDER_PLATFORMS.includes(value.platform) &&
   typeof value.win === "boolean" &&
+  optional(value.id, Number.isSafeInteger) &&
   optional(value.since, Number.isFinite) &&
   hasNumbers(value, [
     "profileIcon",
@@ -379,9 +388,33 @@ export function isLadderRecords(value: unknown): value is LadderRecords {
     !hasNumbers(value.multikills, ["doubles", "triples", "quadras", "pentas"])
   )
     return false;
-  const { records } = value;
-  return LADDER_RECORD_STATS.every((stat) =>
-    optional(records[stat], (list) => Array.isArray(list) && list.every(isRecordEntry)),
+  const { records, previous, longestGames } = value;
+  if (previous !== undefined && (!isRecord(previous) || Array.isArray(previous))) return false;
+  return (
+    optional(
+      longestGames,
+      (games) =>
+        Array.isArray(games) &&
+        games.length <= 5 &&
+        games.every(
+          (game) =>
+            isRecord(game) &&
+            typeof game.platform === "string" &&
+            LADDER_PLATFORMS.includes(game.platform) &&
+            hasNumbers(game, ["gameId", "playedMs", "value"]) &&
+            Array.isArray(game.participants) &&
+            game.participants.length === 10 &&
+            game.participants.every(
+              (p: unknown) =>
+                isRecord(p) && typeof p.gameName === "string" && Number.isFinite(p.championId),
+            ),
+        ),
+    ) &&
+    LADDER_RECORD_STATS.every(
+      (stat) =>
+        optional(records[stat], (list) => Array.isArray(list) && list.every(isRecordEntry)) &&
+        optional(previous?.[stat], isRecordEntry),
+    )
   );
 }
 

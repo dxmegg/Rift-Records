@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.9 (2026-12-27)
+
+- Online Records now shows all five places on each card. Filter by category, see who holds the most records and compare new records with the previous results.
+- Longest game now ranks five distinct matches and shows both teams. Biggest shutdown has been removed from Online Records.
+- Hover over Rank thresholds in the sidebar to see the Rift Valor requirements for each rank.
+
 ## 1.3.8 (2026-12-26)
 
 - Online Records now shows the same categories as Rift Ladder, with the top five players in each category and links to their matches.

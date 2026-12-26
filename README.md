@@ -19,6 +19,11 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.9**
+
+- **(IMPROVED)** Online Records shows the top five, previous records, leading players and five distinct longest matches.
+- **(NEW)** Check Rift Valor rank thresholds in the sidebar.
+
 **1.3.8**
 
 - **(IMPROVED)** Online Records matches Rift Ladder and fills in missing stats for games you shared
@@ -40,14 +45,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(NEW)** Build order, items by enemy team and strong partners on champion pages; patch changes in Best Champions
 - **(IMPROVED)** Last Game, friend pages and Live Game show more of your own history
 - **(REMOVED)** Augment win rates, which Riot does not allow; pick rates take their place
-
-**1.3.4**
-
-- **(NEW)** Tier List group with champions, augments, items and runes; Runes page
-- **(NEW)** 30 achievements, 24 Personal Best records, champion matchups and role filter
-- **(IMPROVED)** Far more data on the match page and in Live Game; correct Summoner's Rift lanes
-- **(CHANGED)** Calmer, more consistent look on every page
-- Various small fixes
 
 ## Features
 
