@@ -1,7 +1,7 @@
 import { SESSION_GAP_MS } from "../../shared/session.ts";
 import { useViewState } from "../hooks/useViewState";
 import { QualityValue } from "./QualityValue";
-import { rateColor, rateTier, WinRate } from "./TrendRate";
+import { rateColor, rateTier } from "./TrendRate";
 import { qualityClass } from "../lib/quality";
 import { qualityMode } from "../../shared/queues";
 import { useScopedIpc } from "../hooks/useIpc";
@@ -31,7 +31,7 @@ const SESSION_ICONS = 14;
 const AUGMENTS_COLLAPSED = 5;
 // Name column is capped so Picks sits right beside it and the champions fill the middle
 const AUGMENT_COLS =
-  "grid-cols-[minmax(160px,1.4fr)_46px_138px_minmax(90px,1fr)_56px_72px_minmax(96px,1fr)_32px]";
+  "grid-cols-[minmax(160px,1.4fr)_minmax(80px,1fr)_minmax(138px,1fr)_minmax(96px,1fr)_40px]";
 
 const RARITIES = [
   {
@@ -54,10 +54,9 @@ const RARITIES = [
   },
 ];
 
-type AugmentSort = "picks" | "winrate" | "score";
+type AugmentSort = "picks" | "score";
 const SORTS: Array<{ id: AugmentSort; label: string }> = [
   { id: "picks", label: "Most picked" },
-  { id: "winrate", label: "Win rate" },
   { id: "score", label: "Rating" },
 ];
 
@@ -84,50 +83,46 @@ export const ProfileAugments = memo(function ProfileAugments({
     const filtered = (stats ?? []).filter(
       (s) => !rarity || augmentData[s.augment_id]?.rarity === rarity,
     );
-    // Win rate and score over one or two picks are noise, so those sorts need a small sample
-    const pool = sort === "picks" ? filtered : filtered.filter((s) => s.picks >= 3);
-    const key = (s: AugmentStats) =>
-      sort === "winrate" ? rate(s.wins, s.picks) : sort === "score" ? (s.avgScore ?? -1) : s.picks;
+    // A score over one or two picks is noise, so that sort needs a small sample
+    const pool = sort === "score" ? filtered.filter((s) => s.picks >= 3) : filtered;
+    const key = (s: AugmentStats) => (sort === "score" ? (s.avgScore ?? -1) : s.picks);
     return [...pool].sort((a, b) => key(b) - key(a) || b.picks - a.picks);
   }, [stats, rarity, sort, augmentData]);
 
   const maxPicks = Math.max(1, ...(stats ?? []).map((s) => s.picks));
-  // Win rate over every augment pick, the baseline for the "vs average" column
-  const overallRate = rate(
-    (stats ?? []).reduce((sum, s) => sum + s.wins, 0),
-    (stats ?? []).reduce((sum, s) => sum + s.picks, 0),
-  );
-  // Signature pick, best and weakest win rate, the last two only over augments with a real sample
+  // Signature pick, highest rating and KDA, the last two only over augments with a real sample
   const highlights = useMemo(() => {
     const all = stats ?? [];
     const sampled = all.filter((s) => s.picks >= 5);
     const top = (rows: AugmentStats[], key: (s: AugmentStats) => number) =>
       rows.length ? rows.reduce((a, b) => (key(b) > key(a) ? b : a)) : undefined;
     const signature = top(all, (s) => s.picks);
-    const winning = top(sampled, (s) => rate(s.wins, s.picks));
-    const weakest = top(sampled, (s) => -rate(s.wins, s.picks));
-    const good = "text-lol-crimson-bright";
+    const rated = top(
+      sampled.filter((s) => s.avgScore != null),
+      (s) => s.avgScore ?? 0,
+    );
+    const kda = (s: AugmentStats) =>
+      ((s.kills ?? 0) + (s.assists ?? 0)) / Math.max(s.deaths ?? 0, 1);
+    const cleanest = top(sampled, kda);
     return [
       signature && {
         label: "Signature pick",
-        tone: good,
+        tone: "text-lol-crimson-bright",
         row: signature,
-        detail: `${signature.picks} picks · ${rate(signature.wins, signature.picks).toFixed(1)}% win rate`,
+        detail: `${signature.picks} picks`,
       },
-      winning && {
-        label: "Winning edge",
-        tone: "text-lol-win",
-        row: winning,
-        detail: `${rate(winning.wins, winning.picks).toFixed(1)}% win rate over ${winning.picks} picks`,
+      rated && {
+        label: "Highest rating",
+        tone: "text-lol-text",
+        row: rated,
+        detail: `${(rated.avgScore ?? 0).toFixed(0)} rating over ${rated.picks} picks`,
       },
-      // With one sampled augment, or all level, the best and the weakest are the same one
-      weakest !== winning &&
-        weakest && {
-          label: "Weakest pick",
-          tone: "text-lol-loss-text",
-          row: weakest,
-          detail: `${rate(weakest.wins, weakest.picks).toFixed(1)}% win rate over ${weakest.picks} picks`,
-        },
+      cleanest && {
+        label: "Highest KDA",
+        tone: "text-lol-text",
+        row: cleanest,
+        detail: `${kda(cleanest).toFixed(2)} KDA over ${cleanest.picks} picks`,
+      },
     ].filter((h): h is Exclude<typeof h, false | undefined> => Boolean(h));
   }, [stats]);
   const rarityPicks = useMemo(() => {
@@ -178,24 +173,20 @@ export const ProfileAugments = memo(function ProfileAugments({
             No augments for this selection.
           </p>
         ) : (
-          // The columns need 720px: a narrow window scrolls them instead of cutting them off
+          // The columns need 600px: a narrow window scrolls them instead of cutting them off
           <div className="overflow-x-auto">
-            <div className="min-w-[760px]">
+            <div className="min-w-[600px]">
               <div
                 className={`grid ${AUGMENT_COLS} items-center gap-x-2 px-2 pb-1.5 font-display text-label font-bold text-lol-text`}
               >
                 <span>Augment</span>
                 <span className="text-right">Picks</span>
                 <span>Most played on</span>
-                <span>Win rate</span>
-                <span>vs avg</span>
-                <span>Record</span>
                 <span>Avg K / D / A</span>
                 <span className="text-right">Score</span>
               </div>
               <div className="divide-y divide-line overflow-hidden rounded-card border border-line">
                 {visible.map((s) => {
-                  const wr = rate(s.wins, s.picks);
                   const meta = augmentData[s.augment_id];
                   const tone = RARITIES.find((r) => r.key === meta?.rarity);
                   return (
@@ -251,33 +242,6 @@ export const ProfileAugments = memo(function ProfileAugments({
                             </span>
                           </div>
                         ))}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <b className="w-14 tabular-nums text-caption">
-                          <WinRate rate={wr} games={s.picks} mode={qualityMode(queue)} />
-                        </b>
-                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-                          <i
-                            className="block h-full"
-                            style={{
-                              width: `${wr}%`,
-                              backgroundColor: rateColor(wr, s.picks, qualityMode(queue)),
-                            }}
-                          />
-                        </div>
-                      </div>
-                      <b
-                        className={`whitespace-nowrap text-caption tabular-nums ${wr - overallRate > -0.05 ? "text-lol-win" : "text-lol-loss-text"}`}
-                      >
-                        {wr - overallRate > -0.05 ? "+" : ""}
-                        {Math.abs(wr - overallRate) < 0.05
-                          ? "0.0"
-                          : (wr - overallRate).toFixed(1)}{" "}
-                        pp
-                      </b>
-                      <div className="whitespace-nowrap tabular-nums text-caption">
-                        <span className="text-lol-win">{s.wins}W</span>{" "}
-                        <span className="text-lol-loss-text">{s.picks - s.wins}L</span>
                       </div>
                       <div className="whitespace-nowrap">
                         {s.kills != null && s.deaths != null && s.assists != null ? (

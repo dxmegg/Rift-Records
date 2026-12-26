@@ -84,7 +84,7 @@ const TABS = [
     id: "augments",
     title: "Augments",
     about:
-      "The augments you take: what you pick most, which ones win, what is rising or fading (against the period before, or the last 30 days for a year or all time), and how rare your picks are.",
+      "The augments you take: what you pick most, what you take together, what is rising or fading (against the period before, or the last 30 days for a year or all time), and how rare your picks are.",
   },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];

@@ -68,7 +68,7 @@ interface TeammateRow {
 }
 
 // Our visible accounts, or just the one picked in the app
-function scopedPuuids(account?: string): string[] {
+export function scopedPuuids(account?: string): string[] {
   const puuids = getVisiblePuuids();
   if (!account || account === "all") return puuids;
   return puuids.filter((puuid) => puuid === account);

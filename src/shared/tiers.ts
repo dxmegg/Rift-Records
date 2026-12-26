@@ -51,3 +51,12 @@ export function tierItemIds(items: Parameters<typeof completedItemIds>[0]): Reco
     }),
   );
 }
+
+// Items that make a build order: the ranked ones without boots, which are bought at any point
+export function coreItemIds(items: Parameters<typeof completedItemIds>[0]): Record<number, number> {
+  return Object.fromEntries(
+    Object.entries(tierItemIds(items)).filter(
+      ([id]) => !items[Number(id)].categories?.includes("Boots"),
+    ),
+  );
+}

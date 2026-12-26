@@ -28,7 +28,6 @@ const FOLDERS = [
   },
   { to: "/debug", name: "Your Profile Redesign", kind: "Demo", text: "Preview with template data" },
   { to: "/runes", name: "Runes", kind: "Working page", text: "Win rates of the runes you used" },
-  { to: "/season-recap", name: "Season Recap", kind: "Empty draft", text: "No content yet" },
 ];
 
 export default function Wip() {

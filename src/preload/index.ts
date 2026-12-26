@@ -372,6 +372,7 @@ const api: ElectronAPI = {
   getItemData: (patch?: string) => ipcRenderer.invoke("dragon:items", patch),
 
   getSummonerSpellData: () => ipcRenderer.invoke("dragon:summoner-spells"),
+  getKillMap: (filter: DeathSummaryFilter) => ipcRenderer.invoke("db:kill-map", filter),
   getDeathSummary: (filter: DeathSummaryFilter) => ipcRenderer.invoke("db:death-summary", filter),
   onDeathProgress: (callback: (progress: { done: number; total: number }) => void) => {
     const handler = (_event: unknown, progress: { done: number; total: number }) =>
@@ -401,6 +402,9 @@ const api: ElectronAPI = {
   getChampionMeta: (championId: number, queue: number, patch?: string) =>
     ipcRenderer.invoke("db:champion-meta", championId, queue, patch),
 
+  getChampionBuilds: (championId: number, queue: number, patch?: string) =>
+    ipcRenderer.invoke("db:champion-builds", championId, queue, patch),
+
   getChampionSkillOrders: (championId: number, patch?: string, queue?: number, account?: string) =>
     ipcRenderer.invoke("db:champion-skill-orders", championId, patch, queue, account),
 
@@ -411,6 +415,10 @@ const api: ElectronAPI = {
     account?: string,
     pick?: TeammatePick,
   ) => ipcRenderer.invoke("db:teammate-stats", queue, relation, timePeriod, account, pick),
+  getTeammateGroup: (id: string, queue?: number, timePeriod?: HomeTimePeriod, account?: string) =>
+    ipcRenderer.invoke("db:teammate-group", id, queue, timePeriod, account),
+  getFriendImpact: (key: string, queue?: number, timePeriod?: HomeTimePeriod, account?: string) =>
+    ipcRenderer.invoke("db:friend-impact", key, queue, timePeriod, account),
   getTeammateGroups: (queue?: number, timePeriod?: HomeTimePeriod, account?: string) =>
     ipcRenderer.invoke("db:teammate-groups", queue, timePeriod, account),
   getScoreSpread: (queue: number, champion: number, puuid?: string) =>
@@ -458,6 +466,9 @@ const api: ElectronAPI = {
 
   getTrendsAugments: (queue?: number, account?: string, timePeriod?: TrendsRange) =>
     ipcRenderer.invoke("db:trends-augments", queue, account, timePeriod),
+
+  getRecapGames: (queue?: number, account?: string) =>
+    ipcRenderer.invoke("db:recap-games", queue, account),
 
   getRecords: (queue?: number, account?: string) =>
     ipcRenderer.invoke("db:records", queue, account),
@@ -540,8 +551,8 @@ const api: ElectronAPI = {
 
   exportData: () => ipcRenderer.invoke("data:export"),
   getDbStats: () => ipcRenderer.invoke("data:get-db-stats"),
-  getAchievementTotals: (queue?: number, account?: string) =>
-    ipcRenderer.invoke("db:achievement-totals", queue, account),
+  getAchievementTotals: (queue?: number, account?: string, without?: number) =>
+    ipcRenderer.invoke("db:achievement-totals", queue, account, without),
   getChallenges: () => ipcRenderer.invoke("lcu:challenges"),
 
   importData: (): Promise<{
@@ -600,6 +611,8 @@ const api: ElectronAPI = {
   sendReport: () => ipcRenderer.invoke("app:send-report"),
   getDatabaseFacts: () => ipcRenderer.invoke("db:facts"),
   copyText: (text: string) => ipcRenderer.invoke("app:copy-text", text),
+  copyImage: (area: { x: number; y: number; width: number; height: number }) =>
+    ipcRenderer.invoke("app:copy-image", area),
   saveReport: (text: string, data: unknown) => ipcRenderer.invoke("app:save-report", text, data),
   openLogsFolder: () => ipcRenderer.invoke("app:open-logs-folder"),
   openProgramFolder: () => ipcRenderer.invoke("app:open-program-folder"),

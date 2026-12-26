@@ -8,7 +8,7 @@ import ChampionIcon from "../components/ChampionIcon";
 import { EmptyState } from "../components/EmptyState";
 import ItemIcon from "../components/ItemIcon";
 import { Panel } from "../components/Panel";
-import PatchSelect from "../components/PatchSelect";
+import PatchSelect, { usePatches } from "../components/PatchSelect";
 import { QualityModeContext, useQualityMode } from "../components/QualityValue";
 import { ReadError } from "../components/ReadError";
 import RuneTip from "../components/RuneTip";
@@ -30,14 +30,19 @@ import { useViewState } from "../hooks/useViewState";
 import { useSplashSrc } from "../hooks/useSplashSrc";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { MODES, modeHasAugments, modeHasRunes } from "../lib/dataMode";
-import { formatGames } from "../lib/format";
+import { formatGames, formatNumber, formatPatch } from "../lib/format";
 import { useHistoryScopeQueue } from "../lib/historyScope";
+import { patchChanges, TREND_MIN_GAMES } from "../lib/trendStats";
+import { rarityOf } from "./Augments";
+
+// Every mode but Arena
+const PLAYERS_PER_GAME = 10;
 
 // What sets one tab apart from the others
 interface Kind {
   title: string;
   // Also the list page its entries open in; runes have no page of their own
-  path: "champions" | "augments" | "items" | "runes";
+  path: "champions" | "items" | "runes";
   noun: string;
   // The mode shown for "All matches", which has no single one; Mayhem unless set
   fallbackQueue?: number;
@@ -183,6 +188,85 @@ function Rows({ kind, rows, patch }: EntriesProps) {
   );
 }
 
+const signedPoints = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(1)}`;
+
+// Which champions gained or lost since the patch before the chosen (or newest) one
+function PatchChanges({ queue, patch }: { queue: number; patch?: string }) {
+  const patches = usePatches();
+  const champData = useChampionData();
+  const navigate = useNavigate();
+  const now = patch ?? patches[0];
+  const before = patches[patches.indexOf(now) + 1];
+  const { data } = useScopedIpc(
+    () =>
+      now && before
+        ? Promise.all([window.api.getTierList(queue, now), window.api.getTierList(queue, before)])
+        : Promise.resolve(null),
+    [queue, now, before],
+  );
+  if (!data) return null;
+  const arena = qualityMode(queue) === "arena";
+  const changes = patchChanges(data[0], data[1], PLAYERS_PER_GAME);
+  const lists = [
+    { title: "Win rate up", rows: changes.winsUp },
+    { title: "Win rate down", rows: changes.winsDown },
+    // Arena games differ in size, so a share of games cannot be told from the picks
+    ...(arena
+      ? []
+      : [
+          { title: "Picked more", rows: changes.picksUp },
+          { title: "Picked less", rows: changes.picksDown },
+        ]),
+  ];
+  return (
+    <Panel variant="tile" className="flex min-w-0 flex-col gap-3 p-3">
+      <h2 className="flex flex-wrap items-baseline gap-x-2 text-section font-semibold text-lol-text-bright">
+        What patch {formatPatch(now)} changed
+        <span className="text-caption font-normal text-lol-text">
+          against patch {formatPatch(before)} · win rate needs {TREND_MIN_GAMES} games on both
+          patches
+        </span>
+      </h2>
+      <div data-surface="operate" className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {lists.map(({ title, rows }) => (
+          <div key={title} className="flex min-w-0 flex-col gap-1.5">
+            <h3 className="text-body font-semibold text-lol-text-bright">{title}</h3>
+            {rows.length === 0 && (
+              <p className="py-2 text-caption text-fg-subtle">Not enough games yet</p>
+            )}
+            {rows.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                onClick={() => navigate(`/champions/${row.id}`)}
+                className="flex min-w-0 items-center gap-2.5 rounded-tile border border-line bg-black/25 p-2 text-left tabular-nums hover:border-line-hover"
+              >
+                <ChampionIcon championId={row.id} size={34} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-caption font-semibold text-lol-text-bright">
+                    {getChampionName(champData, row.id)}
+                  </span>
+                  <span className="block truncate text-label text-lol-text">
+                    {row.before.toFixed(1)}% → {row.now.toFixed(1)}%
+                  </span>
+                  <span className="block truncate text-label text-lol-text">
+                    {row.gamesBefore} → {formatGames(row.gamesNow)}
+                  </span>
+                </span>
+                <span
+                  className={`text-body font-semibold ${row.now > row.before ? "text-positive" : "text-negative"}`}
+                >
+                  {signedPoints(row.now - row.before)}
+                </span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </Panel>
+  );
+}
+
 function TierPage({ kind }: { kind: Kind }) {
   const [patch, setPatch] = useViewState<string | undefined>("tiers.patch", undefined);
   const [search, setSearch] = useViewState(`tiers.search.${kind.path}`, "");
@@ -264,6 +348,7 @@ function TierPage({ kind }: { kind: Kind }) {
                 );
               })}
             </div>
+            {kind.path === "champions" && !query && <PatchChanges queue={queue} patch={patch} />}
             {unranked.length > 0 && (
               <Panel variant="tile" className="p-3">
                 <h2 className="mb-2 text-body font-semibold text-lol-text-bright">
@@ -292,18 +377,6 @@ const CHAMPIONS: Kind = {
     return (id) => getChampionName(data, id);
   },
   icon: (id, size) => <ChampionIcon championId={id} size={size} />,
-};
-
-const AUGMENTS: Kind = {
-  title: "Best Augments",
-  path: "augments",
-  noun: "augment",
-  load: (queue, patch) => window.api.getAugmentTierList(queue, patch),
-  useName: (patch) => {
-    const data = useAugmentData(patch);
-    return (id) => getAugmentName(data, id);
-  },
-  icon: (id, size, patch) => <AugmentIcon augmentId={id} size={size} patch={patch} />,
 };
 
 const ITEMS: Kind = {
@@ -335,7 +408,104 @@ const RUNES: Kind = {
 export const BestChampions = () => <TierPage kind={CHAMPIONS} />;
 export const BestItems = () => <TierPage kind={ITEMS} />;
 
-export function BestAugments() {
+// Riot forbids showing win rates of augments, so theirs is a list by picks, not a tier list
+function MostPickedPage() {
+  const [patch, setPatch] = useViewState<string | undefined>("tiers.patch", undefined);
+  const [search, setSearch] = useViewState("tiers.search.augments", "");
+  const navigate = useNavigate();
+  const augmentData = useAugmentData(patch);
+  const queue = useHistoryScopeQueue() ?? QUEUE_SCOPE_MAYHEM;
+  const { data, loading, error, refetch } = useScopedIpc(
+    () => window.api.getAugmentTierList(queue, patch),
+    [queue, patch],
+  );
+  const query = search.trim().toLowerCase();
+  const groups = ["Prismatic", "Gold", "Silver", "Other"].map((label) => {
+    const all = (data ?? [])
+      .filter((row) => (rarityOf(augmentData[row.id]?.rarity)?.label ?? "Other") === label)
+      .sort((a, b) => b.games - a.games || a.id - b.id);
+    return {
+      label,
+      color: rarityOf(label)?.color,
+      picks: all.reduce((sum, row) => sum + row.games, 0),
+      rows: all
+        .map((row, index) => ({ ...row, place: index + 1 }))
+        .filter((row) => getAugmentName(augmentData, row.id).toLowerCase().includes(query)),
+    };
+  });
+  const shown = groups.filter((group) => group.rows.length > 0);
+
+  return (
+    <div className="flex w-full flex-col gap-[var(--theme-space-gap)]">
+      <PageHeader
+        title="Most Picked Augments"
+        titleStyle="compact"
+        subtitle="Every player in your saved games. How often an augment is taken, not how strong it is."
+      />
+      <div data-surface="operate" className="flex flex-wrap items-center gap-2">
+        <PatchSelect value={patch} onChange={setPatch} />
+        <SearchInput
+          className="ml-auto w-64"
+          placeholder="Search augments"
+          aria-label="Search augments"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+      {error && !data ? (
+        <ReadError text="The augments could not be loaded." onRetry={refetch} />
+      ) : loading || !data ? (
+        <EmptyState text="Loading…" variant="roomy" />
+      ) : data.length === 0 ? (
+        <EmptyState text="No saved games for the selected filters." variant="roomy" />
+      ) : shown.length === 0 ? (
+        <EmptyState text="No augments match your search." variant="roomy" />
+      ) : (
+        shown.map((group) => (
+          <Panel key={group.label} variant="tile" className="flex min-w-0 flex-col gap-3 p-3">
+            <h2 className="flex items-baseline gap-2 text-section font-semibold text-lol-text-bright">
+              <span style={{ color: group.color }}>{group.label}</span>
+              <span className="text-caption font-normal text-lol-text">
+                {formatNumber(group.picks)} picks · share of {group.label} picks
+              </span>
+            </h2>
+            <div
+              data-surface="operate"
+              className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2"
+            >
+              {group.rows.map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  onClick={() => navigate(`/augments/${row.id}`)}
+                  className="flex min-w-0 items-center gap-2.5 rounded-tile border border-line bg-black/25 p-2 text-left tabular-nums hover:border-line-hover"
+                >
+                  <span className="w-6 shrink-0 text-right text-caption text-lol-text">
+                    {row.place}
+                  </span>
+                  <AugmentIcon augmentId={row.id} size={40} patch={patch} />
+                  <span className="min-w-0">
+                    <span className="line-clamp-2 text-caption leading-tight font-semibold text-lol-text-bright">
+                      {getAugmentName(augmentData, row.id)}
+                    </span>
+                    <span className="flex flex-wrap items-baseline gap-x-2">
+                      <span className="text-caption font-semibold text-lol-text-bright">
+                        {((row.games / group.picks) * 100).toFixed(1)}%
+                      </span>
+                      <span className="text-label text-lol-text">{formatGames(row.games)}</span>
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Panel>
+        ))
+      )}
+    </div>
+  );
+}
+
+export function MostPickedAugments() {
   const [mode] = useActiveMode();
   if (!modeHasAugments(mode))
     return (
@@ -344,7 +514,7 @@ export function BestAugments() {
         text={`${MODES[mode].label} has no augments. Switch to ARAM Mayhem, Arena or All matches.`}
       />
     );
-  return <TierPage kind={AUGMENTS} />;
+  return <MostPickedPage />;
 }
 
 export function BestRunes() {

@@ -26,7 +26,8 @@ function ChampionColumn({ label, value }: { label: string; value: string }) {
   );
 }
 
-// Searchable per-champion list of an item or augment detail page
+// Searchable per-champion list of an item or augment detail page. An augment gets its share of games
+// in place of win rates, which Riot forbids showing.
 export function ChampionBreakdown({
   data,
   noun,
@@ -37,7 +38,10 @@ export function ChampionBreakdown({
   const champions = useChampionData();
   const [expandedChampion, setExpandedChampion] = useState<number | null>(null);
   const [championSearch, setChampionSearch] = useViewState("breakdown.search", "");
-  const [championSort, setChampionSort] = useViewState<ChampionSort>("breakdown.sort", "games");
+  const isAugment = noun === "augment";
+  const [savedSort, setChampionSort] = useViewState<ChampionSort>("breakdown.sort", "games");
+  // The item page may have left the sort on win rate
+  const championSort = isAugment && savedSort === "winRate" ? "games" : savedSort;
   const [championSortDesc, setChampionSortDesc] = useViewState("breakdown.sortDesc", true);
   const [championPage, setChampionPage] = useState(1);
   const filteredChampions = useMemo(() => {
@@ -93,7 +97,7 @@ export function ChampionBreakdown({
             value={championSearch}
             onChange={(event) => setChampionSearch(event.target.value)}
           />
-          {SORTS.map(({ key, label }) => (
+          {SORTS.filter((s) => !isAugment || s.key !== "winRate").map(({ key, label }) => (
             <FilterChip
               key={key}
               active={championSort === key}
@@ -155,17 +159,26 @@ export function ChampionBreakdown({
                     Math.round(row.matches.reduce((n, m) => n + m.damage, 0) / row.games),
                   )}
                 />
-                <ChampionColumn
-                  label="Without it"
-                  value={
-                    row.championGames > row.games
-                      ? `${(((row.championWins - row.wins) / (row.championGames - row.games)) * 100).toFixed(0)}%`
-                      : "—"
-                  }
-                />
-                <div className="w-28 shrink-0">
-                  <WinRateBar wins={row.wins} total={row.games} />
-                </div>
+                {isAugment ? (
+                  <ChampionColumn
+                    label="Pick rate"
+                    value={`${((row.games / row.championGames) * 100).toFixed(0)}%`}
+                  />
+                ) : (
+                  <>
+                    <ChampionColumn
+                      label="Without it"
+                      value={
+                        row.championGames > row.games
+                          ? `${(((row.championWins - row.wins) / (row.championGames - row.games)) * 100).toFixed(0)}%`
+                          : "—"
+                      }
+                    />
+                    <div className="w-28 shrink-0">
+                      <WinRateBar wins={row.wins} total={row.games} />
+                    </div>
+                  </>
+                )}
               </button>
               {expandedChampion === row.champion_id && (
                 <div className="mt-1 rounded-card bg-black/25 px-6 py-2">

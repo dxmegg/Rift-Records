@@ -15,7 +15,7 @@ const SHOWN = 6;
 
 // Every participant of every saved game of the mode, searched-player imports included.
 // Deliberately not participantFilter, which keeps only the tracked accounts' own games.
-function everyoneFilter(queue: number, patch?: string, alias = "mp") {
+export function everyoneFilter(queue: number, patch?: string, alias = "mp") {
   const where = [`${alias}.is_remake = 0`, `${alias}.queue_id NOT IN (${EXCLUDED_STATS_SQL})`];
   const params: (string | number)[] = [];
   applyQueueFilter(where, params, queue, alias);
@@ -243,6 +243,20 @@ export function getChampionMeta(
            LIMIT 2000`,
         )
         .all(championId, ...params) as ChampionMetaRow[];
+      const allies = db
+        .prepare(
+          `SELECT ally.champion_id AS id, COUNT(*) AS games, SUM(mp.win) AS wins
+           FROM match_participants mp
+           JOIN match_participants ally
+             ON ally.game_id = mp.game_id AND ally.team_id = mp.team_id
+               AND ally.participant_id <> mp.participant_id
+               -- Arena: only the partners of the same small team
+               AND ally.player_subteam_id IS mp.player_subteam_id
+           WHERE mp.champion_id = ? AND ally.champion_id > 0 AND ${sql}
+           GROUP BY ally.champion_id
+           LIMIT 2000`,
+        )
+        .all(championId, ...params) as ChampionMetaRow[];
       const enough = enemies.filter((row) => row.games >= TIER_MIN_GAMES);
       const points = (row: ChampionMetaRow) => tierPoints(row.wins, row.games);
 
@@ -254,10 +268,12 @@ export function getChampionMeta(
           .filter((row) => points(row) < 0)
           .sort((a, b) => points(a) - points(b) || b.games - a.games)
           .slice(0, SHOWN),
+        strongWith: bestByWinRate(allies.filter((row) => points(row) > 0)),
         profile: championProfile(championId, sql, params),
         build: top && { items: top.items, games: top.games, wins: top.wins },
         items: bestByWinRate([...items.values()]),
-        augments: bestByWinRate(augments),
+        // By games: Riot forbids showing win rates of augments
+        augments: augments.sort((a, b) => b.games - a.games || a.id - b.id).slice(0, SHOWN),
       };
     },
   );

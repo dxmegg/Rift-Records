@@ -19,6 +19,13 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.5**
+
+- **(NEW)** Season Recap, weekly missions, comebacks and thrown leads, kill and death maps, group pages, copy as image
+- **(NEW)** Build order, items by enemy team and strong partners on champion pages; patch changes in Best Champions
+- **(IMPROVED)** Last Game, friend pages and Live Game show more of your own history
+- **(REMOVED)** Augment win rates, which Riot does not allow; pick rates take their place
+
 **1.3.4**
 
 - **(NEW)** Tier List group with champions, augments, items and runes; Runes page
@@ -42,13 +49,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(NEW)** 30 achievements with Objectives, Skill and Records groups
 - Various small fixes
 
-**1.3.0**
-
-- **(NEW)** Online ranking (opt-in) and online records, Tier list page
-- **(IMPROVED)** Redesigned profile, champion, Challenges and match pages; faster pages
-- **(CHANGED)** New violet look; "After the game" shows without developer mode
-- Various small fixes
-
 ## Features
 
 |                                          |                                                                                                                                                             |
@@ -57,13 +57,14 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 | **Live Game**                            | your stats, both teams, lead charts, events and peak stats while a match is running                                                                         |
 | **Last Game**                            | the finished match compared with your average or with all players on the same champion, an "Only you" switch, a rating percentile tile, and what killed you |
 | **Match history**                        | grouped by day and session, with a detailed page per match (items, runes, augments, per-player stats)                                                       |
-| **Champions, Items, Augments, Runes**    | win rates, KDA, damage, gold, multikills and detailed breakdowns                                                                                            |
+| **Champions, Items, Augments, Runes**    | win rates (pick rates for augments), KDA, damage, gold and detailed breakdowns                                                                              |
 | **Match timeline**                       | gold and XP lead and a kill map for ARAM Mayhem games                                                                                                       |
 | **Others' Picks**                        | what the other players in your games picked and built                                                                                                       |
 | **Rift Rating**                          | 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, rating percentile and MVP/ACE badges                             |
 | **Your Profile, Friends & Foes, Trends** | habits, time-of-day patterns and who you play with                                                                                                          |
+| **Season Recap**                         | a month or a year of your games: totals against the period before, longest win streak, best day, most played champions, best game and personal bests set                                  |
 | **Personal Best**                        | your best single games                                                                                                                                      |
-| **Tier List**                            | best champions, augments, items and runes in tiers, from every player in your saved games                                                                   |
+| **Tier List**                            | best champions, items and runes in tiers and the most picked augments, from every player in your saved games                                                |
 | **Achievements**                         | tiers from Scrap to Ascendant                                                                                                                               |
 | **Challenges**                           | the League client's challenges, kept for when the client is closed                                                                                          |
 | **Appearance**                           | dark, light or system theme, accent colour, list density, interface size, splash art and header art                                                         |

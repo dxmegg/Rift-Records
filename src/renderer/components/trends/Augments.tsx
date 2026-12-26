@@ -6,27 +6,23 @@ import { useScopedIpc } from "../../hooks/useIpc";
 import { formatNumber } from "../../lib/format";
 import {
   augmentFigures,
-  bestCombos,
-  bestWinRate,
+  commonCombos,
   comparesRecent,
   mostPicked,
   rarityGroup,
   rarityMix,
-  rarityRates,
+  rarityPicks,
   recentFigures,
   risingFading,
   MIN_AUGMENT_PICKS,
-  MIN_GAMES,
   RARITY_GROUPS,
   type AugmentFigure,
   type RarityGroup,
 } from "../../lib/trendStats";
 import AugmentIcon from "../AugmentIcon";
 import { TipBody } from "../TimeSeriesChart";
-import { useQualityMode } from "../QualityValue";
-import { rateColor, TrendRate } from "../TrendRate";
 import { Figure, unitOf } from "../TrendsView";
-import { Empty, Hover, ROW, Tile, TrendsState, WinLoss, rate } from "./shared";
+import { Empty, Hover, ROW, Tile, TrendsState, rate } from "./shared";
 
 const ROWS = 10;
 const MOVES = 5;
@@ -40,8 +36,8 @@ const GROUP_COLOR: Record<RarityGroup, string> = {
   Other: "var(--theme-flint)",
 };
 
-// Icon, name, share of games, win rate; a narrow list keeps the first two columns
-const GRID = "@lg:grid-cols-[42px_minmax(0,1fr)_auto_minmax(130px,170px)]";
+// Icon, name, share of games; a narrow list keeps the first two columns
+const GRID = "@lg:grid-cols-[42px_minmax(0,1fr)_auto]";
 const pct = (value: number) => `${value.toFixed(1)}%`;
 const picksText = (picks: number) => `${formatNumber(picks)} ${picks === 1 ? "pick" : "picks"}`;
 
@@ -60,50 +56,25 @@ function Change({ now, before }: { now: number; before: number | null }) {
   );
 }
 
-// The earlier win rate, when the period before had enough picks to judge it
-const previousWinRate = (f: AugmentFigure) =>
-  f.previousPicks >= MIN_GAMES ? rate(f.previousWins, f.previousPicks) : null;
-
 function AugmentRow({
   figure,
   name,
   group,
-  focus,
 }: {
   figure: AugmentFigure;
   name: string;
   group: RarityGroup;
-  // Which figure the list ranks by; its column carries the change
-  focus: "pick" | "win";
 }) {
-  const quality = useQualityMode();
-  const winRate = rate(figure.wins, figure.picks);
-  const before = previousWinRate(figure);
   return (
     <Hover
       tip={
         <TipBody
           title={name}
-          value={pct(winRate)}
-          valueColor={rateColor(winRate, figure.picks, quality)}
-          compare={
-            <>
-              <div>
-                Win rate <WinLoss games={figure.picks} wins={figure.wins} />
-              </div>
-              <div>
-                Picked in {pct(figure.rate)} of games
-                {figure.previousRate != null && ` · was ${pct(figure.previousRate)}`}
-              </div>
-            </>
-          }
+          value={pct(figure.rate)}
+          compare={picksText(figure.picks)}
           detail={
             figure.previousRate != null &&
-            `Before: ${picksText(figure.previousPicks)}${
-              figure.previousPicks
-                ? `, ${pct(rate(figure.previousWins, figure.previousPicks))} win rate`
-                : ""
-            }`
+            `Before: ${pct(figure.previousRate)}, ${picksText(figure.previousPicks)}`
           }
         />
       }
@@ -124,20 +95,7 @@ function AugmentRow({
             />
             <span className="truncate text-title font-bold text-lol-text-bright">{name}</span>
           </div>
-          <div className="truncate text-body text-lol-text">
-            {picksText(figure.picks)}
-            {/* The win rate column is gone in a narrow list */}
-            {figure.picks > 0 && (
-              <span className="@lg:hidden">
-                {" · "}
-                <b style={{ color: rateColor(winRate, figure.picks, quality) }}>
-                  {pct(winRate)}
-                </b>{" "}
-                win rate
-                {focus === "win" && before != null && ` · was ${pct(before)}`}
-              </span>
-            )}
-          </div>
+          <div className="truncate text-body text-lol-text">{picksText(figure.picks)}</div>
         </div>
         {/* In a narrow list the share drops under the name */}
         <div className="col-start-2 flex flex-wrap items-baseline gap-x-2 @lg:col-start-auto @lg:block @lg:text-right">
@@ -145,15 +103,7 @@ function AugmentRow({
             {pct(figure.rate)}
           </b>
           <span className="text-body text-lol-text @lg:hidden"> of games</span>
-          {focus === "pick" && <Change now={figure.rate} before={figure.previousRate} />}
-        </div>
-        <div className="hidden @lg:block">
-          <TrendRate wins={figure.wins} games={figure.picks} />
-          {focus === "win" && (
-            <div className="text-right">
-              <Change now={winRate} before={before} />
-            </div>
-          )}
+          <Change now={figure.rate} before={figure.previousRate} />
         </div>
       </Link>
     </Hover>
@@ -164,12 +114,10 @@ function AugmentList({
   figures,
   nameOf,
   groupOf,
-  focus,
 }: {
   figures: AugmentFigure[];
   nameOf: (id: number) => string;
   groupOf: (id: number) => RarityGroup;
-  focus: "pick" | "win";
 }) {
   return (
     <div className="@container flex flex-col gap-1.5">
@@ -177,7 +125,6 @@ function AugmentList({
         className={`hidden gap-x-3 px-2.5 text-right text-caption  text-lol-text @lg:grid ${GRID}`}
       >
         <span className="col-start-3">of games</span>
-        <span>win rate</span>
       </div>
       {figures.map((f) => (
         <AugmentRow
@@ -185,7 +132,6 @@ function AugmentList({
           figure={f}
           name={nameOf(f.augmentId)}
           group={groupOf(f.augmentId)}
-          focus={focus}
         />
       ))}
     </div>
@@ -245,7 +191,7 @@ function RisingFading({
                 {list.length === 0 ? (
                   <Empty text="Nothing moved much" />
                 ) : (
-                  <AugmentList figures={list} nameOf={nameOf} groupOf={groupOf} focus="pick" />
+                  <AugmentList figures={list} nameOf={nameOf} groupOf={groupOf} />
                 )}
               </div>
             );
@@ -267,12 +213,12 @@ function RarityMix({
   range: TrendsRange;
   groupOf: (id: number) => RarityGroup;
 }) {
-  const quality = useQualityMode();
   const unit = unitOf(range);
   const mix = rarityMix(data.daily, groupOf, unit);
-  const rates = rarityRates(figures, groupOf);
-  const groups = RARITY_GROUPS.filter((g) => rates[g].picks > 0 || rates[g].previousPicks > 0);
-  const totalPicks = RARITY_GROUPS.reduce((sum, g) => sum + rates[g].picks, 0);
+  const taken = rarityPicks(figures, groupOf);
+  const groups = RARITY_GROUPS.filter((g) => taken[g].picks > 0 || taken[g].previousPicks > 0);
+  const totalPicks = RARITY_GROUPS.reduce((sum, g) => sum + taken[g].picks, 0);
+  const previousPicks = RARITY_GROUPS.reduce((sum, g) => sum + taken[g].previousPicks, 0);
   const share = (picks: Record<RarityGroup, number>, g: RarityGroup) => {
     const total = RARITY_GROUPS.reduce((sum, k) => sum + picks[k], 0);
     return total > 0 ? (picks[g] / total) * 100 : 0;
@@ -280,7 +226,7 @@ function RarityMix({
   return (
     <Tile
       title="Rarity mix"
-      info={`Share of picks per rarity in each ${unit}, and the win rate of each rarity over the range. A game counts once for every augment taken in it.`}
+      info={`Share of picks per rarity in each ${unit}, and over the whole range. A game counts once for every augment taken in it.`}
     >
       <div className="flex flex-1 flex-col gap-3">
         <div className="flex min-h-[150px] flex-1 items-stretch gap-1">
@@ -336,8 +282,8 @@ function RarityMix({
         <div className="@container">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-2">
             {groups.map((g) => {
-              const r = rates[g];
-              const winRate = rate(r.wins, r.picks);
+              const r = taken[g];
+              const part = rate(r.picks, totalPicks);
               return (
                 <div key={g} className={`px-3 py-2 ${ROW}`}>
                   <div className="flex items-center gap-1.5 text-body font-bold text-lol-text-bright">
@@ -347,23 +293,12 @@ function RarityMix({
                     />
                     {g}
                   </div>
-                  <div
-                    className="font-display text-section font-bold tabular-nums"
-                    style={{ color: r.picks ? rateColor(winRate, r.picks, quality) : undefined }}
-                  >
-                    {r.picks ? pct(winRate) : "—"}
+                  <div className="font-display text-section font-bold tabular-nums text-lol-text-bright">
+                    {pct(part)}
                   </div>
-                  <div className="text-body text-lol-text">
-                    {picksText(r.picks)} ·{" "}
-                    {totalPicks ? ((r.picks / totalPicks) * 100).toFixed(0) : 0}%
-                  </div>
-                  {data.previousGames != null && r.picks > 0 && (
-                    <Change
-                      now={winRate}
-                      before={
-                        r.previousPicks >= MIN_GAMES ? rate(r.previousWins, r.previousPicks) : null
-                      }
-                    />
+                  <div className="text-body text-lol-text">{picksText(r.picks)}</div>
+                  {previousPicks > 0 && (
+                    <Change now={part} before={rate(r.previousPicks, previousPicks)} />
                   )}
                 </div>
               );
@@ -384,7 +319,6 @@ export function Augments({
   account: string;
   range: TrendsRange;
 }) {
-  const quality = useQualityMode();
   const augmentData = useAugmentData();
   const { data, error, refetch } = useScopedIpc(
     () => window.api.getTrendsAugments(queue, account, range),
@@ -402,9 +336,7 @@ export function Augments({
   const picked = figures.reduce((sum, f) => sum + f.picks, 0);
   const minPicks = MIN_AUGMENT_PICKS[range];
   const top = mostPicked(figures, ROWS);
-  const best = bestWinRate(figures, range, ROWS);
-  const combos = bestCombos(data.combos, range, COMBOS);
-  const figureOf = new Map(figures.map((f) => [f.augmentId, f]));
+  const combos = commonCombos(data.combos, range, COMBOS);
 
   return (
     <div className="flex flex-col gap-3">
@@ -426,18 +358,7 @@ export function Augments({
           title="Most picked"
           info="Share of augment games with this augment; the change is against the period before."
         >
-          <AugmentList figures={top} nameOf={nameOf} groupOf={groupOf} focus="pick" />
-        </Tile>
-        <Tile
-          title="Best win rate"
-          note={`${minPicks}+ picks`}
-          info={`Augments with at least ${minPicks} picks in the range; the change is the win rate against the period before (when it had ${MIN_GAMES}+ picks).`}
-        >
-          {best.length === 0 ? (
-            <Empty text="Not enough picks yet" />
-          ) : (
-            <AugmentList figures={best} nameOf={nameOf} groupOf={groupOf} focus="win" />
-          )}
+          <AugmentList figures={top} nameOf={nameOf} groupOf={groupOf} />
         </Tile>
         <RisingFading
           data={data}
@@ -450,58 +371,32 @@ export function Augments({
         <Tile
           title="Augment combos"
           note={`${minPicks}+ games`}
-          info={`Two augments taken together in one game, with at least ${minPicks} games in the range; best win rate first.`}
-          className="xl:col-span-2"
+          info={`Two augments taken together in one game, with at least ${minPicks} games in the range; most common first.`}
         >
           {combos.length === 0 ? (
             <Empty text="No pair taken together often enough yet" />
           ) : (
             <div className="@container">
               <div className="scroll-themed grid max-h-[430px] grid-cols-1 gap-1.5 overflow-y-auto pr-1 @4xl:grid-cols-2">
-                {combos.map((c) => {
-                  const winRate = rate(c.wins, c.games);
-                  const alone = [c.augmentA, c.augmentB].map((id) => figureOf.get(id));
-                  return (
-                    <Hover
-                      key={`${c.augmentA}-${c.augmentB}`}
-                      tip={
-                        <TipBody
-                          title={`${nameOf(c.augmentA)} + ${nameOf(c.augmentB)}`}
-                          value={pct(winRate)}
-                          valueColor={rateColor(winRate, c.games, quality)}
-                          compare={<WinLoss games={c.games} wins={c.wins} />}
-                          detail={alone.map(
-                            (f) =>
-                              f && (
-                                <div key={f.augmentId}>
-                                  {nameOf(f.augmentId)} in any game: {pct(rate(f.wins, f.picks))} (
-                                  {picksText(f.picks)})
-                                </div>
-                              ),
-                          )}
-                        />
-                      }
-                    >
-                      <div
-                        className={`grid grid-cols-[76px_minmax(0,1fr)_minmax(120px,170px)] items-center gap-x-3 px-2.5 py-3 ${ROW}`}
-                      >
-                        <div className="flex gap-1">
-                          <AugmentIcon augmentId={c.augmentA} size={50} />
-                          <AugmentIcon augmentId={c.augmentB} size={50} />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="truncate text-title font-bold text-lol-text-bright">
-                            {nameOf(c.augmentA)} + {nameOf(c.augmentB)}
-                          </div>
-                          <div className="text-body text-lol-text">
-                            {formatNumber(c.games)} games
-                          </div>
-                        </div>
-                        <TrendRate wins={c.wins} games={c.games} />
+                {combos.map((c) => (
+                  <div
+                    key={`${c.augmentA}-${c.augmentB}`}
+                    className={`grid grid-cols-[76px_minmax(0,1fr)] items-center gap-x-3 px-2.5 py-3 ${ROW}`}
+                  >
+                    <div className="flex gap-1">
+                      <AugmentIcon augmentId={c.augmentA} size={50} />
+                      <AugmentIcon augmentId={c.augmentB} size={50} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-title font-bold text-lol-text-bright">
+                        {nameOf(c.augmentA)} + {nameOf(c.augmentB)}
                       </div>
-                    </Hover>
-                  );
-                })}
+                      <div className="text-body text-lol-text">
+                        {formatNumber(c.games)} games · {pct(rate(c.games, data.games))}
+                      </div>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}

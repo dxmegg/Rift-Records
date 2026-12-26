@@ -1,6 +1,7 @@
 import { TIME_RANGES, TrendsView, type TimeRange } from "../components/TrendsView";
 import { Augments } from "../components/trends/Augments";
 import { DeathSummaryView } from "../components/DeathSummaryView";
+import { KillMap } from "../components/KillMap";
 import { TrendsInsights } from "../components/TrendsInsights";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useScopedIpc } from "../hooks/useIpc";
@@ -32,6 +33,13 @@ export default function Trends() {
     [scopedQueue, account, timeRange],
   );
 
+  const deathFilter = {
+    queue: scopedQueue,
+    account,
+    days: TRENDS_RANGE_DAYS[timeRange],
+    championId: deathChampion ?? null,
+  };
+
   return (
     <div className="flex flex-col gap-3">
       <QualityModeContext.Provider value={qualityMode(scopedQueue)}>
@@ -47,15 +55,13 @@ export default function Trends() {
             ) : null
           }
           deaths={
-            <DeathSummaryView
-              filter={{
-                queue: scopedQueue,
-                account,
-                days: TRENDS_RANGE_DAYS[timeRange],
-                championId: deathChampion ?? null,
-              }}
-              onChampion={(id) => setDeathChampion(id ?? undefined)}
-            />
+            <>
+              <DeathSummaryView
+                filter={deathFilter}
+                onChampion={(id) => setDeathChampion(id ?? undefined)}
+              />
+              <KillMap filter={deathFilter} />
+            </>
           }
           matchups={<TrendsInsights queue={scopedQueue} account={account} range={timeRange} />}
           queue={scopedQueue}

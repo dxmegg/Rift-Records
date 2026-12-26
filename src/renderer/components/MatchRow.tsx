@@ -15,6 +15,7 @@ import {
   formatKDA,
   formatNumber,
   formatTimeAgo,
+  goldTurn,
   gameEndedAt,
   kdaRatio,
 } from "../lib/format";
@@ -189,6 +190,9 @@ export function MatchRow({
           </b>
           <span>{queueLabel(match.queue_id)}</span>
           {match.surrender && !isRemake && <span className="block">Surrender</span>}
+          {match.gold_swing != null && (
+            <span className="block">{goldTurn(isWin, match.gold_swing)}</span>
+          )}
         </div>
 
         <div className={`m-champ${secondaryParticipant ? " dual" : ""}`}>

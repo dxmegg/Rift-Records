@@ -58,8 +58,12 @@ const SECTIONS: { title: string; items: [question: string, answer: string][] }[]
         "Every player in your saved games, searched players included. Each mode is ranked on its own, and All matches shows Mayhem (ARAM in Best Runes, because Mayhem has no runes). Mayhem Classic games do not count.",
       ],
       [
-        "How are champions, augments, items and runes placed in S to D?",
+        "How are champions, items and runes placed in S to D?",
         "By win rate pulled toward 50% with 20 extra games (10 wins, 10 losses), so a few lucky games do not put anything on top. S is 4 points or more above 50%, A 1.5 or more, B within 1.5 either way, C down to 4 below, D lower. Each needs at least 5 games to get a tier. Best Items counts finished items and upgraded boots, not components or starting items.",
+      ],
+      [
+        "Why do augments have no win rates?",
+        "Riot does not allow apps to show them. Most Picked orders augments by how often they are taken within their rarity, and an augment's own page shows what changes in your games with it against games on the same champions without it.",
       ],
     ],
   },

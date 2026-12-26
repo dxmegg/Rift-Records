@@ -8,6 +8,9 @@ import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatCompact, formatNumber } from "../lib/format";
 import { Medal } from "../components/Medal";
 import { FilterChip } from "../components/FilterChip";
+import { Panel } from "../components/Panel";
+import { SectionTitle } from "../components/SectionTitle";
+import { WeeklyMissions } from "../components/WeeklyMissions";
 import { Button } from "../components/ui/button";
 import { ACHIEVEMENTS, TIERS, UNITS, progressOf } from "../lib/achievements";
 import { achievementTiers, onTheme } from "../lib/gamePalettes";
@@ -116,6 +119,12 @@ export default function Achievements() {
           )
         }
       />
+      <Panel variant="tile">
+        <SectionTitle aside={<span className="text-caption text-lol-text">Monday to Sunday</span>}>
+          This week
+        </SectionTitle>
+        <WeeklyMissions account={account} queue={queue} />
+      </Panel>
       {data && (
         <div
           className="flex flex-wrap items-center gap-7 rounded-panel bg-lol-card p-8"

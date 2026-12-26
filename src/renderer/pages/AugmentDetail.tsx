@@ -1,6 +1,5 @@
 import { Link, useParams } from "react-router-dom";
 import { QualityModeContext } from "../components/QualityValue";
-import { qualityClass, qualityTier } from "../lib/quality";
 import { qualityMode } from "../../shared/queues";
 import type { AugmentDetail, HomeTimePeriod } from "../../shared/api";
 import { useActiveAccount } from "../hooks/useActiveAccount";
@@ -18,48 +17,31 @@ import { BentoStats } from "../components/BentoStats";
 import { BackLink } from "../components/BackLink";
 import { rarityOf } from "./Augments";
 import { ChampionBreakdown } from "../components/ChampionBreakdown";
-import { ItemInsights, SectionTitle } from "../components/ItemInsights";
+import { AugmentInsights, SectionTitle } from "../components/ItemInsights";
 import ItemIcon from "../components/ItemIcon";
 import { Panel } from "../components/Panel";
 import RiotText from "../components/RiotText";
 import { Button } from "../components/ui/button";
 import { SplashHero } from "../components/SplashHero";
-import WinRateBar from "../components/WinRateBar";
 
-const CARD =
-  "flex min-h-[clamp(8rem,calc(var(--cw,1200px)*0.09),11rem)] min-w-0 flex-col justify-between rounded-card bg-black/30 p-3";
+const CARD = "flex min-h-20 min-w-0 flex-col rounded-card bg-black/30 p-3";
 
-function PairCard({
-  icon,
-  name,
-  games,
-  wins,
-}: {
-  icon: React.ReactNode;
-  name: string;
-  games: number;
-  wins: number;
-}) {
+function PairCard({ icon, name, games }: { icon: React.ReactNode; name: string; games: number }) {
   return (
-    <>
-      <div className="flex items-start gap-2.5">
-        <span className="mt-1 shrink-0">{icon}</span>
-        <div className="min-w-0">
-          <div
-            title={name}
-            className="break-words text-body font-semibold leading-tight text-lol-text-bright"
-          >
-            {name}
-          </div>
-          <div className="mt-2 text-caption text-lol-text">
-            {games} {games === 1 ? "game" : "games"}
-          </div>
+    <div className="flex items-start gap-2.5">
+      <span className="mt-1 shrink-0">{icon}</span>
+      <div className="min-w-0">
+        <div
+          title={name}
+          className="break-words text-body font-semibold leading-tight text-lol-text-bright"
+        >
+          {name}
+        </div>
+        <div className="mt-2 text-caption text-lol-text">
+          {games} {games === 1 ? "game" : "games"}
         </div>
       </div>
-      <div className="mt-3">
-        <WinRateBar wins={wins} total={games} />
-      </div>
-    </>
+    </div>
   );
 }
 
@@ -120,7 +102,6 @@ export default function AugmentDetail() {
   const games = data.champions.flatMap((row) => row.matches);
   const total = (pick: (g: (typeof games)[number]) => number) =>
     games.reduce((sum, g) => sum + pick(g), 0);
-  const winRate = (data.wins / data.picks) * 100;
 
   return (
     <QualityModeContext.Provider value={qualityMode(scopedQueue)}>
@@ -156,22 +137,13 @@ export default function AugmentDetail() {
                       {rarity.label}
                     </span>
                   )}
-                  Taken in {formatNumber(data.picks)} {data.picks === 1 ? "game" : "games"} ·{" "}
-                  <span className="text-positive">{data.wins}W</span>{" "}
-                  <span className="text-negative">{data.picks - data.wins}L</span>
+                  Taken in {formatNumber(data.picks)} {data.picks === 1 ? "game" : "games"}
                   {timePeriod !== "full" && ` · Last ${timePeriod} only`}
                 </p>
               </div>
             </div>
             <BentoStats
               stats={[
-                {
-                  label: "Win rate",
-                  value: `${winRate.toFixed(1)}%`,
-                  cls: qualityClass(
-                    qualityTier("winRate", winRate, qualityMode(scopedQueue), data.picks),
-                  ),
-                },
                 {
                   label: "Pick rate",
                   value: `${((data.picks / Math.max(data.totalGames, 1)) * 100).toFixed(1)}%`,
@@ -188,6 +160,10 @@ export default function AugmentDetail() {
                 {
                   label: "Avg damage",
                   value: formatNumber(Math.round(total((g) => g.damage) / data.picks)),
+                },
+                {
+                  label: "Avg healing",
+                  value: formatNumber(Math.round(total((g) => g.heal) / data.picks)),
                 },
                 {
                   label: "Avg duration",
@@ -220,7 +196,6 @@ export default function AugmentDetail() {
                     icon={<AugmentIcon augmentId={pair.id} size={44} patch={patch} />}
                     name={getAugmentName(augments, pair.id)}
                     games={pair.games}
-                    wins={pair.wins}
                   />
                 </Link>
               ))}
@@ -239,7 +214,6 @@ export default function AugmentDetail() {
                     icon={<ItemIcon itemId={item.id} size={44} patch={patch} />}
                     name={getItemName(items, item.id)}
                     games={item.games}
-                    wins={item.wins}
                   />
                 </Link>
               ))}
@@ -247,7 +221,7 @@ export default function AugmentDetail() {
           </Panel>
         </div>
 
-        <ItemInsights data={data} noun="augment" />
+        <AugmentInsights data={data} />
         <ChampionBreakdown data={data} noun="augment" />
       </div>
     </QualityModeContext.Provider>

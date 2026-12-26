@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { MatchDetail, ParsedParticipant } from "../../shared/api";
 import { qualityMode } from "../../shared/queues";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { formatMatchLength, formatFullDate, formatPatch, kdaRatio } from "../lib/format";
+import { formatMatchLength, formatFullDate, goldTurn, formatPatch, kdaRatio } from "../lib/format";
 import { heroSentence, scoreOf, sidesOf, sum, teamOf } from "../lib/matchPlayers";
 import { kdaValue, qualityTier } from "../lib/quality";
 import { CountUp } from "./CountUp";
@@ -60,6 +60,11 @@ export function MatchHero({
           <span className="tabular-nums">· {formatMatchLength(detail.game.game_duration)}</span>
           <span>· {formatFullDate(detail.game.game_creation)}</span>
           {detail.surrender && !remake && <span>· Surrender</span>}
+          {detail.goldSwing != null && (
+            <span className={focus.win ? "text-lol-win" : "text-lol-loss-text"}>
+              · {goldTurn(!!focus.win, detail.goldSwing)}
+            </span>
+          )}
         </div>
         <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
           <div className="min-w-0">

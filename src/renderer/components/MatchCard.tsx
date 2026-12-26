@@ -14,6 +14,7 @@ import {
   formatMatchLength,
   formatNumber,
   formatTimeAgo,
+  goldTurn,
   gameEndedAt,
   kdaRatio,
 } from "../lib/format";
@@ -278,6 +279,14 @@ export const MatchCard = memo(function MatchCard({
             <div className="mt-0.5 text-[13px] leading-tight text-lol-text">
               {queueLabel(match.queue_id)}
             </div>
+            {match.gold_swing != null && (
+              <div
+                className={`mt-0.5 whitespace-nowrap text-[13px] font-semibold leading-tight ${band}`}
+                data-tip={goldTurn(isWin, match.gold_swing) ?? undefined}
+              >
+                {isWin ? "Comeback" : "Thrown lead"}
+              </div>
+            )}
           </div>
         </div>
 

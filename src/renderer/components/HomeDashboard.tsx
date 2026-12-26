@@ -54,7 +54,9 @@ import { EmptyState } from "./EmptyState";
 import { FilterChip } from "./FilterChip";
 import ItemIcon from "./ItemIcon";
 import { QualityValue } from "./QualityValue";
+import { ShareImage, ShareStats } from "./ShareImage";
 import SummonerIcon from "./SummonerIcon";
+import { WeeklyMissions } from "./WeeklyMissions";
 
 const TIME_PERIODS: HomeTimePeriod[] = ["24h", "7d", "30d", "full"];
 
@@ -74,7 +76,6 @@ const ROW_LINK =
   "flex items-center gap-2.5 border-b border-line pb-1.5 transition-colors last:border-0 last:pb-0 hover:bg-white/[0.05]";
 const TRACK_GAMES = 30;
 const MIN_CHAMPION_GAMES = 5;
-const MIN_AUGMENT_PICKS = 5;
 
 const RARITIES = [
   { key: "kPrismatic", label: "Prismatic", text: "text-fuchsia-300" },
@@ -730,6 +731,17 @@ export function HomeDashboard({
                   <HistoryIcon size={15} />
                   Match history
                 </Link>
+                <ShareImage className="h-8 !rounded-tile !bg-black/45 !text-nav !font-semibold !text-lol-text-bright">
+                  {() => (
+                    <SessionCard
+                      games={session}
+                      wins={sessionWins}
+                      rating={sessionScore}
+                      best={heroGame}
+                      scope={MODES[mode].label}
+                    />
+                  )}
+                </ShareImage>
               </div>
               {split.length > 1 && (
                 <ul
@@ -1085,6 +1097,10 @@ export function HomeDashboard({
         />
       )}
 
+      <HubCard title="This week" to="/achievements" linkLabel="Achievements">
+        <WeeklyMissions account={account} queue={queue} />
+      </HubCard>
+
       <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1.9fr)_minmax(285px,1fr)] xl:grid-cols-[minmax(0,2.52fr)_minmax(299px,1fr)]">
         <HubCard title="Most played" scope={periodText} to="/champions" linkLabel="All champions">
           {mostPlayed.length > 0 ? (
@@ -1205,26 +1221,17 @@ export function HomeDashboard({
             {augments ? (
               RARITIES.map((rarity) => {
                 const rows = augments
-                  .filter(
-                    (a) =>
-                      augmentData[a.augment_id]?.rarity === rarity.key &&
-                      a.picks >= MIN_AUGMENT_PICKS,
-                  )
-                  .sort((a, b) => b.wins / b.picks - a.wins / a.picks || b.picks - a.picks)
+                  .filter((a) => augmentData[a.augment_id]?.rarity === rarity.key)
+                  .sort((a, b) => b.picks - a.picks)
                   .slice(0, 3);
                 return (
                   <div key={rarity.key} className="mb-3 last:mb-0">
                     <h3 className={`mb-2 text-body font-semibold ${rarity.text}`}>
                       {rarity.label}
                     </h3>
-                    {rows.length === 0 && (
-                      <p className="text-body text-fg-subtle">
-                        None with {MIN_AUGMENT_PICKS}+ picks.
-                      </p>
-                    )}
+                    {rows.length === 0 && <p className="text-body text-fg-subtle">None picked.</p>}
                     <div className="flex flex-col gap-2">
                       {rows.map((aug) => {
-                        const rate = (aug.wins / aug.picks) * 100;
                         const name =
                           augmentData[aug.augment_id]?.name ?? `Augment ${aug.augment_id}`;
                         return (
@@ -1243,12 +1250,6 @@ export function HomeDashboard({
                             <span className="w-[4.5rem] whitespace-nowrap text-right text-body tabular-nums text-lol-text">
                               {aug.picks} picks
                             </span>
-                            <QualityValue
-                              tier={qualityTier("winRate", rate, winRateMode, aug.picks)}
-                              className="w-16 text-right text-body font-bold tabular-nums"
-                            >
-                              {rate.toFixed(1)}%
-                            </QualityValue>
                           </Link>
                         );
                       })}
@@ -1347,6 +1348,73 @@ export function HomeDashboard({
         )}
       </HubCard>
     </div>
+  );
+}
+
+const SESSION_ICONS = 40;
+
+// The card "Copy as image" copies for the last session
+function SessionCard({
+  games,
+  wins,
+  rating,
+  best,
+  scope,
+}: {
+  games: FormGame[];
+  wins: number;
+  rating: number | null;
+  best?: FormGame;
+  scope: string;
+}) {
+  const champData = useChampionData();
+  const sum = (pick: (game: FormGame) => number) =>
+    games.reduce((total, game) => total + pick(game), 0);
+  return (
+    <>
+      <div className="flex items-baseline justify-between gap-4">
+        <div className="text-headline font-bold text-lol-text-bright">{sessionDate(games)}</div>
+        <div className="text-body">{scope}</div>
+      </div>
+      <ShareStats
+        stats={[
+          { label: "Games", value: games.length },
+          { label: "Record", value: `${wins}W ${games.length - wins}L` },
+          {
+            label: "KDA",
+            value: kdaRatio(
+              sum((g) => g.kills),
+              sum((g) => g.deaths),
+              sum((g) => g.assists),
+            ),
+          },
+          { label: "Average rating", value: rating?.toFixed(1) ?? "—" },
+          { label: "Time played", value: formatPlaytime(sum((g) => g.game_duration)) },
+        ]}
+      />
+      <div className="mt-4 flex flex-wrap gap-2">
+        {[...games]
+          .slice(0, SESSION_ICONS)
+          .reverse()
+          .map((game) => (
+            <div key={game.game_id} className="flex w-11 flex-col items-center gap-1">
+              <ChampionIcon
+                championId={game.champion_id}
+                size={44}
+                className={`rounded-tile border-2 ${game.win ? "border-positive" : "border-negative"}`}
+              />
+              <span className="text-caption tabular-nums">{game.score?.toFixed(0) ?? "—"}</span>
+            </div>
+          ))}
+      </div>
+      {best?.score != null && (
+        <div className="mt-3 text-body">
+          Best game:{" "}
+          <b className="text-lol-text-bright">{getChampionName(champData, best.champion_id)}</b>{" "}
+          {best.kills} / {best.deaths} / {best.assists}, rating {best.score.toFixed(0)}
+        </div>
+      )}
+    </>
   );
 }
 

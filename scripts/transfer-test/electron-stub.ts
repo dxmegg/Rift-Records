@@ -27,6 +27,7 @@ export const ipcMain = { handle: () => {}, on: () => {} };
 // Imported by the main process modules behind the IPC handlers; nothing here calls them
 export const shell = {};
 export const clipboard = {};
+export class ClipboardItem {}
 export const session = {};
 export const screen = {};
 export const Menu = {};

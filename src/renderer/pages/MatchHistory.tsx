@@ -94,6 +94,10 @@ export default function MatchHistoryTab() {
     "historyTab.result",
     undefined,
   );
+  const [turn, setTurn] = useViewState<"comeback" | "thrown" | undefined>(
+    "historyTab.turn",
+    undefined,
+  );
   const [sort, setSort] = useViewState<MatchSort | undefined>("historyTab.sort", undefined);
   const [sortDir, setSortDir] = useViewState<MatchSortDir>("historyTab.sortDir", "desc");
   const [favoritesOnly, setFavoritesOnly] = useViewState("historyTab.favorites", false);
@@ -115,6 +119,7 @@ export default function MatchHistoryTab() {
     queue: queueFilter,
     account,
     result: resultFilter,
+    turn,
     favorites: favoritesOnly,
   };
   const range = selectedDay == null ? undefined : matchRange(selectedDay);
@@ -130,6 +135,7 @@ export default function MatchHistoryTab() {
       queueFilter,
       account,
       resultFilter,
+      turn,
       Number(favoritesOnly),
       selectedDay,
     ],
@@ -208,11 +214,12 @@ export default function MatchHistoryTab() {
       setPatchFilter(undefined);
       setQueueFilter(undefined);
       setResultFilter(undefined);
+      setTurn(undefined);
       setSelectedDay(undefined);
     };
     window.addEventListener(ACTIVE_ACCOUNT_EVENT, reset);
     return () => window.removeEventListener(ACTIVE_ACCOUNT_EVENT, reset);
-  }, [setChampionFilter, setPatchFilter, setQueueFilter, setResultFilter, setSelectedDay]);
+  }, [setChampionFilter, setPatchFilter, setQueueFilter, setResultFilter, setTurn, setSelectedDay]);
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -270,12 +277,14 @@ export default function MatchHistoryTab() {
     patchFilter !== undefined ||
     (dataMode === "all" && localQueue !== undefined) ||
     resultFilter !== undefined ||
+    turn !== undefined ||
     favoritesOnly;
   const clearFilters = () => {
     setChampionFilter(undefined);
     setPatchFilter(undefined);
     setQueueFilter(undefined);
     setResultFilter(undefined);
+    setTurn(undefined);
     setSelectedDay(undefined);
     setFavoritesOnly(false);
   };
@@ -426,6 +435,23 @@ export default function MatchHistoryTab() {
               }))}
             />
           )}
+          {dataMode !== "arena" &&
+            (
+              [
+                ["comeback", "Comebacks", "Won after being 4k gold or more behind"],
+                ["thrown", "Thrown leads", "Lost after being 4k gold or more ahead"],
+              ] as const
+            ).map(([value, label, hint]) => (
+              <FilterChip
+                key={value}
+                active={turn === value}
+                title={hint}
+                onClick={() => setTurn(turn === value ? undefined : value)}
+                className="!h-[33px] !rounded-item !px-3.5"
+              >
+                {label}
+              </FilterChip>
+            ))}
           {filterOptions.hasFavorites && (
             <span className="mx-1 h-6 w-px bg-line" aria-hidden="true" />
           )}

@@ -2,6 +2,7 @@ import { OWNER_STAT_COLUMNS } from "./ingest";
 import type { MatchSummary } from "../../shared/api";
 import { EOG_COLUMNS, eogExtras, findEogPlayer } from "../../shared/eog";
 import { getEogBlock } from "./eog";
+import { allGoldSwings, goldSwingsOf } from "./gold-swings";
 import { getLiveGameData } from "./live-stats";
 import { premadeGroups, runeNumbers } from "../../shared/match-build";
 import { getGameExtra, getPostGameKinds } from "./live-stats";
@@ -96,6 +97,11 @@ function matchScope(
   if (filters?.result === "win" || filters?.result === "loss") {
     where.push(`${statsAlias}.win = ${filters.result === "win" ? 1 : 0}`);
   }
+  if (filters?.turn) {
+    where.push(`${statsAlias}.win = ${filters.turn === "comeback" ? 1 : 0}`);
+    where.push("g.game_id IN (SELECT value FROM json_each(?))");
+    params.push(JSON.stringify([...allGoldSwings().keys()]));
+  }
   if (filters?.account) {
     if (filters.account === "all") {
       where.push(oneRowPerGame("tgs", filters.championId != null));
@@ -149,6 +155,7 @@ export function getMatchHistory(
     multikills?: string[];
     favorites?: boolean;
     result?: "win" | "loss";
+    turn?: "comeback" | "thrown";
     fromMs?: number;
     untilMs?: number;
     // Skips unpacking the stored payload, so cs and runes come back empty
@@ -269,6 +276,10 @@ ${GAME_MAX_STATS_SQL}`
         stat_shard_ids: stat_shard_ids.join(",") || null,
       };
     });
+  if (!filters?.lean && !filters?.statsOnly) {
+    const swings = goldSwingsOf(matches.map((match) => match.game_id));
+    for (const match of matches) match.gold_swing = swings.get(match.game_id) ?? null;
+  }
   return { matches, total: total.count };
 }
 
@@ -728,6 +739,7 @@ export function getMatchDetail(gameId: number, account?: string): any {
   const eog = getEogBlock(gameId);
   return {
     surrender,
+    goldSwing: goldSwingsOf([gameId]).get(gameId) ?? null,
     clips: (getGameExtra(gameId, "highlights") as string[] | null) ?? [],
     trades: tradeOffers(getGameExtra(gameId, "champ_select")),
     accountXp: eog?.experienceEarned

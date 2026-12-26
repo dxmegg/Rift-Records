@@ -28,6 +28,7 @@ import { rateBarColor } from "../components/TrendRate";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 import { isArenaQueue, qualityMode } from "../../shared/queues";
 import { PeriodButtons } from "../components/PeriodButtons";
+import { FriendImpact } from "../components/FriendImpact";
 import { FilterChip } from "../components/FilterChip";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
@@ -358,6 +359,15 @@ export default function FriendDetail() {
         </div>
         <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
       </div>
+      {!enemies && (
+        <FriendImpact
+          friend={key}
+          name={player.name.split("#")[0]}
+          queue={scopedQueue}
+          timePeriod={timePeriod}
+          account={account}
+        />
+      )}
       <SectionHeading title="Their champions" aside={`${player.champions.length} champions`} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-caption text-lol-text">

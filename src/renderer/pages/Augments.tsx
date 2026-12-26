@@ -1,6 +1,5 @@
 import { useListPlace } from "../hooks/useListPlace";
 import { QualityModeContext } from "../components/QualityValue";
-import { rateColor } from "../components/TrendRate";
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
@@ -20,12 +19,10 @@ import AugmentIcon from "../components/AugmentIcon";
 import ChampionIcon from "../components/ChampionIcon";
 import QueueSelect from "../components/QueueSelect";
 import PatchSelect from "../components/PatchSelect";
-import { patchTrend } from "../lib/trendStats";
+import { pickTrend } from "../lib/trendStats";
 import { StatHeader } from "../components/StatHeader";
 import { Segmented } from "../components/ChampionMeta";
-import WinRateBar from "../components/WinRateBar";
 import { SearchInput } from "../components/SearchInput";
-import { QualityValue } from "../components/QualityValue";
 import RiotText from "../components/RiotText";
 import { Button } from "../components/ui/button";
 import { formatNumber, formatPatch } from "../lib/format";
@@ -33,7 +30,6 @@ import type { HomeTimePeriod } from "../../shared/api";
 import { PeriodButtons } from "../components/PeriodButtons";
 import { StatTable, type StatColumn } from "../components/StatTable";
 import { HoverTipsContext } from "../components/HoverTips";
-import { qualityTier } from "../lib/quality";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { augmentRarities, onTheme } from "../lib/gamePalettes";
 import { isAugmentQueue, qualityMode } from "../../shared/queues";
@@ -45,14 +41,15 @@ type Row = {
   group: string;
   color: string;
   games: number;
-  wins: number;
+  // Share of games it was taken in, and its change between two patches, both in percent
+  pickRate: number;
   trend?: number;
   kda: number;
   score: number | null;
   champions: { champion_id: number; picks: number; wins: number }[];
 };
-type SortKey = "games" | "winRate" | "trend" | "name";
-// Fewer picks than this and a win rate is not highlighted
+type SortKey = "games" | "trend" | "name";
+// Fewer picks than this and a KDA is not highlighted
 const HIGHLIGHT_MIN_PICKS = 25;
 // Tiles shown per rarity before "Show all"
 const PREVIEW = 12;
@@ -60,11 +57,9 @@ const PREVIEW = 12;
 const RANK_PAGE = 5;
 const SORTS: { value: SortKey; label: string }[] = [
   { value: "games", label: "Most picked" },
-  { value: "winRate", label: "Win rate" },
   { value: "trend", label: "Rising" },
   { value: "name", label: "Name" },
 ];
-const winRate = (r: Row) => (r.games > 0 ? (r.wins / r.games) * 100 : 0);
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`;
 const tone = (v: number) => (v >= 0 ? "text-lol-win" : "text-lol-loss-text");
 const RARITIES = [
@@ -162,11 +157,9 @@ function AugmentLeaderTile({
                 </span>
                 <span className="shrink-0 text-right text-[clamp(14px,1vw,20px)] font-semibold tabular-nums text-lol-text-bright">
                   {r.value}
-                  {title !== "Most picked" && (
-                    <span className="block text-label font-normal text-lol-text">
-                      {formatNumber(r.row.games)} picks
-                    </span>
-                  )}
+                  <span className="block text-label font-normal text-lol-text">
+                    {formatNumber(r.row.games)} picks
+                  </span>
                 </span>
               </button>
             ))}
@@ -191,7 +184,6 @@ export default function Augments() {
   const [sort, setSort] = useViewState<SortKey>("augments.sort", "games");
   const [open, setOpen] = useState<string[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
-  const [rankBy, setRankBy] = useState<"games" | "winRate">("games");
   const [rankPage, setRankPage] = useState(0);
   const [activeAccountRaw] = useActiveAccount();
   const account = activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
@@ -227,15 +219,13 @@ export default function Augments() {
   );
 
   const rows = useMemo<Row[]>(() => {
-    const previous = new Map(
-      (previousError ? null : previousData)?.augments.map((row) => [row.augment_id, row]),
-    );
-    const newest = new Map(
-      (patch ? data : newestError ? null : newestData)?.augments.map((row) => [
-        row.augment_id,
-        row,
-      ]),
-    );
+    const picksOf = (result: typeof data) => {
+      const picks = new Map(result?.augments.map((row) => [row.augment_id, row.picks]));
+      return (id: number) => ({ picks: picks.get(id) ?? 0, games: result?.totalGames ?? 0 });
+    };
+    const previous = picksOf(previousError ? null : previousData);
+    const newest = picksOf(patch ? data : newestError ? null : newestData);
+    const totalGames = Math.max(1, data?.totalGames ?? 0);
     return (data?.augments ?? []).map((row) => {
       const rarity = rarityOf(augmentData[row.augment_id]?.rarity);
       return {
@@ -245,8 +235,8 @@ export default function Augments() {
         color: rarity?.color ?? "var(--theme-slate)",
         desc: augmentData[row.augment_id]?.desc ?? "",
         games: row.picks,
-        wins: row.wins,
-        trend: patchTrend(newest.get(row.augment_id), previous.get(row.augment_id)),
+        pickRate: (row.picks / totalGames) * 100,
+        trend: pickTrend(newest(row.augment_id), previous(row.augment_id)),
         kda: (row.kills + row.assists) / Math.max(row.deaths, 1),
         score: row.avgScore,
         champions: row.champions,
@@ -254,28 +244,10 @@ export default function Augments() {
     });
   }, [data, previousData, previousError, newestData, newestError, augmentData, patch]);
 
-  const totals = useMemo(() => {
-    const games = rows.reduce((sum, r) => sum + r.games, 0);
-    const wins = rows.reduce((sum, r) => sum + r.wins, 0);
-    const enough = rows.filter((r) => r.games >= HIGHLIGHT_MIN_PICKS);
-    const best = (list: Row[], score: (r: Row) => number) =>
-      list.reduce<Row | null>((a, b) => (!a || score(b) > score(a) ? b : a), null);
-    return {
-      games,
-      average: games ? (wins / games) * 100 : 0,
-      popular: best(rows, (r) => r.games),
-      strongest: best(enough, winRate),
-      weakest: best(enough, (r) => -winRate(r)),
-      rising: best(
-        enough.filter((r) => (r.trend ?? 0) > 0),
-        (r) => r.trend ?? 0,
-      ),
-    };
-  }, [rows]);
+  const totalPicks = useMemo(() => rows.reduce((sum, r) => sum + r.games, 0), [rows]);
   const visible = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const value = (r: Row) =>
-      sort === "games" ? r.games : sort === "winRate" ? winRate(r) : (r.trend ?? -Infinity);
+    const value = (r: Row) => (sort === "trend" ? (r.trend ?? -Infinity) : r.games);
     return rows
       .filter(
         (r) =>
@@ -299,11 +271,7 @@ export default function Augments() {
   // A record tile may pick an augment the filters hide
   const selected = rows.find((r) => r.id === picked) ?? visible[0] ?? null;
   const hasRows = rows.length > 0;
-  const rated = (r: Row) => (
-    <QualityValue tier={qualityTier("winRate", winRate(r), mode, r.games)} games={r.games}>
-      {winRate(r).toFixed(1)}%
-    </QualityValue>
-  );
+  const mostPicks = Math.max(1, ...rows.map((r) => r.games));
   // Top five by one measure, each with its share of the leader's value for the bar
   const top = (
     list: Row[],
@@ -319,27 +287,39 @@ export default function Augments() {
     }));
   };
   const enough = rows.filter((r) => r.games >= HIGHLIGHT_MIN_PICKS);
+  const moved = (r: Row) => <span className={tone(r.trend ?? 0)}>{signed(r.trend ?? 0)} pp</span>;
+  const noTrend = rows.some((r) => r.trend != null)
+    ? "No augment moved"
+    : "Not enough games to compare patches";
   const leaderTiles = [
-    // The strip above opens on the most picked ones
-    { title: "Best win rate", rows: top(enough, winRate, rated) },
-    { title: "Worst win rate", rows: top(enough, (r) => -winRate(r), rated) },
     {
       title: "Rising since last patch",
-      empty: enough.some((r) => r.trend != null)
-        ? "No augment is rising"
-        : "Not enough games to compare patches",
+      empty: noTrend,
       rows: top(
-        enough.filter((r) => (r.trend ?? 0) > 0),
+        rows.filter((r) => (r.trend ?? 0) > 0),
         (r) => r.trend ?? 0,
-        (r) => <span className={tone(r.trend ?? 0)}>{signed(r.trend ?? 0)}</span>,
+        moved,
+      ),
+    },
+    {
+      title: "Fading since last patch",
+      empty: noTrend,
+      rows: top(
+        rows.filter((r) => (r.trend ?? 0) < 0),
+        (r) => -(r.trend ?? 0),
+        moved,
+      ),
+    },
+    {
+      title: "Highest KDA",
+      rows: top(
+        enough,
+        (r) => r.kda,
+        (r) => r.kda.toFixed(2),
       ),
     },
   ];
-  const ranked = (rankBy === "games" ? [...rows] : [...enough])
-    .sort((a, b) =>
-      rankBy === "games" ? b.games - a.games : winRate(b) - winRate(a) || b.games - a.games,
-    )
-    .slice(0, RANK_PAGE * 4);
+  const ranked = [...rows].sort((a, b) => b.games - a.games).slice(0, RANK_PAGE * 4);
   const rankPages = Math.max(1, Math.ceil(ranked.length / RANK_PAGE));
   // A narrower patch or queue can leave the stored page past the end
   const rankAt = Math.min(rankPage, rankPages - 1);
@@ -376,7 +356,12 @@ export default function Augments() {
       render: (r) => <span style={{ color: r.color }}>{r.group}</span>,
     },
     { key: "games", label: "Games", value: (r) => r.games, render: (r) => formatNumber(r.games) },
-    { key: "winRate", label: "Win rate", value: winRate, render: rated },
+    {
+      key: "pickRate",
+      label: "Pick rate",
+      value: (r) => r.pickRate,
+      render: (r) => `${r.pickRate.toFixed(1)}%`,
+    },
     { key: "kda", label: "KDA", value: (r) => r.kda, render: (r) => r.kda.toFixed(2) },
     {
       key: "score",
@@ -406,16 +391,13 @@ export default function Augments() {
           <StatHeader
             title="Augments"
             variant="inline"
-            subtitle="Compare effects and win rates by tier."
+            subtitle="What you take, how often, and on whom."
             artKey="Senna"
             busy={loading}
             stats={[
               { label: "Augments", value: loading ? "—" : formatNumber(rows.length) },
-              { label: "Picks", value: loading ? "—" : formatNumber(totals.games) },
-              {
-                label: "Average win rate",
-                value: loading || totals.games === 0 ? "—" : `${totals.average.toFixed(1)}%`,
-              },
+              { label: "Picks", value: loading ? "—" : formatNumber(totalPicks) },
+              { label: "Games", value: loading ? "—" : formatNumber(data?.totalGames ?? 0) },
               {
                 label: "Patch",
                 value: formatPatch(patch ?? currentPatch ?? "All"),
@@ -423,37 +405,12 @@ export default function Augments() {
               },
             ]}
           />
-          {!loading && totals.games > 0 && (
+          {!loading && totalPicks > 0 && (
             <section className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="text-section font-semibold tracking-[-0.044em] text-lol-text-bright">
-                  Augment rankings
+                  Most picked
                 </h2>
-                <div className="flex items-center gap-1 rounded-tile border border-line bg-lol-card p-1">
-                  {(
-                    [
-                      ["games", "Most played"],
-                      ["winRate", "Win rate"],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      aria-pressed={rankBy === key}
-                      onClick={() => {
-                        setRankBy(key);
-                        setRankPage(0);
-                      }}
-                      className={`rounded-item px-3 py-1 text-caption font-semibold transition-colors ${
-                        rankBy === key
-                          ? "bg-button text-on-button"
-                          : "text-lol-text hover:text-lol-text-bright"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
                 <div className="ml-auto flex items-center gap-2">
                   {[-1, 1].map((dir) => (
                     <button
@@ -497,16 +454,16 @@ export default function Augments() {
                     </span>
                     <span className="mt-auto flex items-baseline gap-2">
                       <span className="text-[clamp(24px,calc(var(--cw,1200px)*0.022),40px)] font-semibold leading-none tabular-nums text-lol-text-bright">
-                        {winRate(r).toFixed(1)}%
+                        {r.pickRate.toFixed(1)}%
                       </span>
-                      <span className="text-caption text-lol-text">win rate</span>
+                      <span className="text-caption text-lol-text">of games</span>
                     </span>
                   </button>
                 ))}
               </div>
             </section>
           )}
-          {!loading && totals.games > 0 && (
+          {!loading && totalPicks > 0 && (
             <div className="flex flex-col gap-2">
               <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 {leaderTiles.map((t) => (
@@ -521,8 +478,8 @@ export default function Augments() {
                 ))}
               </div>
               <p className="text-caption text-lol-text">
-                Best, worst and rising need {HIGHLIGHT_MIN_PICKS}+ picks; rising also needs 10+
-                picks on both compared patches.
+                Rising and fading compare pick rates, in points of games; they need 10+ games on
+                both patches and 5+ picks on one. Highest KDA needs {HIGHLIGHT_MIN_PICKS}+ picks.
               </p>
             </div>
           )}
@@ -618,16 +575,7 @@ export default function Augments() {
                             {s.label} <span className="text-lol-text">{s.list.length}</span>
                           </h3>
                           <span className="ml-auto text-caption tabular-nums text-lol-text">
-                            {formatNumber(s.list.reduce((n, r) => n + r.games, 0))} picks · avg{" "}
-                            {(
-                              (s.list.reduce((n, r) => n + r.wins, 0) /
-                                Math.max(
-                                  1,
-                                  s.list.reduce((n, r) => n + r.games, 0),
-                                )) *
-                              100
-                            ).toFixed(1)}
-                            %
+                            {formatNumber(s.list.reduce((n, r) => n + r.games, 0))} picks
                           </span>
                         </div>
                         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,285px),1fr))] gap-3 compact:gap-1.5">
@@ -666,7 +614,8 @@ export default function Augments() {
                                     )}
                                   </span>
                                   <span className="block text-caption text-lol-text">
-                                    {formatNumber(r.games)} picks · {rated(r)}
+                                    {formatNumber(r.games)} picks · {r.pickRate.toFixed(1)}% of
+                                    games
                                   </span>
                                 </span>
                               </span>
@@ -674,8 +623,8 @@ export default function Augments() {
                                 <i
                                   className="block h-full"
                                   style={{
-                                    width: `${winRate(r)}%`,
-                                    backgroundColor: rateColor(winRate(r), r.games, mode),
+                                    width: `${(r.games / mostPicks) * 100}%`,
+                                    backgroundColor: r.color,
                                   }}
                                 />
                               </span>
@@ -731,14 +680,14 @@ export default function Augments() {
                           cls: "text-lol-text-bright",
                         },
                         {
-                          label: "Win rate",
-                          value: `${winRate(selected).toFixed(1)}%`,
+                          label: "Pick rate",
+                          value: `${selected.pickRate.toFixed(1)}%`,
                           cls: "text-lol-text-bright",
                         },
                         {
-                          label: "Vs average",
-                          value: signed(winRate(selected) - totals.average),
-                          cls: tone(winRate(selected) - totals.average),
+                          label: "KDA",
+                          value: selected.kda.toFixed(2),
+                          cls: "text-lol-text-bright",
                         },
                         {
                           label: "Trend",
@@ -758,21 +707,6 @@ export default function Augments() {
                           </div>
                         </div>
                       ))}
-                    </div>
-                    <div className="px-4">
-                      <div className="relative h-2 overflow-hidden rounded-full bg-lol-loss/25">
-                        <i
-                          className="block h-full bg-lol-win"
-                          style={{ width: `${winRate(selected)}%` }}
-                        />
-                        <span
-                          className="absolute inset-y-0 w-0.5 bg-white/70"
-                          style={{ left: `${totals.average}%` }}
-                        />
-                      </div>
-                      <div className="mt-1 text-caption text-lol-text">
-                        Win rate against the average of all augments (white mark)
-                      </div>
                     </div>
                     {selected.champions.length > 0 && (
                       <div className="px-4">
@@ -796,7 +730,6 @@ export default function Augments() {
                               <span className="shrink-0 text-caption tabular-nums text-lol-text">
                                 {formatNumber(c.picks)}x
                               </span>
-                              <WinRateBar wins={c.wins} total={c.picks} />
                             </button>
                           ))}
                         </div>
