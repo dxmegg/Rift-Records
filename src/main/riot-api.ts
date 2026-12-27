@@ -92,6 +92,12 @@ export function normalizeMatchPayload(
     gameMode: String(info.gameMode ?? "UNKNOWN"),
     gameCreation: Number(info.gameCreation) || 0,
     gameDuration: Number(info.gameDuration) || 0,
+    gameStartTimestamp: Number.isSafeInteger(info.gameStartTimestamp)
+      ? info.gameStartTimestamp
+      : undefined,
+    gameEndTimestamp: Number.isSafeInteger(info.gameEndTimestamp)
+      ? info.gameEndTimestamp
+      : undefined,
     gameVersion: String(info.gameVersion ?? ""),
     participants: info.participants.map((participant: any, index: number) => ({
       ...participant,

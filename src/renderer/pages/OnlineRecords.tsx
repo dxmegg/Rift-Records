@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { LADDER_SITE_URL, riotIdKey } from "../../shared/ladder";
-import type { LadderPeriod } from "../../shared/ladder";
 import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
 import { LadderFilters, useLadderMode } from "../components/ladder/Filters";
@@ -12,13 +11,12 @@ import { useIpc } from "../hooks/useIpc";
 // Records of every player in the online ranking; Personal Best (/records) is the local page
 export default function OnlineRecords() {
   const [mode, setMode] = useLadderMode();
-  const [period, setPeriod] = useState<LadderPeriod>("all");
   // Scoped to the filters, so one selection's numbers never show under another's label
   const { data, loading, error, refetch } = useIpc(
-    () => window.api.getLadderRecords(period, mode),
-    [period, mode],
+    () => window.api.getLadderRecords("all", mode),
+    [mode],
     false,
-    `${mode}:${period}`,
+    mode,
   );
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
@@ -45,8 +43,7 @@ export default function OnlineRecords() {
     );
   } else if (!data) {
     body = <EmptyState text="Records are not available in this build." variant="roomy" />;
-  } else
-    body = <Records key={`${mode}:${period}`} data={data} own={own} mode={mode} period={period} />;
+  } else body = <Records key={mode} data={data} own={own} mode={mode} />;
 
   return (
     <div className="space-y-4">
@@ -60,12 +57,12 @@ export default function OnlineRecords() {
         title="Records"
         subtitle={`Online ${mode === "aram" ? "ARAM" : "ARAM Mayhem"} records`}
         artKey="Jinx"
-        chips={<LadderFilters mode={mode} onMode={setMode} period={period} onPeriod={setPeriod} />}
+        chips={<LadderFilters mode={mode} onMode={setMode} />}
         actions={
           <div className="flex items-center gap-2">
             <FilterChip onClick={refresh}>{refreshing ? "Refreshing..." : "Refresh"}</FilterChip>
             <a
-              href={`${LADDER_SITE_URL}/#records?period=${period}&mode=${mode}`}
+              href={`${LADDER_SITE_URL}/#records?mode=${mode}`}
               target="_blank"
               rel="noreferrer"
               className="rounded-item border border-line bg-lol-card px-3 py-1 text-caption font-medium text-lol-text hover:bg-card-active hover:text-lol-text-bright"

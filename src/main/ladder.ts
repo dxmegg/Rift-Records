@@ -111,7 +111,10 @@ export async function fetchLadderRecords(
   mode: LadderMode,
 ): Promise<LadderRecords | null> {
   const body = await read("/api/records", period, mode, isLadderRecords, true);
-  if (body) for (const stat of LADDER_RECORD_STATS) body.records[stat] ??= [];
+  if (body) {
+    for (const stat of LADDER_RECORD_STATS)
+      body.records[stat] ??= body.accountRecords?.[stat] ?? [];
+  }
   return body;
 }
 

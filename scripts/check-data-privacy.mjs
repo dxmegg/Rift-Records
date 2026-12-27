@@ -444,7 +444,7 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
     assists: 6,
     win: true,
   };
-  assert.equal(new Set(LADDER_RECORD_STATS).size, 85);
+  assert.equal(new Set(LADDER_RECORD_STATS).size, 100);
   for (const key of ["fastestLoss", "fastestWin", "flawless", "shutdown"])
     assert.ok(!LADDER_RECORD_STATS.includes(key));
   const totals = { totalGames: 1, multikills: { doubles: 2, triples: 1, quadras: 0, pentas: 0 } };
@@ -458,6 +458,20 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
   const records = [
     [{ ...totals, records: {} }, true],
     [{ ...totals, records: {}, previous: { kills: entry }, longestGames: [game] }, true],
+    [
+      {
+        ...totals,
+        records: {},
+        shortestGames: Array.from({ length: 6 }, (_, index) => ({ ...game, gameId: index + 1 })),
+        accountRecords: { bestWinRate: [{ ...entry, games: 25 }] },
+        partialSources: ["longestSession"],
+      },
+      true,
+    ],
+    [
+      { ...totals, records: {}, accountRecords: { bestWinRate: [{ ...entry, games: "25" }] } },
+      false,
+    ],
     [{ ...totals, records: {}, previous: { kills: { ...entry, id: "1" } } }, false],
     [{ ...totals, records: {}, longestGames: [{ ...game, participants: [] }] }, false],
     [{ ...totals, records: {}, longestGames: [{ ...game, platform: "invalid" }] }, false],
@@ -489,7 +503,7 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
       ["BOB", "Cid"],
       [
         { place: 2, gap: 20 },
-        { place: 3, gap: 0 },
+        { place: 2, gap: 0 },
       ],
     ],
     [["dee"], [{ gamesNeeded: 1 }]],

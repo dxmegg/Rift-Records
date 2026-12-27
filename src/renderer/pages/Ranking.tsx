@@ -25,6 +25,14 @@ import {
 } from "../../shared/ladder";
 
 const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
+const SORTS = [
+  ["score", "Rift Valor"],
+  ["wins", "Wins"],
+  ["games", "Games"],
+  ["winRate", "Win rate"],
+  ["kda", "KDA"],
+] as const;
+type Sort = (typeof SORTS)[number][0];
 
 // Mirrors points.ts of the rift-ladder server
 const RULES: [string, string][] = [
@@ -37,7 +45,7 @@ const RULES: [string, string][] = [
   ],
 ];
 
-function RvExplainer() {
+function RvExplainer({ minGames }: { minGames: number }) {
   return (
     <Panel>
       <details className="group">
@@ -62,7 +70,9 @@ function RvExplainer() {
             AFK: in a game of 6 minutes or more, under 40 damage to champions and under 110 gold per
             minute gives at most 10 match points.
           </p>
-          <p>A period counts only its own games. You need 10 games in total to be ranked.</p>
+          <p>
+            A period counts only its own games. You need {minGames} games in total to be ranked.
+          </p>
           <p>Normal ARAM has its own ranking with the same scoring.</p>
         </div>
       </details>
@@ -76,8 +86,9 @@ function standingText(s: Standing): string {
   }
   const own = `#${s.place} · ${formatNumber(s.player.score)} RV`;
   if (s.gap === null) return own;
+  if (s.gap === 0) return `${own} · tied`;
   if (s.place === 1) return `${own} · leading by ${formatNumber(s.gap)} RV`;
-  return `${own} · ${formatNumber(s.gap)} RV behind #${s.place - 1}`;
+  return `${own} · ${formatNumber(s.gap)} RV behind`;
 }
 
 function Row({
@@ -120,6 +131,7 @@ function Row({
       <td className="px-3 py-1.5 text-title font-bold text-lavender">
         <RvScore player={p} />
       </td>
+      <td className="px-3 py-1.5">{p.wins === undefined ? "—" : formatNumber(p.wins)}</td>
       <td className="px-3 py-1.5">{formatNumber(p.games)}</td>
       <td className="px-3 py-1.5">
         <QualityValue tier={rateTier(p.winRate * 100, p.games, mode)} games={p.games}>
@@ -143,6 +155,7 @@ function Row({
 export default function Ranking() {
   const [mode, setMode] = useLadderMode();
   const [period, setPeriod] = useState<LadderPeriod>("all");
+  const [sort, setSort] = useState<Sort>("score");
   // Scoped to the filters, so one selection's numbers never show under another's label
   const { data, loading, error, refetch } = useIpc(
     () => window.api.getLeaderboard(period, mode),
@@ -170,6 +183,7 @@ export default function Ranking() {
     "#",
     "Player",
     "Rift Valor",
+    "Wins",
     "Games",
     "Win rate",
     "KDA",
@@ -178,6 +192,9 @@ export default function Ranking() {
     "DMG",
     "Multikills",
   ];
+  const filters = (
+    <LadderFilters mode={mode} onMode={setMode} timeFilter={{ period, onPeriod: setPeriod }} />
+  );
 
   let body;
   if (loading) body = <EmptyState text="Loading the ranking..." variant="roomy" />;
@@ -189,52 +206,119 @@ export default function Ranking() {
     body = <EmptyState text="No games in this period." variant="roomy" />;
   } else {
     const standings = ownStandings(data, own);
+    const position = (player: LadderPlayer) =>
+      data.players.findIndex((entry) => entry.score === player.score);
+    const sorted = (players: LadderPlayer[]) =>
+      sort === "score" ? players : [...players].sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1));
     body = (
       <>
-        {own.size > 0 && (
-          <Panel>
-            {standings.length === 0 ? (
-              <p className="text-body text-fg-subtle">
-                Your accounts are not in the top 100 lists of this period.
-              </p>
-            ) : (
-              <ul className="space-y-1 text-body text-lol-text tabular-nums">
-                {standings.map((s) => (
-                  <li
-                    key={riotIdKey(s.player.gameName, s.player.tagLine)}
-                    className="flex flex-wrap items-baseline gap-x-3"
-                  >
-                    <span className="font-semibold text-lol-text-bright">
-                      {s.player.gameName}
-                      <span className="font-normal text-fg-subtle">#{s.player.tagLine}</span>
-                    </span>
-                    <span>{standingText(s)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
+        {data.players.length > 0 && (
+          <details open className="rounded-panel border border-line bg-lol-card px-3 py-2">
+            <summary className="cursor-pointer text-caption font-semibold text-lol-text-bright">
+              Top three
+            </summary>
+            <ol className="mt-2 grid gap-2 sm:grid-cols-3">
+              {data.players.slice(0, 3).map((player) => (
+                <li
+                  key={riotIdKey(player.gameName, player.tagLine)}
+                  className="flex min-w-0 flex-wrap items-center gap-2 rounded-card bg-card-active p-2 text-caption"
+                >
+                  <PlaceBadge index={position(player)} />
+                  <PlayerAvatar player={player} champions={champions} />
+                  <span className="min-w-0 flex-1 truncate font-semibold text-lol-text-bright">
+                    {player.gameName}
+                  </span>
+                  <span className="shrink-0 text-lavender">{formatNumber(player.score)} RV</span>
+                </li>
+              ))}
+            </ol>
+          </details>
         )}
+        <div className="flex flex-wrap items-center gap-2">
+          {filters}
+          <label className="text-caption lg:hidden">
+            <span className="sr-only">Sort by</span>
+            <select
+              className="rounded-item border border-line bg-lol-card p-1.5"
+              value={sort}
+              onChange={(event) => {
+                const next = SORTS.find(([id]) => id === event.currentTarget.value);
+                if (next) setSort(next[0]);
+              }}
+            >
+              {SORTS.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {own.size > 0 && (
+            <details className="relative ml-auto">
+              <summary className="cursor-pointer rounded-item border border-line bg-lol-card px-3 py-2 text-caption font-semibold">
+                Your accounts ({own.size})
+              </summary>
+              <div className="absolute right-0 z-30 mt-1 max-h-60 w-[min(22rem,75vw)] overflow-auto rounded-panel border border-line bg-lol-card p-3 shadow-lg">
+                {standings.length === 0 ? (
+                  <p className="text-body text-fg-subtle">
+                    Your accounts are not in the top 100 lists of this period.
+                  </p>
+                ) : (
+                  <ul className="space-y-1 text-body text-lol-text tabular-nums">
+                    {standings.map((s) => (
+                      <li
+                        key={riotIdKey(s.player.gameName, s.player.tagLine)}
+                        className="flex flex-wrap items-baseline gap-x-3"
+                      >
+                        <span className="font-semibold text-lol-text-bright">
+                          {s.player.gameName}
+                          <span className="font-normal text-fg-subtle">#{s.player.tagLine}</span>
+                        </span>
+                        <span>{standingText(s)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </details>
+          )}
+        </div>
         <div className="overflow-x-auto rounded-panel border border-line bg-lol-card">
           <table className="w-full whitespace-nowrap text-right text-body text-lol-text tabular-nums">
             <thead>
               <tr className="border-b border-line text-caption text-lol-text">
-                {headers.map((header, i) => (
-                  <th
-                    key={header}
-                    className={`px-3 py-2 font-semibold ${i === 1 || i === 9 ? "text-left" : ""}`}
-                  >
-                    {header}
-                  </th>
-                ))}
+                {headers.map((header) => {
+                  const key = SORTS.find(([, label]) => label === header)?.[0];
+                  return (
+                    <th
+                      key={header}
+                      scope="col"
+                      aria-sort={key === sort ? "descending" : undefined}
+                      className={`px-3 py-2 font-semibold ${header === "Player" || header === "Multikills" ? "text-left" : ""}`}
+                    >
+                      {key ? (
+                        <button
+                          type="button"
+                          className="hover:text-lol-text-bright"
+                          onClick={() => setSort(key)}
+                        >
+                          {header}
+                          {key === sort && <span aria-hidden="true"> ↓</span>}
+                        </button>
+                      ) : (
+                        header
+                      )}
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
-              {data.players.map((p, i) => (
+              {sorted(data.players).map((p, i) => (
                 <Row
                   key={`${p.gameName}#${p.tagLine}:${i}`}
                   player={p}
-                  position={<PlaceBadge index={i} />}
+                  position={<PlaceBadge index={position(p)} />}
                   own={isOwn(p)}
                   champions={champions}
                   mode={mode}
@@ -251,11 +335,21 @@ export default function Ranking() {
                     Not ranked yet: {data.minGames} games needed
                   </th>
                 </tr>
-                {data.pending.map((p, i) => (
+                {sorted(data.pending).map((p, i) => (
                   <Row
                     key={`${p.gameName}#${p.tagLine}:${i}`}
                     player={p}
-                    position={`${p.totalGames}/${data.minGames}`}
+                    position={
+                      <span className="inline-grid justify-items-end gap-1">
+                        {p.totalGames}/{data.minGames}
+                        <progress
+                          className="h-1 w-9 accent-accent"
+                          value={p.totalGames}
+                          max={data.minGames}
+                          aria-label="Games played towards ranking"
+                        />
+                      </span>
+                    }
                     own={isOwn(p)}
                     champions={champions}
                     mode={mode}
@@ -290,14 +384,14 @@ export default function Ranking() {
           </div>
         }
       />
-      <LadderFilters mode={mode} onMode={setMode} period={period} onPeriod={setPeriod} />
+      {(!data || data.players.length + data.pending.length === 0) && filters}
       {error && data && (
         <p role="alert" className="text-caption text-fg-subtle">
           Could not refresh the ranking. Showing the last loaded one.
         </p>
       )}
       {body}
-      <RvExplainer />
+      {data && <RvExplainer minGames={data.minGames} />}
     </div>
   );
 }
