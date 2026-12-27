@@ -129,6 +129,8 @@ import {
   pendingLadderGames,
 } from "../../src/main/db/ladder";
 import { ladderAwaits, sendLadderLive, sendPendingLadderGames } from "../../src/main/ladder";
+import { collectItemRaw, collectTimelineRaw } from "../../src/main/db/ladder-raw";
+import { normalizeLiveSnapshot } from "../../src/shared/live-snapshot";
 import { autoFetchTimelineQuiet } from "../../src/main/lcu/historyService";
 import { LADDER_BASE_URL } from "../../src/shared/ladder";
 
@@ -1269,6 +1271,67 @@ saveLiveGameData(liveId, ALICE, livePayload);
 assert.ok(getCachedDashboard("live-test"));
 saveLiveGameData(liveId, ALICE, livePayload, true);
 assert.equal(getCachedDashboard("live-test"), undefined);
+
+// The Timeline identity comes from participantId and PUUID, not roster order.
+{
+  const roster = Array.from({ length: 10 }, (_, i) => ({
+    participantId: i + 1,
+    puuid: `sample-${i}`,
+    riotId: "",
+    championId: i + 1,
+    teamId: i < 5 ? 100 : 200,
+  }));
+  const samples = new Map<string, Record<string, number>>();
+  collectTimelineRaw({
+    participants: roster.toReversed(),
+    frames: [{
+      timestamp: 60_000,
+      participantFrames: Object.fromEntries(roster.map(({ participantId }) => [participantId, {
+        participantId,
+        currentGold: participantId === 10 ? 1800 : 0,
+        championStats: { healthMax: 2000, armor: 50, healthRegen: 32, abilityHaste: 500 },
+      }])),
+    }],
+  }, roster, (puuid) => {
+    const stats = {};
+    samples.set(puuid, stats);
+    return stats;
+  });
+  assert.equal(samples.size, 10);
+  assert.deepEqual(samples.get("sample-9"), {
+    raw_maxHealth: 2000, raw_armor: 50, raw_healthRegenRate: 3.2,
+    raw_effectiveHpPhysical: 3000, raw_gold: 1800,
+  });
+  assert.equal(samples.get("sample-0")?.raw_gold, 0);
+
+  const live = normalizeLiveSnapshot({
+    gameData: { gameTime: 180 },
+    allPlayers: roster.map((p) => ({
+      riotId: `${p.puuid}#TEST`,
+      puuid: p.puuid,
+      team: p.teamId === 100 ? "ORDER" : "CHAOS",
+      items: [{ itemID: 1001, price: 1, count: 1 }],
+    })),
+  }, { gameId: 1, queueId: 450, phase: "InProgress", roster: [] }, 0);
+  const itemSamples = new Map<string, Record<string, number>>();
+  collectItemRaw({
+    snapshot: live,
+    series: [],
+    itemLog: roster.flatMap(({ puuid }) => [
+      { p: `${puuid}#TEST`, t: 60, id: 1001, d: 1 },
+      { p: `${puuid}#TEST`, t: 90, id: 1001, d: -1 },
+      { p: `${puuid}#TEST`, t: 90, id: 3001, d: 1 },
+      { p: `${puuid}#TEST`, t: 120, id: 3001, d: -1 },
+      { p: `${puuid}#TEST`, t: 120, id: 1001, d: 1 },
+    ]),
+  }, roster, new Map([[1001, 300], [3001, 2700]]), (puuid) => {
+    const stats = {};
+    itemSamples.set(puuid, stats);
+    return stats;
+  });
+  assert.equal(itemSamples.size, 10);
+  assert.equal(itemSamples.get("sample-9")?.raw_itemValue, 2700);
+}
 
 // Both source shapes report independent CC counters. Only an explicit zero normalizes to zero.
 const ccRows = participantRowsFromRaw({

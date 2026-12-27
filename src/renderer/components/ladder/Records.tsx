@@ -3,11 +3,13 @@ import {
   LADDER_RECORD_GROUPS,
   LADDER_SITE_URL,
   isAccountRecord,
+  rawCoverageLabel,
   riotIdKey,
   type LadderMode,
   type LadderRecords,
   type LadderRecordCard,
   type LadderRecordEntry,
+  type LadderRecordStat,
 } from "../../../shared/ladder";
 import {
   formatNumber,
@@ -112,9 +114,20 @@ export function Records({
     Boolean(best(card) && (best(card).value > 0 || card[0] === "bestWinRate"));
   const isMatchLength = (key: string) => key === "longestGame" || key === "shortestGame";
   const partial = (card: LadderRecordCard) =>
-    card[0].startsWith("raw_") ||
-    (!data.accountRecords && isAccountRecord(card[0])) ||
-    data.partialSources?.includes(card[0]);
+    !card[0].startsWith("raw_") &&
+    ((!data.accountRecords && isAccountRecord(card[0])) ||
+    data.partialSources?.includes(card[0]));
+  const coverage = (key: LadderRecordStat) => {
+    if (!key.startsWith("raw_")) return null;
+    const measured = data.rawCoverage?.[key];
+    return (
+      <span className="mt-1 block text-caption text-lol-text"
+        title={measured && `${measured.complete}/${measured.matches} matches with all 10 player slots measured. Values are maxima of recorded samples.`}>
+        {rawCoverageLabel(measured)}
+        {measured && measured.complete > 0 && ` · ${measured.complete} with 10/10`}
+      </span>
+    );
+  };
   const held = cards.filter(hasRecord);
   if (!held.length) return <EmptyState text="No records yet." variant="roomy" />;
   const top = featured.flatMap((key) => held.filter(([id]) => id === key));
@@ -238,9 +251,10 @@ export function Records({
           <div>
             <h3 className="font-display text-title font-semibold text-lol-text-bright">{title}</h3>
             <p className="text-caption text-lol-text">
-              {hint}
+              {key.startsWith("raw_") ? "Highest observed value" : hint}
               {partial(card) && " · Partial source"}
             </p>
+            {coverage(key)}
           </div>
           <div className="font-display text-[clamp(28px,2.4vw,42px)] font-semibold leading-none tracking-tight break-words text-lol-text-bright tabular-nums">
             {show(card, first)}
@@ -466,7 +480,7 @@ export function Records({
               !isMatchLength(card[0]) &&
               !isAccountRecord(card[0]) &&
               !hasRecord(card) &&
-              showEmptyRecord(card[0]),
+              (card[0].startsWith("raw_") || showEmptyRecord(card[0])),
           );
           return (
             <section key={id}>
@@ -493,10 +507,11 @@ export function Records({
                       <li key={key} className="rounded-item bg-black/25 p-3">
                         <b className="block text-lol-text-bright">{label}</b>
                         <span className="text-caption">
-                          {hint}
-                          {(data.partialSources?.includes(key) || key.startsWith("raw_")) &&
+                          {key.startsWith("raw_") ? "Highest observed value" : hint}
+                          {(!key.startsWith("raw_") && data.partialSources?.includes(key)) &&
                             " · Partial source"}
                         </span>
+                        {coverage(key)}
                       </li>
                     ))}
                   </ul>

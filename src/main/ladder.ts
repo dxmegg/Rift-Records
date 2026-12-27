@@ -10,8 +10,13 @@ import {
   ladderMatch,
   ladderRecordPatch,
   markLadderUpload,
+  markRawLadderAttempt,
   pendingLadderGames,
+  pendingRawLadderGames,
+  rawLadderGame,
 } from "./db/ladder";
+import { ladderRawPatch } from "./db/ladder-raw";
+import { loadRecordItemPrices } from "./dragon";
 import { logNetwork } from "./logger";
 import {
   ladderAction,
@@ -84,12 +89,14 @@ async function request(
 
 let telemetryCheck: { until: number; ready: Promise<boolean> } | undefined;
 let lastTelemetrySupport = false;
+let supportsRawRecords = false;
 function ladderSupportsTelemetry(refresh = false): Promise<boolean> {
   if (refresh || !telemetryCheck || telemetryCheck.until <= Date.now()) {
     telemetryCheck = {
       until: Date.now() + 60_000,
       ready: request("/api/health", { method: "GET", cache: "no-store" }).then((response) => {
         if (!response?.ok) return !refresh && lastTelemetrySupport;
+        supportsRawRecords = response.headers.get("Rift-Ladder-Raw-Records") === "1";
         lastTelemetrySupport = response.headers.get("Rift-Ladder-Telemetry") === "runes,lobbies";
         return lastTelemetrySupport;
       }),
@@ -223,10 +230,57 @@ async function send(): Promise<void> {
 }
 
 let sending: Promise<void> | null = null;
+let pauseRawUntil = 0;
+
+async function sendRawRecords(): Promise<void> {
+  if (!supportsRawRecords || blocked || !sharing() || Date.now() < pauseRawUntil) return;
+  const token = getSetting("ladder_token");
+  if (!token) return;
+  const since = Number(getSetting("ladder_since") || Date.now());
+  const aram = aramSince();
+  for (const { gameId } of pendingRawLadderGames(since, aram, Date.now() - RETRY_EVERY_MS)) {
+    const game = rawLadderGame(since, aram, gameId);
+    if (!game) continue;
+    let prices: Awaited<ReturnType<typeof loadRecordItemPrices>> = null;
+    let retryPrices = false;
+    if (game.hasLive) {
+      try {
+        prices = await loadRecordItemPrices(game.version);
+      } catch {
+        // The Timeline can still be sent now. Retry the patch catalog on another round.
+        retryPrices = true;
+      }
+    }
+    if (!sharing() || getSetting("ladder_token") !== token) return;
+    const current = rawLadderGame(since, aram, gameId);
+    if (!current || current.uploaderPuuid !== game.uploaderPuuid || current.version !== game.version)
+      continue;
+    const patch = ladderRawPatch(current, prices);
+    if (patch.participants.length > 0) {
+      const response = await request("/api/raw-records", {
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify(patch),
+      });
+      if (!sharing() || getSetting("ladder_token") !== token) return;
+      if (response?.status === 429) {
+        const header = response.headers.get("Retry-After");
+        const delay = header === null ? 0 : /^\d+$/.test(header)
+          ? Number(header) * 1000 : Date.parse(header) - Date.now();
+        pauseRawUntil = Date.now() + (Number.isFinite(delay) && delay > 0 ? delay : RETRY_EVERY_MS);
+        return;
+      }
+      if (!response?.ok) {
+        markRawLadderAttempt(gameId, 0);
+        return;
+      }
+    }
+    markRawLadderAttempt(gameId, retryPrices ? 0 : current.sourceAt);
+  }
+}
 
 // One run at a time
 export function sendPendingLadderGames(): Promise<void> {
-  sending ??= send()
+  sending ??= send().then(sendRawRecords)
     // The database can close under a waiting upload (quit, restore)
     .catch((err: unknown) => console.warn("[ladder] upload failed:", err))
     .finally(() => (sending = null));

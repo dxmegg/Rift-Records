@@ -452,6 +452,34 @@ const itemsJsonUrl = (branch: string) =>
 const dataDragonItemsUrl = (patch: string) =>
   `https://ddragon.leagueoflegends.com/cdn/${patch}/data/en_US/item.json`;
 
+const recordItemPrices = new Map<string, Promise<ReadonlyMap<number, number>>>();
+
+export function loadRecordItemPrices(gameVersion: string | null) {
+  const patch = gameVersion?.match(/^\d+\.\d+(?=\.|$)/)?.[0];
+  if (!patch) return Promise.resolve(null);
+  const version = `${patch}.1`;
+  let pending = recordItemPrices.get(version);
+  if (!pending) {
+    pending = fetchJson(dataDragonItemsUrl(version)).then((payload) => {
+      if (payload?.version !== version || !payload.data) throw new Error("Missing match patch prices");
+      const prices = new Map<number, number>();
+      for (const [id, item] of Object.entries(payload.data)) {
+        const price = (item as { gold?: { total?: number } })?.gold?.total;
+        if (typeof price === "number" && Number.isFinite(price) && price >= 0) {
+          prices.set(Number(id), price);
+        }
+      }
+      if (!prices.size) throw new Error("Empty match patch prices");
+      return prices;
+    }).catch((error: unknown) => {
+      recordItemPrices.delete(version);
+      throw error;
+    });
+    recordItemPrices.set(version, pending);
+  }
+  return pending;
+}
+
 // Map a game's major.minor patch to the CommunityDragon branch that has its
 // data: live patches have their own branch, the current patch is "latest",
 // and a patch newer than live only exists on "pbe".
