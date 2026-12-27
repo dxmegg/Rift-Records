@@ -4,6 +4,7 @@ import { getChampionDataVersion, useItemData } from "../hooks/useChampions";
 import { CDRAGON_ASSET_URL } from "../lib/constants";
 import { knownAsset, loadAsset } from "../lib/dragonAsset";
 import { formatNumber } from "../lib/format";
+import type { ItemData } from "../lib/types";
 import GameTooltip from "./GameTooltip";
 import HoverCard from "./HoverCard";
 import RiotText from "./RiotText";
@@ -26,13 +27,35 @@ function stripIconVariant(iconPath: string): string | null {
   return stripped === iconPath ? null : stripped;
 }
 
-export default function ItemIcon({ itemId, size = 32, patch, tip = true }: ItemIconProps) {
+export default function ItemIcon(props: ItemIconProps) {
+  const items = useItemData(props.patch);
+  return <ItemIconView {...props} item={items[props.itemId]} />;
+}
+
+export function ItemTooltip({ item, src }: { item: ItemData[number]; src?: string }) {
+  return (
+    <GameTooltip
+      icon={src}
+      title={item.name}
+      chip={item.price ? `${formatNumber(item.price)} g` : undefined}
+      chipClass="border-lol-gold/60 bg-lol-gold/15 text-lol-gold-light"
+      hint="Open item page"
+    >
+      <RiotText markup={item.description} />
+    </GameTooltip>
+  );
+}
+
+export function ItemIconView({
+  itemId,
+  size = 32,
+  tip = true,
+  item,
+}: ItemIconProps & { item?: ItemData[number] }) {
   const tips = useHoverTips();
   const navigate = useNavigate();
-  const items = useItemData(patch);
   const [loaded, setLoaded] = useState<string | null>(null);
 
-  const item = items[itemId];
   const sources = useMemo(() => {
     const urls: string[] = [];
     if (item?.iconPath) {
@@ -86,39 +109,29 @@ export default function ItemIcon({ itemId, size = 32, patch, tip = true }: ItemI
       />
     );
   }
-  return (
-    <HoverCard
-      rich
-      width={360}
-      content={
-        tips && tip && item?.name ? (
-          <GameTooltip
-            icon={src}
-            title={item.name}
-            chip={item.price ? `${formatNumber(item.price)} g` : undefined}
-            chipClass="border-lol-gold/60 bg-lol-gold/15 text-lol-gold-light"
-            hint="Open item page"
-          >
-            <RiotText markup={item.description} />
-          </GameTooltip>
-        ) : null
-      }
-    >
-      <img
-        src={src}
-        alt=""
-        loading="lazy"
-        // No title= — the browser's own tooltip would surface a second later
-        // and sit on top of the card showing the same name.
-        width={size}
-        height={size}
-        className="cursor-pointer rounded-tile"
-        // The icon opens its page instead of whatever row or card it sits in
-        onClick={(e) => {
-          e.stopPropagation();
-          navigate(`/items/${itemId}`);
-        }}
-      />
+  const icon = (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      // No title= — the browser's own tooltip would surface a second later
+      // and sit on top of the card showing the same name.
+      width={size}
+      height={size}
+      className="cursor-pointer rounded-tile"
+      // The icon opens its page instead of whatever row or card it sits in
+      onClick={(e) => {
+        e.stopPropagation();
+        navigate(`/items/${itemId}`);
+      }}
+    />
+  );
+  return tips && tip && item?.name ? (
+    <HoverCard rich width={360} content={<ItemTooltip item={item} src={src} />}>
+      {icon}
     </HoverCard>
+  ) : (
+    icon
   );
 }

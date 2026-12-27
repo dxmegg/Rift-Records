@@ -518,6 +518,16 @@ h3 {
     border-color: var(--theme-border-hover);
   }
 
+  /* Keep the last measured height when an offscreen tier can skip its contents. */
+  .tier-panel {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 144px;
+  }
+
+  .tier-panel-tall {
+    contain-intrinsic-block-size: auto 320px;
+  }
+
   /* Bars grow from their base once, when they appear */
   .grow-x {
     transform-origin: left;
@@ -907,6 +917,12 @@ html
   transition-timing-function: var(--motion-ease);
 }
 
+/* Dense tier lists only change their border and fill under the pointer. */
+html .tier-panel,
+html .tier-panel :is(button, img, [data-slot="avatar"]) {
+  transition-property: border-color, background-color;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* Buttons rise and brighten, and sink when pressed. transform, so buttons placed with
      Tailwind's translate keep their place */
@@ -914,13 +930,19 @@ html
     :is(button, [role="button"], summary):not(
       :disabled,
       aside *,
+      .tier-panel *,
       .rounded-card,
       .rounded-panel
     ):hover {
     transform: translateY(var(--hover-lift));
   }
   html:not([data-motion="off"])
-    :is(button, [role="button"]):not(:disabled, [class*="brightness"], .rounded-card):hover {
+    :is(button, [role="button"]):not(
+      :disabled,
+      [class*="brightness"],
+      .rounded-card,
+      .tier-panel *
+    ):hover {
     filter: var(--hover-filter);
   }
   html:not([data-motion="off"]) button:not(:disabled):active {
@@ -934,7 +956,7 @@ html
       .rounded-panel,
       .app-tile,
       .glass-card
-    ):not(:disabled):hover {
+    ):not(:disabled, .tier-panel, .tier-panel *):hover {
     transform: translateY(var(--hover-card-lift));
     box-shadow: var(--hover-card-shadow);
   }
@@ -944,7 +966,9 @@ html
 
   /* Champion, item, augment, rune and spell icons grow under the cursor */
   html:not([data-motion="off"])
-    :is(img:is(.rounded-full, .rounded-tile, .rounded-item), [data-slot="avatar"]):hover {
+    :is(img:is(.rounded-full, .rounded-tile, .rounded-item), [data-slot="avatar"]):not(
+      .tier-panel *
+    ):hover {
     scale: var(--hover-icon-scale);
     filter: var(--hover-icon-filter);
   }

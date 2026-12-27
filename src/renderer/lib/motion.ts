@@ -21,7 +21,13 @@ export function fadeInImages() {
   document.addEventListener(
     "load",
     ({ target }) => {
-      if (!(target instanceof HTMLImageElement) || target.naturalWidth < 200 || motionOff()) return;
+      if (
+        !(target instanceof HTMLImageElement) ||
+        target.naturalWidth < 200 ||
+        target.hasAttribute("data-no-image-fade") ||
+        motionOff()
+      )
+        return;
       target.animate([{ opacity: 0, offset: 0 }], { duration: 450, easing: "ease-out" });
     },
     true, // load does not bubble

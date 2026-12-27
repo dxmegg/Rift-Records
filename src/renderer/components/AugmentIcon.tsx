@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAugmentData } from "../hooks/useChampions";
 import { CDRAGON_ASSET_URL } from "../lib/constants";
 import { knownAsset, loadAsset } from "../lib/dragonAsset";
+import type { AugmentData } from "../lib/types";
 import GameTooltip from "./GameTooltip";
 import HoverCard from "./HoverCard";
 import RiotText from "./RiotText";
@@ -60,17 +61,40 @@ export function getAugmentRarityLabel(rarity: string): string {
   return "";
 }
 
-export default function AugmentIcon({
+export default function AugmentIcon(props: AugmentIconProps) {
+  const data = useAugmentData(props.patch);
+  return <AugmentIconView {...props} aug={data[props.augmentId]} />;
+}
+
+export function AugmentTooltip({ aug, src }: { aug: AugmentData[number]; src?: string | null }) {
+  return (
+    <GameTooltip
+      icon={src}
+      title={aug.name || "Augment"}
+      chip={getAugmentRarityLabel(aug.rarity) || undefined}
+      chipClass={rarityChip[aug.rarity]}
+      hint="Open augment page"
+    >
+      {aug.desc ? (
+        <RiotText markup={aug.desc} />
+      ) : (
+        <span className="italic text-fg-subtle">No description available.</span>
+      )}
+    </GameTooltip>
+  );
+}
+
+export function AugmentIconView({
   augmentId,
   size = 36,
   showName = false,
   patch,
   tip = true,
-}: AugmentIconProps) {
+  aug,
+  smallFirst = false,
+}: AugmentIconProps & { aug?: AugmentData[number]; smallFirst?: boolean }) {
   const tips = useHoverTips();
   const navigate = useNavigate();
-  const augmentData = useAugmentData(patch);
-  const aug = augmentData[augmentId];
   const [loaded, setLoaded] = useState<string | null>(null);
 
   const sources = useMemo(() => {
@@ -81,8 +105,8 @@ export default function AugmentIcon({
     const branch = aug.branch || "latest";
     const large = CDRAGON_ASSET_URL(branch, aug.iconPath.replace("small", "large"));
     const small = CDRAGON_ASSET_URL(branch, aug.iconPath);
-    return [...new Set([large, small])];
-  }, [aug?.iconPath, aug?.branch]);
+    return [...new Set(smallFirst ? [small, large] : [large, small])];
+  }, [aug?.iconPath, aug?.branch, smallFirst]);
   const src = knownAsset(sources) ?? loaded;
 
   useEffect(() => {
@@ -115,61 +139,43 @@ export default function AugmentIcon({
   const borderClass = rarityBorder[aug?.rarity ?? ""] || "";
   const nameColor = rarityTextColor[aug?.rarity ?? ""] || "text-lol-text-bright";
 
-  const rarityLabel = getAugmentRarityLabel(aug?.rarity ?? "");
-
-  return (
-    <HoverCard
-      rich
-      width={360}
-      content={
-        tips && tip && aug ? (
-          <GameTooltip
-            icon={src}
-            title={name}
-            chip={rarityLabel || undefined}
-            chipClass={rarityChip[aug.rarity]}
-            hint="Open augment page"
-          >
-            {aug.desc ? (
-              <RiotText markup={aug.desc} />
-            ) : (
-              // Two Mayhem augments have no entry in the game data the
-              // generator reads, and retired ones can outlive it.
-              <span className="italic text-fg-subtle">No description available.</span>
-            )}
-          </GameTooltip>
-        ) : null
-      }
+  const icon = (
+    <div
+      className="flex min-w-0 cursor-pointer items-center gap-1.5"
+      // The native tooltip stays for the moment before augment data lands.
+      title={aug || !tips || !tip ? undefined : name}
+      // The icon opens its page instead of whatever row or card it sits in
+      onClick={(e) => {
+        e.stopPropagation();
+        navigate(`/augments/${augmentId}`);
+      }}
     >
-      {/* The native tooltip stays for the moment before augment data lands. */}
-      <div
-        className="flex min-w-0 cursor-pointer items-center gap-1.5"
-        title={aug || !tips || !tip ? undefined : name}
-        // The icon opens its page instead of whatever row or card it sits in
-        onClick={(e) => {
-          e.stopPropagation();
-          navigate(`/augments/${augmentId}`);
-        }}
-      >
-        {src ? (
-          <img
-            src={src}
-            alt={name}
-            loading="lazy"
-            width={size}
-            height={size}
-            className={`augment-art rounded-tile shrink-0 ${borderClass}`}
-          />
-        ) : (
-          // Keeps the rarity ring and the hover tooltip so an augment with no art
-          // anywhere still reads as an augment rather than a gap in the row.
-          <div
-            className={`rounded-tile shrink-0 bg-white/5 border border-white/10 ${borderClass}`}
-            style={{ width: size, height: size }}
-          />
-        )}
-        {showName && <span className={`text-caption truncate ${nameColor}`}>{name}</span>}
-      </div>
+      {src ? (
+        <img
+          src={src}
+          alt={name}
+          loading="lazy"
+          decoding="async"
+          width={size}
+          height={size}
+          className={`augment-art rounded-tile shrink-0 ${borderClass}`}
+        />
+      ) : (
+        // Keeps the rarity ring and the hover tooltip so an augment with no art
+        // anywhere still reads as an augment rather than a gap in the row.
+        <div
+          className={`rounded-tile shrink-0 bg-white/5 border border-white/10 ${borderClass}`}
+          style={{ width: size, height: size }}
+        />
+      )}
+      {showName && <span className={`text-caption truncate ${nameColor}`}>{name}</span>}
+    </div>
+  );
+  return tips && tip && aug ? (
+    <HoverCard rich width={360} content={<AugmentTooltip aug={aug} src={src} />}>
+      {icon}
     </HoverCard>
+  ) : (
+    icon
   );
 }
