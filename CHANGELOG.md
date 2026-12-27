@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.10 (2026-12-27)
+
+- Last Game now shares its header and cards with Match Details. It adds a compact team preview, and both views use a smaller inline Rift Rating badge.
+- Ranking now opens with the top three, sortable columns and a compact account panel. Players qualify after five games and earn placement bonuses for their first ten.
+- Online Records adds account totals, win rate, play sessions, and the shortest and longest complete matches. Ties share places. Stats with missing telemetry are marked “Partial source.”
+- Rift Ladder has more compact Champions and Augments views, a match list grouped by lobby, and player profiles with separate tabs for matches, champions and records.
+- Live sharing respects hidden accounts, and ranking stats survive account ID changes.
+
 ## 1.3.9 (2026-12-27)
 
 - Online Records now shows all five places on each card. Filter by category, see who holds the most records and compare new records with the previous results.

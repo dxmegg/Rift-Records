@@ -19,6 +19,14 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.10**
+
+- **(IMPROVED)** Last Game and Match Details share a match header and a compact rating badge. Last Game includes a team preview.
+- **(IMPROVED)** A more compact online ranking, with a five-game entry threshold.
+- **(NEW)** Account records and shortest and longest matches for complete lobbies.
+- **(IMPROVED)** Easier browsing on Rift Ladder, from champions and augments to matches and player profiles.
+- **(FIXED)** Hidden-account handling for live sharing and ranking history across account IDs.
+
 **1.3.9**
 
 - **(IMPROVED)** Online Records shows the top five, previous records, leading players and five distinct longest matches.
@@ -38,13 +46,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 - **(CHANGED)** Online ranking points come from your Rift Rating, with placements and your League rank in the first games
 - **(NEW)** Live games page on the ranking website for players who share their games
-
-**1.3.5**
-
-- **(NEW)** Season Recap, weekly missions, comebacks and thrown leads, kill and death maps, group pages, copy as image
-- **(NEW)** Build order, items by enemy team and strong partners on champion pages; patch changes in Best Champions
-- **(IMPROVED)** Last Game, friend pages and Live Game show more of your own history
-- **(REMOVED)** Augment win rates, which Riot does not allow; pick rates take their place
 
 ## Features
 
