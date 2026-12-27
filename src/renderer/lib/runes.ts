@@ -4,13 +4,10 @@
 // getMatchHistory / getMatchParticipants in src/main/db.ts). Filtering out the
 // two known tree ids — rather than assuming fixed positions — keeps this
 // correct even if a payload is missing a perk or ships extras.
-export interface RuneSelection {
-  primaryTree?: number;
-  secondaryTree?: number;
-  keystone?: number;
-  primaryPerks: number[];
-  secondaryPerks: number[];
-}
+import { selectRuneSlots, type RuneSelection } from "../../shared/rune-history";
+import type { RuneData } from "./types";
+
+export type { RuneSelection } from "../../shared/rune-history";
 
 export function parseRuneIds(raw: string | null | undefined): number[] {
   return raw
@@ -27,13 +24,7 @@ export function splitRuneSelections(
   secondaryStyle?: number | null,
 ): RuneSelection {
   const perks = (runeIds ?? []).filter((id) => id !== primaryStyle && id !== secondaryStyle);
-  return {
-    primaryTree: primaryStyle ?? undefined,
-    secondaryTree: secondaryStyle ?? undefined,
-    keystone: perks[0],
-    primaryPerks: perks.slice(1, 4),
-    secondaryPerks: perks.slice(4, 6),
-  };
+  return selectRuneSlots(perks, primaryStyle, secondaryStyle);
 }
 
 export function getRuneTree(data: RuneData, styleId?: number | null) {
@@ -41,4 +32,3 @@ export function getRuneTree(data: RuneData, styleId?: number | null) {
   const tree = data[styleId];
   return tree?.category === "tree" ? tree : undefined;
 }
-import type { RuneData } from "./types";

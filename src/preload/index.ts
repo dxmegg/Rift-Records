@@ -452,6 +452,8 @@ const api: ElectronAPI = {
     ipcRenderer.invoke("db:owned-item-stats", patch, queue, account, timePeriod),
   getOwnedRunePages: (queue?: number, patch?: string, account?: string) =>
     ipcRenderer.invoke("db:owned-rune-pages", queue, patch, account),
+  getRuneHistory: (queue?: number, patch?: string, account?: string) =>
+    ipcRenderer.invoke("db:rune-history", queue, patch, account),
   getRuneData: () => ipcRenderer.invoke("dragon:runes"),
   getRuneTrees: () => ipcRenderer.invoke("dragon:rune-trees"),
   getOwnedItemDetail: (

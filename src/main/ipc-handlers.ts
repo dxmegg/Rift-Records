@@ -931,6 +931,9 @@ export function registerIpcHandlers() {
       return read("getOwnedRunePages", queue, patch, account);
     },
   );
+  ipcMain.handle("db:rune-history", (_event, queue?: number, patch?: string, account?: string) =>
+    read("getRuneHistory", queue, patch, account),
+  );
   ipcMain.handle(
     "db:owned-item-detail",
     (

@@ -121,6 +121,13 @@ import {
 import { reads } from "../../src/main/db/reads";
 import { invalidateAllCaches } from "../../src/main/db/cache";
 import { TIER_MIN_GAMES } from "../../src/shared/tiers";
+import {
+  analyzeRuneHistory,
+  percent,
+  runePerformance,
+  runeSetupKey,
+  storedRuneSelection,
+} from "../../src/shared/rune-history";
 import { getCachedDashboard, setCachedDashboard } from "../../src/main/db/dashboard-cache";
 import {
   ladderMatch,
@@ -2398,6 +2405,140 @@ assert.deepEqual(
   db.prepare("SELECT game_id FROM ladder_uploads ORDER BY game_id").pluck().all(),
   [1001, 1002, 1003, 1004],
 );
+
+// Personal rune history uses the same representative row for picks, results and the baseline.
+{
+  db.exec("SAVEPOINT rune_history");
+  const start = 80_000;
+  const patch = "98.7";
+  const classic = {
+    perkPrimaryStyle: 8000,
+    perkSubStyle: 8100,
+    perk0: 8005,
+    perk1: 8009,
+    perk2: 9104,
+    perk3: 8014,
+    perk4: 8106,
+    perk5: 8139,
+    statPerk0: 5008,
+    statPerk1: 5008,
+    statPerk2: 5011,
+  };
+  const modern = {
+    perks: {
+      styles: [
+        { style: 8000, selections: [8005, 8009, 9104, 8014].map((perk) => ({ perk })) },
+        { style: 8100, selections: [8139, 8106].map((perk) => ({ perk })) },
+      ],
+      statPerks: { offense: 5008, flex: 5008, defense: 5011 },
+    },
+  };
+  for (let i = 0; i < 12; i++) {
+    const shared = i < 2;
+    const fixture = game(start + i, ALICE, shared ? BOB : "outside-account");
+    const owner = fixture.participants[0];
+    if (i < 10) {
+      Object.assign(owner, {
+        ...classic,
+        perk0: i < 5 ? 8005 : 8008,
+        win: i < 4 || i > 5,
+        deaths: 0,
+      });
+    } else {
+      Reflect.deleteProperty(owner, "kills");
+    }
+    if (i === 1) Object.assign(owner, { perk2: 0, statPerk1: 0, statPerk2: 0 });
+    if (i === 2) Object.assign(owner, { perk1: 8005, perk5: 8005 });
+    if (i === 3) Object.assign(owner, { perk1: 0, perk3: 999999, statPerk1: 0, statPerk2: -1 });
+    if (shared) Object.assign(fixture.participants[5], modern, { win: i === 1, deaths: 0 });
+    assert.ok(insertGameFull({ ...fixture, gameVersion: `${patch}.1.1` }, ALICE, "lcu"));
+  }
+  db.prepare("UPDATE games SET raw_gz = NULL WHERE game_id = ?").run(start + 10);
+  for (const [offset, queueId, source] of [
+    [12, 2400, "lcu"],
+    [13, 450, "search-import"],
+  ] as const) {
+    assert.ok(
+      insertGameFull(
+        { ...game(start + offset, ALICE, BOB), queueId, gameVersion: `${patch}.1.1` },
+        ALICE,
+        source,
+        source === "search-import",
+      ),
+    );
+  }
+  assert.ok(
+    insertGameFull({ ...game(start + 14, ALICE, BOB), gameVersion: `${patch}.1.1` }, ALICE, "lcu"),
+  );
+  db.prepare("UPDATE games SET is_remake = 1 WHERE game_id = ?").run(start + 14);
+  invalidateAllCaches();
+
+  const history = reads.getRuneHistory(undefined, patch, "all");
+  const analytics = analyzeRuneHistory(history);
+  const pickedGames = analytics.runes.find((rune) => rune.id === 8005)?.games ?? [];
+  assert.deepEqual(
+    [history.length, analytics.recorded, pickedGames.length, runePerformance(pickedGames).wins],
+    [12, 10, 5, 4],
+  );
+  assert.deepEqual(
+    [
+      analytics.coverage,
+      percent(pickedGames.length, analytics.recorded),
+      runePerformance(pickedGames).winRate,
+    ].map((rate) => rate?.toFixed(2)),
+    ["83.33", "50.00", "80.00"],
+  );
+  assert.equal(new Set(history.map((row) => row.gameId)).size, history.length);
+  const [tie, complete, , partial, , , , , , , noRaw, noKda] = [...history].reverse();
+  assert.equal(tie.account, ALICE);
+  assert.equal(complete.account, BOB);
+  assert.equal(runeSetupKey(tie.setup), runeSetupKey(complete.setup));
+  assert.notEqual(
+    runeSetupKey(tie.setup),
+    runeSetupKey({ ...tie.setup, shards: [5008, 5011, 5008] }),
+  );
+  assert.deepEqual(complete.setup.shards, [5008, 5008, 5011]);
+  assert.deepEqual(partial.setup.shards, [5008, null, null]);
+  const duplicated = storedRuneSelection(history.find((row) => row.gameId === start + 2)!.setup);
+  assert.deepEqual(duplicated.primaryPerks, [9104, 8014]);
+  assert.deepEqual(duplicated.secondaryPerks, [8106]);
+  assert.deepEqual(duplicated.statShardIds, [5008, 5008, 5011]);
+  assert.deepEqual(storedRuneSelection(partial.setup).primaryPerks, [9104, 999999]);
+  assert.deepEqual(storedRuneSelection(partial.setup).secondaryPerks, [8106, 8139]);
+  assert.deepEqual([noRaw.kills, noRaw.deaths, noRaw.assists, noRaw.win], [null, null, null, null]);
+  assert.equal(noKda.kills, null);
+  assert.equal(runePerformance([noRaw]).kda, null);
+  assert.equal(runePerformance(pickedGames).kda, "Perfect");
+  assert.deepEqual(
+    reads.getRuneHistory(450, patch, BOB).map((row) => row.account),
+    [BOB, BOB],
+  );
+  assert.equal(
+    reads.getRuneHistory(450, patch, ALICE).find((row) => row.gameId === complete.gameId)?.account,
+    ALICE,
+  );
+  assert.ok(handlers.has("db:rune-history"));
+  setSetting("hidden_accounts", JSON.stringify([BOB]));
+  invalidateAllCaches();
+  assert.equal(
+    reads.getRuneHistory(450, patch, "all").find((row) => row.gameId === complete.gameId)?.account,
+    ALICE,
+  );
+  assert.deepEqual(reads.getRuneHistory(450, patch, BOB), []);
+  const batchPatch = "99.98";
+  db.prepare(`
+    WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 257)
+    INSERT INTO games (game_id, queue_id, game_mode, game_creation, game_duration, puuid, game_version)
+    SELECT ? + n, 450, 'ARAM', ?, 900, ?, ? FROM seq
+  `).run(start + 14, Date.now(), ALICE, batchPatch);
+  const batchHistory = reads.getRuneHistory(450, batchPatch, ALICE);
+  assert.deepEqual(
+    batchHistory.map((row) => row.gameId),
+    Array.from({ length: 257 }, (_, index) => start + 271 - index),
+  );
+  db.exec("ROLLBACK TO rune_history; RELEASE rune_history");
+  invalidateAllCaches();
+}
 
 // Champion meta: two copies of an item are one game with it, and few games list no single items
 db.exec("BEGIN");

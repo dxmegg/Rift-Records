@@ -1,4 +1,5 @@
 import type { ReplayStats, TradeOffer } from "./match-extras";
+import type { RuneHistoryGame } from "./rune-history";
 // The IPC contract: every shape that crosses the preload bridge, and the
 // ElectronAPI interface the bridge is checked against. It lives in shared/ so
 // src/preload can import it without the bridge depending on the display layer.
@@ -2699,6 +2700,7 @@ export interface ElectronAPI {
     timePeriod?: HomeTimePeriod,
   ) => Promise<OwnedItemStatsResult & OwnedItemStats[]>;
   getOwnedRunePages: (queue?: number, patch?: string, account?: string) => Promise<OwnedRunePage[]>;
+  getRuneHistory: (queue?: number, patch?: string, account?: string) => Promise<RuneHistoryGame[]>;
   getRuneData: () => Promise<RuneData>;
   getRuneTrees: () => Promise<RuneTreeLayout>;
   getOwnedItemDetail: (
