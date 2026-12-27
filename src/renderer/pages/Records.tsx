@@ -10,18 +10,23 @@ import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 
 export default function Records() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [initialParams] = useState(() => readViewState("records.params", ""));
   // Both effects run on mount in this order: read the saved query before it is overwritten
   useEffect(() => {
-    const saved = readViewState("records.params", "");
-    if (saved && !searchParams.toString()) setSearchParams(saved, { replace: true });
+    if (initialParams && !searchParams.toString())
+      setSearchParams(initialParams, { replace: true });
     // Mount only: rerunning would bring back a filter the user just cleared
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => writeViewState("records.params", searchParams.toString()), [searchParams]);
-  const queueParam = searchParams.get("queue");
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const params =
+    !mounted && !searchParams.toString() ? new URLSearchParams(initialParams) : searchParams;
+  const queueParam = params.get("queue");
   const q = queueParam == null ? undefined : Number(queueParam);
   const queue = q !== undefined && Number.isFinite(q) ? q : undefined;
-  const accountParam = searchParams.get("account") || undefined;
+  const accountParam = params.get("account") || undefined;
   const urlAccount = accountParam || "all";
   const setQueue = useCallback(
     (q: number | undefined) => {
@@ -60,9 +65,11 @@ export default function Records() {
 
   const scopedQueue = useScopedQueue(queue);
   const accountForFetch = urlAccount;
-  const { data, error, refetch } = useScopedIpc<RecordsData>(
+  const { data, error, refetch, isFetching, isPlaceholderData } = useScopedIpc<RecordsData>(
     () => window.api.getRecords(scopedQueue, accountForFetch),
     [scopedQueue, accountForFetch],
+    true,
+    { resource: "records", keepPreviousData: true },
   );
   const [accounts, setAccounts] = useState<AccountListItem[]>([]);
 
@@ -84,6 +91,7 @@ export default function Records() {
       data={data}
       error={error}
       onRetry={refetch}
+      refreshing={isFetching && isPlaceholderData}
       accountName={accountName}
       queue={queue}
       scopedQueue={scopedQueue}

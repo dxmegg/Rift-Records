@@ -1,10 +1,44 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useLayoutEffect, useCallback, useRef } from "react";
 import type { MatchFilters, MatchListItem, MultikillType } from "../lib/types";
-import { lastAnswers, remember } from "./useIpc";
+import { discardPrefetch, getPrefetchedIpc, ipcKey, lastAnswers, remember } from "./useIpc";
 
 type FirstPage = { matches: MatchListItem[]; total: number };
 
 const PAGE_SIZE = 20;
+
+export function matchPageKey(filters: MatchFilters, pageSize: number) {
+  const {
+    championId,
+    patch,
+    queue,
+    account,
+    sort,
+    sortDir,
+    multikills,
+    favorites,
+    result,
+    turn,
+    fromMs,
+    untilMs,
+    timePeriod,
+  } = filters;
+  return ipcKey("matches", [
+    championId,
+    patch,
+    queue,
+    account,
+    sort,
+    sortDir,
+    multikills?.join(",") ?? "",
+    favorites,
+    result,
+    turn,
+    fromMs,
+    untilMs,
+    timePeriod,
+    pageSize,
+  ]);
+}
 
 export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
   const {
@@ -26,8 +60,12 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
   // actually depends on. The list is rebuilt from it below rather than closing
   // over the array, which keeps every dependency here a primitive.
   const multikillsKey = multikills?.join(",") ?? "";
-  const [matches, setMatches] = useState<MatchListItem[]>([]);
-  const [total, setTotal] = useState(0);
+  const key = matchPageKey(filters, pageSize);
+  const cached = lastAnswers.get(key) as FirstPage | undefined;
+  const [matches, setMatches] = useState<MatchListItem[]>(() => cached?.matches ?? []);
+  const [total, setTotal] = useState(() => cached?.total ?? 0);
+  const [dataKey, setDataKey] = useState(cached ? key : "");
+  const [loadKey, setLoadKey] = useState(key);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
   const [hasMore, setHasMore] = useState(false);
@@ -39,31 +77,34 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
   // Only the newest request may write state: a slow response for an old filter
   // must not replace, or be appended to, the list for the current one
   const requestId = useRef(0);
-  // A first page is on its way: a next page asked for now would cancel it and keep the old list
-  const resetting = useRef(false);
+  const invalidate = useCallback(() => {
+    requestId.current++;
+  }, []);
+  // Observers can fire again before the loading state has reached the next render.
+  const requestPending = useRef(false);
 
   const load = useCallback(
     // `quiet`: a new game reloads the list without the loading line
     async (reset = false, quiet = false) => {
       const id = ++requestId.current;
       const shown = offsetRef.current;
+      const filtersChanged = dataKeyRef.current !== key;
+      setLoadKey(key);
       // A filter change invalidates the offset even if its response never lands
       // A quiet reload keeps it: if that fails, the rows on screen are still the loaded ones
       if (reset && !quiet) offsetRef.current = 0;
-      resetting.current = reset;
+      requestPending.current = true;
       // The first page seen for these filters draws at once and refreshes behind it
-      const key = `matches|${JSON.stringify([championId, patch, queue, account, sort, sortDir, multikillsKey, favorites, resultFilter, turn, fromMs, untilMs, timePeriod, pageSize])}`;
       const known = reset && !quiet ? (lastAnswers.get(key) as FirstPage | undefined) : undefined;
+      const pending = reset && !quiet ? getPrefetchedIpc<FirstPage>(key) : undefined;
+      if (quiet) discardPrefetch(key);
       if (known) {
         setMatches(known.matches);
         setTotal(known.total);
         setHasMore(known.matches.length < known.total);
         offsetRef.current = known.matches.length;
-      } else if (reset && !quiet) {
-        // Rows of the previous filters must not stay under the new ones, loading or failed
-        setMatches([]);
-        setTotal(0);
-        setHasMore(false);
+        dataKeyRef.current = key;
+        setDataKey(key);
       }
       // Stays on with a remembered page drawn: the list shows, and no next page is asked yet
       // With nothing on screen a quiet reload shows it too, not "no games"
@@ -75,26 +116,32 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
         ? Math.max(pageSize, quiet ? shown : (known?.matches.length ?? 0))
         : pageSize;
       try {
-        const result = await window.api.getMatchHistory(limit, offset, {
-          championId,
-          patch,
-          queue,
-          account,
-          sort,
-          sortDir,
-          favorites,
-          result: resultFilter,
-          turn,
-          fromMs,
-          untilMs,
-          timePeriod,
-          // Safe to narrow: the key was joined from these same values
-          multikills: multikillsKey ? (multikillsKey.split(",") as MultikillType[]) : [],
-        });
+        const prefetched = pending ? await pending : null;
+        if (id !== requestId.current) return;
+        const result = prefetched
+          ? prefetched.data
+          : await window.api.getMatchHistory(limit, offset, {
+              championId,
+              patch,
+              queue,
+              account,
+              sort,
+              sortDir,
+              favorites,
+              result: resultFilter,
+              turn,
+              fromMs,
+              untilMs,
+              timePeriod,
+              // Safe to narrow: the key was joined from these same values
+              multikills: multikillsKey ? (multikillsKey.split(",") as MultikillType[]) : [],
+            });
         if (id !== requestId.current) return;
         if (reset) {
           remember(key, result);
           setMatches(result.matches);
+          dataKeyRef.current = key;
+          setDataKey(key);
         } else {
           setMatches((prev) => {
             const all = [...prev, ...result.matches];
@@ -107,10 +154,15 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
         setHasMore(offset + result.matches.length < result.total);
       } catch (err) {
         if (id !== requestId.current) return;
+        if (filtersChanged && !known) {
+          setMatches([]);
+          setTotal(0);
+          setHasMore(false);
+        }
         setError(err instanceof Error ? err : new Error(String(err)));
       } finally {
         if (id === requestId.current) {
-          resetting.current = false;
+          requestPending.current = false;
           setLoading(false);
         }
       }
@@ -130,25 +182,41 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
       untilMs,
       timePeriod,
       pageSize,
+      key,
     ],
   );
 
   // `load` changes only when a filter changes, so this both loads the first
   // page and resets to it whenever the filters move.
-  useEffect(() => {
+  const dataKeyRef = useRef(dataKey);
+  useLayoutEffect(() => {
     load(true);
 
-    const unsub = window.api.onGamesUpdated(() => load(true, true));
-    return unsub;
-  }, [load]);
+    const unsub = window.api.onGamesUpdated(() => load(true, dataKeyRef.current === key));
+    return () => {
+      invalidate();
+      unsub();
+    };
+  }, [key, invalidate, load]);
 
   const loadMore = useCallback(() => {
     // Not after a failure: the list's observer would ask again at once, forever
-    if (!loading && !error && !resetting.current && hasMore) load(false);
+    if (!loading && !error && !requestPending.current && hasMore) load(false);
   }, [loading, error, hasMore, load]);
 
   // After a change to the data: the list on screen stays until the new one is in
-  const reload = useCallback(() => load(true, true), [load]);
+  const reload = useCallback(() => load(true, dataKeyRef.current === key), [key, load]);
 
-  return { matches, total, loading, error, hasMore, loadMore, reload };
+  const isPlaceholderData = dataKey !== key && !cached && matches.length > 0;
+  const pendingSelection = loadKey !== key;
+  return {
+    matches: dataKey !== key && cached ? cached.matches : matches,
+    total: dataKey !== key && cached ? cached.total : total,
+    loading: pendingSelection || loading,
+    isPlaceholderData,
+    error: pendingSelection ? null : error,
+    hasMore: !pendingSelection && !isPlaceholderData && hasMore,
+    loadMore,
+    reload,
+  };
 }

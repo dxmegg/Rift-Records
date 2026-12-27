@@ -1,5 +1,4 @@
-// The second way to find the League client. league-connect reads the command line of
-// LeagueClientUx, which the client closes for the length of a game; the lockfile stays.
+// The lockfile avoids spawning PowerShell and stays available while LeagueClientUx is closed.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Credentials } from "league-connect";
@@ -33,9 +32,21 @@ XWehWA==
 
 // name:pid:port:password:protocol
 export function parseLockfile(text: string): Credentials | null {
-  const [name, pid, port, password] = text.trim().split(":");
-  if (name !== "LeagueClient" || !password || !Number(pid) || !Number(port)) return null;
-  return { pid: Number(pid), port: Number(port), password, certificate: RIOT_GAMES_CERT };
+  const [name, pid, port, password, protocol] = text.trim().split(":");
+  const processId = Number(pid);
+  const httpsPort = Number(port);
+  if (
+    name !== "LeagueClient" ||
+    protocol !== "https" ||
+    !password ||
+    !Number.isSafeInteger(processId) ||
+    processId <= 0 ||
+    !Number.isInteger(httpsPort) ||
+    httpsPort < 1 ||
+    httpsPort > 65535
+  )
+    return null;
+  return { pid: processId, port: httpsPort, password, certificate: RIOT_GAMES_CERT };
 }
 
 export function installPath(settings: string): string | null {

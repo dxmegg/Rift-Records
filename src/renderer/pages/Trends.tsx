@@ -28,9 +28,11 @@ export default function Trends() {
     "trends.deathChampion",
     undefined,
   );
-  const { data, error, refetch } = useScopedIpc<TrendsData>(
+  const { data, error, refetch, isFetching, isPlaceholderData } = useScopedIpc<TrendsData>(
     () => window.api.getTrends(scopedQueue, account, timeRange, undefined),
     [scopedQueue, account, timeRange],
+    true,
+    { resource: "trends", keepPreviousData: true },
   );
 
   const deathFilter = {
@@ -47,6 +49,7 @@ export default function Trends() {
           data={data}
           error={error}
           onRetry={refetch}
+          refreshing={isFetching && isPlaceholderData}
           timeRange={timeRange}
           setTimeRange={setTimeRange}
           augments={

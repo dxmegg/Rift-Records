@@ -25,6 +25,7 @@ import {
   useRuneTreeData,
 } from "../hooks/useChampions";
 import { useScopedIpc } from "../hooks/useIpc";
+import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { useViewState } from "../hooks/useViewState";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatGames } from "../lib/format";
@@ -297,9 +298,11 @@ export default function Runes() {
   const scopedQueue = useScopedQueue(queue);
   const [activeAccount] = useActiveAccount();
   const account = activeAccount === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccount;
-  const { data, loading, error, refetch } = useScopedIpc(
+  const { data, loading, error, refetch, isPlaceholderData } = useScopedIpc(
     () => window.api.getOwnedRunePages(scopedQueue, patch, account),
     [scopedQueue, patch, account],
+    true,
+    { resource: "owned-runes" },
   );
 
   // A search keeps the pages that hold a matching rune, so a smaller rune finds its keystones
@@ -350,13 +353,18 @@ export default function Runes() {
         {error && !data ? (
           <ReadError text="Your runes could not be loaded." onRetry={refetch} />
         ) : loading || !data ? (
-          <EmptyState text="Loading…" variant="roomy" />
+          <LoadingSkeleton layout="cards" />
         ) : data.length === 0 ? (
           <EmptyState text="No saved games with runes for the selected filters." variant="roomy" />
         ) : selected === null ? (
           <EmptyState text="No runes match your search." variant="roomy" />
         ) : (
-          <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1fr)_minmax(300px,32%)]">
+          <div
+            className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1fr)_minmax(300px,32%)]"
+            data-stale-data={isPlaceholderData}
+            inert={isPlaceholderData}
+            aria-busy={isPlaceholderData}
+          >
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] content-start items-start gap-3">
               {trees.map((treeId) => (
                 <TreeColumn

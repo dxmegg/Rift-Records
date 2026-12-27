@@ -78,7 +78,30 @@ async function readGameSession(): Promise<LiveSessionMetadata> {
   }
 }
 
-export async function fetchLiveFull(): Promise<LiveFull> {
+const LIVE_SAMPLE_TTL_MS = 1_000;
+let pendingLiveSample: Promise<LiveFull> | null = null;
+let lastLiveSample: { value: LiveFull; at: number } | null = null;
+
+export function fetchLiveFull(reuseRecent = false): Promise<LiveFull> {
+  if (
+    reuseRecent &&
+    status === "ingame" &&
+    lastLiveSample &&
+    performance.now() - lastLiveSample.at < LIVE_SAMPLE_TTL_MS
+  )
+    return Promise.resolve(lastLiveSample.value);
+  pendingLiveSample ??= readLiveFull()
+    .then((value) => {
+      lastLiveSample = value.state === "in-game" ? { value, at: performance.now() } : null;
+      return value;
+    })
+    .finally(() => {
+      pendingLiveSample = null;
+    });
+  return pendingLiveSample;
+}
+
+async function readLiveFull(): Promise<LiveFull> {
   const noGame: LiveFull = {
     fetchedAt: Date.now(),
     state: "no-game",
@@ -349,12 +372,13 @@ function statSample(snap: LiveFull): Record<string, number> | null {
   return out;
 }
 
-export async function recordTick() {
+export async function recordTick(stopped: () => boolean = () => false) {
   // Nothing to do outside a game, unless a finished one still has to be written out
   if (recordBusy || (status !== "ingame" && !recording)) return;
   recordBusy = true;
   try {
     const snap = await fetchLiveFull();
+    if (stopped()) return;
     const gameId = snap.game?.gameId ?? null;
     const sample = snap.state === "in-game" && gameId != null ? statSample(snap) : null;
 
@@ -382,7 +406,7 @@ export async function recordTick() {
     if (!recording) {
       const row = snap.players.find((p) => p.isMe);
       const puuid = row?.puuid ?? (await getCurrentSummoner().catch(() => null))?.puuid;
-      if (!puuid) return;
+      if (!puuid || stopped()) return;
       const started: Recording = {
         gameId,
         puuid,

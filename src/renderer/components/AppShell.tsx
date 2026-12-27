@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import RecoveryBanner from "./RecoveryBanner";
 import { Rail, useSidebarCollapsed } from "./Rail";
@@ -6,6 +6,7 @@ import { TopBar } from "./TopBar";
 import { NewGameToasts } from "./NewGameToasts";
 import { ConfirmHost } from "./ConfirmHost";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { LoadingSkeleton } from "./LoadingSkeleton";
 import { NativeUiReplacements } from "./NativeUiReplacements";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { startUpdater } from "../hooks/useUpdater";
@@ -13,11 +14,26 @@ import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { MODES } from "../lib/dataMode";
 
+// Runs before the outlet's layout effects, so a list can restore its own scroll on Back.
+function ResetPageScroll({
+  pathname,
+  main,
+}: {
+  pathname: string;
+  main: RefObject<HTMLElement | null>;
+}) {
+  useLayoutEffect(() => {
+    main.current?.scrollTo(0, 0);
+  }, [pathname, main]);
+  return null;
+}
+
 export function AppShell() {
   const { pathname } = useLocation();
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   // The page area's width drives the reference's proportional sizes (--cw, see global.css)
   const areaRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const el = areaRef.current;
     if (!el) return;
@@ -75,21 +91,14 @@ export function AppShell() {
       <div ref={areaRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
         <TopBar collapsed={collapsed} onToggleSidebar={toggleCollapsed} />
         <RecoveryBanner />
-        {/* keyed by path so every page change starts scrolled to the top */}
         <main
-          key={pathname}
+          ref={mainRef}
           className="isolate flex min-h-0 flex-1 flex-col overflow-y-auto px-[var(--rr-gutter)] pb-6 pt-4 [scrollbar-gutter:stable]"
         >
-          {/* inside the keyed main: a broken page keeps the navigation, and leaving it recovers */}
-          <ErrorBoundary>
-            <div className="flex shrink-0 grow flex-col animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-out">
-              <Suspense
-                fallback={
-                  <p role="status" className="text-body text-lol-text">
-                    Loading…
-                  </p>
-                }
-              >
+          <ResetPageScroll pathname={pathname} main={mainRef} />
+          <ErrorBoundary key={pathname}>
+            <div className="flex shrink-0 grow flex-col motion-safe:animate-in fade-in-0 duration-150 ease-out">
+              <Suspense fallback={<LoadingSkeleton layout="cards" />}>
                 <Outlet />
               </Suspense>
             </div>

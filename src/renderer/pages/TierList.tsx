@@ -29,6 +29,7 @@ import {
   useRuneData,
 } from "../hooks/useChampions";
 import { useScopedIpc } from "../hooks/useIpc";
+import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { useViewState } from "../hooks/useViewState";
 import { CHAMPION_LOADING_URL } from "../lib/constants";
 import { MODES, modeHasAugments, modeHasRunes } from "../lib/dataMode";
@@ -330,9 +331,11 @@ function TierPage({ kind }: { kind: Kind }) {
   const catalog = kind.useCatalog(patch);
   // Modes are ranked separately
   const queue = useHistoryScopeQueue() ?? kind.fallbackQueue ?? QUEUE_SCOPE_MAYHEM;
-  const { data, loading, error, refetch } = useScopedIpc(
+  const { data, loading, error, refetch, isPlaceholderData } = useScopedIpc(
     () => kind.load(queue, patch),
-    [kind.path, queue, patch],
+    [queue, patch],
+    true,
+    { resource: `/tier-list/${kind.path}`, keepPreviousData: true },
   );
 
   const query = search.trim().toLowerCase();
@@ -387,14 +390,19 @@ function TierPage({ kind }: { kind: Kind }) {
         {error && !data ? (
           <ReadError text="The tier list could not be loaded." onRetry={refetch} />
         ) : loading || !data ? (
-          <EmptyState text="Loading…" variant="roomy" />
+          <LoadingSkeleton layout="cards" />
         ) : data.length === 0 ? (
           <EmptyState text="No saved games for the selected filters." variant="roomy" />
         ) : !hasResults ? (
           <EmptyState text={`No ${kind.noun}s match your search.`} variant="roomy" />
         ) : (
           <TierHoverCards scope={listScope} renderTip={catalog.tip}>
-            <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-3">
+            <div
+              className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-3"
+              data-stale-data={isPlaceholderData}
+              aria-busy={isPlaceholderData}
+              inert={isPlaceholderData}
+            >
               {groups.map(({ tier, rows }, index) => {
                 const splashes = index === 0 && catalog.splash;
                 return (
@@ -571,9 +579,11 @@ function MostPickedPage() {
   const [search, setSearch] = useViewState("tiers.search.augments", "");
   const augmentData = useAugmentData(patch);
   const queue = useHistoryScopeQueue() ?? QUEUE_SCOPE_MAYHEM;
-  const { data, loading, error, refetch } = useScopedIpc(
+  const { data, loading, error, refetch, isPlaceholderData } = useScopedIpc(
     () => window.api.getAugmentTierList(queue, patch),
     [queue, patch],
+    true,
+    { resource: "/tier-list/augments", keepPreviousData: true },
   );
   const query = search.trim().toLowerCase();
   const listScope = JSON.stringify([queue, patch, query]);
@@ -629,7 +639,7 @@ function MostPickedPage() {
       {error && !data ? (
         <ReadError text="The augments could not be loaded." onRetry={refetch} />
       ) : loading || !data ? (
-        <EmptyState text="Loading…" variant="roomy" />
+        <LoadingSkeleton layout="cards" />
       ) : data.length === 0 ? (
         <EmptyState text="No saved games for the selected filters." variant="roomy" />
       ) : shown.length === 0 ? (
@@ -641,38 +651,45 @@ function MostPickedPage() {
             augmentData[id] ? <AugmentTooltip aug={augmentData[id]} src={src} /> : null
           }
         >
-          {shown.map((group) => (
-            <Panel
-              key={group.label}
-              variant="tile"
-              className="tier-panel tier-panel-tall flex min-w-0 flex-col gap-3 p-3"
-            >
-              <h2 className="flex items-baseline gap-2 text-section font-semibold text-lol-text-bright">
-                <span style={{ color: group.color }}>{group.label}</span>
-                <span className="text-caption font-normal text-lol-text">
-                  {formatNumber(group.picks)} picks · share of {group.label} picks
-                </span>
-              </h2>
-              <TierEntries scope={listScope} rows={group.rows}>
-                {(visible) => (
-                  <div
-                    data-surface="operate"
-                    className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2"
-                  >
-                    {visible.map((row) => (
-                      <AugmentTile
-                        key={row.id}
-                        row={row}
-                        aug={augmentData[row.id]}
-                        picks={group.picks}
-                        patch={patch}
-                      />
-                    ))}
-                  </div>
-                )}
-              </TierEntries>
-            </Panel>
-          ))}
+          <div
+            className="flex flex-col gap-[var(--theme-space-gap)]"
+            data-stale-data={isPlaceholderData}
+            aria-busy={isPlaceholderData}
+            inert={isPlaceholderData}
+          >
+            {shown.map((group) => (
+              <Panel
+                key={group.label}
+                variant="tile"
+                className="tier-panel tier-panel-tall flex min-w-0 flex-col gap-3 p-3"
+              >
+                <h2 className="flex items-baseline gap-2 text-section font-semibold text-lol-text-bright">
+                  <span style={{ color: group.color }}>{group.label}</span>
+                  <span className="text-caption font-normal text-lol-text">
+                    {formatNumber(group.picks)} picks · share of {group.label} picks
+                  </span>
+                </h2>
+                <TierEntries scope={listScope} rows={group.rows}>
+                  {(visible) => (
+                    <div
+                      data-surface="operate"
+                      className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2"
+                    >
+                      {visible.map((row) => (
+                        <AugmentTile
+                          key={row.id}
+                          row={row}
+                          aug={augmentData[row.id]}
+                          picks={group.picks}
+                          patch={patch}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </TierEntries>
+              </Panel>
+            ))}
+          </div>
         </TierHoverCards>
       )}
     </div>

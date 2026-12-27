@@ -14,11 +14,13 @@ import { logNetwork } from "../logger";
 import type { CurrentSummoner, LcuStatus, RankEntry } from "../../shared/api";
 
 let credentials: Credentials | null = null;
+let connecting: Promise<Credentials> | null = null;
 
 export let status: LcuStatus = "disconnected";
 
 export function setStatus(newStatus: typeof status, win?: BrowserWindow | null) {
   status = newStatus;
+  if (status === "disconnected") noteGameflowPhase(null);
   if (win && !win.isDestroyed()) {
     win.webContents.send("lcu:status-changed", status);
   }
@@ -48,21 +50,28 @@ export function friendlyErrorMessage(err: unknown): string {
 }
 
 export async function connect(): Promise<Credentials> {
-  try {
-    credentials = await authenticate({ windowsShell: "powershell" });
-  } catch (error) {
-    const fallback = error instanceof ClientNotFoundError ? lockfileCredentials() : null;
-    if (!fallback) throw error;
+  connecting ??= discoverCredentials().finally(() => {
+    connecting = null;
+  });
+  return connecting;
+}
+
+async function discoverCredentials(): Promise<Credentials> {
+  const lockfile = lockfileCredentials();
+  if (lockfile) {
     try {
-      // A crashed client's lockfile can name a pid another program has since taken: ask first
-      await lcuRequest("/lol-gameflow/v1/gameflow-phase", "GET", fallback);
+      // Check the HTTPS endpoint before trusting a lockfile left by an earlier process.
+      await lcuRequest("/lol-gameflow/v1/gameflow-phase", "GET", lockfile);
+      return (credentials = lockfile);
     } catch {
-      // The reason worth showing is that no client was found
-      throw error;
+      // Install layouts without a usable lockfile still work through league-connect.
     }
-    credentials = fallback;
   }
-  return credentials;
+  return (credentials = await authenticate({ windowsShell: "powershell" }));
+}
+
+export async function getLcuCredentials(): Promise<Credentials> {
+  return credentials ?? connect();
 }
 
 // A client that has restarted answers on another port, so the next request must authenticate again
@@ -75,7 +84,7 @@ export async function lcuRequest(
   method: HttpRequestOptions["method"] = "GET",
   using?: Credentials,
 ) {
-  const auth = using ?? credentials ?? (await connect());
+  const auth = using ?? (await getLcuCredentials());
   // The request has no timeout of its own, and one that hangs would leave the sync guard set
   // for the rest of the session
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -234,16 +243,50 @@ export async function fetchGameDetails(gameId: number): Promise<any> {
 // as being in a game just as much as InProgress does.
 export const IN_GAME_PHASES = new Set(["InProgress", "Reconnect"]);
 
+let lastPhase: string | null = null;
+let phaseRevision = 0;
+
+export function noteGameflowPhase(phase: string | null) {
+  lastPhase = phase;
+  phaseRevision++;
+}
+
+export function applyGameflowPhase(win: BrowserWindow | null | undefined, phase: string) {
+  if (!isClientConnected()) return;
+  noteGameflowPhase(phase);
+  const nextStatus = IN_GAME_PHASES.has(phase) ? "ingame" : "connected";
+  if (status !== nextStatus) setStatus(nextStatus, win);
+}
+
+export async function refreshGameflowPhase(win?: BrowserWindow): Promise<string | null> {
+  const revision = phaseRevision;
+  const phase = await fetchGameflowPhase();
+  if (phase === null) return null;
+  // A socket event or disconnect that landed during the read wins over its response.
+  if (revision !== phaseRevision) return lastPhase;
+  applyGameflowPhase(win, phase);
+  return phase;
+}
+
+export function leagueBusy() {
+  return (
+    status === "ingame" ||
+    (lastPhase !== null &&
+      (IN_GAME_PHASES.has(lastPhase) ||
+        lastPhase === "ChampSelect" ||
+        lastPhase === "ReadyCheck" ||
+        lastPhase === "GameStart" ||
+        lastPhase === "PreEndOfGame" ||
+        lastPhase === "WaitingForStats"))
+  );
+}
+
 export async function fetchGameflowPhase(): Promise<string | null> {
   try {
     // The endpoint returns a bare JSON string, e.g. "InProgress"
-    return (await lcuRequest("/lol-gameflow/v1/gameflow-phase")) as unknown as string;
+    const phase: unknown = await lcuRequest("/lol-gameflow/v1/gameflow-phase");
+    return typeof phase === "string" ? phase : null;
   } catch {
     return null;
   }
-}
-
-export async function isInGame(): Promise<boolean> {
-  const phase = await fetchGameflowPhase();
-  return phase !== null && IN_GAME_PHASES.has(phase);
 }

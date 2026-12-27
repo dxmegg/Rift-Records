@@ -453,12 +453,34 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     },
   });
   try {
-    const { connect, forgetCredentials, getCurrentSummoner, lcuRequest, setStatus } =
-      await import("../src/main/lcu/connection.ts");
+    const {
+      applyGameflowPhase,
+      connect,
+      forgetCredentials,
+      getCurrentSummoner,
+      leagueBusy,
+      lcuRequest,
+      refreshGameflowPhase,
+      setStatus,
+    } = await import("../src/main/lcu/connection.ts");
     assert.equal((await getCurrentSummoner()).puuid, "local-fixture");
 
     // No client process: a lockfile counts only once the client behind it has answered
     const fixture = globalThis.__liveRecorderFixture;
+    const originalRequest = fixture.request;
+    let finishPhase;
+    fixture.request = () => new Promise((resolve) => (finishPhase = resolve));
+    setStatus("connected");
+    const oldPhase = refreshGameflowPhase();
+    await Promise.resolve();
+    applyGameflowPhase(undefined, "InProgress");
+    finishPhase({ ok: true, status: 200, json: async () => "None" });
+    assert.equal(await oldPhase, "InProgress");
+    assert.equal(leagueBusy(), true, "an older HTTP answer cannot reopen background sync");
+    fixture.request = async () => ({ ok: true, status: 200, json: async () => "None" });
+    assert.equal(await refreshGameflowPhase(), "None");
+    assert.equal(leagueBusy(), false, "an up-to-date HTTP answer recovers a missed socket event");
+    fixture.request = originalRequest;
     const { discover } = fixture;
     const { ClientNotFoundError } = await import(
       `data:text/javascript,${encodeURIComponent(fixtures.get("league-connect"))}`
@@ -558,6 +580,9 @@ test("lockfile gives the client's address while its window process is closed", a
     ["LeagueClient:12:5000:secret:https\n", [12, 5000, "secret"]],
     ["Riot Client:12:5000:secret:https", null],
     ["LeagueClient:12:5000", null],
+    ["LeagueClient:-12:5000:secret:https", null],
+    ["LeagueClient:12:65536:secret:https", null],
+    ["LeagueClient:12:5000:secret:http", null],
     ["", null],
   ];
   for (const [text, expected] of cases) {

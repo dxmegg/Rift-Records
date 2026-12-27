@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, LayoutGrid, Rows3 } from "lucide-react";
 import { useQualityMode } from "./QualityValue";
 import { rateBarColor, WinRate } from "./TrendRate";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useState, type CSSProperties, type ReactNode } from "react";
 import type { ChampionStats } from "../../shared/api";
 import { CHAMPION_CENTERED_URL, CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatNumber } from "../lib/format";
@@ -540,7 +540,7 @@ export function LeaderTile({
 }
 
 // Card with the champion's centered art, name, games and win rate
-export function ChampionCard({
+export const ChampionCard = memo(function ChampionCard({
   champion,
   rank,
   sortedBy,
@@ -550,7 +550,7 @@ export function ChampionCard({
   rank: number;
   // The card sorter in use: its figure takes the place of the game count
   sortedBy?: string;
-  onOpen: () => void;
+  onOpen: (championId: number) => void;
 }) {
   const mode = useQualityMode();
   const champData = useChampionData();
@@ -571,10 +571,10 @@ export function ChampionCard({
   return (
     <button
       type="button"
-      onClick={onOpen}
+      onClick={() => onOpen(champion.champion_id)}
       data-champion-id={champion.champion_id}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 220px" }}
-      className="on-art group relative aspect-[3/4] min-w-0 animate-in fade-in-0 slide-in-from-bottom-2 duration-500 overflow-hidden rounded-card border border-[var(--theme-border)] bg-black/40 text-left transition-colors hover:border-lol-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
+      className="on-art group relative aspect-[3/4] min-w-0 overflow-hidden rounded-card border border-[var(--theme-border)] bg-black/40 text-left transition-colors hover:border-lol-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender"
     >
       {key && (
         <img
@@ -633,7 +633,7 @@ export function ChampionCard({
       </div>
     </button>
   );
-}
+});
 
 const segBtn =
   "inline-flex h-8 items-center gap-1.5 rounded-item px-3 text-caption font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender";

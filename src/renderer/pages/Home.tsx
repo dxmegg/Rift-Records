@@ -18,11 +18,15 @@ export default function Home() {
   const {
     data: dashboard,
     loading,
+    isFetching,
+    isPlaceholderData,
     error,
     refetch,
   } = useScopedIpc(
     () => window.api.getHomeDashboard(account, timePeriod, queue),
     [account, queue, timePeriod],
+    true,
+    { resource: "home", keepPreviousData: true },
   );
   const [savedAccounts, setSavedAccounts] = useState<AccountListItem[]>([]);
 
@@ -41,6 +45,7 @@ export default function Home() {
       onTimePeriodChange={setTimePeriod}
       dashboard={dashboard}
       loading={loading}
+      refreshing={isFetching && isPlaceholderData}
       failed={error !== null && !loading}
       onRetry={() => void refetch()}
       savedAccounts={savedAccounts}

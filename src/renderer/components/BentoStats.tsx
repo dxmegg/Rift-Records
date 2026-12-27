@@ -8,7 +8,7 @@ export function BentoStats({ stats, stacked = false }: { stats: BentoStat[]; sta
   const [lead, ...rest] = stats;
   if (!lead) return null;
   const tile =
-    "flex min-w-0 flex-col justify-center rounded-panel border border-line bg-lol-card/85 px-5 py-4 backdrop-blur-md";
+    "flex min-w-0 flex-col justify-center rounded-panel border border-line bg-lol-card px-5 py-4";
   const body = (s: BentoStat, size: string) => (
     <>
       <dt className="text-caption font-medium text-lol-text-bright">{s.label}</dt>

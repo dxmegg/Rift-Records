@@ -45,11 +45,25 @@ import { startReports } from "./report";
 import { startLadder } from "./ladder";
 import { registerDragonAssetProtocol, registerDragonAssetScheme } from "./dragon-assets";
 import { invalidateDashboardCache } from "./db/dashboard-cache";
+import { leagueBusy, getStatus } from "./lcu/connection";
+import { currentTransfer } from "./activity";
 
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
 let didFinalFetch = false;
+const startupWork = new Set<NodeJS.Timeout>();
+
+function runWhenLeagueIsIdle(work: () => void, delay = 0) {
+  const timer = setTimeout(() => {
+    startupWork.delete(timer);
+    if (isQuitting) return;
+    if (currentTransfer() || leagueBusy() || getStatus() === "connecting")
+      runWhenLeagueIsIdle(work, 30_000);
+    else work();
+  }, delay);
+  startupWork.add(timer);
+}
 
 // How long quitting will wait on the last sync before giving up and exiting
 const FINAL_FETCH_TIMEOUT_MS = 5_000;
@@ -197,12 +211,15 @@ function createWindow(): BrowserWindow {
     if (Date.now() - lastReload > 10 * 60_000) reloads = 0;
     lastReload = Date.now();
     if (reloads >= 3) return;
-    reloadTimer = setTimeout(() => {
-      reloadTimer = undefined;
-      reloads++;
-      console.warn(`[window] reloading renderer (${why}), attempt ${reloads}`);
-      loadRenderer();
-    }, 600 * (reloads + 1));
+    reloadTimer = setTimeout(
+      () => {
+        reloadTimer = undefined;
+        reloads++;
+        console.warn(`[window] reloading renderer (${why}), attempt ${reloads}`);
+        loadRenderer();
+      },
+      600 * (reloads + 1),
+    );
   };
   win.webContents.on("did-fail-load", (_e, code, _desc, _url, isMainFrame) => {
     // -3 is a navigation superseded by another one, not a failure
@@ -391,25 +408,33 @@ app
     // Recompute stored scores once champion class data is available, so the
     // backfill uses the same class weights as insert-time scoring.
     waitForChampionData()
-      .then(async () => {
-        const trackedRowsAdded = backfillMissingTrackedRows();
-        const positioned = fixStoredPositions();
-        const rescored = await checkScoreBackfill();
-        let repaired = 0;
-        const version = app.getVersion();
-        const due = repairDue(getSetting("score_repair_stamp"), version, Date.now());
-        if (rescored || due || trackedRowsAdded > 0) {
-          if (!rescored) ({ repaired } = await repairDerivedScores());
-          setSetting("score_repair_stamp", repairStamp(version, Date.now()));
-        }
-        runScoreBackfillIfNeeded();
-        if (rescored || repaired > 0 || trackedRowsAdded > 0 || positioned > 0) {
-          if (rescored) console.log("[score] formula changed, stored scores recomputed");
-          invalidateDashboardCache();
-          mainWindow?.webContents.send("lcu:games-updated");
-        }
-      })
+      .then(() =>
+        runWhenLeagueIsIdle(() => {
+          void repairStartupScores().catch((err: unknown) =>
+            console.error("[score] startup rescore failed:", err),
+          );
+        }),
+      )
       .catch((err: unknown) => console.error("[score] startup rescore failed:", err));
+
+    async function repairStartupScores() {
+      const trackedRowsAdded = backfillMissingTrackedRows();
+      const positioned = fixStoredPositions();
+      const rescored = await checkScoreBackfill();
+      let repaired = 0;
+      const version = app.getVersion();
+      const due = repairDue(getSetting("score_repair_stamp"), version, Date.now());
+      if (rescored || due || trackedRowsAdded > 0) {
+        if (!rescored) ({ repaired } = await repairDerivedScores());
+        setSetting("score_repair_stamp", repairStamp(version, Date.now()));
+      }
+      runScoreBackfillIfNeeded();
+      if (rescored || repaired > 0 || trackedRowsAdded > 0 || positioned > 0) {
+        if (rescored) console.log("[score] formula changed, stored scores recomputed");
+        invalidateDashboardCache();
+        mainWindow?.webContents.send("lcu:games-updated");
+      }
+    }
 
     // Registered once, outside createWindow: ipcMain.handle throws if the same
     // channel is claimed twice, which a second createWindow would have done.
@@ -421,12 +446,12 @@ app
 
     startPolling(win);
     startAccountWatcher();
-    startBackupSchedule();
+    startBackupSchedule(leagueBusy);
     // One notice after the other
     void startReports(win)
       .then(() => startLadder(win))
       .catch((err: unknown) => console.warn("[startup] reports or ranking failed to start:", err));
-    setTimeout(() => {
+    runWhenLeagueIsIdle(() => {
       try {
         const result = reconcileAllParticipantNames();
         console.log(
@@ -446,12 +471,14 @@ app
 let finalFetchRunning = false;
 app.on("before-quit", async (event) => {
   isQuitting = true;
+  for (const timer of startupWork) clearTimeout(timer);
+  startupWork.clear();
   if (finalFetchRunning) {
     event.preventDefault();
     return;
   }
 
-  if (!didFinalFetch && isClientConnected()) {
+  if (!didFinalFetch && isClientConnected() && !leagueBusy()) {
     event.preventDefault();
     didFinalFetch = true;
     finalFetchRunning = true;

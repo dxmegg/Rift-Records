@@ -652,7 +652,7 @@ export function registerIpcHandlers() {
     return lcu.getStatus();
   });
 
-  ipcMain.handle("lcu:live-full", () => lcu.fetchLiveFull());
+  ipcMain.handle("lcu:live-full", () => lcu.fetchLiveFull(true));
 
   ipcMain.handle("lcu:live-history", () => lcu.getLiveHistory());
 

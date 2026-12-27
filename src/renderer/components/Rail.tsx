@@ -20,6 +20,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { type NavIcon, LIVE_PATH, NAV_GROUPS, NAV_ICONS, TABS, isPathActive } from "./Sidebar";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
 import { formatNumber } from "../lib/format";
+import { getLastAccount } from "../lib/accountsEvent";
+import { prefetchNavigation } from "../lib/navigationPrefetch";
 import { Check, ChevronDown, CircleHelp, Crown, ListOrdered } from "lucide-react";
 import die from "../../../assets/die.png";
 
@@ -151,6 +153,7 @@ function Item({
   return (
     <NavLink
       to={to}
+      data-prefetch={to}
       data-active={active}
       aria-label={dot ? `${label} (in game)` : undefined}
       className={`${rowClass(active, compact)} ${dashed && !compact ? "border border-dashed border-line" : ""}`}
@@ -215,6 +218,7 @@ function GroupFlyout({
             <NavLink
               key={to}
               to={to}
+              data-prefetch={to}
               onClick={() => setOpen(false)}
               className={`flex min-h-[39px] items-center gap-[11px] relative rounded-item px-[11px] text-nav font-medium outline-none hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-lavender ${active ? "bg-card-active before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:bg-brand" : ""}`}
             >
@@ -314,6 +318,19 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
   const compact = collapsed;
   // A page opened from elsewhere may have its entry below the fold of a short sidebar
   const navRef = useRef<HTMLElement>(null);
+  const prefetchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cancelPrefetch = () => clearTimeout(prefetchTimer.current);
+  useEffect(() => () => clearTimeout(prefetchTimer.current), [pathname, mode, inGame]);
+  const schedulePrefetch = (target: EventTarget, from: EventTarget | null) => {
+    const link = target instanceof Element ? target.closest<HTMLElement>("[data-prefetch]") : null;
+    if (!link || (from instanceof Node && link.contains(from))) return;
+    cancelPrefetch();
+    const path = link.dataset.prefetch;
+    if (!path || path === pathname || inGame) return;
+    prefetchTimer.current = setTimeout(() => {
+      if (!document.hidden) prefetchNavigation(path, getLastAccount(), MODES[mode].queue);
+    }, 80);
+  };
   useEffect(() => {
     navRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
   }, [pathname, compact]);
@@ -352,6 +369,14 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
 
       <nav
         ref={navRef}
+        onPointerOver={(event) => schedulePrefetch(event.target, event.relatedTarget)}
+        onPointerOut={(event) => {
+          const link = (event.target as Element).closest("[data-prefetch]");
+          if (link && !(event.relatedTarget instanceof Node && link.contains(event.relatedTarget)))
+            cancelPrefetch();
+        }}
+        onFocus={(event) => schedulePrefetch(event.target, event.relatedTarget)}
+        onBlur={cancelPrefetch}
         aria-label="Main navigation"
         className={`flex min-h-0 flex-1 flex-col overflow-y-auto pb-2 ${
           compact ? "gap-1.5 px-2 [@media(max-height:745px)]:gap-[3px]" : "gap-0.5 px-3"

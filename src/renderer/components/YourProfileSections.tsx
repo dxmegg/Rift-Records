@@ -180,12 +180,7 @@ function CareerChampions({ rows, dashboard }: { rows: ChampionStats[]; dashboard
       <Heading lead="Your champions." rest="The ones you play most." />
       <div className="grid grid-cols-3 gap-3 xl:grid-cols-6">
         {played.map((c, index) => (
-          <ChampionCard
-            key={c.champion_id}
-            champion={c}
-            rank={index + 1}
-            onOpen={() => open(c.champion_id)}
-          />
+          <ChampionCard key={c.champion_id} champion={c} rank={index + 1} onOpen={open} />
         ))}
       </div>
       <Heading lead="Your career." rest="Every total, and who earned it." />

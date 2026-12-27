@@ -346,20 +346,41 @@ export async function renewQuickCheck(): Promise<void> {
   setSetting("last_quick_check", clean ? String(Date.now()) : "0");
 }
 
-export function startBackupSchedule(): void {
+export function startBackupSchedule(shouldDefer: () => boolean): void {
   if (scheduleTimer) return;
-  const tick = () => {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
     // The database is being replaced or moved: the next tick looks again
-    if (currentTransfer()) return;
-    void renewQuickCheck().catch((err) => console.error("Background database check failed:", err));
-    // "0" is a check that was not clean: a copy would fail the same check, every hour
-    if (!autoBackupOn() || getSetting("last_quick_check") === "0") return;
-    const packed = readBackups().filter((backup) => backup.file.endsWith(".gz"));
-    const due = dueBackup(packed, Date.now());
-    if (due) void backupQuietly(due);
+    if (currentTransfer() || shouldDefer()) {
+      firstTickTimer ??= setTimeout(run, FIRST_TICK_DELAY_MS);
+      return;
+    }
+    running = true;
+    try {
+      await renewQuickCheck();
+      if (!scheduleTimer) return;
+      if (currentTransfer() || shouldDefer()) {
+        firstTickTimer ??= setTimeout(run, FIRST_TICK_DELAY_MS);
+        return;
+      }
+      // "0" is a check that was not clean: a copy would fail the same check, every hour
+      if (!autoBackupOn() || getSetting("last_quick_check") === "0") return;
+      const packed = readBackups().filter((backup) => backup.file.endsWith(".gz"));
+      const due = dueBackup(packed, Date.now());
+      if (due) await backupQuietly(due);
+    } catch (error) {
+      console.error("Background database check failed:", error);
+    } finally {
+      running = false;
+    }
   };
-  firstTickTimer = setTimeout(tick, FIRST_TICK_DELAY_MS);
-  scheduleTimer = setInterval(tick, CHECK_INTERVAL_MS);
+  const run = () => {
+    firstTickTimer = null;
+    void tick();
+  };
+  firstTickTimer = setTimeout(run, FIRST_TICK_DELAY_MS);
+  scheduleTimer = setInterval(() => void tick(), CHECK_INTERVAL_MS);
 }
 
 export function stopBackupSchedule(): void {

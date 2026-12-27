@@ -1,9 +1,4 @@
-import {
-  ClientNotFoundError,
-  createWebSocketConnection,
-  type Credentials,
-  LeagueWebSocket,
-} from "league-connect";
+import { type Credentials, LeagueWebSocket } from "league-connect";
 import { BrowserWindow } from "electron";
 import * as db from "../db";
 import { isDeletedGame } from "../db/matches";
@@ -11,17 +6,19 @@ import { CHAMP_SELECT_URL, createPostGameCapture } from "../post-game";
 import {
   status,
   setStatus,
-  isClientConnected,
   forgetCredentials,
   lcuRequest,
   getCurrentSummoner,
   fetchGameDetails,
   fetchGameflowPhase,
   IN_GAME_PHASES,
+  getLcuCredentials,
+  noteGameflowPhase,
+  applyGameflowPhase,
+  refreshGameflowPhase,
 } from "./connection";
 import { autoFetchTimelineQuiet } from "./historyService";
 import { notifyGamesUpdated } from "./backfill";
-import { lockfileCredentials } from "./lockfile";
 import { restartConnectLoop } from "./polling";
 
 // --- Instant capture from the post-game screen ----------------------------
@@ -61,14 +58,6 @@ const GAMEFLOW_PHASE_PATH = "lol-gameflow/v1/gameflow-phase";
 // gameflow session so the phase change has something to act on.
 let liveGame: { gameId: number; queueId: number } | null = null;
 
-// The phase only decides between the two connected states. Whether the client
-// is reachable at all is the connect loop's business, so a phase arriving late
-// must never talk the status back up out of "disconnected".
-function applyPhase(win: BrowserWindow | null | undefined, phase: string | null) {
-  if (!isClientConnected()) return;
-  setStatus(phase !== null && IN_GAME_PHASES.has(phase) ? "ingame" : "connected", win);
-}
-
 // The by-id endpoint can still miss for a moment while the match is being
 // written, so a failure is retried on a widening schedule instead of being
 // dropped. Roughly five and a half minutes in all; past that the poll is the
@@ -96,6 +85,7 @@ const postGame = createPostGameCapture({
 export let eogSocket: LeagueWebSocket | null = null;
 
 let eogAttaching = false;
+let socketGeneration = 0;
 
 // Games the capture path is already working on. The resource updates more than
 // once while the screen is open, so without this every update would start its
@@ -194,7 +184,7 @@ function handleFrame(win: BrowserWindow, payload: any): void {
   }
 
   if (path === GAMEFLOW_PHASE_PATH) {
-    applyPhase(win, typeof payload.data === "string" ? payload.data : null);
+    if (typeof payload.data === "string") applyGameflowPhase(win, payload.data);
     // Mastery as it stood before the game, to tell afterwards what the game changed
     if (payload.data === "InProgress") void postGame.onGameStart();
     if (["PreEndOfGame", "EndOfGame"].includes(payload.data) && liveGame) {
@@ -224,11 +214,7 @@ const EOG_ATTACH_TIMEOUT_MS = 15_000;
 
 // league-connect only finds the client by its process, which is closed during a game, so
 // the lockfile needs a socket of its own
-function openLockfileSocket({
-  port,
-  password,
-  certificate,
-}: Credentials): Promise<LeagueWebSocket> {
+function openLcuSocket({ port, password, certificate }: Credentials): Promise<LeagueWebSocket> {
   return new Promise((resolve, reject) => {
     const socket = new LeagueWebSocket(`wss://127.0.0.1:${port}`, {
       headers: { Authorization: `Basic ${Buffer.from(`riot:${password}`).toString("base64")}` },
@@ -244,16 +230,7 @@ function openLockfileSocket({
 }
 
 function connectEogSocket(): Promise<LeagueWebSocket> {
-  const pending = createWebSocketConnection({
-    authenticationOptions: { windowsShell: "powershell" },
-    // The connect loop in startPolling is already the retry policy; a second
-    // one inside the socket would stack reconnect attempts on top of it.
-    maxRetries: 0,
-  }).catch((err: unknown) => {
-    const fallback = err instanceof ClientNotFoundError ? lockfileCredentials() : null;
-    if (!fallback) throw err;
-    return openLockfileSocket(fallback);
-  });
+  const pending = getLcuCredentials().then(openLcuSocket);
 
   return new Promise<LeagueWebSocket>((resolve, reject) => {
     let settled = false;
@@ -292,10 +269,11 @@ export async function attachEogListener(win: BrowserWindow): Promise<void> {
     // A socket outlives a poll that failed, and reconnecting puts the status
     // back to plain "connected". Nothing else would notice a match that was
     // already running, since the socket reports changes and misses none.
-    if (eogSocket) applyPhase(win, await fetchGameflowPhase());
+    if (eogSocket) await refreshGameflowPhase(win);
     return;
   }
   eogAttaching = true;
+  const generation = socketGeneration;
 
   try {
     const socket = await connectEogSocket();
@@ -304,10 +282,15 @@ export async function attachEogListener(win: BrowserWindow): Promise<void> {
     // an emitter with no 'error' listener throws — which here would crash the
     // app every time the League client closes.
     socket.on("error", () => socket.close());
+    if (generation !== socketGeneration) {
+      socket.close();
+      return;
+    }
     socket.on("close", () => {
       // A socket the app replaced, or closed on the way out, isn't news
       if (eogSocket !== socket) return;
       eogSocket = null;
+      noteGameflowPhase(null);
 
       // Nothing is left to report the match ending, so holding "in game" would
       // strand the indicator there until the next reconnect
@@ -341,8 +324,8 @@ export async function attachEogListener(win: BrowserWindow): Promise<void> {
 
     // The socket only carries changes, so a client that was already in a match
     // when we attached needs the current phase read once.
-    fetchGameflowPhase().then((phase) => {
-      applyPhase(win, phase);
+    refreshGameflowPhase(win).then((phase) => {
+      if (eogSocket !== socket) return;
       // Mastery and challenges only move when the game ends, so a mid-game read is still "before"
       if (phase !== null && IN_GAME_PHASES.has(phase)) void postGame.onGameStart();
     });
@@ -368,6 +351,8 @@ async function handleSocketDrop(win: BrowserWindow) {
 }
 
 export function stopEogListener() {
+  socketGeneration++;
+  noteGameflowPhase(null);
   if (eogSocket) {
     // Cleared first so the close handler, which checks identity, doesn't race
     // a listener attached by a later reconnect

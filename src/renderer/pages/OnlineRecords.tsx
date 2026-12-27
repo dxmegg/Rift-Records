@@ -16,7 +16,7 @@ export default function OnlineRecords() {
     () => window.api.getLadderRecords("all", mode),
     [mode],
     false,
-    mode,
+    { resource: "online-records", keepPreviousData: false },
   );
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {

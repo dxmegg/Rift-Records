@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { rateBarColor } from "../components/TrendRate";
 import { QualityModeContext } from "../components/QualityValue";
 import { qualityMode } from "../../shared/queues";
@@ -30,6 +30,7 @@ import {
 import { getAccountsWithData, getChampionName, useChampionData } from "../hooks/useChampions";
 import { useScopedQueue } from "../lib/historyScope";
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
+import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useViewState } from "../hooks/useViewState";
 import { formatNumber } from "../lib/format";
@@ -78,6 +79,7 @@ const CHAMP_GRID =
 export default function Champions() {
   const champData = useChampionData();
   const navigate = useNavigate();
+  const openChampion = useCallback((id: number) => void navigate(`/champions/${id}`), [navigate]);
   const [patch, setPatch] = useViewState<string | undefined>("champions.patch", undefined);
   const [queue, setQueue] = useViewState<number | undefined>("champions.queue", undefined);
   const scopedQueue = useScopedQueue(queue);
@@ -95,9 +97,11 @@ export default function Champions() {
   const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("champions.timePeriod", "full");
   const periodLabel = timePeriod === "full" ? "All time" : `Last ${timePeriod}`;
 
-  const { data, loading, error, refetch } = useScopedIpc(
+  const { data, loading, error, refetch, isPlaceholderData } = useScopedIpc(
     () => window.api.getChampionStats(patch, scopedQueue, account, timePeriod),
     [patch, scopedQueue, account, timePeriod],
+    true,
+    { resource: "champions", keepPreviousData: true },
   );
 
   const [championFilter, setChampionFilter] = useViewState<number | null>(
@@ -126,7 +130,7 @@ export default function Champions() {
       account,
       timePeriod,
     ]),
-    data != null,
+    data != null && !isPlaceholderData,
   );
 
   const filtered = useMemo(() => {
@@ -479,8 +483,15 @@ export default function Champions() {
               onView={setView}
             />
           </div>
-          {view === "cards" ? (
-            <div className="flex flex-col gap-3">
+          {loading && !data ? (
+            <LoadingSkeleton layout={view === "cards" ? "cards" : "rows"} />
+          ) : view === "cards" ? (
+            <div
+              className="flex flex-col gap-3"
+              data-stale-data={isPlaceholderData}
+              aria-busy={isPlaceholderData}
+              inert={isPlaceholderData}
+            >
               {error && (
                 <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">
                   <p role="status">
@@ -507,7 +518,7 @@ export default function Champions() {
                       champion={r}
                       rank={i + 1}
                       sortedBy={sortKey}
-                      onOpen={() => navigate(`/champions/${r.champion_id}`)}
+                      onOpen={openChampion}
                     />
                   ))}
                 </div>
@@ -515,7 +526,12 @@ export default function Champions() {
               {sorted.length > place.shown && <ScrollMore onMore={place.showMore} />}
             </div>
           ) : (
-            <div className="app-tile min-w-0">
+            <div
+              className="app-tile min-w-0"
+              data-stale-data={isPlaceholderData}
+              aria-busy={isPlaceholderData}
+              inert={isPlaceholderData}
+            >
               <Title
                 aside={
                   <span className="text-body text-lol-text">Click a champion for the details</span>

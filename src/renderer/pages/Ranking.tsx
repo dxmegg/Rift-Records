@@ -167,7 +167,7 @@ export default function Ranking() {
     () => window.api.getLeaderboard(period, mode),
     [period, mode],
     false,
-    `${mode}:${period}`,
+    { resource: "leaderboard", keepPreviousData: false },
   );
   const champions = useChampionData();
   // A reload with the same filter keeps the old table up, so the button says it is working

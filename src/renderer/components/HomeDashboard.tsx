@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from "./LoadingSkeleton";
 import { artStyle, useHeaderArt } from "./ProfileSplash";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -438,6 +439,7 @@ export function HomeDashboard({
   onTimePeriodChange,
   dashboard,
   loading,
+  refreshing,
   failed,
   onRetry,
   savedAccounts,
@@ -449,6 +451,7 @@ export function HomeDashboard({
   onTimePeriodChange: (period: HomeTimePeriod) => void;
   dashboard: HomeDashboardPayload | null;
   loading: boolean;
+  refreshing?: boolean;
   failed: boolean;
   onRetry: () => void;
   savedAccounts: AccountListItem[];
@@ -1014,8 +1017,9 @@ export function HomeDashboard({
 
         <section
           aria-label={`Overview, ${periodText}`}
-          aria-busy={loading}
-          className={`min-w-0 rounded-card border border-line bg-lol-card p-[var(--theme-space-panel)] transition-opacity duration-150 ease-out ${loading ? "opacity-75" : ""}`}
+          aria-busy={loading || refreshing}
+          data-stale-data={refreshing}
+          className="min-w-0 rounded-card border border-line bg-lol-card p-[var(--theme-space-panel)]"
         >
           <div className="mb-1 flex items-baseline justify-between gap-3">
             <h2 className="text-title font-bold">Overview</h2>
@@ -1439,7 +1443,7 @@ function PanelNote({
   onRetry: () => void;
   empty?: string | null;
 }) {
-  if (!failed) return <EmptyState text={empty ?? `Loading ${what}…`} />;
+  if (!failed) return empty ? <EmptyState text={empty} /> : <LoadingSkeleton rows={3} />;
   return (
     <div role="status" className="text-body text-lol-text">
       Could not load {what}.

@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from "./LoadingSkeleton";
 import { StatHeader } from "./StatHeader";
 import { WinRate } from "./TrendRate";
 import { FilterChip } from "./FilterChip";
@@ -137,6 +138,7 @@ export function TrendsView({
   data,
   error,
   onRetry,
+  refreshing,
   timeRange,
   setTimeRange,
   matchups,
@@ -147,6 +149,7 @@ export function TrendsView({
   data: TrendsData | null;
   error: string | null;
   onRetry: () => Promise<void>;
+  refreshing?: boolean;
   timeRange: TimeRange;
   setTimeRange: (timeRange: TimeRange) => void;
   // The panels over all saved games, shown on their own tab
@@ -290,7 +293,14 @@ export function TrendsView({
       />
       <div ref={content} className="flex flex-col gap-5">
         {bar}
-        {body}
+        <div
+          className="flex flex-col gap-5"
+          data-stale-data={refreshing && tab === "overview"}
+          aria-busy={refreshing && tab === "overview"}
+          inert={refreshing && tab === "overview"}
+        >
+          {body}
+        </div>
       </div>
     </div>
   );
@@ -301,17 +311,15 @@ export function TrendsView({
 
   if (!ready) {
     return frame(
-      <TrendsState
-        text={
-          error
-            ? "Failed to load trends."
-            : data
-              ? "No trend data for this scope"
-              : "Loading trends…"
-        }
-        error={error}
-        onRetry={onRetry}
-      />,
+      !data && !error ? (
+        <LoadingSkeleton layout="chart" />
+      ) : (
+        <TrendsState
+          text={error ? "Failed to load trends." : data ? "No trend data for this scope" : ""}
+          error={error}
+          onRetry={onRetry}
+        />
+      ),
     );
   }
 

@@ -1,5 +1,12 @@
 import { BrowserWindow } from "electron";
-import { setStatus, connect, fetchGameflowPhase, friendlyErrorMessage } from "./connection";
+import {
+  setStatus,
+  connect,
+  fetchGameflowPhase,
+  friendlyErrorMessage,
+  leagueBusy,
+  refreshGameflowPhase,
+} from "./connection";
 import { currentTransfer } from "../activity";
 import { backfillRunning, syncGames } from "./backfill";
 import { eogSocket, attachEogListener, stopEogListener } from "./capture";
@@ -53,6 +60,7 @@ function resetConnectBackoff() {
 // costs a reconnect instead of the timers that drive the app. The message goes back for the
 // Check button.
 export async function pollTick(win: BrowserWindow): Promise<string | undefined> {
+  if (pollingStopped) return;
   // Also the Check button: whoever presses it expects the next connect attempt right away
   resetConnectBackoff();
 
@@ -73,6 +81,13 @@ export async function pollTick(win: BrowserWindow): Promise<string | undefined> 
 
   syncing = true;
   try {
+    const phase = await refreshGameflowPhase(win);
+    if (pollingStopped) return;
+    if (phase === null) {
+      if (!eogSocket) restartConnectLoop(win);
+      return "Could not read the League client phase";
+    }
+    if (leagueBusy()) return;
     await syncGames(win);
   } catch (err) {
     console.log("Poll fetch error:", err);
@@ -87,9 +102,11 @@ export async function pollTick(win: BrowserWindow): Promise<string | undefined> 
 
 export function startPolling(win: BrowserWindow, firstAttempt = true) {
   pollingStopped = false;
+  if (connectTimer || pollTimer) return;
   if (!recorderTimer)
     recorderTimer = setInterval(async () => {
-      await recordTick();
+      await recordTick(() => pollingStopped);
+      if (pollingStopped) return;
       const game = currentGame();
       if (game)
         void sendLadderLive(game).catch(() => {
@@ -107,7 +124,7 @@ export function startPolling(win: BrowserWindow, firstAttempt = true) {
   let connecting = false;
 
   resetConnectBackoff();
-  connectTimer = setInterval(async () => {
+  const timer = setInterval(async () => {
     if (connecting) return;
     if (ticksToSkip > 0) {
       ticksToSkip--;
@@ -117,6 +134,7 @@ export function startPolling(win: BrowserWindow, firstAttempt = true) {
     try {
       await connect();
     } catch {
+      if (connectTimer !== timer) return;
       // Client not found yet — after first attempt, show disconnected
       ticksToSkip = connectSkips(++connectFailures);
       if (firstAttempt) {
@@ -128,11 +146,10 @@ export function startPolling(win: BrowserWindow, firstAttempt = true) {
       connecting = false;
     }
 
+    if (connectTimer !== timer || pollingStopped) return;
     setStatus("connected", win);
-    if (connectTimer) {
-      clearInterval(connectTimer);
-      connectTimer = null;
-    }
+    clearInterval(timer);
+    connectTimer = null;
 
     // Installed before the first sync runs, never after. The client answers
     // authenticate() from its command line the moment it starts, seconds before
@@ -148,6 +165,7 @@ export function startPolling(win: BrowserWindow, firstAttempt = true) {
     // Subscribes to the post-game results and does the initial fetch
     void pollTick(win);
   }, CONNECT_INTERVAL_MS);
+  connectTimer = timer;
 }
 
 export function stopPolling() {

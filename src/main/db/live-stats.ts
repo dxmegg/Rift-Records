@@ -62,7 +62,8 @@ export function saveLiveGameData(
   data: StoredLiveBody,
   final = false,
 ): void {
-  const payload = gzipSync(JSON.stringify(data));
+  // Live checkpoints favor CPU time while the game is running. The final save packs normally.
+  const payload = gzipSync(JSON.stringify(data), { level: final ? 6 : 1 });
   db.prepare(
     `INSERT INTO live_game_data (game_id, puuid, duration_s, payload, recorded_at)
    VALUES (?, ?, ?, ?, ?)
