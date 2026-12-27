@@ -1,5 +1,6 @@
 import { gunzipSync } from "node:zlib";
 import { livePlayerKey } from "../../shared/live-identity";
+import { fastestCompletedItems, type CompletedItem } from "../../shared/completed-item";
 import type { StoredLiveBody } from "../../shared/api";
 import { getChampionData } from "../dragon";
 import { db } from "./index";
@@ -81,6 +82,7 @@ export function collectTimelineRaw(
       peak(stats, "gold", participant.currentGold);
     }
   }
+  return mapped;
 }
 
 function itemTotal(items: ReadonlyMap<number, number>, prices: ReadonlyMap<number, number>) {
@@ -170,8 +172,9 @@ export function collectItemRaw(
 }
 
 export function ladderRawPatch(
-  game: { gameId: number; platform: string; uploaderPuuid: string },
+  game: { gameId: number; platform: string; uploaderPuuid: string; duration: number },
   prices: ReadonlyMap<number, number> | null,
+  completed?: Readonly<Record<number, number>>,
 ) {
   const roster = db.prepare(`
     SELECT participant_id AS participantId, puuid, game_name || '#' || COALESCE(tag_line, '') AS riotId,
@@ -179,6 +182,7 @@ export function ladderRawPatch(
     FROM match_participants WHERE game_id = ? ORDER BY participant_id LIMIT 10
   `).all(game.gameId) as RosterPlayer[];
   const values = new Map<string, Samples>();
+  const purchases = new Map<string, CompletedItem>();
   const sample = (puuid: string) => {
     const stats = values.get(puuid) ?? {};
     values.set(puuid, stats);
@@ -191,8 +195,25 @@ export function ladderRawPatch(
     try {
       const raw = record(JSON.parse(gunzipSync(row.raw_gz).toString("utf8")));
       const matchId = record(raw.metadata).matchId;
-      if (raw.gameId === game.gameId || matchId === `${game.platform.toUpperCase()}_${game.gameId}`) {
-        collectTimelineRaw(raw, roster, sample);
+      const expected = `${game.platform.toUpperCase()}_${game.gameId}`;
+      if (matchId === expected || (matchId == null && raw.gameId === game.gameId)) {
+        const mapped = collectTimelineRaw(raw, roster, sample);
+        if (
+          mapped?.size === 10 &&
+          completed &&
+          (raw.gameId == null || raw.gameId === game.gameId)
+        ) {
+          for (const [participantId, purchase] of fastestCompletedItems(
+            raw,
+            game.duration,
+            completed,
+          )) {
+            const puuid = mapped.get(participantId);
+            if (!puuid) continue;
+            sample(puuid);
+            purchases.set(puuid, purchase);
+          }
+        }
       }
     } catch (error) {
       console.warn("[ladder] stored timeline could not be read for raw records:", error instanceof Error ? error.name : "unknown");
@@ -210,8 +231,10 @@ export function ladderRawPatch(
     gameId: game.gameId,
     platform: game.platform,
     uploaderPuuid: game.uploaderPuuid,
-    participants: [...values].flatMap(([puuid, stats]) =>
-      Object.keys(stats).length ? [{ puuid, stats }] : [],
-    ),
+    participants: [...values].flatMap(([puuid, stats]) => {
+      const fastestCompletedItem = purchases.get(puuid);
+      if (!fastestCompletedItem && !Object.keys(stats).length) return [];
+      return [{ puuid, stats, ...(fastestCompletedItem && { fastestCompletedItem }) }];
+    }),
   };
 }

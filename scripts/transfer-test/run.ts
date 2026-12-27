@@ -126,12 +126,17 @@ import {
   ladderMatch,
   ladderRecordPatch,
   markLadderUpload,
+  markRawLadderAttempt,
   pendingLadderGames,
+  pendingRawLadderGames,
+  rawLadderGame,
 } from "../../src/main/db/ladder";
 import { ladderAwaits, sendLadderLive, sendPendingLadderGames } from "../../src/main/ladder";
-import { collectItemRaw, collectTimelineRaw } from "../../src/main/db/ladder-raw";
+import { collectItemRaw, collectTimelineRaw, ladderRawPatch } from "../../src/main/db/ladder-raw";
+import { recordItemCatalog } from "../../src/shared/completed-item";
 import { normalizeLiveSnapshot } from "../../src/shared/live-snapshot";
 import { autoFetchTimelineQuiet } from "../../src/main/lcu/historyService";
+import { noteGameflowPhase } from "../../src/main/lcu/connection";
 import { LADDER_BASE_URL } from "../../src/shared/ladder";
 
 const base = process.env.RR_TEST_DIR as string;
@@ -2819,6 +2824,60 @@ assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), []);
 setSetting("hidden_accounts", "[]");
 markLadderUpload(2, "recorded");
 assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), []);
+{
+  const { completed } = recordItemCatalog({
+    data: {
+      101: { name: "Starter", gold: { total: 950 } },
+      102: { name: "Boots", gold: { total: 300 }, tags: ["Boots"] },
+      103: { name: "Greaves", gold: { total: 1100 }, from: ["102"], tags: ["Boots"] },
+      104: { name: "Blade", gold: { total: 2700 }, from: ["105"] },
+      105: { name: "Shard", gold: { total: 950 }, from: ["102"] },
+    },
+  });
+  assert.deepEqual(completed, { 103: 103, 104: 104 });
+  const buy = (itemId: number, timestamp: number, participantId = 1) => ({
+    type: "ITEM_PURCHASED",
+    itemId,
+    timestamp,
+    participantId,
+  });
+  const timeline = {
+    metadata: { matchId: "EUN1_2" },
+    info: {
+      participants: ladderGame(2).participants.toReversed(),
+      frames: [
+        {
+          timestamp: 0,
+          events: [
+            buy(101, 1000),
+            buy(105, 2000),
+            buy(104, 3250),
+            { type: "ITEM_UNDO", beforeId: 104, timestamp: 3300, participantId: 1 },
+            buy(103, 4523),
+            { type: "ITEM_SOLD", itemId: 103, timestamp: 4800, participantId: 1 },
+            buy(104, 6000),
+            buy(104, 1_500_001, 2),
+            buy(104, 0, 3),
+          ],
+        },
+      ],
+    },
+  };
+  writeTimeline(2, parseTimeline(timeline), zlib.gzipSync(JSON.stringify(timeline)), 1);
+  markRawLadderAttempt(2, 1);
+  assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 0), []);
+  assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 2), [{ gameId: 2 }]);
+  const owned = rawLadderGame(0, Infinity, 2, 2);
+  assert.ok(owned);
+  assert.equal(owned.sourceAt, 2);
+  assert.deepEqual(ladderRawPatch(owned, null, completed).participants, [
+    { puuid: ALICE, stats: {}, fastestCompletedItem: { itemId: 103, ms: 4523 } },
+  ]);
+  assert.deepEqual(ladderRawPatch(owned, null).participants, []);
+  assert.deepEqual(ladderRawPatch({ ...owned, platform: "na1" }, null, completed).participants, []);
+  markRawLadderAttempt(2, owned.sourceAt);
+  assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 2), []);
+}
 db.prepare("DELETE FROM match_participants WHERE game_id = 1 AND participant_id = 10").run();
 assert.deepEqual(pendingLadderGames(0, 10), []);
 assert.equal(ladderMatch(1), null);
@@ -2973,6 +3032,64 @@ for (let i = 0; i < 600 && !ingested(); i++) {
   await new Promise((resolve) => setTimeout(resolve, 100));
 }
 assert.ok(ingested());
+
+// An older server and an active game defer the new backfill. A catalog outage must
+// leave the historical purchase eligible without delaying its other timeline stats.
+{
+  await sendPendingLadderGames();
+  markLadderUpload(6, "recorded");
+  const now = Date.now;
+  let time = now() + 700_000;
+  Date.now = () => time;
+  let supported = false;
+  let catalogs = 0;
+  const patches: unknown[] = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/api/health")) {
+      const headers = new Headers({ "Rift-Ladder-Raw-Records": "1" });
+      if (supported) headers.set("Rift-Ladder-Completed-Item", "1");
+      return new Response("{}", { headers });
+    }
+    if (String(url).endsWith("/item.json")) {
+      if (++catalogs === 1) return new Response("", { status: 403 });
+      return Response.json({
+        version: "15.20.1",
+        data: { 103: { name: "Greaves", gold: { total: 1100 }, from: ["102"], tags: ["Boots"] } },
+      });
+    }
+    if (String(url).endsWith("/api/raw-records") && typeof init?.body === "string") {
+      const body = JSON.parse(init.body);
+      if (body.gameId === 2) patches.push(body.participants);
+      return Response.json({ updated: 1 });
+    }
+    return new Response("", { status: 503 });
+  };
+  try {
+    await sendPendingLadderGames();
+    assert.equal(getSetting("ladder_completed_item_since"), null);
+    supported = true;
+    time += 70_000;
+    noteGameflowPhase("ChampSelect");
+    await sendPendingLadderGames();
+    assert.equal(catalogs, 0);
+    noteGameflowPhase(null);
+    await sendPendingLadderGames();
+    assert.equal(catalogs, 1);
+    assert.equal(patches.length, 0);
+    time += 700_000;
+    await sendPendingLadderGames();
+    assert.deepEqual(patches, [
+      [{ puuid: ALICE, stats: {}, fastestCompletedItem: { itemId: 103, ms: 4523 } }],
+    ]);
+    time += 700_000;
+    await sendPendingLadderGames();
+    assert.equal(patches.length, 1);
+  } finally {
+    noteGameflowPhase(null);
+    Date.now = now;
+    globalThis.fetch = realFetch;
+  }
+}
 
 // In the foes view the row is the opponent's, so their build must not be ours
 await openDb("foes");

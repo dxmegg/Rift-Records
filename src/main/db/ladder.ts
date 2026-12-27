@@ -502,8 +502,9 @@ export function markLadderUpload(
   ).run(gameId, doneAt, result);
 }
 
+// The first item-capable upload pass makes earlier timelines eligible once more.
 const RAW_SOURCE_AT = `MAX(
-  COALESCE((SELECT t.fetched_at FROM match_timeline_status t
+  COALESCE((SELECT MAX(t.fetched_at, ?) FROM match_timeline_status t
             WHERE t.game_id = g.game_id AND t.raw_gz IS NOT NULL), 0),
   COALESCE((SELECT MAX(l.recorded_at) FROM live_game_data l WHERE l.game_id = g.game_id), 0)
 )`;
@@ -518,25 +519,47 @@ const RAW_UPLOADS = `
     AND LOWER(s.platform) IN (${LADDER_PLATFORMS.map((platform) => `'${platform}'`).join(", ")})
 `;
 
-export function pendingRawLadderGames(since: number, aramSince: number, attemptedBefore: number) {
-  return db.prepare(`
+export function pendingRawLadderGames(
+  since: number,
+  aramSince: number,
+  attemptedBefore: number,
+  itemsSince: number,
+) {
+  return db
+    .prepare(`
     SELECT g.game_id AS gameId
     ${RAW_UPLOADS}
       AND u.raw_done_at < ${RAW_SOURCE_AT} AND u.raw_attempt_at <= ?
     ORDER BY u.raw_attempt_at, g.game_creation DESC LIMIT 8
-  `).all(since, aramSince, attemptedBefore) as { gameId: number }[];
+  `)
+    .all(since, aramSince, itemsSince, attemptedBefore) as { gameId: number }[];
 }
 
-export function rawLadderGame(since: number, aramSince: number, gameId: number) {
-  return db.prepare(`
+export function rawLadderGame(
+  since: number,
+  aramSince: number,
+  gameId: number,
+  itemsSince: number,
+) {
+  return db
+    .prepare(`
     SELECT g.game_id AS gameId, LOWER(s.platform) AS platform, ${UPLOADER} AS uploaderPuuid,
-           g.game_version AS version, ${RAW_SOURCE_AT} AS sourceAt,
+           g.game_version AS version, g.game_duration AS duration, ${RAW_SOURCE_AT} AS sourceAt,
            EXISTS (SELECT 1 FROM live_game_data l WHERE l.game_id = g.game_id) AS hasLive
     ${RAW_UPLOADS}
       AND g.game_id = ?
     LIMIT 1
-  `).get(since, aramSince, gameId) as
-    | { gameId: number; platform: string; uploaderPuuid: string; version: string | null; sourceAt: number; hasLive: 0 | 1 }
+  `)
+    .get(itemsSince, since, aramSince, gameId) as
+    | {
+        gameId: number;
+        platform: string;
+        uploaderPuuid: string;
+        version: string | null;
+        duration: number;
+        sourceAt: number;
+        hasLive: 0 | 1;
+      }
     | undefined;
 }
 

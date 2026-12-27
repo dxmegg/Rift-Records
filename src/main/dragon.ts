@@ -6,6 +6,7 @@ import augmentDescriptions from "./augment-descriptions.json";
 import { addQueueLabels, QUEUE_LABELS, toQueueNames } from "../shared/queues";
 import { type StaticSet, withModeChampions } from "../shared/static-data";
 import { gameDataUrl, mapChampionSkins } from "../shared/championSkins";
+import { recordItemCatalog } from "../shared/completed-item";
 import type { ChampionAbilities, ChampionAbilityKey, ChampionSkin } from "../shared/api";
 
 // Every one of these requests gates something the UI waits on: champion data
@@ -452,30 +453,28 @@ const itemsJsonUrl = (branch: string) =>
 const dataDragonItemsUrl = (patch: string) =>
   `https://ddragon.leagueoflegends.com/cdn/${patch}/data/en_US/item.json`;
 
-const recordItemPrices = new Map<string, Promise<ReadonlyMap<number, number>>>();
+const recordItems = new Map<string, Promise<ReturnType<typeof recordItemCatalog>>>();
 
-export function loadRecordItemPrices(gameVersion: string | null) {
+export function loadRecordItems(gameVersion: string | null) {
   const patch = gameVersion?.match(/^\d+\.\d+(?=\.|$)/)?.[0];
   if (!patch) return Promise.resolve(null);
   const version = `${patch}.1`;
-  let pending = recordItemPrices.get(version);
+  let pending = recordItems.get(version);
   if (!pending) {
-    pending = fetchJson(dataDragonItemsUrl(version)).then((payload) => {
-      if (payload?.version !== version || !payload.data) throw new Error("Missing match patch prices");
-      const prices = new Map<number, number>();
-      for (const [id, item] of Object.entries(payload.data)) {
-        const price = (item as { gold?: { total?: number } })?.gold?.total;
-        if (typeof price === "number" && Number.isFinite(price) && price >= 0) {
-          prices.set(Number(id), price);
-        }
-      }
-      if (!prices.size) throw new Error("Empty match patch prices");
-      return prices;
-    }).catch((error: unknown) => {
-      recordItemPrices.delete(version);
-      throw error;
-    });
-    recordItemPrices.set(version, pending);
+    pending = fetchJson(dataDragonItemsUrl(version))
+      .then((payload) => {
+        if (payload?.version !== version || !payload.data)
+          throw new Error("Missing match patch prices");
+        const catalog = recordItemCatalog(payload);
+        if (!catalog.prices.size || !Object.keys(catalog.completed).length)
+          throw new Error("Empty match patch catalog");
+        return catalog;
+      })
+      .catch((error: unknown) => {
+        recordItems.delete(version);
+        throw error;
+      });
+    recordItems.set(version, pending);
   }
   return pending;
 }
