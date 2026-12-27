@@ -19,6 +19,11 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.11**
+
+- **(NEW)** Shared ARAM rune setups power the Rift Ladder rune tier list and champion builds.
+- **(IMPROVED)** Live Games counts unique lobbies.
+
 **1.3.10**
 
 - **(IMPROVED)** Last Game and Match Details share a match header and a compact rating badge. Last Game includes a team preview.
@@ -41,11 +46,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 - **(IMPROVED)** Far more records on the ranking website
 - **(FIXED)** Live games now appear on the ranking website
-
-**1.3.6**
-
-- **(CHANGED)** Online ranking points come from your Rift Rating, with placements and your League rank in the first games
-- **(NEW)** Live games page on the ranking website for players who share their games
 
 ## Features
 

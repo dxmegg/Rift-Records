@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.11 (2026-12-27)
+
+- Shared normal ARAM games now send recorded rune pages and stat shards to Rift Ladder for the Runes tier list and champion builds.
+- Rift Records can fill in missing rune data for previously shared ARAM games when it becomes available.
+- Live reports include a lobby ID so Rift Ladder counts players in the same game as one active match.
+
 ## 1.3.10 (2026-12-27)
 
 - Last Game now shares its header and cards with Match Details. It adds a compact team preview, and both views use a smaller inline Rift Rating badge.
