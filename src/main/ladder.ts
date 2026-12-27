@@ -5,7 +5,13 @@ import { app, type BrowserWindow } from "electron";
 import { currentTransfer } from "./activity";
 import { confirm, whenConfirmReady } from "./confirm";
 import { getSetting, setSetting } from "./db";
-import { ladderMatch, ladderRecordPatch, markLadderUpload, pendingLadderGames } from "./db/ladder";
+import {
+  canShareLive,
+  ladderMatch,
+  ladderRecordPatch,
+  markLadderUpload,
+  pendingLadderGames,
+} from "./db/ladder";
 import { logNetwork } from "./logger";
 import {
   ladderAction,
@@ -258,6 +264,7 @@ export function sendLadderLive(game: {
   // Without a token nothing was ever sent, and the server only shows players it knows
   const token = getSetting("ladder_token");
   if (!token || blocked || Date.now() - liveSentAt < LIVE_EVERY_MS) return;
+  if (!canShareLive(game.uploaderPuuid)) return;
   liveSentAt = Date.now();
   void request("/api/live", {
     headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
