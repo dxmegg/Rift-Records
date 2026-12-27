@@ -92,6 +92,8 @@ let telemetryCheck: { until: number; ready: Promise<boolean> } | undefined;
 let lastTelemetrySupport = false;
 let supportsRawRecords = false;
 let supportsCompletedItems = false;
+let supportsItemTimes = false;
+let supportsSkillOrder = false;
 function ladderSupportsTelemetry(refresh = false): Promise<boolean> {
   if (refresh || !telemetryCheck || telemetryCheck.until <= Date.now()) {
     telemetryCheck = {
@@ -100,6 +102,8 @@ function ladderSupportsTelemetry(refresh = false): Promise<boolean> {
         if (!response?.ok) return !refresh && lastTelemetrySupport;
         supportsRawRecords = response.headers.get("Rift-Ladder-Raw-Records") === "1";
         supportsCompletedItems = response.headers.get("Rift-Ladder-Completed-Item") === "1";
+        supportsItemTimes = response.headers.get("Rift-Ladder-Item-Times") === "1";
+        supportsSkillOrder = response.headers.get("Rift-Ladder-Skill-Order") === "1";
         lastTelemetrySupport = response.headers.get("Rift-Ladder-Telemetry") === "runes,lobbies";
         return lastTelemetrySupport;
       }),
@@ -261,11 +265,25 @@ async function sendRawRecords(): Promise<void> {
     itemsSince = Date.now();
     setSetting("ladder_completed_item_since", String(itemsSince));
   }
+  // Item times came later: stored timelines become eligible once more to send them.
+  let timesSince = Number(getSetting("ladder_item_times_since"));
+  if (timesSince && !supportsItemTimes) return;
+  if (supportsItemTimes && !timesSince) {
+    timesSince = Date.now();
+    setSetting("ladder_item_times_since", String(timesSince));
+  }
+  let skillsSince = Number(getSetting("ladder_skill_order_since"));
+  if (skillsSince && !supportsSkillOrder) return;
+  if (supportsSkillOrder && !skillsSince) {
+    skillsSince = Date.now();
+    setSetting("ladder_skill_order_since", String(skillsSince));
+  }
+  const resendSince = Math.max(itemsSince, timesSince, skillsSince);
   const missingCatalogs = new Set<string | null>();
-  const pending = pendingRawLadderGames(since, aram, Date.now() - RETRY_EVERY_MS, itemsSince);
+  const pending = pendingRawLadderGames(since, aram, Date.now() - RETRY_EVERY_MS, resendSince);
   for (const { gameId } of pending) {
     if (deferRawRecords()) return;
-    const game = rawLadderGame(since, aram, gameId, itemsSince);
+    const game = rawLadderGame(since, aram, gameId, resendSince);
     if (!game) continue;
     let items: Awaited<ReturnType<typeof loadRecordItems>> = null;
     const needsCatalog = game.hasLive || itemsSince > 0;
@@ -278,13 +296,15 @@ async function sendRawRecords(): Promise<void> {
       }
     }
     if (deferRawRecords() || !consentCurrent()) return;
-    const current = rawLadderGame(since, aram, gameId, itemsSince);
+    const current = rawLadderGame(since, aram, gameId, resendSince);
     if (!current || current.uploaderPuuid !== game.uploaderPuuid || current.version !== game.version)
       continue;
     const patch = ladderRawPatch(
       current,
       current.hasLive && items ? items.prices : null,
       itemsSince ? items?.completed : undefined,
+      supportsItemTimes,
+      supportsSkillOrder,
     );
     if (patch.participants.length > 0) {
       const response = await request("/api/raw-records", {

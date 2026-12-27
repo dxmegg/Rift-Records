@@ -2858,6 +2858,16 @@ assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), []);
             buy(104, 6000),
             buy(104, 1_500_001, 2),
             buy(104, 0, 3),
+            { type: "SKILL_LEVEL_UP", skillSlot: 2, timestamp: 2000, participantId: 1 },
+            { type: "SKILL_LEVEL_UP", skillSlot: 1, timestamp: 1000, participantId: 1 },
+            {
+              type: "SKILL_LEVEL_UP",
+              skillSlot: 3,
+              timestamp: 3000,
+              participantId: 1,
+              levelUpType: "EVOLVE",
+            },
+            { type: "SKILL_LEVEL_UP", skillSlot: 4, timestamp: 1_500_001, participantId: 1 },
           ],
         },
       ],
@@ -2874,6 +2884,14 @@ assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), []);
     { puuid: ALICE, stats: {}, fastestCompletedItem: { itemId: 103, ms: 4523 } },
   ]);
   assert.deepEqual(ladderRawPatch(owned, null).participants, []);
+  assert.deepEqual(ladderRawPatch(owned, null, undefined, false, true).participants, [
+    { puuid: ALICE, stats: {}, skillOrder: "QW" },
+  ]);
+
+  assert.deepEqual(ladderRawPatch(owned, null, completed, true).participants[0]?.itemTimes, [
+    { itemId: 103, ms: 4523 },
+    { itemId: 104, ms: 6000 },
+  ]);
   assert.deepEqual(ladderRawPatch({ ...owned, platform: "na1" }, null, completed).participants, []);
   markRawLadderAttempt(2, owned.sourceAt);
   assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 2), []);

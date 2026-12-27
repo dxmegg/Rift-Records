@@ -14,6 +14,8 @@ export const LADDER_SETTINGS = [
   // ARAM games are sent only from this moment: consent given before it was Mayhem only
   "ladder_aram_since",
   "ladder_completed_item_since",
+  "ladder_item_times_since",
+  "ladder_skill_order_since",
   "ladder_token",
   // The user knows that games being played show on the Live games page
   "ladder_live_notice",

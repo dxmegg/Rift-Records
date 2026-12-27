@@ -38,17 +38,18 @@ export function recordItemCatalog(payload: unknown) {
 }
 
 // The caller verifies the game and maps timeline participant ids to the uploaded roster.
-export function fastestCompletedItems(
+// First purchase of each completed item per participant, in purchase order.
+export function completedPurchases(
   timeline: unknown,
   durationSeconds: number,
   completed: Readonly<Record<number, number>>,
 ) {
-  const first = new Map<number, CompletedItem>();
-  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return first;
+  const bought = new Map<number, CompletedItem[]>();
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return bought;
   type Frames = { frames?: { events?: Record<string, unknown>[] }[] };
   const raw = timeline as (Frames & { info?: Frames }) | null;
   const frames = raw?.info?.frames ?? raw?.frames;
-  if (!Array.isArray(frames)) return first;
+  if (!Array.isArray(frames)) return bought;
   const events: Parameters<typeof purchaseOrder>[0] = [];
   for (const frame of frames) {
     if (!Array.isArray(frame?.events)) continue;
@@ -80,10 +81,11 @@ export function fastestCompletedItems(
   }
   events.sort((a, b) => a.timestamp_ms - b.timestamp_ms);
   for (let participant = 1; participant <= 10; participant++) {
-    const purchase = purchaseOrder(events, participant).find(
-      (p) => !p.sold && p.ms > 0 && completed[p.itemId],
-    );
-    if (purchase) first.set(participant, { itemId: purchase.itemId, ms: purchase.ms });
+    const seen = new Map<number, number>();
+    for (const p of purchaseOrder(events, participant)) {
+      if (!p.sold && p.ms > 0 && completed[p.itemId] && !seen.has(p.itemId)) seen.set(p.itemId, p.ms);
+    }
+    if (seen.size) bought.set(participant, [...seen].map(([itemId, ms]) => ({ itemId, ms })));
   }
-  return first;
+  return bought;
 }

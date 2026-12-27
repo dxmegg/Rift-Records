@@ -1,6 +1,7 @@
 import { gunzipSync } from "node:zlib";
 import { livePlayerKey } from "../../shared/live-identity";
-import { fastestCompletedItems, type CompletedItem } from "../../shared/completed-item";
+import { completedPurchases, type CompletedItem } from "../../shared/completed-item";
+import { skillOrder } from "../../shared/match-build";
 import type { StoredLiveBody } from "../../shared/api";
 import { getChampionData } from "../dragon";
 import { db } from "./index";
@@ -175,6 +176,8 @@ export function ladderRawPatch(
   game: { gameId: number; platform: string; uploaderPuuid: string; duration: number },
   prices: ReadonlyMap<number, number> | null,
   completed?: Readonly<Record<number, number>>,
+  withItemTimes = false,
+  withSkillOrder = false,
 ) {
   const roster = db.prepare(`
     SELECT participant_id AS participantId, puuid, game_name || '#' || COALESCE(tag_line, '') AS riotId,
@@ -182,7 +185,8 @@ export function ladderRawPatch(
     FROM match_participants WHERE game_id = ? ORDER BY participant_id LIMIT 10
   `).all(game.gameId) as RosterPlayer[];
   const values = new Map<string, Samples>();
-  const purchases = new Map<string, CompletedItem>();
+  const skills = new Map<string, string>();
+  const purchases = new Map<string, CompletedItem[]>();
   const sample = (puuid: string) => {
     const stats = values.get(puuid) ?? {};
     values.set(puuid, stats);
@@ -198,12 +202,36 @@ export function ladderRawPatch(
       const expected = `${game.platform.toUpperCase()}_${game.gameId}`;
       if (matchId === expected || (matchId == null && raw.gameId === game.gameId)) {
         const mapped = collectTimelineRaw(raw, roster, sample);
+        if (withSkillOrder && mapped?.size === 10) {
+          const events = array(record(raw.info ?? raw).frames).flatMap((frame) =>
+            array(record(frame).events).flatMap((entry) => {
+              const { type, timestamp, participantId, skillSlot, levelUpType } = record(entry);
+              if (
+                type !== "SKILL_LEVEL_UP" || !number(timestamp) || timestamp < 0 ||
+                timestamp > game.duration * 1000 || !number(participantId)
+              ) return [];
+              return [{
+                timestamp,
+                event_type: type,
+                participant_id: participantId,
+                skill_slot: number(skillSlot) ? skillSlot : null,
+                level_up_type: typeof levelUpType === "string" ? levelUpType : null,
+              }];
+            }),
+          ).sort((a, b) => a.timestamp - b.timestamp);
+          for (const [participantId, puuid] of mapped) {
+            const order = skillOrder(events, participantId).join("");
+            if (!/^[QWER]{1,30}$/.test(order)) continue;
+            sample(puuid);
+            skills.set(puuid, order);
+          }
+        }
         if (
           mapped?.size === 10 &&
           completed &&
           (raw.gameId == null || raw.gameId === game.gameId)
         ) {
-          for (const [participantId, purchase] of fastestCompletedItems(
+          for (const [participantId, bought] of completedPurchases(
             raw,
             game.duration,
             completed,
@@ -211,7 +239,7 @@ export function ladderRawPatch(
             const puuid = mapped.get(participantId);
             if (!puuid) continue;
             sample(puuid);
-            purchases.set(puuid, purchase);
+            purchases.set(puuid, bought);
           }
         }
       }
@@ -232,9 +260,18 @@ export function ladderRawPatch(
     platform: game.platform,
     uploaderPuuid: game.uploaderPuuid,
     participants: [...values].flatMap(([puuid, stats]) => {
-      const fastestCompletedItem = purchases.get(puuid);
-      if (!fastestCompletedItem && !Object.keys(stats).length) return [];
-      return [{ puuid, stats, ...(fastestCompletedItem && { fastestCompletedItem }) }];
+      const bought = purchases.get(puuid);
+      const fastestCompletedItem = bought?.[0];
+      const order = skills.get(puuid);
+      if (!fastestCompletedItem && !order && !Object.keys(stats).length) return [];
+      return [{
+        puuid,
+        stats,
+        ...(fastestCompletedItem && { fastestCompletedItem }),
+        // The server takes at most 30 per player.
+        ...(withItemTimes && bought && { itemTimes: bought.slice(0, 30) }),
+        ...(order && { skillOrder: order }),
+      }];
     }),
   };
 }
