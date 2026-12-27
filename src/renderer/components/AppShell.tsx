@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import RecoveryBanner from "./RecoveryBanner";
 import { Rail, useSidebarCollapsed } from "./Rail";
@@ -83,7 +83,15 @@ export function AppShell() {
           {/* inside the keyed main: a broken page keeps the navigation, and leaving it recovers */}
           <ErrorBoundary>
             <div className="flex shrink-0 grow flex-col animate-in fade-in-0 slide-in-from-bottom-2 duration-300 ease-out">
-              <Outlet />
+              <Suspense
+                fallback={
+                  <p role="status" className="text-body text-lol-text">
+                    Loading…
+                  </p>
+                }
+              >
+                <Outlet />
+              </Suspense>
             </div>
           </ErrorBoundary>
         </main>

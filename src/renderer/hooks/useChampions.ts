@@ -8,11 +8,16 @@ import type {
 } from "../lib/types";
 import type { AccountListItem, RuneTreeLayout } from "../../shared/api";
 
-let champCache: ChampionData | null = null;
+type StaticCatalog<T> = {
+  data?: T;
+  pending?: Promise<T>;
+};
+
+let champCatalog: StaticCatalog<ChampionData> = {};
 let championDataVersionPromise: Promise<string> | null = null;
 let accountsWithDataPromise: Promise<AccountListItem[]> | null = null;
 let spellCache: SummonerSpellData | null = null;
-let runeCache: RuneData | null = null;
+let runeCatalog: StaticCatalog<RuneData> = {};
 let runeTreeCache: RuneTreeLayout | null = null;
 const augCaches = new Map<string, AugmentData>();
 const augPromises = new Map<string, Promise<AugmentData>>();
@@ -25,10 +30,10 @@ function hasData<T extends object>(obj: T | null): obj is T {
 
 // After "Refresh static data" ends: the next view asks for the new names and icons
 export function invalidateStaticCaches(): void {
-  champCache = null;
+  champCatalog = {};
   championDataVersionPromise = null;
   spellCache = null;
-  runeCache = null;
+  runeCatalog = {};
   runeTreeCache = null;
   for (const cache of [augCaches, augPromises, itemCaches, itemPromises]) cache.clear();
 }
@@ -53,27 +58,45 @@ export function invalidateAccountsCache(): void {
   accountsWithDataPromise = null;
 }
 
-export function useChampionData() {
-  const [data, setData] = useState<ChampionData>(champCache || {});
+const EMPTY_CATALOG = {};
+const fetchChampions = () => window.api.getChampionData();
+const fetchRunes = () => window.api.getRuneData();
 
+function useStaticCatalog<T extends object>(catalog: StaticCatalog<T>, fetchData: () => Promise<T>) {
+  const [data, setData] = useState(catalog.data);
   useEffect(() => {
-    // Another instance may have filled the cache between this render and its effect
-    if (hasData(champCache)) {
-      setData(champCache);
+    if (catalog.data) {
+      setData(catalog.data);
       return;
     }
-    window.api
-      .getChampionData()
+    // Components mounted together share one IPC reply while the catalog is cold.
+    // Refresh swaps the catalog object, so an older reply can't fill the new cache.
+    catalog.pending ??= fetchData()
       .then((d) => {
-        if (Object.keys(d).length > 0) champCache = d;
-        setData(d);
+        if (hasData(d)) catalog.data = d;
+        return d;
+      })
+      .finally(() => {
+        catalog.pending = undefined;
+      });
+    let active = true;
+    catalog.pending
+      .then((d) => {
+        if (active && hasData(d)) setData(d);
       })
       .catch(() => {
-        // Placeholders stay on screen; the empty cache makes the next mount retry
+        // Keep placeholders, or the last data. A later mount can retry the failed fetch.
       });
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [catalog, fetchData]);
 
-  return data;
+  return data ?? EMPTY_CATALOG;
+}
+
+export function useChampionData(): ChampionData {
+  return useStaticCatalog(champCatalog, fetchChampions);
 }
 
 // Augment data is keyed by patch so a historical game reports the name, rarity
@@ -181,28 +204,7 @@ export function useItemData(patch?: string | null): ItemData {
 }
 
 export function useRuneData(): RuneData {
-  const [data, setData] = useState<RuneData>(runeCache || {});
-
-  useEffect(() => {
-    // Another instance may have filled the cache between this render and its effect
-    if (hasData(runeCache)) {
-      setData(runeCache);
-      return;
-    }
-    window.api
-      .getRuneData()
-      .then((d) => {
-        if (Object.keys(d).length > 0) runeCache = d;
-        setData(d);
-      })
-      .catch(() => {
-        // Data Dragon is unreachable; leave the cache empty and let the next
-        // mount try again rather than looping on a rejected promise.
-        setData({});
-      });
-  }, []);
-
-  return data;
+  return useStaticCatalog(runeCatalog, fetchRunes);
 }
 
 // Full per-tree slot layout (all rune options per row), used by the rune

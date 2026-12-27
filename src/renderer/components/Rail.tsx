@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
+import { LADDER_ELITE_RV } from "../../shared/ladder";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { useShowAllMode } from "../hooks/useShowAllMode";
@@ -18,6 +19,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { type NavIcon, LIVE_PATH, NAV_GROUPS, NAV_ICONS, TABS, isPathActive } from "./Sidebar";
 import { CHAMPION_SPLASH_URL } from "../lib/constants";
+import { formatNumber } from "../lib/format";
 import { Check, ChevronDown, CircleHelp, Crown, ListOrdered } from "lucide-react";
 import die from "../../../assets/die.png";
 
@@ -255,17 +257,18 @@ function ModeMenu() {
 }
 
 // Mirrors the all-time placement rules in Rift Ladder's src/ranks.ts.
+const elite = `${formatNumber(LADDER_ELITE_RV)}+`;
 const thresholds = [
-  ["Ascendant", "2,800+ · #1–3"],
-  ["Sovereign", "2,800+ · #4–10"],
-  ["Mythic", "2,800+ · #11+"],
-  ["Obsidian", "2,400–2,799"],
-  ["Jade", "2,000–2,399"],
-  ["Cobalt", "1,600–1,999"],
-  ["Brass", "1,200–1,599"],
-  ["Pewter", "800–1,199"],
-  ["Copper", "400–799"],
-  ["Scrap", "< 400"],
+  ["Ascendant", `${elite} · Top 1.5%`],
+  ["Sovereign", `${elite} · Top 5%`],
+  ["Mythic", `${elite} · Top 10%`],
+  ["Obsidian", `2,200–${formatNumber(LADDER_ELITE_RV - 1)}`],
+  ["Jade", "1,800–2,199"],
+  ["Cobalt", "1,400–1,799"],
+  ["Brass", "1,000–1,399"],
+  ["Pewter", "600–999"],
+  ["Copper", "200–599"],
+  ["Scrap", "0–199"],
 ];
 
 function RankGuide({ compact }: { compact: boolean }) {
@@ -283,7 +286,8 @@ function RankGuide({ compact }: { compact: boolean }) {
       >
         <h2 className="text-title font-semibold text-lol-text-bright">Rift Valor · RV</h2>
         <p className="my-2">
-          All-time rank after 10 games in a mode. Each division from IV to I takes 100 RV.
+          All-time rank after 5 games in a mode. Ranking starts at Scrap II with 0 RV. Each division
+          takes 100 RV. Players need the listed percentile to advance beyond Obsidian I.
         </p>
         <dl>
           {thresholds.map(([tier, range]) => (

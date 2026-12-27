@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Area,
   CartesianGrid,
@@ -62,19 +62,22 @@ export function SmoothChart({
   const { width } = size;
   const [hover, setHover] = useState<{ index: number; x: number } | null>(null);
 
-  const series = lines ?? [
-    {
-      label: "value",
-      color: "var(--theme-crimson-bright)",
-      values: points.map((p) => p.value),
-    },
-  ];
-  // A thin sample can fall outside a narrowed scale: it stays on the edge
-  const clamp = (v: number | null) => (v == null ? null : Math.min(yMax, Math.max(yMin, v)));
-  const rows = points.map((_, i) => ({
-    i,
-    ...Object.fromEntries(series.map((s, k) => [`s${k}`, clamp(s.values[i])])),
-  }));
+  const { series, rows } = useMemo(() => {
+    const series = lines ?? [
+      {
+        label: "value",
+        color: "var(--theme-crimson-bright)",
+        values: points.map((p) => p.value),
+      },
+    ];
+    // A thin sample can fall outside a narrowed scale: it stays on the edge.
+    const clamp = (v: number | null) => (v == null ? null : Math.min(yMax, Math.max(yMin, v)));
+    const rows = points.map((_, i) => ({
+      i,
+      ...Object.fromEntries(series.map((s, k) => [`s${k}`, clamp(s.values[i])])),
+    }));
+    return { series, rows };
+  }, [lines, points, yMin, yMax]);
   // Room above and below, so a value on the edge is not cut off
   const pad = (yMax - yMin) * 0.06;
   const dots = points.length <= 60;
@@ -96,10 +99,12 @@ export function SmoothChart({
               const n = points.length;
               const step = n > 1 ? (width - AXIS - RIGHT) / (n - 1) : 0;
               const index = x == null ? -1 : n === 1 ? 0 : Math.round((x - AXIS) / step);
-              setHover(
+              const next =
                 x != null && x >= AXIS && x <= width - RIGHT && index >= 0 && index < n
                   ? { index, x: AXIS + index * step }
-                  : null,
+                  : null;
+              setHover((previous) =>
+                previous?.index === next?.index && previous?.x === next?.x ? previous : next,
               );
             }}
             onMouseLeave={() => setHover(null)}

@@ -103,45 +103,55 @@ function TreeColumn({
   const name = runeData[treeId]?.name ?? layout?.name ?? `Tree ${treeId}`;
   const all = total(pages);
   return (
-    <Panel variant="tile" className="flex flex-col gap-2 p-3">
-      <h2 className="flex items-center gap-2 text-body font-semibold text-lol-text-bright">
-        <RuneIcon runeId={treeId} path={runeData[treeId]?.icon ?? layout?.icon} size={24} />
-        <span style={{ color: TREE_COLORS[name] ?? runeTrees.fallback }}>{name}</span>
-      </h2>
-      <p className="mb-1 text-caption tabular-nums text-lol-text">
-        {all.games > 0 ? (
-          <>
-            {formatGames(all.games)} · <Rate {...all} />
-          </>
-        ) : (
-          "Not played"
-        )}
-      </p>
-      <div data-surface="operate" className="flex flex-col gap-2">
+    <Panel variant="tile" className="flex flex-col gap-3 p-3">
+      <div className="flex items-center gap-2.5 border-b border-line pb-2.5">
+        <RuneIcon runeId={treeId} path={runeData[treeId]?.icon ?? layout?.icon} size={28} />
+        <div className="min-w-0">
+          <h2
+            className="text-body font-semibold"
+            style={{ color: TREE_COLORS[name] ?? runeTrees.fallback }}
+          >
+            {name}
+          </h2>
+          <p className="flex flex-wrap gap-x-2 text-caption tabular-nums text-lol-text">
+            {all.games > 0 ? (
+              <>
+                <span>{formatGames(all.games)}</span>
+                <Rate {...all} />
+              </>
+            ) : (
+              "Not played"
+            )}
+          </p>
+        </div>
+      </div>
+      <div data-surface="operate" className="flex flex-col gap-1">
         {played.map((row) => (
           <button
             key={row.id}
             type="button"
             aria-pressed={row.id === selected}
             onClick={() => onSelect(row.id)}
-            className={`flex min-w-0 flex-col items-center gap-1 rounded-tile border p-2 text-center tabular-nums ${
+            className={`flex min-w-0 items-center gap-2.5 rounded-tile border px-2 py-1.5 text-left tabular-nums ${
               row.id === selected
-                ? "border-lavender bg-card-active"
-                : "border-line bg-black/25 hover:border-line-hover"
+                ? "border-accent bg-card-active"
+                : "border-transparent hover:border-line-hover"
             }`}
           >
-            <RuneIcon runeId={row.id} path={runeData[row.id]?.icon} size={48} />
-            <span className="line-clamp-2 text-caption leading-tight font-semibold text-lol-text-bright">
-              {runeName(runeData, row.id)}
+            <RuneIcon runeId={row.id} path={runeData[row.id]?.icon} size={36} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-body leading-tight font-semibold text-lol-text-bright">
+                {runeName(runeData, row.id)}
+              </span>
+              <span className="flex flex-wrap gap-x-2 text-caption text-lol-text">
+                <Rate {...row} />
+                <span>{formatGames(row.games)}</span>
+              </span>
             </span>
-            <span className="text-body font-semibold">
-              <Rate {...row} />
-            </span>
-            <span className="text-label text-lol-text">{formatGames(row.games)}</span>
           </button>
         ))}
         {unplayed.length > 0 && (
-          <div className="flex flex-wrap justify-center gap-2 pt-1">
+          <div className="flex flex-wrap gap-2 px-2 pt-1">
             {unplayed.map((id) => (
               <span key={id} className="opacity-40 grayscale">
                 <RuneTip runeId={id} size={30} />
@@ -196,7 +206,7 @@ function KeystoneDetail({
   return (
     <Panel variant="tile" className="flex flex-col gap-4 self-start p-4">
       <div className="flex items-center gap-3">
-        <RuneIcon runeId={id} path={runeData[id]?.icon} size={64} />
+        <RuneIcon runeId={id} path={runeData[id]?.icon} size={52} />
         <div className="min-w-0">
           <h2 className="text-section font-semibold text-lol-text-bright">
             {runeName(runeData, id)}
@@ -211,7 +221,7 @@ function KeystoneDetail({
           <RiotText markup={runeData[id].longDesc} />
         </div>
       )}
-      <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3 xl:grid-cols-1">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2 lg:grid-cols-1">
         {page && (
           <DetailSection title="Most common page" note={formatGames(page.games)}>
             <FullTreeContents
@@ -316,7 +326,6 @@ export default function Runes() {
       <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)]">
         <PageHeader
           plainSubtitle
-          titleStyle="roomy"
           artKey="Ryze"
           title="Runes"
           subtitle="The keystones and full rune pages you play"
@@ -325,12 +334,12 @@ export default function Runes() {
           <QueueSelect value={queue} onChange={setQueue} filter={(id) => !isAugmentQueue(id)} />
           <PatchSelect value={patch} onChange={setPatch} />
           {all.games > 0 && (
-            <span className="ml-2 text-body tabular-nums text-lol-text">
+            <span className="text-body tabular-nums text-lol-text">
               {formatGames(all.games)} · <Rate {...all} /> win rate
             </span>
           )}
           <SearchInput
-            className="ml-auto w-64"
+            className="w-full sm:ml-auto sm:w-64"
             placeholder="Search runes"
             aria-label="Search runes"
             value={search}
@@ -347,8 +356,8 @@ export default function Runes() {
         ) : selected === null ? (
           <EmptyState text="No runes match your search." variant="roomy" />
         ) : (
-          <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] content-start items-start gap-2">
+          <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1fr)_minmax(300px,32%)]">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))] content-start items-start gap-3">
               {trees.map((treeId) => (
                 <TreeColumn
                   key={treeId}

@@ -1,5 +1,5 @@
 import { OWNER_STAT_COLUMNS } from "./ingest";
-import type { MatchSummary } from "../../shared/api";
+import type { GameRecord, MatchSummary } from "../../shared/api";
 import { EOG_COLUMNS, eogExtras, findEogPlayer } from "../../shared/eog";
 import { getEogBlock } from "./eog";
 import { allGoldSwings, goldSwingsOf } from "./gold-swings";
@@ -481,24 +481,47 @@ export function getMatchFilterOptions(filters?: {
   };
 }
 
-// The full ten-player scoreboard for one game, in the shape the renderer draws.
-// This is what the match detail view used to reconstruct by parsing raw_json in
-// the renderer; the payload is now a few kilobytes instead of thirty.
+function readMatchText(raw: Buffer | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    return zlib.gunzipSync(raw).toString("utf8");
+  } catch {
+    // An unreadable payload must not take the rest of the match page with it.
+    return null;
+  }
+}
+
 export function getMatchParticipants(gameId: number): any[] {
   const rawRow = db
     .prepare("SELECT raw_gz, queue_id FROM games WHERE game_id = ? LIMIT 1")
     .get(gameId) as { raw_gz: Buffer | null; queue_id: number } | undefined;
-  const arena = rawRow != null && isArenaQueue(rawRow.queue_id);
+  return readMatchParticipants(
+    gameId,
+    rawRow?.queue_id,
+    readMatchText(rawRow?.raw_gz),
+    getEogBlock(gameId),
+  );
+}
+
+// The scoreboard uses normalized rows, with runes and older telemetry read from the payload.
+function readMatchParticipants(
+  gameId: number,
+  queueId: number | undefined,
+  rawText: string | null,
+  eog: ReturnType<typeof getEogBlock>,
+): ReturnType<typeof getMatchParticipants> {
+  const arena = queueId != null && isArenaQueue(queueId);
   let rawParticipants: any[] = [];
-  try {
-    rawParticipants = rawRow?.raw_gz
-      ? (() => {
-          const payload = JSON.parse(zlib.gunzipSync(rawRow.raw_gz).toString("utf8"));
-          return payload.info?.participants ?? payload.participants ?? [];
-        })()
-      : [];
-  } catch {
-    rawParticipants = [];
+  if (rawText) {
+    try {
+      const payload = JSON.parse(rawText);
+      const participants = payload?.info?.participants ?? payload?.participants;
+      if (Array.isArray(participants)) {
+        rawParticipants = participants.filter((entry) => entry && typeof entry === "object");
+      }
+    } catch {
+      // The normalized rows are still usable without the payload.
+    }
   }
   const rows = db
     .prepare(`
@@ -562,8 +585,7 @@ export function getMatchParticipants(gameId: number): any[] {
     else augments.set(row.participant_id, [row.augment_id]);
   }
 
-  const eog = getEogBlock(gameId);
-  const live = getLiveGameData(gameId)?.snapshot;
+  const live = getLiveGameData(gameId, eog)?.snapshot;
   const premade = premadeGroups(live?.session);
   const replay = replayStats(getGameExtra(gameId, "rofl"));
 
@@ -693,16 +715,15 @@ export function getMatchParticipants(gameId: number): any[] {
 }
 
 export function getMatchDetail(gameId: number, account?: string): any {
-  // Columns are listed rather than starred so the compressed payload stays out
-  // of an IPC message that only needs the game's metadata.
-  const game = db
+  const row = db
     .prepare(`
       SELECT game_id, queue_id, game_mode, game_creation, game_duration,
-             is_remake, puuid, game_version, favorite
-      FROM games WHERE game_id = ?
+             is_remake, puuid, game_version, favorite, raw_gz
+      FROM games WHERE game_id = ? LIMIT 1
     `)
-    .get(gameId) as any;
-  if (!game) return null;
+    .get(gameId) as (GameRecord & { favorite: number; raw_gz: Buffer | null }) | undefined;
+  if (!row) return null;
+  const { raw_gz, ...game } = row;
   const columns = OWNER_STAT_COLUMNS.join(", ");
   const tracked =
     account && account !== game.puuid
@@ -726,19 +747,10 @@ export function getMatchDetail(gameId: number, account?: string): any {
           "SELECT game_id, slot, augment_id FROM game_augments WHERE game_id=? ORDER BY slot",
         )
         .all(gameId);
-  const rawGz = db
-    .prepare("SELECT raw_gz FROM games WHERE game_id = ?")
-    .pluck()
-    .get(gameId) as Buffer | null;
-  let surrender = false;
-  try {
-    surrender = !!rawGz && endedInSurrender(zlib.gunzipSync(rawGz).toString("utf8"));
-  } catch {
-    // An unreadable payload must not take the rest of the match page with it
-  }
+  const rawText = readMatchText(raw_gz);
   const eog = getEogBlock(gameId);
   return {
-    surrender,
+    surrender: rawText !== null && endedInSurrender(rawText),
     goldSwing: goldSwingsOf([gameId]).get(gameId) ?? null,
     clips: (getGameExtra(gameId, "highlights") as string[] | null) ?? [],
     trades: tradeOffers(getGameExtra(gameId, "champ_select")),
@@ -749,7 +761,7 @@ export function getMatchDetail(gameId: number, account?: string): any {
     stats,
     augments,
     viewPuuid: tracked ? account : game.puuid,
-    participants: getMatchParticipants(gameId),
+    participants: readMatchParticipants(gameId, game.queue_id, rawText, eog),
     teams: db.prepare("SELECT * FROM match_teams WHERE game_id = ? ORDER BY team_id").all(gameId),
     bans: db
       .prepare(`SELECT team_id, champion_id FROM match_bans

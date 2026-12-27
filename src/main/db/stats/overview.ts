@@ -120,6 +120,7 @@ export function getDashboardData(
     account?: string;
   },
   timePeriod?: "24h" | "7d" | "30d" | "full",
+  includeTeamShares = true,
 ): any {
   const source = statsSource(filters?.account, filters?.championId != null ? "champion" : "game");
   const where: string[] = ["g.is_remake = 0", source.accountFilter];
@@ -293,8 +294,8 @@ export function getDashboardData(
 
   // Share of the team's kills and champion damage, averaged per game. The owner row is found by puuid,
   // and a game with no team kills or damage is skipped rather than counted as 0%.
-  const share = db
-    .prepare(`
+  const share = includeTeamShares
+    ? (db.prepare(`
   SELECT
     AVG((owner.kills + owner.assists) * 1.0 / NULLIF(t.kills, 0)) AS kp,
     AVG(owner.total_damage_dealt * 1.0 / NULLIF(t.dmg, 0)) AS dmgShare
@@ -309,7 +310,8 @@ export function getDashboardData(
   ) t ON t.game_id = owner.game_id AND t.team_id = owner.team_id
   ${whereSql} AND g.queue_id NOT IN (${EXCLUDED_STATS_SQL})
   `)
-    .get(...queryParams) as { kp: number | null; dmgShare: number | null } | undefined;
+        .get(...queryParams) as { kp: number | null; dmgShare: number | null } | undefined)
+    : undefined;
 
   const longestGame = db
     .prepare(`

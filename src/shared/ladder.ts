@@ -1,6 +1,7 @@
 export const LADDER_BASE_URL = "https://rift-ladder.dxmegg.workers.dev";
 // The address people visit; uploads and reads stay on the Worker above
 export const LADDER_SITE_URL = "https://rift-ladder.pages.dev";
+export const LADDER_ELITE_RV = 2600;
 
 // Turns the consent question and uploads on in packaged builds
 export const LADDER_RELEASED = true;
@@ -97,6 +98,7 @@ export type LadderPlayer = {
 
 export type Leaderboard = {
   minGames: number;
+  matches?: number;
   players: LadderPlayer[];
   pending: LadderPlayer[];
   updatedAt?: number;
@@ -471,6 +473,10 @@ export function isLeaderboard(value: unknown): value is Leaderboard {
   return (
     isRecord(value) &&
     Number.isFinite(value.minGames) &&
+    optional(
+      value.matches,
+      (matches) => typeof matches === "number" && Number.isSafeInteger(matches) && matches >= 0,
+    ) &&
     optional(value.updatedAt, Number.isFinite) &&
     [value.players, value.pending].every((list) => Array.isArray(list) && list.every(isPlayer))
   );

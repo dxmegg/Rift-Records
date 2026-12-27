@@ -297,11 +297,12 @@ export async function sendLadderLive(game: {
   gameId: number;
   gameTime: number;
 }): Promise<void> {
-  if (!sharing() || getSetting("ladder_live_notice") !== "true") return;
+  if (blocked || Date.now() - liveSentAt < LIVE_EVERY_MS) return;
   if (!MAYHEM_QUEUE_IDS.includes(game.queueId) && game.queueId !== QUEUE_ID_ARAM) return;
+  if (!sharing() || getSetting("ladder_live_notice") !== "true") return;
   // Without a token nothing was ever sent, and the server only shows players it knows
   const token = getSetting("ladder_token");
-  if (!token || blocked || Date.now() - liveSentAt < LIVE_EVERY_MS) return;
+  if (!token) return;
   const account = ladderLiveAccount(game.uploaderPuuid);
   if (!account) return;
   const { gameId, ...report } = game;

@@ -147,7 +147,7 @@ function showMigrationProgress(text: string): void {
 function createWindow(): BrowserWindow {
   const { width: workAreaWidth } = screen.getPrimaryDisplay().workAreaSize;
 
-  mainWindow = new BrowserWindow({
+  const win = new BrowserWindow({
     title: "Rift Records",
     width: Math.min(1440, workAreaWidth - 40),
     height: 820,
@@ -169,48 +169,70 @@ function createWindow(): BrowserWindow {
       spellcheck: false,
     },
   });
+  mainWindow = win;
 
   // Load renderer
   const loadRenderer = () => {
     if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
-      void mainWindow?.loadURL(process.env.ELECTRON_RENDERER_URL).catch(() => undefined);
+      void win.loadURL(process.env.ELECTRON_RENDERER_URL).catch(() => undefined);
     } else {
-      void mainWindow
-        ?.loadFile(path.join(__dirname, "../renderer/index.html"))
-        .catch(() => undefined);
+      void win.loadFile(path.join(__dirname, "../renderer/index.html")).catch(() => undefined);
     }
   };
-  loadRenderer();
 
   // A page that fails to load, a renderer that dies, or one that loads but never draws anything
   // (the dev server still warming up, a network-service restart) used to leave a blank window until
   // someone pressed Ctrl+R. Reload by itself a couple of times instead.
   let reloads = 0;
   let lastReload = 0;
+  let loadFailed = false;
+  let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+  let renderProbe: ReturnType<typeof setTimeout> | undefined;
+  const clearRenderProbe = () => {
+    clearTimeout(renderProbe);
+    renderProbe = undefined;
+  };
   const reload = (why: string) => {
+    if (reloadTimer || win.isDestroyed()) return;
     if (Date.now() - lastReload > 10 * 60_000) reloads = 0;
     lastReload = Date.now();
-    if (reloads >= 3 || !mainWindow) return;
-    reloads++;
-    console.warn(`[window] reloading renderer (${why}), attempt ${reloads}`);
-    setTimeout(loadRenderer, 600 * reloads);
+    if (reloads >= 3) return;
+    reloadTimer = setTimeout(() => {
+      reloadTimer = undefined;
+      reloads++;
+      console.warn(`[window] reloading renderer (${why}), attempt ${reloads}`);
+      loadRenderer();
+    }, 600 * (reloads + 1));
   };
-  mainWindow.webContents.on("did-fail-load", (_e, code, _desc, _url, isMainFrame) => {
+  win.webContents.on("did-fail-load", (_e, code, _desc, _url, isMainFrame) => {
     // -3 is a navigation superseded by another one, not a failure
-    if (isMainFrame && code !== -3) reload(`load failed ${code}`);
+    if (!isMainFrame || code === -3) return;
+    loadFailed = true;
+    reload(`load failed ${code}`);
   });
-  mainWindow.webContents.on("render-process-gone", (_e, details) => {
+  win.webContents.on("render-process-gone", (_e, details) => {
+    loadFailed = true;
+    clearRenderProbe();
     if (details.reason !== "clean-exit") reload(`renderer ${details.reason}`);
   });
-  mainWindow.webContents.on("did-finish-load", () => {
-    setTimeout(() => {
-      void mainWindow?.webContents
+  win.webContents.on("did-start-loading", () => {
+    loadFailed = false;
+    clearRenderProbe();
+  });
+  win.webContents.on("did-finish-load", () => {
+    if (loadFailed) return;
+    clearTimeout(reloadTimer);
+    reloadTimer = undefined;
+    clearRenderProbe();
+    const probe = setTimeout(() => {
+      void win.webContents
         .executeJavaScript("document.getElementById('root')?.childElementCount ?? 0")
         .then((n: number) => {
-          if (n === 0) reload("nothing rendered");
+          if (renderProbe === probe && n === 0) reload("nothing rendered");
         })
         .catch(() => undefined);
     }, 6_000);
+    renderProbe = probe;
   });
 
   // Electron shows no right-click menu of its own: the window draws one for copy and paste.
@@ -261,6 +283,8 @@ function createWindow(): BrowserWindow {
   });
 
   mainWindow.on("closed", () => {
+    clearTimeout(reloadTimer);
+    clearRenderProbe();
     mainWindow = null;
   });
 
@@ -271,7 +295,8 @@ function createWindow(): BrowserWindow {
     mainWindow?.webContents.send("window:maximized-changed", false),
   );
 
-  return mainWindow;
+  loadRenderer();
+  return win;
 }
 
 function createTray() {
@@ -314,7 +339,7 @@ app
     app.setAppUserModelId("com.dxmegg.leaguetracker");
 
     removeOldShortcut();
-    removeUpdateLeftovers();
+    void removeUpdateLeftovers();
 
     // Before any window exists, so no web contents escapes the policy
     applySecurityPolicy();

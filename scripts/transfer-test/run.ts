@@ -1356,16 +1356,24 @@ for (const [gameId, complete, hasEog] of [
   [3211, true, false],
   [3212, false, true],
 ] as const) {
-  const match = game(gameId, ALICE, BOB);
+  const match = { ...game(gameId, ALICE, BOB), gameEndedInSurrender: !complete };
   if (!complete) match.participants.pop();
   assert.ok(insertGameFull(match, ALICE, "lcu"));
   if (hasEog) {
     savePostGameData(gameId, ALICE, "eog", {
+      experienceEarned: 200,
+      currentLevel: 42,
+      previousLevel: 41,
       teams: [{ players: [{ puuid: ALICE, stats: { baronKills: 0 } }] }],
     });
   }
   await recalculateAllScores();
   const players = getMatchParticipants(gameId);
+  const detail = getMatchDetail(gameId);
+  assert.equal(detail.surrender, !complete);
+  assert.ok(!("raw_gz" in detail.game));
+  assert.deepEqual(detail.participants, players);
+  assert.deepEqual(detail.accountXp, hasEog ? { earned: 200, level: 42, levelBefore: 41 } : null);
   assert.equal(players.length, complete ? 10 : 9);
   const own = players.find((player) => player.puuid === ALICE);
   assert.ok(own);
@@ -1375,6 +1383,23 @@ for (const [gameId, complete, hasEog] of [
   assert.equal(rating.lobbyRank?.size, complete ? 10 : undefined);
   if (!complete) assert.equal(rating.badge, null);
 }
+for (const raw of [
+  Buffer.from("invalid gzip"),
+  zlib.gzipSync('{"participants":{}}'),
+  zlib.gzipSync('{"info":{"participants":[null]}}'),
+]) {
+  db.prepare("UPDATE games SET raw_gz = ? WHERE game_id = 3212").run(raw);
+  const damagedDetail = getMatchDetail(3212);
+  assert.equal(damagedDetail.surrender, false);
+  assert.equal(damagedDetail.participants.length, 9);
+  assert.equal(damagedDetail.accountXp?.earned, 200);
+}
+const fullDashboard = reads.getDashboardData({ account: ALICE, queue: 450 }, "full");
+const homeSummary = reads.getHomeDashboard(ALICE, "full", 450).summary;
+assert.equal(fullDashboard.killParticipation, 7 / 10);
+assert.equal(fullDashboard.damageShare, 20_000 / 101_000);
+assert.equal(homeSummary.totalGames, fullDashboard.totalGames);
+assert.equal(homeSummary.teamAvgScore, fullDashboard.teamAvgScore);
 
 const olderPayload = game(3213, ALICE, BOB);
 Object.assign(olderPayload.participants[0], { spell1Casts: 0 });
@@ -2863,6 +2888,8 @@ assert.deepEqual(lastLiveBody, {
   gameTime: 120,
   lobby: { platform: "eun1", gameId: 808 },
 });
+await sendLadderLive({ ...liveReport, gameTime: 123 });
+assert.deepEqual(requests, [`${LADDER_BASE_URL}/api/live`]);
 requests.length = 0;
 const ingest = `${LADDER_BASE_URL}/api/ingest`;
 // The asserts above narrow `requests` to an empty array

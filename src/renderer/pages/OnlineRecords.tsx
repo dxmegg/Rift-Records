@@ -49,7 +49,6 @@ export default function OnlineRecords() {
     <div className="space-y-4">
       <StatHeader
         large
-        variant="inline"
         titleSpacing="normal"
         compactSubtitle
         stats={recordSummary(data)}
@@ -59,8 +58,10 @@ export default function OnlineRecords() {
         artKey="Jinx"
         chips={<LadderFilters mode={mode} onMode={setMode} />}
         actions={
-          <div className="flex items-center gap-2">
-            <FilterChip onClick={refresh}>{refreshing ? "Refreshing..." : "Refresh"}</FilterChip>
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterChip disabled={refreshing} onClick={refresh}>
+              {refreshing ? "Refreshing..." : "Refresh"}
+            </FilterChip>
             <a
               href={`${LADDER_SITE_URL}/#records?mode=${mode}`}
               target="_blank"

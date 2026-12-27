@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import type { ChampionMetaRow } from "../../shared/api";
 import { qualityMode, QUEUE_SCOPE_ARAM, QUEUE_SCOPE_MAYHEM } from "../../shared/queues";
@@ -12,6 +12,7 @@ import PatchSelect, { usePatches } from "../components/PatchSelect";
 import { QualityModeContext, useQualityMode } from "../components/QualityValue";
 import { ReadError } from "../components/ReadError";
 import RuneTip from "../components/RuneTip";
+import ScrollMore, { SCROLL_PAGE } from "../components/ScrollMore";
 import { SearchInput } from "../components/SearchInput";
 import { PageHeader } from "../components/SplashHero";
 import { WinRate } from "../components/TrendRate";
@@ -55,6 +56,17 @@ interface EntriesProps {
   kind: Kind;
   rows: ChampionMetaRow[];
   patch?: string;
+}
+
+// Mount the cards and their icon loaders in batches as the list is scrolled.
+function TierEntries<T>({ rows, children }: { rows: T[]; children: (visible: T[]) => ReactNode }) {
+  const [visible, setVisible] = useState(SCROLL_PAGE);
+  return (
+    <>
+      {children(rows.slice(0, visible))}
+      {rows.length > visible && <ScrollMore onMore={() => setVisible((n) => n + SCROLL_PAGE)} />}
+    </>
+  );
 }
 
 function Entry({
@@ -275,10 +287,11 @@ function TierPage({ kind }: { kind: Kind }) {
   const queue = useHistoryScopeQueue() ?? kind.fallbackQueue ?? QUEUE_SCOPE_MAYHEM;
   const { data, loading, error, refetch } = useScopedIpc(
     () => kind.load(queue, patch),
-    [queue, patch],
+    [kind.path, queue, patch],
   );
 
   const query = search.trim().toLowerCase();
+  const listScope = JSON.stringify([kind.path, queue, patch, query]);
   const found = (data ?? []).filter((row) => nameOf(row.id).toLowerCase().includes(query));
   const sorted = found.sort(
     (a, b) => tierPoints(b.wins, b.games) - tierPoints(a.wins, a.games) || b.games - a.games,
@@ -333,16 +346,22 @@ function TierPage({ kind }: { kind: Kind }) {
                     </h2>
                     {rows.length === 0 ? (
                       <span className="py-3 text-caption text-fg-subtle">No {kind.noun}s</span>
-                    ) : index === 0 && kind.path === "champions" ? (
-                      <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2">
-                        {rows.map((row) => (
-                          <SplashCard key={row.id} row={row} />
-                        ))}
-                      </div>
-                    ) : index < 2 ? (
-                      <Rows kind={kind} rows={rows} patch={patch} />
                     ) : (
-                      <IconTiles kind={kind} rows={rows} patch={patch} />
+                      <TierEntries key={listScope} rows={rows}>
+                        {(visible) =>
+                          index === 0 && kind.path === "champions" ? (
+                            <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-2">
+                              {visible.map((row) => (
+                                <SplashCard key={row.id} row={row} />
+                              ))}
+                            </div>
+                          ) : index < 2 ? (
+                            <Rows kind={kind} rows={visible} patch={patch} />
+                          ) : (
+                            <IconTiles kind={kind} rows={visible} patch={patch} />
+                          )
+                        }
+                      </TierEntries>
                     )}
                   </Panel>
                 );
@@ -357,7 +376,9 @@ function TierPage({ kind }: { kind: Kind }) {
                     fewer than {TIER_MIN_GAMES}
                   </span>
                 </h2>
-                <IconTiles kind={kind} rows={unranked} patch={patch} />
+                <TierEntries key={listScope} rows={unranked}>
+                  {(visible) => <IconTiles kind={kind} rows={visible} patch={patch} />}
+                </TierEntries>
               </Panel>
             )}
           </>
@@ -420,6 +441,7 @@ function MostPickedPage() {
     [queue, patch],
   );
   const query = search.trim().toLowerCase();
+  const listScope = JSON.stringify([queue, patch, query]);
   const groups = ["Prismatic", "Gold", "Silver", "Other"].map((label) => {
     const all = (data ?? [])
       .filter((row) => (rarityOf(augmentData[row.id]?.rarity)?.label ?? "Other") === label)
@@ -469,35 +491,39 @@ function MostPickedPage() {
                 {formatNumber(group.picks)} picks · share of {group.label} picks
               </span>
             </h2>
-            <div
-              data-surface="operate"
-              className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2"
-            >
-              {group.rows.map((row) => (
-                <button
-                  key={row.id}
-                  type="button"
-                  onClick={() => navigate(`/augments/${row.id}`)}
-                  className="flex min-w-0 items-center gap-2.5 rounded-tile border border-line bg-black/25 p-2 text-left tabular-nums hover:border-line-hover"
+            <TierEntries key={listScope} rows={group.rows}>
+              {(visible) => (
+                <div
+                  data-surface="operate"
+                  className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-2"
                 >
-                  <span className="w-6 shrink-0 text-right text-caption text-lol-text">
-                    {row.place}
-                  </span>
-                  <AugmentIcon augmentId={row.id} size={40} patch={patch} />
-                  <span className="min-w-0">
-                    <span className="line-clamp-2 text-caption leading-tight font-semibold text-lol-text-bright">
-                      {getAugmentName(augmentData, row.id)}
-                    </span>
-                    <span className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="text-caption font-semibold text-lol-text-bright">
-                        {((row.games / group.picks) * 100).toFixed(1)}%
+                  {visible.map((row) => (
+                    <button
+                      key={row.id}
+                      type="button"
+                      onClick={() => navigate(`/augments/${row.id}`)}
+                      className="flex min-w-0 items-center gap-2.5 rounded-tile border border-line bg-black/25 p-2 text-left tabular-nums hover:border-line-hover"
+                    >
+                      <span className="w-6 shrink-0 text-right text-caption text-lol-text">
+                        {row.place}
                       </span>
-                      <span className="text-label text-lol-text">{formatGames(row.games)}</span>
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
+                      <AugmentIcon augmentId={row.id} size={40} patch={patch} />
+                      <span className="min-w-0">
+                        <span className="line-clamp-2 text-caption leading-tight font-semibold text-lol-text-bright">
+                          {getAugmentName(augmentData, row.id)}
+                        </span>
+                        <span className="flex flex-wrap items-baseline gap-x-2">
+                          <span className="text-caption font-semibold text-lol-text-bright">
+                            {((row.games / group.picks) * 100).toFixed(1)}%
+                          </span>
+                          <span className="text-label text-lol-text">{formatGames(row.games)}</span>
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </TierEntries>
           </Panel>
         ))
       )}
