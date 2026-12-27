@@ -30,7 +30,8 @@ ARAM Mayhem comes first. Every other queue is tracked too.
 ## Capabilities and Constraints
 
 - Detects the League client and records games, also from the system tray.
-- Match history, scores (Rift Rating, 0–100), trends, records, achievements and Live Game.
+- Match History and Match Details, Rift Rating (0–100), Trends, Season Recap, Personal Best and Achievements use the local archive.
+- Live Game follows the active League client. Last Game opens the most recent saved match in the selected account and match scope. Tier List summarizes picks and performance from saved games. The Leaderboards group opens the online Rift Ladder Ranking and Records.
 - The interface is in English. Polish is a goal and is not built yet.
 
 ## Brand Commitments
@@ -46,4 +47,4 @@ ARAM Mayhem comes first. Every other queue is tracked too.
 
 ## Accessibility & Inclusion
 
-No formal requirement. The app has an Animations switch and follows the system's reduced-motion setting.
+Appearance supports Dark, Light and System themes, interface zoom and list density. The Animations switch and the system's reduced-motion setting limit decorative motion.

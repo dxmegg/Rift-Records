@@ -1,103 +1,88 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-22T00:08:23Z",
+  "generatedAt": "2026-12-27T12:35:01.863Z",
   "title": "Design System: Rift Records",
   "extensions": {
     "colorMeta": {
       "window-black": {
         "role": "neutral",
         "displayName": "Window Black",
-        "canonical": "#0c0c0f",
+        "canonical": "#07050b",
         "tonalRamp": [
-          "#262626",
-          "#424242",
-          "#5e5e5e",
-          "#7a7a7a",
-          "#969696",
-          "#b2b2b2",
-          "#d1d1d1",
-          "#ededed"
+          "#020204",
+          "#040306",
+          "#050408",
+          "#060409",
+          "#07050b",
+          "#515054",
+          "#979699",
+          "#d2d2d3"
         ]
       },
       "sidebar-black": {
         "role": "neutral",
         "displayName": "Sidebar Black",
-        "canonical": "#0d0d10",
+        "canonical": "#09060e",
         "tonalRamp": [
-          "#282528",
-          "#463e46",
-          "#665766",
-          "#847184",
-          "#9e8e9e",
-          "#b8adb8",
-          "#d4ced4",
-          "#eeecee"
-        ]
-      },
-      "graphite-black": {
-        "role": "neutral",
-        "displayName": "Graphite Black",
-        "canonical": "#0a0a0a",
-        "tonalRamp": [
-          "#262626",
-          "#424242",
-          "#5e5e5e",
-          "#7a7a7a",
-          "#969696",
-          "#b2b2b2",
-          "#d1d1d1",
-          "#ededed"
+          "#030205",
+          "#050307",
+          "#06040a",
+          "#08050c",
+          "#09060e",
+          "#535156",
+          "#98969a",
+          "#d3d2d4"
         ]
       },
       "card": {
         "role": "neutral",
         "displayName": "Card",
-        "canonical": "#141417",
+        "canonical": "#0e0a16",
         "tonalRamp": [
-          "#262626",
-          "#424242",
-          "#5e5e5e",
-          "#7a7a7a",
-          "#969696",
-          "#b2b2b2",
-          "#d1d1d1",
-          "#ededed"
+          "#050307",
+          "#07050b",
+          "#0a070f",
+          "#0c0913",
+          "#0e0a16",
+          "#56545c",
+          "#9a989d",
+          "#d4d3d5"
         ]
       },
       "card-hover": {
         "role": "neutral",
         "displayName": "Card Hover",
-        "canonical": "#19191e",
+        "canonical": "#161021",
         "tonalRamp": [
-          "#262626",
-          "#424242",
-          "#5e5e5e",
-          "#7a7a7a",
-          "#969696",
-          "#b2b2b2",
-          "#d1d1d1",
-          "#ededed"
+          "#07050b",
+          "#0b0811",
+          "#0f0b17",
+          "#130e1c",
+          "#161021",
+          "#5c5864",
+          "#9d9ba2",
+          "#d5d4d7"
         ]
       },
       "card-active": {
         "role": "neutral",
         "displayName": "Card Active",
-        "canonical": "#252529",
+        "canonical": "#221834",
         "tonalRamp": [
-          "#262626",
-          "#424242",
-          "#5e5e5e",
-          "#7a7a7a",
-          "#969696",
-          "#b2b2b2",
-          "#d1d1d1",
-          "#ededed"
+          "#0c0812",
+          "#120c1b",
+          "#181124",
+          "#1d152d",
+          "#221834",
+          "#645d71",
+          "#a29eaa",
+          "#d7d5da"
         ]
       },
       "seam": {
         "role": "neutral",
         "displayName": "Seam",
-        "canonical": "rgba(255,255,255,0.09)",
+        "canonical": "rgba(178, 148, 232, 0.12)",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -112,7 +97,7 @@
       "seam-hover": {
         "role": "neutral",
         "displayName": "Seam Hover",
-        "canonical": "rgba(255,255,255,0.18)",
+        "canonical": "rgba(150, 95, 240, 0.55)",
         "tonalRamp": [
           "#262626",
           "#424242",
@@ -127,46 +112,46 @@
       "ink-bright": {
         "role": "neutral",
         "displayName": "Ink Bright",
-        "canonical": "#fafafa",
+        "canonical": "#f6f3fc",
         "tonalRamp": [
-          "#252527",
-          "#404045",
-          "#5a5a63",
-          "#757580",
-          "#91919b",
-          "#afafb6",
-          "#cfcfd3",
-          "#ededee"
+          "#545356",
+          "#807e83",
+          "#acaab0",
+          "#d4d1d9",
+          "#f6f3fc",
+          "#f9f7fd",
+          "#fbfafe",
+          "#fdfdfe"
         ]
       },
       "ink": {
         "role": "neutral",
         "displayName": "Ink",
-        "canonical": "#b6b5bf",
+        "canonical": "#b4aac8",
         "tonalRamp": [
-          "#252527",
-          "#404045",
-          "#5a5a63",
-          "#747481",
-          "#91919c",
-          "#afafb6",
-          "#cfcfd3",
-          "#ededee"
+          "#3d3a44",
+          "#5e5868",
+          "#7e778c",
+          "#9b92ac",
+          "#b4aac8",
+          "#cbc4d9",
+          "#e0dbe8",
+          "#f2f0f5"
         ]
       },
       "ink-muted": {
         "role": "neutral",
         "displayName": "Ink Muted",
-        "canonical": "#85858b",
+        "canonical": "#857a9f",
         "tonalRamp": [
-          "#262627",
-          "#414144",
-          "#5c5c61",
-          "#77777d",
-          "#949499",
-          "#b1b1b4",
-          "#d0d0d2",
-          "#ededed"
+          "#2d2936",
+          "#453f53",
+          "#5d556f",
+          "#726989",
+          "#857a9f",
+          "#aaa2bc",
+          "#ccc7d7",
+          "#e9e7ee"
         ]
       },
       "ink-disabled": {
@@ -184,54 +169,49 @@
           "#ededee"
         ]
       },
-      "button-white": {
+      "primary-button": {
         "role": "neutral",
-        "displayName": "Button White",
-        "canonical": "#ffffff"
-      },
-      "on-button-white": {
-        "role": "neutral",
-        "displayName": "On Button White",
-        "canonical": "#111111",
+        "displayName": "Primary Button",
+        "canonical": "#6d35c9",
         "tonalRamp": [
-          "#21242c",
-          "#353d50",
-          "#475576",
-          "#5c6e99",
-          "#7c8cb1",
-          "#9fabc6",
-          "#c8cdda",
-          "#ebecf0"
+          "#251244",
+          "#391c69",
+          "#4c258d",
+          "#5e2ead",
+          "#6d35c9",
+          "#9972d9",
+          "#c2aae8",
+          "#e5dbf5"
         ]
       },
-      "accent-mayhem": {
-        "role": "primary",
-        "displayName": "Accent Mayhem",
-        "canonical": "#8b5cf6",
+      "on-primary-button": {
+        "role": "neutral",
+        "displayName": "On Primary Button",
+        "canonical": "#ffffff",
         "tonalRamp": [
-          "#1f1339",
-          "#301372",
-          "#3d0ab3",
-          "#500de8",
-          "#7239f4",
-          "#986ef7",
-          "#c4b0f2",
-          "#eae4f6"
+          "#575757",
+          "#858585",
+          "#b3b3b3",
+          "#dbdbdb",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff",
+          "#ffffff"
         ]
       },
-      "accent-mayhem-light": {
+      "accent-default": {
         "role": "primary",
-        "displayName": "Accent Mayhem Light",
-        "canonical": "#c084fc",
+        "displayName": "Default Violet",
+        "canonical": "#6d35c9",
         "tonalRamp": [
-          "#26123a",
-          "#421075",
-          "#5e04b8",
-          "#7a06ef",
-          "#9633fa",
-          "#b26afb",
-          "#d1aef4",
-          "#ede4f6"
+          "#251244",
+          "#391c69",
+          "#4c258d",
+          "#5e2ead",
+          "#6d35c9",
+          "#9972d9",
+          "#c2aae8",
+          "#e5dbf5"
         ]
       },
       "victory-green": {
@@ -249,34 +229,49 @@
           "#e8f2ed"
         ]
       },
+      "win-mint": {
+        "role": "semantic",
+        "displayName": "Win Mint",
+        "canonical": "#5ed8aa",
+        "tonalRamp": [
+          "#0f3e2c",
+          "#1a6b4c",
+          "#25986d",
+          "#30c58d",
+          "#57d6a6",
+          "#84e1be",
+          "#b5edd8",
+          "#e2f8f0"
+        ]
+      },
       "defeat-red": {
         "role": "semantic",
         "displayName": "Defeat Red",
-        "canonical": "#cc4a55",
+        "canonical": "#e84057",
         "tonalRamp": [
-          "#321a1c",
-          "#60252a",
-          "#932932",
-          "#bf3641",
-          "#d15c66",
-          "#dd888f",
-          "#e6bdc0",
-          "#f3e8e9"
+          "#4f161e",
+          "#79212d",
+          "#a22d3d",
+          "#c8374b",
+          "#e84057",
+          "#ef7989",
+          "#f5afb8",
+          "#fbdde1"
         ]
       },
       "defeat-red-text": {
         "role": "semantic",
         "displayName": "Defeat Red Text",
-        "canonical": "#e05a66",
+        "canonical": "#ff6b7e",
         "tonalRamp": [
-          "#321a1c",
-          "#60252a",
-          "#932932",
-          "#bf3641",
-          "#d15c66",
-          "#dd888f",
-          "#e6bdc0",
-          "#f3e8e9"
+          "#57242b",
+          "#853842",
+          "#b34b58",
+          "#db5c6c",
+          "#ff6b7e",
+          "#ff97a5",
+          "#ffc1c9",
+          "#ffe4e8"
         ]
       },
       "prestige-gold": {
@@ -309,6 +304,87 @@
           "#e3eff7"
         ]
       },
+      "warning-yellow": {
+        "role": "semantic",
+        "displayName": "Warning Yellow",
+        "canonical": "#facc15",
+        "usage": "Warnings that need attention (paused download, failed link); never values or prestige."
+      },
+      "on-win": {
+        "role": "neutral",
+        "displayName": "On Win",
+        "canonical": "#0b1a14",
+        "tonalRamp": [
+          "#030605",
+          "#050c09",
+          "#07120e",
+          "#0a1712",
+          "#293631",
+          "#646d6a",
+          "#9fa5a3",
+          "#dadddc"
+        ]
+      },
+      "on-loss": {
+        "role": "neutral",
+        "displayName": "On Loss",
+        "canonical": "#2a0710",
+        "tonalRamp": [
+          "#0a0204",
+          "#140307",
+          "#1c050b",
+          "#26060e",
+          "#44252d",
+          "#786167",
+          "#ab9ea1",
+          "#dfdadb"
+        ]
+      },
+      "ace": {
+        "role": "secondary",
+        "displayName": "Ace",
+        "canonical": "#f472b6",
+        "tonalRamp": [
+          "#53273e",
+          "#7f3b5f",
+          "#ab507f",
+          "#d2629d",
+          "#f472b6",
+          "#f79ccc",
+          "#fac4e0",
+          "#fde6f2"
+        ]
+      },
+      "on-ace": {
+        "role": "neutral",
+        "displayName": "On Ace",
+        "canonical": "#150c33",
+        "tonalRamp": [
+          "#05030d",
+          "#0a0618",
+          "#0e0823",
+          "#130b2e",
+          "#312a4c",
+          "#6a657d",
+          "#a3a0af",
+          "#dcdbe0"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#64748b",
+        "tonalRamp": [
+          "#191d23",
+          "#2e3641",
+          "#444f5e",
+          "#59687c",
+          "#778599",
+          "#9ca7b5",
+          "#c2c8d1",
+          "#e8eaee"
+        ]
+      },
       "quality-poor": {
         "role": "semantic",
         "displayName": "Quality Poor",
@@ -322,6 +398,21 @@
           "#f37272",
           "#f0b2b2",
           "#f5e5e5"
+        ]
+      },
+      "quality-fair": {
+        "role": "semantic",
+        "displayName": "Quality Fair",
+        "canonical": "#cbc8d8",
+        "tonalRamp": [
+          "#454449",
+          "#6a6870",
+          "#8e8c97",
+          "#afacba",
+          "#cbc8d8",
+          "#dbd9e4",
+          "#e9e8ef",
+          "#f6f5f8"
         ]
       },
       "quality-good": {
@@ -369,120 +460,34 @@
           "#f7ebe3"
         ]
       },
-      "warning-yellow": {
-        "role": "semantic",
-        "displayName": "Warning Yellow",
-        "canonical": "#facc15",
-        "usage": "Warnings that need attention (paused download, failed link); never values or prestige."
-      },
-      "quality-fair": {
-        "role": "semantic",
-        "displayName": "Quality Fair",
-        "canonical": "#cdbdfa"
-      },
-      "on-win": {
-        "role": "neutral",
-        "displayName": "On Win",
-        "canonical": "#0b1a14",
+      "accent-bright": {
+        "role": "primary",
+        "displayName": "Bright Violet",
+        "canonical": "#a66bff",
         "tonalRamp": [
-          "#030605",
-          "#050c09",
-          "#07120e",
-          "#0a1712",
-          "#293631",
-          "#646d6a",
-          "#9fa5a3",
-          "#dadddc"
-        ]
-      },
-      "on-loss": {
-        "role": "neutral",
-        "displayName": "On Loss",
-        "canonical": "#2a0710",
-        "tonalRamp": [
-          "#0a0204",
-          "#140307",
-          "#1c050b",
-          "#26060e",
-          "#44252d",
-          "#786167",
-          "#ab9ea1",
-          "#dfdadb"
-        ]
-      },
-      "ace": {
-        "role": "secondary",
-        "displayName": "Ace",
-        "canonical": "#a98bff",
-        "tonalRamp": [
-          "#120047",
-          "#20007a",
-          "#2f00b8",
-          "#3f00f5",
-          "#6833ff",
-          "#8e66ff",
-          "#c3adff",
-          "#e8e0ff"
-        ]
-      },
-      "on-ace": {
-        "role": "neutral",
-        "displayName": "On Ace",
-        "canonical": "#150c33",
-        "tonalRamp": [
-          "#05030d",
-          "#0a0618",
-          "#0e0823",
-          "#130b2e",
-          "#312a4c",
-          "#6a657d",
-          "#a3a0af",
-          "#dcdbe0"
-        ]
-      },
-      "slate": {
-        "role": "neutral",
-        "displayName": "Slate",
-        "canonical": "#64748b",
-        "tonalRamp": [
-          "#191d23",
-          "#2e3641",
-          "#444f5e",
-          "#59687c",
-          "#778599",
-          "#9ca7b5",
-          "#c2c8d1",
-          "#e8eaee"
-        ]
-      },
-      "win-mint": {
-        "role": "semantic",
-        "displayName": "Win Mint",
-        "canonical": "#5ed8aa",
-        "tonalRamp": [
-          "#0f3e2c",
-          "#1a6b4c",
-          "#25986d",
-          "#30c58d",
-          "#57d6a6",
-          "#84e1be",
-          "#b5edd8",
-          "#e2f8f0"
+          "#382457",
+          "#563885",
+          "#744bb3",
+          "#8f5cdb",
+          "#a66bff",
+          "#c197ff",
+          "#dac1ff",
+          "#efe4ff"
         ]
       },
       "lavender": {
         "role": "secondary",
         "displayName": "Lavender",
-        "canonical": "#c5a6ff",
+        "canonical": "#c7a6ff",
         "tonalRamp": [
-          "#1b004c",
-          "#2e0085",
-          "#4200bd",
-          "#5500f5",
-          "#772eff",
-          "#9b66ff",
-          "#c3a3ff",
-          "#e8dbff"
+          "#443857",
+          "#675685",
+          "#8b74b3",
+          "#ab8fdb",
+          "#c7a6ff",
+          "#d8c1ff",
+          "#e7daff",
+          "#f5efff"
         ]
       }
     },
@@ -491,9 +496,9 @@
         "displayName": "Display",
         "purpose": "Page titles and hero values."
       },
-      "headline": {
-        "displayName": "Headline",
-        "purpose": "Large values and headings below the page title."
+      "section": {
+        "displayName": "Section Heading",
+        "purpose": "Section titles."
       },
       "title": {
         "displayName": "Title",
@@ -503,23 +508,23 @@
         "displayName": "Body",
         "purpose": "Running text and list rows."
       },
-      "numeric": {
-        "displayName": "Numeric",
-        "purpose": "Numbers in tables, tiles and lists; right-aligned in columns."
-      },
-      "label": {
-        "displayName": "Label",
-        "purpose": "Group headings and chips."
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Secondary text."
       },
       "panel-heading": {
         "displayName": "Panel heading",
         "purpose": "Small tracked heading; panel and section titles themselves are bright ink, sentence case."
+      },
+      "numeric": {
+        "displayName": "Numeric",
+        "purpose": "Numbers in tables, tiles and lists; right-aligned in columns."
       }
     },
     "shadows": [
       {
         "name": "card-lift",
-        "value": "0 14px 28px -12px rgb(0 0 0 / 0.75), 0 0 0 1px color-mix(in srgb, #8b5cf6 45%, transparent)",
+        "value": "none",
         "purpose": "A clickable card under the pointer."
       },
       {
@@ -563,6 +568,11 @@
         "name": "in-game-dot",
         "value": "pulse, Tailwind animate-pulse",
         "purpose": "Decorative motion: the dot on Live Game (on the Live button when the rail is collapsed) while a game runs; off with reduced motion."
+      },
+      {
+        "name": "selection",
+        "value": "250ms",
+        "purpose": "Rail highlight and grouped filter underline."
       }
     ],
     "breakpoints": []
@@ -572,130 +582,107 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "White button with dark text in every mode of the dark theme.",
-      "html": "<button class=\"ds-btn\">Download games</button>",
-      "css": ".ds-btn { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; height:36px; padding:0 16px; border:none; border-radius:9px; background:#ffffff; color:#111111; font-size:14px; font-weight:500; cursor:pointer; } .ds-btn:hover { filter:brightness(1.18); transform:translateY(-2px); } .ds-btn:active { transform:scale(.95); } .ds-btn:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
+      "description": "Shared default action with theme foreground and fill.",
+      "html": "<button class=\"ds-primary\">Download games</button>",
+      "css": ".ds-primary { display:inline-flex; align-items:center; justify-content:center; font:500 14px 'Geist Variable',Geist,'Segoe UI',system-ui,sans-serif; height:36px; box-sizing:border-box; padding:8px 16px; border-radius:6px; cursor:pointer; transition:background-color 180ms cubic-bezier(0.22,1,0.36,1),transform 180ms cubic-bezier(0.22,1,0.36,1); border:0; background:#6d35c9; color:#fff; } .ds-primary:hover { background:color-mix(in srgb,#6d35c9 82%,white); transform:translateY(-2px); } .ds-primary:focus-visible { outline:2px solid #c7a6ff; outline-offset:2px; } .ds-primary:active { transform:scale(.95); } .ds-primary:disabled { opacity:.5; cursor:default; } @media (prefers-reduced-motion: reduce) { .ds-primary { transition:none; } .ds-primary:is(:hover,:active) { transform:none; } }"
     },
     {
-      "name": "Secondary Button",
+      "name": "Outline Button",
       "kind": "button",
-      "refersTo": "button-secondary",
-      "description": "Active card tone, bright ink.",
-      "html": "<button class=\"ds-btn2\">Cancel</button>",
-      "css": ".ds-btn2 { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; height:36px; padding:0 16px; border:1px solid rgba(255,255,255,0.09); border-radius:9px; background:#252529; color:#fafafa; font-size:14px; font-weight:500; cursor:pointer; } .ds-btn2:hover { background:#2d2d33; } .ds-btn2:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
+      "refersTo": "button-outline",
+      "description": "Shared secondary action with a seam.",
+      "html": "<button class=\"ds-outline\">Cancel</button>",
+      "css": ".ds-outline { display:inline-flex; align-items:center; justify-content:center; font:500 14px 'Geist Variable',Geist,'Segoe UI',system-ui,sans-serif; height:36px; box-sizing:border-box; padding:8px 16px; border-radius:6px; cursor:pointer; transition:background-color 180ms cubic-bezier(0.22,1,0.36,1),transform 180ms cubic-bezier(0.22,1,0.36,1); border:1px solid rgba(178, 148, 232, 0.12); background:transparent; color:#f6f3fc; } .ds-outline:hover { background:#161021; } .ds-outline:focus-visible { outline:2px solid #c7a6ff; outline-offset:2px; } .ds-outline:active { transform:scale(.95); } .ds-outline:disabled { opacity:.5; cursor:default; } @media (prefers-reduced-motion: reduce) { .ds-outline { transition:none; } .ds-outline:is(:hover,:active) { transform:none; } }"
     },
     {
       "name": "Filter Chips",
       "kind": "chip",
       "refersTo": "chip",
-      "description": "Pill filters; the active one is white with dark text.",
-      "html": "<div class=\"ds-chips\"><button class=\"ds-chip on\">All</button><button class=\"ds-chip\">Wins</button><button class=\"ds-chip\">Losses</button></div>",
-      "css": ".ds-chips { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); display:flex; gap:6px; } .ds-chip { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; padding:4px 12px; border:1px solid rgba(255,255,255,0.09); border-radius:9999px; background:#141417; color:#b6b5bf; font-size:13px; font-weight:500; cursor:pointer; } .ds-chip:hover { background:#252529; color:#fafafa; } .ds-chip.on { background:#fff; border-color:transparent; color:#111111; } .ds-chip:focus-visible { outline:2px solid #8b5cf6; outline-offset:2px; }"
+      "description": "A short list with the current filter tinted and underlined in Dark.",
+      "html": "<div class=\"ds-chips\" role=\"group\" aria-label=\"Match result\"><button class=\"ds-chip\" aria-pressed=\"true\">All</button><button class=\"ds-chip\" aria-pressed=\"false\">Wins</button><button class=\"ds-chip\" aria-pressed=\"false\">Losses</button></div>",
+      "css": ".ds-chips { display:flex; gap:6px; } .ds-chip { font:500 13px 'Geist Variable',Geist,'Segoe UI',system-ui,sans-serif; padding:4px 12px; border:1px solid rgba(178, 148, 232, 0.12); border-radius:4px; background:#0e0a16; color:#b4aac8; cursor:pointer; transition:background-color 180ms cubic-bezier(0.22,1,0.36,1); } .ds-chip:hover { background:#221834; color:#f6f3fc; } .ds-chip[aria-pressed=\"true\"] { background:color-mix(in srgb,#6d35c9 30%,transparent); border-color:transparent; color:#f6f3fc; box-shadow:inset 0 -2px #a66bff; } .ds-chip:focus-visible { outline:2px solid #c7a6ff; outline-offset:2px; } .ds-chip:active { transform:scale(.95); } .ds-chip:disabled { opacity:.5; cursor:default; } @media (prefers-reduced-motion: reduce) { .ds-chip { transition:none; } .ds-chip:is(:hover,:active) { transform:none; } }"
     },
     {
       "name": "Search Input",
       "kind": "input",
       "refersTo": "input",
-      "description": "Rounded 9px field; the border takes the mode accent on focus.",
-      "html": "<input class=\"ds-input\" placeholder=\"Search champion\" />",
-      "css": ".ds-input { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; width:220px; padding:6px 12px; border:1px solid rgba(255,255,255,0.09); border-radius:9px; background:#141417; color:#fafafa; font-size:13px; } .ds-input::placeholder { color:#71717a; } .ds-input:hover { border-color:rgba(255,255,255,0.18); } .ds-input:focus { outline:none; border-color:#8b5cf6; }"
+      "description": "A compact field based on the shared input class.",
+      "html": "<input class=\"ds-input\" aria-label=\"Search champions\" placeholder=\"Search champion\">",
+      "css": ".ds-input { font:400 13px/1.25rem 'Geist Variable',Geist,'Segoe UI',system-ui,sans-serif; padding:6px 12px; border:1px solid rgba(178, 148, 232, 0.12); border-radius:6px; background:#0e0a16; color:#f6f3fc; } .ds-input::placeholder { color:color-mix(in srgb,#b4aac8 50%,transparent); } .ds-input:focus { outline:none; border-color:#6d35c9; }"
     },
     {
       "name": "Sidebar Navigation",
       "kind": "nav",
       "refersTo": "nav-item",
-      "description": "Expanded rail: 9px rows; the active one has bright ink on the active card tone.",
-      "html": "<nav class=\"ds-nav\"><h2 class=\"ds-nav-h\">Analytics</h2><a class=\"ds-nav-i on\" href=\"#\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 12h18M3 6h18M3 18h18\"/></svg>Match History</a><a class=\"ds-nav-i\" href=\"#\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 3v18h18\"/><path d=\"m7 14 4-4 4 4 5-6\"/></svg>Trends</a></nav>",
-      "css": ".ds-nav { transition:background-color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1); display:flex; flex-direction:column; gap:2px; width:200px; padding:12px 8px; background:#0d0d10; } .ds-nav-h { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; margin:0 0 6px; padding:0 10px; font-size:13px; font-weight:500; color:#85858b; } .ds-nav-i { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; display:flex; align-items:center; gap:10px; height:41px; padding:0 12px; border-radius:9px; font-size:14px; font-weight:500; color:#b6b5bf; text-decoration:none; } .ds-nav-i svg { opacity:.7; } .ds-nav-i:hover { background:#19191e; color:#fafafa; } .ds-nav-i:focus-visible { outline:2px solid #8b5cf6; outline-offset:-2px; } .ds-nav-i.on { background:#252529; color:#fafafa; } .ds-nav-i.on svg { opacity:1; }"
+      "description": "Expanded Account group with a leading marker for the current page.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Account\"><h2 class=\"ds-nav-heading\">Account</h2><a class=\"ds-nav-link\" aria-current=\"page\" href=\"#history\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M3 12h18M3 6h18M3 18h18\"/></svg>Match History</a><a class=\"ds-nav-link\" href=\"#champions\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M12 3 3 8l9 5 9-5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5\"/></svg>Champions</a></nav>",
+      "css": ".ds-nav { display:grid; gap:2px; width:204px; padding:8px; background:#09060e; font-family:'Geist Variable',Geist,'Segoe UI',system-ui,sans-serif; } .ds-nav-heading { margin:0 12px 4px; color:#857a9f; font-size:12px; } .ds-nav-link { position:relative; display:flex; align-items:center; gap:12px; height:35px; padding:0 12px; border-radius:4px; text-decoration:none; font-size:14px; color:#b4aac8; } .ds-nav-link:hover { background:#161021; color:#f6f3fc; } .ds-nav-link:focus-visible { outline:2px solid #c7a6ff; outline-offset:2px; } .ds-nav-link[aria-current=\"page\"] { color:#f6f3fc; background:#221834; } .ds-nav-link[aria-current=\"page\"]::before { content:\"\"; position:absolute; inset:6px auto 6px 0; width:3px; background:#a66bff; }"
     },
     {
       "name": "Panel with Stats",
       "kind": "card",
       "refersTo": "panel",
-      "description": "Signature panel: rounded 22px flat card, bright heading, Plex Mono values coloured by the quality ladder.",
-      "html": "<section class=\"ds-panel\"><h3 class=\"ds-ph\">Last 20 games</h3><div class=\"ds-row\"><span>Win rate</span><b class=\"q3\">57%</b><i class=\"ds-pill q3\">+4</i></div><div class=\"ds-bar\"><i style=\"width:57%\"></i></div><div class=\"ds-row\"><span>KDA</span><b class=\"q4\">4.8</b></div><div class=\"ds-row\"><span>Deaths</span><b class=\"q1\">7.2</b></div></section>",
-      "css": ".ds-panel { width:260px; padding:16px; border:1px solid rgba(255,255,255,0.09); border-radius:22px; background:#141417; transition:box-shadow 160ms ease-out; } .ds-panel:hover { border-color:rgba(255,255,255,0.18); } .ds-ph { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; margin:0 0 12px; font-size:20px; font-weight:600; color:#fafafa; } .ds-row { font-family:'Geist Variable','Segoe UI',system-ui,sans-serif; display:flex; align-items:baseline; gap:8px; padding:6px 0; font-size:13px; color:#b6b5bf; border-top:1px solid #252529; } .ds-row span { flex:1; } .ds-row b { font-family:'IBM Plex Mono',Consolas,monospace; font-weight:500; color:#fafafa; } .q1 { color:#f05252 !important; } .q3 { color:#4ade80 !important; } .q4 { color:#60a5fa !important; } .ds-pill { font-family:'IBM Plex Mono',Consolas,monospace; font-style:normal; font-size:11px; padding:1px 5px; border-radius:3px; background:rgba(74,222,128,.12); } .ds-bar { height:3px; margin:2px 0 6px; border-radius:3px; background:#252529; } .ds-bar i { display:block; height:100%; width:0; border-radius:3px; background:#4ade80; }"
+      "description": "Shared card tone, heading and aligned numeric values.",
+      "html": "<section class=\"ds-panel\"><h3 class=\"ds-panel-heading\">Last 20 games</h3><div class=\"ds-stat\"><span>Win rate</span><b>57%</b></div><div class=\"ds-stat\"><span>Games</span><b>20</b></div></section>",
+      "css": ".ds-panel { width:260px; box-sizing:border-box; padding:20.4px; border:1px solid rgba(178, 148, 232, 0.12); border-radius:10px; background:#0e0a16; font-family:'Geist Variable',Geist,'Segoe UI',system-ui,sans-serif; } .ds-panel:hover { border-color:rgba(150, 95, 240, 0.55); } .ds-panel-heading { margin:0 0 12px; color:#f6f3fc; font-size:20px; } .ds-stat { display:flex; justify-content:space-between; padding:6px 0; border-top:1px solid rgba(178, 148, 232, 0.12); color:#b4aac8; font-size:14px; } .ds-stat b { color:#f6f3fc; font-family:IBM Plex Mono, Consolas, monospace; }"
     },
     {
       "name": "Quality Ladder",
       "kind": "custom",
-      "description": "Rarity-style ladder from poor to prestige; gold with an animated shine.",
-      "html": "<div class=\"ds-ql\"><b class=\"a\">38%</b><b class=\"b\">50%</b><b class=\"c\">57%</b><b class=\"d\">64%</b><b class=\"e\">71%</b><b class=\"ds-prestige\">100%</b></div>",
-      "css": ".ds-ql { display:flex; gap:16px; padding:12px 16px; border-radius:6px; background:#0c0c0f; font-family:'IBM Plex Mono',Consolas,monospace; font-size:18px; font-weight:600; } .ds-ql .a { color:#f05252; } .ds-ql .b { color:#b6b5bf; } .ds-ql .c { color:#4ade80; } .ds-ql .d { color:#60a5fa; } .ds-ql .e { color:#ff8a3d; } .ds-prestige { color:#e6bc63; background:linear-gradient(100deg,#e6bc63 40%,#fff3cf 50%,#e6bc63 60%) 200% 0/250% 100% no-repeat; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; animation:ds-shine 6s ease-in-out infinite; } @keyframes ds-shine { 0%,80% { background-position:200% 0; } 100% { background-position:-50% 0; } } @media (prefers-reduced-motion: reduce) { .ds-prestige { animation:none; -webkit-text-fill-color:#e6bc63; text-shadow:0 0 8px rgba(230,188,99,.35); } }"
+      "description": "Rift Rating examples across the six quality grades.",
+      "html": "<div class=\"ds-ql\" aria-label=\"Rift Rating quality grades\"><b class=\"ds-poor\" title=\"Poor\">38</b><b class=\"ds-fair\" title=\"Fair\">50</b><b class=\"ds-good\" title=\"Good\">70</b><b class=\"ds-great\" title=\"Great\">85</b><b class=\"ds-elite\" title=\"Elite\">95</b><b class=\"ds-prestige\" title=\"Prestige\">100</b></div>",
+      "css": ".ds-ql { display:flex; gap:16px; padding:12px 16px; border-radius:6px; background:#07050b; font:600 18px IBM Plex Mono, Consolas, monospace; } .ds-poor { color:#f05252; } .ds-fair { color:#cbc8d8; } .ds-good { color:#4ade80; } .ds-great { color:#60a5fa; } .ds-elite { color:#ff8a3d; } .ds-prestige { color:#e6bc63; background:linear-gradient(100deg,#e6bc63 40%,#fff3cf 50%,#e6bc63 60%) 200% 0/250% 100% no-repeat; -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; animation:ds-shine 4s ease-in-out infinite; } @keyframes ds-shine { 0%,70% { background-position:200% 0; } 100% { background-position:-50% 0; } } @media (prefers-reduced-motion: reduce) { .ds-prestige { animation:none; -webkit-text-fill-color:#e6bc63; text-shadow:0 0 8px rgba(230,188,99,.35); } }"
     }
   ],
   "narrative": {
     "northStar": "The Obsidian Archive",
-    "overview": "Rift Records is an archive cut from obsidian: matte near-black, large type and splash art, with colour that shows where it means something. It is a dashboard, an archive and a repository at once: every game, score and record kept in one durable store. There is no parchment and no ornament.\n\nThe mood is dark and tournament-like. The window is near-black, panels are flat rounded slabs a step lighter with hairline edges, and colour is earned: green and red for good and bad, gold for prestige, the mode accent and lavender for where you are. Champion splash art heads the pages. It is a desktop tool used between games, so it favours scanning over decoration, with enough breathing room that dense data stays readable.\n\nControls are rounded and compact, and answer the pointer: they rise, brighten and sink when pressed. The app borrows the _genre_ of a game client; champion, item and augment art is game data, while Riot's logos and brand marks are never used. Surfaces are matte; there is no glossy variant.",
+    "overview": "Rift Records layers matte surfaces over a near-black window in Dark. Champion art anchors selected headers. The interface favours quick scanning between games, with room for dense tables and comparisons. Colour marks selection, match results and the quality of a stat.",
     "keyCharacteristics": [
-      "Near-black window (#0c0c0f); panels a step lighter in a neutral tone.",
-      "Generous corners: 22px panels, 14px cards, 9px controls, pill chips; 3px on items.",
-      "Flat, matte panels with a hairline border; motion, not glow, shows what can be clicked.",
-      "Colour as meaning: a rarity-style quality ladder for stats, animated gold for prestige.",
-      "Geist for reading, headings and hero values, IBM Plex Mono for data.",
-      "Large game icons: champions 40px and items 32px by default, bigger on detail pages."
+      "Near-black window and violet-tinted cards in Dark, with compact 4–10px corners.",
+      "Geist for headings and body text, IBM Plex Mono for tabular data.",
+      "Champion splash art for orientation, game icons for recognition.",
+      "Dense rows keep their position on hover. Clickable expanded cards can lift."
     ],
     "rules": [
       {
         "name": "The One Accent Rule",
-        "body": "A screen carries one mode accent. Gold, green and red are not accents; they are meanings.",
+        "body": "Use the appearance accent for selection and focus. Match scopes share the accent setting.",
         "section": "colors"
       },
       {
         "name": "The Meaning Colour Rule",
-        "body": "Red and green mean bad and good: a lost game, a poor stat; a won game, a good stat. Game results use the deeper pair, the quality ladder the brighter pair. Never use them for decoration, buttons or headings.",
+        "body": "Use semantic tokens for game results, quality grades and warnings. Reserve chart series colours for the data marks they identify.",
         "section": "colors"
       },
       {
         "name": "The Prestige Rule",
-        "body": "Gold means prestige and nothing else: records, perfect results and MVP (the MVP badge carries the sweep, MVP counts and bars are plain gold; ACE has its own token, Ace). Damage dealt is shown in red, following the game, and does not mean bad. Sorting, focus and selection use the mode accent, never gold. Warnings, prompts and retry links never use gold either.",
-        "section": "colors"
-      },
-      {
-        "name": "The Chrome Is Ink Rule",
-        "body": "Chart series colours never appear on borders, buttons or navigation.",
+        "body": "Gold marks prestige in interface stats, including perfect ratings and MVP. Game-defined palettes can independently use gold for game content.",
         "section": "colors"
       },
       {
         "name": "The Neutral Page Heading Rule",
-        "body": "Page titles, section and panel headings are neutral ink. Values carry meaning colours; headings never do.",
+        "body": "Use bright ink for page and panel headings. Apply grade and result colours to the data.",
         "section": "typography"
       },
       {
         "name": "The Solid Material Rule",
-        "body": "Panels are matte and opaque. Blur and translucency belong only to controls over header art and the top bar.",
+        "body": "Layer matte panels with card tones and seams. Floating menus, lifted cards and controls over art may use depth effects.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** use the window black and the card tone with a 1px seam for every panel.",
-      "**Do** use the shared corner sizes for list items, controls, panels and tiles.",
-      "**Do** make the primary button white with dark text in every mode of the dark theme, and let `--theme-button` reverse it in Light.",
-      "**Do** check a new view in both themes.",
-      "**Do** colour every graded value with the quality ladder, average in lilac, and give perfect results animated gold.",
-      "**Do** make charts and percentage bars green or red by whether the result is good, unless the series is a category.",
-      "**Do** build cards from `.app-tile` or `.glass-card`, and give a clickable card `rounded-card` or `rounded-panel` on a link or button so it lifts.",
-      "**Do** right-align numeric table columns in IBM Plex Mono and use Geist for hero values and Rift Rating badges.",
-      "**Do** mark sorting, focus and selection with the mode accent.",
-      "**Do** respect the Animations switch and system reduced motion in page transitions, hover effects and status indicators. Keep visible loading spinners moving.",
-      "**Do** keep a visible keyboard focus ring on every interactive element.",
-      "**Do** mark every warning in Warning Yellow; use the mode accent for a neutral prompt or retry link.",
-      "**Do** set dark On Win / On Loss / On Ace text on solid result and ACE fills instead of a hex in the component."
+      "Do use shared theme tokens and check both themes when adding a view.",
+      "Do use the shared filter, panel and header components and keep keyboard focus visible.",
+      "Do respect reduced motion and keep loading indicators visible.",
+      "Do show the sample size with percentages and use separate loading, empty and failed-read states.",
+      "Do give sortable numeric columns consistent alignment."
     ],
     "donts": [
-      "**Don't** add resting shadows, glow or gradient borders to panels, or glass outside header controls and the top bar.",
-      "**Don't** lift a card that cannot be clicked, tint card fills per section, or give sections their own colour.",
-      "**Don't** give a component its own hover or popup timing.",
-      "**Don't** use bevelled corners or coloured top edges on shared surfaces.",
-      "**Don't** extend the active mode switch's gradient to primary action buttons.",
-      "**Don't** use gold for anything but prestige, or red and green for anything but bad and good.",
-      "**Don't** use warm or tinted greys for text, or Ink Disabled for anything but disabled controls.",
-      "**Don't** show a remake as a win or a loss.",
-      "**Don't** use Riot's logos, artwork or brand marks as decoration; borrow the game-client genre, not its assets.",
-      "**Don't** put chart series colours on chrome.",
-      "**Don't** use gold for a warning, prompt or retry link.",
-      "**Don't** add a hex colour outside `global.css` unless it is a game palette (see Colors).",
-      "**Don't** copy the styling of the Dev tab (blur, a violet-to-cyan gradient, its own hex): that page of unfinished tools sits outside the system."
+      "Don't add raw hex colours to renderer components. Use shared CSS tokens or the game palette.",
+      "Don't move or enlarge dense rows on hover.",
+      "Don't add decorative glows or gradient borders to shared surfaces.",
+      "Don't assign a win or loss colour to a remake.",
+      "Don't use Riot logos or brand marks as interface decoration."
     ]
   }
 }
