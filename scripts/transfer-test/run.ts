@@ -2757,11 +2757,71 @@ for (const [aramSince, pending] of [
 ] as const) {
   assert.deepEqual(pendingLadderGames(0, 10, aramSince).sort(), pending);
 }
+const completeSetup = {
+  primaryStyle: 8000,
+  secondaryStyle: 8100,
+  runes: [8005, 8009, 9104, 8014, 8106, 8139],
+  shards: [5005, 5008, 5001],
+};
+savePostGameData(8, ALICE, "sgp_summary", {
+  participants: [
+    {
+      puuid: ALICE,
+      perks: {
+        styles: [
+          { style: 8000, selections: completeSetup.runes.slice(0, 4).map((perk) => ({ perk })) },
+          { style: 8100, selections: completeSetup.runes.slice(4).map((perk) => ({ perk })) },
+        ],
+        statPerks: { offense: 5005, flex: 5008, defense: 5001 },
+      },
+    },
+  ],
+});
+const withRunes = ladderMatch(8);
+assert.ok(withRunes);
+assert.deepEqual(withRunes.match.participants[0].runeSetup, completeSetup);
+assert.equal(withRunes.match.participants[1].runeSetup, undefined);
+assert.deepEqual(ladderRecordPatch(withRunes).participants[0].runeSetup, completeSetup);
+assert.equal(ladderMatch(8, false)?.match.participants[0].runeSetup, undefined);
+markLadderUpload(8, "recorded");
+assert.deepEqual(pendingLadderGames(0, 10, aramPlayed, true, true), [8]);
+assert.deepEqual(pendingLadderGames(0, 10, aramPlayed + 1, true, true), []);
+markLadderUpload(8, "recorded-runes", Date.now() + 1);
+assert.deepEqual(pendingLadderGames(0, 10, aramPlayed, true, true), []);
+const v5Participants = ladderGame(8, 450).participants.map((player, index) => ({
+  participantId: player.participantId,
+  teamId: player.teamId,
+  championId: player.championId,
+  puuid: `${index}`.padEnd(78, "s"),
+  ...(index === 1 && {
+    perkPrimaryStyle: completeSetup.primaryStyle,
+    perkSubStyle: completeSetup.secondaryStyle,
+    ...Object.fromEntries(completeSetup.runes.map((rune, slot) => [`perk${slot}`, rune])),
+    ...Object.fromEntries(completeSetup.shards.map((shard, slot) => [`statPerk${slot}`, shard])),
+  }),
+}));
+markLadderUpload(8, "recorded-runes", Date.now());
+for (const matchId of ["EUW1_8", "EUN1_8"]) {
+  savePostGameData(8, ALICE, "match_v5", {
+    metadata: { matchId },
+    info: { participants: v5Participants },
+  });
+  assert.deepEqual(
+    ladderMatch(8)?.match.participants[1].runeSetup,
+    matchId === "EUN1_8" ? completeSetup : undefined,
+  );
+}
+assert.deepEqual(pendingLadderGames(0, 10, aramPlayed, true, true), [8]);
 
 // Nothing leaves the computer without consent; game 6 is waiting to be sent
 const requests: string[] = [];
-globalThis.fetch = async (url) => {
+let lastLiveBody: unknown;
+globalThis.fetch = async (url, init) => {
   requests.push(String(url));
+  if (String(url).endsWith("/api/health"))
+    return new Response("{}", { headers: { "Rift-Ladder-Telemetry": "runes,lobbies" } });
+  if (String(url).endsWith("/api/live") && typeof init?.body === "string")
+    lastLiveBody = JSON.parse(init.body);
   return new Response("{}", { status: 503 });
 };
 setSetting("ladder_since", "1");
@@ -2772,24 +2832,37 @@ for (const answer of ["", "false"]) {
 assert.deepEqual(requests, []);
 setSetting("ladder_enabled", "true");
 await sendPendingLadderGames();
-assert.deepEqual(requests, [`${LADDER_BASE_URL}/api/register`]);
+assert.deepEqual(requests, [`${LADDER_BASE_URL}/api/health`, `${LADDER_BASE_URL}/api/register`]);
 
 // A game whose full stats are still being fetched is not sent until the fetch ends, here in failure
 setSetting("ladder_token", "t");
 requests.length = 0;
 setSetting("ladder_live_notice", "true");
-const liveReport = { uploaderPuuid: ALICE, championId: 10, queueId: 2400, gameTime: 120 };
+const liveReport = {
+  uploaderPuuid: ALICE,
+  championId: 10,
+  queueId: 2400,
+  gameId: 808,
+  gameTime: 120,
+};
 db.prepare(
   "INSERT INTO summoner (puuid, game_name, tag_line, updated_at) VALUES ('old', 'alice', 'eune', 1)",
 ).run();
 for (const hidden of [ALICE, "old"]) {
   setSetting("hidden_accounts", JSON.stringify([hidden]));
-  sendLadderLive(liveReport);
+  await sendLadderLive(liveReport);
 }
 assert.deepEqual(requests, []);
 setSetting("hidden_accounts", "[]");
-sendLadderLive(liveReport);
+await sendLadderLive(liveReport);
 assert.deepEqual(requests, [`${LADDER_BASE_URL}/api/live`]);
+assert.deepEqual(lastLiveBody, {
+  uploaderPuuid: ALICE,
+  championId: 10,
+  queueId: 2400,
+  gameTime: 120,
+  lobby: { platform: "eun1", gameId: 808 },
+});
 requests.length = 0;
 const ingest = `${LADDER_BASE_URL}/api/ingest`;
 // The asserts above narrow `requests` to an empty array

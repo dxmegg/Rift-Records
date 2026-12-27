@@ -91,7 +91,10 @@ export function startPolling(win: BrowserWindow, firstAttempt = true) {
     recorderTimer = setInterval(async () => {
       await recordTick();
       const game = currentGame();
-      if (game) sendLadderLive(game);
+      if (game)
+        void sendLadderLive(game).catch(() => {
+          // A restore or shutdown may close the local database while the server is being checked.
+        });
     }, RECORD_INTERVAL_MS);
 
   // Show "connecting" only on the very first attempt after app launch

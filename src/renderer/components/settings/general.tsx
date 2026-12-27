@@ -222,10 +222,10 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
                 </p>
                 <p className="text-body text-lol-text">
                   Sends each ARAM Mayhem and ARAM game you play from now on, with the Riot IDs,
-                  player IDs and stats of all ten players, to a public ranking at {LADDER_SITE_URL},
-                  where anyone can see it. While you are in such a game, its Live games page shows
-                  your name, champion and game time. Games already sent stay there when you turn
-                  this off.
+                  player IDs and stats of all ten players, to a public ranking at {LADDER_SITE_URL}.
+                  In normal ARAM this includes recorded rune setups. The Live games page shows your
+                  name, champion and game time, and uses the region and match ID privately to count
+                  each lobby once. Games already sent stay there when you turn this off.
                 </p>
               </div>
               <Switch
