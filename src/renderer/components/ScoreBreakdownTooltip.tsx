@@ -1,4 +1,4 @@
-import { ScoreRing } from "./ScoreRing";
+import { MatchRatingBadge } from "./MatchLayout";
 import { useState, type SyntheticEvent } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRightIcon } from "./icons";
@@ -48,14 +48,13 @@ export function ScoreBreakdownTrigger({
   score,
   badge,
   compact = false,
-  plain = false,
+  inline = false,
   ...target
 }: {
   score: number | null;
   badge?: ScoreBreakdown["badge"];
   compact?: boolean;
-  /** Bare number, for places that already frame the score */
-  plain?: boolean;
+  inline?: boolean;
 } & ScoreTarget) {
   const [open, setOpen] = useState(false);
   if (score == null) return <span className="text-center text-lol-text">—</span>;
@@ -82,16 +81,16 @@ export function ScoreBreakdownTrigger({
             aria-haspopup="dialog"
             onClick={() => setOpen(true)}
           >
-            <span
-              className={
-                plain
-                  ? "tabular-nums"
-                  : `rounded-tile text-center font-display font-bold tabular-nums ring-1 ring-lol-text-bright/25 transition-colors group-hover:ring-lol-text-bright/70 ${compact ? "w-11 py-0.5 text-title" : "w-14 py-1.5 text-section"} ${scorePillClass(score)}`
-              }
-            >
-              {score.toFixed(0)}
-            </span>
-            {badge && !plain && <Badge badge={badge} />}
+            {inline ? (
+              <MatchRatingBadge score={score} />
+            ) : (
+              <span
+                className={`rounded-tile text-center font-display font-bold tabular-nums ring-1 ring-lol-text-bright/25 transition-colors group-hover:ring-lol-text-bright/70 ${compact ? "w-11 py-0.5 text-title" : "w-14 py-1.5 text-section"} ${scorePillClass(score)}`}
+              >
+                {score.toFixed(0)}
+              </span>
+            )}
+            {badge && !inline && <Badge badge={badge} />}
           </button>
         </HoverCard>
         {open && (
@@ -139,6 +138,7 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
     [gameId, account],
   );
   const champData = useChampionData();
+  const { data: localAccounts } = useIpc(() => window.api.getAllSummonerPuuids(), []);
   const [picked, setPicked] = useState(participantId);
 
   const owner = data?.participants.find((p) => p.puuid === data.viewPuuid);
@@ -261,6 +261,7 @@ function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
               championId={player.championId}
               championName={getChampionName(champData, player.championId)}
               lobby={data.participants.length}
+              showPlaystyle={!!player.puuid && (localAccounts?.includes(player.puuid) ?? false)}
               plain
             />
           ) : (
@@ -336,6 +337,7 @@ export function Breakdown({
   championName,
   lobby,
   onlyPuuid,
+  showPlaystyle = false,
   plain = false,
 }: {
   breakdown: ScoreBreakdown;
@@ -345,6 +347,7 @@ export function Breakdown({
   lobby: number;
   // Compare with this account's games only
   onlyPuuid?: string;
+  showPlaystyle?: boolean;
   // In the rating window the summary is an outlined panel rather than a filled box
   plain?: boolean;
 }) {
@@ -386,41 +389,36 @@ export function Breakdown({
   return (
     <>
       <div
-        className={`flex items-center gap-5 ${plain ? "rounded-card border border-line px-5 py-4" : "rounded-inner bg-black/40 px-5 py-4"}`}
+        className={`min-w-0 px-4 py-3 ${plain ? "rounded-card border border-line" : "rounded-inner border border-line bg-bg-base/70"}`}
       >
-        <div className="flex shrink-0 flex-col items-center gap-1.5">
-          <ScoreRing score={breakdown.score} />
-          <span className={LABEL}>Rift Rating</span>
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <MatchRatingBadge score={breakdown.score} />
+          {place != null && (
+            <span className="font-display text-title font-semibold leading-tight text-lol-text-bright">
+              {ordinal(place)} of {size} in this match
+            </span>
+          )}
+          {breakdown.badge && <Badge badge={breakdown.badge} />}
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-3">
-            {place != null && (
-              <span className="font-display text-[length:clamp(26px,calc(var(--cw,1200px)*0.0185),37px)] font-extrabold leading-tight text-lol-text-bright">
-                {ordinal(place)} of {size} in this match
-              </span>
-            )}
-            {breakdown.badge && <Badge badge={breakdown.badge} />}
-          </div>
-          <ScoreStanding
-            queueId={queueId}
-            championId={championId}
-            championName={championName}
-            score={breakdown.score}
-            puuid={onlyPuuid}
-          />
-          <p className="text-[13px] text-lol-text">
-            Grades how you played, not whether you won. From 10 to 100.{" "}
-            <Link
-              to="/tools/score"
-              className="font-semibold text-lol-crimson-bright hover:text-lol-text-bright"
-            >
-              How is it calculated? →
-            </Link>
-          </p>
-        </div>
+        <ScoreStanding
+          queueId={queueId}
+          championId={championId}
+          championName={championName}
+          score={breakdown.score}
+          puuid={onlyPuuid}
+        />
+        <p className="text-[13px] text-lol-text">
+          Grades how you played, not whether you won. From 10 to 100.{" "}
+          <Link
+            to="/tools/score"
+            className="font-semibold text-lol-crimson-bright hover:text-lol-text-bright"
+          >
+            How is it calculated? →
+          </Link>
+        </p>
       </div>
 
-      {weights && <p className="mt-4 text-[14px]">{weights}</p>}
+      {showPlaystyle && weights && <p className="mt-4 text-[14px]">{weights}</p>}
       {(strongest || costliest) && (
         <p className="mt-1.5 text-[16px] text-lol-text-bright">
           {strongest && (

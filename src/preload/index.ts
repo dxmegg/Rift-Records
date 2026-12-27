@@ -4,6 +4,7 @@ import type { JobsUpdate } from "../shared/jobs";
 import type { BrowseQuery } from "../shared/table-browser";
 import type { ConfirmRequest } from "../shared/confirm";
 import type { RepairToolId } from "../shared/repairs";
+import type { LadderMode, LadderPeriod } from "../shared/ladder";
 import type {
   DeathSummaryFilter,
   ScanMode,
@@ -541,9 +542,9 @@ const api: ElectronAPI = {
 
   isAutoStartSupported: () => ipcRenderer.invoke("autostart:supported"),
   isLadderAvailable: () => ipcRenderer.invoke("ladder:available"),
-  getLeaderboard: (period: string, mode: string) =>
+  getLeaderboard: (period: LadderPeriod, mode: LadderMode) =>
     ipcRenderer.invoke("ladder:leaderboard", period, mode),
-  getLadderRecords: (period: string, mode: string) =>
+  getLadderRecords: (period: LadderPeriod, mode: LadderMode) =>
     ipcRenderer.invoke("ladder:records", period, mode),
 
   setSetting: (key: string, value: string) => ipcRenderer.invoke("settings:set", key, value),

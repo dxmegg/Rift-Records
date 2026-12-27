@@ -5,7 +5,6 @@ import { minimapForGameMode } from "../../shared/queues";
 import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
 import { LiveGameData } from "../components/live/LiveGameData";
-import { SegmentedControl } from "../components/SegmentedControl";
 import { PeakStats } from "../components/live/PeakStats";
 import { MatchBuild } from "../components/MatchBuild";
 import { MatchCompareMine } from "../components/MatchCompareMine";
@@ -13,6 +12,7 @@ import { MatchGraphs } from "../components/MatchGraphs";
 import { MatchExtras } from "../components/MatchExtras";
 import { MatchHeading } from "../components/MatchHeading";
 import { MatchHero } from "../components/MatchHero";
+import { MatchPanel, MatchTabs } from "../components/MatchLayout";
 import { MatchPostGame } from "../components/MatchPostGame";
 import MatchScoreboard from "../components/MatchScoreboard";
 import { MatchOverview } from "../components/MatchOverview";
@@ -20,7 +20,7 @@ import { MatchPlayerCards } from "../components/MatchPlayerCards";
 import { MatchTable } from "../components/MatchTable";
 import { MatchTimeline } from "../components/MatchTimeline";
 import { useChampionData } from "../hooks/useChampions";
-import { useIpc } from "../hooks/useIpc";
+import { useScopedIpc } from "../hooks/useIpc";
 import { homeOf, teamOf } from "../lib/matchPlayers";
 import { parseParticipants } from "../lib/participants";
 import type { MatchDetail } from "../lib/types";
@@ -43,26 +43,26 @@ export default function MatchDetailPage() {
     loading,
     error,
     refetch,
-  } = useIpc<MatchDetail>(
+  } = useScopedIpc<MatchDetail>(
     () =>
       validGameId
         ? window.api.getMatchDetail(parsedGameId, account)
         : Promise.reject(new Error("Invalid match id")),
-    [parsedGameId, validGameId, account],
+    [gameId, account],
   );
-  const timelineQuery = useIpc<TimelineData | null>(
+  const timelineQuery = useScopedIpc<TimelineData | null>(
     () => (validGameId ? window.api.getTimeline(parsedGameId) : Promise.resolve(null)),
-    [parsedGameId, validGameId],
+    [gameId],
   );
-  const liveQuery = useIpc<StoredLiveGame | null>(
+  const liveQuery = useScopedIpc<StoredLiveGame | null>(
     () => (validGameId ? window.api.getGameLiveData(parsedGameId) : Promise.resolve(null)),
-    [parsedGameId, validGameId],
+    [gameId],
   );
 
   // Peaks are stored apart from the live snapshot, so either one makes the view worth showing
-  const peaksQuery = useIpc<unknown[]>(
+  const peaksQuery = useScopedIpc<unknown[]>(
     () => (validGameId ? window.api.getGameStatPeaks(parsedGameId) : Promise.resolve([])),
-    [parsedGameId, validGameId],
+    [gameId],
   );
 
   useEffect(() => {
@@ -112,7 +112,13 @@ export default function MatchDetailPage() {
             account={account}
             onBack={() => navigate(-1)}
           >
-            <MatchPlayerCards players={players} home={home} focus={focus} onFocus={setFocusId} />
+            <MatchPlayerCards
+              players={players}
+              home={home}
+              focus={focus}
+              onFocus={setFocusId}
+              remake={!!detail.game.is_remake}
+            />
           </MatchHero>
           <div
             className={`grid grid-cols-1 items-start gap-5 ${
@@ -122,12 +128,10 @@ export default function MatchDetailPage() {
             }`}
           >
             <section className="flex min-w-0 flex-col gap-3">
-              <h2 className="font-display text-name font-semibold text-lol-text-bright">
-                Scoreboard.
-                <span className="ml-2.5 text-[16px] font-medium text-lol-text/70">
-                  {arena ? "Arena teams" : "Column leaders are highlighted"}
-                </span>
-              </h2>
+              <MatchHeading
+                title="Scoreboard."
+                note={arena ? "Arena teams" : "Column leaders are highlighted"}
+              />
               {arena ? (
                 <MatchScoreboard detail={detail} champData={champData} puuids={puuids} />
               ) : (
@@ -139,17 +143,12 @@ export default function MatchDetailPage() {
                   patch={detail.game.game_version}
                   showAugments={showAugments}
                   labels={["Your team", "Opponents"]}
+                  remake={!!detail.game.is_remake}
                 />
               )}
             </section>
-            <div className="flex min-w-0 flex-col gap-5 [&>[role=group]]:flex-wrap [&>[role=group]>button]:px-2.5">
-              <SegmentedControl
-                label="Match view"
-                size="lg"
-                value={active}
-                onChange={(v) => v && setView(v)}
-                options={views}
-              />
+            <div className="flex min-w-0 flex-col gap-5">
+              <MatchTabs label="Match view" value={active} onChange={setView} options={views} />
               <div key={active} className="view-enter @container flex flex-col gap-8">
                 {active === "overview" && (
                   <MatchOverview
@@ -198,9 +197,9 @@ export default function MatchDetailPage() {
                         title="Your stats at the end of this game."
                         note="Recorded live while you played"
                       />
-                      <div className="rounded-card border border-lol-border bg-lol-card p-5">
+                      <MatchPanel>
                         <PeakStats gameId={parsedGameId} championId={detail.stats.champion_id} />
-                      </div>
+                      </MatchPanel>
                     </section>
                   </>
                 )}

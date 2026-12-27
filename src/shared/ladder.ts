@@ -194,6 +194,7 @@ export const LADDER_RECORD_GROUPS = [
       ["winStreak", "Longest win streak", "wins in a row", "games"],
       ["lossStreak", "Longest loss streak", "losses in a row", "games"],
       ["longestGame", "Longest game", "either result", "clock"],
+      ["shortestGame", "Shortest game", "either result", "clock"],
       ["fastestPentakill", "Fastest pentakill", "game time", "clock"],
     ],
   },
@@ -231,6 +232,27 @@ export const LADDER_RECORD_GROUPS = [
       ["raw_gold", "Highest gold held", "peak reached in a game", "whole"],
     ],
   },
+  {
+    id: "accounts",
+    title: "Account records",
+    note: "Totals from the ranking database",
+    stats: [
+      ["totalPentas", "Most pentakills", "career total", "whole"],
+      ["totalQuadras", "Most quadra kills", "career total", "whole"],
+      ["totalTriples", "Most triple kills", "career total", "whole"],
+      ["totalDoubles", "Most double kills", "career total", "whole"],
+      ["totalFirstBloods", "Most first bloods", "career total", "whole"],
+      ["totalTurrets", "Most turrets destroyed", "career total", "whole"],
+      ["totalWins", "Most wins", "per account", "games"],
+      ["bestWinRate", "Highest win rate", "25 games minimum", "winRate"],
+      ["uniqueChampions", "Most unique champions played", "per account", "whole"],
+      ["totalKills", "Highest total kills", "career total", "whole"],
+      ["totalDeaths", "Highest total deaths", "career total", "whole"],
+      ["totalAssists", "Highest total assists", "career total", "whole"],
+      ["pentaChampions", "Most champions with a pentakill", "distinct champions", "whole"],
+      ["longestSession", "Longest game session", "under 2 hours between games", "games"],
+    ],
+  },
 ] as const;
 
 export type LadderRecordCard = (typeof LADDER_RECORD_GROUPS)[number]["stats"][number];
@@ -239,6 +261,10 @@ export const LADDER_RECORD_STATS = LADDER_RECORD_GROUPS.flatMap((group): LadderR
 ]).map(([key]) => key);
 
 export type LadderRecordStat = (typeof LADDER_RECORD_STATS)[number];
+export const isAccountRecord = (stat: LadderRecordStat) =>
+  LADDER_RECORD_GROUPS.some(
+    (group) => group.id === "accounts" && group.stats.some(([key]) => key === stat),
+  );
 
 export type LadderRecordEntry = {
   id?: number;
@@ -255,17 +281,23 @@ export type LadderRecordEntry = {
   assists: number;
   win: boolean;
   since?: number;
+  games?: number;
+};
+
+export type LadderMatchRecord = {
+  platform: string;
+  gameId: number;
+  playedMs: number;
+  value: number;
+  participants: { championId: number; gameName: string }[];
 };
 
 export type LadderRecords = {
   previous?: Partial<Record<LadderRecordStat, LadderRecordEntry>>;
-  longestGames?: {
-    platform: string;
-    gameId: number;
-    playedMs: number;
-    value: number;
-    participants: { championId: number; gameName: string }[];
-  }[];
+  longestGames?: LadderMatchRecord[];
+  shortestGames?: LadderMatchRecord[];
+  accountRecords?: Partial<Record<LadderRecordStat, LadderRecordEntry[]>>;
+  partialSources?: string[];
   records: Record<LadderRecordStat, LadderRecordEntry[]>;
   totalGames: number;
   multikills: Record<"doubles" | "triples" | "quadras" | "pentas", number>;
@@ -286,7 +318,13 @@ export function ownStandings(board: Leaderboard, own: ReadonlySet<string>): Stan
   const ranked = board.players.flatMap((player, i) => {
     if (!mine(player)) return [];
     const other = board.players[i === 0 ? 1 : i - 1];
-    return [{ player, place: i + 1, gap: other ? Math.abs(other.score - player.score) : null }];
+    return [
+      {
+        player,
+        place: board.players.findIndex((entry) => entry.score === player.score) + 1,
+        gap: other ? Math.abs(other.score - player.score) : null,
+      },
+    ];
   });
   const pending = board.pending
     .filter(mine)
@@ -368,6 +406,7 @@ const isRecordEntry = (value: unknown): boolean =>
   typeof value.win === "boolean" &&
   optional(value.id, Number.isSafeInteger) &&
   optional(value.since, Number.isFinite) &&
+  optional(value.games, Number.isSafeInteger) &&
   hasNumbers(value, [
     "profileIcon",
     "championId",
@@ -379,6 +418,22 @@ const isRecordEntry = (value: unknown): boolean =>
     "assists",
   ]);
 
+const isMatchRecordList = (games: unknown): boolean =>
+  Array.isArray(games) &&
+  games.every(
+    (game) =>
+      isRecord(game) &&
+      typeof game.platform === "string" &&
+      LADDER_PLATFORMS.includes(game.platform) &&
+      hasNumbers(game, ["gameId", "playedMs", "value"]) &&
+      Array.isArray(game.participants) &&
+      game.participants.length === 10 &&
+      game.participants.every(
+        (p: unknown) =>
+          isRecord(p) && typeof p.gameName === "string" && Number.isFinite(p.championId),
+      ),
+  );
+
 // A stat the server does not send passes: the reader fills it with an empty list
 export function isLadderRecords(value: unknown): value is LadderRecords {
   if (
@@ -388,31 +443,24 @@ export function isLadderRecords(value: unknown): value is LadderRecords {
     !hasNumbers(value.multikills, ["doubles", "triples", "quadras", "pentas"])
   )
     return false;
-  const { records, previous, longestGames } = value;
+  const { records, previous, longestGames, shortestGames, partialSources, accountRecords } = value;
   if (previous !== undefined && (!isRecord(previous) || Array.isArray(previous))) return false;
+  if (accountRecords !== undefined && (!isRecord(accountRecords) || Array.isArray(accountRecords)))
+    return false;
   return (
+    optional(longestGames, isMatchRecordList) &&
+    optional(shortestGames, isMatchRecordList) &&
     optional(
-      longestGames,
-      (games) =>
-        Array.isArray(games) &&
-        games.length <= 5 &&
-        games.every(
-          (game) =>
-            isRecord(game) &&
-            typeof game.platform === "string" &&
-            LADDER_PLATFORMS.includes(game.platform) &&
-            hasNumbers(game, ["gameId", "playedMs", "value"]) &&
-            Array.isArray(game.participants) &&
-            game.participants.length === 10 &&
-            game.participants.every(
-              (p: unknown) =>
-                isRecord(p) && typeof p.gameName === "string" && Number.isFinite(p.championId),
-            ),
-        ),
+      partialSources,
+      (keys) => Array.isArray(keys) && keys.every((key) => typeof key === "string"),
     ) &&
     LADDER_RECORD_STATS.every(
       (stat) =>
         optional(records[stat], (list) => Array.isArray(list) && list.every(isRecordEntry)) &&
+        optional(
+          accountRecords?.[stat],
+          (list) => Array.isArray(list) && list.every(isRecordEntry),
+        ) &&
         optional(previous?.[stat], isRecordEntry),
     )
   );

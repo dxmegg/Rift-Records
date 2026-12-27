@@ -9,8 +9,8 @@ import { onTheme } from "../../lib/gamePalettes";
 import type { parseParticipants } from "../../lib/participants";
 import ChampionIcon from "../ChampionIcon";
 import { Medal } from "../Medal";
-import { Panel } from "../Panel";
-import { Title } from "./shared";
+import { MatchHeading } from "../MatchHeading";
+import { MatchPanel } from "../MatchLayout";
 
 type Player = ReturnType<typeof parseParticipants>[number];
 
@@ -52,16 +52,12 @@ export function GameMoved({
 
   return (
     <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
-      <Panel variant="tile" className="xl:col-span-2">
-        <Title
-          aside={
-            <Link to="/achievements" className="text-body font-semibold hover:text-lavender">
-              All achievements ↗
-            </Link>
-          }
-        >
-          What this game moved
-        </Title>
+      <MatchPanel className="flex flex-col gap-3 xl:col-span-2">
+        <MatchHeading title="What this game moved">
+          <Link to="/achievements" className="ml-auto text-body font-semibold hover:text-lavender">
+            All achievements ↗
+          </Link>
+        </MatchHeading>
         {!moves ? (
           none(totals.error ? "Could not read the achievements." : "Loading…")
         ) : moves.reached.length + moves.closer.length === 0 ? (
@@ -110,9 +106,9 @@ export function GameMoved({
             ))}
           </div>
         )}
-      </Panel>
-      <Panel variant="tile">
-        <Title>Who killed you most</Title>
+      </MatchPanel>
+      <MatchPanel className="flex flex-col gap-3">
+        <MatchHeading title="Who killed you most" />
         {killers.length === 0
           ? none(
               loading
@@ -140,7 +136,7 @@ export function GameMoved({
                 </div>
               );
             })}
-      </Panel>
+      </MatchPanel>
     </div>
   );
 }

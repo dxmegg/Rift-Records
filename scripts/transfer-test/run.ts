@@ -128,7 +128,7 @@ import {
   markLadderUpload,
   pendingLadderGames,
 } from "../../src/main/db/ladder";
-import { ladderAwaits, sendPendingLadderGames } from "../../src/main/ladder";
+import { ladderAwaits, sendLadderLive, sendPendingLadderGames } from "../../src/main/ladder";
 import { autoFetchTimelineQuiet } from "../../src/main/lcu/historyService";
 import { LADDER_BASE_URL } from "../../src/shared/ladder";
 
@@ -2669,6 +2669,19 @@ db.prepare("UPDATE games SET game_creation = ? WHERE game_id = 2").run(since);
 db.prepare("UPDATE summoner SET puuid = ?").run("r".repeat(78));
 db.prepare("UPDATE games SET puuid = ?").run("r".repeat(78));
 assert.equal(ladderMatch(2)?.uploaderPuuid, ALICE);
+const insertPeak = db.prepare(
+  `INSERT INTO live_stat_peaks (game_id, puuid, stat, peak, final, recorded_at)
+   VALUES (2, ?, 'abilityPower', ?, 0, 1)`,
+);
+insertPeak.run("r".repeat(78), 700);
+insertPeak.run(ALICE, 500);
+insertPeak.run(BOB, 900);
+const withPeaks = ladderMatch(2)?.match.participants;
+assert.ok(withPeaks);
+for (const { puuid, extra } of withPeaks) {
+  assert.ok(extra && typeof extra === "object");
+  assert.equal(extra.raw_abilityPower, puuid === ALICE ? 700 : undefined);
+}
 db.prepare("UPDATE summoner SET game_name = 'Renamed'").run();
 assert.deepEqual(pendingLadderGames(0, 10), []);
 assert.equal(ladderMatch(2), null);
@@ -2763,6 +2776,20 @@ assert.deepEqual(requests, [`${LADDER_BASE_URL}/api/register`]);
 
 // A game whose full stats are still being fetched is not sent until the fetch ends, here in failure
 setSetting("ladder_token", "t");
+requests.length = 0;
+setSetting("ladder_live_notice", "true");
+const liveReport = { uploaderPuuid: ALICE, championId: 10, queueId: 2400, gameTime: 120 };
+db.prepare(
+  "INSERT INTO summoner (puuid, game_name, tag_line, updated_at) VALUES ('old', 'alice', 'eune', 1)",
+).run();
+for (const hidden of [ALICE, "old"]) {
+  setSetting("hidden_accounts", JSON.stringify([hidden]));
+  sendLadderLive(liveReport);
+}
+assert.deepEqual(requests, []);
+setSetting("hidden_accounts", "[]");
+sendLadderLive(liveReport);
+assert.deepEqual(requests, [`${LADDER_BASE_URL}/api/live`]);
 requests.length = 0;
 const ingest = `${LADDER_BASE_URL}/api/ingest`;
 // The asserts above narrow `requests` to an empty array

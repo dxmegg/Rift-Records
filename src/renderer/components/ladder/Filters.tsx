@@ -22,17 +22,15 @@ export function useLadderMode() {
   return [mode, setMode] as const;
 }
 
-// The mode and period switches shared by the online pages
+// Both online pages switch modes. Only the ranking table switches periods.
 export function LadderFilters({
   mode,
   onMode,
-  period,
-  onPeriod,
+  timeFilter,
 }: {
   mode: LadderMode;
   onMode: (mode: LadderMode) => void;
-  period: LadderPeriod;
-  onPeriod: (period: LadderPeriod) => void;
+  timeFilter?: { period: LadderPeriod; onPeriod: (period: LadderPeriod) => void };
 }) {
   return (
     <div data-surface="operate" className="flex flex-wrap justify-end gap-x-6 gap-y-2">
@@ -43,13 +41,19 @@ export function LadderFilters({
           </FilterChip>
         ))}
       </div>
-      <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
-        {PERIODS.map(([value, label]) => (
-          <FilterChip key={value} active={period === value} onClick={() => onPeriod(value)}>
-            {label}
-          </FilterChip>
-        ))}
-      </div>
+      {timeFilter && (
+        <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
+          {PERIODS.map(([value, label]) => (
+            <FilterChip
+              key={value}
+              active={timeFilter.period === value}
+              onClick={() => timeFilter.onPeriod(value)}
+            >
+              {label}
+            </FilterChip>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

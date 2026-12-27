@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 import {
   LADDER_RECORD_GROUPS,
   LADDER_SITE_URL,
+  isAccountRecord,
   riotIdKey,
   type LadderMode,
-  type LadderPeriod,
   type LadderRecords,
   type LadderRecordCard,
   type LadderRecordEntry,
@@ -50,6 +50,8 @@ function show([key, , , format]: LadderRecordCard, { value, deaths }: LadderReco
       return value.toFixed(2);
     case "games":
       return `${value} games`;
+    case "winRate":
+      return `${value.toFixed(2)}%`;
     default:
       return formatNumber(value);
   }
@@ -68,7 +70,7 @@ export function recordSummary(data?: LadderRecords | null) {
       value: String(held.length),
       sub: `from ${formatNumber(data.totalGames)} games`,
     },
-    { label: "Pentakills", value: formatNumber(data.multikills.pentas), sub: "in this period" },
+    { label: "Pentakills", value: formatNumber(data.multikills.pentas), sub: "across all games" },
     {
       label: "Best win streak",
       value: String(data.records.winStreak?.[0]?.value ?? "—"),
@@ -91,12 +93,10 @@ const when = (entry: LadderRecordEntry) =>
 export function Records({
   data,
   own,
-  period,
   mode,
 }: {
   data: LadderRecords;
   own: ReadonlySet<string>;
-  period: LadderPeriod;
   mode: LadderMode;
 }) {
   const champions = useChampionData();
@@ -104,19 +104,27 @@ export function Records({
   const filters = useRef<HTMLElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const best = ([key]: LadderRecordCard) => data.records[key]?.[0];
-  const hasRecord = (card: LadderRecordCard) => best(card)?.value > 0;
+  const hasRecord = (card: LadderRecordCard) =>
+    Boolean(best(card) && (best(card).value > 0 || card[0] === "bestWinRate"));
+  const isMatchLength = (key: string) => key === "longestGame" || key === "shortestGame";
+  const partial = (card: LadderRecordCard) =>
+    card[0].startsWith("raw_") ||
+    (!data.accountRecords && isAccountRecord(card[0])) ||
+    data.partialSources?.includes(card[0]);
   const held = cards.filter(hasRecord);
-  if (!held.length) return <EmptyState text="No records in this period." variant="roomy" />;
+  if (!held.length) return <EmptyState text="No records yet." variant="roomy" />;
   const top = featured.flatMap((key) => held.filter(([id]) => id === key));
   const holders = new Map<number | string, { entry: LadderRecordEntry; titles: string[] }>();
   for (const card of held) {
-    if (card[0] === "longestGame") continue;
-    const entry = best(card);
-    const id = entry.id ?? riotIdKey(entry.gameName, entry.tagLine);
-    const holder = holders.get(id) ?? { entry, titles: [] };
-    holder.titles.push(card[1]);
-    holders.set(id, holder);
+    if (isMatchLength(card[0])) continue;
+    for (const entry of data.records[card[0]].filter(({ value }) => value === best(card)?.value)) {
+      const id = entry.id ?? riotIdKey(entry.gameName, entry.tagLine);
+      const holder = holders.get(id) ?? { entry, titles: [] };
+      holder.titles.push(card[1]);
+      holders.set(id, holder);
+    }
   }
+  const holderRanks = [...holders].sort((a, b) => b[1].titles.length - a[1].titles.length);
   const broken = held
     .flatMap((card) => {
       const previous = data.previous?.[card[0]];
@@ -129,7 +137,7 @@ export function Records({
     gameId,
     id,
   }: Pick<LadderRecordEntry, "platform" | "gameId" | "id">) => ({
-    href: `${LADDER_SITE_URL}/#match?${new URLSearchParams({ platform, gameId: String(gameId), period, mode, ...(id && { player: String(id) }) })}`,
+    href: `${LADDER_SITE_URL}/#match?${new URLSearchParams({ platform, gameId: String(gameId), mode, ...(id && { player: String(id) }) })}`,
     target: "_blank",
     rel: "noreferrer",
   });
@@ -140,6 +148,10 @@ export function Records({
       <span className="font-normal text-lol-text">#{tagLine}</span>
     </span>
   );
+  const profile = (entry: LadderRecordEntry) =>
+    entry.id
+      ? { ...link(entry), href: `${LADDER_SITE_URL}/player/${entry.id}#?mode=${mode}` }
+      : link(entry);
   const splash = (id: number, highlight = false) => {
     const art = champions[id]?.key;
     return (
@@ -163,35 +175,50 @@ export function Records({
 
   function recordCard(card: LadderRecordCard) {
     const [key, title, hint] = card;
-    if (key === "longestGame" && data.longestGames?.length) {
+    if (isMatchLength(key)) {
+      const longest = key === "longestGame";
+      const games = ((longest ? data.longestGames : data.shortestGames) ?? [])
+        .filter((game) => game.participants.length === 10)
+        .sort((a, b) => (longest ? b.value - a.value : a.value - b.value));
       return (
-        <article key={key} className="min-w-0 rounded-panel bg-lol-card p-4">
+        <article
+          key={key}
+          className="min-w-0 overflow-hidden rounded-panel border border-line bg-lol-card p-4"
+        >
           <h3 className="text-title font-semibold text-lol-text-bright">{title}</h3>
-          <p className="mb-2 text-caption text-lol-text">One place per match · both teams</p>
-          {data.longestGames.map((game, i) => (
+          <p className="mb-2 text-caption text-lol-text">
+            {games.length
+              ? `One place per 10-player match${partial(card) ? " · Partial source" : ""}`
+              : "Partial source · no complete lobby"}
+          </p>
+          {games.map((game, i) => (
             <a
               key={game.platform + game.gameId}
               {...link(game)}
-              className="block border-t border-line py-2 hover:bg-card-active"
+              className={`grid min-w-0 gap-1 border-t border-line hover:bg-card-active ${i ? "grid-cols-[5.5rem_1fr] py-1.5" : "py-4"}`}
               title={formatFullDate(game.playedMs)}
             >
-              <div className="mb-1.5 flex items-center gap-2 text-caption text-lol-text">
-                #{i + 1}
+              <div className="flex flex-wrap items-baseline gap-x-1.5 text-caption text-lol-text">
+                #{games.findIndex(({ value }) => value === game.value) + 1}
                 <strong
                   className={`mr-auto tabular-nums ${i ? "text-title text-lol-text-bright" : "text-section text-accent"}`}
                 >
                   {formatDuration(game.value)}
                 </strong>
-                {formatDate(game.playedMs)}
+                {!i && formatDate(game.playedMs)}
               </div>
               <div className="grid grid-cols-10 gap-0.5">
                 {game.participants.map((p, index) => (
                   <span
                     key={index}
-                    className={`flex justify-center border-b-2 pb-1 ${index < 5 ? "border-lol-assist" : "border-lol-loss"}`}
+                    className={`min-w-0 overflow-hidden rounded-tile border-b-2 ${index < 5 ? "border-lol-assist" : "border-lol-loss"}`}
                     title={`${p.gameName || "Hidden player"} · ${getChampionName(champions, p.championId)}`}
                   >
-                    <ChampionIcon championId={p.championId} size={26} className="rounded-tile" />
+                    <ChampionIcon
+                      championId={p.championId}
+                      size={22}
+                      className={`aspect-square h-auto! w-full! rounded-tile ${i ? "max-w-6" : "max-w-9"}`}
+                    />
                   </span>
                 ))}
               </div>
@@ -200,19 +227,38 @@ export function Records({
         </article>
       );
     }
-    const [first, ...others] = data.records[key] ?? [];
-    if (!first || first.value <= 0) return null;
+    const places = data.records[key] ?? [];
+    const [first, ...others] = places;
+    const account = isAccountRecord(key);
+    const recordLink = account ? profile : link;
+    if (!first) {
+      if (!account) return null;
+      return (
+        <article key={key} className="rounded-panel border border-line bg-lol-card p-5">
+          <h3 className="text-title font-semibold text-lol-text-bright">{title}</h3>
+          <p className="text-caption text-lol-text">{hint}</p>
+          <p className="mt-4 text-caption text-lol-text">
+            {partial(card) ? "Partial source · no eligible result" : "No eligible result yet"}
+          </p>
+        </article>
+      );
+    }
     return (
       <article key={key} className="min-w-0 overflow-hidden rounded-panel bg-lol-card">
         <a
-          {...link(first)}
-          title="Open the match on Rift Ladder"
+          {...recordLink(first)}
+          title={
+            account ? "Open the player profile on Rift Ladder" : "Open the match on Rift Ladder"
+          }
           className="on-art group relative flex min-h-48 flex-col justify-between gap-5 p-5 hover:bg-card-active"
         >
           {splash(first.championId)}
           <div className="relative">
             <h3 className="font-display text-title font-semibold text-lol-text-bright">{title}</h3>
-            <p className="text-caption text-lol-text">{hint}</p>
+            <p className="text-caption text-lol-text">
+              {hint}
+              {partial(card) && " · Partial source"}
+            </p>
           </div>
           <div className="relative font-display text-[clamp(32px,2.4vw,48px)] font-semibold leading-none tracking-tight break-words text-lol-text-bright tabular-nums">
             {show(card, first)}
@@ -224,16 +270,26 @@ export function Records({
             )}
           </div>
           <div className="relative flex items-center gap-2.5 text-caption text-lol-text">
-            <ChampionIcon championId={first.championId} size={46} className="rounded-tile" />
+            {account ? (
+              <SummonerIcon iconId={first.profileIcon} size={46} />
+            ) : (
+              <ChampionIcon championId={first.championId} size={46} className="rounded-tile" />
+            )}
             <div className="min-w-0 flex-1">
               <div className="text-body">{player(first)}</div>
-              <div>
-                {getChampionName(champions, first.championId)} ·{" "}
-                {formatKDA(first.kills, first.deaths, first.assists)}
-              </div>
-              {when(first)}
+              {account ? (
+                <div>{first.games} games in the ranking</div>
+              ) : (
+                <>
+                  <div>
+                    {getChampionName(champions, first.championId)} ·{" "}
+                    {formatKDA(first.kills, first.deaths, first.assists)}
+                  </div>
+                  {when(first)}
+                </>
+              )}
             </div>
-            {!first.since && (
+            {!account && !first.since && (
               <span
                 className={`rounded-tile px-1.5 py-0.5 font-bold ${first.win ? "bg-lol-win/15 text-lol-win" : "bg-lol-loss/15 text-lol-loss-text"}`}
               >
@@ -248,13 +304,18 @@ export function Records({
               {others.map((entry, i) => (
                 <li key={i}>
                   <a
-                    {...link(entry)}
+                    {...recordLink(entry)}
                     className="flex items-center gap-2 rounded-item py-2 hover:bg-card-active"
                     title={`${getChampionName(champions, entry.championId)} · ${when(entry)}`}
                   >
-                    <span>{i + 2}</span>
-                    <ChampionIcon championId={entry.championId} size={24} />
+                    <span>{places.findIndex(({ value }) => value === entry.value) + 1}</span>
+                    {account ? (
+                      <SummonerIcon iconId={entry.profileIcon} size={24} />
+                    ) : (
+                      <ChampionIcon championId={entry.championId} size={24} />
+                    )}
                     <div className="min-w-0 flex-1">{player(entry)}</div>
+                    {key === "bestWinRate" && <span>{entry.games} games</span>}
                     <b className="tabular-nums text-lol-text-bright">{show(card, entry)}</b>
                   </a>
                 </li>
@@ -346,9 +407,7 @@ export function Records({
           <section className="min-w-0 rounded-panel bg-lol-card p-4">
             <Title>Recently broken</Title>
             {!broken.length && (
-              <p className="text-body text-lol-text">
-                No previous results to compare in this period.
-              </p>
+              <p className="text-body text-lol-text">No previous results to compare.</p>
             )}
             {broken.map(({ card, current, previous }) => (
               <div key={card[0]} className="border-t border-line py-2.5">
@@ -388,15 +447,16 @@ export function Records({
           <section className="min-w-0 rounded-panel bg-lol-card p-4">
             <Title>Record holders</Title>
             <ol>
-              {[...holders]
-                .sort((a, b) => b[1].titles.length - a[1].titles.length)
-                .slice(0, 5)
-                .map(([id, { entry, titles }], i) => (
+              {holderRanks
+                .filter(
+                  ([, row], i) => i < 5 || row.titles.length === holderRanks[4][1].titles.length,
+                )
+                .map(([id, { entry, titles }]) => (
                   <li
                     key={id}
                     className="flex items-center gap-3 border-t border-line py-3 text-lol-text"
                   >
-                    {i + 1}
+                    {holderRanks.findIndex(([, row]) => row.titles.length === titles.length) + 1}
                     <SummonerIcon iconId={entry.profileIcon} size={36} />
                     <div className="min-w-0 flex-1">
                       {player(entry)}
@@ -413,7 +473,13 @@ export function Records({
       )}
       {LADDER_RECORD_GROUPS.filter((group) => !category || group.id === category).map(
         ({ id, title, note, stats }) => {
-          const missing = stats.filter((card) => !hasRecord(card) && showEmptyRecord(card[0]));
+          const missing = stats.filter(
+            (card) =>
+              !isMatchLength(card[0]) &&
+              !isAccountRecord(card[0]) &&
+              !hasRecord(card) &&
+              showEmptyRecord(card[0]),
+          );
           return (
             <section key={id}>
               <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
@@ -432,13 +498,17 @@ export function Records({
               {missing.length > 0 && (
                 <details className="mt-3 rounded-card bg-lol-card px-4 py-3 text-body text-lol-text">
                   <summary className="cursor-pointer font-semibold hover:text-lol-text-bright">
-                    No record yet in this period ({missing.length})
+                    No record yet ({missing.length})
                   </summary>
                   <ul className="mt-3 grid grid-cols-2 gap-2 xl:grid-cols-4">
                     {missing.map(([key, label, hint]) => (
                       <li key={key} className="rounded-item bg-black/25 p-3">
                         <b className="block text-lol-text-bright">{label}</b>
-                        <span className="text-caption">{hint}</span>
+                        <span className="text-caption">
+                          {hint}
+                          {(data.partialSources?.includes(key) || key.startsWith("raw_")) &&
+                            " · Partial source"}
+                        </span>
                       </li>
                     ))}
                   </ul>

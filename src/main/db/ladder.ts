@@ -10,7 +10,9 @@ import { HAS_FULL_DATA } from "./timeline";
 
 // The score line goes out once. Old uploads can only be completed with record stats.
 const FULL_DATA_WAIT_MS = 24 * 60 * 60 * 1000;
-const peakKeys = new Set<string>(LADDER_RECORD_STATS.filter((key) => key.startsWith("raw_")));
+const peakKeys = LADDER_RECORD_STATS.filter((key) => key.startsWith("raw_")).map((key) =>
+  key.slice(4),
+);
 
 // Exactly the fields of the server's MatchSchema (rift-ladder/src/schema.ts): it refuses unknown ones
 export interface LadderMatch {
@@ -43,12 +45,25 @@ const UPLOADER = `COALESCE(
 
 // An account switched off in Settings sends nothing. Its other summoner rows share the Riot ID, and
 // hiding any of them counts.
-// Nor does a game a hidden account only played in
-const SHOWN = `NOT EXISTS (SELECT 1 FROM summoner h
-    WHERE h.puuid NOT IN (SELECT puuid FROM visible_summoner)
-      AND (h.puuid = s.puuid
+const HIDDEN = "h.puuid NOT IN (SELECT puuid FROM visible_summoner)";
+const SAME_ACCOUNT = `h.puuid = s.puuid
         OR (LOWER(TRIM(h.game_name)) = LOWER(TRIM(s.game_name))
-          AND LOWER(TRIM(h.tag_line)) = LOWER(TRIM(s.tag_line)))
+          AND LOWER(TRIM(h.tag_line)) = LOWER(TRIM(s.tag_line)))`;
+
+export function canShareLive(puuid: string): boolean {
+  return !!db
+    .prepare(
+      `SELECT 1 FROM summoner s WHERE s.puuid = ?
+         AND NOT EXISTS (SELECT 1 FROM summoner h WHERE ${HIDDEN} AND (${SAME_ACCOUNT}))
+       LIMIT 1`,
+    )
+    .get(puuid);
+}
+
+// A finished game also stays private if a hidden account only played in it.
+const SHOWN = `NOT EXISTS (SELECT 1 FROM summoner h
+    WHERE ${HIDDEN}
+      AND (${SAME_ACCOUNT}
         OR EXISTS (SELECT 1 FROM match_participants p
           WHERE p.game_id = g.game_id
             AND (p.puuid = h.puuid
@@ -137,24 +152,103 @@ function recordExtras(gameId: number, uploaderPuuid: string): Map<number, Record
     )
     .all(gameId) as (Record<string, number | null> & { participantId: number; puuid: string })[];
   const comeback = goldSwingsOf([gameId]).get(gameId) ?? 0;
-  const raw = db.prepare("SELECT raw_gz FROM games WHERE game_id = ?").pluck().get(gameId) as
-    | Buffer
-    | null
-    | undefined;
+  const raw = db
+    .prepare("SELECT raw_gz FROM games WHERE game_id = ? LIMIT 1")
+    .pluck()
+    .get(gameId) as Buffer | null | undefined;
   let payload: unknown = null;
   try {
     if (raw) payload = JSON.parse(zlib.gunzipSync(raw).toString("utf8"));
   } catch {
-    // An unreadable payload only means no total damage records from this game
+    // An unreadable payload leaves the raw record fields unavailable.
   }
+  type RawStats = Record<string, unknown>;
+  type RawPlayer = RawStats & { participantId?: number; stats?: RawStats };
+  type RawMatch = {
+    participants?: RawPlayer[];
+    gameStartTimestamp?: number;
+    gameEndTimestamp?: number;
+  };
+  const match = payload as (RawMatch & { info?: RawMatch }) | null;
+  const { participants, gameStartTimestamp, gameEndTimestamp } = match?.info ?? match ?? {};
+  const rawPlayers = Array.isArray(participants) ? participants : [];
+  const hasNumber = (value: unknown) => typeof value === "number" && Number.isFinite(value);
+  // Bit order matches the Ladder worker's record coverage contract.
+  const fields = [
+    "kills",
+    "deaths",
+    "assists",
+    "doubleKills",
+    "tripleKills",
+    "quadraKills",
+    "pentaKills",
+    "totalDamageDealtToChampions",
+    "totalDamageTaken",
+    "totalHeal",
+    "goldEarned",
+    "farm",
+    "damageDealtToTurrets",
+    "damageSelfMitigated",
+    "totalHealOnTeammates",
+    "totalDamageShieldedOnTeammates",
+    "timeCCingOthers",
+  ];
+  const missingCore = fields.reduce((mask, key, index) => {
+    const complete =
+      rawPlayers.length === 10 &&
+      rawPlayers.every((entry) => {
+        if (!entry) return false;
+        const stats = entry.stats ?? entry;
+        if (key === "farm") {
+          return (
+            hasNumber(stats.totalCreepScore) ||
+            (hasNumber(stats.totalMinionsKilled ?? entry.totalMinionsKilled) &&
+              hasNumber(stats.neutralMinionsKilled ?? entry.neutralMinionsKilled))
+          );
+        }
+        if (key === "totalHealOnTeammates") {
+          return hasNumber(
+            stats.totalHealsOnTeammates ??
+              stats.totalHealOnTeammates ??
+              entry.totalHealsOnTeammates ??
+              entry.totalHealOnTeammates,
+          );
+        }
+        return hasNumber(stats[key] ?? entry[key]);
+      });
+    return complete ? mask : mask | (1 << index);
+  }, 0);
+  // Whole days and seconds within the day fit older Workers' record field limit.
+  const dayMs = 86_400_000;
+  const timing: Record<string, number> =
+    typeof gameStartTimestamp === "number" &&
+    typeof gameEndTimestamp === "number" &&
+    Number.isSafeInteger(gameStartTimestamp) &&
+    Number.isSafeInteger(gameEndTimestamp) &&
+    gameStartTimestamp >= Date.UTC(2024, 0, 1) &&
+    gameEndTimestamp > gameStartTimestamp
+      ? {
+          gameStartDay: Math.floor(gameStartTimestamp / dayMs),
+          gameStartSeconds: (gameStartTimestamp % dayMs) / 1000,
+          gameEndDay: Math.floor(gameEndTimestamp / dayMs),
+          gameEndSeconds: (gameEndTimestamp % dayMs) / 1000,
+        }
+      : {};
   const kills = db.prepare(
     `SELECT timestamp_ms, victim_id FROM match_timeline_events
       WHERE game_id = ? AND event_type = 'CHAMPION_KILL' AND killer_id = ?
       ORDER BY timestamp_ms LIMIT 200`,
   );
+  // The recorder can use the saved account id while the roster uses the client id.
   const peaks = db
-    .prepare("SELECT stat, peak FROM live_stat_peaks WHERE game_id = ? AND puuid = ?")
-    .all(gameId, uploaderPuuid) as { stat: string; peak: number }[];
+    .prepare(
+      `SELECT p.stat, MAX(p.peak) AS peak FROM live_stat_peaks p
+         JOIN games g ON g.game_id = p.game_id
+        WHERE p.game_id = ? AND p.puuid IN (?, g.puuid)
+          AND p.stat IN (${peakKeys.map(() => "?").join(",")})
+        GROUP BY p.stat LIMIT ${peakKeys.length}`,
+    )
+    .all(gameId, uploaderPuuid, ...peakKeys) as { stat: string; peak: number }[];
   return new Map(
     rows.map(({ participantId, puuid, win, pentaKills, ...stats }) => {
       if (stats.fastestPentakill == null && pentaKills) {
@@ -171,17 +265,28 @@ function recordExtras(gameId: number, uploaderPuuid: string): Map<number, Record
         magicDamageAll: all?.[1],
         trueDamageAll: all?.[2],
         ...(puuid === uploaderPuuid &&
-          Object.fromEntries(
-            peaks
-              .filter(({ stat }) => peakKeys.has(`raw_${stat}`))
-              .map(({ stat, peak }) => [`raw_${stat}`, peak]),
-          )),
+          Object.fromEntries(peaks.map(({ stat, peak }) => [`raw_${stat}`, peak]))),
       };
       // The server drops the whole block over one value out of range
       const kept = Object.entries(values).filter(
         (e): e is [string, number] => typeof e[1] === "number" && e[1] > 0 && e[1] <= 10_000_000,
       );
-      return [participantId, Object.fromEntries(kept)];
+      const source = rawPlayers.find(
+        (entry, index) => (entry?.participantId ?? index + 1) === participantId,
+      );
+      const { firstBloodKill, turretKills } = source?.stats ?? source ?? {};
+      return [
+        participantId,
+        {
+          ...Object.fromEntries(kept),
+          ...timing,
+          ...(missingCore > 0 && { missingCore }),
+          ...(typeof firstBloodKill === "boolean" && { firstBlood: Number(firstBloodKill) }),
+          ...(typeof turretKills === "number" && Number.isInteger(turretKills) && turretKills >= 0
+            ? { turrets: turretKills }
+            : {}),
+        },
+      ];
     }),
   );
 }

@@ -411,6 +411,7 @@ export async function recordTick() {
     }
     recording.misses = 0;
     recording.snapshot = snap;
+    if (!recording.queueId && snap.game?.queueId) recording.queueId = snap.game.queueId;
     recording.championId ??= sessionChampionId(snap.session, recording.puuid);
     const t = snap.game?.timeSec ?? 0;
     collectExtras(recording, snap, t, sample);

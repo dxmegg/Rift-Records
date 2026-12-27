@@ -10,6 +10,7 @@ import { queueLabel } from "./QueueSelect";
 import { QualityValue } from "./QualityValue";
 import { SplashHero } from "./SplashHero";
 import { ScoreBreakdownTrigger } from "./ScoreBreakdownTooltip";
+import { MatchPanel, MatchRatingBadge } from "./MatchLayout";
 
 // Banner of the match page: team score, one sentence on the fight, and the picked player's
 // KDA and rating over the splash art. The art sits on the right and fades into the card.
@@ -20,6 +21,7 @@ export function MatchHero({
   focus,
   account,
   onBack,
+  actions,
   children,
 }: {
   detail: MatchDetail;
@@ -27,7 +29,8 @@ export function MatchHero({
   home: ParsedParticipant | undefined;
   focus: ParsedParticipant;
   account: string | undefined;
-  onBack: () => void;
+  onBack?: () => void;
+  actions?: ReactNode;
   children?: ReactNode;
 }) {
   const champData = useChampionData();
@@ -47,13 +50,20 @@ export function MatchHero({
   return (
     <SplashHero championId={focus.championId}>
       <div className="flex min-w-0 flex-col gap-6 pt-3 lg:col-span-2">
-        <button
-          type="button"
-          onClick={onBack}
-          className="w-fit rounded-item border border-line bg-black/45 px-3.5 py-1.5 text-nav font-medium text-lol-text-bright backdrop-blur transition-colors hover:bg-card-active"
-        >
-          ← Back
-        </button>
+        {(onBack || actions) && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="w-fit rounded-item border border-line bg-black/45 px-3.5 py-1.5 text-nav font-medium text-lol-text-bright backdrop-blur transition-colors hover:bg-card-active"
+              >
+                ← Back
+              </button>
+            )}
+            {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body text-lol-text-bright">
           <span>{queueLabel(detail.game.queue_id)}</span>
           {detail.game.game_version && <span>· Patch {formatPatch(detail.game.game_version)}</span>}
@@ -89,7 +99,7 @@ export function MatchHero({
               </p>
             )}
           </div>
-          <div className="flex items-center gap-4 rounded-panel border border-white/10 bg-bg-base/80 px-5 py-4 backdrop-blur-sm">
+          <MatchPanel className="flex items-center gap-4 rounded-panel bg-bg-base/80 py-4 backdrop-blur-sm">
             <div>
               <div className="text-body font-semibold text-lol-text-bright">
                 {champion} ·{" "}
@@ -109,29 +119,21 @@ export function MatchHero({
                 {focus.assists}
               </div>
             </div>
-            {!remake && score != null && (
-              <div
-                className="grid size-[58px] place-items-center rounded-full text-[22px] font-bold text-lol-text-bright"
-                style={{
-                  background: `conic-gradient(var(--theme-assist) ${score}%, rgba(255,255,255,0.1) 0)`,
-                }}
-              >
-                <span className="grid size-[48px] place-items-center rounded-full bg-bg-base">
-                  {own ? (
-                    <ScoreBreakdownTrigger
-                      plain
-                      score={score}
-                      badge={focus.score_badge ?? null}
-                      gameId={detail.game.game_id}
-                      account={account}
-                    />
-                  ) : (
-                    <CountUp value={score.toFixed(0)} />
-                  )}
-                </span>
-              </div>
-            )}
-          </div>
+            {!remake &&
+              score != null &&
+              (own ? (
+                <ScoreBreakdownTrigger
+                  inline
+                  score={score}
+                  badge={focus.score_badge ?? null}
+                  gameId={detail.game.game_id}
+                  participantId={focus.participantId}
+                  account={account}
+                />
+              ) : (
+                <MatchRatingBadge score={score} />
+              ))}
+          </MatchPanel>
         </div>
         {children}
       </div>
