@@ -6,7 +6,93 @@ import { damageToAll } from "../../shared/match-extras";
 import { pentakillMs } from "../../shared/match-insights";
 import { db } from "../db";
 import { goldSwingsOf } from "./gold-swings";
+import { getGameExtra } from "./live-stats";
 import { HAS_FULL_DATA } from "./timeline";
+import { extractRunes } from "./payload-parse";
+
+type RuneSetup = {
+  primaryStyle: number;
+  secondaryStyle: number;
+  runes: number[];
+  shards?: number[];
+};
+
+function readRuneSetup(player: unknown): RuneSetup | undefined {
+  try {
+    const { runeIds, primaryStyle, secondaryStyle, statShardIds } = extractRunes(player);
+    if (!primaryStyle || !secondaryStyle || primaryStyle === secondaryStyle) return;
+    if (runeIds.length !== 8 || runeIds[0] !== primaryStyle || runeIds[5] !== secondaryStyle)
+      return;
+    const runes = [...runeIds.slice(1, 5), ...runeIds.slice(6)];
+    const validId = (id: number) => Number.isSafeInteger(id) && id > 0 && id <= 100_000;
+    if (![primaryStyle, secondaryStyle, ...runes].every(validId) || new Set(runes).size !== 6)
+      return;
+    return {
+      primaryStyle,
+      secondaryStyle,
+      runes,
+      ...(statShardIds.length === 3 && statShardIds.every(validId) ? { shards: statShardIds } : {}),
+    };
+  } catch {
+    // A malformed perks block does not make the rest of the match unusable.
+    return undefined;
+  }
+}
+
+type LadderRosterRow = Record<string, string | number | null> & { participantId: number };
+
+function fullRuneSetups(gameId: number, platform: string, roster: LadderRosterRow[]) {
+  type Summary = {
+    participants?: {
+      puuid?: string;
+      participantId?: number;
+      teamId?: number;
+      championId?: number;
+    }[];
+  };
+  const setups = new Map<string, RuneSetup>();
+  for (const kind of ["sgp_summary", "match_v5"]) {
+    try {
+      const payload = getGameExtra(gameId, kind) as
+        | (Summary & { info?: Summary; metadata?: { matchId?: string } })
+        | null;
+      const players = (payload?.info ?? payload)?.participants;
+      if (!Array.isArray(players)) continue;
+      if (
+        kind === "match_v5" &&
+        payload?.metadata?.matchId !== `${platform.toUpperCase()}_${gameId}`
+      )
+        continue;
+      const bySlot = new Map(players.map((player) => [player?.participantId, player]));
+      // Match-V5 can use different PUUIDs. Only fall back to slots when the platform, match
+      // and the entire roster's team and champion assignments agree with the LCU game.
+      const confirmedSlots =
+        kind === "match_v5" &&
+        players.length === 10 &&
+        bySlot.size === 10 &&
+        roster.every((row) => {
+          const player = bySlot.get(row.participantId);
+          return (
+            player &&
+            player.teamId === row.teamId &&
+            player.championId === row.championId &&
+            !roster.some((other) => other.puuid === player.puuid && other !== row)
+          );
+        });
+      for (const row of roster) {
+        if (typeof row.puuid !== "string" || setups.get(row.puuid)?.shards) continue;
+        const player =
+          players.find((candidate) => candidate?.puuid === row.puuid) ??
+          (confirmedSlots ? bySlot.get(row.participantId) : undefined);
+        const setup = readRuneSetup(player);
+        if (setup && (setup.shards || !setups.has(row.puuid))) setups.set(row.puuid, setup);
+      }
+    } catch {
+      // An unreadable enriched summary leaves the local match payload available.
+    }
+  }
+  return setups;
+}
 
 // The score line goes out once. Old uploads can only be completed with record stats.
 const FULL_DATA_WAIT_MS = 24 * 60 * 60 * 1000;
@@ -22,7 +108,13 @@ export interface LadderMatch {
   gameCreation: number;
   gameDuration: number;
   gameVersion: string;
-  participants: Record<string, string | number | boolean | null | Record<string, number>>[];
+  participants: (Record<
+    string,
+    string | number | boolean | null | Record<string, number> | RuneSetup
+  > & {
+    extra: Record<string, number>;
+    runeSetup?: RuneSetup;
+  })[];
 }
 
 // Ten named players with League client ids (36 characters). A game can also hold 78-character Riot
@@ -50,14 +142,14 @@ const SAME_ACCOUNT = `h.puuid = s.puuid
         OR (LOWER(TRIM(h.game_name)) = LOWER(TRIM(s.game_name))
           AND LOWER(TRIM(h.tag_line)) = LOWER(TRIM(s.tag_line)))`;
 
-export function canShareLive(puuid: string): boolean {
-  return !!db
+export function ladderLiveAccount(puuid: string): { platform: string | null } | undefined {
+  return db
     .prepare(
-      `SELECT 1 FROM summoner s WHERE s.puuid = ?
+      `SELECT LOWER(s.platform) AS platform FROM summoner s WHERE s.puuid = ?
          AND NOT EXISTS (SELECT 1 FROM summoner h WHERE ${HIDDEN} AND (${SAME_ACCOUNT}))
        LIMIT 1`,
     )
-    .get(puuid);
+    .get(puuid) as { platform: string | null } | undefined;
 }
 
 // A finished game also stays private if a hidden account only played in it.
@@ -76,10 +168,19 @@ export function pendingLadderGames(
   limit: number,
   aramSince = Infinity,
   recordsOnly = false,
+  includeRuneBackfill = false,
 ): number[] {
   // Only the original sender may complete a game. Imported, rejected and duplicate games stay out.
   const pending = recordsOnly
-    ? "EXISTS (SELECT 1 FROM ladder_uploads u WHERE u.game_id = g.game_id AND u.result = 'created')"
+    ? `EXISTS (SELECT 1 FROM ladder_uploads u WHERE u.game_id = g.game_id AND (u.result = 'created'
+         ${
+           includeRuneBackfill
+             ? `OR (g.queue_id = ${QUEUE_ID_ARAM} AND (u.result = 'recorded'
+           OR (u.result = 'recorded-runes' AND EXISTS (SELECT 1 FROM post_game_data p
+             WHERE p.game_id = g.game_id AND p.kind IN ('sgp_summary', 'match_v5')
+               AND p.recorded_at >= u.done_at))))`
+             : ""
+         }))`
     : "NOT EXISTS (SELECT 1 FROM ladder_uploads u WHERE u.game_id = g.game_id)";
   const rows = db
     .prepare(
@@ -122,7 +223,7 @@ const challenge = (key: string, name: string) =>
 
 // The stats of the server's record list beyond the score line (EXTRA_STATS and RAW_STATS in
 // rift-ladder/src/schema.ts). A 0 or a missing value sets no record, so it is left out.
-function recordExtras(gameId: number, uploaderPuuid: string): Map<number, Record<string, number>> {
+function recordExtras(gameId: number, uploaderPuuid: string, includeRunes: boolean) {
   const rows = db
     .prepare(
       `SELECT mp.participant_id AS participantId, mp.puuid, mp.win, mp.penta_kills AS pentaKills,
@@ -172,6 +273,13 @@ function recordExtras(gameId: number, uploaderPuuid: string): Map<number, Record
   const match = payload as (RawMatch & { info?: RawMatch }) | null;
   const { participants, gameStartTimestamp, gameEndTimestamp } = match?.info ?? match ?? {};
   const rawPlayers = Array.isArray(participants) ? participants : [];
+  const runeSetups = new Map<number, RuneSetup>();
+  if (includeRunes) {
+    for (const [index, player] of rawPlayers.entries()) {
+      const setup = readRuneSetup(player);
+      if (setup) runeSetups.set(player.participantId ?? index + 1, setup);
+    }
+  }
   const hasNumber = (value: unknown) => typeof value === "number" && Number.isFinite(value);
   // Bit order matches the Ladder worker's record coverage contract.
   const fields = [
@@ -249,7 +357,7 @@ function recordExtras(gameId: number, uploaderPuuid: string): Map<number, Record
         GROUP BY p.stat LIMIT ${peakKeys.length}`,
     )
     .all(gameId, uploaderPuuid, ...peakKeys) as { stat: string; peak: number }[];
-  return new Map(
+  const extras = new Map(
     rows.map(({ participantId, puuid, win, pentaKills, ...stats }) => {
       if (stats.fastestPentakill == null && pentaKills) {
         const ms = pentakillMs(
@@ -289,10 +397,14 @@ function recordExtras(gameId: number, uploaderPuuid: string): Map<number, Record
       ];
     }),
   );
+  return { extras, runeSetups };
 }
 
 // Null when the game is not sendable (see pendingLadderGames) or is gone
-export function ladderMatch(gameId: number): { uploaderPuuid: string; match: LadderMatch } | null {
+export function ladderMatch(
+  gameId: number,
+  includeRunes = true,
+): { uploaderPuuid: string; match: LadderMatch } | null {
   const game = db
     .prepare(
       `SELECT ${UPLOADER} AS uploaderPuuid, LOWER(s.platform) AS platform, g.queue_id AS queueId,
@@ -330,7 +442,7 @@ export function ladderMatch(gameId: number): { uploaderPuuid: string; match: Lad
         ORDER BY participant_id
         LIMIT 10`,
     )
-    .all(gameId) as (Record<string, string | number | null> & { participantId: number })[];
+    .all(gameId) as LadderRosterRow[];
   const augments = db
     .prepare(
       `SELECT participant_id AS participantId, slot, augment_id AS augmentId
@@ -339,7 +451,9 @@ export function ladderMatch(gameId: number): { uploaderPuuid: string; match: Lad
         LIMIT 100`,
     )
     .all(gameId) as { participantId: number; slot: number; augmentId: number }[];
-  const extras = recordExtras(gameId, game.uploaderPuuid);
+  const sendRunes = includeRunes && game.queueId === QUEUE_ID_ARAM;
+  const { extras, runeSetups } = recordExtras(gameId, game.uploaderPuuid, sendRunes);
+  const fullRunes = sendRunes ? fullRuneSetups(gameId, game.platform, rows) : undefined;
   const participants = rows.map(({ participantId, ...row }) => {
     const sent: LadderMatch["participants"][number] = {
       ...row,
@@ -350,6 +464,10 @@ export function ladderMatch(gameId: number): { uploaderPuuid: string; match: Lad
       const taken = augments.find((a) => a.participantId === participantId && a.slot === slot);
       sent[`playerAugment${slot}`] = taken?.augmentId ?? 0;
     }
+    const enriched = typeof row.puuid === "string" ? fullRunes?.get(row.puuid) : undefined;
+    const local = runeSetups.get(participantId);
+    const runeSetup = enriched?.shards ? enriched : local?.shards ? local : (enriched ?? local);
+    if (runeSetup) sent.runeSetup = runeSetup;
     return sent;
   });
   const { uploaderPuuid, ...match } = game;
@@ -365,12 +483,20 @@ export function ladderRecordPatch({
     platform,
     gameId,
     uploaderPuuid,
-    participants: participants.map(({ puuid, extra }) => ({ puuid, extra })),
+    participants: participants.map(({ puuid, extra, runeSetup }) => ({
+      puuid,
+      extra,
+      ...(runeSetup && { runeSetup }),
+    })),
   };
 }
 
-export function markLadderUpload(gameId: number, result: LadderResult | "recorded"): void {
+export function markLadderUpload(
+  gameId: number,
+  result: LadderResult | "recorded" | "recorded-runes",
+  doneAt = Date.now(),
+): void {
   db.prepare(
     "INSERT OR REPLACE INTO ladder_uploads (game_id, done_at, result) VALUES (?, ?, ?)",
-  ).run(gameId, Date.now(), result);
+  ).run(gameId, doneAt, result);
 }

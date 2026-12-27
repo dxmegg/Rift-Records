@@ -6,7 +6,7 @@ import { currentTransfer } from "./activity";
 import { confirm, whenConfirmReady } from "./confirm";
 import { getSetting, setSetting } from "./db";
 import {
-  canShareLive,
+  ladderLiveAccount,
   ladderMatch,
   ladderRecordPatch,
   markLadderUpload,
@@ -15,6 +15,7 @@ import {
 import { logNetwork } from "./logger";
 import {
   ladderAction,
+  LADDER_PLATFORMS,
   isLeaderboard,
   isLadderRecords,
   LADDER_BASE_URL,
@@ -81,6 +82,22 @@ async function request(
   }
 }
 
+let telemetryCheck: { until: number; ready: Promise<boolean> } | undefined;
+let lastTelemetrySupport = false;
+function ladderSupportsTelemetry(refresh = false): Promise<boolean> {
+  if (refresh || !telemetryCheck || telemetryCheck.until <= Date.now()) {
+    telemetryCheck = {
+      until: Date.now() + 60_000,
+      ready: request("/api/health", { method: "GET", cache: "no-store" }).then((response) => {
+        if (!response?.ok) return !refresh && lastTelemetrySupport;
+        lastTelemetrySupport = response.headers.get("Rift-Ladder-Telemetry") === "runes,lobbies";
+        return lastTelemetrySupport;
+      }),
+    };
+  }
+  return telemetryCheck.ready;
+}
+
 // Read-only and without the token
 async function read<T>(
   path: string,
@@ -140,14 +157,20 @@ const timedOut = new Set<number>();
 let blocked = false;
 
 async function send(): Promise<void> {
+  if (!sharing() || blocked) return;
+  const telemetry = await ladderSupportsTelemetry();
   let errorsInRow = 0;
   while (!blocked && sharing() && errorsInRow < LADDER_MAX_SERVER_ERRORS) {
     const since = Number(getSetting("ladder_since") || Date.now());
     // One more than the skipped ones, so a game ready to be sent is found if there is one
     const next = (recordsOnly: boolean) =>
-      pendingLadderGames(since, failed.size + held.size + 1, aramSince(), recordsOnly).find(
-        (id) => !failed.has(id) && !held.has(id),
-      );
+      pendingLadderGames(
+        since,
+        failed.size + held.size + 1,
+        aramSince(),
+        recordsOnly,
+        telemetry,
+      ).find((id) => !failed.has(id) && !held.has(id));
     const fresh = next(false);
     const recordsOnly = fresh === undefined;
     const gameId = fresh ?? next(true);
@@ -156,7 +179,8 @@ async function send(): Promise<void> {
     // The switch may have been turned off while registering
     if (!token || !sharing()) return;
     // Read after the wait: a game deleted meanwhile is not sent
-    const upload = ladderMatch(gameId);
+    const snapshotAt = Date.now();
+    const upload = ladderMatch(gameId, telemetry);
     // Changed meanwhile: left unmarked, the next run looks again
     if (!upload) return;
     const response = await request(
@@ -169,6 +193,14 @@ async function send(): Promise<void> {
       () => (timedOut.has(gameId) ? failed : timedOut).add(gameId),
     );
     if (!response || !sharing() || getSetting("ladder_token") !== token) return;
+    if (
+      response.status === 400 &&
+      telemetry &&
+      upload.match.queueId === QUEUE_ID_ARAM &&
+      !(await ladderSupportsTelemetry(true))
+    )
+      return;
+    if (!sharing() || getSetting("ladder_token") !== token) return;
     blocked = response.status === 403;
     const action = ladderAction(response.status);
     if (action === "stop") return;
@@ -184,7 +216,9 @@ async function send(): Promise<void> {
     }
     errorsInRow = 0;
     if (action === "rejected") console.warn("[ladder] the server refused a game");
-    markLadderUpload(gameId, recordsOnly || action === "created" ? "recorded" : action);
+    const recorded =
+      telemetry && upload.match.queueId === QUEUE_ID_ARAM ? "recorded-runes" : "recorded";
+    markLadderUpload(gameId, recordsOnly || action === "created" ? recorded : action, snapshotAt);
   }
 }
 
@@ -227,7 +261,7 @@ async function askOnce(win: BrowserWindow): Promise<void> {
   const response = await confirm(win, {
     tone: "info",
     message: "Share your Mayhem and ARAM games with the online ranking?",
-    detail: `From now on, the app can send each ARAM Mayhem and ARAM game you play to a public ranking at ${LADDER_SITE_URL}, where anyone can see it. A sent game holds the Riot IDs, player IDs and stats of all ten players. Games played before you agree are never sent. While you are in such a game, the ranking's Live games page also shows your name, champion and game time. You can turn this off in Settings → General; games already sent stay on the ranking.`,
+    detail: `From now on, the app can send each ARAM Mayhem and ARAM game you play to a public ranking at ${LADDER_SITE_URL}. A sent game holds the Riot IDs, player IDs and stats of all ten players, including recorded rune setups in normal ARAM. Games played before you agree are never sent. Live games shows your name, champion and game time. The server uses the region and match ID privately to count a shared lobby once. Turning sharing off in Settings → General stops future uploads. Games already sent stay on the ranking.`,
     buttons: ["Share games", "Don't share"],
     defaultId: 1,
     cancelId: -1,
@@ -243,7 +277,7 @@ async function tellAboutLive(win: BrowserWindow): Promise<void> {
   const response = await confirm(win, {
     tone: "info",
     message: "The online ranking now shows live games",
-    detail: `While you are in an ARAM Mayhem or ARAM game, ${LADDER_SITE_URL} shows your name, champion and game time on its Live games page. Turning off sharing in Settings → General stops this.`,
+    detail: `While you are in an ARAM Mayhem or ARAM game, ${LADDER_SITE_URL} shows your name, champion and game time. The server uses the region and match ID privately to count a shared lobby once. Turning off sharing in Settings → General stops this.`,
     buttons: ["OK", "Stop sharing"],
     defaultId: 0,
     cancelId: -1,
@@ -256,22 +290,40 @@ const LIVE_EVERY_MS = 60_000;
 let liveSentAt = 0;
 
 // Called on every recorder tick; one report a minute goes out. A lost one is not retried.
-export function sendLadderLive(game: {
+export async function sendLadderLive(game: {
   uploaderPuuid: string;
   championId: number;
   queueId: number;
+  gameId: number;
   gameTime: number;
-}): void {
+}): Promise<void> {
   if (!sharing() || getSetting("ladder_live_notice") !== "true") return;
   if (!MAYHEM_QUEUE_IDS.includes(game.queueId) && game.queueId !== QUEUE_ID_ARAM) return;
   // Without a token nothing was ever sent, and the server only shows players it knows
   const token = getSetting("ladder_token");
   if (!token || blocked || Date.now() - liveSentAt < LIVE_EVERY_MS) return;
-  if (!canShareLive(game.uploaderPuuid)) return;
+  const account = ladderLiveAccount(game.uploaderPuuid);
+  if (!account) return;
+  const { gameId, ...report } = game;
+  const lobby =
+    account.platform &&
+    LADDER_PLATFORMS.includes(account.platform) &&
+    Number.isSafeInteger(gameId) &&
+    gameId > 0
+      ? { platform: account.platform, gameId }
+      : undefined;
   liveSentAt = Date.now();
-  void request("/api/live", {
+  const supported = await ladderSupportsTelemetry();
+  if (
+    !sharing() ||
+    blocked ||
+    getSetting("ladder_token") !== token ||
+    !ladderLiveAccount(game.uploaderPuuid)
+  )
+    return;
+  await request("/api/live", {
     headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-    body: JSON.stringify(game),
+    body: JSON.stringify({ ...report, lobby: supported ? lobby : undefined }),
   });
 }
 

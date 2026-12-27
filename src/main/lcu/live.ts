@@ -234,9 +234,15 @@ export function isRecording(): boolean {
 export function currentGame() {
   const snap = recording?.snapshot;
   if (!recording || !snap || recording.misses > 0) return null;
-  const { puuid: uploaderPuuid, championId, queueId } = recording;
+  const { puuid: uploaderPuuid, championId, queueId, gameId } = recording;
   if (championId == null || queueId == null) return null;
-  return { uploaderPuuid, championId, queueId, gameTime: Math.floor(snap.game?.timeSec ?? 0) };
+  return {
+    uploaderPuuid,
+    championId,
+    queueId,
+    gameId,
+    gameTime: Math.floor(snap.game?.timeSec ?? 0),
+  };
 }
 
 export function persistRecording(final = false) {
