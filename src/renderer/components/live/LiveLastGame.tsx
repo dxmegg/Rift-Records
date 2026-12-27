@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { MatchDetail } from "../../../shared/api";
 import {
@@ -14,33 +14,26 @@ import { useActiveMode } from "../../hooks/useActiveMode";
 import { MODES } from "../../lib/dataMode";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import { useIpc, useScopedIpc } from "../../hooks/useIpc";
-import {
-  formatMatchLength,
-  formatNumber,
-  formatTimeAgo,
-  gameEndedAt,
-  kdaRatio,
-} from "../../lib/format";
-import { homeOf, teamOf } from "../../lib/matchPlayers";
+import { formatMatchLength, formatNumber } from "../../lib/format";
+import { teamOf } from "../../lib/matchPlayers";
 import { parseParticipants } from "../../lib/participants";
 import AugmentIcon from "../AugmentIcon";
 import { FilterChip } from "../FilterChip";
 import ChampionIcon from "../ChampionIcon";
 import ItemIcon from "../ItemIcon";
 import { MatchDeaths } from "../MatchDeaths";
+import { MatchHeading } from "../MatchHeading";
+import { MatchHero } from "../MatchHero";
+import { MatchPanel, MatchTabs } from "../MatchLayout";
+import { MatchTeamStrip } from "../MatchPlayerCards";
 import { MatchPostGame } from "../MatchPostGame";
-import MatchScoreboard from "../MatchScoreboard";
-import { MatchTable } from "../MatchTable";
-import { Panel } from "../Panel";
 import { PageHeader } from "../SplashHero";
-import { CHIP } from "../StatHeader";
 import { queueLabel, scopeLabel } from "../QueueSelect";
 import { Breakdown } from "../ScoreBreakdownTooltip";
 import { SegmentedControl } from "../SegmentedControl";
 import { ShareImage, ShareStats } from "../ShareImage";
 import { GameMoved } from "./GameMoved";
 import { PeakStats } from "./PeakStats";
-import { Title } from "./shared";
 
 type Tab = "overview" | "deaths" | "stats";
 const TABS = [
@@ -55,11 +48,11 @@ function Message({ children, hero = false }: { children: ReactNode; hero?: boole
   return (
     <>
       {hero && <PageHeader artKey="Ahri" title="Last Game" />}
-      <Panel variant="tile">
+      <MatchPanel>
         <p className="text-body text-lol-text" role="status">
           {children}
         </p>
-      </Panel>
+      </MatchPanel>
     </>
   );
 }
@@ -102,11 +95,11 @@ function Metric({
         : "bad";
   const colour = TONE[tone];
   return (
-    <div className="min-w-0 px-[var(--theme-space-panel)] py-0.5">
+    <div className="min-w-0 px-4 py-0.5">
       <div className="text-stat-label font-[510] tracking-[-0.015em] text-lol-text-bright/85">
         {label}
       </div>
-      <div className="mt-[7px] text-[clamp(25px,2.05vw,42px)] font-[615] leading-[1.12] tracking-[-0.047em] tabular-nums text-lol-text-bright">
+      <div className="mt-1 text-[clamp(24px,1.8vw,36px)] font-[615] leading-tight tracking-[-0.04em] tabular-nums text-lol-text-bright">
         {value}
       </div>
       {standing && (
@@ -144,7 +137,7 @@ function HeaderTiles({ game }: { game: LastGame }) {
   const { current, baseline } = game;
   const extra = standoutStat(current, baseline);
   return (
-    <div className="grid grid-cols-2 gap-y-5 divide-line rounded-panel border border-line bg-[color-mix(in_srgb,var(--theme-bg)_86%,transparent)] py-[25px] backdrop-blur-md sm:grid-cols-3 xl:grid-cols-5 xl:divide-x">
+    <MatchPanel className="grid grid-cols-2 gap-y-4 divide-line px-0 py-4 sm:grid-cols-3 xl:grid-cols-5 xl:divide-x">
       <Metric
         label="Rift Rating"
         value={whole(current.score)}
@@ -191,7 +184,7 @@ function HeaderTiles({ game }: { game: LastGame }) {
       ) : (
         <Metric label="Damage dealt" value={whole(current.damage)} />
       )}
-    </div>
+    </MatchPanel>
   );
 }
 
@@ -315,29 +308,14 @@ function Game({
 }) {
   const champData = useChampionData();
   const [tab, setTab] = useState<Tab>("overview");
-  // The highlighted scoreboard row; yours until another one is clicked
-  const [focusId, setFocusId] = useState<number | null>(null);
-  const [puuids, setPuuids] = useState<string[] | null>(null);
-  useEffect(() => {
-    window.api
-      .getAllSummonerPuuids()
-      .then(setPuuids)
-      // Only the highlight of your other accounts depends on it
-      .catch(() => {});
-  }, []);
-
-  const players = parseParticipants(detail.participants, puuids);
+  const players = parseParticipants(detail.participants, [game.puuid]);
   const self = players.find((p) => p.puuid === game.puuid);
   const champion = getChampionName(champData, game.championId);
-  const mode = queueLabel(detail.game.queue_id);
   const ownScope = MAYHEM_QUEUE_IDS.includes(detail.game.queue_id)
     ? QUEUE_SCOPE_MAYHEM
     : detail.game.queue_id;
   if (!self) return <Message>Your row is missing from this match.</Message>;
 
-  const win = !!self.win;
-  const kills = (mine: boolean) =>
-    players.filter((p) => (p.teamId === self.teamId) === mine).reduce((n, p) => n + p.kills, 0);
   const items = [0, 1, 2, 3, 4, 5, 6]
     .map((i) => detail.stats[`item${i}` as "item0"])
     .filter((id): id is number => typeof id === "number" && id > 0);
@@ -346,83 +324,15 @@ function Game({
 
   return (
     <>
-      <PageHeader
-        titleStyle="live"
-        artKey="Ahri"
-        title="Last Game"
-        championId={game.championId}
-        chips={
+      <MatchHero
+        detail={detail}
+        players={players}
+        home={self}
+        focus={self}
+        account={game.puuid}
+        actions={
           <>
-            <span className={CHIP}>
-              <span className="h-1.5 w-1.5 rounded-full bg-lavender" />
-              {mode}
-            </span>
-            <span className={CHIP}>
-              {new Date(gameEndedAt(detail.game)).toLocaleDateString("en-GB", {
-                day: "numeric",
-                month: "short",
-              })}
-            </span>
-          </>
-        }
-      >
-        <div className="flex w-full flex-col gap-5">
-          <div className="flex flex-wrap items-center gap-x-9 gap-y-4">
-            <div className="flex items-center gap-4">
-              <ChampionIcon championId={game.championId} size={82} className="rounded-item" />
-              <div>
-                <div
-                  className={`text-body font-semibold ${win ? "text-lol-win" : "text-lol-loss-text"}`}
-                >
-                  {win ? "Victory" : "Defeat"} · {formatMatchLength(detail.game.game_duration)}
-                </div>
-                <div className="text-[clamp(22px,1.9vw,36px)] font-[615] leading-tight tracking-[-0.04em] text-lol-text-bright">
-                  {champion}
-                </div>
-                <div className="text-caption text-lol-text">
-                  {mode} · {formatTimeAgo(gameEndedAt(detail.game))}
-                </div>
-              </div>
-            </div>
-            <div>
-              <div className="text-[clamp(26px,2.3vw,44px)] font-[615] leading-none tracking-[-0.04em] tabular-nums text-lol-text-bright">
-                {self.kills} / <span className="text-lol-loss-text">{self.deaths}</span> /{" "}
-                {self.assists}
-              </div>
-              <div className="mt-1.5 text-caption text-lol-text">
-                {kdaRatio(self.kills, self.deaths, self.assists)} KDA
-              </div>
-            </div>
-            {/* Arena has many teams, so there is no one score to show */}
-            {!self.playerSubteamId && (
-              <div>
-                <div className="text-[clamp(26px,2.3vw,44px)] font-[615] leading-none tracking-[-0.04em] tabular-nums">
-                  <span className={win ? "text-lol-win" : "text-lol-loss-text"}>{kills(true)}</span>
-                  <span className="mx-2 text-fg-subtle">:</span>
-                  <span className={win ? "text-lol-loss-text" : "text-lol-win"}>
-                    {kills(false)}
-                  </span>
-                </div>
-                <div className="mt-1.5 text-caption text-lol-text">Team kills</div>
-              </div>
-            )}
-            {detail.augments.length + items.length > 0 && (
-              <div className="flex flex-col gap-2 rounded-card border border-line bg-black/45 p-2.5 backdrop-blur">
-                {detail.augments.length > 0 && (
-                  <div className="flex gap-1.5">
-                    {detail.augments.map((a) => (
-                      <AugmentIcon key={a.slot} augmentId={a.augment_id} size={40} />
-                    ))}
-                  </div>
-                )}
-                <div className="flex flex-wrap gap-1">
-                  {items.map((id, i) => (
-                    <ItemIcon key={`${id}-${i}`} itemId={id} size={38} />
-                  ))}
-                </div>
-              </div>
-            )}
-            <ShareImage names className="ml-auto !px-4 !py-2 !text-nav">
+            <ShareImage names className="!px-4 !py-2 !text-nav">
               {(showNames) => (
                 <GameCard detail={detail} players={players} self={self} showNames={showNames} />
               )}
@@ -434,46 +344,61 @@ function Game({
             >
               Full match <span aria-hidden>↗</span>
             </Link>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <SegmentedControl
-              label="Compare with"
-              value={versus}
-              onChange={(v) => v && onVersus(v)}
-              options={VERSUS_OPTIONS}
-            />
-            <p className="text-body text-lol-text">
-              {!baseline
-                ? `No other ${champion} games ${versus === "mine" ? "of yours " : ""}to compare with yet.`
-                : `Compared with ${formatNumber(baseline.games)} other ${champion} games ${
-                    versus === "mine" ? "of yours" : "from all players"
-                  } in ${scopeLabel(baseline.queue)}${
-                    baseline.queue === ownScope
-                      ? ""
-                      : ` (under ${MIN_BASELINE_GAMES} in ${scopeLabel(ownScope)}, so the mode with most ${champion} games is used)`
-                  }.`}
-            </p>
-          </div>
-          <HeaderTiles game={game} />
+          </>
+        }
+      >
+        <MatchTeamStrip players={players} self={self} remake={!!detail.game.is_remake} />
+      </MatchHero>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <SegmentedControl
-            label="Last game view"
-            size="lg"
-            value={tab}
-            onChange={(v) => v && setTab(v)}
-            options={TABS}
+            label="Compare with"
+            value={versus}
+            onChange={(v) => v && onVersus(v)}
+            options={VERSUS_OPTIONS}
           />
+          <p className="text-body text-lol-text">
+            {!baseline
+              ? `No other ${champion} games ${versus === "mine" ? "of yours " : ""}to compare with yet.`
+              : `Compared with ${formatNumber(baseline.games)} other ${champion} games ${
+                  versus === "mine" ? "of yours" : "from all players"
+                } in ${scopeLabel(baseline.queue)}${
+                  baseline.queue === ownScope
+                    ? ""
+                    : ` (under ${MIN_BASELINE_GAMES} in ${scopeLabel(ownScope)}, so the mode with most ${champion} games is used)`
+                }.`}
+          </p>
         </div>
-      </PageHeader>
+        {detail.augments.length + items.length > 0 && (
+          <MatchPanel className="flex flex-wrap items-center gap-3 px-2.5 py-2">
+            {detail.augments.length > 0 && (
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Your augments">
+                {detail.augments.map((augment) => (
+                  <AugmentIcon key={augment.slot} augmentId={augment.augment_id} size={28} />
+                ))}
+              </div>
+            )}
+            {items.length > 0 && (
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Your items">
+                {items.map((id, i) => (
+                  <ItemIcon key={`${id}-${i}`} itemId={id} size={28} />
+                ))}
+              </div>
+            )}
+          </MatchPanel>
+        )}
+      </div>
+      <HeaderTiles game={game} />
+      <MatchTabs label="Last game view" value={tab} onChange={setTab} options={TABS} />
 
       {tab === "overview" && (
         <>
           <GameMoved game={game} players={players} self={self} queue={queue} account={account} />
-          <Panel variant="tile">
-            <h2 className="mb-4 text-section font-semibold tracking-tight text-lol-text-bright">
-              Rating breakdown
-            </h2>
+          <MatchPanel className="flex flex-col gap-3">
+            <MatchHeading title="Rating breakdown" />
             {rating ? (
-              <div>
+              <div className="min-w-0">
                 <Breakdown
                   breakdown={rating}
                   queueId={detail.game.queue_id}
@@ -481,38 +406,25 @@ function Game({
                   championName={champion}
                   lobby={players.length}
                   onlyPuuid={versus === "mine" ? account : undefined}
+                  showPlaystyle
                 />
               </div>
             ) : (
               <p className="text-body text-lol-text">No rating breakdown for this game.</p>
             )}
-          </Panel>
-          {new Set(players.map(teamOf)).size > 2 ? (
-            <MatchScoreboard detail={detail} champData={champData} puuids={puuids} />
-          ) : (
-            <MatchTable
-              players={players}
-              home={homeOf(players, game.puuid)}
-              focus={players.find((p) => p.participantId === focusId) ?? self}
-              onFocus={setFocusId}
-              patch={detail.game.game_version}
-              showAugments={players.some((p) => p.augments.length > 0)}
-              labels={["Your team", "Opponents"]}
-            />
-          )}
+          </MatchPanel>
           <MatchPostGame data={detail.postGame} players={players} />
         </>
       )}
       {tab === "deaths" && <Deaths gameId={game.gameId} players={players} self={self} />}
       {tab === "stats" && (
-        <Panel variant="tile">
-          <Title
-            aside={<span className="text-body text-lol-text">Recorded live while you played</span>}
-          >
-            Your stats at the end of this game
-          </Title>
+        <MatchPanel className="flex flex-col gap-3">
+          <MatchHeading
+            title="Your stats at the end of this game."
+            note="Recorded live while you played"
+          />
           <PeakStats gameId={game.gameId} championId={game.championId} />
-        </Panel>
+        </MatchPanel>
       )}
     </>
   );

@@ -66,6 +66,7 @@ export function MatchTable({
   patch,
   showAugments,
   labels,
+  remake,
 }: {
   players: ParsedParticipant[];
   home: ParsedParticipant | undefined;
@@ -75,6 +76,7 @@ export function MatchTable({
   showAugments: boolean;
   // Caption per team, home first
   labels: string[];
+  remake: boolean;
 }) {
   const champData = useChampionData();
   const columns = `${BASE} ${showAugments ? AUGMENTS : ITEMS} gap-x-1.5 @min-[1150px]:gap-x-3`;
@@ -116,9 +118,11 @@ export function MatchTable({
               <div className="flex items-center gap-2.5 px-4 pt-4 text-body font-bold">
                 <span className={`size-2.5 rounded-full ${bar}`} />
                 <span className="text-lol-text-bright">{labels[i] ?? `Team ${i + 1}`}</span>
-                <span className={won ? "text-lol-win" : "text-lol-loss-text"}>
-                  {won ? "Victory" : "Defeat"}
-                </span>
+                {!remake && (
+                  <span className={won ? "text-lol-win" : "text-lol-loss-text"}>
+                    {won ? "Victory" : "Defeat"}
+                  </span>
+                )}
               </div>
               <div className={`grid ${columns} items-center px-4 py-3`}>
                 <span className={cell}>Player</span>
