@@ -1,375 +1,636 @@
-import { useMemo, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type Key, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { OwnedRunePage, RuneData, RuneTreeLayout } from "../../shared/api";
-import { isAugmentQueue, qualityMode } from "../../shared/queues";
+import type { RuneData, RuneTreeLayout } from "../../shared/api";
+import { isAugmentQueue } from "../../shared/queues";
 import { TIER_MIN_GAMES, tierPoints } from "../../shared/tiers";
+import {
+  analyzeRuneHistory,
+  percent,
+  runePerformance,
+  runePicks,
+  storedRuneSelection,
+  type RuneHistoryGame,
+  type RuneHistorySetup,
+} from "../../shared/rune-history";
 import ChampionIcon from "../components/ChampionIcon";
 import { EmptyState } from "../components/EmptyState";
+import { FilterChip } from "../components/FilterChip";
+import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { Panel } from "../components/Panel";
 import PatchSelect from "../components/PatchSelect";
-import { QualityModeContext, useQualityMode } from "../components/QualityValue";
-import QueueSelect from "../components/QueueSelect";
+import QueueSelect, { queueLabel } from "../components/QueueSelect";
 import { ReadError } from "../components/ReadError";
 import RiotText from "../components/RiotText";
 import RuneIcon from "../components/RuneIcon";
 import { FullTreeContents } from "../components/RuneSetup";
-import RuneTip from "../components/RuneTip";
 import { SearchInput } from "../components/SearchInput";
+import { SegmentedControl } from "../components/SegmentedControl";
 import { PageHeader } from "../components/SplashHero";
-import { WinRate } from "../components/TrendRate";
+import StatCard from "../components/StatCard";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import {
+  getAccountsWithData,
   getChampionName,
   useChampionData,
   useRuneData,
   useRuneTreeData,
 } from "../hooks/useChampions";
-import { useScopedIpc } from "../hooks/useIpc";
+import { useIpc, useScopedIpc } from "../hooks/useIpc";
 import { useViewState } from "../hooks/useViewState";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
-import { formatGames } from "../lib/format";
-import { runeTrees } from "../lib/gamePalettes";
+import { formatDate, formatFullDate, formatGames, formatKDA, kdaRatio } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
-import { splitRuneSelections } from "../lib/runes";
 
-const TREE_COLORS: Record<string, string> = runeTrees.colors;
-const SHOWN = 6;
+const TABS = [
+  { value: "overview", label: "Overview" },
+  { value: "runes", label: "Runes" },
+  { value: "setups", label: "Setups" },
+  { value: "history", label: "History" },
+] as const;
+type RuneTab = (typeof TABS)[number]["value"];
+type Analysis = ReturnType<typeof analyzeRuneHistory>;
+type Performance = ReturnType<typeof runePerformance>;
+const EMPTY_GAMES: RuneHistoryGame[] = [];
+const LIST_SIZE = 15;
+const RUNE_KIND_ORDER = { Keystone: 0, Perk: 1, Shard: 2 } as const;
+const DETAIL_GRID = "grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(310px,38%)]";
 
-interface Tally {
-  id: number;
-  games: number;
-  wins: number;
-}
+const runeName = (data: RuneData, id?: number | null) =>
+  id == null ? "Unknown rune" : (data[id]?.name ?? `Rune ${id}`);
+const rateText = (rate: number | null) => (rate === null ? "—" : `${rate.toFixed(2)}%`);
+const kdaText = (kda: Performance["kda"]) =>
+  typeof kda === "number" ? kda.toFixed(2) : (kda ?? "—");
+const sample = (n: number, total: number) => `${n.toLocaleString()} of ${formatGames(total)}`;
+const resultSample = (stats: Performance) =>
+  stats.results
+    ? `${stats.wins.toLocaleString()} wins · ${sample(stats.results, stats.games)} with results`
+    : "Results unavailable";
 
-const runeName = (data: RuneData, id: number) => data[id]?.name ?? `Rune ${id}`;
-
-function total(pages: OwnedRunePage[]) {
-  return pages.reduce((sum, p) => ({ games: sum.games + p.games, wins: sum.wins + p.wins }), {
-    games: 0,
-    wins: 0,
-  });
-}
-
-// Games and wins per id, most played first
-function tally(pages: OwnedRunePage[], idsOf: (page: OwnedRunePage) => number[]): Tally[] {
-  const rows = new Map<number, Tally>();
-  for (const page of pages) {
-    for (const id of idsOf(page)) {
-      if (!id) continue;
-      const row = rows.get(id) ?? { id, games: 0, wins: 0 };
-      row.games += page.games;
-      row.wins += page.wins;
-      rows.set(id, row);
-    }
-  }
-  return [...rows.values()].sort((a, b) => b.games - a.games || b.wins - a.wins);
-}
-
-// The page played most often, whatever the champion and the order of the two secondary runes
-function commonPage(pages: OwnedRunePage[]): OwnedRunePage | null {
-  const merged = new Map<string, OwnedRunePage>();
-  for (const page of pages) {
-    const key = [...page.runes.slice(0, 4), ...page.runes.slice(4).sort((a, b) => a - b)].join();
-    const same = merged.get(key);
-    merged.set(
-      key,
-      same ? { ...same, games: same.games + page.games, wins: same.wins + page.wins } : page,
-    );
-  }
-  return [...merged.values()].sort((a, b) => b.games - a.games || b.wins - a.wins)[0] ?? null;
-}
-
-function Rate({ games, wins }: { games: number; wins: number }) {
-  return <WinRate rate={(wins / games) * 100} games={games} mode={useQualityMode()} />;
-}
-
-function TreeColumn({
-  treeId,
-  pages,
-  layout,
-  runeData,
-  selected,
-  onSelect,
+function PerformanceDetails({
+  games,
+  baseline,
+  recorded,
 }: {
-  treeId: number;
-  pages: OwnedRunePage[];
-  layout?: RuneTreeLayout[number];
-  runeData: RuneData;
-  selected: number | null;
-  onSelect: (id: number) => void;
+  games: RuneHistoryGame[];
+  baseline: Performance;
+  recorded: number;
 }) {
-  const played = tally(pages, (page) => [page.runes[0]]);
-  const unplayed = (layout?.slots[0] ?? []).filter((id) => !played.some((row) => row.id === id));
-  const name = runeData[treeId]?.name ?? layout?.name ?? `Tree ${treeId}`;
-  const all = total(pages);
+  const stats = runePerformance(games);
+  const delta =
+    stats.winRate !== null && baseline.winRate !== null ? stats.winRate - baseline.winRate : null;
   return (
-    <Panel variant="tile" className="flex flex-col gap-2 p-3">
-      <h2 className="flex items-center gap-2 text-body font-semibold text-lol-text-bright">
-        <RuneIcon runeId={treeId} path={runeData[treeId]?.icon ?? layout?.icon} size={24} />
-        <span style={{ color: TREE_COLORS[name] ?? runeTrees.fallback }}>{name}</span>
-      </h2>
-      <p className="mb-1 text-caption tabular-nums text-lol-text">
-        {all.games > 0 ? (
-          <>
-            {formatGames(all.games)} · <Rate {...all} />
-          </>
-        ) : (
-          "Not played"
-        )}
-      </p>
-      <div data-surface="operate" className="flex flex-col gap-2">
-        {played.map((row) => (
-          <button
-            key={row.id}
-            type="button"
-            aria-pressed={row.id === selected}
-            onClick={() => onSelect(row.id)}
-            className={`flex min-w-0 flex-col items-center gap-1 rounded-tile border p-2 text-center tabular-nums ${
-              row.id === selected
-                ? "border-lavender bg-card-active"
-                : "border-line bg-black/25 hover:border-line-hover"
-            }`}
-          >
-            <RuneIcon runeId={row.id} path={runeData[row.id]?.icon} size={48} />
-            <span className="line-clamp-2 text-caption leading-tight font-semibold text-lol-text-bright">
-              {runeName(runeData, row.id)}
-            </span>
-            <span className="text-body font-semibold">
-              <Rate {...row} />
-            </span>
-            <span className="text-label text-lol-text">{formatGames(row.games)}</span>
-          </button>
-        ))}
-        {unplayed.length > 0 && (
-          <div className="flex flex-wrap justify-center gap-2 pt-1">
-            {unplayed.map((id) => (
-              <span key={id} className="opacity-40 grayscale">
-                <RuneTip runeId={id} size={30} />
-              </span>
-            ))}
-          </div>
-        )}
+    <dl className="grid gap-3 border-t border-line pt-3 text-caption tabular-nums sm:grid-cols-2">
+      <div>
+        <dt className="text-fg-subtle">Pick rate</dt>
+        <dd className="text-body font-semibold">{rateText(percent(games.length, recorded))}</dd>
+        <dd className="text-lol-text">{sample(games.length, recorded)} with rune data</dd>
       </div>
+      <div>
+        <dt className="text-fg-subtle">Win rate</dt>
+        <dd className="text-body font-semibold">{rateText(stats.winRate)}</dd>
+        <dd className="text-lol-text">{resultSample(stats)}</dd>
+      </div>
+      <div>
+        <dt className="text-fg-subtle">Your win rate in scope</dt>
+        <dd className="text-body font-semibold">
+          {rateText(baseline.winRate)}
+          {delta !== null && ` · ${delta >= 0 ? "+" : ""}${delta.toFixed(2)} pp`}
+        </dd>
+        <dd className="text-lol-text">{resultSample(baseline)}</dd>
+      </div>
+      <div>
+        <dt className="text-fg-subtle">KDA · your KDA in scope</dt>
+        <dd className="text-body font-semibold">
+          {kdaText(stats.kda)} · {kdaText(baseline.kda)}
+        </dd>
+        <dd className="text-lol-text">
+          {formatGames(stats.kdaGames)} picked · {formatGames(baseline.kdaGames)} in scope with KDA
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+function SetupIcons({ setup, data }: { setup: RuneHistorySetup; data: RuneData }) {
+  const { keystone, primaryPerks, secondaryPerks, statShardIds } = storedRuneSelection(setup);
+  const perks = new Set([keystone, ...primaryPerks, ...secondaryPerks]);
+  const ids = [...perks].filter((id) => id !== undefined).concat(statShardIds);
+  return ids.length > 0 ? (
+    <span className="inline-flex max-w-full flex-wrap gap-1">
+      {ids.map((id, slot) => (
+        <span key={`${slot}-${id}`} title={runeName(data, id)}>
+          <RuneIcon runeId={id} path={data[id]?.icon} size={22} />
+        </span>
+      ))}
+    </span>
+  ) : (
+    <span className="text-caption text-fg-subtle">Rune data unavailable</span>
+  );
+}
+
+function SetupDetail({
+  setup,
+  data,
+  trees,
+}: {
+  setup: RuneHistorySetup;
+  data: RuneData;
+  trees: RuneTreeLayout;
+}) {
+  const picked = storedRuneSelection(setup);
+  if (runePicks(setup).size === 0) return <p className="text-caption">Rune data unavailable.</p>;
+  return (
+    <div className="grid gap-2">
+      <FullTreeContents setup={picked} data={data} treeData={trees} showUnknown />
+      <p className="text-caption text-fg-subtle">
+        {setup.shards.filter((id) => id !== null).length} of 3 stat shards recorded
+      </p>
+    </div>
+  );
+}
+
+function PagedList<T>({
+  rows,
+  empty,
+  render,
+}: {
+  rows: T[];
+  empty: string;
+  render: (row: T) => ReactNode;
+}) {
+  const [page, setPage] = useState(0);
+  if (!rows.length) return <EmptyState text={empty} />;
+  const last = Math.ceil(rows.length / LIST_SIZE) - 1;
+  const current = Math.min(page, last);
+  return (
+    <Panel variant="tile" className="grid gap-2 p-2">
+      {rows.slice(current * LIST_SIZE, (current + 1) * LIST_SIZE).map(render)}
+      {last > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-2 pt-2">
+          <FilterChip disabled={current === 0} onClick={() => setPage(current - 1)}>
+            Previous
+          </FilterChip>
+          <span className="text-caption tabular-nums text-lol-text" aria-live="polite">
+            Page {current + 1} of {last + 1}
+          </span>
+          <FilterChip disabled={current === last} onClick={() => setPage(current + 1)}>
+            Next
+          </FilterChip>
+        </div>
+      )}
     </Panel>
   );
 }
 
-function DetailSection({
-  title,
-  note,
+function SelectRow({
+  selected,
+  onSelect,
   children,
 }: {
-  title: string;
-  note?: string;
+  selected?: boolean;
+  onSelect: () => void;
   children: ReactNode;
 }) {
   return (
-    <section className="border-t border-line pt-4">
-      <h3 className="mb-3 flex flex-wrap items-baseline gap-x-2 text-body font-semibold text-lol-text-bright">
-        {title}
-        {note && <span className="text-caption font-normal text-lol-text">{note}</span>}
-      </h3>
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onSelect}
+      className={`flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-tile border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-lavender ${selected ? "border-accent bg-card-active" : "border-transparent hover:bg-card-active"}`}
+    >
       {children}
-    </section>
+    </button>
   );
 }
 
-function KeystoneDetail({
-  id,
-  pages,
-  runeData,
-  treeData,
+function DetailList<T>({
+  listKey,
+  rows,
+  empty,
+  rowKey,
+  selected,
+  render,
+  detail,
 }: {
-  id: number;
-  pages: OwnedRunePage[];
-  runeData: RuneData;
-  treeData: RuneTreeLayout;
+  listKey: string;
+  rows: T[];
+  empty: string;
+  rowKey: (row: T) => Key;
+  selected: T | undefined;
+  render: (row: T) => ReactNode;
+  detail: ReactNode;
 }) {
-  const champData = useChampionData();
-  const all = total(pages);
-  const page = commonPage(pages);
-  const best = tally(pages, (p) => p.runes.slice(1))
-    .filter((row) => row.games >= TIER_MIN_GAMES)
-    .sort((a, b) => tierPoints(b.wins, b.games) - tierPoints(a.wins, a.games) || b.games - a.games)
-    .slice(0, SHOWN);
-  const champions = tally(pages, (p) => [p.championId]).slice(0, SHOWN);
   return (
-    <Panel variant="tile" className="flex flex-col gap-4 self-start p-4">
-      <div className="flex items-center gap-3">
-        <RuneIcon runeId={id} path={runeData[id]?.icon} size={64} />
-        <div className="min-w-0">
-          <h2 className="text-section font-semibold text-lol-text-bright">
-            {runeName(runeData, id)}
-          </h2>
-          <p className="text-body tabular-nums text-lol-text">
-            <Rate {...all} /> · {formatGames(all.games)}
-          </p>
-        </div>
-      </div>
-      {runeData[id]?.longDesc && (
-        <div className="text-caption leading-relaxed text-lol-text">
-          <RiotText markup={runeData[id].longDesc} />
+    <div className={DETAIL_GRID}>
+      <PagedList
+        key={listKey}
+        rows={rows}
+        empty={empty}
+        render={(row) => (
+          <Fragment key={rowKey(row)}>
+            {render(row)}
+            {row === selected && <div className="lg:hidden">{detail}</div>}
+          </Fragment>
+        )}
+      />
+      {selected && <div className="hidden lg:block">{detail}</div>}
+    </div>
+  );
+}
+
+function RuneContext({
+  rune,
+  data,
+  openSetup,
+}: {
+  rune: Analysis["runes"][number];
+  data: RuneData;
+  openSetup: (key: string) => void;
+}) {
+  const champions = useChampionData();
+  const { setup, companions, mostPlayed } = useMemo(() => {
+    const analysis = analyzeRuneHistory(rune.games);
+    const byChampion = new Map<number, RuneHistoryGame[]>();
+    for (const game of rune.games) {
+      if (game.championId == null) continue;
+      const games = byChampion.get(game.championId) ?? [];
+      games.push(game);
+      byChampion.set(game.championId, games);
+    }
+    return {
+      setup: analysis.setups[0],
+      companions: analysis.runes
+        .filter((pick) => pick.id !== rune.id && pick.kind === "Perk")
+        .map((pick) => ({ id: pick.id, stats: runePerformance(pick.games) }))
+        .filter(({ stats }) => stats.results >= TIER_MIN_GAMES)
+        .sort(
+          (a, b) =>
+            tierPoints(b.stats.wins, b.stats.results) - tierPoints(a.stats.wins, a.stats.results),
+        )
+        .slice(0, 6),
+      mostPlayed: [...byChampion].sort((a, b) => b[1].length - a[1].length).slice(0, 6),
+    };
+  }, [rune]);
+  return (
+    <>
+      {setup && (
+        <div className="grid gap-1 border-t border-line pt-3">
+          <h3 className="text-body font-semibold">Most common setup</h3>
+          <SelectRow onSelect={() => openSetup(setup.key)}>
+            <SetupIcons setup={setup.setup} data={data} />
+            <span className="text-caption text-lol-text">{formatGames(setup.games.length)}</span>
+          </SelectRow>
         </div>
       )}
-      <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3 xl:grid-cols-1">
-        {page && (
-          <DetailSection title="Most common page" note={formatGames(page.games)}>
-            <FullTreeContents
-              setup={splitRuneSelections(
-                page.runes.filter(Boolean),
-                page.primaryStyle,
-                page.secondaryStyle,
+      {companions.length > 0 && (
+        <div className="grid gap-2 border-t border-line pt-3">
+          <h3 className="text-body font-semibold">Best companion perks</h3>
+          {companions.map(({ id, stats }) => (
+            <div key={id} className="flex flex-wrap items-center gap-2 text-caption">
+              <RuneIcon runeId={id} path={data[id]?.icon} size={22} />
+              <span className="flex-1">{runeName(data, id)}</span>
+              <span className="text-lol-text">
+                {rateText(stats.winRate)} · {formatGames(stats.results)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {mostPlayed.length > 0 && (
+        <div className="grid gap-2 border-t border-line pt-3">
+          <h3 className="text-body font-semibold">Most played champions</h3>
+          {mostPlayed.map(([id, games]) => (
+            <Link
+              key={id}
+              to={`/champions/${id}`}
+              className="flex flex-wrap items-center gap-2 rounded text-caption hover:text-accent focus-visible:ring-2 focus-visible:ring-lavender"
+            >
+              <ChampionIcon championId={id} size={24} />
+              <span className="flex-1">{getChampionName(champions, id)}</span>
+              <span className="text-lol-text">{formatGames(games.length)}</span>
+            </Link>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function History({
+  games,
+  data,
+  trees,
+  listKey,
+}: {
+  games: RuneHistoryGame[];
+  data: RuneData;
+  trees: RuneTreeLayout;
+  listKey: string;
+}) {
+  const champions = useChampionData();
+  const { data: accounts } = useIpc(getAccountsWithData, [], true, { resource: "runes-accounts" });
+  const names = new Map(
+    accounts?.map((row) => [
+      row.puuid,
+      row.gameName ? `${row.gameName}${row.tagLine ? `#${row.tagLine}` : ""}` : "Unknown account",
+    ]),
+  );
+  const championName = (game: RuneHistoryGame) =>
+    game.championId == null ? "Unknown champion" : getChampionName(champions, game.championId);
+  const [picked, setPicked] = useState<number | null>(null);
+  const match = games.find((game) => game.gameId === picked) ?? games[0];
+  return (
+    <DetailList
+      listKey={listKey}
+      rows={games}
+      empty="No matches fit this search."
+      rowKey={(game) => game.gameId}
+      selected={match}
+      render={(game) => (
+        <SelectRow selected={match?.gameId === game.gameId} onSelect={() => setPicked(game.gameId)}>
+          {game.championId != null && <ChampionIcon championId={game.championId} size={32} />}
+          <span className="min-w-32 flex-1">
+            <span className="block text-body font-semibold">{championName(game)}</span>
+            <span className="text-caption text-lol-text">
+              {queueLabel(game.queue)} ·{" "}
+              {game.playedAt !== null ? (
+                <span title={formatFullDate(game.playedAt)}>{formatDate(game.playedAt)}</span>
+              ) : (
+                "Date unavailable"
               )}
-              data={runeData}
-              treeData={treeData}
-            />
-            <p className="mt-2 text-caption tabular-nums text-lol-text">
-              <Rate {...page} /> win rate
+            </span>
+          </span>
+          <span className="text-caption text-lol-text">
+            {game.win === null ? "Result unavailable" : game.win ? "Win" : "Loss"}
+          </span>
+          <SetupIcons setup={game.setup} data={data} />
+        </SelectRow>
+      )}
+      detail={
+        match && (
+          <Panel variant="tile" className="grid gap-3 p-4">
+            <div>
+              <h2 className="text-section font-semibold">{championName(match)}</h2>
+              <p className="text-caption text-lol-text">
+                {match.playedAt === null ? "Date unavailable" : formatFullDate(match.playedAt)} ·{" "}
+                {queueLabel(match.queue)} · {match.patch ?? "Patch unavailable"}
+              </p>
+              <p className="text-caption text-lol-text">
+                {names.get(match.account) ?? "Saved account"}
+              </p>
+            </div>
+            <p className="text-body tabular-nums">
+              {match.win === null ? "Result unavailable" : match.win ? "Win" : "Loss"} ·{" "}
+              {match.kills !== null && match.deaths !== null && match.assists !== null
+                ? `${formatKDA(match.kills, match.deaths, match.assists)} · ${kdaRatio(match.kills, match.deaths, match.assists)}`
+                : "KDA unavailable"}
             </p>
-          </DetailSection>
-        )}
-        <DetailSection title="Best smaller runes" note={`at least ${TIER_MIN_GAMES} games`}>
-          {best.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {best.map((row) => (
-                <li key={row.id} className="flex min-w-0 items-center gap-2.5 tabular-nums">
-                  <RuneTip runeId={row.id} size={28} />
-                  <span className="min-w-0 flex-1 text-caption font-semibold text-lol-text-bright">
-                    {runeName(runeData, row.id)}
-                  </span>
-                  <span className="text-caption font-semibold">
-                    <Rate {...row} />
-                  </span>
-                  <span className="w-16 text-right text-label text-lol-text">
-                    {formatGames(row.games)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-caption text-fg-subtle">Not enough games</p>
-          )}
-        </DetailSection>
-        <DetailSection title="Champions" note="most played">
-          <div data-surface="operate" className="grid grid-cols-2 gap-2">
-            {champions.map((row) => (
-              <Link
-                key={row.id}
-                to={`/champions/${row.id}`}
-                className="flex min-w-0 items-center gap-2 rounded-tile border border-line bg-black/25 p-2 tabular-nums hover:border-line-hover"
-              >
-                <ChampionIcon championId={row.id} size={32} />
-                <span className="min-w-0">
-                  <span className="line-clamp-2 text-caption leading-tight font-semibold text-lol-text-bright">
-                    {getChampionName(champData, row.id)}
-                  </span>
-                  <span className="flex flex-wrap gap-x-1.5 text-label text-lol-text">
-                    <Rate {...row} />
-                    <span>{formatGames(row.games)}</span>
-                  </span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        </DetailSection>
-      </div>
-    </Panel>
+            <SetupDetail setup={match.setup} data={data} trees={trees} />
+            <Link
+              className="w-fit rounded text-accent underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-lavender"
+              to={`/match/${match.gameId}`}
+              state={{ account: match.account }}
+            >
+              Open match details
+            </Link>
+          </Panel>
+        )
+      }
+    />
   );
 }
 
 export default function Runes() {
   const runeData = useRuneData();
-  const treeData = useRuneTreeData();
+  const trees = useRuneTreeData();
   const [patch, setPatch] = useViewState<string | undefined>("runes.patch", undefined);
   const [queue, setQueue] = useViewState<number | undefined>("runes.queue", undefined);
   const [search, setSearch] = useViewState("runes.search", "");
+  const [tab, setTab] = useViewState<RuneTab>("runes.tab", "overview");
   const [picked, setPicked] = useViewState<number | null>("runes.keystone", null);
+  const [pickedSetup, setPickedSetup] = useState<string | null>(null);
   const scopedQueue = useScopedQueue(queue);
   const [activeAccount] = useActiveAccount();
   const account = activeAccount === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccount;
   const { data, loading, error, refetch } = useScopedIpc(
-    () => window.api.getOwnedRunePages(scopedQueue, patch, account),
+    () => window.api.getRuneHistory(scopedQueue, patch, account),
     [scopedQueue, patch, account],
+    true,
+    { resource: "rune-history", keepPreviousData: false },
   );
-
-  // A search keeps the pages that hold a matching rune, so a smaller rune finds its keystones
-  const pages = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return data ?? [];
-    return (data ?? []).filter((page) =>
-      page.runes.some((id) => id && runeName(runeData, id).toLowerCase().includes(query)),
+  const analysis: Analysis = useMemo(() => analyzeRuneHistory(data ?? EMPTY_GAMES), [data]);
+  const { baseline, recorded } = analysis;
+  const query = search.trim().toLowerCase();
+  const listKey = JSON.stringify([scopedQueue, patch, account, query]);
+  const matchesRune = (id: number) =>
+    String(id) === query || runeName(runeData, id).toLowerCase().includes(query);
+  const matchesSetup = (setup: RuneHistorySetup) =>
+    !query ||
+    [...runePicks(setup).keys(), setup.primaryStyle, setup.secondaryStyle].some(
+      (id) => id !== null && matchesRune(id),
     );
-  }, [data, runeData, search]);
-
-  const trees = [
-    ...new Set([
-      ...Object.keys(treeData).map(Number),
-      ...pages.flatMap((page) => page.primaryStyle ?? []),
-    ]),
-  ].sort((a, b) => a - b);
-  const keystones = tally(pages, (page) => [page.runes[0]]);
-  const selected = keystones.find((row) => row.id === picked)?.id ?? keystones[0]?.id ?? null;
-  const all = total(pages);
+  const runes =
+    tab === "runes"
+      ? analysis.runes
+          .filter((rune) => !query || matchesRune(rune.id))
+          .sort((a, b) => RUNE_KIND_ORDER[a.kind] - RUNE_KIND_ORDER[b.kind])
+      : [];
+  const setups = tab === "setups" ? analysis.setups.filter((row) => matchesSetup(row.setup)) : [];
+  const selected = runes.find((rune) => rune.id === picked) ?? runes[0];
+  const selectedSetup = setups.find((row) => row.key === pickedSetup) ?? setups[0];
 
   return (
-    <QualityModeContext.Provider value={qualityMode(scopedQueue)}>
-      <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)]">
-        <PageHeader
-          plainSubtitle
-          titleStyle="roomy"
-          artKey="Ryze"
-          title="Runes"
-          subtitle="The keystones and full rune pages you play"
-        />
-        <div data-surface="operate" className="flex flex-wrap items-center gap-2">
-          <QueueSelect value={queue} onChange={setQueue} filter={(id) => !isAugmentQueue(id)} />
-          <PatchSelect value={patch} onChange={setPatch} />
-          {all.games > 0 && (
-            <span className="ml-2 text-body tabular-nums text-lol-text">
-              {formatGames(all.games)} · <Rate {...all} /> win rate
-            </span>
-          )}
+    <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)]">
+      <PageHeader
+        plainSubtitle
+        artKey="Ryze"
+        title="Runes"
+        subtitle="Rune picks and results from your saved matches"
+      />
+      <div data-surface="operate" className="flex flex-wrap items-center gap-2">
+        <QueueSelect value={queue} onChange={setQueue} filter={(id) => !isAugmentQueue(id)} />
+        <PatchSelect value={patch} onChange={setPatch} />
+        {tab !== "overview" && (
           <SearchInput
-            className="ml-auto w-64"
+            className="w-full sm:ml-auto sm:w-64"
             placeholder="Search runes"
             aria-label="Search runes"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-        </div>
-
-        {error && !data ? (
-          <ReadError text="Your runes could not be loaded." onRetry={refetch} />
-        ) : loading || !data ? (
-          <EmptyState text="Loading…" variant="roomy" />
-        ) : data.length === 0 ? (
-          <EmptyState text="No saved games with runes for the selected filters." variant="roomy" />
-        ) : selected === null ? (
-          <EmptyState text="No runes match your search." variant="roomy" />
-        ) : (
-          <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] xl:grid-cols-[minmax(0,1fr)_360px]">
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] content-start items-start gap-2">
-              {trees.map((treeId) => (
-                <TreeColumn
-                  key={treeId}
-                  treeId={treeId}
-                  pages={pages.filter((page) => page.primaryStyle === treeId)}
-                  layout={treeData[treeId]}
-                  runeData={runeData}
-                  selected={selected}
-                  onSelect={setPicked}
-                />
-              ))}
-            </div>
-            <KeystoneDetail
-              id={selected}
-              pages={pages.filter((page) => page.runes[0] === selected)}
-              runeData={runeData}
-              treeData={treeData}
-            />
-          </div>
         )}
       </div>
-    </QualityModeContext.Provider>
+      <SegmentedControl
+        value={tab}
+        onChange={(value) => setTab(value ?? "overview")}
+        options={TABS}
+        label="Runes views"
+      />
+      {error && <ReadError text="Your rune history could not be loaded." onRetry={refetch} />}
+      {loading ? (
+        <LoadingSkeleton layout="cards" />
+      ) : data?.length === 0 ? (
+        <EmptyState text="No saved matches in this rune scope." variant="roomy" />
+      ) : (
+        data && (
+          <>
+            {tab === "overview" && (
+              <div className="grid gap-3">
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  <StatCard label="Matches in scope" value={baseline.games.toLocaleString()} />
+                  <StatCard
+                    label="Rune data coverage"
+                    value={rateText(analysis.coverage)}
+                    subtext={sample(recorded, baseline.games)}
+                  />
+                  <StatCard
+                    label="Your win rate"
+                    value={rateText(baseline.winRate)}
+                    subtext={resultSample(baseline)}
+                  />
+                  <StatCard
+                    label="Your KDA"
+                    value={kdaText(baseline.kda)}
+                    subtext={`${sample(baseline.kdaGames, baseline.games)} with KDA`}
+                  />
+                </div>
+                <Panel variant="tile" className="grid gap-2 p-4">
+                  <h2 className="text-section font-semibold">Most played keystones</h2>
+                  {analysis.runes
+                    .filter((rune) => rune.kind === "Keystone")
+                    .slice(0, 5)
+                    .map((rune) => (
+                      <SelectRow
+                        key={rune.id}
+                        onSelect={() => {
+                          setPicked(rune.id);
+                          setSearch("");
+                          setTab("runes");
+                        }}
+                      >
+                        <RuneIcon runeId={rune.id} path={runeData[rune.id]?.icon} size={30} />
+                        <span className="flex-1 text-body font-semibold">
+                          {runeName(runeData, rune.id)}
+                        </span>
+                        <span className="text-caption text-lol-text">
+                          {formatGames(rune.games.length)}
+                        </span>
+                      </SelectRow>
+                    ))}
+                  {!analysis.runes.some((rune) => rune.kind === "Keystone") && (
+                    <EmptyState text="No keystones were recorded in this scope." />
+                  )}
+                </Panel>
+              </div>
+            )}
+            {tab === "runes" && (
+              <DetailList
+                listKey={listKey}
+                rows={runes}
+                empty="No recorded runes match this search."
+                rowKey={(rune) => rune.id}
+                selected={selected}
+                render={(rune) => (
+                  <SelectRow
+                    selected={selected?.id === rune.id}
+                    onSelect={() => setPicked(rune.id)}
+                  >
+                    <RuneIcon runeId={rune.id} path={runeData[rune.id]?.icon} size={32} />
+                    <span className="min-w-32 flex-1">
+                      <span className="block text-body font-semibold">
+                        {runeName(runeData, rune.id)}
+                      </span>
+                      <span className="text-caption text-fg-subtle">{rune.kind}</span>
+                    </span>
+                    <span className="text-caption tabular-nums text-lol-text">
+                      {formatGames(rune.games.length)}
+                    </span>
+                  </SelectRow>
+                )}
+                detail={
+                  selected && (
+                    <Panel variant="tile" className="grid gap-3 p-4">
+                      <h2 className="flex items-center gap-2 text-section font-semibold">
+                        <RuneIcon
+                          runeId={selected.id}
+                          path={runeData[selected.id]?.icon}
+                          size={36}
+                        />
+                        {runeName(runeData, selected.id)}
+                      </h2>
+                      {runeData[selected.id]?.longDesc && (
+                        <p className="text-body text-lol-text">
+                          <RiotText markup={runeData[selected.id].longDesc} />
+                        </p>
+                      )}
+                      <PerformanceDetails
+                        games={selected.games}
+                        baseline={baseline}
+                        recorded={recorded}
+                      />
+                      <RuneContext
+                        rune={selected}
+                        data={runeData}
+                        openSetup={(key) => {
+                          setPickedSetup(key);
+                          setSearch("");
+                          setTab("setups");
+                        }}
+                      />
+                    </Panel>
+                  )
+                }
+              />
+            )}
+            {tab === "setups" && (
+              <DetailList
+                listKey={listKey}
+                rows={setups}
+                empty="No recorded setups match this search."
+                rowKey={(row) => row.key}
+                selected={selectedSetup}
+                render={(row) => (
+                  <SelectRow
+                    selected={selectedSetup?.key === row.key}
+                    onSelect={() => setPickedSetup(row.key)}
+                  >
+                    <span className="min-w-32 flex-1 text-body font-semibold">
+                      {runeName(runeData, row.setup.runes[0])}
+                    </span>
+                    <SetupIcons setup={row.setup} data={runeData} />
+                    <span className="text-caption text-lol-text">
+                      {formatGames(row.games.length)}
+                    </span>
+                  </SelectRow>
+                )}
+                detail={
+                  selectedSetup && (
+                    <Panel variant="tile" className="grid gap-3 p-4">
+                      <h2 className="text-section font-semibold">
+                        {runeName(runeData, selectedSetup.setup.runes[0])} setup
+                      </h2>
+                      <SetupDetail setup={selectedSetup.setup} data={runeData} trees={trees} />
+                      <PerformanceDetails
+                        games={selectedSetup.games}
+                        baseline={baseline}
+                        recorded={recorded}
+                      />
+                    </Panel>
+                  )
+                }
+              />
+            )}
+            {tab === "history" && (
+              <History
+                games={query ? data.filter((game) => matchesSetup(game.setup)) : data}
+                data={runeData}
+                trees={trees}
+                listKey={listKey}
+              />
+            )}
+          </>
+        )
+      )}
+    </div>
   );
 }

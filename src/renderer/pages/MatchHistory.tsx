@@ -30,6 +30,8 @@ import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useScopedIpc } from "../hooks/useIpc";
+import { LoadingSkeleton } from "../components/LoadingSkeleton";
+import { MATCH_HISTORY_PAGE_SIZE } from "../lib/navigationPrefetch";
 import { useMatches } from "../hooks/useMatches";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { formatNumber, formatPatch, formatPlaytime } from "../lib/format";
@@ -38,8 +40,6 @@ import { useScopedQueue } from "../lib/historyScope";
 import { qualityClass, qualityTier } from "../lib/quality";
 import { qualityMode } from "../../shared/queues";
 import type { MatchFilterOptions, MatchSort, MatchSortDir } from "../lib/types";
-
-const PAGE_SIZE = 25;
 
 // Where the list was left, so Back from a match returns to the same card
 let leftAt = 0;
@@ -123,9 +123,9 @@ export default function MatchHistoryTab() {
     favorites: favoritesOnly,
   };
   const range = selectedDay == null ? undefined : matchRange(selectedDay);
-  const { matches, loading, error, hasMore, loadMore, reload } = useMatches(
+  const { matches, loading, error, hasMore, loadMore, reload, isPlaceholderData } = useMatches(
     { ...filters, ...range, sort, sortDir },
-    PAGE_SIZE,
+    MATCH_HISTORY_PAGE_SIZE,
   );
   const { data: summary } = useScopedIpc(
     () => window.api.getMatchSummary({ ...filters, ...range }),
@@ -259,7 +259,7 @@ export default function MatchHistoryTab() {
   const restored = useRef(false);
   useLayoutEffect(() => {
     const scroller = rootRef.current?.closest(".overflow-y-auto");
-    if (!scroller || matches.length === 0) return;
+    if (!scroller || matches.length === 0 || isPlaceholderData) return;
     if (!restored.current) {
       restored.current = true;
       if (goingBack) scroller.scrollTop = leftAt;
@@ -269,7 +269,7 @@ export default function MatchHistoryTab() {
     };
     scroller.addEventListener("scroll", save, { passive: true });
     return () => scroller.removeEventListener("scroll", save);
-  }, [matches.length, goingBack]);
+  }, [matches.length, goingBack, isPlaceholderData]);
 
   const filtered =
     selectedDay != null ||
@@ -493,9 +493,7 @@ export default function MatchHistoryTab() {
           </div>
         </div>
 
-        {loading && matches.length === 0 && (
-          <EmptyState variant="roomy" text="Loading matches..." />
-        )}
+        {loading && matches.length === 0 && <LoadingSkeleton />}
         {!loading && !error && matches.length === 0 && (
           <div className="flex flex-col items-center gap-3">
             <EmptyState
@@ -508,7 +506,12 @@ export default function MatchHistoryTab() {
         )}
 
         {/* On windows narrower than the columns, scroll the list without widening the page. */}
-        <div className="pb-1 max-[1050px]:overflow-x-auto">
+        <div
+          className="pb-1 max-[1050px]:overflow-x-auto"
+          data-stale-data={isPlaceholderData}
+          aria-busy={isPlaceholderData}
+          inert={isPlaceholderData}
+        >
           <div className={MATCH_LIST_CLASS}>
             {matches.length > 0 && (
               <>
@@ -558,7 +561,7 @@ export default function MatchHistoryTab() {
         </div>
 
         {hasMore && <div ref={sentinelRef} className="h-1" />}
-        {loading && matches.length > 0 && (
+        {loading && matches.length > 0 && !isPlaceholderData && (
           <div className="py-3 text-center text-body text-lol-text">Loading...</div>
         )}
         {!loading && error && (

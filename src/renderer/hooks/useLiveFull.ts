@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LiveFull, LiveLog } from "../../shared/api";
+import { useWindowVisible } from "./useWindowVisible";
 import { DEMO_LOG, makeDemoHistory, makeDemoSnapshot } from "../lib/liveDemo";
 import {
   advanceLiveSession,
@@ -15,6 +16,7 @@ const POLL_MS = 2_500;
 const HISTORY_MAX = 720;
 
 export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }) {
+  const visible = useWindowVisible();
   const [session, setSession] = useState(initialLiveSession);
   const [history, setHistory] = useState<LiveHistoryPoint[]>([]);
   const [peaks, setPeaks] = useState<Record<string, number>>({});
@@ -24,7 +26,7 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (demo) return;
+    if (demo || !visible) return;
     let cancelled = false;
     let timer: number | undefined;
 
@@ -92,7 +94,7 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [demo, paused]);
+  }, [demo, paused, visible]);
 
   const demoSnapshot = useMemo(() => (demo ? makeDemoSnapshot() : null), [demo]);
   const demoHistory = useMemo(

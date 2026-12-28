@@ -15,7 +15,7 @@ const GAP = 8;
 const MARGIN = 8;
 // Long enough that skimming a row of items doesn't flash six cards, short
 // enough that pausing on one feels immediate.
-const OPEN_DELAY_MS = 260;
+export const HOVER_CARD_DELAY = 260;
 
 type Position = { top: number; left: number };
 
@@ -32,9 +32,7 @@ export default function HoverCard({
   rich?: boolean;
 }) {
   const triggerRef = useRef<HTMLSpanElement>(null);
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<Position | null>(null);
+  const [anchor, setAnchor] = useState<Element | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const cancel = useCallback(() => {
@@ -45,66 +43,19 @@ export default function HoverCard({
   useEffect(() => cancel, [cancel]);
 
   const show = () => {
-    if (!content) return;
+    const trigger = triggerRef.current;
+    if (!content || !trigger) return;
     cancel();
-    timer.current = setTimeout(() => setOpen(true), OPEN_DELAY_MS);
+    timer.current = setTimeout(
+      () => setAnchor(trigger.firstElementChild ?? trigger),
+      HOVER_CARD_DELAY,
+    );
   };
 
   const hide = useCallback(() => {
     cancel();
-    setOpen(false);
-    setPos(null);
+    setAnchor(null);
   }, [cancel]);
-
-  useLayoutEffect(() => {
-    const card = cardRef.current;
-    if (!open || !card) return;
-    return () => fadeOut(card);
-  }, [open]);
-
-  // Measured rather than guessed: the card's height depends on how much text
-  // the item has, which decides whether it goes above or below.
-  useEffect(() => {
-    if (!open) return;
-    const trigger = triggerRef.current;
-    const card = cardRef.current;
-    if (!trigger || !card) return;
-
-    // The wrapper is display:contents so it can sit inside the grids and flex
-    // rows that hold the icons without adding a box of its own — which also
-    // means it has no box to measure, and its own rect is all zeros. The
-    // child is what the cursor is actually over.
-    const anchored = trigger.firstElementChild ?? trigger;
-    const anchor = anchored.getBoundingClientRect();
-    const { width: cardW, height: cardH } = card.getBoundingClientRect();
-
-    const below = anchor.bottom + GAP;
-    const above = anchor.top - GAP - cardH;
-    // Prefer below, flip up when it would run off the bottom, and give up on
-    // flipping if neither side fits — clamping keeps it on screen either way.
-    const top = below + cardH <= window.innerHeight - MARGIN || above < MARGIN ? below : above;
-
-    const left = anchor.left + anchor.width / 2 - cardW / 2;
-    const maxLeft = window.innerWidth - cardW - MARGIN;
-
-    setPos({
-      top: Math.min(Math.max(top, MARGIN), Math.max(window.innerHeight - cardH - MARGIN, MARGIN)),
-      left: Math.min(Math.max(left, MARGIN), Math.max(maxLeft, MARGIN)),
-    });
-  }, [open]);
-
-  // A card pinned to viewport coordinates goes stale the moment the list under
-  // it moves, and there's no trigger left under the cursor to close it.
-  useEffect(() => {
-    if (!open) return;
-    const onScroll = () => hide();
-    window.addEventListener("scroll", onScroll, true);
-    window.addEventListener("resize", onScroll);
-    return () => {
-      window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("resize", onScroll);
-    };
-  }, [open, hide]);
 
   return (
     <>
@@ -117,30 +68,96 @@ export default function HoverCard({
       >
         {children}
       </span>
-      {open &&
-        content &&
-        createPortal(
-          <div
-            ref={cardRef}
-            role="tooltip"
-            // Rendered off-screen for the first frame so measuring it doesn't
-            // flash the card at the wrong spot.
-            style={{
-              top: pos?.top ?? -9999,
-              left: pos?.left ?? -9999,
-              width,
-              visibility: pos ? "visible" : "hidden",
-            }}
-            className={
-              rich
-                ? "fixed z-50 pointer-events-none overflow-hidden rounded-card border border-lol-border bg-bg-deep shadow-[0_18px_40px_-12px_rgb(0_0_0/0.85)] animate-in fade-in-0 zoom-in-95 duration-150 transition-none"
-                : "fixed z-50 pointer-events-none rounded-tile border border-lol-border bg-lol-card px-3 py-2 text-caption leading-relaxed text-lol-text animate-in fade-in-0 duration-150 transition-none"
-            }
-          >
-            {content}
-          </div>,
-          document.body,
-        )}
+      {anchor && content && (
+        <HoverCardPopup
+          anchor={anchor}
+          content={content}
+          width={width}
+          rich={rich}
+          onClose={hide}
+        />
+      )}
     </>
+  );
+}
+
+export function HoverCardPopup({
+  anchor,
+  content,
+  width,
+  rich,
+  onClose,
+}: {
+  anchor: Element;
+  content: ReactNode;
+  width: number;
+  rich: boolean;
+  onClose: () => void;
+}) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<Position | null>(null);
+
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+    return () => fadeOut(card);
+  }, []);
+
+  // Measured rather than guessed: the card's height depends on how much text
+  // the item has, which decides whether it goes above or below.
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (!card) return;
+
+    const rect = anchor.getBoundingClientRect();
+    const { width: cardW, height: cardH } = card.getBoundingClientRect();
+
+    const below = rect.bottom + GAP;
+    const above = rect.top - GAP - cardH;
+    // Prefer below, flip up when it would run off the bottom, and give up on
+    // flipping if neither side fits — clamping keeps it on screen either way.
+    const top = below + cardH <= window.innerHeight - MARGIN || above < MARGIN ? below : above;
+
+    const left = rect.left + rect.width / 2 - cardW / 2;
+    const maxLeft = window.innerWidth - cardW - MARGIN;
+
+    setPos({
+      top: Math.min(Math.max(top, MARGIN), Math.max(window.innerHeight - cardH - MARGIN, MARGIN)),
+      left: Math.min(Math.max(left, MARGIN), Math.max(maxLeft, MARGIN)),
+    });
+  }, [anchor]);
+
+  // A card pinned to viewport coordinates goes stale the moment the list under
+  // it moves, and there's no trigger left under the cursor to close it.
+  useEffect(() => {
+    window.addEventListener("scroll", onClose, true);
+    window.addEventListener("resize", onClose);
+    return () => {
+      window.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("resize", onClose);
+    };
+  }, [onClose]);
+
+  return createPortal(
+    <div
+      ref={cardRef}
+      role="tooltip"
+      // Rendered off-screen for the first frame so measuring it doesn't
+      // flash the card at the wrong spot.
+      style={{
+        top: pos?.top ?? -9999,
+        left: pos?.left ?? -9999,
+        width,
+        visibility: pos ? "visible" : "hidden",
+      }}
+      className={
+        rich
+          ? "fixed z-50 pointer-events-none overflow-hidden rounded-card border border-lol-border bg-bg-deep shadow-[0_18px_40px_-12px_rgb(0_0_0/0.85)] animate-in fade-in-0 zoom-in-95 duration-150 transition-none"
+          : "fixed z-50 pointer-events-none rounded-tile border border-lol-border bg-lol-card px-3 py-2 text-caption leading-relaxed text-lol-text animate-in fade-in-0 duration-150 transition-none"
+      }
+    >
+      {content}
+    </div>,
+    document.body,
   );
 }

@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from "./LoadingSkeleton";
 import { CountUp } from "./CountUp";
 import { motionOff } from "../lib/motion";
 import { useRef, type ReactNode } from "react";
@@ -483,6 +484,7 @@ export function RecordsView({
   data,
   error,
   onRetry,
+  refreshing,
   accountName,
   queue,
   scopedQueue,
@@ -494,6 +496,7 @@ export function RecordsView({
   data: RecordsData | null;
   error: string | null;
   onRetry: () => Promise<void>;
+  refreshing?: boolean;
   accountName?: string;
   queue: number | undefined;
   // The queue or mode scope the records were loaded for
@@ -680,7 +683,7 @@ export function RecordsView({
           </button>
         </Message>
       ) : !data ? (
-        <Message title="Loading records…" />
+        <LoadingSkeleton layout="cards" />
       ) : data.totalGames === 0 ? (
         <Message title="No records yet">
           <p className="mt-1 text-caption text-lol-text">
@@ -688,7 +691,12 @@ export function RecordsView({
           </p>
         </Message>
       ) : (
-        <>
+        <div
+          className="flex flex-col gap-[var(--theme-space-gap)]"
+          data-stale-data={refreshing}
+          aria-busy={refreshing}
+          inert={refreshing}
+        >
           {groups.map((group) => (
             <section key={group.id} className="min-w-0 scroll-mt-36 xl:scroll-mt-28">
               <Title
@@ -829,7 +837,7 @@ export function RecordsView({
               </div>
             </section>
           )}
-        </>
+        </div>
       )}
     </div>
   );

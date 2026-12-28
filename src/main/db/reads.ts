@@ -54,8 +54,10 @@ import {
   listUsedItemIds,
 } from "./index";
 import { getHomeDashboard } from "./home-dashboard";
+import { getRuneHistory } from "./stats/rune-history";
 
 export const reads = {
+  getRuneHistory,
   getMatchHistory,
   getMatchFilterOptions,
   getMatchSummary,

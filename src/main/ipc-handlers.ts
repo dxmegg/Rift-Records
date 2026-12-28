@@ -652,7 +652,7 @@ export function registerIpcHandlers() {
     return lcu.getStatus();
   });
 
-  ipcMain.handle("lcu:live-full", () => lcu.fetchLiveFull());
+  ipcMain.handle("lcu:live-full", () => lcu.fetchLiveFull(true));
 
   ipcMain.handle("lcu:live-history", () => lcu.getLiveHistory());
 
@@ -930,6 +930,9 @@ export function registerIpcHandlers() {
     (_event, queue?: number, patch?: string, account?: string) => {
       return read("getOwnedRunePages", queue, patch, account);
     },
+  );
+  ipcMain.handle("db:rune-history", (_event, queue?: number, patch?: string, account?: string) =>
+    read("getRuneHistory", queue, patch, account),
   );
   ipcMain.handle(
     "db:owned-item-detail",

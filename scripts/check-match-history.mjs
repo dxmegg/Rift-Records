@@ -1,5 +1,41 @@
 import assert from "node:assert/strict";
 import {
+  ipcKey,
+  lastAnswers,
+  prefetchIpc,
+  getPrefetchedIpc,
+  discardPrefetch,
+} from "../src/renderer/hooks/useIpc.ts";
+
+{
+  const filters = [2400, "16.1"];
+  const champions = ipcKey("/tier-list/champions", filters);
+  const items = ipcKey("/tier-list/items", filters);
+  assert.notEqual(champions, items);
+  let finish;
+  const answer = new Promise((resolve) => (finish = resolve));
+  prefetchIpc(champions, () => answer);
+  prefetchIpc(items, () => "not requested while a prefetch is active");
+  const pending = getPrefetchedIpc(champions);
+  assert.ok(pending);
+  assert.equal(getPrefetchedIpc(items), undefined);
+  discardPrefetch(champions);
+  prefetchIpc(items, () => "not requested while the discarded IPC is still running");
+  assert.equal(getPrefetchedIpc(items), undefined);
+  finish("stale");
+  assert.equal(await pending, null);
+  assert.equal(lastAnswers.has(champions), false);
+  prefetchIpc(items, () => Promise.reject(new Error("speculative IPC failed")));
+  const failed = getPrefetchedIpc(items);
+  assert.ok(failed);
+  assert.equal(await failed, null);
+  assert.equal(lastAnswers.has(items), false);
+  prefetchIpc(items, () => ["item"]);
+  await getPrefetchedIpc(items);
+  assert.deepEqual(lastAnswers.get(items), ["item"]);
+  lastAnswers.clear();
+}
+import {
   addQueueLabels,
   minimapForGameMode,
   QUEUE_LABELS,

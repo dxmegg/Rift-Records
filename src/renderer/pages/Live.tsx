@@ -27,6 +27,7 @@ import { Button } from "../components/ui/button";
 import { useDevMode } from "../hooks/useDevMode";
 import { useLiveFull } from "../hooks/useLiveFull";
 import { useLcuStatus } from "../hooks/useLcuStatus";
+import { useWindowVisible } from "../hooks/useWindowVisible";
 import { useLiveGame } from "../hooks/useLiveGame";
 import { useSavedLiveMatch } from "../hooks/useSavedLiveMatch";
 import { fmtClock, mapLabel, modeLabel, summarizeTeams } from "../lib/live";
@@ -52,11 +53,12 @@ const FoldBody = memo(
 // The sample is static. Its clock can run independently without touching the live reader.
 function SampleClock({ seconds, paused }: { seconds: number; paused: boolean }) {
   const [elapsed, setElapsed] = useState(0);
+  const visible = useWindowVisible();
   useEffect(() => {
-    if (paused) return;
+    if (paused || !visible) return;
     const timer = window.setInterval(() => setElapsed((t) => t + 1), 1000);
     return () => window.clearInterval(timer);
-  }, [paused]);
+  }, [paused, visible]);
   return <time>{fmtClock(seconds + elapsed)}</time>;
 }
 
@@ -70,11 +72,12 @@ function GameClock({
   fixed: boolean;
 }) {
   const [now, setNow] = useState(Date.now);
+  const visible = useWindowVisible();
   useEffect(() => {
-    if (!running) return;
+    if (!running || !visible) return;
     const timer = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(timer);
-  }, [running]);
+  }, [running, visible]);
   const elapsed = fixed ? 0 : Math.min(2.5, Math.max(0, now - snapshot.fetchedAt) / 1000);
   return <time>{fmtClock((snapshot.game?.timeSec ?? 0) + elapsed)}</time>;
 }

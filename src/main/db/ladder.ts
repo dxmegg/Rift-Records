@@ -497,6 +497,74 @@ export function markLadderUpload(
   doneAt = Date.now(),
 ): void {
   db.prepare(
-    "INSERT OR REPLACE INTO ladder_uploads (game_id, done_at, result) VALUES (?, ?, ?)",
+    `INSERT INTO ladder_uploads (game_id, done_at, result) VALUES (?, ?, ?)
+     ON CONFLICT(game_id) DO UPDATE SET done_at = excluded.done_at, result = excluded.result`,
   ).run(gameId, doneAt, result);
+}
+
+// The first item-capable upload pass makes earlier timelines eligible once more.
+const RAW_SOURCE_AT = `MAX(
+  COALESCE((SELECT MAX(t.fetched_at, ?) FROM match_timeline_status t
+            WHERE t.game_id = g.game_id AND t.raw_gz IS NOT NULL), 0),
+  COALESCE((SELECT MAX(l.recorded_at) FROM live_game_data l WHERE l.game_id = g.game_id), 0)
+)`;
+
+const RAW_UPLOADS = `
+  FROM ladder_uploads u JOIN games g USING (game_id) JOIN summoner s ON s.puuid = g.puuid
+  WHERE u.result IN ('created', 'recorded', 'recorded-runes')
+    AND g.is_remake = 0 AND g.source = 'lcu'
+    AND g.queue_id IN (${[...MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM].join(",")})
+    AND g.game_creation >= ? AND (g.queue_id <> ${QUEUE_ID_ARAM} OR g.game_creation >= ?)
+    AND ${SHOWN} AND ${SENDABLE} AND ${UPLOADER} IS NOT NULL
+    AND LOWER(s.platform) IN (${LADDER_PLATFORMS.map((platform) => `'${platform}'`).join(", ")})
+`;
+
+export function pendingRawLadderGames(
+  since: number,
+  aramSince: number,
+  attemptedBefore: number,
+  itemsSince: number,
+) {
+  return db
+    .prepare(`
+    SELECT g.game_id AS gameId
+    ${RAW_UPLOADS}
+      AND u.raw_done_at < ${RAW_SOURCE_AT} AND u.raw_attempt_at <= ?
+    ORDER BY u.raw_attempt_at, g.game_creation DESC LIMIT 8
+  `)
+    .all(since, aramSince, itemsSince, attemptedBefore) as { gameId: number }[];
+}
+
+export function rawLadderGame(
+  since: number,
+  aramSince: number,
+  gameId: number,
+  itemsSince: number,
+) {
+  return db
+    .prepare(`
+    SELECT g.game_id AS gameId, LOWER(s.platform) AS platform, ${UPLOADER} AS uploaderPuuid,
+           g.game_version AS version, g.game_duration AS duration, ${RAW_SOURCE_AT} AS sourceAt,
+           EXISTS (SELECT 1 FROM live_game_data l WHERE l.game_id = g.game_id) AS hasLive
+    ${RAW_UPLOADS}
+      AND g.game_id = ?
+    LIMIT 1
+  `)
+    .get(itemsSince, since, aramSince, gameId) as
+    | {
+        gameId: number;
+        platform: string;
+        uploaderPuuid: string;
+        version: string | null;
+        duration: number;
+        sourceAt: number;
+        hasLive: 0 | 1;
+      }
+    | undefined;
+}
+
+export function markRawLadderAttempt(gameId: number, sourceAt: number) {
+  db.prepare(`
+    UPDATE ladder_uploads SET raw_attempt_at = ?, raw_done_at = MAX(raw_done_at, ?) WHERE game_id = ?
+  `).run(Date.now(), sourceAt, gameId);
 }

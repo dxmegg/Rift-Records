@@ -6,6 +6,7 @@ import augmentDescriptions from "./augment-descriptions.json";
 import { addQueueLabels, QUEUE_LABELS, toQueueNames } from "../shared/queues";
 import { type StaticSet, withModeChampions } from "../shared/static-data";
 import { gameDataUrl, mapChampionSkins } from "../shared/championSkins";
+import { recordItemCatalog } from "../shared/completed-item";
 import type { ChampionAbilities, ChampionAbilityKey, ChampionSkin } from "../shared/api";
 
 // Every one of these requests gates something the UI waits on: champion data
@@ -451,6 +452,32 @@ const itemsJsonUrl = (branch: string) =>
 
 const dataDragonItemsUrl = (patch: string) =>
   `https://ddragon.leagueoflegends.com/cdn/${patch}/data/en_US/item.json`;
+
+const recordItems = new Map<string, Promise<ReturnType<typeof recordItemCatalog>>>();
+
+export function loadRecordItems(gameVersion: string | null) {
+  const patch = gameVersion?.match(/^\d+\.\d+(?=\.|$)/)?.[0];
+  if (!patch) return Promise.resolve(null);
+  const version = `${patch}.1`;
+  let pending = recordItems.get(version);
+  if (!pending) {
+    pending = fetchJson(dataDragonItemsUrl(version))
+      .then((payload) => {
+        if (payload?.version !== version || !payload.data)
+          throw new Error("Missing match patch prices");
+        const catalog = recordItemCatalog(payload);
+        if (!catalog.prices.size || !Object.keys(catalog.completed).length)
+          throw new Error("Empty match patch catalog");
+        return catalog;
+      })
+      .catch((error: unknown) => {
+        recordItems.delete(version);
+        throw error;
+      });
+    recordItems.set(version, pending);
+  }
+  return pending;
+}
 
 // Map a game's major.minor patch to the CommunityDragon branch that has its
 // data: live patches have their own branch, the current patch is "latest",

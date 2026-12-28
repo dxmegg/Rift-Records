@@ -121,15 +121,29 @@ import {
 import { reads } from "../../src/main/db/reads";
 import { invalidateAllCaches } from "../../src/main/db/cache";
 import { TIER_MIN_GAMES } from "../../src/shared/tiers";
+import {
+  analyzeRuneHistory,
+  percent,
+  runePerformance,
+  runeSetupKey,
+  storedRuneSelection,
+} from "../../src/shared/rune-history";
 import { getCachedDashboard, setCachedDashboard } from "../../src/main/db/dashboard-cache";
 import {
   ladderMatch,
   ladderRecordPatch,
   markLadderUpload,
+  markRawLadderAttempt,
   pendingLadderGames,
+  pendingRawLadderGames,
+  rawLadderGame,
 } from "../../src/main/db/ladder";
 import { ladderAwaits, sendLadderLive, sendPendingLadderGames } from "../../src/main/ladder";
+import { collectItemRaw, collectTimelineRaw, ladderRawPatch } from "../../src/main/db/ladder-raw";
+import { recordItemCatalog } from "../../src/shared/completed-item";
+import { normalizeLiveSnapshot } from "../../src/shared/live-snapshot";
 import { autoFetchTimelineQuiet } from "../../src/main/lcu/historyService";
+import { noteGameflowPhase } from "../../src/main/lcu/connection";
 import { LADDER_BASE_URL } from "../../src/shared/ladder";
 
 const base = process.env.RR_TEST_DIR as string;
@@ -1270,6 +1284,93 @@ assert.ok(getCachedDashboard("live-test"));
 saveLiveGameData(liveId, ALICE, livePayload, true);
 assert.equal(getCachedDashboard("live-test"), undefined);
 
+// The Timeline identity comes from participantId and PUUID, not roster order.
+{
+  const roster = Array.from({ length: 10 }, (_, i) => ({
+    participantId: i + 1,
+    puuid: `sample-${i}`,
+    riotId: "",
+    championId: i + 1,
+    teamId: i < 5 ? 100 : 200,
+  }));
+  const samples = new Map<string, Record<string, number>>();
+  collectTimelineRaw(
+    {
+      participants: roster.toReversed(),
+      frames: [
+        {
+          timestamp: 60_000,
+          participantFrames: Object.fromEntries(
+            roster.map(({ participantId }) => [
+              participantId,
+              {
+                participantId,
+                currentGold: participantId === 10 ? 1800 : 0,
+                championStats: { healthMax: 2000, armor: 50, healthRegen: 32, abilityHaste: 500 },
+              },
+            ]),
+          ),
+        },
+      ],
+    },
+    roster,
+    (puuid) => {
+      const stats = {};
+      samples.set(puuid, stats);
+      return stats;
+    },
+  );
+  assert.equal(samples.size, 10);
+  assert.deepEqual(samples.get("sample-9"), {
+    raw_maxHealth: 2000,
+    raw_armor: 50,
+    raw_healthRegenRate: 3.2,
+    raw_effectiveHpPhysical: 3000,
+    raw_gold: 1800,
+  });
+  assert.equal(samples.get("sample-0")?.raw_gold, 0);
+
+  const live = normalizeLiveSnapshot(
+    {
+      gameData: { gameTime: 180 },
+      allPlayers: roster.map((p) => ({
+        riotId: `${p.puuid}#TEST`,
+        puuid: p.puuid,
+        team: p.teamId === 100 ? "ORDER" : "CHAOS",
+        items: [{ itemID: 1001, price: 1, count: 1 }],
+      })),
+    },
+    { gameId: 1, queueId: 450, phase: "InProgress", roster: [] },
+    0,
+  );
+  const itemSamples = new Map<string, Record<string, number>>();
+  collectItemRaw(
+    {
+      snapshot: live,
+      series: [],
+      itemLog: roster.flatMap(({ puuid }) => [
+        { p: `${puuid}#TEST`, t: 60, id: 1001, d: 1 },
+        { p: `${puuid}#TEST`, t: 90, id: 1001, d: -1 },
+        { p: `${puuid}#TEST`, t: 90, id: 3001, d: 1 },
+        { p: `${puuid}#TEST`, t: 120, id: 3001, d: -1 },
+        { p: `${puuid}#TEST`, t: 120, id: 1001, d: 1 },
+      ]),
+    },
+    roster,
+    new Map([
+      [1001, 300],
+      [3001, 2700],
+    ]),
+    (puuid) => {
+      const stats = {};
+      itemSamples.set(puuid, stats);
+      return stats;
+    },
+  );
+  assert.equal(itemSamples.size, 10);
+  assert.equal(itemSamples.get("sample-9")?.raw_itemValue, 2700);
+}
+
 // Both source shapes report independent CC counters. Only an explicit zero normalizes to zero.
 const ccRows = participantRowsFromRaw({
   participants: [
@@ -1356,16 +1457,24 @@ for (const [gameId, complete, hasEog] of [
   [3211, true, false],
   [3212, false, true],
 ] as const) {
-  const match = game(gameId, ALICE, BOB);
+  const match = { ...game(gameId, ALICE, BOB), gameEndedInSurrender: !complete };
   if (!complete) match.participants.pop();
   assert.ok(insertGameFull(match, ALICE, "lcu"));
   if (hasEog) {
     savePostGameData(gameId, ALICE, "eog", {
+      experienceEarned: 200,
+      currentLevel: 42,
+      previousLevel: 41,
       teams: [{ players: [{ puuid: ALICE, stats: { baronKills: 0 } }] }],
     });
   }
   await recalculateAllScores();
   const players = getMatchParticipants(gameId);
+  const detail = getMatchDetail(gameId);
+  assert.equal(detail.surrender, !complete);
+  assert.ok(!("raw_gz" in detail.game));
+  assert.deepEqual(detail.participants, players);
+  assert.deepEqual(detail.accountXp, hasEog ? { earned: 200, level: 42, levelBefore: 41 } : null);
   assert.equal(players.length, complete ? 10 : 9);
   const own = players.find((player) => player.puuid === ALICE);
   assert.ok(own);
@@ -1375,6 +1484,23 @@ for (const [gameId, complete, hasEog] of [
   assert.equal(rating.lobbyRank?.size, complete ? 10 : undefined);
   if (!complete) assert.equal(rating.badge, null);
 }
+for (const raw of [
+  Buffer.from("invalid gzip"),
+  zlib.gzipSync('{"participants":{}}'),
+  zlib.gzipSync('{"info":{"participants":[null]}}'),
+]) {
+  db.prepare("UPDATE games SET raw_gz = ? WHERE game_id = 3212").run(raw);
+  const damagedDetail = getMatchDetail(3212);
+  assert.equal(damagedDetail.surrender, false);
+  assert.equal(damagedDetail.participants.length, 9);
+  assert.equal(damagedDetail.accountXp?.earned, 200);
+}
+const fullDashboard = reads.getDashboardData({ account: ALICE, queue: 450 }, "full");
+const homeSummary = reads.getHomeDashboard(ALICE, "full", 450).summary;
+assert.equal(fullDashboard.killParticipation, 7 / 10);
+assert.equal(fullDashboard.damageShare, 20_000 / 101_000);
+assert.equal(homeSummary.totalGames, fullDashboard.totalGames);
+assert.equal(homeSummary.teamAvgScore, fullDashboard.teamAvgScore);
 
 const olderPayload = game(3213, ALICE, BOB);
 Object.assign(olderPayload.participants[0], { spell1Casts: 0 });
@@ -2306,6 +2432,140 @@ assert.deepEqual(
   [1001, 1002, 1003, 1004],
 );
 
+// Personal rune history uses the same representative row for picks, results and the baseline.
+{
+  db.exec("SAVEPOINT rune_history");
+  const start = 80_000;
+  const patch = "98.7";
+  const classic = {
+    perkPrimaryStyle: 8000,
+    perkSubStyle: 8100,
+    perk0: 8005,
+    perk1: 8009,
+    perk2: 9104,
+    perk3: 8014,
+    perk4: 8106,
+    perk5: 8139,
+    statPerk0: 5008,
+    statPerk1: 5008,
+    statPerk2: 5011,
+  };
+  const modern = {
+    perks: {
+      styles: [
+        { style: 8000, selections: [8005, 8009, 9104, 8014].map((perk) => ({ perk })) },
+        { style: 8100, selections: [8139, 8106].map((perk) => ({ perk })) },
+      ],
+      statPerks: { offense: 5008, flex: 5008, defense: 5011 },
+    },
+  };
+  for (let i = 0; i < 12; i++) {
+    const shared = i < 2;
+    const fixture = game(start + i, ALICE, shared ? BOB : "outside-account");
+    const owner = fixture.participants[0];
+    if (i < 10) {
+      Object.assign(owner, {
+        ...classic,
+        perk0: i < 5 ? 8005 : 8008,
+        win: i < 4 || i > 5,
+        deaths: 0,
+      });
+    } else {
+      Reflect.deleteProperty(owner, "kills");
+    }
+    if (i === 1) Object.assign(owner, { perk2: 0, statPerk1: 0, statPerk2: 0 });
+    if (i === 2) Object.assign(owner, { perk1: 8005, perk5: 8005 });
+    if (i === 3) Object.assign(owner, { perk1: 0, perk3: 999999, statPerk1: 0, statPerk2: -1 });
+    if (shared) Object.assign(fixture.participants[5], modern, { win: i === 1, deaths: 0 });
+    assert.ok(insertGameFull({ ...fixture, gameVersion: `${patch}.1.1` }, ALICE, "lcu"));
+  }
+  db.prepare("UPDATE games SET raw_gz = NULL WHERE game_id = ?").run(start + 10);
+  for (const [offset, queueId, source] of [
+    [12, 2400, "lcu"],
+    [13, 450, "search-import"],
+  ] as const) {
+    assert.ok(
+      insertGameFull(
+        { ...game(start + offset, ALICE, BOB), queueId, gameVersion: `${patch}.1.1` },
+        ALICE,
+        source,
+        source === "search-import",
+      ),
+    );
+  }
+  assert.ok(
+    insertGameFull({ ...game(start + 14, ALICE, BOB), gameVersion: `${patch}.1.1` }, ALICE, "lcu"),
+  );
+  db.prepare("UPDATE games SET is_remake = 1 WHERE game_id = ?").run(start + 14);
+  invalidateAllCaches();
+
+  const history = reads.getRuneHistory(undefined, patch, "all");
+  const analytics = analyzeRuneHistory(history);
+  const pickedGames = analytics.runes.find((rune) => rune.id === 8005)?.games ?? [];
+  assert.deepEqual(
+    [history.length, analytics.recorded, pickedGames.length, runePerformance(pickedGames).wins],
+    [12, 10, 5, 4],
+  );
+  assert.deepEqual(
+    [
+      analytics.coverage,
+      percent(pickedGames.length, analytics.recorded),
+      runePerformance(pickedGames).winRate,
+    ].map((rate) => rate?.toFixed(2)),
+    ["83.33", "50.00", "80.00"],
+  );
+  assert.equal(new Set(history.map((row) => row.gameId)).size, history.length);
+  const [tie, complete, , partial, , , , , , , noRaw, noKda] = [...history].reverse();
+  assert.equal(tie.account, ALICE);
+  assert.equal(complete.account, BOB);
+  assert.equal(runeSetupKey(tie.setup), runeSetupKey(complete.setup));
+  assert.notEqual(
+    runeSetupKey(tie.setup),
+    runeSetupKey({ ...tie.setup, shards: [5008, 5011, 5008] }),
+  );
+  assert.deepEqual(complete.setup.shards, [5008, 5008, 5011]);
+  assert.deepEqual(partial.setup.shards, [5008, null, null]);
+  const duplicated = storedRuneSelection(history.find((row) => row.gameId === start + 2)!.setup);
+  assert.deepEqual(duplicated.primaryPerks, [9104, 8014]);
+  assert.deepEqual(duplicated.secondaryPerks, [8106]);
+  assert.deepEqual(duplicated.statShardIds, [5008, 5008, 5011]);
+  assert.deepEqual(storedRuneSelection(partial.setup).primaryPerks, [9104, 999999]);
+  assert.deepEqual(storedRuneSelection(partial.setup).secondaryPerks, [8106, 8139]);
+  assert.deepEqual([noRaw.kills, noRaw.deaths, noRaw.assists, noRaw.win], [null, null, null, null]);
+  assert.equal(noKda.kills, null);
+  assert.equal(runePerformance([noRaw]).kda, null);
+  assert.equal(runePerformance(pickedGames).kda, "Perfect");
+  assert.deepEqual(
+    reads.getRuneHistory(450, patch, BOB).map((row) => row.account),
+    [BOB, BOB],
+  );
+  assert.equal(
+    reads.getRuneHistory(450, patch, ALICE).find((row) => row.gameId === complete.gameId)?.account,
+    ALICE,
+  );
+  assert.ok(handlers.has("db:rune-history"));
+  setSetting("hidden_accounts", JSON.stringify([BOB]));
+  invalidateAllCaches();
+  assert.equal(
+    reads.getRuneHistory(450, patch, "all").find((row) => row.gameId === complete.gameId)?.account,
+    ALICE,
+  );
+  assert.deepEqual(reads.getRuneHistory(450, patch, BOB), []);
+  const batchPatch = "99.98";
+  db.prepare(`
+    WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 257)
+    INSERT INTO games (game_id, queue_id, game_mode, game_creation, game_duration, puuid, game_version)
+    SELECT ? + n, 450, 'ARAM', ?, 900, ?, ? FROM seq
+  `).run(start + 14, Date.now(), ALICE, batchPatch);
+  const batchHistory = reads.getRuneHistory(450, batchPatch, ALICE);
+  assert.deepEqual(
+    batchHistory.map((row) => row.gameId),
+    Array.from({ length: 257 }, (_, index) => start + 271 - index),
+  );
+  db.exec("ROLLBACK TO rune_history; RELEASE rune_history");
+  invalidateAllCaches();
+}
+
 // Champion meta: two copies of an item are one game with it, and few games list no single items
 db.exec("BEGIN");
 const picked = db
@@ -2731,6 +2991,78 @@ assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), []);
 setSetting("hidden_accounts", "[]");
 markLadderUpload(2, "recorded");
 assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), []);
+{
+  const { completed } = recordItemCatalog({
+    data: {
+      101: { name: "Starter", gold: { total: 950 } },
+      102: { name: "Boots", gold: { total: 300 }, tags: ["Boots"] },
+      103: { name: "Greaves", gold: { total: 1100 }, from: ["102"], tags: ["Boots"] },
+      104: { name: "Blade", gold: { total: 2700 }, from: ["105"] },
+      105: { name: "Shard", gold: { total: 950 }, from: ["102"] },
+    },
+  });
+  assert.deepEqual(completed, { 103: 103, 104: 104 });
+  const buy = (itemId: number, timestamp: number, participantId = 1) => ({
+    type: "ITEM_PURCHASED",
+    itemId,
+    timestamp,
+    participantId,
+  });
+  const timeline = {
+    metadata: { matchId: "EUN1_2" },
+    info: {
+      participants: ladderGame(2).participants.toReversed(),
+      frames: [
+        {
+          timestamp: 0,
+          events: [
+            buy(101, 1000),
+            buy(105, 2000),
+            buy(104, 3250),
+            { type: "ITEM_UNDO", beforeId: 104, timestamp: 3300, participantId: 1 },
+            buy(103, 4523),
+            { type: "ITEM_SOLD", itemId: 103, timestamp: 4800, participantId: 1 },
+            buy(104, 6000),
+            buy(104, 1_500_001, 2),
+            buy(104, 0, 3),
+            { type: "SKILL_LEVEL_UP", skillSlot: 2, timestamp: 2000, participantId: 1 },
+            { type: "SKILL_LEVEL_UP", skillSlot: 1, timestamp: 1000, participantId: 1 },
+            {
+              type: "SKILL_LEVEL_UP",
+              skillSlot: 3,
+              timestamp: 3000,
+              participantId: 1,
+              levelUpType: "EVOLVE",
+            },
+            { type: "SKILL_LEVEL_UP", skillSlot: 4, timestamp: 1_500_001, participantId: 1 },
+          ],
+        },
+      ],
+    },
+  };
+  writeTimeline(2, parseTimeline(timeline), zlib.gzipSync(JSON.stringify(timeline)), 1);
+  markRawLadderAttempt(2, 1);
+  assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 0), []);
+  assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 2), [{ gameId: 2 }]);
+  const owned = rawLadderGame(0, Infinity, 2, 2);
+  assert.ok(owned);
+  assert.equal(owned.sourceAt, 2);
+  assert.deepEqual(ladderRawPatch(owned, null, completed).participants, [
+    { puuid: ALICE, stats: {}, fastestCompletedItem: { itemId: 103, ms: 4523 } },
+  ]);
+  assert.deepEqual(ladderRawPatch(owned, null).participants, []);
+  assert.deepEqual(ladderRawPatch(owned, null, undefined, false, true).participants, [
+    { puuid: ALICE, stats: {}, skillOrder: "QW" },
+  ]);
+
+  assert.deepEqual(ladderRawPatch(owned, null, completed, true).participants[0]?.itemTimes, [
+    { itemId: 103, ms: 4523 },
+    { itemId: 104, ms: 6000 },
+  ]);
+  assert.deepEqual(ladderRawPatch({ ...owned, platform: "na1" }, null, completed).participants, []);
+  markRawLadderAttempt(2, owned.sourceAt);
+  assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 2), []);
+}
 db.prepare("DELETE FROM match_participants WHERE game_id = 1 AND participant_id = 10").run();
 assert.deepEqual(pendingLadderGames(0, 10), []);
 assert.equal(ladderMatch(1), null);
@@ -2863,6 +3195,8 @@ assert.deepEqual(lastLiveBody, {
   gameTime: 120,
   lobby: { platform: "eun1", gameId: 808 },
 });
+await sendLadderLive({ ...liveReport, gameTime: 123 });
+assert.deepEqual(requests, [`${LADDER_BASE_URL}/api/live`]);
 requests.length = 0;
 const ingest = `${LADDER_BASE_URL}/api/ingest`;
 // The asserts above narrow `requests` to an empty array
@@ -2883,6 +3217,64 @@ for (let i = 0; i < 600 && !ingested(); i++) {
   await new Promise((resolve) => setTimeout(resolve, 100));
 }
 assert.ok(ingested());
+
+// An older server and an active game defer the new backfill. A catalog outage must
+// leave the historical purchase eligible without delaying its other timeline stats.
+{
+  await sendPendingLadderGames();
+  markLadderUpload(6, "recorded");
+  const now = Date.now;
+  let time = now() + 700_000;
+  Date.now = () => time;
+  let supported = false;
+  let catalogs = 0;
+  const patches: unknown[] = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/api/health")) {
+      const headers = new Headers({ "Rift-Ladder-Raw-Records": "1" });
+      if (supported) headers.set("Rift-Ladder-Completed-Item", "1");
+      return new Response("{}", { headers });
+    }
+    if (String(url).endsWith("/item.json")) {
+      if (++catalogs === 1) return new Response("", { status: 403 });
+      return Response.json({
+        version: "15.20.1",
+        data: { 103: { name: "Greaves", gold: { total: 1100 }, from: ["102"], tags: ["Boots"] } },
+      });
+    }
+    if (String(url).endsWith("/api/raw-records") && typeof init?.body === "string") {
+      const body = JSON.parse(init.body);
+      if (body.gameId === 2) patches.push(body.participants);
+      return Response.json({ updated: 1 });
+    }
+    return new Response("", { status: 503 });
+  };
+  try {
+    await sendPendingLadderGames();
+    assert.equal(getSetting("ladder_completed_item_since"), null);
+    supported = true;
+    time += 70_000;
+    noteGameflowPhase("ChampSelect");
+    await sendPendingLadderGames();
+    assert.equal(catalogs, 0);
+    noteGameflowPhase(null);
+    await sendPendingLadderGames();
+    assert.equal(catalogs, 1);
+    assert.equal(patches.length, 0);
+    time += 700_000;
+    await sendPendingLadderGames();
+    assert.deepEqual(patches, [
+      [{ puuid: ALICE, stats: {}, fastestCompletedItem: { itemId: 103, ms: 4523 } }],
+    ]);
+    time += 700_000;
+    await sendPendingLadderGames();
+    assert.equal(patches.length, 1);
+  } finally {
+    noteGameflowPhase(null);
+    Date.now = now;
+    globalThis.fetch = realFetch;
+  }
+}
 
 // In the foes view the row is the opponent's, so their build must not be ours
 await openDb("foes");

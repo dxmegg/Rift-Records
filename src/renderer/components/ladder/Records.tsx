@@ -3,11 +3,13 @@ import {
   LADDER_RECORD_GROUPS,
   LADDER_SITE_URL,
   isAccountRecord,
+  rawCoverageLabel,
   riotIdKey,
   type LadderMode,
   type LadderRecords,
   type LadderRecordCard,
   type LadderRecordEntry,
+  type LadderRecordStat,
 } from "../../../shared/ladder";
 import {
   formatNumber,
@@ -18,7 +20,6 @@ import {
 } from "../../lib/format";
 import { formatPeak, showEmptyRecord } from "../../lib/liveStats";
 import { motionOff } from "../../lib/motion";
-import { CHAMPION_SPLASH_URL } from "../../lib/constants";
 import { getChampionName, useChampionData } from "../../hooks/useChampions";
 import ChampionIcon from "../ChampionIcon";
 import { FilterChip } from "../FilterChip";
@@ -79,6 +80,11 @@ export function recordSummary(data?: LadderRecords | null) {
     {
       label: "Latest record",
       value: latest[1],
+      display: (
+        <span className="block text-title leading-tight whitespace-normal wrap-anywhere">
+          {latest[1]}
+        </span>
+      ),
       sub: formatDate(data.records[latest[0]][0].playedMs),
     },
   ];
@@ -108,9 +114,24 @@ export function Records({
     Boolean(best(card) && (best(card).value > 0 || card[0] === "bestWinRate"));
   const isMatchLength = (key: string) => key === "longestGame" || key === "shortestGame";
   const partial = (card: LadderRecordCard) =>
-    card[0].startsWith("raw_") ||
-    (!data.accountRecords && isAccountRecord(card[0])) ||
-    data.partialSources?.includes(card[0]);
+    !card[0].startsWith("raw_") &&
+    ((!data.accountRecords && isAccountRecord(card[0])) || data.partialSources?.includes(card[0]));
+  const coverage = (key: LadderRecordStat) => {
+    if (!key.startsWith("raw_")) return null;
+    const measured = data.rawCoverage?.[key];
+    return (
+      <span
+        className="mt-1 block text-caption text-lol-text"
+        title={
+          measured &&
+          `${measured.complete}/${measured.matches} matches with all 10 player slots measured. Values are maxima of recorded samples.`
+        }
+      >
+        {rawCoverageLabel(measured)}
+        {measured && measured.complete > 0 && ` · ${measured.complete} with 10/10`}
+      </span>
+    );
+  };
   const held = cards.filter(hasRecord);
   if (!held.length) return <EmptyState text="No records yet." variant="roomy" />;
   const top = featured.flatMap((key) => held.filter(([id]) => id === key));
@@ -152,27 +173,6 @@ export function Records({
     entry.id
       ? { ...link(entry), href: `${LADDER_SITE_URL}/player/${entry.id}#?mode=${mode}` }
       : link(entry);
-  const splash = (id: number, highlight = false) => {
-    const art = champions[id]?.key;
-    return (
-      art && (
-        <img
-          alt=""
-          loading="lazy"
-          src={CHAMPION_SPLASH_URL(art)}
-          onError={(event) => {
-            event.currentTarget.style.display = "none";
-          }}
-          className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity ${
-            highlight
-              ? "object-top opacity-80 group-hover:opacity-100 [mask-image:linear-gradient(black,transparent)]"
-              : "object-[70%_20%] opacity-40 group-hover:opacity-70 [mask-image:linear-gradient(90deg,transparent,black_70%)]"
-          }`}
-        />
-      )
-    );
-  };
-
   function recordCard(card: LadderRecordCard) {
     const [key, title, hint] = card;
     if (isMatchLength(key)) {
@@ -244,23 +244,23 @@ export function Records({
       );
     }
     return (
-      <article key={key} className="min-w-0 overflow-hidden rounded-panel bg-lol-card">
+      <article key={key} className="min-w-0 rounded-panel border border-line bg-lol-card">
         <a
           {...recordLink(first)}
           title={
             account ? "Open the player profile on Rift Ladder" : "Open the match on Rift Ladder"
           }
-          className="on-art group relative flex min-h-48 flex-col justify-between gap-5 p-5 hover:bg-card-active"
+          className="flex flex-col gap-3 rounded-t-panel p-4 hover:bg-card-active"
         >
-          {splash(first.championId)}
-          <div className="relative">
+          <div>
             <h3 className="font-display text-title font-semibold text-lol-text-bright">{title}</h3>
             <p className="text-caption text-lol-text">
-              {hint}
+              {key.startsWith("raw_") ? "Highest observed value" : hint}
               {partial(card) && " · Partial source"}
             </p>
+            {coverage(key)}
           </div>
-          <div className="relative font-display text-[clamp(32px,2.4vw,48px)] font-semibold leading-none tracking-tight break-words text-lol-text-bright tabular-nums">
+          <div className="font-display text-[clamp(28px,2.4vw,42px)] font-semibold leading-none tracking-tight break-words text-lol-text-bright tabular-nums">
             {show(card, first)}
             {key !== "deaths" && key !== "lossStreak" && (
               <i
@@ -269,7 +269,7 @@ export function Records({
               />
             )}
           </div>
-          <div className="relative flex items-center gap-2.5 text-caption text-lol-text">
+          <div className="flex items-center gap-2.5 text-caption text-lol-text">
             {account ? (
               <SummonerIcon iconId={first.profileIcon} size={46} />
             ) : (
@@ -377,7 +377,7 @@ export function Records({
           </Title>
           <div
             ref={strip}
-            className="grid snap-x snap-mandatory auto-cols-[calc((100%-1rem)/2)] grid-flow-col gap-4 overflow-x-auto [scrollbar-width:none] xl:auto-cols-[calc((100%-3rem)/4)]"
+            className="grid snap-x snap-mandatory auto-cols-[80%] grid-flow-col gap-3 overflow-x-auto [scrollbar-width:none] md:auto-cols-[calc((100%-0.75rem)/2)] xl:auto-cols-[calc((100%-2.25rem)/4)]"
           >
             {top.map((card) => {
               const entry = best(card);
@@ -385,16 +385,22 @@ export function Records({
                 <a
                   key={card[0]}
                   {...link(entry)}
-                  className="on-art group relative flex aspect-[1.15] min-h-52 snap-start flex-col justify-end overflow-hidden rounded-panel bg-lol-card p-5 text-lol-text-bright"
+                  className="flex snap-start flex-col gap-2 rounded-panel border border-line bg-lol-card p-3 text-lol-text-bright hover:border-line-hover"
                 >
-                  {splash(entry.championId, true)}
-                  <span className="relative font-semibold">{card[1]}</span>
-                  <strong className="relative text-[clamp(32px,2.7vw,56px)] leading-tight tracking-tight tabular-nums">
+                  <span className="font-semibold">{card[1]}</span>
+                  <strong className="text-section leading-tight tracking-tight tabular-nums">
                     {show(card, entry)}
                   </strong>
-                  <span className="relative text-caption [overflow-wrap:anywhere]">
-                    {entry.gameName} · {getChampionName(champions, entry.championId)} ·{" "}
-                    {when(entry)}
+                  <span className="flex min-w-0 items-center gap-2 text-caption text-lol-text">
+                    <ChampionIcon
+                      championId={entry.championId}
+                      size={24}
+                      className="shrink-0 rounded-tile"
+                    />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      {entry.gameName} · {getChampionName(champions, entry.championId)} ·{" "}
+                      {when(entry)}
+                    </span>
                   </span>
                 </a>
               );
@@ -478,7 +484,7 @@ export function Records({
               !isMatchLength(card[0]) &&
               !isAccountRecord(card[0]) &&
               !hasRecord(card) &&
-              showEmptyRecord(card[0]),
+              (card[0].startsWith("raw_") || showEmptyRecord(card[0])),
           );
           return (
             <section key={id}>
@@ -505,10 +511,12 @@ export function Records({
                       <li key={key} className="rounded-item bg-black/25 p-3">
                         <b className="block text-lol-text-bright">{label}</b>
                         <span className="text-caption">
-                          {hint}
-                          {(data.partialSources?.includes(key) || key.startsWith("raw_")) &&
+                          {key.startsWith("raw_") ? "Highest observed value" : hint}
+                          {!key.startsWith("raw_") &&
+                            data.partialSources?.includes(key) &&
                             " · Partial source"}
                         </span>
+                        {coverage(key)}
                       </li>
                     ))}
                   </ul>

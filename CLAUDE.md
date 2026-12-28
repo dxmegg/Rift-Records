@@ -22,11 +22,10 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 ## Oszczędność tokenów i testy
 
-- Czytaj tylko fragment wokół szukanego symbolu (`offset`/`limit`); cały plik tylko, gdy to konieczne.
+- Zacznij od mapy programu. Czytaj okolice szukanego symbolu (`offset`/`limit`), cały plik tylko gdy trzeba. Niezależne odczyty i polecenia łącz w jednym przebiegu; poszerzaj zakres, gdy wynik może zmienić decyzję. Po zmianie sprawdź zachowanie i zależne od niego miejsca.
 - Plan: najpierw jego stan, potem tylko sekcja o bieżącym etapie; cały plan tylko na moją prośbę albo gdy bez niego nie da się zdecydować.
 - Pomijaj szum: `data/*.db`, `dist/`, `node_modules/`, lockfile, zrzuty ekranu, makiety HTML i obrazy, chyba że wskażę plik.
-- Testy: tylko niezbędne asercje (logika i przypadki brzegowe) dopisane do istniejącego `scripts/check-*.mjs`, najlepiej zwartymi przypadkami tabelarycznymi. Nowego pliku testowego nie twórz bez mojej decyzji.
-- Sprawdzenie robisz raz na końcu, w zakresie z sekcji Komendy; wynik wykorzystaj ponownie przy commicie tej samej wersji.
+- Nowa logika dostaje tylko niezbędne asercje logiki i przypadków brzegowych w istniejącym `scripts/check-*.mjs`, najlepiej tabelaryczne. Nowy plik testowy wymaga mojej decyzji. Jedno sprawdzenie z sekcji Komendy wykonaj na końcu i wykorzystaj jego wynik przy commicie tej samej wersji.
 - Na koniec etapu: lista zmienionych plików i tylko krytyczne uwagi lub następny krok.
 
 ## Komendy
@@ -41,12 +40,9 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 ## Zasady pracy
 
-- Zacznij od plików wskazanych przez mapę programu zamiast szerokiego przeszukiwania; niezależne odczyty i polecenia uruchamiaj w jednym przebiegu; poszerz zakres, gdy wynik może zmienić decyzję. Po zmianie sprawdź zmienione zachowanie i miejsca, które od niego zależą.
 - Subagenta do szerokiego przeszukiwania repo (Explore) uruchamiaj z `model: haiku`; recenzję kodu zostaw na modelu sesji.
 - Jedna sesja pisząca na folder, gałąź `redesign`. `main` służy wyłącznie do wydań; merge wymaga osobnego polecenia.
-- Commit i push to dwa osobne polecenia (push po commicie); nigdy nie łącz ich w jedną domyślną czynność.
 - Plany prowadź poza repozytorium; nie twórz ani nie aktualizuj ich w żadnym folderze repo (też w `docs/superpowers/`). Jeśli planu nie ma w kontekście, zapytaj o jego lokalizację.
-- Nowa logika dostaje małe asercje w istniejącym `scripts/check-*.mjs` (zob. wyżej).
 - Instalator buduj tylko do wydania lub gdy coś działa wyłącznie w spakowanym programie.
 
 ## Decyzje i skille
@@ -81,8 +77,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 
 ## Commity i PR
 
-- Format commita: `typ — co się zmieniło`; typy: `feat`, `fix`, `chore`, `polish`, `docs`, `refactor`, `test`, `perf`, `revert`.
-- Nie otwieraj PR-ów ani issue bez pytania.
+- Commit i push to osobne polecenia, wykonywane tylko na moje polecenie; push po commicie. Format commita: `typ — co się zmieniło`; typy: `feat`, `fix`, `chore`, `polish`, `docs`, `refactor`, `test`, `perf`, `revert`. PR ani issue nie otwieraj bez pytania.
 
 ## Wydania
 

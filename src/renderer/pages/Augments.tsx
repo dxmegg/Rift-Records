@@ -3,6 +3,7 @@ import { QualityModeContext } from "../components/QualityValue";
 import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
+import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import {
   useAugmentData,
@@ -189,9 +190,11 @@ export default function Augments() {
   const account = activeAccountRaw === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccountRaw;
   const augmentData = useAugmentData(patch);
   const champData = useChampionData();
-  const { data, loading, error, refetch } = useScopedIpc(
+  const { data, loading, error, refetch, isPlaceholderData } = useScopedIpc(
     () => window.api.getAugmentStatsDetailed(patch, scopedQueue, account, timePeriod),
     [patch, scopedQueue, account, timePeriod],
+    true,
+    { resource: "owned-augments" },
   );
   const { data: patchOptions } = useIpc<{ patches: string[] }>(
     () => window.api.getMatchFilterOptions(),
@@ -327,7 +330,7 @@ export default function Augments() {
   const place = useListPlace(
     "augments",
     JSON.stringify([account, scopedQueue, patch, timePeriod, minGames, search, sort, group]),
-    data != null,
+    data != null && !isPlaceholderData,
   );
   // The table has its own rarity buttons, so it takes the other filters only
   const query = search.trim().toLowerCase();
@@ -387,7 +390,12 @@ export default function Augments() {
   return (
     <HoverTipsContext.Provider value={false}>
       <QualityModeContext.Provider value={mode}>
-        <div ref={place.ref} className="flex min-h-full w-full flex-col gap-6">
+        <div
+          ref={place.ref}
+          className="flex min-h-full w-full flex-col gap-6"
+          data-stale-data={isPlaceholderData}
+          aria-busy={isPlaceholderData}
+        >
           <StatHeader
             title="Augments"
             variant="inline"
@@ -546,14 +554,14 @@ export default function Augments() {
                 </Button>
               </div>
             )}
-            {loading || visible.length === 0 ? (
-              (loading || !error || hasRows) && (
+            {loading ? (
+              <LoadingSkeleton layout="cards" />
+            ) : visible.length === 0 ? (
+              (!error || hasRows) && (
                 <div className="py-10 text-center text-body text-lol-text" role="status">
-                  {loading
-                    ? "Loading…"
-                    : hasRows
-                      ? "No augments match these filters."
-                      : "No augments recorded for this selection."}
+                  {hasRows
+                    ? "No augments match these filters."
+                    : "No augments recorded for this selection."}
                 </div>
               )
             ) : (
@@ -589,7 +597,7 @@ export default function Augments() {
                                 contentVisibility: "auto",
                                 containIntrinsicSize: "auto 78px",
                               }}
-                              className={`group flex min-w-0 animate-in fade-in-0 flex-col gap-3 overflow-hidden rounded-panel border border-line bg-lol-card p-[15px] compact:gap-1.5 compact:p-2.5 text-left duration-300 hover:border-line-hover ${
+                              className={`group flex min-w-0 flex-col gap-3 overflow-hidden rounded-panel border border-line bg-lol-card p-[15px] compact:gap-1.5 compact:p-2.5 text-left hover:border-line-hover ${
                                 selected?.id === r.id ? "!border-white/45 bg-card-active" : ""
                               }`}
                             >

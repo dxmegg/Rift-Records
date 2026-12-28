@@ -24,6 +24,7 @@ import { useScopedQueue } from "../lib/historyScope";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { useViewState } from "../hooks/useViewState";
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
+import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { qualityMode } from "../../shared/queues";
 import { formatNumber, formatPatch } from "../lib/format";
 import { PageHeader } from "../components/SplashHero";
@@ -137,7 +138,7 @@ function Poster({
       type="button"
       onClick={() => onOpen(row.id)}
       style={{ contentVisibility: "auto", containIntrinsicSize: "auto 240px" }}
-      className={`group relative min-w-0 animate-in fade-in-0 overflow-hidden rounded-card border border-lol-border/70 bg-lol-card/60 text-left duration-500 hover:border-lol-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender ${className}`}
+      className={`group relative min-w-0 overflow-hidden rounded-card border border-lol-border/70 bg-lol-card/60 text-left hover:border-lol-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lavender ${className}`}
     >
       <div className="absolute inset-0 bg-[radial-gradient(130px_130px_at_50%_30%,transparent,transparent_75%)]" />
       <div className="absolute inset-x-0 top-[12%] flex justify-center transition-transform duration-300 group-hover:scale-110">
@@ -265,11 +266,14 @@ export default function Items() {
   const {
     data: statsResult,
     loading,
+    isPlaceholderData,
     error,
     refetch,
   } = useScopedIpc(
     () => window.api.getOwnedItemStats(patch, scopedQueue, account, timePeriod),
     [patch, scopedQueue, account, timePeriod],
+    true,
+    { resource: "owned-items" },
   );
   const patches = patchOptions?.patches ?? [];
   const currentPatch = patch ?? patches[0];
@@ -451,7 +455,7 @@ export default function Items() {
   const place = useListPlace(
     "items",
     JSON.stringify([account, scopedQueue, patch, timePeriod, minGames, search, sort]),
-    statsResult != null,
+    statsResult != null && !isPlaceholderData,
   );
   const columns: StatColumn<Row>[] = [
     {
@@ -492,6 +496,8 @@ export default function Items() {
     <HoverTipsContext.Provider value={false}>
       <div
         ref={place.ref}
+        data-stale-data={isPlaceholderData}
+        aria-busy={isPlaceholderData}
         className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)] [&>*]:shrink-0"
       >
         <PageHeader
@@ -713,14 +719,12 @@ export default function Items() {
             )}
           </div>
         </div>
-        {loading || pool.length === 0 ? (
-          (loading || !error || hasRows) && (
+        {loading ? (
+          <LoadingSkeleton layout="cards" />
+        ) : pool.length === 0 ? (
+          (!error || hasRows) && (
             <div className="py-16 text-center text-body text-lol-text" role="status">
-              {loading
-                ? "Loading…"
-                : hasRows
-                  ? "No items match these filters."
-                  : "No items recorded for this selection."}
+              {hasRows ? "No items match these filters." : "No items recorded for this selection."}
             </div>
           )
         ) : query ? (

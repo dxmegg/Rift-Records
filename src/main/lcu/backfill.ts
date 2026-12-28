@@ -11,7 +11,8 @@ import {
   fetchMatchHistoryByPuuid,
   fetchMatchHistory,
   fetchGameDetails,
-  isInGame,
+  leagueBusy,
+  getLcuCredentials,
 } from "./connection";
 import {
   SGP_MAX_PAGES,
@@ -75,7 +76,13 @@ async function runBackfillForAccount(
   account: { puuid: string; gameName: string; tagLine: string; platform: string },
   win?: BrowserWindow | null,
   forceFull = false,
+  automatic = false,
 ): Promise<BackfillResult> {
+  let deferred = false;
+  const shouldStop = () => {
+    if (automatic && leagueBusy()) deferred = true;
+    return backfillCancelled || deferred;
+  };
   const savedPuuid = db.upsertSummoner(account, "lcu");
   if (savedPuuid !== account.puuid) {
     account = { ...account, puuid: savedPuuid };
@@ -101,7 +108,7 @@ async function runBackfillForAccount(
       from,
       account.puuid,
       token,
-      (pageIds) => walkedBefore && pageIds.every((id) => known.has(id)),
+      (pageIds) => shouldStop() || (walkedBefore && pageIds.every((id) => known.has(id))),
     );
 
   let walked: { ids: number[]; truncated: boolean };
@@ -139,7 +146,7 @@ async function runBackfillForAccount(
   let announced = 0;
   let failed = 0;
   for (let i = 0; i < pending.length; i++) {
-    if (backfillCancelled) break;
+    if (shouldStop()) break;
     const gameId = pending[i];
 
     let game: any;
@@ -152,6 +159,7 @@ async function runBackfillForAccount(
       continue;
     }
 
+    if (shouldStop()) break;
     // Deleted while its details were fetched
     if (isDeletedGame(gameId)) {
       progress(i + 1, added);
@@ -186,14 +194,14 @@ async function runBackfillForAccount(
     progress(i + 1, added);
   }
 
-  const cancelled = backfillCancelled;
+  const cancelled = shouldStop();
 
   // Only claim the account is fully walked once every id has actually been
   // resolved. Marking it earlier would let a later run early-exit on the first
   // fully-known page and never reach the older games we skipped.
   if (!truncated && !cancelled) {
     if (failed === 0) db.setSetting(completedKey, "1");
-  } else {
+  } else if (truncated || backfillCancelled) {
     // Neither outcome sets the completion flag, so without this the poll would
     // relaunch the whole walk a minute later — including right after the user
     // deliberately cancelled it. Resumes on next launch, or from Settings.
@@ -233,13 +241,15 @@ async function runBackfillForAccount(
 export async function backfillHistory(
   win?: BrowserWindow | null,
   forceFull = false,
+  automatic = false,
 ): Promise<BackfillResult> {
   if (backfillRunning) throw new Error("A backfill is already running");
   backfillRunning = true;
   backfillCancelled = false;
 
   try {
-    await connect();
+    if (automatic) await getLcuCredentials();
+    else await connect();
     const summoner = await getCurrentSummoner();
     return await runBackfillForAccount(
       {
@@ -250,6 +260,7 @@ export async function backfillHistory(
       },
       win,
       forceFull,
+      automatic,
     );
   } catch (err) {
     if (win && !win.isDestroyed()) {
@@ -272,7 +283,6 @@ export async function fetchNewGames(
   const trackedSummoner =
     savedPuuid === summoner.puuid ? summoner : { ...summoner, puuid: savedPuuid };
 
-  let newGamesCount = 0;
   const added: number[] = [];
 
   let historyResponse: any;
@@ -286,6 +296,7 @@ export async function fetchNewGames(
 
   const deleted = getDeletedGameIds();
   for (const game of games) {
+    if (leagueBusy()) break;
     if (db.gameExists(game.gameId) || deleted.has(game.gameId)) continue;
     let fullGame: any;
     try {
@@ -296,15 +307,15 @@ export async function fetchNewGames(
       continue;
     }
 
+    if (leagueBusy()) break;
     // Deleted while its details were fetched
     if (isDeletedGame(game.gameId)) continue;
     try {
       const names = { gameName: summoner.gameName ?? "", tagLine: summoner.tagLine ?? "" };
       if (db.insertGameFull(fullGame, trackedSummoner.puuid, "lcu", false, names)) {
-        newGamesCount++;
         added.push(fullGame.gameId);
         console.log(`Stored League game ${fullGame.gameId}`);
-        void autoFetchTimelineQuiet(fullGame.gameId, fullGame.queueId, () =>
+        await autoFetchTimelineQuiet(fullGame.gameId, fullGame.queueId, () =>
           notifyGamesUpdated(win),
         );
       }
@@ -313,7 +324,7 @@ export async function fetchNewGames(
     }
   }
 
-  if (newGamesCount > 0 && win && !win.isDestroyed()) {
+  if (added.length > 0 && win && !win.isDestroyed()) {
     notifyGamesUpdated(win, added);
     db.runScoreBackfillIfNeeded();
   }
@@ -340,12 +351,14 @@ export async function syncGames(win: BrowserWindow) {
   const wantsBackfill =
     summoner && Date.now() >= autoBackfillPausedUntil && !caughtUp.has(summoner.puuid);
 
-  if (wantsBackfill && !(await isInGame())) {
+  if (leagueBusy()) return;
+  if (wantsBackfill) {
     const { puuid } = summoner!;
     try {
-      const result = await backfillHistory(win, true);
+      const result = await backfillHistory(win, true, true);
+      if (result.cancelled) return;
       // Games that could not be read are asked for again, not only after a restart
-      const retry = result.failed > 0 && !result.cancelled && !result.truncated;
+      const retry = result.failed > 0 && !result.truncated;
       const tries = retry ? (failedWalks.get(puuid) ?? 0) + 1 : 0;
       failedWalks.set(puuid, tries);
       if (retry && tries < MAX_FAILED_WALKS) {
@@ -360,10 +373,8 @@ export async function syncGames(win: BrowserWindow) {
     }
   }
 
-  await fetchNewGames(win, summoner ?? undefined);
-  if (!(await isInGame())) {
-    await syncFullMatchData();
-    await syncMatchSummaries();
-    await syncLocalGameFiles();
-  }
+  if (!leagueBusy()) await fetchNewGames(win, summoner ?? undefined);
+  if (!leagueBusy()) await syncFullMatchData();
+  if (!leagueBusy()) await syncMatchSummaries();
+  if (!leagueBusy()) await syncLocalGameFiles();
 }

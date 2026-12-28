@@ -16,6 +16,7 @@ import {
   numberField,
   rankEntry,
   getCurrentSummoner,
+  leagueBusy,
 } from "./connection";
 import { str, num, rec } from "./live";
 import { mergeAccountData, type AccountFromClient } from "../../shared/account-data";
@@ -193,6 +194,7 @@ async function accountWatcherTick(): Promise<void> {
     lastSyncedPuuid = null;
     return;
   }
+  if (leagueBusy()) return;
 
   let currentSummoner: CurrentSummoner;
   try {
@@ -202,7 +204,7 @@ async function accountWatcherTick(): Promise<void> {
     return;
   }
 
-  if (!currentSummoner.puuid || currentSummoner.puuid === lastSyncedPuuid) return;
+  if (leagueBusy() || !currentSummoner.puuid || currentSummoner.puuid === lastSyncedPuuid) return;
 
   try {
     // A run joined mid-switch may have saved the previous account; then the next tick retries

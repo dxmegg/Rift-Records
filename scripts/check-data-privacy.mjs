@@ -389,6 +389,11 @@ stream.emit("error", Object.assign(new Error("broken pipe"), { code: "EPIPE" }))
   const board = { minGames: 10, players: [player], pending: [] };
   const cases = [
     [board, true],
+    [{ ...board, matches: 0 }, true],
+    [{ ...board, matches: 12 }, true],
+    [{ ...board, matches: -1 }, false],
+    [{ ...board, matches: 1.5 }, false],
+    [{ ...board, matches: "12" }, false],
     [null, false],
     [{ error: "invalid parameter" }, false],
     [{ ...board, pending: undefined }, false],

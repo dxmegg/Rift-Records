@@ -5,7 +5,7 @@ import { logNetwork } from "../logger";
 import { frameCount, parseTimeline } from "../timeline";
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM } from "../../shared/queues";
 import { fullDataMiss } from "../../shared/full-data";
-import { lcuRequest, getCurrentSummoner, isInGame } from "./connection";
+import { lcuRequest, getCurrentSummoner, leagueBusy } from "./connection";
 
 // --- Deep history (SGP) ---------------------------------------------------
 //
@@ -173,7 +173,7 @@ export async function syncFullMatchData(): Promise<void> {
   }
 
   for (const { game_id: gameId, game_creation: created, queue_id: queueId } of pending) {
-    if (await isInGame()) return;
+    if (leagueBusy()) return;
     asked.add(gameId);
     try {
       await fetchMatchData(gameId, queueId);
@@ -220,7 +220,7 @@ export async function syncMatchSummaries(): Promise<void> {
     .filter((g) => !summaryTried.has(g.game_id) && !ignored.has(g.game_id))
     .slice(0, SUMMARY_BATCH);
   for (const { game_id: gameId, game_creation: created } of pending) {
-    if (await isInGame()) return;
+    if (leagueBusy()) return;
     try {
       await fetchSummary(gameId);
     } catch (err) {

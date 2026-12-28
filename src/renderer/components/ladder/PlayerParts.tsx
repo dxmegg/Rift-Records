@@ -1,4 +1,4 @@
-import type { LadderPlayer } from "../../../shared/ladder";
+import { LADDER_ELITE_RV, type LadderPlayer } from "../../../shared/ladder";
 import { formatNumber, formatPlain, formatTimeAgo } from "../../lib/format";
 import { getChampionName } from "../../hooks/useChampions";
 import type { ChampionData } from "../../lib/types";
@@ -33,8 +33,10 @@ export function PlayerAvatar({
 }
 
 export function RankLine({ player: { rank, valor, streak } }: { player: LadderPlayer }) {
-  // The top tiers have no divisions, so they have nothing to fill
-  const progress = rank?.division && valor !== undefined ? Math.max(0, valor) % 100 : null;
+  const progress =
+    rank?.division && valor !== undefined && valor < LADDER_ELITE_RV
+      ? Math.max(0, valor) % 100
+      : null;
   if (!rank && !streak) return null;
   return (
     <span className="flex items-center gap-2 text-caption">

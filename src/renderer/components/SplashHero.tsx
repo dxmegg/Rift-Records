@@ -42,6 +42,7 @@ export function SplashHero({
             src={src}
             alt=""
             decoding="async"
+            data-no-image-fade
             className={`absolute inset-0 h-full w-full object-cover ${place ? "" : "object-[50%_24%]"}`}
             onError={(e) => {
               e.currentTarget.style.display = "none";

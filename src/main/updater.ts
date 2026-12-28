@@ -136,13 +136,20 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
 
 const TEMP_PREFIX = "rift-records-update-";
 
+let updateCleanup: Promise<void> | undefined;
+
 // The downloaded installer cannot delete itself; the next start does
-export function removeUpdateLeftovers(): void {
+export function removeUpdateLeftovers(): Promise<void> {
+  return (updateCleanup ??= cleanUpdateLeftovers());
+}
+
+async function cleanUpdateLeftovers(): Promise<void> {
+  const tmpDir = os.tmpdir();
   try {
-    for (const name of fs.readdirSync(os.tmpdir())) {
+    for (const name of await fs.promises.readdir(tmpDir)) {
       if (!name.startsWith(TEMP_PREFIX)) continue;
       try {
-        fs.rmSync(path.join(os.tmpdir(), name), { recursive: true, force: true });
+        await fs.promises.rm(path.join(tmpDir, name), { recursive: true, force: true });
       } catch {
         // Still running: a later start gets it
       }
@@ -212,6 +219,8 @@ async function runUpdate(
     };
   }
 
+  // A new download must not create its directory while startup cleanup is scanning.
+  await updateCleanup;
   let tmpDir: string;
   try {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), TEMP_PREFIX));

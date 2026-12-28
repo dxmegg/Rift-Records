@@ -10,8 +10,14 @@ import {
   ladderMatch,
   ladderRecordPatch,
   markLadderUpload,
+  markRawLadderAttempt,
   pendingLadderGames,
+  pendingRawLadderGames,
+  rawLadderGame,
 } from "./db/ladder";
+import { ladderRawPatch } from "./db/ladder-raw";
+import { loadRecordItems } from "./dragon";
+import { getStatus, leagueBusy } from "./lcu/connection";
 import { logNetwork } from "./logger";
 import {
   ladderAction,
@@ -84,12 +90,20 @@ async function request(
 
 let telemetryCheck: { until: number; ready: Promise<boolean> } | undefined;
 let lastTelemetrySupport = false;
+let supportsRawRecords = false;
+let supportsCompletedItems = false;
+let supportsItemTimes = false;
+let supportsSkillOrder = false;
 function ladderSupportsTelemetry(refresh = false): Promise<boolean> {
   if (refresh || !telemetryCheck || telemetryCheck.until <= Date.now()) {
     telemetryCheck = {
       until: Date.now() + 60_000,
       ready: request("/api/health", { method: "GET", cache: "no-store" }).then((response) => {
         if (!response?.ok) return !refresh && lastTelemetrySupport;
+        supportsRawRecords = response.headers.get("Rift-Ladder-Raw-Records") === "1";
+        supportsCompletedItems = response.headers.get("Rift-Ladder-Completed-Item") === "1";
+        supportsItemTimes = response.headers.get("Rift-Ladder-Item-Times") === "1";
+        supportsSkillOrder = response.headers.get("Rift-Ladder-Skill-Order") === "1";
         lastTelemetrySupport = response.headers.get("Rift-Ladder-Telemetry") === "runes,lobbies";
         return lastTelemetrySupport;
       }),
@@ -223,10 +237,115 @@ async function send(): Promise<void> {
 }
 
 let sending: Promise<void> | null = null;
+let pauseRawUntil = 0;
+const deferRawRecords = () => leagueBusy() || getStatus() === "connecting";
+
+async function sendRawRecords(): Promise<void> {
+  if (
+    !supportsRawRecords ||
+    blocked ||
+    deferRawRecords() ||
+    !sharing() ||
+    Date.now() < pauseRawUntil
+  )
+    return;
+  const token = getSetting("ladder_token");
+  if (!token) return;
+  const since = Number(getSetting("ladder_since") || Date.now());
+  const aram = aramSince();
+  const consentCurrent = () =>
+    sharing() &&
+    getSetting("ladder_token") === token &&
+    Number(getSetting("ladder_since")) === since &&
+    aramSince() === aram;
+  let itemsSince = Number(getSetting("ladder_completed_item_since"));
+  // During a server rollback, don't mark a new timeline sent without its purchase.
+  if (itemsSince && !supportsCompletedItems) return;
+  if (supportsCompletedItems && !itemsSince) {
+    itemsSince = Date.now();
+    setSetting("ladder_completed_item_since", String(itemsSince));
+  }
+  // Item times came later: stored timelines become eligible once more to send them.
+  let timesSince = Number(getSetting("ladder_item_times_since"));
+  if (timesSince && !supportsItemTimes) return;
+  if (supportsItemTimes && !timesSince) {
+    timesSince = Date.now();
+    setSetting("ladder_item_times_since", String(timesSince));
+  }
+  let skillsSince = Number(getSetting("ladder_skill_order_since"));
+  if (skillsSince && !supportsSkillOrder) return;
+  if (supportsSkillOrder && !skillsSince) {
+    skillsSince = Date.now();
+    setSetting("ladder_skill_order_since", String(skillsSince));
+  }
+  const resendSince = Math.max(itemsSince, timesSince, skillsSince);
+  const missingCatalogs = new Set<string | null>();
+  const pending = pendingRawLadderGames(since, aram, Date.now() - RETRY_EVERY_MS, resendSince);
+  for (const { gameId } of pending) {
+    if (deferRawRecords()) return;
+    const game = rawLadderGame(since, aram, gameId, resendSince);
+    if (!game) continue;
+    let items: Awaited<ReturnType<typeof loadRecordItems>> = null;
+    const needsCatalog = game.hasLive || itemsSince > 0;
+    if (needsCatalog && !missingCatalogs.has(game.version)) {
+      try {
+        items = await loadRecordItems(game.version);
+      } catch {
+        // Timeline peaks can still be sent. Retry this patch once on the next pass.
+        missingCatalogs.add(game.version);
+      }
+    }
+    if (deferRawRecords() || !consentCurrent()) return;
+    const current = rawLadderGame(since, aram, gameId, resendSince);
+    if (
+      !current ||
+      current.uploaderPuuid !== game.uploaderPuuid ||
+      current.version !== game.version
+    )
+      continue;
+    const patch = ladderRawPatch(
+      current,
+      current.hasLive && items ? items.prices : null,
+      itemsSince ? items?.completed : undefined,
+      supportsItemTimes,
+      supportsSkillOrder,
+    );
+    if (patch.participants.length > 0) {
+      const response = await request("/api/raw-records", {
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+        body: JSON.stringify(patch),
+      });
+      if (!consentCurrent()) return;
+      if (response?.status === 403) {
+        blocked = true;
+        return;
+      }
+      if (response?.status === 429) {
+        const header = response.headers.get("Retry-After");
+        const delay =
+          header === null
+            ? 0
+            : /^\d+$/.test(header)
+              ? Number(header) * 1000
+              : Date.parse(header) - Date.now();
+        pauseRawUntil = Date.now() + (Number.isFinite(delay) && delay > 0 ? delay : RETRY_EVERY_MS);
+        return;
+      }
+      if (!response?.ok) {
+        markRawLadderAttempt(gameId, 0);
+        // A rejected payload is specific to this match. The rest of the batch can still upload.
+        if (response && ladderAction(response.status) === "rejected") continue;
+        return;
+      }
+    }
+    markRawLadderAttempt(gameId, needsCatalog && !items ? 0 : current.sourceAt);
+  }
+}
 
 // One run at a time
 export function sendPendingLadderGames(): Promise<void> {
   sending ??= send()
+    .then(sendRawRecords)
     // The database can close under a waiting upload (quit, restore)
     .catch((err: unknown) => console.warn("[ladder] upload failed:", err))
     .finally(() => (sending = null));
@@ -297,11 +416,12 @@ export async function sendLadderLive(game: {
   gameId: number;
   gameTime: number;
 }): Promise<void> {
-  if (!sharing() || getSetting("ladder_live_notice") !== "true") return;
+  if (blocked || Date.now() - liveSentAt < LIVE_EVERY_MS) return;
   if (!MAYHEM_QUEUE_IDS.includes(game.queueId) && game.queueId !== QUEUE_ID_ARAM) return;
+  if (!sharing() || getSetting("ladder_live_notice") !== "true") return;
   // Without a token nothing was ever sent, and the server only shows players it knows
   const token = getSetting("ladder_token");
-  if (!token || blocked || Date.now() - liveSentAt < LIVE_EVERY_MS) return;
+  if (!token) return;
   const account = ladderLiveAccount(game.uploaderPuuid);
   if (!account) return;
   const { gameId, ...report } = game;

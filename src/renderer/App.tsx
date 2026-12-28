@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { lazy, type ReactNode } from "react";
 import { HashRouter, Navigate, Routes, Route, useLocation } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { useActiveMode } from "./hooks/useActiveMode";
@@ -7,11 +7,9 @@ import { useDevMode } from "./hooks/useDevMode";
 
 import Settings from "./pages/Settings";
 import Home from "./pages/Home";
-import Profile from "./pages/Profile";
 import Masteries from "./pages/Masteries";
 import ScoreSimulator from "./pages/ScoreSimulator";
 import FriendDetail from "./pages/FriendDetail";
-import GroupDetail from "./pages/GroupDetail";
 import ChampionDetail from "./pages/ChampionDetail";
 import ItemDetail from "./pages/ItemDetail";
 import AugmentDetail from "./pages/AugmentDetail";
@@ -22,7 +20,6 @@ import Runes from "./pages/Runes";
 import Friends from "./pages/Friends";
 import Storage from "./pages/Storage";
 import MiscData from "./pages/MiscData";
-import Trends from "./pages/Trends";
 import SeasonRecap from "./pages/SeasonRecap";
 import Records from "./pages/Records";
 import Ranking from "./pages/Ranking";
@@ -30,8 +27,6 @@ import OnlineRecords from "./pages/OnlineRecords";
 import { BestChampions, BestItems, BestRunes, MostPickedAugments } from "./pages/TierList";
 import Achievements from "./pages/Achievements";
 import Challenges from "./pages/Challenges";
-import MatchDetailPage from "./pages/MatchDetailPage";
-import Live from "./pages/Live";
 import LastGame from "./pages/LastGame";
 import MatchHistory from "./pages/MatchHistory";
 import DebugTesting from "./pages/DebugTesting";
@@ -53,6 +48,13 @@ import StaticData from "./pages/database-manager/StaticData";
 import Maintenance from "./pages/database-manager/Maintenance";
 import TableBrowser from "./pages/database-manager/TableBrowser";
 import WhatsNew from "./pages/WhatsNew";
+
+// These routes are the entry points to Recharts. Load it when one of them is opened.
+const Profile = lazy(() => import("./pages/Profile"));
+const GroupDetail = lazy(() => import("./pages/GroupDetail"));
+const Trends = lazy(() => import("./pages/Trends"));
+const MatchDetailPage = lazy(() => import("./pages/MatchDetailPage"));
+const Live = lazy(() => import("./pages/Live"));
 
 // Mayhem and Arena have no runes; a stale /runes URL or link falls back to Home in those modes
 function HiddenWithoutRunes({ children }: { children: ReactNode }) {

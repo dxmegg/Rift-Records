@@ -1,6 +1,7 @@
 export const LADDER_BASE_URL = "https://rift-ladder.dxmegg.workers.dev";
 // The address people visit; uploads and reads stay on the Worker above
 export const LADDER_SITE_URL = "https://rift-ladder.pages.dev";
+export const LADDER_ELITE_RV = 2600;
 
 // Turns the consent question and uploads on in packaged builds
 export const LADDER_RELEASED = true;
@@ -12,6 +13,9 @@ export const LADDER_SETTINGS = [
   "ladder_since",
   // ARAM games are sent only from this moment: consent given before it was Mayhem only
   "ladder_aram_since",
+  "ladder_completed_item_since",
+  "ladder_item_times_since",
+  "ladder_skill_order_since",
   "ladder_token",
   // The user knows that games being played show on the Live games page
   "ladder_live_notice",
@@ -97,6 +101,7 @@ export type LadderPlayer = {
 
 export type Leaderboard = {
   minGames: number;
+  matches?: number;
   players: LadderPlayer[];
   pending: LadderPlayer[];
   updatedAt?: number;
@@ -201,7 +206,7 @@ export const LADDER_RECORD_GROUPS = [
   {
     id: "raw",
     title: "Raw Numbers",
-    note: "Highest champion stats, from the uploading player's own games",
+    note: "Highest recorded values. Coverage varies by metric.",
     stats: [
       ["raw_abilityPower", "Highest ability power", "peak reached in a game", "whole"],
       ["raw_attackDamage", "Highest attack damage", "peak reached in a game", "whole"],
@@ -298,10 +303,30 @@ export type LadderRecords = {
   shortestGames?: LadderMatchRecord[];
   accountRecords?: Partial<Record<LadderRecordStat, LadderRecordEntry[]>>;
   partialSources?: string[];
+  rawCoverage?: Partial<Record<LadderRecordStat, LadderRawCoverage>>;
   records: Record<LadderRecordStat, LadderRecordEntry[]>;
   totalGames: number;
   multikills: Record<"doubles" | "triples" | "quadras" | "pentas", number>;
 };
+
+export type LadderRawCoverage = {
+  source: "timeline" | "live-items" | "live-owner" | "unavailable";
+  observed: number;
+  matches: number;
+  complete: number;
+};
+
+export function rawCoverageLabel(coverage?: LadderRawCoverage) {
+  if (!coverage) return "Coverage unknown";
+  if (coverage.source === "unavailable") return "No observations";
+  const source =
+    coverage.source === "timeline"
+      ? "Timeline samples"
+      : coverage.source === "live-items"
+        ? "Live Client · patch-priced"
+        : "Recorded player only";
+  return `${source} · ${coverage.observed}/${coverage.matches * 10} player slots`;
+}
 
 // Riot IDs compare without case
 export const riotIdKey = (gameName: string, tagLine: string) =>
@@ -443,13 +468,42 @@ export function isLadderRecords(value: unknown): value is LadderRecords {
     !hasNumbers(value.multikills, ["doubles", "triples", "quadras", "pentas"])
   )
     return false;
-  const { records, previous, longestGames, shortestGames, partialSources, accountRecords } = value;
+  const {
+    records,
+    previous,
+    longestGames,
+    shortestGames,
+    partialSources,
+    accountRecords,
+    rawCoverage,
+  } = value;
   if (previous !== undefined && (!isRecord(previous) || Array.isArray(previous))) return false;
   if (accountRecords !== undefined && (!isRecord(accountRecords) || Array.isArray(accountRecords)))
     return false;
   return (
     optional(longestGames, isMatchRecordList) &&
     optional(shortestGames, isMatchRecordList) &&
+    optional(
+      rawCoverage,
+      (coverage) =>
+        isRecord(coverage) &&
+        !Array.isArray(coverage) &&
+        Object.values(coverage).every(
+          (item) =>
+            isRecord(item) &&
+            ["timeline", "live-items", "live-owner", "unavailable"].some(
+              (source) => item.source === source,
+            ) &&
+            [item.observed, item.matches, item.complete].every(
+              (n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0,
+            ) &&
+            typeof item.observed === "number" &&
+            typeof item.matches === "number" &&
+            typeof item.complete === "number" &&
+            item.observed <= item.matches * 10 &&
+            item.complete * 10 <= item.observed,
+        ),
+    ) &&
     optional(
       partialSources,
       (keys) => Array.isArray(keys) && keys.every((key) => typeof key === "string"),
@@ -471,6 +525,10 @@ export function isLeaderboard(value: unknown): value is Leaderboard {
   return (
     isRecord(value) &&
     Number.isFinite(value.minGames) &&
+    optional(
+      value.matches,
+      (matches) => typeof matches === "number" && Number.isSafeInteger(matches) && matches >= 0,
+    ) &&
     optional(value.updatedAt, Number.isFinite) &&
     [value.players, value.pending].every((list) => Array.isArray(list) && list.every(isPlayer))
   );

@@ -370,6 +370,12 @@ html[data-density="compact"] .tbl [role="cell"] {
   padding-block: 8px;
 }
 
+html[data-window-hidden] *,
+html[data-window-hidden] *::before,
+html[data-window-hidden] *::after {
+  animation-play-state: paused !important;
+}
+
 /* Settings switch "Animations" off, or the system's reduced-motion setting: nothing moves.
    Loading spinners keep turning, because a frozen one reads as a hung program. */
 html[data-motion="off"] *:not(.animate-spin),
@@ -516,6 +522,26 @@ h3 {
 
   html :is(.glass-card, .app-tile):hover {
     border-color: var(--theme-border-hover);
+  }
+
+  /* Keep the last measured height when an offscreen tier can skip its contents. */
+  .tier-panel {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 144px;
+  }
+
+  .tier-panel-tall {
+    contain-intrinsic-block-size: auto 320px;
+  }
+
+  [data-stale-data="true"] {
+    opacity: 0.7;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion="off"]) [data-stale-data] {
+      transition: opacity 150ms ease-out;
+    }
   }
 
   /* Bars grow from their base once, when they appear */
@@ -907,6 +933,12 @@ html
   transition-timing-function: var(--motion-ease);
 }
 
+/* Dense tier lists only change their border and fill under the pointer. */
+html .tier-panel,
+html .tier-panel :is(button, img, [data-slot="avatar"]) {
+  transition-property: border-color, background-color;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   /* Buttons rise and brighten, and sink when pressed. transform, so buttons placed with
      Tailwind's translate keep their place */
@@ -914,13 +946,19 @@ html
     :is(button, [role="button"], summary):not(
       :disabled,
       aside *,
+      .tier-panel *,
       .rounded-card,
       .rounded-panel
     ):hover {
     transform: translateY(var(--hover-lift));
   }
   html:not([data-motion="off"])
-    :is(button, [role="button"]):not(:disabled, [class*="brightness"], .rounded-card):hover {
+    :is(button, [role="button"]):not(
+      :disabled,
+      [class*="brightness"],
+      .rounded-card,
+      .tier-panel *
+    ):hover {
     filter: var(--hover-filter);
   }
   html:not([data-motion="off"]) button:not(:disabled):active {
@@ -934,7 +972,7 @@ html
       .rounded-panel,
       .app-tile,
       .glass-card
-    ):not(:disabled):hover {
+    ):not(:disabled, .tier-panel, .tier-panel *):hover {
     transform: translateY(var(--hover-card-lift));
     box-shadow: var(--hover-card-shadow);
   }
@@ -944,7 +982,9 @@ html
 
   /* Champion, item, augment, rune and spell icons grow under the cursor */
   html:not([data-motion="off"])
-    :is(img:is(.rounded-full, .rounded-tile, .rounded-item), [data-slot="avatar"]):hover {
+    :is(img:is(.rounded-full, .rounded-tile, .rounded-item), [data-slot="avatar"]):not(
+      .tier-panel *
+    ):hover {
     scale: var(--hover-icon-scale);
     filter: var(--hover-icon-filter);
   }

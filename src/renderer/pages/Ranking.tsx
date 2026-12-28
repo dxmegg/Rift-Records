@@ -5,7 +5,7 @@ import { FilterChip } from "../components/FilterChip";
 import { PlayerAvatar, RankLine, RecentLine, RvScore } from "../components/ladder/PlayerParts";
 import { LadderFilters, useLadderMode } from "../components/ladder/Filters";
 import { Panel } from "../components/Panel";
-import { PageHeader } from "../components/SplashHero";
+import { StatHeader, type HeaderStat } from "../components/StatHeader";
 import { PlaceBadge } from "../components/PlaceBadge";
 import { QualityValue } from "../components/QualityValue";
 import { ReadError } from "../components/ReadError";
@@ -37,8 +37,14 @@ type Sort = (typeof SORTS)[number][0];
 // Mirrors points.ts of the rift-ladder server
 const RULES: [string, string][] = [
   ["Win", "Adds your Rift Rating (10 to 100) to your RV. Always a gain."],
-  ["Loss", "Takes what your Rift Rating missed to 100, at least 15. Always a cost."],
-  ["First 10 games", "Placements: up to 30 RV more per game, the better the game the more."],
+  [
+    "Loss",
+    "Costs 100 minus your Rift Rating, adjusted by bonuses. The minimum is 15 RV unless your balance is lower.",
+  ],
+  [
+    "First 10 games",
+    "Placements: up to 30 extra RV on a win or up to 30 RV off the cost of a loss.",
+  ],
   [
     "First 20 games",
     "Your League rank counts, the higher of Solo/Duo and Flex: from −20 for Iron, 0 for Gold, to +20 for Master and above. Unranked changes nothing.",
@@ -161,7 +167,7 @@ export default function Ranking() {
     () => window.api.getLeaderboard(period, mode),
     [period, mode],
     false,
-    `${mode}:${period}`,
+    { resource: "leaderboard", keepPreviousData: false },
   );
   const champions = useChampionData();
   // A reload with the same filter keeps the old table up, so the button says it is working
@@ -195,6 +201,18 @@ export default function Ranking() {
   const filters = (
     <LadderFilters mode={mode} onMode={setMode} timeFilter={{ period, onPeriod: setPeriod }} />
   );
+  const top = data?.players[0];
+  const stats: HeaderStat[] = [];
+  if (data && top) {
+    const ranked = data.players.length;
+    // The server caps each list at 100 players.
+    stats.push({ label: "Ranked players", value: ranked === 100 ? "100+" : formatNumber(ranked) });
+  }
+  if (data?.matches !== undefined) {
+    stats.push({ label: "Games played", value: formatNumber(data.matches) });
+  }
+  if (top)
+    stats.push({ label: "Top player", value: top.gameName, sub: `${formatNumber(top.score)} RV` });
 
   let body;
   if (loading) body = <EmptyState text="Loading the ranking..." variant="roomy" />;
@@ -213,22 +231,40 @@ export default function Ranking() {
     body = (
       <>
         {data.players.length > 0 && (
-          <details open className="rounded-panel border border-line bg-lol-card px-3 py-2">
-            <summary className="cursor-pointer text-caption font-semibold text-lol-text-bright">
+          <details open>
+            <summary className="w-fit cursor-pointer rounded-item px-1 text-body font-semibold text-lol-text-bright focus-visible:ring-2 focus-visible:ring-lavender">
               Top three
             </summary>
-            <ol className="mt-2 grid gap-2 sm:grid-cols-3">
-              {data.players.slice(0, 3).map((player) => (
+            <ol className="mt-2 grid gap-2 lg:grid-cols-3">
+              {data.players.slice(0, 3).map((player, index) => (
                 <li
-                  key={riotIdKey(player.gameName, player.tagLine)}
-                  className="flex min-w-0 flex-wrap items-center gap-2 rounded-card bg-card-active p-2 text-caption"
+                  key={`${riotIdKey(player.gameName, player.tagLine)}:${index}`}
+                  className="flex min-w-0 flex-col gap-2 rounded-card border border-line bg-lol-card p-3"
                 >
-                  <PlaceBadge index={position(player)} />
-                  <PlayerAvatar player={player} champions={champions} />
-                  <span className="min-w-0 flex-1 truncate font-semibold text-lol-text-bright">
-                    {player.gameName}
-                  </span>
-                  <span className="shrink-0 text-lavender">{formatNumber(player.score)} RV</span>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <PlayerAvatar player={player} champions={champions} />
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-1.5 text-body font-semibold text-lol-text-bright">
+                        <span className="shrink-0">
+                          <PlaceBadge index={position(player)} />
+                        </span>
+                        <span className="truncate" title={`${player.gameName}#${player.tagLine}`}>
+                          {player.gameName}
+                        </span>
+                      </p>
+                      <RankLine player={player} />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span className="text-title font-semibold text-lol-text-bright tabular-nums">
+                      {formatNumber(player.score)}{" "}
+                      <span className="text-caption text-lol-text">RV</span>
+                    </span>
+                    <span className="text-caption text-lol-text tabular-nums">
+                      {percent(player.winRate)} WR · {formatNumber(player.games)}{" "}
+                      {player.games === 1 ? "game" : "games"} · {player.kda.toFixed(2)} KDA
+                    </span>
+                  </div>
                 </li>
               ))}
             </ol>
@@ -365,14 +401,19 @@ export default function Ranking() {
 
   return (
     <div className="space-y-4">
-      <PageHeader
+      <StatHeader
+        large
+        titleSpacing="normal"
+        compactSubtitle
+        stats={stats}
         title="Ranking"
         subtitle={`Online ${mode === "aram" ? "ARAM" : "ARAM Mayhem"} ranking`}
         artKey="Jinx"
-        chips={false}
         actions={
-          <div className="flex items-center gap-2">
-            <FilterChip onClick={refresh}>{refreshing ? "Refreshing..." : "Refresh"}</FilterChip>
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterChip disabled={refreshing} onClick={refresh}>
+              {refreshing ? "Refreshing..." : "Refresh"}
+            </FilterChip>
             <a
               href={`${LADDER_SITE_URL}/#ranking?period=${period}&mode=${mode}`}
               target="_blank"

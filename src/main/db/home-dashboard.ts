@@ -18,7 +18,8 @@ export function getHomeDashboard(
   const cached = getCachedDashboard(cacheKey);
   if (cached) return cached;
   const startedAt = Date.now();
-  const dashboard = getDashboardData({ account, queue }, timePeriod) as DashboardData & {
+  // Home omits team shares, which aggregate the entire participant table.
+  const dashboard = getDashboardData({ account, queue }, timePeriod, false) as DashboardData & {
     avgDamageDealt: number;
     avgDamageTaken: number;
     avgDamageHealed: number;

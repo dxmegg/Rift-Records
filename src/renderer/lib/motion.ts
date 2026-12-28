@@ -18,11 +18,26 @@ export function fadeOut(element: HTMLElement) {
 
 // Large pictures (splash art, card covers) appear gradually instead of popping in once loaded
 export function fadeInImages() {
+  const seen = new Set<string>();
   document.addEventListener(
     "load",
     ({ target }) => {
-      if (!(target instanceof HTMLImageElement) || target.naturalWidth < 200 || motionOff()) return;
-      target.animate([{ opacity: 0, offset: 0 }], { duration: 450, easing: "ease-out" });
+      if (
+        !(target instanceof HTMLImageElement) ||
+        target.naturalWidth < 200 ||
+        target.hasAttribute("data-no-image-fade") ||
+        document.hidden
+      )
+        return;
+      const source = target.currentSrc;
+      if (!source || seen.has(source)) return;
+      seen.add(source);
+      if (seen.size > 128) {
+        const oldest = seen.values().next();
+        if (!oldest.done) seen.delete(oldest.value);
+      }
+      if (!motionOff())
+        target.animate([{ opacity: 0.8, offset: 0 }], { duration: 150, easing: "ease-out" });
     },
     true, // load does not bubble
   );

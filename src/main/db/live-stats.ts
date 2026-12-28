@@ -62,7 +62,8 @@ export function saveLiveGameData(
   data: StoredLiveBody,
   final = false,
 ): void {
-  const payload = gzipSync(JSON.stringify(data));
+  // Live checkpoints favor CPU time while the game is running. The final save packs normally.
+  const payload = gzipSync(JSON.stringify(data), { level: final ? 6 : 1 });
   db.prepare(
     `INSERT INTO live_game_data (game_id, puuid, duration_s, payload, recorded_at)
    VALUES (?, ?, ?, ?, ?)
@@ -75,7 +76,10 @@ export function saveLiveGameData(
   if (final) invalidateDashboardCache();
 }
 
-export function getLiveGameData(gameId: number): StoredLiveGame | null {
+export function getLiveGameData(
+  gameId: number,
+  eog?: ReturnType<typeof getEogBlock>,
+): StoredLiveGame | null {
   const row = db
     .prepare(
       "SELECT duration_s, payload, recorded_at FROM live_game_data WHERE game_id = ? ORDER BY recorded_at DESC LIMIT 1",
@@ -83,7 +87,10 @@ export function getLiveGameData(gameId: number): StoredLiveGame | null {
     .get(gameId) as { duration_s: number; payload: Buffer; recorded_at: number } | undefined;
   if (!row) return null;
   const data = JSON.parse(gunzipSync(row.payload).toString("utf8")) as StoredLiveBody;
-  data.snapshot.events = withGameEnd(data.snapshot.events, getEogBlock(gameId));
+  data.snapshot.events = withGameEnd(
+    data.snapshot.events,
+    eog === undefined ? getEogBlock(gameId) : eog,
+  );
   return { ...data, gameId, durationSec: row.duration_s, recordedAt: row.recorded_at };
 }
 

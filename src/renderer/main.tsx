@@ -35,6 +35,11 @@ console.error = (...args: unknown[]) => {
 
 const root = createRoot(document.getElementById("root")!);
 fadeInImages();
+const syncWindowVisibility = () => {
+  document.documentElement.toggleAttribute("data-window-hidden", document.hidden);
+};
+document.addEventListener("visibilitychange", syncWindowVisibility);
+syncWindowVisibility();
 
 // Not awaited: a slow download must not hold up the window
 window.api

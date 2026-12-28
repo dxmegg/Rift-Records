@@ -117,6 +117,9 @@ async function fetchOnAllowedHosts(remoteUrl: string): Promise<Response | null> 
 }
 
 const inFlight = new Map<string, Promise<string | null>>();
+const MAX_ACTIVE_DOWNLOADS = 4;
+let activeDownloads = 0;
+const downloadQueue: (() => void)[] = [];
 
 // A page shows the same icon dozens of times at once; they share one download, so the file is
 // written once and never read half-written
@@ -146,6 +149,12 @@ async function downloadDragonAsset(remoteUrl: string): Promise<string | null> {
 
   if (!isAllowedRemoteUrl(remoteUrl) || (retryAt.get(remoteUrl) ?? 0) > Date.now()) return null;
 
+  if (activeDownloads >= MAX_ACTIVE_DOWNLOADS) {
+    await new Promise<void>((resolve) => downloadQueue.push(resolve));
+  } else {
+    activeDownloads++;
+  }
+
   try {
     let bytes: Buffer | null = null;
     for (let attempt = 0; attempt < MAX_FETCH_ATTEMPTS; attempt++) {
@@ -157,6 +166,7 @@ async function downloadDragonAsset(remoteUrl: string): Promise<string | null> {
           return null;
         }
         if (!response.ok) {
+          void response.body?.cancel();
           if (!RETRYABLE_STATUSES.has(response.status) || attempt === MAX_FETCH_ATTEMPTS - 1) {
             console.error(
               `[dragon-assets] ${response.status} after ${attempt + 1} attempts: ${remoteUrl}`,
@@ -206,5 +216,9 @@ async function downloadDragonAsset(remoteUrl: string): Promise<string | null> {
     }
     logUnexpectedOnce(remoteUrl, error);
     return null;
+  } finally {
+    const next = downloadQueue.shift();
+    if (next) next();
+    else activeDownloads--;
   }
 }

@@ -564,7 +564,9 @@ const LADDER_UPLOADS_SQL = `
     CREATE TABLE IF NOT EXISTS ladder_uploads (
       game_id INTEGER PRIMARY KEY,
       done_at INTEGER NOT NULL,
-      result  TEXT NOT NULL
+      result  TEXT NOT NULL,
+      raw_done_at INTEGER NOT NULL DEFAULT 0,
+      raw_attempt_at INTEGER NOT NULL DEFAULT 0
     );`;
 
 // ---- Migrations ----
@@ -573,7 +575,16 @@ const LADDER_UPLOADS_SQL = `
 // versioning, so it could be missing any subset of the columns v1 adds — which
 // is why each step checks for its column rather than assuming. A database that
 // createTables just built is also version 0, and lands on the same no-op path.
-export const SCHEMA_VERSION = 39;
+export const SCHEMA_VERSION = 40;
+
+function migrateToV40(): void {
+  const columns = tableColumns("ladder_uploads");
+  for (const column of ["raw_done_at", "raw_attempt_at"]) {
+    if (!columns.has(column)) {
+      db.exec(`ALTER TABLE ladder_uploads ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+    }
+  }
+}
 
 const ratingTables = ["player_stats", "tracked_game_stats", "match_participants"] as const;
 
@@ -2370,6 +2381,7 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
   }
   if (current < 38) migrateToV38();
   if (current < 39) migrateToV39();
+  if (current < 40) migrateToV40();
 
   db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }
