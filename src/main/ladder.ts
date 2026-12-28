@@ -232,7 +232,20 @@ async function send(): Promise<void> {
     if (action === "rejected") console.warn("[ladder] the server refused a game");
     const recorded =
       telemetry && upload.match.queueId === QUEUE_ID_ARAM ? "recorded-runes" : "recorded";
-    markLadderUpload(gameId, recordsOnly || action === "created" ? recorded : action, snapshotAt);
+    const requestId = response.headers.get("Rift-Ladder-Request-Id");
+    const receipt =
+      !recordsOnly &&
+      action !== "rejected" &&
+      requestId &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)
+        ? { requestId, result: action }
+        : undefined;
+    markLadderUpload(
+      gameId,
+      recordsOnly || action === "created" ? recorded : action,
+      snapshotAt,
+      receipt,
+    );
   }
 }
 

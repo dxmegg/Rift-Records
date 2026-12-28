@@ -299,6 +299,7 @@ export function createTables() {
     ${CHALLENGE_TABLES_SQL}
 
     ${LADDER_UPLOADS_SQL}
+    ${LADDER_UPLOAD_RECEIPTS_SQL}
 
     CREATE TABLE IF NOT EXISTS match_teams (
       game_id INTEGER NOT NULL,
@@ -569,13 +570,25 @@ const LADDER_UPLOADS_SQL = `
       raw_attempt_at INTEGER NOT NULL DEFAULT 0
     );`;
 
+const LADDER_UPLOAD_RECEIPTS_SQL = `
+    CREATE TABLE IF NOT EXISTS ladder_upload_receipts (
+      request_id TEXT PRIMARY KEY NOT NULL,
+      game_id INTEGER NOT NULL,
+      done_at INTEGER NOT NULL,
+      result TEXT NOT NULL CHECK (result IN ('created', 'duplicate'))
+    ) WITHOUT ROWID;`;
+
 // ---- Migrations ----
 //
 // Stamped in PRAGMA user_version. Version 0 means the database predates
 // versioning, so it could be missing any subset of the columns v1 adds — which
 // is why each step checks for its column rather than assuming. A database that
 // createTables just built is also version 0, and lands on the same no-op path.
-export const SCHEMA_VERSION = 40;
+export const SCHEMA_VERSION = 41;
+
+function migrateToV41(): void {
+  db.exec(LADDER_UPLOAD_RECEIPTS_SQL);
+}
 
 function migrateToV40(): void {
   const columns = tableColumns("ladder_uploads");
@@ -2382,6 +2395,7 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
   if (current < 38) migrateToV38();
   if (current < 39) migrateToV39();
   if (current < 40) migrateToV40();
+  if (current < 41) migrateToV41();
 
   db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }
