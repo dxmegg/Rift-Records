@@ -492,6 +492,17 @@ assert.equal(inspectGame(424242, []), null);
 // ---- export → import ----
 await openDb("source");
 await seed();
+const exportedReceipt = {
+  requestId: "f1b08a5a-8bae-4ee6-aab5-f91db6e2766b",
+  result: "created",
+} as const;
+markLadderUpload(1001, "recorded", Date.now(), exportedReceipt);
+const expectedReceipt = db
+  .prepare(
+    "SELECT game_id, done_at, result FROM ladder_upload_receipts WHERE request_id = ? LIMIT 1",
+  )
+  .get(exportedReceipt.requestId);
+assert.ok(expectedReceipt);
 const original = fingerprint();
 assert.equal(original.games, 4);
 const exportFile = path.join(base, "export.json.gz");
@@ -500,6 +511,15 @@ assert.deepEqual(await writeExportTo(exportFile), { games: 4 });
 await openDb("imported");
 const imported = await importData(exportFile);
 assert.equal(imported.imported, 4);
+await importData(exportFile);
+assert.deepEqual(
+  db
+    .prepare(
+      "SELECT game_id, done_at, result FROM ladder_upload_receipts WHERE request_id = ? LIMIT 2",
+    )
+    .all(exportedReceipt.requestId),
+  [expectedReceipt],
+);
 assert.deepEqual(fingerprint(), original);
 // A favorite added after the export survives importing it again, in both formats
 const oldFavorites = path.join(base, "export-v4-favorite.json");
@@ -2432,7 +2452,7 @@ assert.deepEqual(
   [1001, 1002, 1003, 1004],
 );
 
-// Personal rune history uses the same representative row for picks, results and the baseline.
+// Personal rune history counts each saved participant once, including shared matches.
 {
   db.exec("SAVEPOINT rune_history");
   const start = 80_000;
@@ -2499,7 +2519,8 @@ assert.deepEqual(
   db.prepare("UPDATE games SET is_remake = 1 WHERE game_id = ?").run(start + 14);
   invalidateAllCaches();
 
-  const history = reads.getRuneHistory(undefined, patch, "all");
+  const history = reads.getRuneHistory(undefined, patch, ALICE);
+  const allParticipants = reads.getRuneHistory(undefined, patch, "all");
   const analytics = analyzeRuneHistory(history);
   const pickedGames = analytics.runes.find((rune) => rune.id === 8005)?.games ?? [];
   assert.deepEqual(
@@ -2509,15 +2530,32 @@ assert.deepEqual(
   assert.deepEqual(
     [
       analytics.coverage,
-      percent(pickedGames.length, analytics.recorded),
+      percent(
+        pickedGames.length,
+        analytics.runes.find(({ id }) => id === 8005)?.eligibleGames ?? 0,
+      ),
       runePerformance(pickedGames).winRate,
     ].map((rate) => rate?.toFixed(2)),
     ["83.33", "50.00", "80.00"],
   );
   assert.equal(new Set(history.map((row) => row.gameId)).size, history.length);
-  const [tie, complete, , partial, , , , , , , noRaw, noKda] = [...history].reverse();
-  assert.equal(tie.account, ALICE);
-  assert.equal(complete.account, BOB);
+  assert.equal(allParticipants.length, 14);
+  assert.equal(
+    new Set(allParticipants.map(({ gameId, account }) => JSON.stringify([gameId, account]))).size,
+    14,
+  );
+  assert.deepEqual(
+    allParticipants
+      .filter(({ gameId }) => gameId === start + 1)
+      .map(({ account }) => account)
+      .sort(),
+    [ALICE, BOB].sort(),
+  );
+  const [tie, , , partial, , , , , , , noRaw, noKda] = [...history].reverse();
+  const complete = allParticipants.find(
+    ({ gameId, account }) => gameId === start + 1 && account === BOB,
+  );
+  assert.ok(complete);
   assert.equal(runeSetupKey(tie.setup), runeSetupKey(complete.setup));
   assert.notEqual(
     runeSetupKey(tie.setup),

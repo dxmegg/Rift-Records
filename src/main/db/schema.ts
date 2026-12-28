@@ -573,10 +573,12 @@ const LADDER_UPLOADS_SQL = `
 const LADDER_UPLOAD_RECEIPTS_SQL = `
     CREATE TABLE IF NOT EXISTS ladder_upload_receipts (
       request_id TEXT PRIMARY KEY NOT NULL,
-      game_id INTEGER NOT NULL,
+      game_id INTEGER NOT NULL REFERENCES games (game_id) ON DELETE CASCADE,
       done_at INTEGER NOT NULL,
       result TEXT NOT NULL CHECK (result IN ('created', 'duplicate'))
-    ) WITHOUT ROWID;`;
+    ) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS idx_ladder_upload_receipts_game
+      ON ladder_upload_receipts (game_id);`;
 
 // ---- Migrations ----
 //

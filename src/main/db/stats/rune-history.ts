@@ -98,8 +98,8 @@ function readSetup(candidate: Candidate, raw?: RawParticipant): RuneHistorySetup
   };
 }
 
-function resolveGame(game: StoredGame, candidates: Candidate[]): RuneHistoryGame | null {
-  if (candidates.length === 0) return null;
+function resolveParticipants(game: StoredGame, candidates: Candidate[]): RuneHistoryGame[] {
+  if (candidates.length === 0) return [];
   const raw: (RawRoster & { info?: RawRoster }) | null = unpackRaw(game.raw_gz);
   const roster = raw?.info?.participants ?? raw?.participants;
   const identities = raw?.info?.participantIdentities ?? raw?.participantIdentities;
@@ -115,9 +115,7 @@ function resolveGame(game: StoredGame, candidates: Candidate[]): RuneHistoryGame
     });
   }
 
-  // SQL orders the owner first. Equal scores keep that order.
-  let best: RuneHistoryGame | null = null;
-  let bestScore = -1;
+  const participants = new Map<string, { score: number; row: RuneHistoryGame }>();
   for (const candidate of candidates) {
     const rawParticipant = byAccount.get(candidate.puuid);
     const setup = readSetup(candidate, rawParticipant);
@@ -126,32 +124,34 @@ function resolveGame(game: StoredGame, candidates: Candidate[]): RuneHistoryGame
       Number(setup.primaryStyle !== null) +
       Number(setup.secondaryStyle !== null) +
       setup.shards.filter((shard) => shard !== null).length;
-    if (score <= bestScore) continue;
+    if (score <= (participants.get(candidate.puuid)?.score ?? -1)) continue;
 
     const stats = rawParticipant?.stats ?? rawParticipant;
-    bestScore = score;
-    best = {
-      gameId: game.game_id,
-      playedAt: id(game.game_creation),
-      queue: game.queue_id,
-      patch: game.game_version || null,
-      account: candidate.puuid,
-      championId: id(candidate.champion_id) ?? id(rawParticipant?.championId),
-      win:
-        typeof stats?.win === "boolean"
-          ? stats.win
-          : stats?.win === 1
-            ? true
-            : stats?.win === 0
-              ? false
-              : null,
-      kills: count(stats?.kills),
-      deaths: count(stats?.deaths),
-      assists: count(stats?.assists),
-      setup,
-    };
+    participants.set(candidate.puuid, {
+      score,
+      row: {
+        gameId: game.game_id,
+        playedAt: id(game.game_creation),
+        queue: game.queue_id,
+        patch: game.game_version || null,
+        account: candidate.puuid,
+        championId: id(candidate.champion_id) ?? id(rawParticipant?.championId),
+        win:
+          typeof stats?.win === "boolean"
+            ? stats.win
+            : stats?.win === 1
+              ? true
+              : stats?.win === 0
+                ? false
+                : null,
+        kills: count(stats?.kills),
+        deaths: count(stats?.deaths),
+        assists: count(stats?.assists),
+        setup,
+      },
+    });
   }
-  return best;
+  return [...participants.values()].map(({ row }) => row);
 }
 
 export function getRuneHistory(
@@ -216,8 +216,7 @@ export function getRuneHistory(
           byGame.set(candidate.game_id, grouped);
         }
         for (const game of batch) {
-          const row = resolveGame(game, byGame.get(game.game_id) ?? []);
-          if (row) result.push(row);
+          result.push(...resolveParticipants(game, byGame.get(game.game_id) ?? []));
         }
         if (batch.length < BATCH_SIZE) break;
         after = batch[batch.length - 1].game_id;

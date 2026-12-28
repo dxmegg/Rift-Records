@@ -1,3 +1,5 @@
+import type { HomeTimePeriod } from "./api";
+
 export type RuneSlots = [
   number | null,
   number | null,
@@ -14,6 +16,8 @@ export interface RuneHistorySetup {
   shards: [number | null, number | null, number | null];
 }
 
+export const SHARD_SLOTS = ["Offense", "Flex", "Defense"] as const;
+
 export interface RuneHistoryGame {
   gameId: number;
   playedAt: number | null;
@@ -26,6 +30,18 @@ export interface RuneHistoryGame {
   deaths: number | null;
   assists: number | null;
   setup: RuneHistorySetup;
+}
+
+const RUNE_PERIOD_DAYS = { "24h": 1, "7d": 7, "30d": 30 } as const;
+
+export function filterRuneHistoryPeriod(
+  games: RuneHistoryGame[],
+  period: HomeTimePeriod,
+  now: number,
+): RuneHistoryGame[] {
+  if (period === "full") return games;
+  const start = now - RUNE_PERIOD_DAYS[period] * 86_400_000;
+  return games.filter((game) => game.playedAt !== null && game.playedAt >= start);
 }
 
 export interface RuneSelection {
@@ -91,9 +107,21 @@ export function runePicks(setup: RuneHistorySetup): Map<number, RuneKind> {
   return picks;
 }
 
+export function isCompleteRuneSetup(setup: RuneHistorySetup): boolean {
+  const selection = storedRuneSelection(setup);
+  return (
+    selection.primaryTree !== undefined &&
+    selection.secondaryTree !== undefined &&
+    selection.keystone !== undefined &&
+    selection.primaryPerks.length === 3 &&
+    selection.secondaryPerks.length === 2 &&
+    selection.statShardIds.length === SHARD_SLOTS.length
+  );
+}
+
 export function runeSetupKey(setup: RuneHistorySetup): string {
   const [keystone, p1, p2, p3, s1, s2] = setup.runes;
-  const secondary = s1 !== null && s2 !== null && s1 > s2 ? [s2, s1] : [s1, s2];
+  const secondary = s1 === null || (s2 !== null && s1 > s2) ? [s2, s1] : [s1, s2];
   return [
     setup.primaryStyle,
     setup.secondaryStyle,
@@ -136,7 +164,17 @@ export function runePerformance(games: RuneHistoryGame[]) {
 }
 
 export function analyzeRuneHistory(games: RuneHistoryGame[]) {
-  const runes = new Map<number, { id: number; kind: RuneKind; games: RuneHistoryGame[] }>();
+  const runes = new Map<
+    number,
+    { id: number; kind: RuneKind; games: RuneHistoryGame[]; slots: number }
+  >();
+  const recordedSlots = new Map<number, number>();
+  const shardsBySlot = SHARD_SLOTS.map((slot, index) => ({
+    slot,
+    index,
+    recorded: 0,
+    picks: new Map<number, RuneHistoryGame[]>(),
+  }));
   const setups = new Map<
     string,
     { key: string; setup: RuneHistorySetup; games: RuneHistoryGame[] }
@@ -146,10 +184,31 @@ export function analyzeRuneHistory(games: RuneHistoryGame[]) {
     const picks = runePicks(game.setup);
     if (picks.size === 0) continue;
     recorded++;
+    let slots = 0;
+    const slotsByRune = new Map<number, number>();
+    game.setup.runes.forEach((id, index) => {
+      if (id === null || id === game.setup.primaryStyle || id === game.setup.secondaryStyle) return;
+      // The secondary pair has no stable order in stored payloads.
+      const slot = 1 << Math.min(index, 4);
+      if (slotsByRune.has(id)) return;
+      slots |= slot;
+      slotsByRune.set(id, slot);
+    });
+    recordedSlots.set(slots, (recordedSlots.get(slots) ?? 0) + 1);
     for (const [id, kind] of picks) {
-      const rune = runes.get(id) ?? { id, kind, games: [] };
+      if (kind === "Shard") continue;
+      const rune = runes.get(id) ?? { id, kind, games: [], slots: 0 };
+      rune.slots |= slotsByRune.get(id) ?? 0;
       rune.games.push(game);
       runes.set(id, rune);
+    }
+    for (const slot of shardsBySlot) {
+      const id = game.setup.shards[slot.index];
+      if (id == null) continue;
+      slot.recorded++;
+      const picked = slot.picks.get(id) ?? [];
+      picked.push(game);
+      slot.picks.set(id, picked);
     }
     const key = runeSetupKey(game.setup);
     const setup = setups.get(key) ?? { key, setup: game.setup, games: [] };
@@ -160,7 +219,25 @@ export function analyzeRuneHistory(games: RuneHistoryGame[]) {
     recorded,
     coverage: percent(recorded, games.length),
     baseline: runePerformance(games),
-    runes: [...runes.values()].sort((a, b) => b.games.length - a.games.length || a.id - b.id),
+    runes: [...runes.values()]
+      .map(({ slots, ...rune }) => ({
+        ...rune,
+        eligibleGames: [...recordedSlots].reduce(
+          (total, [recorded, count]) => total + ((recorded & slots) !== 0 ? count : 0),
+          0,
+        ),
+      }))
+      .sort((a, b) => b.games.length - a.games.length || a.id - b.id),
+    shards: shardsBySlot.flatMap(({ slot, recorded, picks }) =>
+      [...picks].map(([id, games]) => ({
+        key: `${slot}:${id}`,
+        kind: "Shard" as const,
+        slot,
+        id,
+        games,
+        eligibleGames: recorded,
+      })),
+    ),
     setups: [...setups.values()].sort((a, b) => b.games.length - a.games.length),
   };
 }

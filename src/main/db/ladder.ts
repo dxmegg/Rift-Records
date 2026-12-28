@@ -505,8 +505,9 @@ export function markLadderUpload(
     if (receipt) {
       db.prepare(
         `INSERT INTO ladder_upload_receipts (request_id, game_id, done_at, result)
-         VALUES (?, ?, ?, ?) ON CONFLICT(request_id) DO NOTHING`,
-      ).run(receipt.requestId, gameId, Date.now(), receipt.result);
+         SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM games WHERE game_id = ?)
+         ON CONFLICT(request_id) DO NOTHING`,
+      ).run(receipt.requestId, gameId, Date.now(), receipt.result, gameId);
     }
   })();
 }
