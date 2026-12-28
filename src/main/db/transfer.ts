@@ -165,7 +165,9 @@ export async function writeExportTo(
     // running when a poll tries to insert a game would fail as busy. Paging by
     // last id also stays correct if rows arrive mid-export.
     const page = db.prepare(`
-      SELECT game_id, raw_gz, puuid, favorite, source
+      SELECT game_id, raw_gz, puuid, favorite, source,
+        (SELECT json_group_array(json_object('request_id', request_id, 'done_at', done_at, 'result', result))
+         FROM ladder_upload_receipts WHERE game_id = games.game_id) AS receipts
       FROM games
       WHERE raw_gz IS NOT NULL AND game_id > ?${gamesWhere}
       ORDER BY game_id
@@ -180,6 +182,7 @@ export async function writeExportTo(
         puuid: string;
         favorite: number;
         source: GameSource;
+        receipts: string;
       }[];
       if (rows.length === 0) break;
 
@@ -191,7 +194,8 @@ export async function writeExportTo(
         game._ownerPuuid = row.puuid;
         game._favorite = row.favorite;
         game._source = row.source;
-        await write({ type: "game", data: game });
+        const receipts = JSON.parse(row.receipts) as unknown[];
+        await write({ type: "game", data: game, ...(receipts.length > 0 && { receipts }) });
         count++;
       }
       lastId = rows[rows.length - 1].game_id;
@@ -758,7 +762,11 @@ async function importFile(
     `SELECT ${TELEMETRY_COLUMNS.join(", ")} FROM match_participants WHERE game_id = ? AND participant_id = ?`,
   );
 
-  const games: Array<{ data: any }> = [];
+  const restoreReceipt = db.prepare(`
+    INSERT INTO ladder_upload_receipts (request_id, game_id, done_at, result)
+    VALUES (?, ?, ?, ?) ON CONFLICT(request_id) DO NOTHING
+  `);
+  const games: Array<{ data: any; receipts?: unknown }> = [];
   const telemetry: Array<Record<string, number>> = [];
   const challenges: Array<{
     game_id: number;
@@ -793,6 +801,21 @@ async function importFile(
         // Only ever sets it: an older file must not clear a favorite added since
         const favorite = game._favorite;
         if (favorite) restoreFavorite.run(favorite, game.gameId, favorite);
+        if (Array.isArray(record.receipts) && gameIsStored.get(game.gameId)) {
+          for (const receipt of record.receipts) {
+            if (
+              typeof receipt?.request_id === "string" &&
+              /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+                receipt.request_id,
+              ) &&
+              Number.isSafeInteger(receipt.done_at) &&
+              receipt.done_at > 0 &&
+              (receipt.result === "created" || receipt.result === "duplicate")
+            ) {
+              restoreReceipt.run(receipt.request_id, game.gameId, receipt.done_at, receipt.result);
+            }
+          }
+        }
       } catch (err: unknown) {
         console.warn("[db] game restore failed:", {
           gameId: game?.gameId,
@@ -869,7 +892,13 @@ async function importFile(
   const processLine = (line: string) => {
     if (!line.trim()) return;
     lineNumber++;
-    let record: { type?: string; version?: number; data?: any; totals?: Record<string, number> };
+    let record: {
+      type?: string;
+      version?: number;
+      data?: any;
+      totals?: Record<string, number>;
+      receipts?: unknown;
+    };
     try {
       record = JSON.parse(line);
     } catch (err) {
@@ -928,7 +957,7 @@ async function importFile(
         );
         break;
       case "game":
-        games.push({ data: record.data });
+        games.push({ data: record.data, receipts: record.receipts });
         if (games.length >= 200) flushGames();
         progressPhase = "games";
         progressLabel = "Reading games";

@@ -19,6 +19,11 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.13**
+
+- **(NEW)** Rift Ladder upload receipts are saved locally and kept in backups.
+- **(IMPROVED)** Runes adds time filters, shard breakdowns by slot and separate results for saved accounts in shared matches.
+
 **1.3.12**
 
 - **(NEW)** Personal rune history and performance by rune and setup.
@@ -42,11 +47,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 - **(IMPROVED)** Online Records shows the top five, previous records, leading players and five distinct longest matches.
 - **(NEW)** Check Rift Valor rank thresholds in the sidebar.
-
-**1.3.8**
-
-- **(IMPROVED)** Online Records matches Rift Ladder and fills in missing stats for games you shared
-- **(CHANGED)** Three rarely used stats appear in record lists only when they have a positive value
 
 ## Features
 

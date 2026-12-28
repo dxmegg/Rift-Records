@@ -495,11 +495,21 @@ export function markLadderUpload(
   gameId: number,
   result: LadderResult | "recorded" | "recorded-runes",
   doneAt = Date.now(),
+  receipt?: { requestId: string; result: "created" | "duplicate" },
 ): void {
-  db.prepare(
-    `INSERT INTO ladder_uploads (game_id, done_at, result) VALUES (?, ?, ?)
-     ON CONFLICT(game_id) DO UPDATE SET done_at = excluded.done_at, result = excluded.result`,
-  ).run(gameId, doneAt, result);
+  db.transaction(() => {
+    db.prepare(
+      `INSERT INTO ladder_uploads (game_id, done_at, result) VALUES (?, ?, ?)
+       ON CONFLICT(game_id) DO UPDATE SET done_at = excluded.done_at, result = excluded.result`,
+    ).run(gameId, doneAt, result);
+    if (receipt) {
+      db.prepare(
+        `INSERT INTO ladder_upload_receipts (request_id, game_id, done_at, result)
+         SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM games WHERE game_id = ?)
+         ON CONFLICT(request_id) DO NOTHING`,
+      ).run(receipt.requestId, gameId, Date.now(), receipt.result, gameId);
+    }
+  })();
 }
 
 // The first item-capable upload pass makes earlier timelines eligible once more.

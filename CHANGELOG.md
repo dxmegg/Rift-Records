@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.13 (2026-12-28)
+
+- Rift Records now saves Rift Ladder upload receipts and preserves them in exported backups.
+- Runes now shows shard picks by slot, adds time filters and counts each saved account separately in shared matches.
+
 ## 1.3.12 (2026-12-28)
 
 - Runes now shows your match history and performance by rune and setup, with filters for account, queue and patch.

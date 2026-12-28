@@ -1,11 +1,115 @@
 import assert from "node:assert/strict";
 import {
+  analyzeRuneHistory,
+  filterRuneHistoryPeriod,
+  isCompleteRuneSetup,
+  runeSetupKey,
+  percent,
+  runePerformance,
+} from "../src/shared/rune-history.ts";
+import {
   ipcKey,
   lastAnswers,
   prefetchIpc,
   getPrefetchedIpc,
   discardPrefetch,
 } from "../src/renderer/hooks/useIpc.ts";
+
+{
+  const day = 86_400_000;
+  const now = 40 * day;
+  const game = (gameId, playedAt, shards, result = {}) => ({
+    gameId,
+    playedAt,
+    queue: 450,
+    patch: "16.1",
+    account: "test",
+    championId: 1,
+    win: null,
+    kills: null,
+    deaths: null,
+    assists: null,
+    ...result,
+    setup: {
+      primaryStyle: 8000,
+      secondaryStyle: 8100,
+      runes: [8005, 9104, null, null, 8106, null],
+      shards,
+    },
+  });
+  const games = [
+    game(1, now - day, [5008, 5008, null], { win: true, kills: 0, deaths: 1, assists: 0 }),
+    game(2, now - day + 1, [5008, null, null], { win: false }),
+    game(3, now, [5005, null, 5011]),
+    game(4, now, [null, null, null], { win: false }),
+    game(5, now - day - 1, [5005, null, null], { win: true }),
+    game(6, null, [null, null, null]),
+    game(7, now - 7 * day, [null, null, null]),
+    game(8, now - 30 * day, [null, null, null]),
+  ];
+  for (const [period, expected] of [
+    ["24h", [1, 2, 3, 4]],
+    ["7d", [1, 2, 3, 4, 5, 7]],
+    ["30d", [1, 2, 3, 4, 5, 7, 8]],
+    ["full", [1, 2, 3, 4, 5, 6, 7, 8]],
+  ]) {
+    assert.deepEqual(
+      filterRuneHistoryPeriod(games, period, now).map(({ gameId }) => gameId),
+      expected,
+    );
+  }
+
+  const scoped = filterRuneHistoryPeriod(games, "24h", now);
+  const result = analyzeRuneHistory(scoped);
+  assert.deepEqual(
+    result.shards.map(({ slot, id, eligibleGames, games }) => [
+      slot,
+      id,
+      eligibleGames,
+      games.length,
+    ]),
+    [
+      ["Offense", 5008, 3, 2],
+      ["Offense", 5005, 3, 1],
+      ["Flex", 5008, 1, 1],
+      ["Defense", 5011, 1, 1],
+    ],
+  );
+  assert.equal(new Set(result.shards.map(({ key }) => key)).size, 4);
+  assert.equal(result.runes.find(({ id }) => id === 8005)?.games.length, 4);
+  assert.equal(result.setups.length, 4);
+  assert.equal(result.baseline.games, 4);
+  assert.equal(result.baseline.results, 3);
+  assert.equal(result.baseline.winRate, percent(1, 3));
+  assert.equal(result.baseline.kda, 0);
+  const defense = result.shards.find(({ slot }) => slot === "Defense");
+  assert.ok(defense);
+  assert.equal(runePerformance(defense.games).winRate, null);
+  assert.equal(runePerformance(defense.games).kda, null);
+  assert.deepEqual(analyzeRuneHistory([games[3]]).shards, []);
+  assert.equal(percent(0, 0), null);
+  const partial = { ...games[0].setup, runes: [8005, null, null, null, null, 8106] };
+  const withoutPerks = {
+    ...games[1],
+    setup: { ...partial, runes: [8005, null, null, null, null, null] },
+  };
+  const slotHistory = analyzeRuneHistory([games[0], withoutPerks]);
+  assert.equal(slotHistory.runes.find(({ id }) => id === 8005)?.eligibleGames, 2);
+  assert.equal(slotHistory.runes.find(({ id }) => id === 9104)?.eligibleGames, 1);
+  assert.equal(
+    runeSetupKey(partial),
+    runeSetupKey({ ...partial, runes: [8005, null, null, null, 8106, null] }),
+  );
+  assert.equal(isCompleteRuneSetup(partial), false);
+  assert.equal(
+    isCompleteRuneSetup({
+      ...partial,
+      runes: [8005, 8009, 9104, 8014, 8106, 8139],
+      shards: [5008, 5008, 5011],
+    }),
+    true,
+  );
+}
 
 {
   const filters = [2400, "16.1"];
