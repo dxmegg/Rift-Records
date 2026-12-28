@@ -83,9 +83,14 @@ export function completedPurchases(
   for (let participant = 1; participant <= 10; participant++) {
     const seen = new Map<number, number>();
     for (const p of purchaseOrder(events, participant)) {
-      if (!p.sold && p.ms > 0 && completed[p.itemId] && !seen.has(p.itemId)) seen.set(p.itemId, p.ms);
+      if (!p.sold && p.ms > 0 && completed[p.itemId] && !seen.has(p.itemId))
+        seen.set(p.itemId, p.ms);
     }
-    if (seen.size) bought.set(participant, [...seen].map(([itemId, ms]) => ({ itemId, ms })));
+    if (seen.size)
+      bought.set(
+        participant,
+        [...seen].map(([itemId, ms]) => ({ itemId, ms })),
+      );
   }
   return bought;
 }

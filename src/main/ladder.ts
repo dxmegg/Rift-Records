@@ -297,7 +297,11 @@ async function sendRawRecords(): Promise<void> {
     }
     if (deferRawRecords() || !consentCurrent()) return;
     const current = rawLadderGame(since, aram, gameId, resendSince);
-    if (!current || current.uploaderPuuid !== game.uploaderPuuid || current.version !== game.version)
+    if (
+      !current ||
+      current.uploaderPuuid !== game.uploaderPuuid ||
+      current.version !== game.version
+    )
       continue;
     const patch = ladderRawPatch(
       current,
@@ -318,13 +322,19 @@ async function sendRawRecords(): Promise<void> {
       }
       if (response?.status === 429) {
         const header = response.headers.get("Retry-After");
-        const delay = header === null ? 0 : /^\d+$/.test(header)
-          ? Number(header) * 1000 : Date.parse(header) - Date.now();
+        const delay =
+          header === null
+            ? 0
+            : /^\d+$/.test(header)
+              ? Number(header) * 1000
+              : Date.parse(header) - Date.now();
         pauseRawUntil = Date.now() + (Number.isFinite(delay) && delay > 0 ? delay : RETRY_EVERY_MS);
         return;
       }
       if (!response?.ok) {
         markRawLadderAttempt(gameId, 0);
+        // A rejected payload is specific to this match. The rest of the batch can still upload.
+        if (response && ladderAction(response.status) === "rejected") continue;
         return;
       }
     }
@@ -334,7 +344,8 @@ async function sendRawRecords(): Promise<void> {
 
 // One run at a time
 export function sendPendingLadderGames(): Promise<void> {
-  sending ??= send().then(sendRawRecords)
+  sending ??= send()
+    .then(sendRawRecords)
     // The database can close under a waiting upload (quit, restore)
     .catch((err: unknown) => console.warn("[ladder] upload failed:", err))
     .finally(() => (sending = null));

@@ -29,7 +29,12 @@ const fields = {
   resourceMax: ["powerMax", 1],
   resourceRegenRate: ["powerRegen", 10],
 } as const;
-type Metric = keyof typeof fields | "gold" | "effectiveHpPhysical" | "effectiveHpMagic" | "itemValue";
+type Metric =
+  | keyof typeof fields
+  | "gold"
+  | "effectiveHpPhysical"
+  | "effectiveHpMagic"
+  | "itemValue";
 type Samples = Partial<Record<`raw_${Metric}`, number>>;
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -78,7 +83,8 @@ export function collectTimelineRaw(
       const { healthMax, armor, magicResist } = champ;
       if (number(healthMax) && healthMax > 0) {
         if (number(armor)) peak(stats, "effectiveHpPhysical", healthMax * (1 + armor / 100));
-        if (number(magicResist)) peak(stats, "effectiveHpMagic", healthMax * (1 + magicResist / 100));
+        if (number(magicResist))
+          peak(stats, "effectiveHpMagic", healthMax * (1 + magicResist / 100));
       }
       peak(stats, "gold", participant.currentGold);
     }
@@ -111,30 +117,37 @@ export function collectItemRaw(
     byPlayer.set(change.p, list);
   }
   const matches = live.snapshot.players.map((player) => {
-    const direct = roster.filter((p) =>
-      (player.puuid && p.puuid === player.puuid) ||
-      (player.riotId && p.riotId.toLowerCase() === player.riotId.toLowerCase()),
+    const direct = roster.filter(
+      (p) =>
+        (player.puuid && p.puuid === player.puuid) ||
+        (player.riotId && p.riotId.toLowerCase() === player.riotId.toLowerCase()),
     );
     const teamId = player.team === "ORDER" ? 100 : player.team === "CHAOS" ? 200 : 0;
     const name = normalized(player.championName);
     const byChampion = roster.filter((p) => {
       const champ = champions[p.championId];
-      return p.teamId === teamId && (player.championId
-        ? player.championId === p.championId
-        : champ && name && [normalized(champ.name), normalized(champ.key)].includes(name));
+      return (
+        p.teamId === teamId &&
+        (player.championId
+          ? player.championId === p.championId
+          : champ && name && [normalized(champ.name), normalized(champ.key)].includes(name))
+      );
     });
     const [match] = direct.length ? direct : byChampion;
     const candidates = direct.length ? direct : byChampion;
-    const conflict = match && (
-      (teamId && match.teamId !== teamId) ||
-      (player.championId && match.championId !== player.championId) ||
-      (direct.length === 1 && byChampion.length === 1 && match !== byChampion[0])
-    );
+    const conflict =
+      match &&
+      ((teamId && match.teamId !== teamId) ||
+        (player.championId && match.championId !== player.championId) ||
+        (direct.length === 1 && byChampion.length === 1 && match !== byChampion[0]));
     return { player, match: candidates.length === 1 && !conflict ? match : undefined };
   });
   for (const { player, match } of matches) {
     const key = livePlayerKey(player);
-    if (!match || matches.filter((p) => p.match === match || livePlayerKey(p.player) === key).length !== 1)
+    if (
+      !match ||
+      matches.filter((p) => p.match === match || livePlayerKey(p.player) === key).length !== 1
+    )
       continue;
     const final = new Map<number, number>();
     let validFinal = !player.missing?.includes("items");
@@ -166,9 +179,13 @@ export function collectItemRaw(
     }
     // Older captures can contain a gap or a restarted log. A different ending inventory
     // disqualifies that log while the explicitly observed final snapshot remains usable.
-    if (validFinal && [...new Set([...inventory.keys(), ...final.keys()])].every(
-      (id) => (inventory.get(id) ?? 0) === (final.get(id) ?? 0),
-    )) peak(stats, "itemValue", best);
+    if (
+      validFinal &&
+      [...new Set([...inventory.keys(), ...final.keys()])].every(
+        (id) => (inventory.get(id) ?? 0) === (final.get(id) ?? 0),
+      )
+    )
+      peak(stats, "itemValue", best);
   }
 }
 
@@ -179,11 +196,13 @@ export function ladderRawPatch(
   withItemTimes = false,
   withSkillOrder = false,
 ) {
-  const roster = db.prepare(`
+  const roster = db
+    .prepare(`
     SELECT participant_id AS participantId, puuid, game_name || '#' || COALESCE(tag_line, '') AS riotId,
            champion_id AS championId, team_id AS teamId
     FROM match_participants WHERE game_id = ? ORDER BY participant_id LIMIT 10
-  `).all(game.gameId) as RosterPlayer[];
+  `)
+    .all(game.gameId) as RosterPlayer[];
   const values = new Map<string, Samples>();
   const skills = new Map<string, string>();
   const purchases = new Map<string, CompletedItem[]>();
@@ -192,9 +211,9 @@ export function ladderRawPatch(
     values.set(puuid, stats);
     return stats;
   };
-  const row = db.prepare(
-    "SELECT raw_gz FROM match_timeline_status WHERE game_id = ? LIMIT 1",
-  ).get(game.gameId) as { raw_gz: Buffer | null } | undefined;
+  const row = db
+    .prepare("SELECT raw_gz FROM match_timeline_status WHERE game_id = ? LIMIT 1")
+    .get(game.gameId) as { raw_gz: Buffer | null } | undefined;
   if (row?.raw_gz) {
     try {
       const raw = record(JSON.parse(gunzipSync(row.raw_gz).toString("utf8")));
@@ -203,22 +222,30 @@ export function ladderRawPatch(
       if (matchId === expected || (matchId == null && raw.gameId === game.gameId)) {
         const mapped = collectTimelineRaw(raw, roster, sample);
         if (withSkillOrder && mapped?.size === 10) {
-          const events = array(record(raw.info ?? raw).frames).flatMap((frame) =>
-            array(record(frame).events).flatMap((entry) => {
-              const { type, timestamp, participantId, skillSlot, levelUpType } = record(entry);
-              if (
-                type !== "SKILL_LEVEL_UP" || !number(timestamp) || timestamp < 0 ||
-                timestamp > game.duration * 1000 || !number(participantId)
-              ) return [];
-              return [{
-                timestamp,
-                event_type: type,
-                participant_id: participantId,
-                skill_slot: number(skillSlot) ? skillSlot : null,
-                level_up_type: typeof levelUpType === "string" ? levelUpType : null,
-              }];
-            }),
-          ).sort((a, b) => a.timestamp - b.timestamp);
+          const events = array(record(raw.info ?? raw).frames)
+            .flatMap((frame) =>
+              array(record(frame).events).flatMap((entry) => {
+                const { type, timestamp, participantId, skillSlot, levelUpType } = record(entry);
+                if (
+                  type !== "SKILL_LEVEL_UP" ||
+                  !number(timestamp) ||
+                  timestamp < 0 ||
+                  timestamp > game.duration * 1000 ||
+                  !number(participantId)
+                )
+                  return [];
+                return [
+                  {
+                    timestamp,
+                    event_type: type,
+                    participant_id: participantId,
+                    skill_slot: number(skillSlot) ? skillSlot : null,
+                    level_up_type: typeof levelUpType === "string" ? levelUpType : null,
+                  },
+                ];
+              }),
+            )
+            .sort((a, b) => a.timestamp - b.timestamp);
           for (const [participantId, puuid] of mapped) {
             const order = skillOrder(events, participantId).join("");
             if (!/^[QWER]{1,30}$/.test(order)) continue;
@@ -231,11 +258,7 @@ export function ladderRawPatch(
           completed &&
           (raw.gameId == null || raw.gameId === game.gameId)
         ) {
-          for (const [participantId, bought] of completedPurchases(
-            raw,
-            game.duration,
-            completed,
-          )) {
+          for (const [participantId, bought] of completedPurchases(raw, game.duration, completed)) {
             const puuid = mapped.get(participantId);
             if (!puuid) continue;
             sample(puuid);
@@ -244,7 +267,10 @@ export function ladderRawPatch(
         }
       }
     } catch (error) {
-      console.warn("[ladder] stored timeline could not be read for raw records:", error instanceof Error ? error.name : "unknown");
+      console.warn(
+        "[ladder] stored timeline could not be read for raw records:",
+        error instanceof Error ? error.name : "unknown",
+      );
     }
   }
   if (prices) {
@@ -252,7 +278,10 @@ export function ladderRawPatch(
       const live = getLiveGameData(game.gameId, null);
       if (live) collectItemRaw(live, roster, prices, sample);
     } catch (error) {
-      console.warn("[ladder] stored recording could not be read for raw records:", error instanceof Error ? error.name : "unknown");
+      console.warn(
+        "[ladder] stored recording could not be read for raw records:",
+        error instanceof Error ? error.name : "unknown",
+      );
     }
   }
   return {
@@ -264,14 +293,16 @@ export function ladderRawPatch(
       const fastestCompletedItem = bought?.[0];
       const order = skills.get(puuid);
       if (!fastestCompletedItem && !order && !Object.keys(stats).length) return [];
-      return [{
-        puuid,
-        stats,
-        ...(fastestCompletedItem && { fastestCompletedItem }),
-        // The server takes at most 30 per player.
-        ...(withItemTimes && bought && { itemTimes: bought.slice(0, 30) }),
-        ...(order && { skillOrder: order }),
-      }];
+      return [
+        {
+          puuid,
+          stats,
+          ...(fastestCompletedItem && { fastestCompletedItem }),
+          // The server takes at most 30 per player.
+          ...(withItemTimes && bought && { itemTimes: bought.slice(0, 30) }),
+          ...(order && { skillOrder: order }),
+        },
+      ];
     }),
   };
 }

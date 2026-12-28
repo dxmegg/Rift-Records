@@ -62,7 +62,10 @@ const EMPTY_CATALOG = {};
 const fetchChampions = () => window.api.getChampionData();
 const fetchRunes = () => window.api.getRuneData();
 
-function useStaticCatalog<T extends object>(catalog: StaticCatalog<T>, fetchData: () => Promise<T>) {
+function useStaticCatalog<T extends object>(
+  catalog: StaticCatalog<T>,
+  fetchData: () => Promise<T>,
+) {
   const [data, setData] = useState(catalog.data);
   useEffect(() => {
     if (catalog.data) {

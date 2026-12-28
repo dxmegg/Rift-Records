@@ -156,9 +156,7 @@ export function FullTreeContents({
           ) : (
             <div className="flex items-center gap-1">
               {setup.keystone !== undefined && renderIcon(setup.keystone, 26)}
-              {setup.primaryPerks.map((id) => (
-                renderIcon(id, 21)
-              ))}
+              {setup.primaryPerks.map((id) => renderIcon(id, 21))}
             </div>
           )}
         </div>
@@ -176,9 +174,7 @@ export function FullTreeContents({
             secondaryLayout.slots.slice(1).map((row, i) => renderRow(row, 28, `sec-${i}`))
           ) : (
             <div className="flex items-center gap-1">
-              {setup.secondaryPerks.map((id) => (
-                renderIcon(id, 21)
-              ))}
+              {setup.secondaryPerks.map((id) => renderIcon(id, 21))}
             </div>
           )}
         </div>

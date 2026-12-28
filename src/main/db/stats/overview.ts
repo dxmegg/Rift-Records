@@ -295,7 +295,8 @@ export function getDashboardData(
   // Share of the team's kills and champion damage, averaged per game. The owner row is found by puuid,
   // and a game with no team kills or damage is skipped rather than counted as 0%.
   const share = includeTeamShares
-    ? (db.prepare(`
+    ? (db
+        .prepare(`
   SELECT
     AVG((owner.kills + owner.assists) * 1.0 / NULLIF(t.kills, 0)) AS kp,
     AVG(owner.total_damage_dealt * 1.0 / NULLIF(t.dmg, 0)) AS dmgShare

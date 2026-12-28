@@ -319,8 +319,12 @@ export type LadderRawCoverage = {
 export function rawCoverageLabel(coverage?: LadderRawCoverage) {
   if (!coverage) return "Coverage unknown";
   if (coverage.source === "unavailable") return "No observations";
-  const source = coverage.source === "timeline" ? "Timeline samples"
-    : coverage.source === "live-items" ? "Live Client · patch-priced" : "Recorded player only";
+  const source =
+    coverage.source === "timeline"
+      ? "Timeline samples"
+      : coverage.source === "live-items"
+        ? "Live Client · patch-priced"
+        : "Recorded player only";
   return `${source} · ${coverage.observed}/${coverage.matches * 10} player slots`;
 }
 
@@ -464,21 +468,42 @@ export function isLadderRecords(value: unknown): value is LadderRecords {
     !hasNumbers(value.multikills, ["doubles", "triples", "quadras", "pentas"])
   )
     return false;
-  const { records, previous, longestGames, shortestGames, partialSources, accountRecords, rawCoverage } = value;
+  const {
+    records,
+    previous,
+    longestGames,
+    shortestGames,
+    partialSources,
+    accountRecords,
+    rawCoverage,
+  } = value;
   if (previous !== undefined && (!isRecord(previous) || Array.isArray(previous))) return false;
   if (accountRecords !== undefined && (!isRecord(accountRecords) || Array.isArray(accountRecords)))
     return false;
   return (
     optional(longestGames, isMatchRecordList) &&
     optional(shortestGames, isMatchRecordList) &&
-    optional(rawCoverage, (coverage) => isRecord(coverage) && !Array.isArray(coverage) &&
-      Object.values(coverage).every((item) => isRecord(item) &&
-        ["timeline", "live-items", "live-owner", "unavailable"].some((source) => item.source === source) &&
-        [item.observed, item.matches, item.complete].every((n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0) &&
-        typeof item.observed === "number" && typeof item.matches === "number" &&
-        typeof item.complete === "number" && item.observed <= item.matches * 10 &&
-        item.complete * 10 <= item.observed,
-      )) &&
+    optional(
+      rawCoverage,
+      (coverage) =>
+        isRecord(coverage) &&
+        !Array.isArray(coverage) &&
+        Object.values(coverage).every(
+          (item) =>
+            isRecord(item) &&
+            ["timeline", "live-items", "live-owner", "unavailable"].some(
+              (source) => item.source === source,
+            ) &&
+            [item.observed, item.matches, item.complete].every(
+              (n) => typeof n === "number" && Number.isSafeInteger(n) && n >= 0,
+            ) &&
+            typeof item.observed === "number" &&
+            typeof item.matches === "number" &&
+            typeof item.complete === "number" &&
+            item.observed <= item.matches * 10 &&
+            item.complete * 10 <= item.observed,
+        ),
+    ) &&
     optional(
       partialSources,
       (keys) => Array.isArray(keys) && keys.every((key) => typeof key === "string"),

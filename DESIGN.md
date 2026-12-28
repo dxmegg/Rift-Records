@@ -155,13 +155,13 @@ The Dark default uses violet ({colors.accent-default}), with brighter marks in {
 
 ### Surfaces and ink
 
-| Role | Dark | Light |
-| --- | --- | --- |
-| Window | `#07050b` | `#eeeef2` |
-| Rail | `#09060e` | `#ffffff` |
-| Card, hover, active | `#0e0a16`, `#161021`, `#221834` | `#ffffff`, `#f4f4f7`, `#e4e4ea` |
+| Role                               | Dark                            | Light                           |
+| ---------------------------------- | ------------------------------- | ------------------------------- |
+| Window                             | `#07050b`                       | `#eeeef2`                       |
+| Rail                               | `#09060e`                       | `#ffffff`                       |
+| Card, hover, active                | `#0e0a16`, `#161021`, `#221834` | `#ffffff`, `#f4f4f7`, `#e4e4ea` |
 | Bright, ordinary and secondary ink | `#f6f3fc`, `#b4aac8`, `#857a9f` | `#17171c`, `#4b4a55`, `#6b6b75` |
-| Primary action fill outside art | `#6d35c9` | `#17171c` |
+| Primary action fill outside art    | `#6d35c9`                       | `#17171c`                       |
 
 [`main.tsx`](src/renderer/main.tsx) imports `theme-experiment.css` after `global.css`. In Light, `.on-art` keeps the dark treatment where text sits over art, while `.keep-white` preserves white text on a solid fill. The `--theme-game-mix` token adapts fixed game palettes for Light.
 
@@ -210,26 +210,26 @@ Dark adds a stronger violet seam to some outer tiles and cards. Floating menus u
 
 ## Shapes
 
-| Token | Dark | Light | Role |
-| --- | --- | --- | --- |
-| `rounded-item` | 4px | 3px | Filters, rail rows, small marks |
-| `rounded-tile` | 6px | 9px | Standard buttons, inputs and shortcut tiles |
-| `rounded-card` | 8px | 14px | Cards and match panels |
-| `rounded-panel` | 10px | 22px | Large panels and flyouts |
-| `rounded-inner` | 6px | 14px | Nested surfaces and scope tiles |
+| Token           | Dark | Light | Role                                        |
+| --------------- | ---- | ----- | ------------------------------------------- |
+| `rounded-item`  | 4px  | 3px   | Filters, rail rows, small marks             |
+| `rounded-tile`  | 6px  | 9px   | Standard buttons, inputs and shortcut tiles |
+| `rounded-card`  | 8px  | 14px  | Cards and match panels                      |
+| `rounded-panel` | 10px | 22px  | Large panels and flyouts                    |
+| `rounded-inner` | 6px  | 14px  | Nested surfaces and scope tiles             |
 
 Light rounds eligible text-only controls into pills. Content panels use thin seams.
 
 ## Components
 
-| Pattern | Use |
-| --- | --- |
-| [Button](src/renderer/components/ui/button.tsx) | Default, outline and ghost variants. Standard height 36px, small 32px. Use the paired action tokens and preserve the focus ring. |
+| Pattern                                                                                                                                                                          | Use                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Button](src/renderer/components/ui/button.tsx)                                                                                                                                  | Default, outline and ghost variants. Standard height 36px, small 32px. Use the paired action tokens and preserve the focus ring.                                                                                                                                                                                                                      |
 | [FilterChip](src/renderer/components/FilterChip.tsx), [FilterSelect](src/renderer/components/FilterSelect.tsx), [SegmentedControl](src/renderer/components/SegmentedControl.tsx) | Chips for a short fixed set, menus for longer lists and segment groups for switching views. Dark styles selected action-tone chips and tabs with an accent tint and 2px underline. In Light, selected filters can use a solid action fill. Groups using `.rr-slide`, such as the result filter in Match History, retain the underline in both themes. |
-| [Panel](src/renderer/components/Panel.tsx), [StatCard](src/renderer/components/StatCard.tsx), [Tile](src/renderer/components/Tile.tsx) | Shared surface, stat and shortcut patterns. Panels use the card tone and shared padding. Shortcut tiles use the control radius, 12px padding and a framed icon. |
-| [StatHeader](src/renderer/components/StatHeader.tsx), [ProfileSplash](src/renderer/components/ProfileSplash.tsx) | Key page title, art and summary data. The Art picker selects a champion, skin and framing. [Splash sources](src/renderer/hooks/useSplashSrc.ts) |
-| [MatchLayout](src/renderer/components/MatchLayout.tsx) | Shared panel, rating badge and segmented selector for [Match Details](src/renderer/pages/MatchDetailPage.tsx) and [Last Game](src/renderer/components/live/LiveLastGame.tsx). Available views depend on the source data. |
-| [EmptyState](src/renderer/components/EmptyState.tsx), [ReadError](src/renderer/components/ReadError.tsx) | Keep loading, empty results and failed reads distinct. Offer Retry where the read can be repeated. |
+| [Panel](src/renderer/components/Panel.tsx), [StatCard](src/renderer/components/StatCard.tsx), [Tile](src/renderer/components/Tile.tsx)                                           | Shared surface, stat and shortcut patterns. Panels use the card tone and shared padding. Shortcut tiles use the control radius, 12px padding and a framed icon.                                                                                                                                                                                       |
+| [StatHeader](src/renderer/components/StatHeader.tsx), [ProfileSplash](src/renderer/components/ProfileSplash.tsx)                                                                 | Key page title, art and summary data. The Art picker selects a champion, skin and framing. [Splash sources](src/renderer/hooks/useSplashSrc.ts)                                                                                                                                                                                                       |
+| [MatchLayout](src/renderer/components/MatchLayout.tsx)                                                                                                                           | Shared panel, rating badge and segmented selector for [Match Details](src/renderer/pages/MatchDetailPage.tsx) and [Last Game](src/renderer/components/live/LiveLastGame.tsx). Available views depend on the source data.                                                                                                                              |
+| [EmptyState](src/renderer/components/EmptyState.tsx), [ReadError](src/renderer/components/ReadError.tsx)                                                                         | Keep loading, empty results and failed reads distinct. Offer Retry where the read can be repeated.                                                                                                                                                                                                                                                    |
 
 ### Header art and icons
 

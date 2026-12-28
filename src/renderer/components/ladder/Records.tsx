@@ -115,14 +115,18 @@ export function Records({
   const isMatchLength = (key: string) => key === "longestGame" || key === "shortestGame";
   const partial = (card: LadderRecordCard) =>
     !card[0].startsWith("raw_") &&
-    ((!data.accountRecords && isAccountRecord(card[0])) ||
-    data.partialSources?.includes(card[0]));
+    ((!data.accountRecords && isAccountRecord(card[0])) || data.partialSources?.includes(card[0]));
   const coverage = (key: LadderRecordStat) => {
     if (!key.startsWith("raw_")) return null;
     const measured = data.rawCoverage?.[key];
     return (
-      <span className="mt-1 block text-caption text-lol-text"
-        title={measured && `${measured.complete}/${measured.matches} matches with all 10 player slots measured. Values are maxima of recorded samples.`}>
+      <span
+        className="mt-1 block text-caption text-lol-text"
+        title={
+          measured &&
+          `${measured.complete}/${measured.matches} matches with all 10 player slots measured. Values are maxima of recorded samples.`
+        }
+      >
         {rawCoverageLabel(measured)}
         {measured && measured.complete > 0 && ` · ${measured.complete} with 10/10`}
       </span>
@@ -508,7 +512,8 @@ export function Records({
                         <b className="block text-lol-text-bright">{label}</b>
                         <span className="text-caption">
                           {key.startsWith("raw_") ? "Highest observed value" : hint}
-                          {(!key.startsWith("raw_") && data.partialSources?.includes(key)) &&
+                          {!key.startsWith("raw_") &&
+                            data.partialSources?.includes(key) &&
                             " · Partial source"}
                         </span>
                         {coverage(key)}
