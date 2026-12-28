@@ -19,6 +19,12 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.12**
+
+- **(NEW)** Personal rune history and performance by rune and setup.
+- **(NEW)** Shared games can send item purchase times, skill order and raw match stats to Rift Ladder.
+- **(IMPROVED)** Faster navigation and tier lists, with less background work during League sessions.
+
 **1.3.11**
 
 - **(NEW)** Shared ARAM rune setups power the Rift Ladder rune tier list and champion builds.
@@ -42,11 +48,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(IMPROVED)** Online Records matches Rift Ladder and fills in missing stats for games you shared
 - **(CHANGED)** Three rarely used stats appear in record lists only when they have a positive value
 
-**1.3.7**
-
-- **(IMPROVED)** Far more records on the ranking website
-- **(FIXED)** Live games now appear on the ranking website
-
 ## Features
 
 |                                          |                                                                                                                                                             |
@@ -60,7 +61,7 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 | **Others' Picks**                        | what the other players in your games picked and built                                                                                                       |
 | **Rift Rating**                          | 0–100 match scores weighted by play style, with a category breakdown, places in the lobby, rating percentile and MVP/ACE badges                             |
 | **Your Profile, Friends & Foes, Trends** | habits, time-of-day patterns and who you play with                                                                                                          |
-| **Season Recap**                         | a month or a year of your games: totals against the period before, longest win streak, best day, most played champions, best game and personal bests set                                  |
+| **Season Recap**                         | a month or a year of your games: totals against the period before, longest win streak, best day, most played champions, best game and personal bests set    |
 | **Personal Best**                        | your best single games                                                                                                                                      |
 | **Tier List**                            | best champions, items and runes in tiers and the most picked augments, from every player in your saved games                                                |
 | **Achievements**                         | tiers from Scrap to Ascendant                                                                                                                               |

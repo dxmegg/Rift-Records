@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.12 (2026-12-28)
+
+- Runes now shows your match history and performance by rune and setup, with filters for account, queue and patch.
+- Shared games can send recorded item purchase times, skill order and raw match stats to Rift Ladder. A rejected stats payload no longer stops the rest of the batch.
+- Tier lists and navigation respond faster, and more background work waits until League sessions finish.
+
 ## 1.3.11 (2026-12-27)
 
 - Shared normal ARAM games now send recorded rune pages and stat shards to Rift Ladder for the Runes tier list and champion builds.
