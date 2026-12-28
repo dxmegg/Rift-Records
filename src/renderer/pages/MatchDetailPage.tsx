@@ -7,6 +7,7 @@ import { FilterChip } from "../components/FilterChip";
 import { LiveGameData } from "../components/live/LiveGameData";
 import { PeakStats } from "../components/live/PeakStats";
 import { MatchBuild } from "../components/MatchBuild";
+import { MatchAnnotationsEdit } from "../components/MatchAnnotationsEdit";
 import { MatchCompareMine } from "../components/MatchCompareMine";
 import { MatchGraphs } from "../components/MatchGraphs";
 import { MatchExtras } from "../components/MatchExtras";
@@ -14,13 +15,17 @@ import { MatchHeading } from "../components/MatchHeading";
 import { MatchHero } from "../components/MatchHero";
 import { MatchPanel, MatchTabs } from "../components/MatchLayout";
 import { MatchPostGame } from "../components/MatchPostGame";
+import { MatchShareCard } from "../components/MatchShareCard";
 import MatchScoreboard from "../components/MatchScoreboard";
 import { MatchOverview } from "../components/MatchOverview";
 import { MatchPlayerCards } from "../components/MatchPlayerCards";
 import { MatchTable } from "../components/MatchTable";
 import { MatchTimeline } from "../components/MatchTimeline";
-import { useChampionData } from "../hooks/useChampions";
+import { ShareImage } from "../components/ShareImage";
+import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useScopedIpc } from "../hooks/useIpc";
+import { formatDuration } from "../lib/format";
+import { matchMoments, type MatchMoment } from "../lib/matchMoments";
 import { homeOf, teamOf } from "../lib/matchPlayers";
 import { parseParticipants } from "../lib/participants";
 import type { MatchDetail } from "../lib/types";
@@ -37,6 +42,11 @@ export default function MatchDetailPage() {
   const champData = useChampionData();
   const [view, setView] = useState<MatchView>("overview");
   const [focusId, setFocusId] = useState<number | null>(null);
+  const [selectedMoment, setSelectedMoment] = useState<{
+    gameId: number;
+    playerId: number;
+    moment: MatchMoment;
+  } | null>(null);
   const [puuids, setPuuids] = useState<string[] | null>(null);
   const {
     data: detail,
@@ -69,7 +79,10 @@ export default function MatchDetailPage() {
     // Without the list nobody is marked as you; the match itself still shows
     window.api.getAllSummonerPuuids().then(setPuuids, () => setPuuids(null));
   }, []);
-  useEffect(() => setFocusId(null), [parsedGameId]);
+  useEffect(() => {
+    setFocusId(null);
+    setSelectedMoment(null);
+  }, [parsedGameId]);
 
   const players = useMemo(
     () => (detail ? parseParticipants(detail.participants, puuids) : []),
@@ -99,6 +112,20 @@ export default function MatchDetailPage() {
   const abyss = minimapForGameMode(detail?.game.game_mode) === minimapForGameMode("ARAM");
   const showAugments = players.some((p) => p.augments.length > 0);
   const arena = new Set(players.map(teamOf)).size > 2;
+  const sharePlayer = home ?? focus;
+  const moments =
+    hasTimeline && timelineQuery.data && focus
+      ? matchMoments(
+          timelineQuery.data.events,
+          focus.participantId,
+          getChampionName(champData, focus.championId),
+          minimapForGameMode(detail?.game.game_mode) === minimapForGameMode("CLASSIC"),
+        )
+      : [];
+  const moment =
+    selectedMoment?.gameId === parsedGameId && selectedMoment.playerId === focus?.participantId
+      ? selectedMoment.moment
+      : undefined;
 
   return (
     <div className="flex min-h-full w-full flex-col gap-5">
@@ -111,6 +138,29 @@ export default function MatchDetailPage() {
             focus={focus}
             account={account}
             onBack={() => navigate(-1)}
+            actions={
+              <>
+                <MatchAnnotationsEdit key={parsedGameId} gameId={parsedGameId} />
+                {sharePlayer && (
+                  <ShareImage savePng key={parsedGameId}>
+                    {() => (
+                      <MatchShareCard
+                        championId={sharePlayer.championId}
+                        queueId={detail.game.queue_id}
+                        patch={detail.game.game_version}
+                        duration={detail.game.game_duration}
+                        result={
+                          detail.game.is_remake ? "Remake" : sharePlayer.win ? "Victory" : "Defeat"
+                        }
+                        kda={[sharePlayer.kills, sharePlayer.deaths, sharePlayer.assists]}
+                        items={sharePlayer.items.filter((id) => id > 0)}
+                        augments={sharePlayer.augments.filter((id) => id > 0)}
+                      />
+                    )}
+                  </ShareImage>
+                )}
+              </>
+            }
           >
             <MatchPlayerCards
               players={players}
@@ -120,6 +170,9 @@ export default function MatchDetailPage() {
               remake={!!detail.game.is_remake}
             />
           </MatchHero>
+          {!timelineQuery.loading && !timelineQuery.error && !hasTimeline && (
+            <p className="text-sm text-lol-text">Timeline unavailable for this match.</p>
+          )}
           <div
             className={`grid grid-cols-1 items-start gap-5 ${
               arena || active === "timeline"
@@ -148,8 +201,41 @@ export default function MatchDetailPage() {
               )}
             </section>
             <div className="flex min-w-0 flex-col gap-5">
-              <MatchTabs label="Match view" value={active} onChange={setView} options={views} />
+              <MatchTabs
+                label="Match view"
+                value={active}
+                onChange={(next) => {
+                  setSelectedMoment(null);
+                  setView(next);
+                }}
+                options={views}
+              />
               <div key={active} className="view-enter @container flex flex-col gap-8">
+                {active === "overview" && moments.length > 0 && (
+                  <section aria-label="Key moments" className="flex flex-col gap-2">
+                    <MatchHeading title="Key moments" />
+                    <div className="flex flex-wrap gap-2">
+                      {moments.map((entry) => (
+                        <FilterChip
+                          key={entry.label}
+                          onClick={() => {
+                            setSelectedMoment({
+                              gameId: parsedGameId,
+                              playerId: focus.participantId,
+                              moment: entry,
+                            });
+                            setView("timeline");
+                          }}
+                        >
+                          <span className="tabular-nums">
+                            {formatDuration(Math.floor(entry.ms / 1000))}
+                          </span>
+                          {entry.label}
+                        </FilterChip>
+                      ))}
+                    </div>
+                  </section>
+                )}
                 {active === "overview" && (
                   <MatchOverview
                     players={players}
@@ -172,12 +258,14 @@ export default function MatchDetailPage() {
                 {active === "graphs" && (
                   <MatchGraphs players={players} home={home} focus={focus} abyss={abyss} />
                 )}
-                {active === "timeline" && (
+                {active === "timeline" && timelineQuery.data && (
                   <MatchTimeline
-                    gameId={parsedGameId}
+                    key={parsedGameId}
+                    data={timelineQuery.data}
                     players={players}
                     gameMode={detail.game.game_mode}
                     playerId={focus.participantId}
+                    moment={moment}
                   />
                 )}
                 {active === "build" && (

@@ -18,6 +18,27 @@ import {
   riotIdKey,
 } from "../src/shared/ladder.ts";
 import { browseSql, maskPlayerIds, cellText } from "../src/shared/table-browser.ts";
+import { hasMatchPngBorder } from "../src/shared/match-png.ts";
+
+{
+  const width = 8;
+  const height = 8;
+  const pixels = new Uint8Array(width * height * 4);
+  const color = 0x112233;
+  assert.equal(hasMatchPngBorder(pixels, width, height, 1, color), false);
+  for (const [x, y] of [
+    [1, 1],
+    [6, 1],
+    [1, 6],
+    [6, 6],
+  ]) {
+    pixels.set([0x33, 0x22, 0x11, 0xff], (y * width + x) * 4);
+  }
+  assert.equal(hasMatchPngBorder(pixels, width, height, 1, color), true);
+  assert.equal(hasMatchPngBorder(pixels, width, height, 1, 0x445566), false);
+  pixels[(6 * width + 6) * 4 + 3] = 0;
+  assert.equal(hasMatchPngBorder(pixels, width, height, 1, color), false);
+}
 
 // Log formatting and redaction
 assert.equal(logFileFor("[sync x] Match 1 skipped"), "sync");

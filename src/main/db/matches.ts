@@ -13,6 +13,7 @@ import {
   tradeOffers,
 } from "../../shared/match-extras";
 import { db } from "../db";
+import { MAX_MATCH_TAG_LENGTH, matchTagKey } from "../../shared/match-annotations";
 import zlib from "zlib";
 import type {} from "../../shared/api";
 import {
@@ -94,6 +95,11 @@ function matchScope(
   if (filters?.favorites) {
     where.push("g.favorite = 1");
   }
+  if (typeof filters?.tag === "string" && filters.tag.length > 0) {
+    if (filters.tag.length > MAX_MATCH_TAG_LENGTH) throw new Error("Invalid match tag.");
+    where.push("EXISTS (SELECT 1 FROM match_tags WHERE game_id = g.game_id AND tag_key = ?)");
+    params.push(matchTagKey(filters.tag));
+  }
   if (filters?.result === "win" || filters?.result === "loss") {
     where.push(`${statsAlias}.win = ${filters.result === "win" ? 1 : 0}`);
   }
@@ -154,6 +160,7 @@ export function getMatchHistory(
     sortDir?: string;
     multikills?: string[];
     favorites?: boolean;
+    tag?: string;
     result?: "win" | "loss";
     turn?: "comeback" | "thrown";
     fromMs?: number;
@@ -195,6 +202,14 @@ export function getMatchHistory(
     .prepare(`
     SELECT g.game_id, g.queue_id, g.game_creation, g.game_duration, g.is_remake, g.favorite,
            ${matchPuuid} as puuid, g.game_version,
+           ${
+             filters?.lean || filters?.statsOnly
+               ? "0"
+               : `(
+             EXISTS (SELECT 1 FROM match_notes WHERE game_id = g.game_id) OR
+             EXISTS (SELECT 1 FROM match_tags WHERE game_id = g.game_id)
+           )`
+           } AS has_annotations,
            ${statsAlias}.champion_id, ${statsAlias}.win, ${statsAlias}.kills, ${statsAlias}.deaths, ${statsAlias}.assists,
            ${statsAlias}.double_kills, ${statsAlias}.triple_kills, ${statsAlias}.quadra_kills, ${statsAlias}.penta_kills,
            ${statsAlias}.total_damage_dealt, ${statsAlias}.total_damage_taken, ${statsAlias}.total_heal, ${statsAlias}.gold_earned,

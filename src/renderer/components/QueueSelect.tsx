@@ -4,6 +4,7 @@ import {
   isArenaQueue,
   QUEUE_GROUP_ARENA,
   QUEUE_LABELS,
+  QUEUE_SCOPE_NORMAL,
 } from "../../shared/queues";
 import { FilterSelect } from "./FilterSelect";
 import { useActiveMode } from "../hooks/useActiveMode";
@@ -17,6 +18,7 @@ export function queueLabel(queueId: number): string {
 
 // A queue id, or the QUEUE_SCOPE_* of a mode for all its queues together
 export function scopeLabel(queue: number): string {
+  if (queue === QUEUE_SCOPE_NORMAL) return "Normal";
   const mode = MODE_IDS.find((id) => MODES[id].queue === queue);
   return mode ? MODES[mode].label : queueLabel(queue);
 }
@@ -27,12 +29,14 @@ export default function QueueSelect({
   filter,
   className,
   variant,
+  showSelected = false,
 }: {
   value: number | undefined;
   onChange: (queue: number | undefined) => void;
   filter?: (queueId: number) => boolean;
   className?: string;
   variant?: "default" | "segmented";
+  showSelected?: boolean;
 }) {
   const [queues, setQueues] = useState<number[]>([]);
   const scopedQueue = useHistoryScopeQueue();
@@ -51,13 +55,22 @@ export default function QueueSelect({
 
   // Clear the selection if new data leaves it without any matching games
   useEffect(() => {
-    if (value !== undefined && visibleQueues.length > 0 && !visibleQueues.includes(value)) {
+    if (
+      !showSelected &&
+      value !== undefined &&
+      visibleQueues.length > 0 &&
+      !visibleQueues.includes(value)
+    ) {
       onChange(undefined);
     }
-  }, [visibleQueues, value, onChange]);
+  }, [visibleQueues, value, onChange, showSelected]);
 
   // Every mode but All pins the queue globally, so a queue picker would only mislead.
-  if (mode !== "all" || visibleQueues.length < 2) return null;
+  const options =
+    showSelected && value !== undefined && !visibleQueues.includes(value)
+      ? [value, ...visibleQueues]
+      : visibleQueues;
+  if (mode !== "all" || (options.length < 2 && !(showSelected && value !== undefined))) return null;
 
   return (
     <FilterSelect
@@ -67,7 +80,7 @@ export default function QueueSelect({
       title="Queue"
       className={className}
       variant={variant}
-      options={visibleQueues.map((q) => ({
+      options={options.map((q) => ({
         value: q,
         label: q === QUEUE_GROUP_ARENA ? "Arena" : queueLabel(q),
       }))}

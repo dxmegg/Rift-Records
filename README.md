@@ -19,6 +19,14 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.14**
+
+- **(NEW)** Match notes, tags and named history views.
+- **(NEW)** Personal goals and a Home session breakdown across saved accounts.
+- **(NEW)** Patch, account and champion build comparisons.
+- **(NEW)** Match timeline shortcuts and PNG export with Riot IDs hidden.
+- **(FIXED)** Mayhem pairs count each game once when both augments came from the same saved account.
+
 **1.3.13**
 
 - **(NEW)** Rift Ladder upload receipts are saved locally and kept in backups.
@@ -42,11 +50,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(NEW)** Account records and shortest and longest matches for complete lobbies.
 - **(IMPROVED)** Easier browsing on Rift Ladder, from champions and augments to matches and player profiles.
 - **(FIXED)** Hidden-account handling for live sharing and ranking history across account IDs.
-
-**1.3.9**
-
-- **(IMPROVED)** Online Records shows the top five, previous records, leading players and five distinct longest matches.
-- **(NEW)** Check Rift Valor rank thresholds in the sidebar.
 
 ## Features
 

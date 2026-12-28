@@ -1,5 +1,8 @@
 import { ipcMain, BrowserWindow, dialog, app, shell, clipboard, ClipboardItem } from "electron";
 import { read } from "./read-client";
+import { hasMatchPngBorder, MATCH_PNG_BORDER, type MatchPngCapture } from "../shared/match-png";
+import { getMatchAnnotations, getMatchTags, saveMatchAnnotations } from "./db/match-annotations";
+import { deletePersonalGoal, savePersonalGoal } from "./db/personal-goals";
 import fs from "fs";
 import path from "path";
 import * as db from "./db";
@@ -22,7 +25,13 @@ import {
 import { backupFirst } from "./backup-choice";
 import { confirm, registerConfirmIpc } from "./confirm";
 import type { ConfirmOptions } from "../shared/confirm";
-import type { MatchFilters } from "../shared/api";
+import type {
+  AccountComparisonFilter,
+  MatchFilters,
+  OwnedBuildComparisonFilter,
+  PatchComparisonFilter,
+} from "../shared/api";
+import { isStoredPatch } from "../shared/version";
 import { cacheDragonAsset } from "./dragon-assets";
 import { getBackupDir, getDataDir, getDbDir } from "./paths";
 import { databaseFacts, getDiagnostics } from "./diagnostics";
@@ -254,6 +263,19 @@ export function registerIpcHandlers() {
     const favorite = db.toggleFavorite(gameId);
     invalidateDashboardCache();
     return favorite;
+  });
+
+  ipcMain.handle("db:match-annotations", (_event, gameId: number) => getMatchAnnotations(gameId));
+  ipcMain.handle("db:match-tags", () => getMatchTags());
+  ipcMain.handle("db:save-match-annotations", (_event, gameId: number, input: unknown) =>
+    saveMatchAnnotations(gameId, input),
+  );
+  ipcMain.handle("db:personal-goals", () => read("getPersonalGoals"));
+  ipcMain.handle("db:update-personal-goal", (_event, id: unknown, input: unknown) => {
+    const by = writeBlocker();
+    if (by) throw new Error(`Goals cannot be changed while ${by} is running.`);
+    if (input === null) deletePersonalGoal(id);
+    else savePersonalGoal(id, input);
   });
 
   ipcMain.handle(
@@ -838,6 +860,22 @@ export function registerIpcHandlers() {
       return read("getChampionBuilds", championId, queue, completed, coreItemIds(items), patch);
     },
   );
+  ipcMain.handle(
+    "db:owned-build-comparison",
+    async (_event, filters: OwnedBuildComparisonFilter) => {
+      if (!isStoredPatch(filters?.patch)) throw new Error("Choose a patch.");
+      const items = await dragon.loadItemData(filters.patch, true);
+      const completed = completedItemIds(items);
+      if (!Object.keys(completed).length) throw new Error("Item data is unavailable");
+      const catalog = Object.fromEntries(
+        Object.entries(items).map(([id, item]) => [
+          id,
+          { name: item.name, completedId: completed[Number(id)] },
+        ]),
+      );
+      return read("getOwnedBuildComparison", filters, catalog);
+    },
+  );
 
   ipcMain.handle(
     "db:teammate-stats",
@@ -960,6 +998,15 @@ export function registerIpcHandlers() {
     (_event, queue?: number, account?: string, timePeriod?: TrendsRange) => {
       return read("getTrendsAugments", queue, account, timePeriod);
     },
+  );
+  ipcMain.handle("db:patch-comparison", (_event, filters: PatchComparisonFilter) =>
+    read("getPatchComparison", filters),
+  );
+  ipcMain.handle("db:patch-comparison-patches", (_event, account: string, queue?: number) =>
+    read("getPatchComparisonPatches", account, queue),
+  );
+  ipcMain.handle("db:account-comparison", (_event, filters: AccountComparisonFilter) =>
+    read("getAccountComparison", filters),
   );
 
   ipcMain.handle("db:recap-games", (_event, queue?: number, account?: string) => {
@@ -1239,8 +1286,12 @@ export function registerIpcHandlers() {
             win.webContents.send("data:import-progress", progress);
           }
         }),
-      ).finally(() => setTransfer(null));
-      invalidateDashboardCache();
+      ).finally(() => {
+        setTransfer(null);
+        // A partial import can also change the library, including saved goals.
+        invalidateDashboardCache();
+        if (win && !win.isDestroyed()) win.webContents.send("lcu:games-updated");
+      });
       return {
         success: true,
         imported: result.imported,
@@ -1249,8 +1300,6 @@ export function registerIpcHandlers() {
         skippedTimelines: result.skippedTimelines,
       };
     } catch (err: any) {
-      // An import that stops halfway has still written games
-      invalidateDashboardCache();
       const reason = err instanceof SyntaxError ? "it isn't valid JSON" : err.message;
       return { success: false, error: `Import failed: ${reason}` };
     }
@@ -1495,6 +1544,77 @@ export function registerIpcHandlers() {
       return true;
     },
   );
+  ipcMain.handle("app:save-match-png", async (event, area?: MatchPngCapture) => {
+    const win = senderWindow(event);
+    if (
+      !win ||
+      !area ||
+      ![area.x, area.y, area.width, area.height].every(Number.isFinite) ||
+      !Number.isInteger(area.color) ||
+      area.color < 0 ||
+      area.color > 0xffffff
+    )
+      return "failed";
+    const zoom = event.sender.getZoomFactor();
+    const [width, height] = win.getContentSize();
+    const left = Math.ceil(area.x * zoom);
+    const top = Math.ceil(area.y * zoom);
+    const right = Math.floor((area.x + area.width) * zoom);
+    const bottom = Math.floor((area.y + area.height) * zoom);
+    const border = Math.ceil(MATCH_PNG_BORDER * zoom);
+    if (
+      left < 0 ||
+      top < 0 ||
+      right > width ||
+      bottom > height ||
+      right - left <= 2 * border ||
+      bottom - top <= 2 * border
+    )
+      return "failed";
+
+    try {
+      const image = await event.sender.capturePage({
+        x: left,
+        y: top,
+        width: right - left,
+        height: bottom - top,
+      });
+      if (image.isEmpty()) return "failed";
+      const size = image.getSize(1);
+      const inset = Math.floor(border / 2);
+      if (
+        size.width !== right - left ||
+        size.height !== bottom - top ||
+        !hasMatchPngBorder(
+          image.toBitmap({ scaleFactor: 1 }),
+          size.width,
+          size.height,
+          inset,
+          area.color,
+        )
+      )
+        return "failed";
+      const card = image.crop({
+        x: border,
+        y: border,
+        width: size.width - 2 * border,
+        height: size.height - 2 * border,
+      });
+      if (card.isEmpty()) return "failed";
+      const png = card.toPNG();
+      const result = await dialog.showSaveDialog(win, {
+        title: "Save match card",
+        defaultPath: `rift-records-match-${new Date().toISOString().slice(0, 10)}.png`,
+        filters: [{ name: "PNG image", extensions: ["png"] }],
+      });
+      if (result.canceled || !result.filePath) return "canceled";
+      if (path.extname(result.filePath).toLowerCase() !== ".png") return "failed";
+      await fs.promises.writeFile(result.filePath, png);
+      return "saved";
+    } catch {
+      return "failed";
+    }
+  });
   ipcMain.handle("app:save-report", async (event, text: unknown, data: unknown) => {
     if (typeof text !== "string") return false;
     const win = senderWindow(event);

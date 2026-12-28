@@ -33,6 +33,8 @@ export function prefetchNavigation(path: string, account: string, modeQueue?: nu
       );
     }
     case "/trends": {
+      const tab = readViewState<string>("trends.tab", "");
+      if (tab === "patches" || tab === "accounts") return;
       const saved = readViewState<TrendsRange>("trends.timeRange", "90d");
       const range = Object.hasOwn(TRENDS_RANGE_DAYS, saved) ? saved : "90d";
       return prefetchIpc(ipcKey("trends", [modeQueue, activeAccount, range]), () =>
@@ -69,10 +71,11 @@ export function prefetchNavigation(path: string, account: string, modeQueue?: nu
         championId: readViewState("historyTab.champion", undefined),
         patch: readViewState("historyTab.patch", undefined),
         queue: localQueue("historyTab.queue"),
-        account,
+        account: activeAccount,
         sort: readViewState("historyTab.sort", undefined),
         sortDir: readViewState("historyTab.sortDir", "desc"),
         favorites: readViewState("historyTab.favorites", false),
+        tag: readViewState("historyTab.tag", undefined),
         result: readViewState("historyTab.result", undefined),
         turn: readViewState("historyTab.turn", undefined),
         ...(day == null ? undefined : matchRange(day)),

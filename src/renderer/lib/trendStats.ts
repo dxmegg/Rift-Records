@@ -225,6 +225,14 @@ export function buildPeriods(daily: TrendsDay[], unit: PeriodUnit): Period[] {
 // Percentage of `total`; 0 when there is nothing to divide by
 export const rate = (part: number, total: number) => (total > 0 ? (part / total) * 100 : 0);
 
+export function patchWinRateChange(
+  before: { wins: number; games: number },
+  after: { wins: number; games: number },
+): number | null {
+  if (!before.games || !after.games) return null;
+  return rate(after.wins, after.games) - rate(before.wins, before.games);
+}
+
 // Games a pair of augments needs before it is listed; a short range has fewer to go on
 export const MIN_AUGMENT_PICKS: Record<TrendsRange, number> = {
   "7d": 4,

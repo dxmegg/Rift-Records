@@ -506,6 +506,7 @@ export function createTables() {
       PRIMARY KEY (game_id, puuid, kind)
     );
   `);
+  db.exec(MATCH_ANNOTATIONS_SQL);
   // A database from before v34 still has the table under this name until migrateToV34 moves it
   if (objectSql("match_participant_challenges")?.type !== "table") db.exec(CHALLENGE_VIEW_SQL);
 }
@@ -586,7 +587,25 @@ const LADDER_UPLOAD_RECEIPTS_SQL = `
 // versioning, so it could be missing any subset of the columns v1 adds — which
 // is why each step checks for its column rather than assuming. A database that
 // createTables just built is also version 0, and lands on the same no-op path.
-export const SCHEMA_VERSION = 41;
+export const SCHEMA_VERSION = 42;
+
+const MATCH_ANNOTATIONS_SQL = `
+  CREATE TABLE IF NOT EXISTS match_notes (
+    game_id INTEGER PRIMARY KEY REFERENCES games(game_id) ON DELETE CASCADE,
+    note TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS match_tags (
+    game_id INTEGER NOT NULL REFERENCES games(game_id) ON DELETE CASCADE,
+    tag_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    PRIMARY KEY (game_id, tag_key)
+  );
+  CREATE INDEX IF NOT EXISTS idx_match_tags_key ON match_tags(tag_key);
+`;
+
+function migrateToV42(): void {
+  db.exec(MATCH_ANNOTATIONS_SQL);
+}
 
 function migrateToV41(): void {
   db.exec(LADDER_UPLOAD_RECEIPTS_SQL);
@@ -2398,6 +2417,7 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
   if (current < 39) migrateToV39();
   if (current < 40) migrateToV40();
   if (current < 41) migrateToV41();
+  if (current < 42) migrateToV42();
 
   db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }

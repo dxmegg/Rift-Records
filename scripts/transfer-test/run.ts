@@ -67,6 +67,19 @@ import {
 } from "../../src/shared/opScore";
 import { checkForUpdate, downloadAndInstall } from "../../src/main/updater";
 import { rebuildGamesFromRaw } from "../../src/main/db/rebuild-games";
+import { getLastHomeSession } from "../../src/main/db/home-session";
+import { SESSION_GAP_MS } from "../../src/shared/session";
+import {
+  getMatchAnnotations,
+  getMatchTags,
+  saveMatchAnnotations,
+} from "../../src/main/db/match-annotations";
+import {
+  deletePersonalGoal,
+  mergePersonalGoals,
+  PERSONAL_GOALS_KEY,
+  savePersonalGoal,
+} from "../../src/main/db/personal-goals";
 import { rebuildParticipantsFromPayloads, SCHEMA_VERSION } from "../../src/main/db/schema";
 import {
   deleteGame,
@@ -96,7 +109,7 @@ import {
   restoreSummonerFull,
   saveAccountSnapshot,
 } from "../../src/main/db/summoner";
-import { getChampionData } from "../../src/main/dragon";
+import { getChampionData, loadItemData } from "../../src/main/dragon";
 import { getTimeline, insertTimeline, writeTimeline } from "../../src/main/db/timeline";
 import { fillTimelineDeaths, getDeathSummary } from "../../src/main/db/deaths";
 import { savePostGameData } from "../../src/main/db/live-stats";
@@ -120,7 +133,8 @@ import {
 } from "../../src/main/paths";
 import { reads } from "../../src/main/db/reads";
 import { invalidateAllCaches } from "../../src/main/db/cache";
-import { TIER_MIN_GAMES } from "../../src/shared/tiers";
+import { completedItemIds, TIER_MIN_GAMES } from "../../src/shared/tiers";
+import type { AccountComparisonFilter, OwnedBuildComparisonFilter } from "../../src/shared/api";
 import {
   analyzeRuneHistory,
   percent,
@@ -489,6 +503,68 @@ assert.equal(inspected?.checks.find((c) => c.id === "team-win")?.state, "missing
 assert.equal(inspected?.checks.find((c) => c.id === "bans")?.state, "n/a");
 assert.equal(inspectGame(424242, []), null);
 
+// ---- match annotations migrate, filter, and transfer without leaking into raw games ----
+await openDb("annotations-source");
+db.exec("DROP TABLE match_tags; DROP TABLE match_notes; PRAGMA user_version = 41");
+await openDb("annotations-source");
+assert.equal(db.pragma("user_version", { simple: true }), SCHEMA_VERSION);
+await seed();
+const privateNote = "Review the last fight.";
+assert.deepEqual(saveMatchAnnotations(1002, { note: privateNote, tags: [" Warmup ", "warmup"] }), {
+  note: privateNote,
+  tags: ["Warmup"],
+});
+saveMatchAnnotations(1003, { note: "", tags: ["warmup"] });
+saveMatchAnnotations(1004, { note: "", tags: ["Warmup"] });
+assert.deepEqual(getMatchTags(), [{ key: "warmup", name: "Warmup" }]);
+assert.equal(getMatchHistory(1, 0, { account: ALICE, tag: " WARMUP " }).total, 3);
+assert.equal(
+  getMatchHistory(1, 1, { account: ALICE, tag: "warmup" }).matches[0].has_annotations,
+  1,
+);
+assert.equal(getMatchSummary({ account: BOB, tag: "warmup" }).games, 1);
+assert.deepEqual(
+  getMatchHistory(1, 0, { account: ALICE, tag: "warmup", favorites: true }).matches.map(
+    (match) => match.game_id,
+  ),
+  [1002],
+);
+assert.throws(() => saveMatchAnnotations(1002, { note: "", tags: ["bad,tag"] }), /Invalid/);
+assert.equal(getMatchAnnotations(1002).note, privateNote);
+const annotationsFile = path.join(base, "export-annotations.json.gz");
+assert.deepEqual(await writeExportTo(annotationsFile), { games: 4 });
+db.prepare("UPDATE games SET queue_id = ? WHERE game_id = 1002").run(MAYHEM_QUEUE_IDS[0]);
+const partialAnnotationsFile = path.join(base, "export-annotations-mayhem.json.gz");
+assert.deepEqual(await writeExportTo(partialAnnotationsFile, undefined, true), { games: 1 });
+await openDb("annotations-partial");
+db.exec(`
+  CREATE TRIGGER reject_match_note BEFORE INSERT ON match_notes
+  BEGIN SELECT RAISE(ABORT, 'annotation write failed'); END
+`);
+assert.equal((await importData(partialAnnotationsFile)).imported, 0);
+assert.equal(db.prepare("SELECT game_id FROM games WHERE game_id = 1002 LIMIT 1").get(), undefined);
+db.exec("DROP TRIGGER reject_match_note");
+assert.equal((await importData(partialAnnotationsFile)).imported, 1);
+assert.deepEqual(getMatchAnnotations(1002), { note: privateNote, tags: ["Warmup"] });
+assert.deepEqual(getMatchAnnotations(1003), { note: "", tags: [] });
+await openDb("annotations-restored");
+assert.equal((await importData(annotationsFile)).imported, 4);
+assert.deepEqual(getMatchAnnotations(1002), { note: privateNote, tags: ["Warmup"] });
+assert.equal(
+  zlib
+    .gunzipSync(db.prepare("SELECT raw_gz FROM games WHERE game_id = 1002").pluck().get() as Buffer)
+    .toString()
+    .includes(privateNote),
+  false,
+);
+saveMatchAnnotations(1002, { note: "", tags: [] });
+await importData(annotationsFile);
+assert.deepEqual(getMatchAnnotations(1002), { note: "", tags: [] });
+assert.deepEqual(deleteGamePreview(1003).tables.match_tags, 1);
+assert.equal(deleteGame(1003).tables.match_tags, 1);
+await importData(annotationsFile);
+assert.deepEqual(getMatchAnnotations(1003), { note: "", tags: [] });
+
 // ---- export → import ----
 await openDb("source");
 await seed();
@@ -497,12 +573,14 @@ const exportedReceipt = {
   result: "created",
 } as const;
 markLadderUpload(1001, "recorded", Date.now(), exportedReceipt);
-const expectedReceipt = db
-  .prepare(
-    "SELECT game_id, done_at, result FROM ladder_upload_receipts WHERE request_id = ? LIMIT 1",
-  )
-  .get(exportedReceipt.requestId);
-assert.ok(expectedReceipt);
+const exportedReceiptRows = () =>
+  db
+    .prepare(
+      "SELECT game_id, done_at, result FROM ladder_upload_receipts WHERE request_id = ? LIMIT 2",
+    )
+    .all(exportedReceipt.requestId);
+const expectedReceiptRows = exportedReceiptRows();
+assert.equal(expectedReceiptRows.length, 1);
 const original = fingerprint();
 assert.equal(original.games, 4);
 const exportFile = path.join(base, "export.json.gz");
@@ -511,15 +589,9 @@ assert.deepEqual(await writeExportTo(exportFile), { games: 4 });
 await openDb("imported");
 const imported = await importData(exportFile);
 assert.equal(imported.imported, 4);
+assert.deepEqual(exportedReceiptRows(), expectedReceiptRows);
 await importData(exportFile);
-assert.deepEqual(
-  db
-    .prepare(
-      "SELECT game_id, done_at, result FROM ladder_upload_receipts WHERE request_id = ? LIMIT 2",
-    )
-    .all(exportedReceipt.requestId),
-  [expectedReceipt],
-);
+assert.deepEqual(exportedReceiptRows(), expectedReceiptRows);
 assert.deepEqual(fingerprint(), original);
 // A favorite added after the export survives importing it again, in both formats
 const oldFavorites = path.join(base, "export-v4-favorite.json");
@@ -1871,12 +1943,489 @@ assert.deepEqual(dayTrends.streaks.currentStreak, { type: "L", count: 2 });
 if (zone === undefined) delete process.env.TZ;
 else process.env.TZ = zone;
 
+// ---- Home sessions keep one row per match and preserve each account's result ----
+await openDb("home-session");
+await seed();
+const sessionStart = 1_800_000_000_000;
+const sessionQueue = MAYHEM_QUEUE_IDS[0];
+const sessionDuration = 1500;
+const addSessionGame = (id: number, at: number, account: string, other = "untracked") => {
+  const played = { ...game(id, account, other), queueId: sessionQueue, gameCreation: at };
+  assert.ok(insertGameFull(played, account, "lcu", false, undefined, { batch: true }));
+  return played;
+};
+for (let id = 10000; id < 10099; id++) addSessionGame(id, sessionStart, ALICE);
+const sharedGame = addSessionGame(10099, sessionStart, ALICE, BOB);
+assert.ok(insertGameFull(sharedGame, BOB, "lcu", false, undefined, { batch: true }));
+const boundary = sessionStart - SESSION_GAP_MS - sessionDuration * 1000;
+addSessionGame(9999, boundary, BOB);
+addSessionGame(9998, boundary - SESSION_GAP_MS - sessionDuration * 1000 - 1, BOB);
+db.prepare("UPDATE games SET is_remake = 1 WHERE game_id = 10000").run();
+const sessionScore = db.prepare(
+  "UPDATE tracked_game_stats SET score = ? WHERE game_id = ? AND puuid = ?",
+);
+sessionScore.run(100, 10000, ALICE); // Remake stays out of averages even if it has a score.
+sessionScore.run(81, 10099, ALICE);
+sessionScore.run(60, 10099, BOB);
+db.prepare("UPDATE tracked_game_stats SET kills = 40 WHERE game_id = 10099 AND puuid = ?").run(BOB);
+const lastSession = getLastHomeSession("all", sessionQueue);
+assert.equal(lastSession.truncated, false);
+assert.deepEqual(
+  lastSession.games.map((game) => game.game_id),
+  [...Array.from({ length: 100 }, (_, index) => 10099 - index), 9999],
+);
+assert.deepEqual(lastSession.totals, {
+  games: 101,
+  wins: 100,
+  losses: 0,
+  playedSec: 101 * sessionDuration,
+  ratedGames: 1,
+  avgScore: 81,
+});
+assert.equal(lastSession.games[0].puuid, ALICE);
+assert.deepEqual(
+  lastSession.accounts.map(({ puuid, totals }) => [
+    puuid,
+    totals.games,
+    totals.wins,
+    totals.losses,
+    totals.ratedGames,
+  ]),
+  [
+    [ALICE, 100, 99, 0, 1],
+    [BOB, 2, 1, 1, 1],
+  ],
+);
+assert.deepEqual(getLastHomeSession(BOB, sessionQueue).totals, lastSession.accounts[1].totals);
+const fullSessionDashboard = reads.getHomeDashboard("all", "full", sessionQueue);
+assert.deepEqual(fullSessionDashboard.lastSession, lastSession);
+assert.equal(
+  fullSessionDashboard.summary.recentForm.find((game) => game.game_id === 9999)?.puuid,
+  BOB,
+);
+assert.equal(fullSessionDashboard.records.mostKills?.gameId, 10099);
+assert.equal(fullSessionDashboard.records.mostKills?.puuid, BOB);
+assert.equal(reads.getHomeDashboard("all", "7d", sessionQueue).lastSession, undefined);
+setSetting("hide_remakes", "true");
+assert.equal(getLastHomeSession("all", sessionQueue).totals.games, 100);
+setSetting("hidden_accounts", JSON.stringify([ALICE]));
+const visibleSession = getLastHomeSession("all", sessionQueue);
+assert.deepEqual(
+  visibleSession.games.map((game) => game.puuid),
+  [BOB, BOB],
+);
+assert.deepEqual(
+  visibleSession.accounts.map(({ puuid }) => puuid),
+  [BOB],
+);
+assert.equal(visibleSession.totals.avgScore, 60);
+assert.equal(getLastHomeSession(ALICE, sessionQueue).totals.avgScore, null);
+
+// A short game on another account can finish while an earlier game still runs.
+setSetting("hidden_accounts", "[]");
+const overlapStart = sessionStart + 7 * 86_400_000;
+addSessionGame(10100, overlapStart, ALICE);
+addSessionGame(10101, overlapStart + 10 * 60_000, BOB);
+addSessionGame(10102, overlapStart + 3 * 3_600_000, BOB);
+const duration = db.prepare("UPDATE games SET game_duration = ? WHERE game_id = ?");
+duration.run(4 * 3600, 10100);
+duration.run(5 * 60, 10101);
+const overlapSession = getLastHomeSession("all", sessionQueue);
+assert.deepEqual(
+  overlapSession.games.map((game) => game.game_id),
+  [10102, 10101, 10100],
+);
+assert.equal(overlapSession.endMs, overlapStart + 4 * 3_600_000);
+assert.deepEqual(
+  getLastHomeSession(BOB, sessionQueue).games.map((game) => game.game_id),
+  [10102],
+);
+
+// ---- Patch comparison uses the same scoped sample on both sides ----
+await openDb("patch-comparison");
+await seed();
+const addPatchGame = (
+  id: number,
+  patch: string,
+  owner: string,
+  other = "untracked",
+  won = true,
+  queue = MAYHEM_QUEUE_IDS[0],
+  duration = 1500,
+) => {
+  const played = {
+    ...game(id, owner, other),
+    queueId: queue,
+    gameVersion: `${patch}.1`,
+    gameDuration: duration,
+  };
+  played.participants[0].win = won;
+  assert.ok(insertGameFull(played, owner, "lcu", false, undefined, { batch: true }));
+  return played;
+};
+const sharedPatchGame = addPatchGame(11001, "16.1", ALICE, BOB);
+assert.ok(insertGameFull(sharedPatchGame, BOB, "lcu", false, undefined, { batch: true }));
+addPatchGame(11002, "16.1", BOB, "untracked", false);
+addPatchGame(11003, "16.2", ALICE);
+addPatchGame(11004, "16.2", BOB);
+addPatchGame(11005, "16.2", ALICE, "untracked", false, 450);
+addPatchGame(11006, "16.2", ALICE, "untracked", false, MAYHEM_QUEUE_IDS[0], 120);
+addPatchGame(11007, "16.9", ALICE);
+addPatchGame(11008, "16.10", BOB);
+addPatchGame(11009, "16.11", ALICE, "untracked", false, MAYHEM_QUEUE_IDS[0], 120);
+addPatchGame(11010, "16.12", ALICE, "untracked", false, 450);
+const searchedPatch = {
+  ...game(11011, ALICE, "untracked"),
+  queueId: MAYHEM_QUEUE_IDS[0],
+  gameVersion: "16.13.1",
+};
+assert.ok(insertGameFull(searchedPatch, ALICE, "search-import", true, undefined, { batch: true }));
+const patchScore = db.prepare(
+  "UPDATE tracked_game_stats SET score = ? WHERE game_id = ? AND puuid = ?",
+);
+patchScore.run(81, 11001, ALICE);
+patchScore.run(60, 11001, BOB);
+const patchFilters = { account: "all", queue: MAYHEM_QUEUE_IDS[0] };
+assert.deepEqual(reads.getPatchComparisonPatches("all", patchFilters.queue), [
+  "16.10",
+  "16.9",
+  "16.2",
+  "16.1",
+]);
+assert.deepEqual(reads.getPatchComparisonPatches(ALICE, patchFilters.queue), [
+  "16.9",
+  "16.2",
+  "16.1",
+]);
+setSetting("hidden_queues", String(patchFilters.queue));
+invalidateAllCaches();
+assert.deepEqual(reads.getPatchComparisonPatches("all"), ["16.12", "16.2", "15.20"]);
+assert.deepEqual(reads.getPatchComparisonPatches("all", patchFilters.queue), [
+  "16.10",
+  "16.9",
+  "16.2",
+  "16.1",
+]);
+const pair = reads.getPatchComparison({ ...patchFilters, patches: ["16.1", "16.2"] });
+assert.deepEqual(
+  pair.map(({ games, wins, ratedGames, avgScore }) => [games, wins, ratedGames, avgScore]),
+  [
+    [2, 1, 1, 81],
+    [2, 2, 0, null],
+  ],
+);
+assert.deepEqual(
+  [pair[0].firstPlayed, pair[0].lastPlayed],
+  [game(11001, ALICE, BOB).gameCreation, game(11002, BOB, "untracked").gameCreation],
+);
+assert.deepEqual(
+  reads.getPatchComparison({ ...patchFilters, patches: ["16.2", "16.1"] }),
+  [...pair].reverse(),
+);
+assert.deepEqual(
+  reads
+    .getPatchComparison({ ...patchFilters, queue: 450, patches: ["16.1", "16.2"] })
+    .map((row) => [row.games, row.wins]),
+  [
+    [0, 0],
+    [1, 0],
+  ],
+);
+const [bobPatch] = reads.getPatchComparison({
+  ...patchFilters,
+  account: BOB,
+  patches: ["16.1", "16.2"],
+});
+assert.deepEqual([bobPatch.games, bobPatch.wins, bobPatch.avgScore], [2, 0, 60]);
+const [championBefore, championAfter] = reads.getPatchComparison({
+  ...patchFilters,
+  patches: ["16.1", "16.2"],
+  championId: 15,
+});
+assert.deepEqual([championBefore.games, championBefore.wins, championBefore.avgScore], [1, 0, 60]);
+assert.deepEqual(championAfter, {
+  patch: "16.2",
+  games: 0,
+  wins: 0,
+  ratedGames: 0,
+  avgScore: null,
+  firstPlayed: null,
+  lastPlayed: null,
+});
+const recentShared = Date.now() - 3 * 86_400_000;
+const olderSolo = recentShared - 7 * 86_400_000;
+const patchDate = db.prepare("UPDATE games SET game_creation = ? WHERE game_id = ?");
+patchDate.run(recentShared, 11001);
+patchDate.run(olderSolo, 11002);
+const accountFilter: AccountComparisonFilter = {
+  accounts: [ALICE, BOB],
+  queue: patchFilters.queue,
+  range: "all",
+  patch: "16.1",
+};
+const accountStats = reads.getAccountComparison(accountFilter);
+const accountSignature = ({ rows, sharedGames }: typeof accountStats) => [
+  ...rows.map(({ games, wins, ratedGames, avgScore }) => [games, wins, ratedGames, avgScore]),
+  sharedGames,
+];
+assert.deepEqual(accountSignature(accountStats), [[1, 1, 1, 81], [2, 0, 1, 60], 1]);
+assert.equal(accountStats.rows[1].firstPlayed, olderSolo);
+assert.equal(accountStats.rows[1].lastPlayed, recentShared);
+for (const [filters, expected] of [
+  [{ range: "7d" }, [[1, 1, 1, 81], [1, 0, 1, 60], 1]],
+  [{ patch: "16.2" }, [[1, 1, 0, null], [1, 1, 0, null], 0]],
+  [{ queue: 450, patch: "16.2" }, [[1, 0, 0, null], [0, 0, 0, null], 0]],
+  [{ championId: 15 }, [[0, 0, 0, null], [1, 0, 1, 60], 0]],
+  [{ accounts: [BOB, ALICE] }, [[2, 0, 1, 60], [1, 1, 1, 81], 1]],
+] as const) {
+  assert.deepEqual(
+    accountSignature(
+      reads.getAccountComparison({ ...accountFilter, ...filters } as AccountComparisonFilter),
+    ),
+    expected,
+  );
+}
+assert.throws(
+  () => reads.getAccountComparison({ ...accountFilter, accounts: [ALICE, ALICE] }),
+  /Invalid/,
+);
+assert.throws(
+  () => reads.getAccountComparison({ ...accountFilter, accounts: [ALICE, "untracked"] }),
+  /visible/,
+);
+setSetting("hidden_accounts", JSON.stringify([BOB]));
+assert.throws(() => reads.getAccountComparison(accountFilter), /visible/);
+invalidateAllCaches();
+assert.deepEqual(
+  reads.getPatchComparison({ ...patchFilters, patches: ["16.1", "16.2"] }).map((row) => row.games),
+  [1, 1],
+);
+assert.throws(
+  () => reads.getPatchComparison({ ...patchFilters, patches: ["16.2", "16.2"] }),
+  /Invalid/,
+);
+setSetting("hidden_accounts", "[]");
+closeDatabase();
+openReadOnly(getDbPath());
+assert.deepEqual(reads.getAccountComparison(accountFilter), accountStats);
+
+// ---- Personal goals count local calendar days and survive backup and merge ----
+await openDb("personal-goals");
+await seed();
+const goalQueue = MAYHEM_QUEUE_IDS[0];
+const goalStart = new Date(2026, 5, 6).getTime();
+const goalEnd = new Date(2026, 5, 8).getTime();
+const goalInput = {
+  metric: "games",
+  target: 3,
+  account: "all",
+  queue: goalQueue,
+  championId: null,
+  lastDay: "2026-06-07",
+};
+const actualNow = Date.now;
+try {
+  Date.now = () => goalStart + 3600000;
+  assert.throws(
+    () => savePersonalGoal(undefined, { ...goalInput, account: "not-saved" }),
+    /available account/,
+  );
+  assert.throws(
+    () => savePersonalGoal(undefined, { ...goalInput, lastDay: "2026-06-05" }),
+    /last day/,
+  );
+  assert.throws(
+    () => savePersonalGoal(undefined, { ...goalInput, lastDay: "2026-06-31" }),
+    /valid/,
+  );
+  savePersonalGoal(undefined, goalInput);
+  savePersonalGoal(undefined, { ...goalInput, metric: "wins", championId: 10 });
+  savePersonalGoal(undefined, { ...goalInput, account: BOB, championId: 15 });
+} finally {
+  Date.now = actualNow;
+}
+const addGoalGame = (
+  id: number,
+  when: number,
+  other = "untracked",
+  queue = goalQueue,
+  duration = 1500,
+) => {
+  const played = {
+    ...game(id, ALICE, other),
+    queueId: queue,
+    gameCreation: when,
+    gameDuration: duration,
+  };
+  assert.ok(insertGameFull(played, ALICE, "lcu", false, undefined, { batch: true }));
+  return played;
+};
+const sharedGoalGame = addGoalGame(11201, goalStart, BOB);
+assert.ok(insertGameFull(sharedGoalGame, BOB, "lcu", false, undefined, { batch: true }));
+addGoalGame(11202, goalEnd - 1);
+addGoalGame(11203, goalStart - 1);
+addGoalGame(11204, goalEnd);
+addGoalGame(11205, goalStart + 1, "untracked", 450);
+addGoalGame(11206, goalStart + 1, "untracked", goalQueue, 90);
+const goals = reads.getPersonalGoals().goals;
+const goalProgress = () => reads.getPersonalGoals().goals.map(({ progress }) => progress);
+assert.deepEqual(goalProgress(), [2, 2, 1]);
+assert.deepEqual([goals[0].startsAt, goals[0].endsAt], [goalStart, goalEnd]);
+const goalSettings = getSetting(PERSONAL_GOALS_KEY);
+assert.ok(goalSettings);
+const inconsistentGoal = { ...goals[0], startsAt: goalStart - 2 * 86_400_000 };
+assert.equal(
+  mergePersonalGoals(
+    goalSettings,
+    JSON.stringify({ version: 1, goals: [inconsistentGoal], deleted: [] }),
+  ),
+  goalSettings,
+);
+setSetting("hidden_accounts", JSON.stringify([BOB]));
+assert.deepEqual(goalProgress(), [2, 2, null]);
+setSetting("hidden_accounts", "[]");
+const goalsBackup = path.join(base, "goals.json.gz");
+await writeExportTo(goalsBackup);
+addGoalGame(11207, goalStart + 120000);
+const laterGoalsBackup = path.join(base, "goals-later.json.gz");
+await writeExportTo(laterGoalsBackup);
+
+await openDb("personal-goals-restored");
+await importData(goalsBackup);
+assert.deepEqual(goalProgress(), [2, 2, 1]);
+await importData(laterGoalsBackup);
+assert.deepEqual(goalProgress(), [3, 3, 1]);
+savePersonalGoal(goals[0].id, { ...goalInput, target: 7 });
+deletePersonalGoal(goals[1].id);
+await importData(goalsBackup);
+assert.deepEqual(
+  reads.getPersonalGoals().goals.map(({ id, target }) => [id, target]),
+  [
+    [goals[0].id, 7],
+    [goals[2].id, 3],
+  ],
+);
+closeDatabase();
+openReadOnly(getDbPath());
+assert.deepEqual(goalProgress(), [3, 1]);
+
+// ---- Own build cores are compared in complete final inventories on one patch ----
+await openDb("owned-build-comparison");
+await seed();
+const addBuildGame = (
+  id: number,
+  owner: string,
+  slots: (number | null)[],
+  { patch = "16.2", queue = MAYHEM_QUEUE_IDS[0], won = true, other = "untracked" } = {},
+) => {
+  const played = game(id, owner, other);
+  played.queueId = queue;
+  played.gameVersion = `${patch}.1`;
+  Object.assign(
+    played.participants[0],
+    { win: won },
+    Object.fromEntries(slots.map((item, i) => [`item${i}`, item])),
+  );
+  // The other player has the same champion and a full opposing build.
+  Object.assign(played.participants[5], {
+    championId: 10,
+    item0: 3157,
+    item1: 3089,
+    item2: 0,
+    item3: 0,
+    item4: 0,
+    item5: 0,
+  });
+  assert.ok(insertGameFull(played, owner, "lcu", false, undefined, { batch: true }));
+};
+addBuildGame(11101, ALICE, [3031, 223095, 3031, 220013, 0, 0], { other: BOB });
+addBuildGame(11102, BOB, [3089, 3157, 0, 0, 0, 0], { won: false });
+addBuildGame(11103, ALICE, [3157, 3095, 3089, 3031, 0, 0]);
+addBuildGame(11104, ALICE, [3095, 3031, null, 0, 0, 0]);
+addBuildGame(11105, ALICE, [3095, 3031, 0, 0, 0, 0], { patch: "16.1" });
+addBuildGame(11106, ALICE, [3157, 3089, 0, 0, 0, 0], { queue: 450 });
+addBuildGame(11107, "untracked", [3157, 3089, 0, 0, 0, 0]);
+addBuildGame(11108, ALICE, [3095, 1036, 0, 0, 0, 0]);
+const buildItems = {
+  1036: { name: "Long Sword", price: 350 },
+  3031: { name: "Infinity Edge", from: [1036] },
+  3095: { name: "Stormrazor" },
+  223095: { name: "Stormrazor" },
+  3089: { name: "Deathcap" },
+  3157: { name: "Hourglass" },
+};
+const buildCompleted = completedItemIds(buildItems);
+const buildCatalog = Object.fromEntries(
+  Object.entries(buildItems).map(([id, item]) => [
+    id,
+    { name: item.name, completedId: buildCompleted[Number(id)] },
+  ]),
+);
+const buildFilter: OwnedBuildComparisonFilter = {
+  ...patchFilters,
+  patch: "16.2",
+  championId: 10,
+  cores: [
+    [3095, 3031],
+    [3157, 3089],
+  ],
+};
+const buildComparison = reads.getOwnedBuildComparison(buildFilter, buildCatalog);
+assert.deepEqual([buildComparison.scopedGames, buildComparison.eligibleGames], [5, 4]);
+assert.deepEqual(
+  buildComparison.items.map(({ id }) => id),
+  [3089, 3157, 3031, 3095],
+);
+assert.deepEqual(buildComparison.groups, {
+  onlyA: { games: 1, wins: 1 },
+  onlyB: { games: 1, wins: 0 },
+  both: { games: 1, wins: 1 },
+});
+assert.equal(
+  reads.getOwnedBuildComparison({ ...buildFilter, account: BOB }, buildCatalog).groups.onlyB.games,
+  2,
+);
+assert.throws(
+  () =>
+    reads.getOwnedBuildComparison(
+      {
+        ...buildFilter,
+        cores: [
+          [3095, 3031],
+          [3031, 3095],
+        ],
+      },
+      buildCatalog,
+    ),
+  /different build cores/,
+);
+addBuildGame(11109, ALICE, [3031, 3095, 0, 0, 0, 0], { other: BOB, queue: 420 });
+db.prepare(`
+  UPDATE match_participants SET team_position = CASE puuid WHEN ? THEN 'TOP' ELSE 'MIDDLE' END
+  WHERE game_id = 11109 AND champion_id = 10
+`).run(ALICE);
+for (const [role, group] of [
+  ["TOP", "onlyA"],
+  ["MIDDLE", "onlyB"],
+] as const) {
+  const result = reads.getOwnedBuildComparison({ ...buildFilter, queue: 420, role }, buildCatalog);
+  assert.equal(result.eligibleGames, 1, role);
+  assert.equal(result.groups[group].games, 1, role);
+}
+setSetting("hidden_accounts", JSON.stringify([BOB]));
+invalidateAllCaches();
+assert.equal(reads.getOwnedBuildComparison(buildFilter, buildCatalog).groups.onlyB.games, 0);
+assert.equal(
+  reads.getOwnedBuildComparison({ ...buildFilter, account: BOB }, buildCatalog).eligibleGames,
+  0,
+);
+
 // ---- Augments tab: the owner's own augments of Mayhem games, in the range and the one before ----
 await openDb("trends-augments");
 await seed();
 const DAY = 86_400_000;
-const mayhemGame = (gameId: number, daysAgo: number, augments: number[]) => {
-  const g = game(gameId, ALICE, "x");
+const mayhemGame = (gameId: number, daysAgo: number, augments: number[], other = "x") => {
+  const g = game(gameId, ALICE, other);
   g.queueId = MAYHEM_QUEUE_IDS[0];
   g.gameCreation = Date.now() - daysAgo * DAY;
   // Two doubles in every game, a pentakill and a spree of 5 only in the first
@@ -1968,6 +2517,33 @@ assert.equal(
 );
 // ARAM games have no augments and never count as games of the tab
 assert.equal(getTrendsAugments(450, ALICE, "all").games, 0);
+
+// Shared games include the other visible account's pairs, once per pair and game.
+for (const [id, ownerPicks, otherPicks] of [
+  [3006, [31], [21, 22]],
+  [3007, [31], [21, 22]],
+  [3008, [41, 42], [42, 41]],
+  [3009, [41, 42], [42, 41]],
+] as const) {
+  const shared = mayhemGame(id, 1, [...ownerPicks], BOB);
+  Object.assign(shared.participants[5], {
+    playerAugment1: otherPicks[0],
+    playerAugment2: otherPicks[1],
+  });
+  Object.assign(shared.participants[1], { playerAugment1: 51, playerAugment2: 52 });
+  assert.ok(insertGameFull(shared, ALICE, "lcu"));
+  if (id >= 3008) assert.ok(insertGameFull(shared, BOB, "lcu"));
+}
+assert.ok(insertGameFull(mayhemGame(3010, 1, []), ALICE, "lcu"));
+const allAccountPairs = () => {
+  const { games, combos } = getTrendsAugments(MAYHEM_QUEUE_IDS[0], "all", "all");
+  assert.equal(games, 10); // Includes the game without recorded augments.
+  return Object.fromEntries(combos.map((c) => [`${c.augmentA}+${c.augmentB}`, c.games]));
+};
+assert.deepEqual(allAccountPairs(), { "11+12": 3, "21+22": 2, "41+42": 2 });
+setSetting("hidden_accounts", JSON.stringify([BOB]));
+invalidateAllCaches();
+assert.deepEqual(allAccountPairs(), { "11+12": 3, "41+42": 2 });
 
 // ---- the repair of chosen games rebuilds them from their stored data, and only them ----
 await openDb("rebuild");
@@ -2176,6 +2752,7 @@ for (const [period, kept] of [
 ] as const) {
   const detail = getOwnedItemDetail([226617], undefined, 2400, ALICE, period);
   assert.equal(detail.picks > 0, kept);
+  assert.equal(detail.avgBuyTimeMs, null);
   const list = getAugmentStatsWithChampions(undefined, 2400, ALICE, period);
   assert.equal(list.augments.length > 0, kept);
   assert.equal(getAugmentDetail(25, undefined, 2400, ALICE, period).picks > 0, kept);
@@ -2373,11 +2950,13 @@ await seed();
 const invoke = (channel: string, ...args: unknown[]) =>
   handlers.get(channel)!({ sender: {} }, ...args);
 const during: Promise<unknown>[] = [];
+let importRefreshes = 0;
 const fakeWindow = {
   isDestroyed: () => false,
   webContents: {
     id: 1,
     send: (channel: string) => {
+      if (channel === "lcu:games-updated") importRefreshes++;
       if (channel !== "data:import-progress" || during.length) return;
       during.push(invoke("backup:restore", "none"), invoke("db:delete-summoner", BOB));
     },
@@ -2393,6 +2972,7 @@ dialog.showMessageBox = async () => {
 };
 const refused = (what: string, by: string) => `${what} is unavailable while ${by} is running`;
 assert.equal(((await invoke("data:import")) as { success: boolean }).success, true);
+assert.equal(importRefreshes, 1);
 assert.deepEqual(await Promise.all(during), [
   { success: false, error: refused("Restore", "Import") },
   { cancelled: true, error: refused("Delete", "Import") },
@@ -2756,6 +3336,7 @@ const readArgs: Partial<Record<keyof typeof reads, unknown[]>> = {
   getChampionDetailStats: [1],
   getChampionMeta: [1, 2400, {}],
   getChampionBuilds: [1, 2400, {}, {}],
+  getOwnedBuildComparison: [{ championId: 1, patch: "16.2", account: "all", queue: 2400 }, {}],
   getKillMap: [{ days: null, championId: null }],
   getTeammateGroup: ["a|b"],
   getFriendImpact: ["a"],
@@ -2777,8 +3358,11 @@ const readArgs: Partial<Record<keyof typeof reads, unknown[]>> = {
   getOwnedItemDetail: [[1001]],
   getGlobalChampionDetail: [1],
   getHomeDashboard: [undefined, "full", undefined],
+  getPatchComparison: [{ account: "all", patches: ["16.1", "16.2"] }],
+  getPatchComparisonPatches: ["all"],
 };
 for (const [name, query] of Object.entries(reads)) {
+  if (name === "getAccountComparison") continue; // Covered on a read-only connection with two accounts above.
   const run = query as (...args: unknown[]) => unknown;
   assert.doesNotThrow(() => run(...(readArgs[name as keyof typeof reads] ?? [])), name);
 }
@@ -2807,6 +3391,22 @@ const redirectTo = (location: string) => () =>
   new Response(null, { status: 302, headers: { location } });
 const CDN = "https://raw.communitydragon.org";
 try {
+  // Build comparison uses the selected patch even when its CommunityDragon branch is missing.
+  const itemsPath = "/plugins/rcp-be-lol-game-data/global/default/v1/items.json";
+  const dataDragonItems = "https://ddragon.leagueoflegends.com/cdn/98.8.1/data/en_US/item.json";
+  serve({});
+  await assert.rejects(loadItemData("98.8", true));
+  assert.deepEqual(requested, [`${CDN}/98.8${itemsPath}`, dataDragonItems]);
+  serve({
+    [dataDragonItems]: () =>
+      Response.json({
+        version: "98.8.1",
+        data: { "3031": { name: "Infinity Edge", image: { full: "3031.png" } } },
+      }),
+  });
+  assert.equal((await loadItemData("98.8", true))[3031]?.name, "Infinity Edge");
+  assert.deepEqual(requested, [`${CDN}/98.8${itemsPath}`, dataDragonItems]);
+
   serve({ [`${CDN}/latest/a.png`]: redirectTo("https://evil.example/a.png") });
   assert.equal(await cacheDragonAsset(`${CDN}/latest/a.png`), null);
   assert.deepEqual(requested, [`${CDN}/latest/a.png`]);

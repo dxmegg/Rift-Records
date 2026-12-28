@@ -6,6 +6,7 @@ import type {
   RecordsData,
 } from "../../shared/api";
 import { getCachedDashboard, setCachedDashboard } from "./dashboard-cache";
+import { getLastHomeSession } from "./home-session";
 import { getChampionStatsAll, getDashboardData, getRecords } from "./stats";
 
 export function getHomeDashboard(
@@ -46,11 +47,13 @@ export function getHomeDashboard(
           value: record.value,
           championId: record.match.champion_id,
           gameId: record.match.game_id,
+          puuid: record.match.puuid,
           gameCreation: record.match.game_creation,
           win: record.match.win,
         }
       : null;
   const result: HomeDashboardPayload = {
+    ...(timePeriod === "full" ? { lastSession: getLastHomeSession(account, queue) } : {}),
     summary: {
       totalGames: dashboard.totalGames,
       remakes: (dashboard as { remakes?: number }).remakes ?? 0,

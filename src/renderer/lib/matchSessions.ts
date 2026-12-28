@@ -1,4 +1,4 @@
-import { SESSION_GAP_MS } from "../../shared/session.ts";
+import { inSameSession } from "../../shared/session.ts";
 import type { MatchListItem } from "../../shared/api";
 import { formatPatch } from "./format.ts";
 
@@ -55,11 +55,7 @@ export function latestSession<T extends { game_creation: number; game_duration: 
   games: T[],
 ): T[] {
   let end = 1;
-  while (
-    end < games.length &&
-    games[end - 1].game_creation - (games[end].game_creation + games[end].game_duration * 1000) <=
-      SESSION_GAP_MS
-  ) {
+  while (end < games.length && inSameSession(games[end], games[end - 1])) {
     end++;
   }
   return games.slice(0, end);
@@ -185,10 +181,7 @@ export function groupDaysAndSessions(
     for (const m of ordered) {
       const chunk = chunks[chunks.length - 1];
       const prev = chunk?.[chunk.length - 1];
-      if (
-        prev &&
-        m.game_creation - (prev.game_creation + prev.game_duration * 1000) <= SESSION_GAP_MS
-      ) {
+      if (prev && inSameSession(prev, m)) {
         chunk.push(m);
       } else {
         chunks.push([m]);

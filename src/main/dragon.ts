@@ -521,22 +521,32 @@ function parseDataDragonItems(version: string, ddragonData: any): Record<number,
   return items;
 }
 
-export function loadItemData(patch?: string): Promise<Record<number, ItemInfo>> {
-  const key = patch ?? "latest";
+export function loadItemData(
+  patch?: string,
+  exactPatch = false,
+): Promise<Record<number, ItemInfo>> {
+  const exact = exactPatch ? patch : undefined;
+  const key = exact ? `exact-${exact}` : (patch ?? "latest");
   const cached = itemCache.get(key);
   if (cached) return Promise.resolve(cached);
 
+  const diskItems = (read: (name: string) => Record<number, ItemInfo> | null) => {
+    const saved = read(`items2-${key}`);
+    if (saved || !exact) return saved;
+    const previous = read(`items2-${exact}`);
+    return Object.values(previous ?? {})[0]?.branch === exact ? previous : null;
+  };
   let promise = itemPromises.get(key);
   if (!promise) {
     promise = (async () => {
       try {
-        const freshFromDisk = readDragonCache<Record<number, ItemInfo>>(`items2-${key}`);
+        const freshFromDisk = diskItems(readDragonCache);
         if (freshFromDisk) {
           itemCache.set(key, freshFromDisk);
           return freshFromDisk;
         }
 
-        const branch = await resolveDataBranch(patch);
+        const branch = exact ?? (await resolveDataBranch(patch));
         let data: any;
         // Track the branch that actually served the data: if the historical
         // branch 404s and we fall back to "latest", icons must be built from
@@ -547,7 +557,7 @@ export function loadItemData(patch?: string): Promise<Record<number, ItemInfo>> 
           try {
             data = await fetchJson(itemsJsonUrl(branch));
           } catch (err) {
-            if (branch === "latest") throw err;
+            if (exact || branch === "latest") throw err;
             try {
               data = await fetchJson(itemsJsonUrl("latest"));
             } catch (fallbackError) {
@@ -566,9 +576,12 @@ export function loadItemData(patch?: string): Promise<Record<number, ItemInfo>> 
           );
         }
         if (cdragonFailed) {
-          const versions = await fetchJson("https://ddragon.leagueoflegends.com/api/versions.json");
-          const version = String(versions[0]);
+          const version = exact
+            ? `${exact}.1`
+            : String((await fetchJson("https://ddragon.leagueoflegends.com/api/versions.json"))[0]);
           const ddragonJson = await fetchJson(dataDragonItemsUrl(version));
+          if (exact && ddragonJson?.version !== version)
+            throw new Error("Missing match patch items");
           const ddragonItems = parseDataDragonItems(version, ddragonJson);
           console.warn(
             `[dragon] loadItemData: using Data Dragon ${version} (${Object.keys(ddragonItems).length} items)`,
@@ -579,17 +592,19 @@ export function loadItemData(patch?: string): Promise<Record<number, ItemInfo>> 
         }
         let dataDragon: any = null;
         try {
-          const versions = await fetchJson("https://ddragon.leagueoflegends.com/api/versions.json");
           // Data Dragon names its folders "16.13.1"; the bare branch "16.13" answers 403
-          const patch = usedBranch === "latest" ? String(versions[0]) : `${usedBranch}.1`;
+          const patch =
+            usedBranch === "latest"
+              ? String(
+                  (await fetchJson("https://ddragon.leagueoflegends.com/api/versions.json"))[0],
+                )
+              : `${usedBranch}.1`;
           dataDragon = await fetchJson(dataDragonItemsUrl(patch));
         } catch {
           // CommunityDragon remains the source for descriptions and icons.
         }
         // Without Data Dragon there are no prices: an older copy beats a list with none
-        const priced = dataDragon
-          ? null
-          : readDragonCacheStale<Record<number, ItemInfo>>(`items2-${key}`);
+        const priced = dataDragon ? null : diskItems(readDragonCacheStale);
         if (priced) {
           itemCache.set(key, priced);
           return priced;
@@ -621,7 +636,7 @@ export function loadItemData(patch?: string): Promise<Record<number, ItemInfo>> 
         if (dataDragon) writeDragonCache(`items2-${key}`, items);
         return items;
       } catch (err) {
-        const stale = readDragonCacheStale<Record<number, ItemInfo>>(`items2-${key}`);
+        const stale = diskItems(readDragonCacheStale);
         if (stale) {
           itemCache.set(key, stale);
           console.warn(`[dragon] loadItemData fell back to stale disk cache (${key})`);

@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { matchMoments } from "../src/renderer/lib/matchMoments.ts";
+import { HISTORY_PRESETS_KEY, parseHistoryPresets } from "../src/renderer/lib/historyPresets.ts";
+import { matchPageKey } from "../src/renderer/hooks/useMatches.ts";
 import {
   analyzeRuneHistory,
   filterRuneHistoryPeriod,
@@ -8,12 +11,80 @@ import {
   runePerformance,
 } from "../src/shared/rune-history.ts";
 import {
+  batchRefresh,
   ipcKey,
   lastAnswers,
   prefetchIpc,
   getPrefetchedIpc,
   discardPrefetch,
 } from "../src/renderer/hooks/useIpc.ts";
+
+{
+  assert.equal(HISTORY_PRESETS_KEY.startsWith("view:"), false);
+  assert.deepEqual(parseHistoryPresets("bad JSON"), []);
+  assert.equal(parseHistoryPresets('{"version":2,"views":[]}'), null);
+  const filters = {
+    championId: 1,
+    patch: "16.2",
+    queue: 2400,
+    result: "win",
+    turn: "comeback",
+    favorites: true,
+    tag: "Warmup",
+    sort: "score",
+    sortDir: "asc",
+  };
+  const stored = JSON.stringify({
+    version: 1,
+    views: [
+      {
+        id: "local-view",
+        name: "Warmup wins",
+        filters: { ...filters, account: "private", fromMs: 100 },
+      },
+    ],
+  });
+  assert.deepEqual(parseHistoryPresets(stored), [
+    { id: "local-view", name: "Warmup wins", filters },
+  ]);
+  assert.notEqual(matchPageKey(filters, 25), matchPageKey({ ...filters, tag: "Other" }, 25));
+}
+
+{
+  const events = [
+    { event_index: 1, timestamp_ms: 20_000, event_type: "CHAMPION_KILL", victim_id: 7 },
+    {
+      event_index: 2,
+      timestamp_ms: 20_000,
+      event_type: "CHAMPION_KILL",
+      victim_id: 3,
+      shutdown_bounty: 450,
+    },
+    { event_index: 3, timestamp_ms: 20_000, event_type: "CHAMPION_KILL", victim_id: 3 },
+    {
+      event_index: 4,
+      timestamp_ms: 90_000,
+      event_type: "ELITE_MONSTER_KILL",
+      monster_type: "DRAGON",
+    },
+    {
+      event_index: 5,
+      timestamp_ms: 120_000,
+      event_type: "BUILDING_KILL",
+      building_type: "TOWER_BUILDING",
+    },
+  ];
+  assert.deepEqual(matchMoments(events, 3, "Jinx", false), [
+    { eventIndex: 2, ms: 20_000, label: "Jinx's first death" },
+    { eventIndex: 2, ms: 20_000, label: "First shutdown" },
+    { eventIndex: 5, ms: 120_000, label: "First objective · Tower" },
+  ]);
+  assert.deepEqual(
+    matchMoments(events, 7, "Ashe", true).map((moment) => moment.eventIndex),
+    [1, 2, 4],
+  );
+  assert.deepEqual(matchMoments(events.slice(0, 1), 3, "Jinx", false), []);
+}
 
 {
   const day = 86_400_000;
@@ -578,4 +649,37 @@ for (const [kills, expected] of [
     pentakillMs(kills.map(([timestamp_ms, victim_id]) => ({ timestamp_ms, victim_id }))),
     expected,
   );
+}
+
+{
+  let calls = 0;
+  let finishInitial;
+  const initial = new Promise((resolve) => (finishInitial = resolve));
+  const first = Promise.withResolvers();
+  const second = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  const updates = batchRefresh(() => {
+    calls++;
+    if (calls === 1) {
+      first.resolve();
+      return release.promise;
+    }
+    second.resolve();
+    return Promise.resolve();
+  }, initial);
+  updates.enqueue();
+  updates.enqueue();
+  assert.equal(calls, 0);
+  finishInitial();
+  await first.promise;
+  updates.enqueue();
+  updates.enqueue();
+  assert.equal(calls, 1);
+  release.resolve();
+  await second.promise;
+  assert.equal(calls, 2);
+  updates.enqueue();
+  updates.dispose();
+  await new Promise((resolve) => setTimeout(resolve, 175));
+  assert.equal(calls, 2);
 }

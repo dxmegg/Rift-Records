@@ -90,8 +90,11 @@ export function getTrendsAugments(
     `)
       .all(...params, from) as TrendsAugments["daily"];
 
-    // Two different augments one player took in the same game; the renderer applies the minimum of games.
-    const pickKey = account ? "a.game_id * 100 + a.participant_id" : "a.game_id";
+    // Keep the game scope, but include picks from any visible account in a shared game.
+    const pairOwner =
+      account === "all"
+        ? "mp.puuid IN (SELECT puuid FROM visible_summoner)"
+        : "mp.puuid = ps.puuid";
     const pairSource = account
       ? `FROM match_participant_augments a
          JOIN match_participant_augments b
@@ -101,7 +104,7 @@ export function getTrendsAugments(
          JOIN match_participants mp
            ON mp.game_id = a.game_id
           AND mp.participant_id = a.participant_id
-          AND mp.puuid = ps.puuid
+          AND ${pairOwner}
          JOIN ${source.table} ps ON a.game_id = ps.game_id
          JOIN games g ON a.game_id = g.game_id`
       : `FROM game_augments a
@@ -111,7 +114,7 @@ export function getTrendsAugments(
     const combos = db
       .prepare(`
       SELECT a.augment_id AS augmentA, b.augment_id AS augmentB,
-             COUNT(DISTINCT ${pickKey}) AS games
+             COUNT(DISTINCT a.game_id) AS games
       ${pairSource}
       WHERE ${whereSql} AND g.game_creation >= ?
       GROUP BY a.augment_id, b.augment_id

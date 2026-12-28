@@ -6,10 +6,13 @@ import { db, type GameSource } from "../db";
 import { unpackRaw } from "./payloads";
 import { insertGameFull, insertTrackedStatsOnly } from "./ingest";
 import { getDeletedGameIds, isDeletedGame } from "./matches";
+import { saveMatchAnnotations } from "./match-annotations";
+import { parseMatchAnnotations, type MatchAnnotations } from "../../shared/match-annotations";
 import { TELEMETRY_COLUMNS } from "./payload-parse";
 import { applySummaryPositions } from "./eog";
 import { upsertSummoner, restoreSummonerFull, getAllPuuids, handOverOwnedGames } from "./summoner";
 import { getSetting, setSetting } from "./settings";
+import { mergePersonalGoals, PERSONAL_GOALS_KEY } from "./personal-goals";
 import {
   backfillScores,
   rebuildDerivedStats,
@@ -166,9 +169,11 @@ export async function writeExportTo(
     // last id also stays correct if rows arrive mid-export.
     const page = db.prepare(`
       SELECT game_id, raw_gz, puuid, favorite, source,
+        (SELECT note FROM match_notes WHERE game_id = g.game_id LIMIT 1) AS match_note,
+        (SELECT json_group_array(name) FROM match_tags WHERE game_id = g.game_id) AS match_tags,
         (SELECT json_group_array(json_object('request_id', request_id, 'done_at', done_at, 'result', result))
-         FROM ladder_upload_receipts WHERE game_id = games.game_id) AS receipts
-      FROM games
+         FROM ladder_upload_receipts WHERE game_id = g.game_id) AS receipts
+      FROM games g
       WHERE raw_gz IS NOT NULL AND game_id > ?${gamesWhere}
       ORDER BY game_id
       LIMIT ?
@@ -182,6 +187,8 @@ export async function writeExportTo(
         puuid: string;
         favorite: number;
         source: GameSource;
+        match_note: string | null;
+        match_tags: string;
         receipts: string;
       }[];
       if (rows.length === 0) break;
@@ -194,6 +201,16 @@ export async function writeExportTo(
         game._ownerPuuid = row.puuid;
         game._favorite = row.favorite;
         game._source = row.source;
+        // Keep private annotations outside the raw game records, including for older readers.
+        if (row.match_note || row.match_tags !== "[]")
+          await write({
+            type: "matchAnnotations",
+            data: {
+              game_id: row.game_id,
+              note: row.match_note ?? "",
+              tags: JSON.parse(row.match_tags),
+            },
+          });
         const receipts = JSON.parse(row.receipts) as unknown[];
         await write({ type: "game", data: game, ...(receipts.length > 0 && { receipts }) });
         count++;
@@ -573,8 +590,9 @@ function importLegacyData(data: any): ImportResult {
   return { imported, total, skipped: total - imported };
 }
 
-// A file must not show an account hidden on this computer: the two lists are joined
+// Merge portable goals and preserve accounts hidden on this computer.
 function importedSetting(key: string, value: unknown): unknown {
+  if (key === PERSONAL_GOALS_KEY) return mergePersonalGoals(getSetting(key), value);
   if (key !== "hidden_accounts") return value;
   const list = (json: unknown): unknown[] => {
     try {
@@ -766,7 +784,8 @@ async function importFile(
     INSERT INTO ladder_upload_receipts (request_id, game_id, done_at, result)
     VALUES (?, ?, ?, ?) ON CONFLICT(request_id) DO NOTHING
   `);
-  const games: Array<{ data: any; receipts?: unknown }> = [];
+  const games: Array<{ data: any; annotations?: MatchAnnotations; receipts?: unknown }> = [];
+  let pendingAnnotations: { gameId: number; annotations: MatchAnnotations } | undefined;
   const telemetry: Array<Record<string, number>> = [];
   const challenges: Array<{
     game_id: number;
@@ -779,7 +798,7 @@ async function importFile(
   const flushGames = db.transaction(() => {
     for (const record of games.splice(0)) {
       total++;
-      const game = record.data;
+      const { data: game, annotations, receipts } = record;
       try {
         const puuid = game?._ownerPuuid;
         // A game deleted on this computer stays deleted
@@ -790,19 +809,32 @@ async function importFile(
         const identity = ownerIdentity.get(puuid) as
           | { gameName: string | null; tagLine: string | null }
           | undefined;
-        if (
-          insertGameFull(game, puuid, source, source === "search-import", identity, {
-            batch: true,
-          })
-        ) {
+        const newAnnotations =
+          annotations && !gameIsStored.get(game.gameId) ? annotations : undefined;
+        const storeGame = () => {
+          const inserted = insertGameFull(
+            game,
+            puuid,
+            source,
+            source === "search-import",
+            identity,
+            {
+              batch: true,
+            },
+          );
+          if (inserted && newAnnotations) saveMatchAnnotations(game.gameId, newAnnotations);
+          return inserted;
+        };
+        // A failed annotation write must leave the match eligible for a retry.
+        if (newAnnotations ? db.transaction(storeGame)() : storeGame()) {
           imported++;
           rescore.add(game.gameId);
         }
         // Only ever sets it: an older file must not clear a favorite added since
         const favorite = game._favorite;
         if (favorite) restoreFavorite.run(favorite, game.gameId, favorite);
-        if (Array.isArray(record.receipts) && gameIsStored.get(game.gameId)) {
-          for (const receipt of record.receipts) {
+        if (Array.isArray(receipts) && gameIsStored.get(game.gameId)) {
+          for (const receipt of receipts) {
             if (
               typeof receipt?.request_id === "string" &&
               /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
@@ -929,8 +961,12 @@ async function importFile(
     let progressLabel = "Reading backup";
     // Each kind refers to the ones before it: a timeline status still buffered when its frames
     // arrive would later clear them as stale, and storing a game clears its challenges
-    if (record.type !== lastType) flushAll();
-    lastType = record.type;
+    const batchType = record.type === "matchAnnotations" ? "game" : record.type;
+    if (batchType !== lastType) {
+      flushAll();
+      pendingAnnotations = undefined;
+    }
+    lastType = batchType;
     switch (record.type) {
       case "summoner":
         restoreSummonerFull(record.data);
@@ -956,8 +992,24 @@ async function importFile(
           record.data.complete,
         );
         break;
+      case "matchAnnotations": {
+        const annotations = parseMatchAnnotations(record.data);
+        pendingAnnotations =
+          annotations && Number.isSafeInteger(record.data.game_id)
+            ? { gameId: record.data.game_id, annotations }
+            : undefined;
+        break;
+      }
       case "game":
-        games.push({ data: record.data, receipts: record.receipts });
+        games.push({
+          data: record.data,
+          receipts: record.receipts,
+          annotations:
+            pendingAnnotations && pendingAnnotations.gameId === record.data?.gameId
+              ? pendingAnnotations.annotations
+              : undefined,
+        });
+        pendingAnnotations = undefined;
         if (games.length >= 200) flushGames();
         progressPhase = "games";
         progressLabel = "Reading games";

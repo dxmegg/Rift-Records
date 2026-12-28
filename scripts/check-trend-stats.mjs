@@ -31,6 +31,7 @@ import {
   comparesRecent,
   pickTrend,
   patchChanges,
+  patchWinRateChange,
   rarityPicks,
   recentFigures,
   rate,
@@ -49,6 +50,10 @@ import {
   opponentLists,
   matchupMinGames,
 } from "../src/renderer/lib/trendStats.ts";
+
+assert.equal(patchWinRateChange({ wins: 1, games: 4 }, { wins: 3, games: 4 }), 50);
+assert.equal(patchWinRateChange({ wins: 3, games: 4 }, { wins: 1, games: 4 }), -50);
+assert.equal(patchWinRateChange({ wins: 0, games: 0 }, { wins: 1, games: 4 }), null);
 
 const HOUR = 3_600_000;
 const game = (hours, win, owner = "a", minutes = 18) => ({
@@ -553,7 +558,18 @@ assert.deepEqual(
     ],
     () => "Same",
   ),
-  [{ item_id: 2, picks: 5, wins: 2, kills: 12, deaths: 2, assists: 11, avgBuyTimeMs: null }],
+  [
+    {
+      item_id: 2,
+      picks: 5,
+      wins: 2,
+      kills: 12,
+      deaths: 2,
+      assists: 11,
+
+      avgBuyTimeMs: null,
+    },
+  ],
 );
 
 // Tier thresholds: [wins, games, tier]; (wins+10)/(games+20) in points around 50%

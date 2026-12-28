@@ -1,4 +1,8 @@
 import type { ReplayStats, TradeOffer } from "./match-extras";
+import type { MatchPngCapture } from "./match-png";
+import type { MatchAnnotations } from "./match-annotations";
+import type { PersonalGoalInput, PersonalGoalsState } from "./personal-goals";
+import type { summarizeSession } from "./session";
 import type { RuneHistoryGame } from "./rune-history";
 // The IPC contract: every shape that crosses the preload bridge, and the
 // ElectronAPI interface the bridge is checked against. It lives in shared/ so
@@ -115,6 +119,7 @@ export interface MatchListItem {
   // The most gold the winners were behind, when it was a lot; also missing on lean reads
   gold_swing?: number | null;
   favorite: number;
+  has_annotations?: number;
   champion_id: number;
   win: number;
   kills: number;
@@ -187,6 +192,7 @@ export interface MatchFilters {
   sortDir?: MatchSortDir;
   multikills?: MultikillType[];
   favorites?: boolean;
+  tag?: string;
   result?: "win" | "loss";
   // Won after being far behind in gold, or lost after a big lead
   turn?: "comeback" | "thrown";
@@ -990,6 +996,7 @@ export interface DashboardData {
   // Newest first
   recentForm: {
     game_id: number;
+    puuid: string;
     win: number;
     score: number | null;
     is_remake: number;
@@ -1022,9 +1029,87 @@ export interface DashboardData {
 
 export type HomeTimePeriod = "24h" | "7d" | "30d" | "full";
 
+export interface PatchComparisonFilter {
+  patches: [string, string];
+  account: string;
+  queue?: number;
+  championId?: number;
+}
+
+export type BuildCore = [number, number];
+
+export interface OwnedBuildComparisonFilter {
+  championId: number;
+  patch: string;
+  queue: number;
+  account: string;
+  timePeriod?: HomeTimePeriod;
+  role?: string;
+  cores?: [BuildCore, BuildCore];
+}
+
+export interface OwnedBuildComparison {
+  items: { id: number; name: string }[];
+  eligibleGames: number;
+  scopedGames: number;
+  groups: {
+    onlyA: { games: number; wins: number };
+    onlyB: { games: number; wins: number };
+    both: { games: number; wins: number };
+  };
+}
+
+export interface ComparisonMetrics {
+  games: number;
+  wins: number;
+  ratedGames: number;
+  avgScore: number | null;
+  firstPlayed: number | null;
+  lastPlayed: number | null;
+}
+
+export interface PatchComparisonRow extends ComparisonMetrics {
+  patch: string;
+}
+
+export interface AccountComparisonFilter {
+  accounts: [string, string];
+  queue?: number;
+  championId?: number;
+  range: TrendsRange;
+  patch?: string;
+}
+
+export interface AccountComparisonResult {
+  rows: [ComparisonMetrics, ComparisonMetrics];
+  sharedGames: number;
+}
+
 export type HomeAccountFilter = string | "all" | undefined;
 
+export type HomeSessionTotals = ReturnType<typeof summarizeSession>;
+export type HomeSessionGame = DashboardData["recentForm"][number];
+
+export interface HomeSession {
+  games: HomeSessionGame[];
+  totals: HomeSessionTotals;
+  accounts: Array<{ puuid: string; name: string; totals: HomeSessionTotals }>;
+  endMs: number | null;
+  truncated: boolean;
+}
+
+type HomeDashboardRecord = {
+  value: number;
+  championId: number;
+  gameId: number;
+  gameCreation: number;
+  win: number;
+  puuid?: string;
+};
+
 export interface HomeDashboardPayload {
+  // Only requested in the all-time dashboard, regardless of the period on Home.
+  lastSession?: HomeSession;
   summary: {
     totalGames: number;
     // Remade games, which no stat counts
@@ -1044,20 +1129,7 @@ export interface HomeDashboardPayload {
     statsEligibleDuration: number;
     statsEligibleGames: number;
     accounts: number;
-    recentForm: Array<{
-      game_id: number;
-      win: number;
-      score: number | null;
-      is_remake: number;
-      champion_id: number;
-      kills: number;
-      deaths: number;
-      assists: number;
-      game_creation: number;
-      game_duration: number;
-      total_damage_dealt: number;
-      queue_id: number;
-    }>;
+    recentForm: DashboardData["recentForm"];
     avgDamageDealt: number;
     damageDealtTotal: number;
     avgDamageTaken: number;
@@ -1084,90 +1156,18 @@ export interface HomeDashboardPayload {
     };
   };
   records: {
-    mostKills: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
-    mostDeaths: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
-    mostAssists: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
-    mostDamage: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
-    biggestCrit: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
-    mostCs: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
-    mostGold: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
-    wardsPlaced: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
-    damageTaken: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
-    longestGame: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
-    visionScore: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
-    turretDamage: {
-      value: number;
-      championId: number;
-      gameId: number;
-      gameCreation: number;
-      win: number;
-    } | null;
+    mostKills: HomeDashboardRecord | null;
+    mostDeaths: HomeDashboardRecord | null;
+    mostAssists: HomeDashboardRecord | null;
+    mostDamage: HomeDashboardRecord | null;
+    biggestCrit: HomeDashboardRecord | null;
+    mostCs: HomeDashboardRecord | null;
+    mostGold: HomeDashboardRecord | null;
+    wardsPlaced: HomeDashboardRecord | null;
+    damageTaken: HomeDashboardRecord | null;
+    longestGame: HomeDashboardRecord | null;
+    visionScore: HomeDashboardRecord | null;
+    turretDamage: HomeDashboardRecord | null;
   };
   topChampions: Array<{
     championId: number;
@@ -1549,6 +1549,7 @@ export interface ActivityHeatmapDay {
 // Just enough of a game to draw a record's context line and open its match.
 export interface RecordMatchRef {
   game_id: number;
+  puuid?: string;
   game_creation: number;
   game_duration: number;
   queue_id: number;
@@ -2500,6 +2501,12 @@ export interface ElectronAPI {
   openClip: (gameId: number, name: string) => Promise<string>;
   getTimeline: (gameId: number) => Promise<TimelineData | null>;
   toggleFavorite: (gameId: number) => Promise<boolean>;
+  getMatchAnnotations: (gameId: number) => Promise<MatchAnnotations>;
+  saveMatchAnnotations: (
+    gameId: number,
+    annotations: MatchAnnotations,
+  ) => Promise<MatchAnnotations>;
+  getMatchTags: () => Promise<{ key: string; name: string }[]>;
   getChampionStats: (
     patch?: string,
     queue?: number,
@@ -2639,6 +2646,7 @@ export interface ElectronAPI {
   getRuneTierList: (queue: number, patch?: string) => Promise<ChampionMetaRow[]>;
   getChampionMeta: (championId: number, queue: number, patch?: string) => Promise<ChampionMeta>;
   getChampionBuilds: (championId: number, queue: number, patch?: string) => Promise<ChampionBuilds>;
+  getOwnedBuildComparison: (filters: OwnedBuildComparisonFilter) => Promise<OwnedBuildComparison>;
   getChampionSkillOrders: (
     championId: number,
     patch?: string,
@@ -2716,6 +2724,11 @@ export interface ElectronAPI {
     timePeriod?: TrendsRange,
     patch?: string,
   ) => Promise<TrendsData>;
+  getPatchComparison: (
+    filters: PatchComparisonFilter,
+  ) => Promise<[PatchComparisonRow, PatchComparisonRow]>;
+  getPatchComparisonPatches: (account: string, queue?: number) => Promise<string[]>;
+  getAccountComparison: (filters: AccountComparisonFilter) => Promise<AccountComparisonResult>;
   getTrendsAugments: (
     queue?: number,
     account?: string,
@@ -2843,6 +2856,8 @@ export interface ElectronAPI {
   confirmReady: () => void;
   setZoom: (factor: number) => void;
   getSetting: (key: string) => Promise<string | null>;
+  getPersonalGoals: () => Promise<PersonalGoalsState>;
+  updatePersonalGoal: (id: string | undefined, input: PersonalGoalInput | null) => Promise<void>;
   isAutoStartSupported: () => Promise<boolean>;
   isLadderAvailable: () => Promise<boolean>;
   getLeaderboard: (period: LadderPeriod, mode: LadderMode) => Promise<Leaderboard | null>;
@@ -2944,6 +2959,7 @@ export interface ElectronAPI {
   copyText: (text: string) => Promise<void>;
   // Copies that part of the window as an image; false when nothing could be captured
   copyImage: (area: { x: number; y: number; width: number; height: number }) => Promise<boolean>;
+  saveMatchPng: (area: MatchPngCapture) => Promise<"saved" | "canceled" | "failed">;
   checkForUpdate: () => Promise<UpdateInfo>;
   cancelDownload: () => Promise<boolean>;
   downloadUpdate: (assetUrl: string) => Promise<{ success: boolean; error?: string }>;

@@ -8,6 +8,7 @@ import type {
   AccountListItem,
   HomeAccountFilter,
   HomeDashboardPayload,
+  HomeSession,
   HomeTimePeriod,
 } from "../../shared/api";
 import {
@@ -42,7 +43,7 @@ import {
   kdaRatio,
 } from "../lib/format";
 import { MODES, modeHasAugments } from "../lib/dataMode";
-import { breakdown, latestSession, uniqueGames } from "../lib/matchSessions";
+import { breakdown, uniqueGames } from "../lib/matchSessions";
 import { type QualityTier, qualityTier, scoreClass } from "../lib/quality";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -55,9 +56,11 @@ import { EmptyState } from "./EmptyState";
 import { FilterChip } from "./FilterChip";
 import ItemIcon from "./ItemIcon";
 import { QualityValue } from "./QualityValue";
+import { scopeLabel } from "./QueueSelect";
 import { ShareImage, ShareStats } from "./ShareImage";
 import SummonerIcon from "./SummonerIcon";
 import { WeeklyMissions } from "./WeeklyMissions";
+import { PersonalGoals } from "./PersonalGoals";
 
 const TIME_PERIODS: HomeTimePeriod[] = ["24h", "7d", "30d", "full"];
 
@@ -297,6 +300,7 @@ function FormTrack({
             <Link
               key={game.game_id}
               to={`/match/${game.game_id}`}
+              state={{ account: game.puuid }}
               aria-label={label}
               className={`group flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-tile px-0.5 py-1 transition-colors hover:bg-white/[0.12] ${shaded && sessionIds.has(game.game_id) ? "bg-white/[0.06]" : ""}`}
             >
@@ -328,12 +332,14 @@ function FormTrack({
 // A game from the last session worth opening; a new record wears the gold prestige frame
 function Highlight({
   gameId,
+  account,
   championId,
   label,
   value,
   record = false,
 }: {
   gameId: number;
+  account?: string;
   championId: number;
   label: string;
   value: string;
@@ -342,6 +348,7 @@ function Highlight({
   return (
     <Link
       to={`/match/${gameId}`}
+      state={account ? { account } : undefined}
       className={`flex items-center gap-2 rounded-tile border bg-black/40 px-2.5 py-1 text-caption text-lol-text-bright transition-colors ${record ? "record-frame" : "border-lol-border hover:border-lol-crimson/50"}`}
     >
       <ChampionIcon championId={championId} size={28} className="rounded-tile" />
@@ -524,28 +531,30 @@ export function HomeDashboard({
   const streak = allTime?.recentStreak ?? 0;
 
   const form = uniqueGames(allTime?.recentForm ?? []);
-  // shortcut: a session longer than the 250 games the query returns is cut there, raise the
-  // limit if a real session ever gets that long
-  const session = latestSession(form);
-  const sessionIds = new Set(session.map((g) => g.game_id));
-  const sessionWins = session.filter((g) => g.win).length;
-  const scored = session.flatMap((g) => (g.score == null ? [] : [g.score]));
-  const sessionScore = scored.length ? scored.reduce((a, b) => a + b, 0) / scored.length : null;
+  const sessionData = full?.lastSession;
+  const session = sessionData?.games ?? [];
+  const sessionIds = new Set(session.map((game) => game.game_id));
+  const sessionScore = sessionData?.totals.avgScore ?? null;
+  const countedSession = session.filter((game) => !game.is_remake);
   const broken = BROKEN_RECORDS.flatMap(([key, label]) => {
     const record = full?.records[key];
     return record && sessionIds.has(record.gameId) ? [{ label, ...record }] : [];
   });
-  const heroGame = [...session].sort((a, b) => (b.score ?? -1) - (a.score ?? -1))[0];
+  const sessionBest = countedSession
+    .filter((g) => g.score != null)
+    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+    .slice(0, 3);
+  const heroGame = sessionBest[0];
   let winRun = 0;
   let bestRun = 0;
-  for (const g of session) {
+  for (const g of countedSession) {
     winRun = g.win ? winRun + 1 : 0;
     bestRun = Math.max(bestRun, winRun);
   }
   const recordIds = new Set(broken.map((record) => record.gameId));
   // All queues split by mode, one queue by day; a single row would only repeat the record above
   const byMode = queue === undefined;
-  const split = breakdown(session, (g) =>
+  const split = breakdown(countedSession, (g) =>
     byMode
       ? modeLabel(g.queue_id)
       : new Date(g.game_creation).toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
@@ -565,10 +574,6 @@ export function HomeDashboard({
   const mostPlayed = [...(dashboard?.topChampions ?? [])]
     .sort((a, b) => b.games - a.games)
     .slice(0, 5);
-  const sessionBest = session
-    .filter((g) => g.score != null)
-    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-    .slice(0, 3);
   const playedSeconds = summary?.totalTimeSeconds || summary?.totalDuration || 0;
 
   const ranked = (dashboard?.topChampions ?? [])
@@ -687,27 +692,31 @@ export function HomeDashboard({
             Last session
           </h1>
 
-          {session.length > 0 ? (
+          {sessionData && session.length > 0 ? (
             <>
               <p className="text-nav text-lol-text">
-                {sessionDate(session)} · {formatTimeAgo(gameEndedAt(session[0]))}
+                {sessionDate(sessionData)} ·{" "}
+                {formatTimeAgo(sessionData.endMs ?? gameEndedAt(session[0]))}
               </p>
               <div className="flex w-fit max-w-full flex-wrap items-center gap-x-5 gap-y-1 rounded-card border border-line bg-black/45 px-3 py-2 text-title font-semibold leading-tight tabular-nums">
                 <span className="text-lol-text-bright">
                   {session.length} {session.length === 1 ? "game" : "games"}
                 </span>
                 <span>
-                  <span className="text-positive">{sessionWins}W</span>{" "}
-                  <span className="text-negative">{session.length - sessionWins}L</span>
+                  <span className="text-positive">{sessionData.totals.wins}W</span>{" "}
+                  <span className="text-negative">{sessionData.totals.losses}L</span>
                 </span>
                 <span className="text-lol-text-bright">
-                  {formatPlaytime(session.reduce((sum, g) => sum + g.game_duration, 0))} played
+                  {formatPlaytime(sessionData.totals.playedSec)} played
                 </span>
                 <span className="flex items-baseline gap-2">
                   <QualityValue tier={qualityTier("score", sessionScore, null)}>
                     {sessionScore === null ? "—" : sessionScore.toFixed(1)}
                   </QualityValue>
                   <span className="text-lol-text-bright">avg rating</span>
+                  <span className="text-caption text-lol-text">
+                    {sessionData.totals.ratedGames} rated
+                  </span>
                   <Delta
                     diff={
                       sessionScore !== null && allTime?.avgScore != null
@@ -718,15 +727,19 @@ export function HomeDashboard({
                   />
                 </span>
               </div>
+              {sessionData.truncated && (
+                <p className="text-caption text-lol-text">
+                  Partial session · showing the latest {session.length} games.
+                </p>
+              )}
               <div className="flex flex-wrap items-center gap-2.5">
-                {lastMatch && (
-                  <Link
-                    to={`/match/${lastMatch.game_id}`}
-                    className="inline-flex h-8 items-center rounded-item bg-button px-3 text-nav font-semibold text-on-button outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lavender"
-                  >
-                    Last match ↗
-                  </Link>
-                )}
+                <Link
+                  to={`/match/${session[0].game_id}`}
+                  state={{ account: session[0].puuid }}
+                  className="inline-flex h-8 items-center rounded-item bg-button px-3 text-nav font-semibold text-on-button outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lavender"
+                >
+                  Last match ↗
+                </Link>
                 <Link
                   to="/match-history"
                   className="inline-flex h-8 items-center gap-2 rounded-tile border border-line bg-black/45 px-3 text-nav font-semibold text-lol-text-bright outline-none backdrop-blur transition-colors hover:bg-card-active focus-visible:ring-2 focus-visible:ring-lavender"
@@ -737,15 +750,14 @@ export function HomeDashboard({
                 <ShareImage className="h-8 !rounded-tile !bg-black/45 !text-nav !font-semibold !text-lol-text-bright">
                   {() => (
                     <SessionCard
-                      games={session}
-                      wins={sessionWins}
-                      rating={sessionScore}
+                      session={sessionData}
                       best={heroGame}
-                      scope={MODES[mode].label}
+                      scope={queue == null ? MODES[mode].label : scopeLabel(queue)}
                     />
                   )}
                 </ShareImage>
               </div>
+              <SessionDetails session={sessionData} />
               {split.length > 1 && (
                 <ul
                   className="grid max-w-md grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-2 text-caption text-lol-text"
@@ -781,6 +793,7 @@ export function HomeDashboard({
                   <li key={record.label}>
                     <Highlight
                       gameId={record.gameId}
+                      account={record.puuid}
                       championId={record.championId}
                       record
                       label={`New record: ${record.label}`}
@@ -792,6 +805,7 @@ export function HomeDashboard({
                   <li>
                     <Highlight
                       gameId={heroGame.game_id}
+                      account={heroGame.puuid}
                       championId={heroGame.champion_id}
                       label={`Best game: ${getChampionName(champData, heroGame.champion_id)}`}
                       value={heroGame.score.toFixed(0)}
@@ -854,6 +868,7 @@ export function HomeDashboard({
               </h2>
               <Link
                 to={shown ? `/match/${shown.game_id}` : "/match-history"}
+                state={shown ? { account: shown.puuid } : undefined}
                 className="text-caption font-semibold text-lol-text-bright hover:text-lavender"
               >
                 Match details ↗
@@ -970,6 +985,7 @@ export function HomeDashboard({
                             <li key={game.game_id} className="flex min-w-0 flex-1 justify-center">
                               <Link
                                 to={`/match/${game.game_id}`}
+                                state={{ account: game.puuid }}
                                 aria-label={`${name}, ${result}`}
                                 onMouseEnter={() => setPreviewId(game.game_id)}
                                 onFocus={() => setPreviewId(game.game_id)}
@@ -1104,6 +1120,7 @@ export function HomeDashboard({
       <HubCard title="This week" to="/achievements" linkLabel="Achievements">
         <WeeklyMissions account={account} queue={queue} />
       </HubCard>
+      <PersonalGoals account={account ?? "all"} queue={queue} />
 
       <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1.9fr)_minmax(285px,1fr)] xl:grid-cols-[minmax(0,2.52fr)_minmax(299px,1fr)]">
         <HubCard title="Most played" scope={periodText} to="/champions" linkLabel="All champions">
@@ -1164,6 +1181,7 @@ export function HomeDashboard({
                 <li key={game.game_id}>
                   <Link
                     to={`/match/${game.game_id}`}
+                    state={{ account: game.puuid }}
                     className="flex items-center gap-3 rounded-inner outline-none focus-visible:ring-2 focus-visible:ring-lavender"
                   >
                     <ChampionIcon
@@ -1357,43 +1375,136 @@ export function HomeDashboard({
 
 const SESSION_ICONS = 40;
 
+function SessionDetails({ session }: { session: HomeSession }) {
+  const [expanded, setExpanded] = useState(false);
+  const champions = useChampionData();
+  const names = new Map(session.accounts.map((account) => [account.puuid, account.name]));
+  return (
+    <details
+      className="w-full max-w-xl rounded-card border border-line bg-lol-card px-3 py-2"
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer rounded-item text-nav font-semibold text-lol-text-bright focus-visible:outline-2">
+        {session.accounts.length ? "Session matches and accounts" : "Session matches"}
+      </summary>
+      {expanded && (
+        <div className="mt-2 grid gap-3">
+          {session.accounts.length > 0 && (
+            <section aria-label="Session by account">
+              <p className="mb-1 text-caption text-lol-text">
+                A shared match counts once in the total, using the saved account’s result or another
+                visible account’s if it’s hidden. Each account shows its own results.
+              </p>
+              <ul className="max-h-40 divide-y divide-line overflow-y-auto">
+                {session.accounts.map(({ puuid, name, totals }) => (
+                  <li
+                    key={puuid}
+                    className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-1 text-caption tabular-nums"
+                  >
+                    <span
+                      className="min-w-0 flex-1 truncate font-semibold text-lol-text-bright"
+                      title={name}
+                    >
+                      {name}
+                    </span>
+                    <span>
+                      {totals.games} {totals.games === 1 ? "game" : "games"}
+                    </span>
+                    <span>
+                      {totals.wins}W {totals.losses}L
+                    </span>
+                    <span>{formatPlaytime(totals.playedSec)}</span>
+                    <span>
+                      {totals.avgScore?.toFixed(1) ?? "—"} avg · {totals.ratedGames} rated
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <ol
+            aria-label="Session matches"
+            className="max-h-64 divide-y divide-line overflow-y-auto"
+          >
+            {session.games.map((game) => (
+              <li key={game.game_id}>
+                <Link
+                  to={`/match/${game.game_id}`}
+                  state={{ account: game.puuid }}
+                  className="flex items-center gap-2 rounded-item p-1.5 text-caption hover:bg-card-active focus-visible:outline-2"
+                >
+                  <ChampionIcon championId={game.champion_id} size={26} className="rounded-item" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-lol-text-bright">
+                      {getChampionName(champions, game.champion_id)}
+                    </span>
+                    {names.has(game.puuid) && (
+                      <span className="block truncate">{names.get(game.puuid)}</span>
+                    )}
+                  </span>
+                  <time
+                    className="tabular-nums"
+                    dateTime={new Date(game.game_creation).toISOString()}
+                  >
+                    {new Date(game.game_creation).toLocaleTimeString("en-GB", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </time>
+                  <span>{game.is_remake ? "Remake" : game.win ? "Win" : "Loss"}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+    </details>
+  );
+}
+
 // The card "Copy as image" copies for the last session
 function SessionCard({
-  games,
-  wins,
-  rating,
+  session,
   best,
   scope,
 }: {
-  games: FormGame[];
-  wins: number;
-  rating: number | null;
+  session: HomeSession;
   best?: FormGame;
   scope: string;
 }) {
   const champData = useChampionData();
+  const { games, totals } = session;
+  const counted = games.filter((game) => !game.is_remake);
   const sum = (pick: (game: FormGame) => number) =>
-    games.reduce((total, game) => total + pick(game), 0);
+    counted.reduce((total, game) => total + pick(game), 0);
   return (
     <>
       <div className="flex items-baseline justify-between gap-4">
-        <div className="text-headline font-bold text-lol-text-bright">{sessionDate(games)}</div>
-        <div className="text-body">{scope}</div>
+        <div className="text-headline font-bold text-lol-text-bright">{sessionDate(session)}</div>
+        <div className="text-body">
+          {scope}
+          {session.truncated ? " · Partial session" : ""}
+        </div>
       </div>
       <ShareStats
         stats={[
           { label: "Games", value: games.length },
-          { label: "Record", value: `${wins}W ${games.length - wins}L` },
+          { label: "Record", value: `${totals.wins}W ${totals.losses}L` },
           {
             label: "KDA",
-            value: kdaRatio(
-              sum((g) => g.kills),
-              sum((g) => g.deaths),
-              sum((g) => g.assists),
-            ),
+            value: counted.length
+              ? kdaRatio(
+                  sum((g) => g.kills),
+                  sum((g) => g.deaths),
+                  sum((g) => g.assists),
+                )
+              : "—",
           },
-          { label: "Average rating", value: rating?.toFixed(1) ?? "—" },
-          { label: "Time played", value: formatPlaytime(sum((g) => g.game_duration)) },
+          {
+            label: `Average rating · ${totals.ratedGames} rated`,
+            value: totals.avgScore?.toFixed(1) ?? "—",
+          },
+          { label: "Time played", value: formatPlaytime(totals.playedSec) },
         ]}
       />
       <div className="mt-4 flex flex-wrap gap-2">
@@ -1405,9 +1516,11 @@ function SessionCard({
               <ChampionIcon
                 championId={game.champion_id}
                 size={44}
-                className={`rounded-tile border-2 ${game.win ? "border-positive" : "border-negative"}`}
+                className={`rounded-tile border-2 ${game.is_remake ? "border-line" : game.win ? "border-positive" : "border-negative"}`}
               />
-              <span className="text-caption tabular-nums">{game.score?.toFixed(0) ?? "—"}</span>
+              <span className="text-caption tabular-nums">
+                {game.is_remake ? "—" : (game.score?.toFixed(0) ?? "—")}
+              </span>
             </div>
           ))}
       </div>
@@ -1423,11 +1536,11 @@ function SessionCard({
 }
 
 // "12 December 2026", or "12 December 2026 – 13 December 2026" for a session over midnight
-function sessionDate(newestFirst: FormGame[]): string {
+function sessionDate({ games, endMs }: HomeSession): string {
   const day = (ms: number) =>
     new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  const from = day(newestFirst[newestFirst.length - 1].game_creation);
-  const to = day(newestFirst[0].game_creation);
+  const from = day(games[games.length - 1].game_creation);
+  const to = day(endMs ?? gameEndedAt(games[0]));
   return from === to ? to : `${from} – ${to}`;
 }
 

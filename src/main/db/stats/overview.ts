@@ -202,6 +202,7 @@ export function getDashboardData(
   const recentForm = db
     .prepare(`
     SELECT ps.win, ps.score, g.game_id, g.is_remake, ps.champion_id, ps.kills, ps.deaths, ps.assists,
+           ${filters?.account ? "ps.puuid" : "g.puuid"} AS puuid,
            g.game_creation, g.game_duration, ps.total_damage_dealt, g.queue_id
     FROM games g
     JOIN ${source.table} ${source.alias} ON g.game_id = ${source.alias}.game_id
@@ -542,6 +543,7 @@ export function getRecords(
       // Just enough of the game to render a record's context and open its match
       const matchOf = (r: any) => ({
         game_id: r.game_id,
+        puuid: r.puuid,
         game_creation: r.game_creation,
         game_duration: r.game_duration,
         queue_id: r.queue_id,
