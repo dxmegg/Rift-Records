@@ -67,6 +67,12 @@ const api: ElectronAPI = {
   },
 
   toggleFavorite: (gameId: number) => ipcRenderer.invoke("db:toggle-favorite", gameId),
+  getMatchAnnotations: (gameId: number) => ipcRenderer.invoke("db:match-annotations", gameId),
+  getMatchTags: () => ipcRenderer.invoke("db:match-tags"),
+  saveMatchAnnotations: (
+    gameId: number,
+    input: Parameters<ElectronAPI["saveMatchAnnotations"]>[1],
+  ) => ipcRenderer.invoke("db:save-match-annotations", gameId, input),
 
   getChampionStats: (
     patch?: string,
@@ -405,6 +411,8 @@ const api: ElectronAPI = {
 
   getChampionBuilds: (championId: number, queue: number, patch?: string) =>
     ipcRenderer.invoke("db:champion-builds", championId, queue, patch),
+  getOwnedBuildComparison: (filters: Parameters<ElectronAPI["getOwnedBuildComparison"]>[0]) =>
+    ipcRenderer.invoke("db:owned-build-comparison", filters),
 
   getChampionSkillOrders: (championId: number, patch?: string, queue?: number, account?: string) =>
     ipcRenderer.invoke("db:champion-skill-orders", championId, patch, queue, account),
@@ -466,6 +474,12 @@ const api: ElectronAPI = {
 
   getTrends: (queue?: number, account?: string, timePeriod?: TrendsRange, patch?: string) =>
     ipcRenderer.invoke("db:trends", queue, account, timePeriod, patch),
+  getPatchComparison: (filters: Parameters<ElectronAPI["getPatchComparison"]>[0]) =>
+    ipcRenderer.invoke("db:patch-comparison", filters),
+  getPatchComparisonPatches: (account: string, queue?: number) =>
+    ipcRenderer.invoke("db:patch-comparison-patches", account, queue),
+  getAccountComparison: (filters: Parameters<ElectronAPI["getAccountComparison"]>[0]) =>
+    ipcRenderer.invoke("db:account-comparison", filters),
 
   getTrendsAugments: (queue?: number, account?: string, timePeriod?: TrendsRange) =>
     ipcRenderer.invoke("db:trends-augments", queue, account, timePeriod),
@@ -541,6 +555,9 @@ const api: ElectronAPI = {
   confirmReady: () => ipcRenderer.send("confirm:ready"),
 
   getSetting: (key: string) => ipcRenderer.invoke("settings:get", key),
+  getPersonalGoals: () => ipcRenderer.invoke("db:personal-goals"),
+  updatePersonalGoal: (...args: Parameters<ElectronAPI["updatePersonalGoal"]>) =>
+    ipcRenderer.invoke("db:update-personal-goal", ...args),
 
   isAutoStartSupported: () => ipcRenderer.invoke("autostart:supported"),
   isLadderAvailable: () => ipcRenderer.invoke("ladder:available"),
@@ -616,6 +633,8 @@ const api: ElectronAPI = {
   copyText: (text: string) => ipcRenderer.invoke("app:copy-text", text),
   copyImage: (area: { x: number; y: number; width: number; height: number }) =>
     ipcRenderer.invoke("app:copy-image", area),
+  saveMatchPng: (area: Parameters<ElectronAPI["saveMatchPng"]>[0]) =>
+    ipcRenderer.invoke("app:save-match-png", area),
   saveReport: (text: string, data: unknown) => ipcRenderer.invoke("app:save-report", text, data),
   openLogsFolder: () => ipcRenderer.invoke("app:open-logs-folder"),
   openProgramFolder: () => ipcRenderer.invoke("app:open-program-folder"),

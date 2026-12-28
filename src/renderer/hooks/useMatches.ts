@@ -1,6 +1,13 @@
 import { useState, useLayoutEffect, useCallback, useRef } from "react";
 import type { MatchFilters, MatchListItem, MultikillType } from "../lib/types";
-import { discardPrefetch, getPrefetchedIpc, ipcKey, lastAnswers, remember } from "./useIpc";
+import {
+  batchRefresh,
+  discardPrefetch,
+  getPrefetchedIpc,
+  ipcKey,
+  lastAnswers,
+  remember,
+} from "./useIpc.ts";
 
 type FirstPage = { matches: MatchListItem[]; total: number };
 
@@ -16,6 +23,7 @@ export function matchPageKey(filters: MatchFilters, pageSize: number) {
     sortDir,
     multikills,
     favorites,
+    tag,
     result,
     turn,
     fromMs,
@@ -31,6 +39,7 @@ export function matchPageKey(filters: MatchFilters, pageSize: number) {
     sortDir,
     multikills?.join(",") ?? "",
     favorites,
+    tag,
     result,
     turn,
     fromMs,
@@ -40,7 +49,7 @@ export function matchPageKey(filters: MatchFilters, pageSize: number) {
   ]);
 }
 
-export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
+export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE, resetToken = 0) {
   const {
     championId,
     patch,
@@ -50,6 +59,7 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
     sortDir,
     multikills,
     favorites,
+    tag,
     result: resultFilter,
     turn,
     fromMs,
@@ -85,7 +95,7 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
 
   const load = useCallback(
     // `quiet`: a new game reloads the list without the loading line
-    async (reset = false, quiet = false) => {
+    async (reset = false, quiet = false, startOver = false) => {
       const id = ++requestId.current;
       const shown = offsetRef.current;
       const filtersChanged = dataKeyRef.current !== key;
@@ -94,9 +104,20 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
       // A quiet reload keeps it: if that fails, the rows on screen are still the loaded ones
       if (reset && !quiet) offsetRef.current = 0;
       requestPending.current = true;
+      if (startOver) {
+        lastAnswers.delete(key);
+        discardPrefetch(key);
+        setMatches([]);
+        setTotal(0);
+        setHasMore(false);
+      }
       // The first page seen for these filters draws at once and refreshes behind it
       const known = reset && !quiet ? (lastAnswers.get(key) as FirstPage | undefined) : undefined;
-      const pending = reset && !quiet ? getPrefetchedIpc<FirstPage>(key) : undefined;
+      // Route prefetch covers one page; it cannot replace a longer list restored on Back.
+      const pending =
+        reset && !quiet && (known?.matches.length ?? 0) <= pageSize
+          ? getPrefetchedIpc<FirstPage>(key)
+          : undefined;
       if (quiet) discardPrefetch(key);
       if (known) {
         setMatches(known.matches);
@@ -128,6 +149,7 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
               sort,
               sortDir,
               favorites,
+              tag,
               result: resultFilter,
               turn,
               fromMs,
@@ -176,6 +198,7 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
       sortDir,
       multikillsKey,
       favorites,
+      tag,
       resultFilter,
       turn,
       fromMs,
@@ -189,15 +212,21 @@ export function useMatches(filters: MatchFilters = {}, pageSize = PAGE_SIZE) {
   // `load` changes only when a filter changes, so this both loads the first
   // page and resets to it whenever the filters move.
   const dataKeyRef = useRef(dataKey);
+  const appliedReset = useRef(resetToken);
   useLayoutEffect(() => {
-    load(true);
-
-    const unsub = window.api.onGamesUpdated(() => load(true, dataKeyRef.current === key));
+    const startOver = appliedReset.current !== resetToken;
+    appliedReset.current = resetToken;
+    const updates = batchRefresh(
+      () => load(true, dataKeyRef.current === key),
+      load(true, false, startOver),
+    );
+    const unsub = window.api.onGamesUpdated(updates.enqueue);
     return () => {
       invalidate();
+      updates.dispose();
       unsub();
     };
-  }, [key, invalidate, load]);
+  }, [key, invalidate, load, resetToken]);
 
   const loadMore = useCallback(() => {
     // Not after a failure: the list's observer would ask again at once, forever

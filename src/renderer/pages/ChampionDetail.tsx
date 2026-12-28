@@ -56,6 +56,7 @@ import {
   formatPlaytime,
 } from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
+import OwnedBuildComparison from "../components/OwnedBuildComparison";
 import { useActiveMode } from "../hooks/useActiveMode";
 import {
   MODES,
@@ -1045,16 +1046,30 @@ export default function ChampionDetail() {
       ))}
     </div>
   );
+  const buildComparison = id !== null && (
+    <Section title="Compare my builds">
+      <OwnedBuildComparison
+        championId={id}
+        patch={patch}
+        account={account}
+        queue={everyoneQueue}
+        timePeriod={timePeriod}
+        role={role}
+      />
+    </Section>
+  );
   if (!stats || stats.games === 0) {
     return (
       <div className="flex w-full flex-col gap-[var(--theme-space-gap)]">
         {backButton}
+        {buildComparison && patch && <PatchSelect value={patch} onChange={setPatch} />}
         {role && roleFilter}
         {failedNotice || (
           <p className="py-10 text-center text-body text-lol-text">
             {id === null ? "No games" : "No games with this champion"} for the selected filters.
           </p>
         )}
+        {buildComparison}
         {id !== null && <EveryoneBuild championId={id} queue={everyoneQueue} patch={patch} />}
         {id !== null && <EveryoneBuildOrder championId={id} queue={everyoneQueue} patch={patch} />}
         {id !== null && <EveryoneMatchups championId={id} queue={everyoneQueue} patch={patch} />}
@@ -1336,6 +1351,7 @@ export default function ChampionDetail() {
             <EveryoneBuildOrder championId={id} queue={everyoneQueue} patch={patch} />
           </>
         )}
+        {buildScope === "mine" && buildComparison}
         <div
           className={`grid grid-cols-1 gap-[var(--theme-space-gap)] ${hasAugments ? "xl:grid-cols-3" : "xl:grid-cols-2"}`}
         >

@@ -1,4 +1,8 @@
 import { ACTIVE_ACCOUNT_EVENT } from "../lib/accountsEvent";
+import { StatsScope } from "../components/StatsScope";
+import { HistoryPresets } from "../components/HistoryPresets";
+import { MAX_MATCH_TAG_LENGTH } from "../../shared/match-annotations";
+import type { HistoryPresetFilters } from "../lib/historyPresets";
 import { useViewState } from "../hooks/useViewState";
 import {
   useCallback,
@@ -25,7 +29,7 @@ import { FilterChip } from "../components/FilterChip";
 import { FilterSelect, ResultTabs, SORT_OPTIONS } from "../components/MatchFilters";
 import { ArrowDownIcon, StarIcon } from "../components/icons";
 import { MATCH_LIST_CLASS, MatchCard, MatchCardHeader } from "../components/MatchCard";
-import { queueLabel } from "../components/QueueSelect";
+import { scopeLabel } from "../components/QueueSelect";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useActiveMode } from "../hooks/useActiveMode";
@@ -101,6 +105,8 @@ export default function MatchHistoryTab() {
   const [sort, setSort] = useViewState<MatchSort | undefined>("historyTab.sort", undefined);
   const [sortDir, setSortDir] = useViewState<MatchSortDir>("historyTab.sortDir", "desc");
   const [favoritesOnly, setFavoritesOnly] = useViewState("historyTab.favorites", false);
+  const [tagFilter, setTagFilter] = useViewState<string | undefined>("historyTab.tag", undefined);
+  const [presetReset, setPresetReset] = useState(0);
   const [filterOptions, setFilterOptions] = useState(NO_OPTIONS);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
@@ -121,11 +127,13 @@ export default function MatchHistoryTab() {
     result: resultFilter,
     turn,
     favorites: favoritesOnly,
+    tag: tagFilter,
   };
   const range = selectedDay == null ? undefined : matchRange(selectedDay);
   const { matches, loading, error, hasMore, loadMore, reload, isPlaceholderData } = useMatches(
     { ...filters, ...range, sort, sortDir },
     MATCH_HISTORY_PAGE_SIZE,
+    presetReset,
   );
   const { data: summary } = useScopedIpc(
     () => window.api.getMatchSummary({ ...filters, ...range }),
@@ -137,9 +145,15 @@ export default function MatchHistoryTab() {
       resultFilter,
       turn,
       Number(favoritesOnly),
+      tagFilter,
       selectedDay,
     ],
+    true,
+    { resource: "match-history-summary", keepPreviousData: false },
   );
+  const { data: tags } = useScopedIpc(() => window.api.getMatchTags(), [], true, {
+    resource: "match-history-tags",
+  });
 
   const fetchOptions = useCallback(
     () =>
@@ -150,7 +164,10 @@ export default function MatchHistoryTab() {
           queue: queueFilter,
           account: account === "all" ? undefined : account,
         })
-        .then(setFilterOptions),
+        .then((options) => {
+          setFilterOptions(options);
+          return options;
+        }),
     [championFilter, patchFilter, queueFilter, account],
   );
 
@@ -158,12 +175,6 @@ export default function MatchHistoryTab() {
     fetchOptions();
     return window.api.onGamesUpdated(fetchOptions);
   }, [fetchOptions]);
-
-  // Removing the last favorite hides the star button, so the filter must not stay on. Waits for
-  // real options: the empty placeholder would drop the remembered filter on every visit.
-  useEffect(() => {
-    if (filterOptions !== NO_OPTIONS && !filterOptions.hasFavorites) setFavoritesOnly(false);
-  }, [filterOptions, setFavoritesOnly]);
 
   const navigate = useNavigate();
   const lcuStatus = useLcuStatus();
@@ -203,7 +214,7 @@ export default function MatchHistoryTab() {
     setContextMenu(null);
     await window.api.toggleFavorite(match.game_id);
     reload();
-    fetchOptions();
+    if (!(await fetchOptions()).hasFavorites) setFavoritesOnly(false);
   };
 
   // A filter chosen for one account can match nothing for the next one. Listens for the switch
@@ -215,11 +226,20 @@ export default function MatchHistoryTab() {
       setQueueFilter(undefined);
       setResultFilter(undefined);
       setTurn(undefined);
+      setTagFilter(undefined);
       setSelectedDay(undefined);
     };
     window.addEventListener(ACTIVE_ACCOUNT_EVENT, reset);
     return () => window.removeEventListener(ACTIVE_ACCOUNT_EVENT, reset);
-  }, [setChampionFilter, setPatchFilter, setQueueFilter, setResultFilter, setTurn, setSelectedDay]);
+  }, [
+    setChampionFilter,
+    setPatchFilter,
+    setQueueFilter,
+    setResultFilter,
+    setTurn,
+    setTagFilter,
+    setSelectedDay,
+  ]);
 
   useEffect(() => {
     const el = sentinelRef.current;
@@ -278,7 +298,8 @@ export default function MatchHistoryTab() {
     (dataMode === "all" && localQueue !== undefined) ||
     resultFilter !== undefined ||
     turn !== undefined ||
-    favoritesOnly;
+    favoritesOnly ||
+    tagFilter !== undefined;
   const clearFilters = () => {
     setChampionFilter(undefined);
     setPatchFilter(undefined);
@@ -287,6 +308,29 @@ export default function MatchHistoryTab() {
     setTurn(undefined);
     setSelectedDay(undefined);
     setFavoritesOnly(false);
+    setTagFilter(undefined);
+  };
+  const applyPreset = (preset: HistoryPresetFilters) => {
+    const restrictedQueue =
+      dataMode !== "all" && preset.queue != null && preset.queue !== queueFilter;
+    if (restrictedQueue || (dataMode === "arena" && preset.turn)) {
+      toast("Some saved filters are unavailable in this mode", {
+        description: "The view uses the active mode's queue and available filters.",
+      });
+    }
+    setChampionFilter(preset.championId);
+    setPatchFilter(preset.patch);
+    setQueueFilter(dataMode === "all" ? preset.queue : undefined);
+    setResultFilter(preset.result);
+    setTurn(dataMode === "arena" ? undefined : preset.turn);
+    setFavoritesOnly(preset.favorites === true);
+    setTagFilter(preset.tag);
+    setSort(preset.sort);
+    setSortDir(preset.sortDir ?? "desc");
+    setSelectedDay(undefined);
+    setOpenKey(null);
+    rootRef.current?.closest(".overflow-y-auto")?.scrollTo({ top: 0 });
+    setPresetReset((token) => token + 1);
   };
   const failed = (what: string) => (err: unknown) => {
     toast(what, { description: err instanceof Error ? err.message : String(err) });
@@ -322,6 +366,11 @@ export default function MatchHistoryTab() {
 
   return (
     <div ref={rootRef} className="flex min-h-full w-full flex-col gap-3">
+      <StatsScope
+        account={account}
+        queue={queueFilter}
+        period={selectedDay == null ? "All dates" : new Date(selectedDay).toLocaleDateString()}
+      />
       <StatHeader
         large
         title="Match History"
@@ -417,7 +466,11 @@ export default function MatchHistoryTab() {
             onChange={setPatchFilter}
             placeholder="All patches"
             title="Patch"
-            options={filterOptions.patches.map((patch) => ({
+            options={[
+              ...new Set(
+                patchFilter ? [patchFilter, ...filterOptions.patches] : filterOptions.patches,
+              ),
+            ].map((patch) => ({
               value: patch,
               label: `Patch ${formatPatch(patch)}`,
             }))}
@@ -429,9 +482,15 @@ export default function MatchHistoryTab() {
               value={queueFilter}
               onChange={(value) => setQueueFilter(value === undefined ? undefined : Number(value))}
               placeholder="Queue Type"
-              options={filterOptions.queues.map((q) => ({
+              options={[
+                ...new Set(
+                  queueFilter == null
+                    ? filterOptions.queues
+                    : [queueFilter, ...filterOptions.queues],
+                ),
+              ].map((q) => ({
                 value: q,
-                label: q === QUEUE_GROUP_ARENA ? "All Arena" : queueLabel(q),
+                label: q === QUEUE_GROUP_ARENA ? "All Arena" : scopeLabel(q),
               }))}
             />
           )}
@@ -452,10 +511,10 @@ export default function MatchHistoryTab() {
                 {label}
               </FilterChip>
             ))}
-          {filterOptions.hasFavorites && (
+          {(filterOptions.hasFavorites || favoritesOnly) && (
             <span className="mx-1 h-6 w-px bg-line" aria-hidden="true" />
           )}
-          {filterOptions.hasFavorites && (
+          {(filterOptions.hasFavorites || favoritesOnly) && (
             <FilterChip
               active={favoritesOnly}
               onClick={() => setFavoritesOnly((v) => !v)}
@@ -468,6 +527,53 @@ export default function MatchHistoryTab() {
               Favorites
             </FilterChip>
           )}
+          <form
+            key={tagFilter ?? ""}
+            className="flex flex-wrap items-center gap-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = new FormData(event.currentTarget).get("match-tag");
+              setTagFilter(typeof value === "string" ? value.trim() || undefined : undefined);
+            }}
+          >
+            <input
+              aria-label="Match tag"
+              name="match-tag"
+              list="match-history-tags"
+              placeholder="Match tag"
+              defaultValue={tagFilter}
+              maxLength={MAX_MATCH_TAG_LENGTH}
+              className="h-[33px] w-32 rounded-item border border-line bg-lol-card px-2 text-caption"
+            />
+            <datalist id="match-history-tags">
+              {tags?.map(({ key, name }) => (
+                <option key={key} value={name} />
+              ))}
+            </datalist>
+            <button
+              type="submit"
+              className="h-[33px] rounded-item border border-line px-2 text-caption"
+            >
+              Filter by tag
+            </button>
+            {tagFilter && (
+              <FilterChip onClick={() => setTagFilter(undefined)}>Clear tag</FilterChip>
+            )}
+          </form>
+          <HistoryPresets
+            current={{
+              championId: championFilter,
+              patch: patchFilter,
+              queue: queueFilter,
+              result: resultFilter,
+              turn,
+              favorites: favoritesOnly,
+              tag: tagFilter,
+              sort,
+              sortDir,
+            }}
+            onApply={applyPreset}
+          />
           <div className="ml-auto flex items-center gap-2">
             <FilterSelect
               className={SELECT_CLASS}

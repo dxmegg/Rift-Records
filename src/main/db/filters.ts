@@ -133,10 +133,15 @@ export function oneRowPerGame(alias: string, perChampion = false): string {
 }
 
 // The same choice among a game's participants
-export function oneParticipantPerGame(alias: string, perChampion = false): string {
+export function oneParticipantPerGame(
+  alias: string,
+  perChampion = false,
+  samePosition = false,
+): string {
   return `${alias}.participant_id = (SELECT m.participant_id FROM match_participants m
     WHERE m.game_id = ${alias}.game_id AND m.puuid IN (SELECT puuid FROM visible_summoner)
       ${perChampion ? `AND m.champion_id = ${alias}.champion_id` : ""}
+      ${samePosition ? `AND m.team_position = ${alias}.team_position` : ""}
     ORDER BY m.puuid IS NOT (SELECT puuid FROM games WHERE game_id = m.game_id), m.puuid
     LIMIT 1)`;
 }
@@ -249,8 +254,9 @@ export function ownerFilter(
   alias: string,
   account: string | undefined,
   perChampion = false,
+  samePosition = false,
 ): string {
-  if (account === "all") return oneParticipantPerGame(alias, perChampion);
+  if (account === "all") return oneParticipantPerGame(alias, perChampion, samePosition);
   return account ? `${alias}.puuid = ?` : `${alias}.puuid = g.puuid`;
 }
 

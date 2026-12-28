@@ -51,3 +51,7 @@ export function storedPatch(text: string): string | null {
   const major = Number(m[1]);
   return `${major >= 25 ? major - 10 : major}.${Number(m[2])}`;
 }
+
+export function isStoredPatch(value: unknown): value is string {
+  return typeof value === "string" && /^\d{1,3}\.\d{1,3}$/.test(value);
+}

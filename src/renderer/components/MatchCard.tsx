@@ -278,6 +278,7 @@ export const MatchCard = memo(function MatchCard({
             </div>
             <div className="mt-0.5 text-[13px] leading-tight text-lol-text">
               {queueLabel(match.queue_id)}
+              {!!match.has_annotations && <span> · Notes/tags</span>}
             </div>
             {match.gold_swing != null && (
               <div

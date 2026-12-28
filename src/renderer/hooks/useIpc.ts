@@ -1,5 +1,39 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 
+// Bulk updates can arrive while a view is still reading the previous batch.
+export function batchRefresh(refresh: () => Promise<void>, initial: Promise<void>) {
+  let running = true;
+  let queued = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let disposed = false;
+
+  const schedule = () => {
+    if (disposed || running || !queued || timer !== undefined) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      queued = false;
+      running = true;
+      void refresh().finally(settled);
+    }, 150);
+  };
+  const settled = () => {
+    running = false;
+    schedule();
+  };
+  void initial.finally(settled);
+
+  return {
+    enqueue() {
+      queued = true;
+      schedule();
+    },
+    dispose() {
+      disposed = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
 // The most recent results are shared by navigation and mounted views.
 export const lastAnswers = new Map<string, unknown>();
 const MAX_ANSWERS = 100;
@@ -16,6 +50,14 @@ export function getPrefetchedIpc<T>(key: string) {
 
 export function discardPrefetch(key: string) {
   if (prefetching?.key === key) prefetching.valid = false;
+}
+
+export function invalidateIpcResource(resource: string) {
+  const prefix = `[${JSON.stringify(resource)},`;
+  for (const key of lastAnswers.keys()) {
+    if (key.startsWith(prefix)) lastAnswers.delete(key);
+  }
+  if (prefetching?.key.startsWith(prefix)) prefetching.valid = false;
 }
 
 export function remember(key: string, data: unknown) {
@@ -108,10 +150,12 @@ export function useIpc<T>(
   useLayoutEffect(() => invalidate, [key, invalidate]);
 
   useEffect(() => {
-    void load(true);
-    const unsubscribe = followGames ? window.api.onGamesUpdated(refetch) : undefined;
+    const initial = load(true);
+    const updates = followGames ? batchRefresh(refetch, initial) : undefined;
+    const unsubscribe = updates && window.api.onGamesUpdated(updates.enqueue);
     return () => {
       invalidate();
+      updates?.dispose();
       unsubscribe?.();
     };
   }, [load, refetch, followGames, invalidate]);

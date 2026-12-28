@@ -9,7 +9,6 @@ import { QualityValue } from "./QualityValue";
 import type { TrendsRange } from "../../shared/api";
 import type { TrendsData, TrendsDay } from "../lib/types";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
-import { useViewState } from "../hooks/useViewState";
 import {
   buildPeriods,
   byLength,
@@ -70,6 +69,18 @@ const TABS = [
     about: "Your latest play sessions game by game, your queues, and how each patch went.",
   },
   {
+    id: "patches",
+    title: "Compare patches",
+    about:
+      "Compare all saved games on two patches with the same account, mode and champion filters.",
+  },
+  {
+    id: "accounts",
+    title: "Compare accounts",
+    about:
+      "Compare two of your saved accounts with the same filters and see how many games they share.",
+  },
+  {
     id: "matchups",
     title: "Matchups",
     about:
@@ -88,7 +99,7 @@ const TABS = [
       "The augments you take: what you pick most, what you take together, what is rising or fading (against the period before, or the last 30 days for a year or all time), and how rare your picks are.",
   },
 ] as const;
-type Tab = (typeof TABS)[number]["id"];
+export type TrendsTab = (typeof TABS)[number]["id"];
 
 // A month or less is read by day, three months by week, longer by month
 export const unitOf = (range: TimeRange): PeriodUnit =>
@@ -141,6 +152,10 @@ export function TrendsView({
   refreshing,
   timeRange,
   setTimeRange,
+  storedTab,
+  setTab,
+  patches,
+  accounts,
   matchups,
   augments,
   deaths,
@@ -152,6 +167,10 @@ export function TrendsView({
   refreshing?: boolean;
   timeRange: TimeRange;
   setTimeRange: (timeRange: TimeRange) => void;
+  storedTab: TrendsTab;
+  setTab: (tab: TrendsTab) => void;
+  patches: ReactNode;
+  accounts: ReactNode;
   // The panels over all saved games, shown on their own tab
   matchups: ReactNode;
   deaths: ReactNode;
@@ -161,7 +180,6 @@ export function TrendsView({
   queue: number | undefined;
 }) {
   const champions = useChampionData();
-  const [storedTab, setTab] = useViewState<Tab>("trends.tab", "overview");
   const tabs = TABS.filter((t) => t.id !== "augments" || augments != null);
   const tab = tabs.some((t) => t.id === storedTab) ? storedTab : "overview";
   const rangeLabel = TIME_RANGES.find((r) => r.value === timeRange)?.label.toLowerCase() ?? "";
@@ -218,22 +236,24 @@ export function TrendsView({
         ))}
       </nav>
       <InfoTip>{TABS.find((t) => t.id === tab)?.about}</InfoTip>
-      <div className="ml-auto flex flex-wrap gap-1" role="group" aria-label="Time range">
-        {TIME_RANGES.map((range) => (
-          <FilterChip
-            key={range.value}
-            active={timeRange === range.value}
-            title={range.label}
-            onClick={() => {
-              showTop();
-              setTimeRange(range.value);
-            }}
-          >
-            <span aria-hidden="true">{range.short}</span>
-            <span className="sr-only">{range.label}</span>
-          </FilterChip>
-        ))}
-      </div>
+      {tab !== "patches" && (
+        <div className="ml-auto flex flex-wrap gap-1" role="group" aria-label="Time range">
+          {TIME_RANGES.map((range) => (
+            <FilterChip
+              key={range.value}
+              active={timeRange === range.value}
+              title={range.label}
+              onClick={() => {
+                showTop();
+                setTimeRange(range.value);
+              }}
+            >
+              <span aria-hidden="true">{range.short}</span>
+              <span className="sr-only">{range.label}</span>
+            </FilterChip>
+          ))}
+        </div>
+      )}
     </div>
   );
 
@@ -246,50 +266,54 @@ export function TrendsView({
         large
         title="Trends"
         artKey="Lux"
-        stats={[
-          { label: "Matches", value: ready ? formatNumber(games) : "—" },
-          {
-            label: "Win rate",
-            value: ready ? average.toFixed(1) + "%" : "—",
-            display: ready ? (
-              <WinRate rate={average} games={games} mode={qualityMode(queue)} />
-            ) : undefined,
-            sub: versus(average, before ? rate(before.wins, before.games) : null, 1),
-          },
-          {
-            label: "KDA",
-            value: ready ? kdaNow.toFixed(2) : "—",
-            display: ready ? (
-              <QualityValue tier={qualityTier("kda", kdaNow, qualityMode(queue))}>
-                {kdaNow.toFixed(2)}
-              </QualityValue>
-            ) : undefined,
-            sub: versus(
-              kdaNow,
-              before ? kdaOf(before.kills, before.deaths, before.assists) : null,
-              2,
-            ),
-          },
-          {
-            label: "Rift Rating",
-            value: scoreNow?.toFixed(0) ?? "—",
-            display:
-              scoreNow != null ? (
-                <QualityValue tier={qualityTier("score", scoreNow, null)}>
-                  {scoreNow.toFixed(0)}
-                </QualityValue>
-              ) : undefined,
-            sub: scoreNow != null ? versus(scoreNow, before?.score, 1) : undefined,
-          },
-          {
-            label: "Time played",
-            value: ready ? Math.round(total((d) => d.duration_sum) / 3600) + "h" : "—",
-          },
-          {
-            label: "Games / active day",
-            value: ready ? (games / data.daily.length).toFixed(1) : "—",
-          },
-        ]}
+        stats={
+          tab === "patches" || tab === "accounts"
+            ? []
+            : [
+                { label: "Matches", value: ready ? formatNumber(games) : "—" },
+                {
+                  label: "Win rate",
+                  value: ready ? average.toFixed(1) + "%" : "—",
+                  display: ready ? (
+                    <WinRate rate={average} games={games} mode={qualityMode(queue)} />
+                  ) : undefined,
+                  sub: versus(average, before ? rate(before.wins, before.games) : null, 1),
+                },
+                {
+                  label: "KDA",
+                  value: ready ? kdaNow.toFixed(2) : "—",
+                  display: ready ? (
+                    <QualityValue tier={qualityTier("kda", kdaNow, qualityMode(queue))}>
+                      {kdaNow.toFixed(2)}
+                    </QualityValue>
+                  ) : undefined,
+                  sub: versus(
+                    kdaNow,
+                    before ? kdaOf(before.kills, before.deaths, before.assists) : null,
+                    2,
+                  ),
+                },
+                {
+                  label: "Rift Rating",
+                  value: scoreNow?.toFixed(0) ?? "—",
+                  display:
+                    scoreNow != null ? (
+                      <QualityValue tier={qualityTier("score", scoreNow, null)}>
+                        {scoreNow.toFixed(0)}
+                      </QualityValue>
+                    ) : undefined,
+                  sub: scoreNow != null ? versus(scoreNow, before?.score, 1) : undefined,
+                },
+                {
+                  label: "Time played",
+                  value: ready ? Math.round(total((d) => d.duration_sum) / 3600) + "h" : "—",
+                },
+                {
+                  label: "Games / active day",
+                  value: ready ? (games / data.daily.length).toFixed(1) : "—",
+                },
+              ]
+        }
       />
       <div ref={content} className="flex flex-col gap-5">
         {bar}
@@ -306,6 +330,8 @@ export function TrendsView({
   );
 
   if (tab === "matchups") return frame(matchups);
+  if (tab === "patches") return frame(patches);
+  if (tab === "accounts") return frame(accounts);
   if (tab === "deaths") return frame(deaths);
   if (tab === "augments") return frame(augments);
 

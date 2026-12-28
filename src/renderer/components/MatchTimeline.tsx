@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TimelineData, TimelineEvent, TimelineFrame } from "../../shared/api";
 import { minimapForGameMode } from "../../shared/queues";
-import { useIpc } from "../hooks/useIpc";
 import { formatAxis, formatDuration, formatNumber } from "../lib/format";
+import { objectiveName, type MatchMoment } from "../lib/matchMoments";
 import type { parseParticipants } from "../lib/participants";
 import { EmptyState } from "./EmptyState";
 import { FilterChip } from "./FilterChip";
@@ -33,32 +33,20 @@ const signedCompact = (v: number) => `${v > 0 ? "+" : ""}${formatAxis(v)}`;
 
 type Moment = { ms: number; ours: boolean; text: string };
 
-const MONSTERS: Record<string, string> = {
-  DRAGON: "Dragon",
-  BARON_NASHOR: "Baron",
-  RIFTHERALD: "Herald",
-  HORDE: "Void grubs",
-  ATAKHAN: "Atakhan",
-};
-const BUILDINGS: Record<string, string> = {
-  TOWER_BUILDING: "Tower",
-  INHIBITOR_BUILDING: "Inhibitor",
-};
-
 // Towers, inhibitors, epic monsters and shutdowns, each on the side of the team that got it
 function keyMoments(events: TimelineEvent[], mine: Set<number>, myTeam: number | undefined) {
   return events.flatMap((e): Moment[] => {
     const at = e.timestamp_ms;
     if (e.event_type === "BUILDING_KILL") {
       // team_id is the team that lost the building
-      const text = BUILDINGS[e.building_type ?? ""];
+      const text = objectiveName(e);
       return text ? [{ ms: at, ours: e.team_id !== myTeam, text }] : [];
     }
     // A champion kill goes by its victim: a turret or minion kill still counts for the other team
     const ours =
       e.event_type === "CHAMPION_KILL" ? !mine.has(e.victim_id ?? 0) : mine.has(e.killer_id ?? 0);
     if (e.event_type === "ELITE_MONSTER_KILL") {
-      const text = MONSTERS[e.monster_type ?? ""];
+      const text = objectiveName(e);
       return text ? [{ ms: at, ours, text }] : [];
     }
     if (e.event_type === "CHAMPION_KILL" && e.shutdown_bounty) {
@@ -72,10 +60,12 @@ function LeadChart({
   title,
   lead,
   moments = [],
+  selectedMs,
 }: {
   title: string;
   lead: ReturnType<typeof teamLead>;
   moments?: Moment[];
+  selectedMs?: number;
 }) {
   const peak = Math.max(1, ...lead.map((p) => Math.abs(p.value)));
   const last = lead.at(-1)?.value ?? 0;
@@ -85,6 +75,17 @@ function LeadChart({
     const found = lead.findIndex((p) => p.ms >= moment.ms);
     const index = found < 0 ? lead.length - 1 : found;
     byPoint.set(index, [...(byPoint.get(index) ?? []), moment]);
+  }
+  const markers = [...byPoint].map(([index, list]) => ({
+    index,
+    color: list[0].ours ? "var(--theme-win)" : "var(--theme-loss)",
+  }));
+  if (selectedMs != null && lead.length > 0) {
+    const index = lead.findIndex((point) => point.ms >= selectedMs);
+    markers.push({
+      index: index < 0 ? lead.length - 1 : index,
+      color: "var(--theme-text-bright)",
+    });
   }
   return (
     <div className="flex flex-col rounded-card border border-lol-border bg-lol-card p-4">
@@ -116,46 +117,34 @@ function LeadChart({
         format={signedCompact}
         tipFormat={formatNumber}
         height={150}
-        markers={[...byPoint].map(([index, list]) => ({
-          index,
-          color: list[0].ours ? "var(--theme-win)" : "var(--theme-loss)",
-        }))}
+        markers={markers}
       />
     </div>
   );
 }
 
 export function MatchTimeline({
-  gameId,
+  data,
   players,
   gameMode,
   playerId,
+  moment,
 }: {
   playerId: number;
-  gameId: number;
+  data: TimelineData;
   players: Player[];
   gameMode?: string | null;
+  moment?: MatchMoment;
 }) {
   const minimap = minimapForGameMode(gameMode);
   const [showPath, setShowPath] = useState(false);
-  const { data, loading, error } = useIpc<TimelineData | null>(
-    () => window.api.getTimeline(gameId),
-    [gameId],
-  );
-
-  if (!data || data.frames.length === 0) {
-    return (
-      <EmptyState
-        text={
-          loading
-            ? "Loading timeline..."
-            : error
-              ? `Could not load the timeline: ${error}`
-              : "No timeline saved for this game yet. The app downloads it while the League client is open."
-        }
-      />
-    );
-  }
+  const momentHeading = useRef<HTMLHeadingElement>(null);
+  const selectedEvent =
+    moment && data.events.find((event) => event.event_index === moment.eventIndex);
+  useEffect(() => {
+    momentHeading.current?.focus({ preventScroll: true });
+    momentHeading.current?.scrollIntoView({ block: "nearest" });
+  }, [moment]);
 
   const myTeam = (players.find((p) => p.isSelf) ?? players[0])?.teamId;
   const mine = new Set(players.filter((p) => p.teamId === myTeam).map((p) => p.participantId));
@@ -184,11 +173,24 @@ export function MatchTimeline({
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3">
         <MatchHeading title="Team lead." note="Above zero your team is ahead" />
+        {moment && selectedEvent && (
+          <h3
+            ref={momentHeading}
+            tabIndex={-1}
+            className="flex flex-wrap gap-x-3 rounded-tile border border-lol-border bg-lol-card px-4 py-3 text-title text-lol-text-bright focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <span className="tabular-nums">
+              {formatDuration(Math.floor(selectedEvent.timestamp_ms / 1000))}
+            </span>
+            <span>{moment.label}</span>
+          </h3>
+        )}
         <div className="grid grid-cols-1 gap-5 @min-[760px]:grid-cols-3">
           <LeadChart
             title="Gold"
             lead={teamLead(data.frames, mine, "gold")}
             moments={keyMoments(data.events, mine, myTeam)}
+            selectedMs={selectedEvent?.timestamp_ms}
           />
           <LeadChart title="XP" lead={teamLead(data.frames, mine, "xp")} />
           <LeadChart title="CS" lead={teamLead(data.frames, mine, "cs")} />

@@ -44,6 +44,7 @@ import {
   getRuneTierList,
   getChampionMeta,
   getChampionBuilds,
+  getOwnedBuildComparison,
   getKillMap,
   getFriendImpact,
   getTeammateGroup,
@@ -54,9 +55,16 @@ import {
   listUsedItemIds,
 } from "./index";
 import { getHomeDashboard } from "./home-dashboard";
+import { getPersonalGoals } from "./personal-goals";
 import { getRuneHistory } from "./stats/rune-history";
+import {
+  getAccountComparison,
+  getPatchComparison,
+  getPatchComparisonPatches,
+} from "./stats/patch-comparison";
 
 export const reads = {
+  getPersonalGoals,
   getRuneHistory,
   getMatchHistory,
   getMatchFilterOptions,
@@ -91,6 +99,9 @@ export const reads = {
   getOwnedRunePages,
   getOwnedItemDetail,
   getTrendsData,
+  getPatchComparison,
+  getPatchComparisonPatches,
+  getAccountComparison,
   getTrendsAugments,
   getRecapGames,
   getRecords,
@@ -100,6 +111,7 @@ export const reads = {
   getRuneTierList,
   getChampionMeta,
   getChampionBuilds,
+  getOwnedBuildComparison,
   getKillMap,
   getFriendImpact,
   getTeammateGroup,

@@ -128,6 +128,7 @@ export {
   getRuneTierList,
   getChampionMeta,
   getChampionBuilds,
+  getOwnedBuildComparison,
   getKillMap,
   getFriendImpact,
   getTeammateGroup,

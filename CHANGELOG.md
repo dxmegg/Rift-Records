@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.14 (2026-12-28)
+
+- Add notes and tags to matches, filter Match History by tag, and save named views of frequently used history filters.
+- See the latest session on Home across saved accounts, with shared games counted once, and set personal goals for games played or won.
+- Compare two patches or two saved accounts in Trends with shared filters and see how many games have a Rift Rating.
+- Compare two pairs of completed items for one champion on the same patch. Games matching both builds are shown separately.
+- Mayhem augment pairs count a game once when a visible saved account picked both augments.
+- Jump to key events from Match Details and save a PNG match card with Riot IDs hidden.
+
 ## 1.3.13 (2026-12-28)
 
 - Rift Records now saves Rift Ladder upload receipts and preserves them in exported backups.
