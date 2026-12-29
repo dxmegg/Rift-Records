@@ -248,7 +248,7 @@ export default function MatchHistoryTab() {
       ([entry]) => {
         if (entry.isIntersecting) loadMore();
       },
-      { rootMargin: "300px" },
+      { root: rootRef.current?.closest(".overflow-y-auto"), rootMargin: "300px" },
     );
     observer.observe(el);
     return () => observer.disconnect();

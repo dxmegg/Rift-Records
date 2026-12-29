@@ -395,6 +395,17 @@ assert.equal(premadeGroups(undefined).size, 0);
     );
     assert.equal(new Set(keys).size, keys.length);
   }
+  const sameSession = [
+    match(4, "2026-11-26T20:45:00", "16.23"),
+    match(5, "2026-11-26T20:45:00", "16.23"),
+    matches[0],
+  ];
+  for (const ordered of [sameSession, [...sameSession].reverse()]) {
+    const firstPage = groupDaysAndSessions(ordered.slice(0, 2))[0].sessions[0];
+    const fullSession = groupDaysAndSessions(ordered)[0].sessions[0];
+    assert.equal(fullSession.key, firstPage.key);
+    assert.deepEqual(fullSession.matches.map((entry) => entry.game_id), ordered.map((entry) => entry.game_id));
+  }
 }
 
 // Timeline decoding
