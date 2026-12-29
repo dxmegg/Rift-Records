@@ -1,4 +1,3 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { useAltPortraits } from "../hooks/useAltPortraits";
 import { CHAMPION_ICON_URL } from "../lib/constants";
@@ -13,15 +12,23 @@ interface ChampionIconProps {
 
 export default function ChampionIcon({ championId, size = 40, className = "" }: ChampionIconProps) {
   const [alt] = useAltPortraits();
-
+  const src = usesAltPortrait(championId, alt) ? altPortrait : CHAMPION_ICON_URL(championId);
   return (
-    <Avatar style={{ width: size, height: size }} className={cn("rounded-full", className)}>
-      <AvatarImage
-        src={usesAltPortrait(championId, alt) ? altPortrait : CHAMPION_ICON_URL(championId)}
+    <span
+      data-slot="avatar"
+      style={{ width: size, height: size }}
+      className={cn("relative inline-flex shrink-0 overflow-hidden rounded-full", className)}
+    >
+      <img
+        key={src}
+        src={src}
         alt=""
+        decoding="async"
+        className="size-full object-cover"
+        onError={(event) => {
+          event.currentTarget.style.visibility = "hidden";
+        }}
       />
-      {/* Empty on purpose: a missing icon keeps its slot instead of collapsing the row */}
-      <AvatarFallback />
-    </Avatar>
+    </span>
   );
 }

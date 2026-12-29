@@ -235,6 +235,7 @@ export const MatchCard = memo(function MatchCard({
         {splashKey && (
           // A scrim keeps the text readable
           <div
+            key={splashKey}
             aria-hidden="true"
             className="pointer-events-none absolute inset-y-0 left-12 -z-10 w-[40%] overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_30%,black_45%,transparent)]"
           >
@@ -245,7 +246,7 @@ export const MatchCard = memo(function MatchCard({
               decoding="async"
               className={`h-full w-full object-cover object-[50%_32%] ${isRemake ? "opacity-20 grayscale" : "opacity-60 light:opacity-40"}`}
               onError={(e) => {
-                e.currentTarget.style.display = "none";
+                e.currentTarget.parentElement?.setAttribute("hidden", "");
               }}
             />
             <div className="absolute inset-0 bg-black/25" />
