@@ -530,8 +530,8 @@ console.log("trend stats ok");
       (id) => names[id],
     );
     assert.deepEqual(merged, [
-      { item_id: 3095, picks: 4, wins: 2, avgBuyTimeMs: 700 },
-      { item_id: 3031, picks: 3, wins: 1, avgBuyTimeMs: null },
+      { item_id: 3095, picks: 4, wins: 2, timedPicks: 4, avgBuyTimeMs: 700 },
+      { item_id: 3031, picks: 3, wins: 1, timedPicks: 0, avgBuyTimeMs: null },
     ]);
   }
 
@@ -566,7 +566,7 @@ assert.deepEqual(
       kills: 12,
       deaths: 2,
       assists: 11,
-
+      timedPicks: 0,
       avgBuyTimeMs: null,
     },
   ],

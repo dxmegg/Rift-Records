@@ -99,6 +99,7 @@ type Row = {
   trend?: number;
   minor: boolean;
   buyMs: number | null;
+  timedPicks: number;
   price: number | undefined;
 };
 // Fewer picks than this and a win rate is not ranked
@@ -320,6 +321,7 @@ export default function Items() {
         minor: row.isTrinket,
         trend: patchTrend(newest.get(name), previous.get(name)),
         buyMs: row.avgBuyTimeMs ?? null,
+        timedPicks: row.timedPicks ?? 0,
         price: itemData[row.item_id]?.price,
       };
     });
@@ -483,7 +485,8 @@ export default function Items() {
       key: "buy",
       label: "Avg. buy",
       value: (r) => r.buyMs,
-      render: (r) => (r.buyMs != null ? formatBuyTime(r.buyMs) : "—"),
+      render: (r) =>
+        r.buyMs != null ? `${formatBuyTime(r.buyMs)} (${r.timedPicks}/${r.games})` : "—",
     },
     {
       key: "price",

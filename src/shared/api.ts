@@ -830,6 +830,7 @@ export interface OwnedItemStats extends ItemStats {
   deaths?: number;
   assists?: number;
   avgBuyTimeMs?: number | null;
+  timedPicks?: number;
   scopeTotalGames?: number;
 }
 export interface OwnedItemStatsResult {
@@ -877,6 +878,7 @@ export interface ItemDetail {
   wins: number;
   totalGames: number;
   avgBuyTimeMs: number | null;
+  timedPicks: number;
   patchBreakdown: { patch: string; games: number; wins: number }[];
   topPairings: { item_id: number; games: number; wins: number }[];
   // Games in the same scope where the item was not built; averages are null when there are none

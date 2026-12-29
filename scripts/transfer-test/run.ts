@@ -2752,11 +2752,35 @@ for (const [period, kept] of [
 ] as const) {
   const detail = getOwnedItemDetail([226617], undefined, 2400, ALICE, period);
   assert.equal(detail.picks > 0, kept);
+  assert.equal(detail.timedPicks, 0);
   assert.equal(detail.avgBuyTimeMs, null);
   const list = getAugmentStatsWithChampions(undefined, 2400, ALICE, period);
   assert.equal(list.augments.length > 0, kept);
   assert.equal(getAugmentDetail(25, undefined, 2400, ALICE, period).picks > 0, kept);
 }
+db.exec("SAVEPOINT item_variants");
+db.prepare("UPDATE tracked_game_stats SET item1 = 6617 WHERE game_id = 2001 AND puuid = ?").run(
+  ALICE,
+);
+const insertItemPurchase = db.prepare(
+  `INSERT INTO match_timeline_events (game_id, event_index, timestamp_ms, event_type, participant_id, item_id)
+   SELECT game_id, ?, ?, 'ITEM_PURCHASED', participant_id, ? FROM match_participants
+   WHERE game_id = 2001 AND puuid = ?`,
+);
+insertItemPurchase.run(100, 120_000, 226617, ALICE);
+insertItemPurchase.run(101, 60_000, 6617, ALICE);
+const groupedItem = getOwnedItemStats(undefined, 2400, ALICE, undefined, { 226617: 6617 }).find(
+  (row) => row.item_id === 6617,
+);
+const groupedDetail = getOwnedItemDetail([6617, 226617], undefined, 2400, ALICE);
+assert.deepEqual(
+  [groupedItem?.picks, groupedItem?.timedPicks, groupedItem?.avgBuyTimeMs],
+  [1, 1, 60_000],
+);
+assert.deepEqual([groupedDetail.picks, groupedDetail.timedPicks, groupedDetail.avgBuyTimeMs], [
+  1, 1, 60_000,
+]);
+db.exec("ROLLBACK TO item_variants; RELEASE item_variants");
 const championItem = getChampionItemStats(
   mayhem.participants[0].championId,
   undefined,

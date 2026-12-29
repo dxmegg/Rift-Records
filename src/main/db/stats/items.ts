@@ -29,8 +29,10 @@ export function getOwnedItemStats(
   queue?: number,
   account?: string,
   timePeriod?: HomeTimePeriod,
+  itemGroups: Record<number, number> = {},
 ): OwnedItemStatsResult & OwnedItemStats[] {
-  const cacheKey = `owned-item-stats:${patch ?? "all"}:${queue ?? "all"}:${account ?? "own"}:${timePeriod ?? "full"}`;
+  const groups = JSON.stringify(itemGroups);
+  const cacheKey = `owned-item-stats:${patch ?? "all"}:${queue ?? "all"}:${account ?? "own"}:${timePeriod ?? "full"}:${groups}`;
   const cached = getCachedOwnedItemStats(cacheKey);
   if (cached) return cached as OwnedItemStatsResult & OwnedItemStats[];
 
@@ -52,7 +54,10 @@ export function getOwnedItemStats(
   const player = source.table === "player_stats" ? "g.puuid" : "ps.puuid";
   const rows = db
     .prepare(`
-      WITH item_occurrences AS (
+      WITH item_groups AS MATERIALIZED (
+        SELECT CAST(key AS INTEGER) AS item_id, value AS group_id FROM json_each(?)
+      ),
+      inventory AS (
         ${columns
           .map(
             (
@@ -64,23 +69,26 @@ export function getOwnedItemStats(
           )
           .join(" UNION ALL ")}
       ),
-      item_summary AS (
-        -- Games, not slots: two copies of an item in one inventory count once
-        SELECT item_id, COUNT(*) AS picks, SUM(win) AS wins,
-               SUM(kills) AS kills, SUM(deaths) AS deaths, SUM(assists) AS assists
-        FROM (SELECT DISTINCT row_id, item_id, win, kills, deaths, assists FROM item_occurrences)
-        GROUP BY item_id
+      item_occurrences AS MATERIALIZED (
+        SELECT DISTINCT i.row_id, i.game_id, i.puuid, i.item_id, i.win, i.kills, i.deaths, i.assists,
+               COALESCE(ig.group_id, i.item_id) AS group_id
+        FROM inventory i LEFT JOIN item_groups ig ON ig.item_id = i.item_id
       ),
-      top_items AS (
-        SELECT item_id
-        FROM item_summary
-        ORDER BY picks DESC
-        LIMIT 100
+      item_summary AS (
+        -- Count the player once even if they finished with multiple variants.
+        SELECT group_id, COUNT(*) AS picks, SUM(win) AS wins,
+               SUM(kills) AS kills, SUM(deaths) AS deaths, SUM(assists) AS assists
+        FROM (SELECT DISTINCT row_id, group_id, win, kills, deaths, assists FROM item_occurrences)
+        GROUP BY group_id
+      ),
+      representatives AS (
+        SELECT group_id, item_id,
+               ROW_NUMBER() OVER (PARTITION BY group_id ORDER BY COUNT(*) DESC, item_id) AS rank
+        FROM item_occurrences
+        GROUP BY group_id, item_id
       ),
       item_games AS MATERIALIZED (
-        SELECT DISTINCT io.row_id, io.item_id
-        FROM item_occurrences io
-        JOIN top_items ti ON ti.item_id = io.item_id
+        SELECT DISTINCT row_id, group_id FROM item_occurrences
       ),
       owners AS MATERIALIZED (
         SELECT DISTINCT row_id, game_id, puuid FROM item_occurrences
@@ -88,31 +96,36 @@ export function getOwnedItemStats(
       -- CROSS JOIN fixes the order: one pass over a game's timeline per player row. Starting from
       -- the items instead reads the same timeline once per item, four times slower.
       purchase_times AS (
-        SELECT ig.item_id, MIN(e.timestamp_ms) AS first_purchase_ms
+        SELECT ig.group_id, MIN(e.timestamp_ms) AS first_purchase_ms
         FROM owners o
         CROSS JOIN match_participants mp ON mp.game_id = o.game_id AND mp.puuid = o.puuid
         CROSS JOIN match_timeline_events e
           ON e.game_id = o.game_id
          AND e.participant_id = mp.participant_id
          AND e.event_type = 'ITEM_PURCHASED'
-        CROSS JOIN item_games ig ON ig.row_id = o.row_id AND ig.item_id = e.item_id
-        GROUP BY ig.row_id, ig.item_id
+        LEFT JOIN item_groups purchased ON purchased.item_id = e.item_id
+        CROSS JOIN item_games ig
+          ON ig.row_id = o.row_id AND ig.group_id = COALESCE(purchased.group_id, e.item_id)
+        GROUP BY ig.row_id, ig.group_id
       ),
       purchase_averages AS (
-        SELECT item_id, AVG(first_purchase_ms) AS avg_buy_time_ms
+        SELECT group_id, AVG(first_purchase_ms) AS avg_buy_time_ms,
+               COUNT(first_purchase_ms) AS timed_picks
         FROM purchase_times
-        GROUP BY item_id
+        GROUP BY group_id
       )
-      SELECT summary.item_id,
+      SELECT r.item_id,
              summary.picks,
              summary.wins, summary.kills, summary.deaths, summary.assists,
-             summary.item_id IN (${TRINKET_ITEM_IDS.join(", ")}) AS isTrinket,
-             averages.avg_buy_time_ms AS avgBuyTimeMs
+             r.item_id IN (${TRINKET_ITEM_IDS.join(", ")}) AS isTrinket,
+             averages.avg_buy_time_ms AS avgBuyTimeMs,
+             COALESCE(averages.timed_picks, 0) AS timedPicks
       FROM item_summary summary
-      LEFT JOIN purchase_averages averages ON averages.item_id = summary.item_id
+      JOIN representatives r ON r.group_id = summary.group_id AND r.rank = 1
+      LEFT JOIN purchase_averages averages ON averages.group_id = summary.group_id
       ORDER BY picks DESC
     `)
-    .all(...columns.flatMap(() => params)) as Array<
+    .all(groups, ...columns.flatMap(() => params)) as Array<
     Omit<OwnedItemStats, "isTrinket"> & { isTrinket: number }
   >;
   const normalizedRows: OwnedItemStats[] = rows.map((row) => ({
@@ -151,8 +164,11 @@ export function getOwnedItemDetail(
     const itemId = Number(itemIds[0]) || 0;
     // Integers only, so the list is safe to put into the SQL
     const ids = [itemId, ...itemIds.map(Number).filter(Number.isInteger)].join(", ");
+    const inventoryIds = [itemId, ...itemIds.map(Number)]
+      .filter((id) => Number.isInteger(id) && id > 0 && !EXCLUDED_ITEM_IDS.includes(id))
+      .join(", ");
     const holds = (alias: string) =>
-      `(${[0, 1, 2, 3, 4, 5, 6].map((i) => `IFNULL(${alias}.item${i}, 0) IN (${ids})`).join(" OR ")})`;
+      `(${[0, 1, 2, 3, 4, 5, 6].map((i) => `IFNULL(${alias}.item${i}, 0) IN (${inventoryIds})`).join(" OR ")})`;
     // The same scope as the Items list (getOwnedItemStats), so the two agree
     const source = statsSource(account);
     const from = `${source.table} ps JOIN games g ON g.game_id = ps.game_id`;
@@ -229,16 +245,15 @@ export function getOwnedItemDetail(
       .get(...totalParams) as ItemDetail["baseline"];
     // player_stats has no puuid of its own: there the row's player is the game's owner
     const player = source.table === "player_stats" ? "g.puuid" : "ps.puuid";
-    let avgBuyTimeMs: number | null = null;
+    let purchaseTiming = { avgBuyTimeMs: null as number | null, timedPicks: 0 };
     let patchBreakdown: { patch: string; games: number; wins: number }[] = [];
     let topPairings: { item_id: number; games: number; wins: number }[] = [];
 
     if (rows.length > 0) {
       // When this player first bought it, averaged over their games
-      avgBuyTimeMs = (
-        db
-          .prepare(
-            `SELECT AVG(first_ms) AS avgBuyTimeMs FROM (
+      purchaseTiming = db
+        .prepare(
+          `SELECT AVG(first_ms) AS avgBuyTimeMs, COUNT(first_ms) AS timedPicks FROM (
                SELECT MIN(e.timestamp_ms) AS first_ms
                FROM ${from}
                JOIN match_participants mp ON mp.game_id = ps.game_id AND mp.puuid = ${player}
@@ -250,9 +265,8 @@ export function getOwnedItemDetail(
                WHERE ${where.join(" AND ")}
                GROUP BY ps.rowid
              )`,
-          )
-          .get(...totalParams) as { avgBuyTimeMs: number | null }
-      ).avgBuyTimeMs;
+        )
+        .get(...totalParams) as typeof purchaseTiming;
 
       patchBreakdown = db
         .prepare(
@@ -304,7 +318,7 @@ export function getOwnedItemDetail(
       picks: rows.length,
       wins: rows.reduce((sum, row) => sum + row.win, 0),
       totalGames,
-      avgBuyTimeMs,
+      ...purchaseTiming,
       patchBreakdown,
       topPairings,
       baseline,

@@ -769,7 +769,7 @@ export function registerIpcHandlers() {
 
   ipcMain.handle("dragon:asset-cache", (_event, remoteUrl: string) => cacheDragonAsset(remoteUrl));
 
-  ipcMain.handle("dragon:items", async (_event, patch?: string) => {
+  const loadStatsItems = async (patch?: string) => {
     try {
       const items = await dragon.loadItemData(patch);
       // A patch's own data already holds what that patch had
@@ -777,7 +777,8 @@ export function registerIpcHandlers() {
     } catch {
       return {};
     }
-  });
+  };
+  ipcMain.handle("dragon:items", (_event, patch?: string) => loadStatsItems(patch));
 
   ipcMain.handle("dragon:summoner-spells", async () => {
     try {
@@ -959,8 +960,17 @@ export function registerIpcHandlers() {
   );
   ipcMain.handle(
     "db:owned-item-stats",
-    (_event, patch?: string, queue?: number, account?: string, timePeriod?: HomeTimePeriod) => {
-      return read("getOwnedItemStats", patch, queue, account, timePeriod);
+    async (_event, patch?: string, queue?: number, account?: string, timePeriod?: HomeTimePeriod) => {
+      const byName = new Map<string, number>();
+      const itemGroups: Record<number, number> = {};
+      for (const [key, { name }] of Object.entries(await loadStatsItems(patch))) {
+        if (!name) continue;
+        const id = Number(key);
+        const first = byName.get(name);
+        if (first === undefined) byName.set(name, id);
+        else itemGroups[id] = first;
+      }
+      return read("getOwnedItemStats", patch, queue, account, timePeriod, itemGroups);
     },
   );
   ipcMain.handle(

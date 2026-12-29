@@ -157,6 +157,7 @@ export default function ItemDetail() {
                 },
                 {
                   label: "Avg purchase",
+                  sub: `Timing available for ${data.timedPicks} of ${data.picks} picks`,
                   value:
                     data.avgBuyTimeMs != null
                       ? formatDuration(Math.floor(data.avgBuyTimeMs / 1000))
