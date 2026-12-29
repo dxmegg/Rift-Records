@@ -246,6 +246,7 @@ import {
 } from "../src/renderer/lib/matchSessions.ts";
 import { parseTimeline } from "../src/main/timeline.ts";
 import { modeLabel } from "../src/shared/queues.ts";
+import { formatDate } from "../src/renderer/lib/format.ts";
 
 // Even across local clock changes, adjacent date filters meet at the session boundary.
 for (const day of [new Date(2026, 2, 28), new Date(2026, 9, 24), new Date(2026, 11, 31)]) {
@@ -386,6 +387,7 @@ assert.equal(premadeGroups(undefined).size, 0);
   const sizes = (grouping) => groupDaysAndSessions(matches, grouping).map((g) => g.games);
   assert.deepEqual(sizes("day"), [1, 1, 1]);
   assert.deepEqual(sizes("week"), [2, 1]);
+  assert.equal(groupDaysAndSessions(matches, "week")[0].label, "Week of 23 November 2026");
   assert.deepEqual(sizes("patch"), [1, 2]);
   assert.match(groupDaysAndSessions(matches, "patch")[0].label, /26\.23/);
   // A list not in date order (shown while a new sort loads) still gets unique keys
@@ -404,8 +406,18 @@ assert.equal(premadeGroups(undefined).size, 0);
     const firstPage = groupDaysAndSessions(ordered.slice(0, 2))[0].sessions[0];
     const fullSession = groupDaysAndSessions(ordered)[0].sessions[0];
     assert.equal(fullSession.key, firstPage.key);
-    assert.deepEqual(fullSession.matches.map((entry) => entry.game_id), ordered.map((entry) => entry.game_id));
+    assert.deepEqual(
+      fullSession.matches.map((entry) => entry.game_id),
+      ordered.map((entry) => entry.game_id),
+    );
   }
+}
+
+{
+  const now = new Date(2026, 11, 29, 12).getTime();
+  assert.equal(formatDate(new Date(2026, 11, 10, 12).getTime(), now), "10 Dec");
+  assert.equal(formatDate(new Date(2025, 11, 10, 12).getTime(), now), "10 Dec 2025");
+  assert.equal(formatDate(NaN, now), "Invalid Date");
 }
 
 // Timeline decoding

@@ -354,7 +354,8 @@ const api: ElectronAPI = {
 
   getLcuStatus: () => ipcRenderer.invoke("lcu:status"),
   getLiveFull: () => ipcRenderer.invoke("lcu:live-full"),
-  getLiveHistory: () => ipcRenderer.invoke("lcu:live-history"),
+  getLiveHistory: (hydratedGameId?: number) =>
+    ipcRenderer.invoke("lcu:live-history", hydratedGameId),
   getLiveSession: () => ipcRenderer.invoke("lcu:live-session"),
   getStatRecords: (filters?: {
     championId?: number;

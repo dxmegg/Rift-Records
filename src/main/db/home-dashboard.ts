@@ -1,5 +1,4 @@
 import type {
-  DashboardData,
   HomeAccountFilter,
   HomeDashboardPayload,
   HomeTimePeriod,
@@ -20,21 +19,7 @@ export function getHomeDashboard(
   if (cached) return cached;
   const startedAt = Date.now();
   // Home omits team shares, which aggregate the entire participant table.
-  const dashboard = getDashboardData({ account, queue }, timePeriod, false) as DashboardData & {
-    avgDamageDealt: number;
-    avgDamageTaken: number;
-    avgDamageHealed: number;
-    avgCs: number;
-    csTotal: number;
-    statsEligibleGames: number;
-    statsEligibleDuration: number;
-    totalTimeSeconds: number;
-    recentStreak: number;
-    avgGold: number;
-    goldTotal: number;
-    avgScore: number | null;
-    teamAvgScore: number;
-  };
+  const dashboard = getDashboardData({ account, queue }, timePeriod, false);
   const records = getRecords(queue, account, timePeriod, false) as RecordsData;
   const championStats = getChampionStatsAll(undefined, queue, account, timePeriod) as Array<{
     champion_id: number;
@@ -56,7 +41,7 @@ export function getHomeDashboard(
     ...(timePeriod === "full" ? { lastSession: getLastHomeSession(account, queue) } : {}),
     summary: {
       totalGames: dashboard.totalGames,
-      remakes: (dashboard as { remakes?: number }).remakes ?? 0,
+      remakes: dashboard.remakes,
       wins: dashboard.wins,
       losses: dashboard.totalGames - dashboard.wins,
       totalKills: dashboard.totalKills,

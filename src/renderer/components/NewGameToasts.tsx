@@ -67,7 +67,13 @@ export function NewGameToasts() {
       const gameId = added[0];
       window.api
         .getMatchDetail(gameId)
-        .then(({ game, stats }) => {
+        .then((detail) => {
+          if (!detail) return;
+          const { game, stats } = detail;
+          if (!stats) {
+            show("New game added", undefined, `/match/${gameId}`);
+            return;
+          }
           const parts = [
             queueLabel(game.queue_id),
             getChampionName(champions.current, stats.champion_id),

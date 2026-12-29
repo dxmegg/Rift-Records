@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import type { LiveLog, LivePlayer, StoredLiveGame } from "../../../shared/api";
 import { livePlayerKey } from "../../../shared/live-identity";
 import { isArenaQueue } from "../../../shared/queues";
@@ -186,25 +186,7 @@ function DraftInfo({ cs }: { cs: NonNullable<StoredLiveGame["champSelect"]> }) {
 
 // Everything the live tab recorded while a stored game was played. Renders nothing for games that were
 // played without the app open.
-export function LiveGameData({ gameId }: { gameId: number }) {
-  const [data, setData] = useState<StoredLiveGame | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setData(null);
-    // Wrapped so a missing method (stale preload) is a rejection instead of a render crash
-    Promise.resolve()
-      .then(() => window.api.getGameLiveData(gameId))
-      .then((d) => {
-        if (!cancelled) setData(d);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [gameId]);
-
-  if (!data) return null;
+export function LiveGameData({ data }: { data: StoredLiveGame }) {
   const players = data.snapshot.players;
   const myTeam = players.find((p) => p.isMe)?.team;
   const allyTeam =

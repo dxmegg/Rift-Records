@@ -131,7 +131,7 @@ export function MatchCardDetails({
     data: detail,
     loading,
     error,
-  } = useIpc<MatchDetail>(
+  } = useIpc<MatchDetail | null>(
     () => window.api.getMatchDetail(match.game_id, account),
     [match.game_id, account],
     false,

@@ -360,7 +360,7 @@ export type GamesUpdate = { added: number[] };
 export interface MatchDetail {
   viewPuuid?: string | null;
   game: GameRecord;
-  stats: PlayerStatsRecord;
+  stats?: PlayerStatsRecord;
   augments: GameAugment[];
   participants: MatchParticipantRecord[];
   teams?: MatchTeamRecord[];
@@ -954,6 +954,7 @@ export interface AugmentStatsDetailedResult {
 
 export interface DashboardData {
   totalGames: number;
+  remakes: number;
   // Seconds of game time across every counted game
   totalDuration: number;
   totalTimeSeconds: number;
@@ -1011,7 +1012,10 @@ export interface DashboardData {
     total_damage_dealt: number;
     queue_id: number;
   }[];
-  topChampions: ChampionStats[];
+  topChampions: Pick<
+    ChampionStats,
+    "champion_id" | "games" | "wins" | "avg_kills" | "avg_deaths" | "avg_assists"
+  >[];
   multikills: {
     doubles: number;
     triples: number;
@@ -2498,7 +2502,7 @@ export interface ElectronAPI {
     filters?: Pick<MatchFilters, "championId" | "patch" | "queue" | "account">,
   ) => Promise<MatchFilterOptions>;
   getStoredQueues: () => Promise<number[]>;
-  getMatchDetail: (gameId: number, account?: string) => Promise<MatchDetail>;
+  getMatchDetail: (gameId: number, account?: string) => Promise<MatchDetail | null>;
   // Empty when the clip opened, otherwise why it did not
   openClip: (gameId: number, name: string) => Promise<string>;
   getTimeline: (gameId: number) => Promise<TimelineData | null>;
@@ -2828,7 +2832,7 @@ export interface ElectronAPI {
   getGameLiveData: (gameId: number) => Promise<StoredLiveGame | null>;
   getPostGameData: () => Promise<PostGameRecord[]>;
   getLiveFull: () => Promise<LiveFull>;
-  getLiveHistory: () => Promise<{
+  getLiveHistory: (hydratedGameId?: number) => Promise<{
     gameId: number;
     series: Pick<LiveSeriesPoint, "t" | "ORDER" | "CHAOS">[];
     peaks: Record<string, number>;

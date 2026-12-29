@@ -337,6 +337,12 @@ export function backfillScores(gameIds?: readonly number[]): number {
       .prepare(`SELECT game_id, ${SCORE_ROW_COLUMNS} FROM match_participants ${only}`)
       .all(...list) as (ScoreRow & { game_id: number })[],
   );
+  const trackedByGame = groupByGame(
+    db.prepare(`SELECT game_id, puuid FROM tracked_game_stats ${only}`).all(...list) as {
+      game_id: number;
+      puuid: string;
+    }[],
+  );
 
   const updateStmt = db.prepare(
     "UPDATE player_stats SET score = ?, score_raw = ?, score_badge = ?, score_breakdown_json = ?, win = COALESCE(?, win) WHERE game_id = ?",
@@ -344,7 +350,6 @@ export function backfillScores(gameIds?: readonly number[]): number {
   const updateTrackedStmt = db.prepare(
     "UPDATE tracked_game_stats SET score = ?, score_raw = ?, score_badge = ?, score_breakdown_json = ?, win = COALESCE(?, win) WHERE game_id = ? AND puuid = ?",
   );
-  const trackedPuuidsStmt = db.prepare("SELECT puuid FROM tracked_game_stats WHERE game_id = ?");
   const updateParticipantStmt = db.prepare(
     "UPDATE match_participants SET score = ?, score_breakdown_json = ?, win = COALESCE(?, win) WHERE game_id = ? AND participant_id = ?",
   );
@@ -392,8 +397,7 @@ export function backfillScores(gameIds?: readonly number[]): number {
         );
       }
 
-      const trackedPuuids = trackedPuuidsStmt.all(row.game_id) as { puuid: string }[];
-      for (const { puuid: trackedPuuid } of trackedPuuids) {
+      for (const { puuid: trackedPuuid } of trackedByGame.get(row.game_id) ?? []) {
         const player = inputs.find((p) => p.puuid === trackedPuuid);
         const trackedScore = player && scores.get(player.participantId);
         updateTrackedStmt.run(

@@ -317,7 +317,7 @@ function Game({
   if (!self) return <Message>Your row is missing from this match.</Message>;
 
   const items = [0, 1, 2, 3, 4, 5, 6]
-    .map((i) => detail.stats[`item${i}` as "item0"])
+    .map((i) => detail.stats?.[`item${i}` as "item0"])
     .filter((id): id is number => typeof id === "number" && id > 0);
   const rating = readRating(self.score_breakdown_json);
   const { baseline } = game;
@@ -423,7 +423,7 @@ function Game({
             title="Your stats at the end of this game."
             note="Recorded live while you played"
           />
-          <PeakStats gameId={game.gameId} championId={game.championId} />
+          <PeakStats key={game.gameId} gameId={game.gameId} championId={game.championId} />
         </MatchPanel>
       )}
     </>

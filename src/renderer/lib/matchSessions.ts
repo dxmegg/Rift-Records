@@ -112,17 +112,22 @@ function stats(matches: MatchListItem[]): GroupStats {
   return s;
 }
 
+const dayFormat = { weekday: "long", day: "numeric", month: "long" } as const;
+const dayLabel = new Intl.DateTimeFormat("en-GB", dayFormat);
+const dayWithYearLabel = new Intl.DateTimeFormat("en-GB", { ...dayFormat, year: "numeric" });
+const weekLabel = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
 function dayLabels(day: number): { label: string; dateLabel: string } {
   const d = new Date(day);
   const today = new Date(dayStart(Date.now()));
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
-  const dateLabel = d.toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    ...(d.getFullYear() !== today.getFullYear() && { year: "numeric" }),
-  });
+  const formatter = d.getFullYear() === today.getFullYear() ? dayLabel : dayWithYearLabel;
+  const dateLabel = Number.isNaN(day) ? d.toString() : formatter.format(d);
   if (d.toDateString() === today.toDateString()) return { label: "Today", dateLabel };
   if (d.toDateString() === yesterday.toDateString()) return { label: "Yesterday", dateLabel };
   return { label: dateLabel, dateLabel: "" };
@@ -140,11 +145,8 @@ function weekStart(ms: number): number {
 function groupLabels(grouping: SessionGrouping, id: number | string) {
   if (grouping === "patch") return { label: `Patch ${formatPatch(String(id))}`, dateLabel: "" };
   if (grouping === "week") {
-    const date = new Date(id as number).toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
+    const week = new Date(id as number);
+    const date = Number.isNaN(week.getTime()) ? week.toString() : weekLabel.format(week);
     return { label: `Week of ${date}`, dateLabel: "" };
   }
   return dayLabels(id as number);

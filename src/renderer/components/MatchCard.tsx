@@ -4,7 +4,7 @@ import { QualityValue } from "./QualityValue";
 import { useNavigate } from "react-router-dom";
 import type { MatchListItem } from "../../shared/api";
 import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
-import { useChampionData, useRuneData } from "../hooks/useChampions";
+import { useAugmentData, useChampionData, useItemData, useRuneData } from "../hooks/useChampions";
 import { CHAMPION_CENTERED_URL } from "../lib/constants";
 import { ChevronRightIcon } from "./icons";
 import { MatchCardDetails } from "./MatchCardDetails";
@@ -20,9 +20,9 @@ import {
 } from "../lib/format";
 import { parseRuneIds, splitRuneSelections } from "../lib/runes";
 import { parseAugmentIds } from "./AugmentGrid";
-import AugmentIcon from "./AugmentIcon";
+import { AugmentIconView } from "./AugmentIcon";
 import ChampionIcon from "./ChampionIcon";
-import ItemIcon from "./ItemIcon";
+import { ItemIconView } from "./ItemIcon";
 import { queueLabel } from "./QueueSelect";
 import RuneIcon from "./RuneIcon";
 import { RuneCompact } from "./RuneSetup";
@@ -169,6 +169,7 @@ export const MatchCard = memo(function MatchCard({
   onToggle?: (match: MatchListItem) => void;
 }) {
   const navigate = useNavigate();
+  const itemData = useItemData(match.game_version);
   const runeData = useRuneData();
   const splashKey = useChampionData()[match.champion_id]?.key;
   const isRemake = match.is_remake === 1;
@@ -179,8 +180,6 @@ export const MatchCard = memo(function MatchCard({
   const pctOf = (v: number, max: number) => (max > 0 ? Math.min(100, (v / max) * 100) : 0);
   const ratio = kdaRatio(match.kills, match.deaths, match.assists);
   const augmentIds = parseAugmentIds(match.augment_ids).slice(0, 6);
-  // The wide layout's augment column holds two icons side by side; 5-6 get three smaller rows
-  const augmentCols = Math.min(augmentIds.length, 2) || 1;
   const runeIds = parseRuneIds(match.rune_ids);
   const runeSetup = splitRuneSelections(runeIds, match.primary_style, match.secondary_style);
   const items = [match.item0, match.item1, match.item2, match.item3, match.item4, match.item5];
@@ -374,33 +373,15 @@ export const MatchCard = memo(function MatchCard({
         <div className="col-span-2 flex items-center gap-2 @min-[1100px]:col-span-1">
           <div className="grid grid-cols-3 gap-1 @min-[1400px]:[zoom:1.2]">
             {items.map((id, i) => (
-              <ItemIcon key={i} itemId={id ?? 0} size={34} patch={match.game_version} />
+              <ItemIconView key={i} itemId={id ?? 0} size={34} item={itemData[id ?? 0]} />
             ))}
           </div>
-          <ItemIcon itemId={match.item6 ?? 0} size={34} patch={match.game_version} />
+          <ItemIconView itemId={match.item6 ?? 0} size={34} item={itemData[match.item6 ?? 0]} />
         </div>
 
         <div className="col-span-3 flex items-center justify-start @min-[1100px]:col-span-1 @min-[1100px]:justify-center">
           {isAugmentQueue(match.queue_id) ? (
-            <div
-              // One row in the compact layout, the balanced block in the wide one
-              className={`grid gap-1 ${augmentIds.length > 4 ? "@min-[1100px]:[zoom:0.76] @min-[1400px]:[zoom:0.92]" : "@min-[1400px]:[zoom:1.2]"} [grid-template-columns:repeat(var(--all),34px)] @min-[1100px]:[grid-template-columns:repeat(var(--cols),34px)]`}
-              style={
-                {
-                  "--all": Math.max(augmentIds.length, 1),
-                  "--cols": augmentCols,
-                } as CSSProperties
-              }
-            >
-              {augmentIds.map((id, i) => (
-                <div
-                  key={i}
-                  className="size-[34px] overflow-hidden rounded-tile border border-lol-border"
-                >
-                  <AugmentIcon augmentId={id} size={34} patch={match.game_version} />
-                </div>
-              ))}
-            </div>
+            <MatchAugments ids={augmentIds} patch={match.game_version} />
           ) : (
             <RuneCompact
               runeIds={runeIds}
@@ -455,3 +436,28 @@ export const MatchCard = memo(function MatchCard({
     </div>
   );
 });
+
+function MatchAugments({ ids, patch }: { ids: number[]; patch?: string | null }) {
+  const data = useAugmentData(patch);
+  return (
+    <div
+      // One row in the compact layout, two columns in the wide one.
+      className={`grid gap-1 ${ids.length > 4 ? "@min-[1100px]:[zoom:0.76] @min-[1400px]:[zoom:0.92]" : "@min-[1400px]:[zoom:1.2]"} [grid-template-columns:repeat(var(--all),34px)] @min-[1100px]:[grid-template-columns:repeat(var(--cols),34px)]`}
+      style={
+        {
+          "--all": Math.max(ids.length, 1),
+          "--cols": Math.min(Math.max(ids.length, 1), 2),
+        } as CSSProperties
+      }
+    >
+      {ids.map((id, index) => (
+        <div
+          key={index}
+          className="size-[34px] overflow-hidden rounded-tile border border-lol-border"
+        >
+          <AugmentIconView augmentId={id} size={34} patch={patch} aug={data[id]} />
+        </div>
+      ))}
+    </div>
+  );
+}

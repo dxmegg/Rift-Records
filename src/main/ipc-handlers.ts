@@ -676,7 +676,9 @@ export function registerIpcHandlers() {
 
   ipcMain.handle("lcu:live-full", () => lcu.fetchLiveFull(true));
 
-  ipcMain.handle("lcu:live-history", () => lcu.getLiveHistory());
+  ipcMain.handle("lcu:live-history", (_event, hydratedGameId?: number) =>
+    lcu.getLiveHistory(hydratedGameId),
+  );
 
   ipcMain.handle("lcu:live-session", async () => {
     return lcu.fetchLiveSessionData();
@@ -960,7 +962,13 @@ export function registerIpcHandlers() {
   );
   ipcMain.handle(
     "db:owned-item-stats",
-    async (_event, patch?: string, queue?: number, account?: string, timePeriod?: HomeTimePeriod) => {
+    async (
+      _event,
+      patch?: string,
+      queue?: number,
+      account?: string,
+      timePeriod?: HomeTimePeriod,
+    ) => {
       const byName = new Map<string, number>();
       const itemGroups: Record<number, number> = {};
       for (const [key, { name }] of Object.entries(await loadStatsItems(patch))) {
@@ -1071,7 +1079,7 @@ export function registerIpcHandlers() {
 
   ipcMain.handle("db:delete-summoner", async (event, puuid: string) => {
     const blocked = (by: string) => ({
-      cancelled: true,
+      cancelled: true as const,
       error: `Delete is unavailable while ${by} is running`,
     });
     const before = writeBlocker();
@@ -1082,7 +1090,7 @@ export function registerIpcHandlers() {
       "pre-delete",
       false,
     );
-    if (!go) return { cancelled: true };
+    if (!go) return { cancelled: true as const };
     // A writer may have started while the question was open
     const by = writeBlocker();
     if (by) return blocked(by);
@@ -1346,12 +1354,12 @@ export function registerIpcHandlers() {
   ipcMain.handle("backup:verify", (_event, file: unknown) =>
     typeof file === "string"
       ? verifyBackup(file)
-      : { ok: false, reason: "failed", message: "Not a backup file name" },
+      : ({ ok: false, reason: "failed", message: "Not a backup file name" } as const),
   );
   ipcMain.handle("backup:compare", (_event, file: unknown) =>
     typeof file === "string"
       ? compareBackup(file)
-      : { ok: false, reason: "failed", message: "Not a backup file name" },
+      : ({ ok: false, reason: "failed", message: "Not a backup file name" } as const),
   );
 
   ipcMain.handle("backup:create", async () => {
@@ -1443,10 +1451,10 @@ export function registerIpcHandlers() {
   // The query is checked against the database's own names in browseSql; anything else fails there
   ipcMain.handle("tables:browse", (_event, query: unknown, showIds: unknown) => {
     try {
-      return { ok: true, ...browseTable(query as BrowseQuery, showIds === true) };
+      return { ok: true as const, ...browseTable(query as BrowseQuery, showIds === true) };
     } catch (err) {
       // A refused query is an answer for the page, not a failure of the app
-      return { ok: false, message: err instanceof Error ? err.message : String(err) };
+      return { ok: false as const, message: err instanceof Error ? err.message : String(err) };
     }
   });
   ipcMain.handle("maintenance:compact-state", () => compactState());
@@ -1652,11 +1660,11 @@ export function registerIpcHandlers() {
   });
   ipcMain.handle("storage:change-db", (event, reset: unknown) => {
     const win = senderWindow(event);
-    return win ? changeDbFolder(win, reset === true) : { status: "cancelled" };
+    return win ? changeDbFolder(win, reset === true) : { status: "cancelled" as const };
   });
   ipcMain.handle("storage:change-backup", (event, reset: unknown) => {
     const win = senderWindow(event);
-    return win ? changeBackupFolder(win, reset === true) : { status: "cancelled" };
+    return win ? changeBackupFolder(win, reset === true) : { status: "cancelled" as const };
   });
   ipcMain.handle("storage:open-db", () => {
     void shell.openPath(getDbDir());

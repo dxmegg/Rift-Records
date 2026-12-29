@@ -54,15 +54,31 @@ export function collectTimelineRaw(
   payload: unknown,
   roster: readonly RosterPlayer[],
   sample: (puuid: string) => Samples,
+  useLegacyRoster = false,
 ) {
   const raw = record(payload);
   const info = record(raw.info ?? raw);
   const participants = array(info.participants).map(record);
-  const puuids = new Set(roster.map((p) => p.puuid));
+  const champions = new Map(roster.map((p) => [p.puuid, p.championId]));
+  // The legacy LCU timeline can omit identities. Its caller verifies the game ID.
+  const legacy = useLegacyRoster && participants.length === 0;
+  if (
+    legacy &&
+    (roster.length !== 10 ||
+      roster.some(
+        ({ participantId, puuid }) =>
+          typeof puuid !== "string" ||
+          !puuid ||
+          !Number.isInteger(participantId) ||
+          participantId < 1 ||
+          participantId > 10,
+      ))
+  )
+    return;
   const mapped = new Map<number, string>();
   const seen = new Set<string>();
-  for (const { participantId, puuid } of participants) {
-    if (!number(participantId) || typeof puuid !== "string" || !puuids.has(puuid)) continue;
+  for (const { participantId, puuid } of legacy ? roster : participants) {
+    if (!number(participantId) || typeof puuid !== "string" || !champions.has(puuid)) continue;
     if (mapped.has(participantId) || seen.has(puuid)) return;
     mapped.set(participantId, puuid);
     seen.add(puuid);
@@ -77,6 +93,7 @@ export function collectTimelineRaw(
       const stats = sample(puuid);
       const champ = record(participant.championStats);
       for (const [metric, [key, scale]] of Object.entries(fields)) {
+        if (metric === "resourceMax" && champions.get(puuid) === 200) continue;
         const value = champ[key];
         if (number(value)) peak(stats, metric as keyof typeof fields, value / scale);
       }
@@ -89,7 +106,7 @@ export function collectTimelineRaw(
       peak(stats, "gold", participant.currentGold);
     }
   }
-  return mapped;
+  if (!legacy) return mapped;
 }
 
 function itemTotal(items: ReadonlyMap<number, number>, prices: ReadonlyMap<number, number>) {
@@ -220,7 +237,12 @@ export function ladderRawPatch(
       const matchId = record(raw.metadata).matchId;
       const expected = `${game.platform.toUpperCase()}_${game.gameId}`;
       if (matchId === expected || (matchId == null && raw.gameId === game.gameId)) {
-        const mapped = collectTimelineRaw(raw, roster, sample);
+        const mapped = collectTimelineRaw(
+          raw,
+          roster,
+          sample,
+          matchId == null && raw.gameId === game.gameId,
+        );
         if (withSkillOrder && mapped?.size === 10) {
           const events = array(record(raw.info ?? raw).frames)
             .flatMap((frame) =>

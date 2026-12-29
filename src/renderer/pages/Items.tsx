@@ -28,6 +28,7 @@ import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { qualityMode } from "../../shared/queues";
 import { formatNumber, formatPatch } from "../lib/format";
 import { PageHeader } from "../components/SplashHero";
+import { StatsScope } from "../components/StatsScope";
 
 type ItemClass = "All" | "AD" | "AP" | "Tank" | "Boots" | "Other";
 
@@ -514,8 +515,6 @@ export default function Items() {
               </span>
               <i aria-hidden className="h-[1em] w-px bg-white/25" />
               <span>{patch ? `Patch ${formatPatch(patch)}` : "All patches"}</span>
-              <i aria-hidden className="h-[1em] w-px bg-white/25" />
-              <span>{timePeriod === "full" ? "All time" : `Last ${timePeriod}`}</span>
             </span>
           }
           actions={
@@ -525,6 +524,11 @@ export default function Items() {
               <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
             </>
           }
+        />
+        <StatsScope
+          account={account}
+          queue={scopedQueue}
+          period={timePeriod === "full" ? "All time" : `Last ${timePeriod}`}
         />
         {!loading && error && (
           <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">

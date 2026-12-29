@@ -248,7 +248,7 @@ export default function MatchHistoryTab() {
       ([entry]) => {
         if (entry.isIntersecting) loadMore();
       },
-      { root: rootRef.current?.closest(".overflow-y-auto"), rootMargin: "300px" },
+      { root: rootRef.current?.closest("main"), rootMargin: "300px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -276,20 +276,28 @@ export default function MatchHistoryTab() {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const goingBack = useNavigationType() === "POP";
+  const [returnTop] = useState(() => (goingBack ? leftAt : 0));
   const restored = useRef(false);
   useLayoutEffect(() => {
-    const scroller = rootRef.current?.closest(".overflow-y-auto");
-    if (!scroller || matches.length === 0 || isPlaceholderData) return;
-    if (!restored.current) {
-      restored.current = true;
-      if (goingBack) scroller.scrollTop = leftAt;
-    }
-    const save = () => {
-      leftAt = scroller.scrollTop;
+    const scroller = rootRef.current?.closest("main");
+    // Sample on exit so scrolling never has to flush layout just to remember its position.
+    return () => {
+      if (scroller) leftAt = scroller.scrollTop;
     };
-    scroller.addEventListener("scroll", save, { passive: true });
-    return () => scroller.removeEventListener("scroll", save);
-  }, [matches.length, goingBack, isPlaceholderData]);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (restored.current || matches.length === 0 || isPlaceholderData) return;
+    const scroller = rootRef.current?.closest("main");
+    if (scroller && returnTop > 0) {
+      scroller.scrollTop = returnTop;
+      if (scroller.scrollTop + 1 < returnTop && !error && (loading || hasMore)) {
+        loadMore();
+        return;
+      }
+    }
+    restored.current = true;
+  }, [matches.length, returnTop, isPlaceholderData, loading, hasMore, error, loadMore]);
 
   const filtered =
     selectedDay != null ||
@@ -365,7 +373,7 @@ export default function MatchHistoryTab() {
   );
 
   return (
-    <div ref={rootRef} className="flex min-h-full w-full flex-col gap-3">
+    <div ref={rootRef} className="flex min-h-full w-full flex-col gap-3 [overflow-anchor:none]">
       <StatsScope
         account={account}
         queue={queueFilter}
