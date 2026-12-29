@@ -1943,6 +1943,24 @@ assert.deepEqual(dayTrends.streaks.currentStreak, { type: "L", count: 2 });
 if (zone === undefined) delete process.env.TZ;
 else process.env.TZ = zone;
 
+// ---- Records uses the same eligible games for multikill totals and averages ----
+await openDb("records-tutorials");
+await seed();
+const tutorialQueues = [2000, 2010, 2020];
+for (const queueId of tutorialQueues) {
+  const tutorial = { ...game(queueId, BOB, "untracked"), queueId };
+  assert.ok(insertGameFull(tutorial, BOB, "lcu"));
+}
+const setDoubles = db.prepare("UPDATE tracked_game_stats SET double_kills = ? WHERE game_id = ?");
+assert.equal(setDoubles.run(2, 1001).changes, 1);
+for (const queueId of tutorialQueues) assert.equal(setDoubles.run(10, queueId).changes, 1);
+const aramRecords = reads.getRecords(450, "all");
+const allRecords = reads.getRecords(undefined, "all");
+assert.ok(aramRecords.totalGames > 0);
+assert.equal(allRecords.totalGames, aramRecords.totalGames);
+assert.equal(allRecords.multikillTotals?.doubles, 2);
+assert.equal(reads.getRecords(tutorialQueues, "all").totalGames, 0);
+
 // ---- Home sessions keep one row per match and preserve each account's result ----
 await openDb("home-session");
 await seed();

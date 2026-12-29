@@ -453,8 +453,11 @@ export function getRecords(
     () => {
       if (account === undefined) account = "all";
       const source = statsSource(account, "account");
-      const where = ["g.is_remake = 0"];
-      where.push(source.accountFilter);
+      const where = [
+        "g.is_remake = 0",
+        source.accountFilter,
+        `g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`,
+      ];
       const params: any[] = account && account !== "all" ? [account] : [];
       applyQueueFilter(where, params, queue);
       const timeFilter = applyTimeFilter(timePeriod);
@@ -684,7 +687,6 @@ export function getRecords(
       };
 
       for (const r of rows) {
-        if (NO_STATS_QUEUE_IDS.includes(r.queue_id)) continue;
         track("kills", r.kills, r);
         track("deaths", r.deaths, r);
         track("assists", r.assists, r);
@@ -849,7 +851,6 @@ export function getRecords(
       );
       const counted = new Set<number>();
       for (const r of byDate) {
-        if (NO_STATS_QUEUE_IDS.includes(r.queue_id)) continue;
         const milestoneContext = {
           championId: r.champion_id,
           gameCreation: r.game_creation,
