@@ -6,6 +6,7 @@ import { QUEUE_LABELS } from "../../../shared/queues";
 import { LADDER_SITE_URL } from "../../../shared/ladder";
 import { setRemembering } from "../../lib/viewState";
 import { useAppearance } from "../../hooks/useAppearance";
+import { invalidateMatchPages } from "../../hooks/useMatches";
 import { useChampionData } from "../../hooks/useChampions";
 import {
   ACCENTS,
@@ -99,6 +100,7 @@ export function useGeneralSettings() {
       if (!next.delete(queueId)) next.add(queueId);
       setHiddenQueues(next);
       await window.api.setSetting("hidden_queues", [...next].join(","));
+      invalidateMatchPages();
     },
     [hiddenQueues],
   );
@@ -107,6 +109,7 @@ export function useGeneralSettings() {
     const next = !hideRemakes;
     setHideRemakes(next);
     await window.api.setSetting("hide_remakes", String(next));
+    invalidateMatchPages();
   }, [hideRemakes]);
 
   const handleRememberFiltersToggle = useCallback(async () => {

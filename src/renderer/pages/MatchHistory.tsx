@@ -134,6 +134,7 @@ export default function MatchHistoryTab() {
     { ...filters, ...range, sort, sortDir },
     MATCH_HISTORY_PAGE_SIZE,
     presetReset,
+    true,
   );
   const { data: summary } = useScopedIpc(
     () => window.api.getMatchSummary({ ...filters, ...range }),
@@ -252,7 +253,8 @@ export default function MatchHistoryTab() {
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [loadMore]);
+    // A background refresh can replace rows without changing the sentinel's position.
+  }, [loadMore, matches]);
 
   // The column labels stick while the list scrolls. They are see-through at rest, so the panel's
   // pointer light reaches them, and solid only once cards pass behind them.
@@ -358,6 +360,8 @@ export default function MatchHistoryTab() {
     e.preventDefault();
     setContextMenu({ x: e.clientX, y: e.clientY, match });
   }, []);
+  // Keep the first page fully laid out and preserve the saved pixel offset on Back.
+  const skipOffscreenLayout = matches.length > MATCH_HISTORY_PAGE_SIZE && returnTop === 0;
   const renderCard = (match: MatchListItem, index: number) => (
     <MatchCard
       // The combined view can list one game once per tracked account
@@ -369,6 +373,7 @@ export default function MatchHistoryTab() {
       onToggle={toggleOpen}
       open={openKey === gameKey(match)}
       returned={goingBack && gameKey(match) === leftGame}
+      skipOffscreenLayout={skipOffscreenLayout}
     />
   );
 
@@ -656,7 +661,7 @@ export default function MatchHistoryTab() {
                                 cut={partial && i === day.sessions.length - 1}
                               />
                             )}
-                            <div className="rr-rows flex flex-col gap-1 compact:gap-0.5">
+                            <div className="flex flex-col gap-1 compact:gap-0.5">
                               {session.matches.map(renderCard)}
                             </div>
                           </div>
@@ -667,9 +672,7 @@ export default function MatchHistoryTab() {
                 })}
               </div>
             ) : (
-              <div className="rr-rows flex flex-col gap-1 compact:gap-0.5">
-                {matches.map(renderCard)}
-              </div>
+              <div className="flex flex-col gap-1 compact:gap-0.5">{matches.map(renderCard)}</div>
             )}
           </div>
         </div>

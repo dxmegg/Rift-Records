@@ -47,11 +47,13 @@ export function getChampionDataVersion(): Promise<string> {
 }
 
 export function getAccountsWithData(): Promise<AccountListItem[]> {
-  accountsWithDataPromise ??= window.api.listAccountsWithData().catch((err) => {
-    accountsWithDataPromise = null;
-    throw err;
+  if (accountsWithDataPromise) return accountsWithDataPromise;
+  const pending = window.api.listAccountsWithData();
+  accountsWithDataPromise = pending;
+  void pending.catch(() => {
+    if (accountsWithDataPromise === pending) accountsWithDataPromise = null;
   });
-  return accountsWithDataPromise;
+  return pending;
 }
 
 export function invalidateAccountsCache(): void {

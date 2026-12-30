@@ -29,6 +29,11 @@ function subscribe(onChange: () => void) {
 }
 
 const read = () => current;
+const readArt = () => current.art;
+
+export function useSplashArtEnabled() {
+  return useSyncExternalStore(subscribe, readArt);
+}
 
 function setAppearance(change: Partial<Appearance>) {
   const before = toStored(current);

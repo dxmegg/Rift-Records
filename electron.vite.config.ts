@@ -1,8 +1,8 @@
-import { resolve } from "path";
+import { dirname, resolve } from "path";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import type { Plugin } from "vite";
+import { normalizePath, type Plugin } from "vite";
 
 // Icons are the only remote content the renderer loads; everything else comes
 // over IPC. 'unsafe-inline' stays in style-src because React writes inline
@@ -52,6 +52,29 @@ function cspPlugin(policy: string, apply: "serve" | "build"): Plugin {
   };
 }
 
+const geistLatin = "node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2";
+const preloadGeist: Plugin = {
+  name: "preload-geist",
+  // Chromium cannot reuse this preload for the CSS font request on file://.
+  apply: "serve",
+  transformIndexHtml: {
+    order: "pre",
+    handler: (_html, { filename }) => [
+      {
+        tag: "link",
+        attrs: {
+          rel: "preload",
+          as: "font",
+          type: "font/woff2",
+          crossorigin: "anonymous",
+          href: `/@fs/${normalizePath(resolve(dirname(filename), "../../", geistLatin))}`,
+        },
+        injectTo: "head-prepend",
+      },
+    ],
+  },
+};
+
 // The installed app has no "electron" module on a worker thread (dev resolves it from node_modules),
 // and the threads load chunks shared with the main process
 const noElectronInWorkers: Plugin = {
@@ -89,6 +112,12 @@ export default defineConfig({
         input: resolve("src/renderer/index.html"),
       },
     },
-    plugins: [react(), tailwindcss(), cspPlugin(DEV_CSP, "serve"), cspPlugin(PROD_CSP, "build")],
+    plugins: [
+      react(),
+      tailwindcss(),
+      preloadGeist,
+      cspPlugin(DEV_CSP, "serve"),
+      cspPlugin(PROD_CSP, "build"),
+    ],
   },
 });

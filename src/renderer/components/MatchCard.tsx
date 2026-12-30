@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import type { MatchListItem } from "../../shared/api";
 import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
 import { useAugmentData, useChampionData, useItemData, useRuneData } from "../hooks/useChampions";
+import { useSplashArtEnabled } from "../hooks/useAppearance";
 import { CHAMPION_CENTERED_URL } from "../lib/constants";
 import { ChevronRightIcon } from "./icons";
 import { MatchCardDetails } from "./MatchCardDetails";
@@ -157,6 +158,7 @@ export const MatchCard = memo(function MatchCard({
   returned,
   open: expanded = false,
   onToggle,
+  skipOffscreenLayout = false,
 }: {
   match: MatchListItem;
   championName: string;
@@ -167,11 +169,13 @@ export const MatchCard = memo(function MatchCard({
   // With onToggle the card opens its details in place; without it a click goes to the match page
   open?: boolean;
   onToggle?: (match: MatchListItem) => void;
+  skipOffscreenLayout?: boolean;
 }) {
   const navigate = useNavigate();
   const itemData = useItemData(match.game_version);
   const runeData = useRuneData();
   const splashKey = useChampionData()[match.champion_id]?.key;
+  const splashArtEnabled = useSplashArtEnabled();
   const isRemake = match.is_remake === 1;
   const isWin = !!match.win;
   const tone = isRemake ? "remake" : isWin ? "win" : "loss";
@@ -221,7 +225,13 @@ export const MatchCard = memo(function MatchCard({
   }[tone];
 
   return (
-    <div>
+    <div
+      className={
+        skipOffscreenLayout && !expanded
+          ? "[content-visibility:auto] [contain-intrinsic-block-size:auto_112px] @min-[1100px]:[contain-intrinsic-block-size:auto_80px] @min-[1400px]:[contain-intrinsic-block-size:auto_92px]"
+          : undefined
+      }
+    >
       <article
         data-surface="operate"
         role="button"
@@ -232,7 +242,7 @@ export const MatchCard = memo(function MatchCard({
         onContextMenu={onContextMenu && ((e) => onContextMenu(e, match))}
         className={`relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] light:[text-shadow:0_1px_8px_var(--theme-card)] items-center gap-x-2 gap-y-2 overflow-hidden rounded-inner border border-l-4 border-line py-2 hover:border-line-hover ${rowTone} @min-[1100px]:min-h-[80px] @min-[1400px]:min-h-[92px] @min-[1100px]:gap-y-0 @min-[1100px]:py-0 compact:gap-y-1 compact:py-1 compact:@min-[1100px]:min-h-[64px] compact:@min-[1400px]:min-h-[72px] compact:@min-[1100px]:py-0${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-8 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
       >
-        {splashKey && (
+        {splashArtEnabled && splashKey && (
           // A scrim keeps the text readable
           <div
             key={splashKey}

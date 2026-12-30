@@ -71,7 +71,7 @@ export function prefetchNavigation(path: string, account: string, modeQueue?: nu
         championId: readViewState("historyTab.champion", undefined),
         patch: readViewState("historyTab.patch", undefined),
         queue: localQueue("historyTab.queue"),
-        account: activeAccount,
+        account,
         sort: readViewState("historyTab.sort", undefined),
         sortDir: readViewState("historyTab.sortDir", "desc"),
         favorites: readViewState("historyTab.favorites", false),

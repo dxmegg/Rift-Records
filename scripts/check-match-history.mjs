@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { matchMoments } from "../src/renderer/lib/matchMoments.ts";
 import { HISTORY_PRESETS_KEY, parseHistoryPresets } from "../src/renderer/lib/historyPresets.ts";
+import {
+  getAccountsWithData,
+  invalidateAccountsCache,
+} from "../src/renderer/hooks/useChampions.ts";
 import { matchPageKey } from "../src/renderer/hooks/useMatches.ts";
 import {
   analyzeRuneHistory,
@@ -18,6 +22,26 @@ import {
   getPrefetchedIpc,
   discardPrefetch,
 } from "../src/renderer/hooks/useIpc.ts";
+
+{
+  const first = Promise.withResolvers();
+  const second = Promise.withResolvers();
+  const requests = [first.promise, second.promise];
+  globalThis.window = { api: { listAccountsWithData: () => requests.shift() } };
+  try {
+    const stale = getAccountsWithData();
+    invalidateAccountsCache();
+    const fresh = getAccountsWithData();
+    first.reject(new Error("Old request failed"));
+    await assert.rejects(stale, /Old request failed/);
+    assert.equal(getAccountsWithData(), fresh);
+    second.resolve([]);
+    assert.deepEqual(await fresh, []);
+  } finally {
+    invalidateAccountsCache();
+    delete globalThis.window;
+  }
+}
 
 {
   assert.equal(HISTORY_PRESETS_KEY.startsWith("view:"), false);
