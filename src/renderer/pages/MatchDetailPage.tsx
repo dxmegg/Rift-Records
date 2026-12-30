@@ -53,7 +53,7 @@ export default function MatchDetailPage() {
     loading,
     error,
     refetch,
-  } = useScopedIpc<MatchDetail>(
+  } = useScopedIpc<MatchDetail | null>(
     () =>
       validGameId
         ? window.api.getMatchDetail(parsedGameId, account)
@@ -70,7 +70,7 @@ export default function MatchDetailPage() {
   );
 
   // Peaks are stored apart from the live snapshot, so either one makes the view worth showing
-  const peaksQuery = useScopedIpc<unknown[]>(
+  const peaksQuery = useScopedIpc(
     () => (validGameId ? window.api.getGameStatPeaks(parsedGameId) : Promise.resolve([])),
     [gameId],
   );
@@ -113,15 +113,20 @@ export default function MatchDetailPage() {
   const showAugments = players.some((p) => p.augments.length > 0);
   const arena = new Set(players.map(teamOf)).size > 2;
   const sharePlayer = home ?? focus;
-  const moments =
-    hasTimeline && timelineQuery.data && focus
-      ? matchMoments(
-          timelineQuery.data.events,
-          focus.participantId,
-          getChampionName(champData, focus.championId),
-          minimapForGameMode(detail?.game.game_mode) === minimapForGameMode("CLASSIC"),
-        )
-      : [];
+  const timeline = timelineQuery.data;
+  const classic = minimapForGameMode(detail?.game.game_mode) === minimapForGameMode("CLASSIC");
+  const moments = useMemo(
+    () =>
+      active === "overview" && hasTimeline && timeline && focus
+        ? matchMoments(
+            timeline.events,
+            focus.participantId,
+            getChampionName(champData, focus.championId),
+            classic,
+          )
+        : [],
+    [active, hasTimeline, timeline, focus, champData, classic],
+  );
   const moment =
     selectedMoment?.gameId === parsedGameId && selectedMoment.playerId === focus?.participantId
       ? selectedMoment.moment
@@ -279,14 +284,25 @@ export default function MatchDetailPage() {
                 )}
                 {active === "live" && (
                   <>
-                    <LiveGameData gameId={parsedGameId} />
+                    {liveQuery.data && <LiveGameData key={parsedGameId} data={liveQuery.data} />}
                     <section className="flex flex-col gap-3">
                       <MatchHeading
                         title="Your stats at the end of this game."
                         note="Recorded live while you played"
                       />
                       <MatchPanel>
-                        <PeakStats gameId={parsedGameId} championId={detail.stats.champion_id} />
+                        {peaksQuery.error ? (
+                          <p role="status" className="text-body text-lol-text">
+                            Could not load recorded stats.
+                          </p>
+                        ) : (
+                          <PeakStats
+                            key={parsedGameId}
+                            gameId={parsedGameId}
+                            championId={detail.stats?.champion_id}
+                            recordedPeaks={peaksQuery.loading ? null : (peaksQuery.data ?? [])}
+                          />
+                        )}
                       </MatchPanel>
                     </section>
                   </>

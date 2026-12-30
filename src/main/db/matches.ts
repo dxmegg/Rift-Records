@@ -1,5 +1,5 @@
 import { OWNER_STAT_COLUMNS } from "./ingest";
-import type { GameRecord, MatchSummary } from "../../shared/api";
+import type { GameRecord, MatchDetail, MatchSummary } from "../../shared/api";
 import { EOG_COLUMNS, eogExtras, findEogPlayer } from "../../shared/eog";
 import { getEogBlock } from "./eog";
 import { allGoldSwings, goldSwingsOf } from "./gold-swings";
@@ -729,7 +729,7 @@ function readMatchParticipants(
   });
 }
 
-export function getMatchDetail(gameId: number, account?: string): any {
+export function getMatchDetail(gameId: number, account?: string): MatchDetail | null {
   const row = db
     .prepare(`
       SELECT game_id, queue_id, game_mode, game_creation, game_duration,
@@ -748,9 +748,10 @@ export function getMatchDetail(gameId: number, account?: string): any {
           )
           .get(gameId, account)
       : undefined;
-  const stats =
-    tracked ??
-    db.prepare(`SELECT game_id, ${columns} FROM player_stats WHERE game_id=? LIMIT 1`).get(gameId);
+  const stats = (tracked ??
+    db
+      .prepare(`SELECT game_id, ${columns} FROM player_stats WHERE game_id=? LIMIT 1`)
+      .get(gameId)) as MatchDetail["stats"];
   const augments = tracked
     ? db
         .prepare(`SELECT a.game_id, a.slot, a.augment_id FROM match_participant_augments a
@@ -774,14 +775,16 @@ export function getMatchDetail(gameId: number, account?: string): any {
       : null,
     game,
     stats,
-    augments,
+    augments: augments as MatchDetail["augments"],
     viewPuuid: tracked ? account : game.puuid,
     participants: readMatchParticipants(gameId, game.queue_id, rawText, eog),
-    teams: db.prepare("SELECT * FROM match_teams WHERE game_id = ? ORDER BY team_id").all(gameId),
+    teams: db
+      .prepare("SELECT * FROM match_teams WHERE game_id = ? ORDER BY team_id")
+      .all(gameId) as MatchDetail["teams"],
     bans: db
       .prepare(`SELECT team_id, champion_id FROM match_bans
         WHERE game_id = ? AND champion_id > 0 ORDER BY team_id, pick_turn LIMIT 40`)
-      .all(gameId),
+      .all(gameId) as MatchDetail["bans"],
     postGame: getPostGameKinds(gameId),
   };
 }

@@ -80,8 +80,7 @@ html:not([data-theme="light"]) :is(nav, aside, nav *, aside *)::-webkit-scrollba
   background: rgba(255, 255, 255, 0.16);
 }
 
-/* Motion: the selection slides, match rows arrive one after another.
-   The global Animations switch and reduced motion already cut transitions. */
+/* Motion: the selection slides. The Animations switch and reduced motion cut transitions. */
 aside nav,
 .rr-slide {
   position: relative;
@@ -123,21 +122,4 @@ html:not([data-theme="light"])
   .rr-slide
   > :is([aria-pressed="true"], [aria-selected="true"]).bg-button {
   box-shadow: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion="off"]) .rr-rows > *:not(.card-returned) {
-    animation: rise-in 0.3s var(--motion-ease) backwards;
-  }
-  .rr-rows > :nth-child(2) {
-    animation-delay: 40ms;
-  }
-  .rr-rows > :nth-child(3) {
-    animation-delay: 80ms;
-  }
-  .rr-rows > :nth-child(4) {
-    animation-delay: 120ms;
-  }
-  .rr-rows > :nth-child(n + 5) {
-    animation-delay: 160ms;
-  }
 }

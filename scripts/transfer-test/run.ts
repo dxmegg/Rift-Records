@@ -46,7 +46,6 @@ import {
   saveLiveGameData,
   getChampionStatsAll,
   getChampionAllyStats,
-  getDashboardData,
   getTrendsData,
   getTrendsAugments,
   getScoreSpread,
@@ -1298,8 +1297,8 @@ for (const [teams, size, queue, cutoff] of [
   };
   assert.ok(insertGameFull(arena, ALICE, "lcu"));
   assert.ok(insertGameFull(arena, BOB, "lcu"));
-  assert.equal(getMatchDetail(arenaId).stats.win, 1, `ingest ${teams}×${size}`);
-  assert.equal(getMatchDetail(arenaId, BOB).stats.win, 0);
+  assert.equal(getMatchDetail(arenaId)?.stats?.win, 1, `ingest ${teams}×${size}`);
+  assert.equal(getMatchDetail(arenaId, BOB)?.stats?.win, 0);
   arenaGameIds.push(arenaId);
 }
 for (const table of ["player_stats", "tracked_game_stats", "match_participants"]) {
@@ -1309,12 +1308,11 @@ setSetting("score_formula_version", "old");
 assert.ok(await checkScoreBackfill());
 for (const arenaId of arenaGameIds) {
   const detail = getMatchDetail(arenaId);
-  assert.equal(detail.stats.win, 1);
-  assert.equal(getMatchDetail(arenaId, BOB).stats.win, 0);
+  assert.ok(detail);
+  assert.equal(detail.stats?.win, 1);
+  assert.equal(getMatchDetail(arenaId, BOB)?.stats?.win, 0);
   assert.deepEqual(
-    detail.participants
-      .slice(0, 3)
-      .map((p: { damageSelfMitigated: number | null }) => p.damageSelfMitigated),
+    detail.participants.slice(0, 3).map((p) => p.damageSelfMitigated),
     [null, 0, 1000],
   );
   const inputRows = db
@@ -1328,8 +1326,8 @@ for (const arenaId of arenaGameIds) {
       .map((p) => p.damageSelfMitigated),
     [null, 0, 1000],
   );
-  assert.equal(detail.participants.find((p: { puuid: string }) => p.puuid === ALICE).win, true);
-  assert.equal(detail.participants.find((p: { puuid: string }) => p.puuid === BOB).win, false);
+  assert.equal(detail.participants.find((p) => p.puuid === ALICE)?.win, true);
+  assert.equal(detail.participants.find((p) => p.puuid === BOB)?.win, false);
 }
 assert.equal(getMatchHistory(10, 0, { queue: ARENA_QUEUE_IDS, result: "win" }).total, 3);
 // A lean list is the same games without what needs the stored payload
@@ -1368,7 +1366,7 @@ const livePayload = {
   },
   series: [],
 };
-setCachedDashboard("live-test", getDashboardData());
+setCachedDashboard("live-test", reads.getHomeDashboard(ALICE, "full", undefined));
 assert.ok(getCachedDashboard("live-test"));
 // A checkpoint keeps the cache, the save at game end clears it
 saveLiveGameData(liveId, ALICE, livePayload);
@@ -1382,45 +1380,64 @@ assert.equal(getCachedDashboard("live-test"), undefined);
     participantId: i + 1,
     puuid: `sample-${i}`,
     riotId: "",
-    championId: i + 1,
+    championId: i === 0 ? 200 : i + 1,
     teamId: i < 5 ? 100 : 200,
   }));
   const samples = new Map<string, Record<string, number>>();
-  collectTimelineRaw(
+  const frames = [
     {
-      participants: roster.toReversed(),
-      frames: [
-        {
-          timestamp: 60_000,
-          participantFrames: Object.fromEntries(
-            roster.map(({ participantId }) => [
-              participantId,
-              {
-                participantId,
-                currentGold: participantId === 10 ? 1800 : 0,
-                championStats: { healthMax: 2000, armor: 50, healthRegen: 32, abilityHaste: 500 },
-              },
-            ]),
-          ),
-        },
-      ],
+      timestamp: 60_000,
+      participantFrames: Object.fromEntries(
+        roster.map(({ participantId }) => [
+          participantId,
+          {
+            participantId,
+            currentGold: participantId === 10 ? 1800 : 0,
+            championStats: {
+              healthMax: 2000,
+              armor: 50,
+              healthRegen: 32,
+              abilityHaste: 500,
+              powerMax: participantId === 1 ? 25000 : 800,
+            },
+          },
+        ]),
+      ),
     },
-    roster,
-    (puuid) => {
-      const stats = {};
-      samples.set(puuid, stats);
-      return stats;
-    },
-  );
+  ];
+  const sample = (puuid: string) => {
+    const stats = {};
+    samples.set(puuid, stats);
+    return stats;
+  };
+  collectTimelineRaw({ participants: roster.toReversed(), frames }, roster, sample);
   assert.equal(samples.size, 10);
   assert.deepEqual(samples.get("sample-9"), {
     raw_maxHealth: 2000,
     raw_armor: 50,
     raw_healthRegenRate: 3.2,
+    raw_resourceMax: 800,
     raw_effectiveHpPhysical: 3000,
     raw_gold: 1800,
   });
   assert.equal(samples.get("sample-0")?.raw_gold, 0);
+  assert.equal(samples.get("sample-0")?.raw_resourceMax, undefined);
+  const identified = new Map(samples);
+  samples.clear();
+  collectTimelineRaw({ frames }, roster, sample);
+  assert.equal(samples.size, 0);
+  collectTimelineRaw({ frames }, roster, sample, true);
+  assert.deepEqual(samples, identified);
+  for (const invalid of [{ puuid: "" }, { participantId: 11 }, { participantId: 1.5 }]) {
+    samples.clear();
+    collectTimelineRaw(
+      { frames },
+      [{ ...roster[0], ...invalid }, ...roster.slice(1)],
+      sample,
+      true,
+    );
+    assert.equal(samples.size, 0);
+  }
 
   const live = normalizeLiveSnapshot(
     {
@@ -1497,7 +1514,13 @@ const withoutTelemetry = searched.participants.map(
 Object.assign(withoutTelemetry[0], { playerAugment1: 111 });
 Object.assign(withoutTelemetry[5], { playerAugment1: 222 });
 const sparseMatch = { ...searched, participants: withoutTelemetry };
+assert.equal(getMatchDetail(3001), null);
 assert.ok(insertGameFull(sparseMatch, BOB, "search-import", true));
+assert.ok(getMatchDetail(3001)?.participants.length);
+assert.equal(getMatchDetail(3001)?.stats, undefined);
+const storedPayload = () =>
+  db.prepare("SELECT raw_gz FROM games WHERE game_id = 3001 LIMIT 1").pluck().get();
+const payloadBeforeAdoption = storedPayload();
 db.prepare(
   "UPDATE match_participants SET time_cc_others = 10, total_cc_dealt = 40, total_heal_on_teammates = 20, total_damage_shielded_on_teammates = 30 WHERE game_id = 3001",
 ).run();
@@ -1522,6 +1545,7 @@ const savedTelemetry = () =>
     .raw()
     .all();
 assert.ok(insertGameFull(ownMatch, ALICE, "lcu"));
+assert.deepEqual(storedPayload(), payloadBeforeAdoption);
 const expectedTelemetry = [
   [0, 0, 0, 0],
   [7, 14, 7, 7],
@@ -1563,6 +1587,7 @@ for (const [gameId, complete, hasEog] of [
   await recalculateAllScores();
   const players = getMatchParticipants(gameId);
   const detail = getMatchDetail(gameId);
+  assert.ok(detail);
   assert.equal(detail.surrender, !complete);
   assert.ok(!("raw_gz" in detail.game));
   assert.deepEqual(detail.participants, players);
@@ -1583,6 +1608,7 @@ for (const raw of [
 ]) {
   db.prepare("UPDATE games SET raw_gz = ? WHERE game_id = 3212").run(raw);
   const damagedDetail = getMatchDetail(3212);
+  assert.ok(damagedDetail);
   assert.equal(damagedDetail.surrender, false);
   assert.equal(damagedDetail.participants.length, 9);
   assert.equal(damagedDetail.accountXp?.earned, 200);
@@ -1942,6 +1968,24 @@ assert.equal(dayTrends.summaryStats.longestActiveStreak, 4);
 assert.deepEqual(dayTrends.streaks.currentStreak, { type: "L", count: 2 });
 if (zone === undefined) delete process.env.TZ;
 else process.env.TZ = zone;
+
+// ---- Records uses the same eligible games for multikill totals and averages ----
+await openDb("records-tutorials");
+await seed();
+const tutorialQueues = [2000, 2010, 2020];
+for (const queueId of tutorialQueues) {
+  const tutorial = { ...game(queueId, BOB, "untracked"), queueId };
+  assert.ok(insertGameFull(tutorial, BOB, "lcu"));
+}
+const setDoubles = db.prepare("UPDATE tracked_game_stats SET double_kills = ? WHERE game_id = ?");
+assert.equal(setDoubles.run(2, 1001).changes, 1);
+for (const queueId of tutorialQueues) assert.equal(setDoubles.run(10, queueId).changes, 1);
+const aramRecords = reads.getRecords(450, "all");
+const allRecords = reads.getRecords(undefined, "all");
+assert.ok(aramRecords.totalGames > 0);
+assert.equal(allRecords.totalGames, aramRecords.totalGames);
+assert.equal(allRecords.multikillTotals?.doubles, 2);
+assert.equal(reads.getRecords(tutorialQueues, "all").totalGames, 0);
 
 // ---- Home sessions keep one row per match and preserve each account's result ----
 await openDb("home-session");
@@ -2752,11 +2796,36 @@ for (const [period, kept] of [
 ] as const) {
   const detail = getOwnedItemDetail([226617], undefined, 2400, ALICE, period);
   assert.equal(detail.picks > 0, kept);
+  assert.equal(detail.timedPicks, 0);
   assert.equal(detail.avgBuyTimeMs, null);
   const list = getAugmentStatsWithChampions(undefined, 2400, ALICE, period);
   assert.equal(list.augments.length > 0, kept);
   assert.equal(getAugmentDetail(25, undefined, 2400, ALICE, period).picks > 0, kept);
 }
+db.exec("SAVEPOINT item_variants");
+db.prepare("UPDATE tracked_game_stats SET item1 = 6617 WHERE game_id = 2001 AND puuid = ?").run(
+  ALICE,
+);
+const insertItemPurchase = db.prepare(
+  `INSERT INTO match_timeline_events (game_id, event_index, timestamp_ms, event_type, participant_id, item_id)
+   SELECT game_id, ?, ?, 'ITEM_PURCHASED', participant_id, ? FROM match_participants
+   WHERE game_id = 2001 AND puuid = ?`,
+);
+insertItemPurchase.run(100, 120_000, 226617, ALICE);
+insertItemPurchase.run(101, 60_000, 6617, ALICE);
+const groupedItem = getOwnedItemStats(undefined, 2400, ALICE, undefined, { 226617: 6617 }).find(
+  (row) => row.item_id === 6617,
+);
+const groupedDetail = getOwnedItemDetail([6617, 226617], undefined, 2400, ALICE);
+assert.deepEqual(
+  [groupedItem?.picks, groupedItem?.timedPicks, groupedItem?.avgBuyTimeMs],
+  [1, 1, 60_000],
+);
+assert.deepEqual(
+  [groupedDetail.picks, groupedDetail.timedPicks, groupedDetail.avgBuyTimeMs],
+  [1, 1, 60_000],
+);
+db.exec("ROLLBACK TO item_variants; RELEASE item_variants");
 const championItem = getChampionItemStats(
   mayhem.participants[0].championId,
   undefined,
@@ -3685,19 +3754,25 @@ assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), []);
   const owned = rawLadderGame(0, Infinity, 2, 2);
   assert.ok(owned);
   assert.equal(owned.sourceAt, 2);
-  assert.deepEqual(ladderRawPatch(owned, null, completed).participants, [
+  assert.deepEqual((await ladderRawPatch(owned, null, completed)).participants, [
     { puuid: ALICE, stats: {}, fastestCompletedItem: { itemId: 103, ms: 4523 } },
   ]);
-  assert.deepEqual(ladderRawPatch(owned, null).participants, []);
-  assert.deepEqual(ladderRawPatch(owned, null, undefined, false, true).participants, [
+  assert.deepEqual((await ladderRawPatch(owned, null)).participants, []);
+  assert.deepEqual((await ladderRawPatch(owned, null, undefined, false, true)).participants, [
     { puuid: ALICE, stats: {}, skillOrder: "QW" },
   ]);
 
-  assert.deepEqual(ladderRawPatch(owned, null, completed, true).participants[0]?.itemTimes, [
-    { itemId: 103, ms: 4523 },
-    { itemId: 104, ms: 6000 },
-  ]);
-  assert.deepEqual(ladderRawPatch({ ...owned, platform: "na1" }, null, completed).participants, []);
+  assert.deepEqual(
+    (await ladderRawPatch(owned, null, completed, true)).participants[0]?.itemTimes,
+    [
+      { itemId: 103, ms: 4523 },
+      { itemId: 104, ms: 6000 },
+    ],
+  );
+  assert.deepEqual(
+    (await ladderRawPatch({ ...owned, platform: "na1" }, null, completed)).participants,
+    [],
+  );
   markRawLadderAttempt(2, owned.sourceAt);
   assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 2), []);
 }
@@ -3949,6 +4024,118 @@ assert.deepEqual(
     noteGameflowPhase(null);
     Date.now = now;
     globalThis.fetch = realFetch;
+  }
+}
+
+// A batch-capable server takes the same eligible match with its timeline in gzip.
+{
+  const now = Date.now;
+  const uploads: unknown[] = [];
+  const fallbackAttempts: (number | "batch")[] = [];
+  let batchFails: "entry" | "http" | undefined;
+  let offset = 3_000_000;
+  Date.now = () => now() + offset;
+  setSetting("ladder_completed_item_since", "");
+  db.prepare("DELETE FROM ladder_uploads WHERE game_id = 2").run();
+  const receipt = "6a24456d-f11c-4099-81ed-03284c3c0d0f";
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/api/health")) {
+      return Response.json(
+        { ok: true },
+        {
+          headers: {
+            "Rift-Ladder-Batch-Ingest": "1",
+            "Rift-Ladder-Raw-Records": "1",
+            "Rift-Ladder-Skill-Order": "1",
+          },
+        },
+      );
+    }
+    if (String(url).endsWith("/api/ingest")) {
+      if (batchFails && typeof init?.body === "string") {
+        const { match } = JSON.parse(init.body);
+        fallbackAttempts.push(match.gameId);
+        return new Response("{}", {
+          status: batchFails === "http" && match.gameId === 2 ? 503 : 201,
+        });
+      }
+      assert.equal(new Headers(init?.headers).get("Content-Encoding"), "gzip");
+      assert.ok(init?.body instanceof Uint8Array);
+      const { games } = JSON.parse(zlib.gunzipSync(init.body).toString("utf8"));
+      if (batchFails) {
+        assert.deepEqual(
+          games.map(({ match }: { match: { gameId: number } }) => match.gameId),
+          [2, 6],
+        );
+        fallbackAttempts.push("batch");
+        return batchFails === "http"
+          ? new Response("{}", { status: 503 })
+          : Response.json({
+              games: [
+                { status: "rejected" },
+                { gameId: 6, platform: games[1].match.platform, status: "created" },
+              ],
+            });
+      }
+      uploads.push(...games);
+      return Response.json({
+        games: games.map(({ match }: { match: { gameId: number; platform: string } }) => ({
+          gameId: match.gameId,
+          platform: match.platform,
+          status: "created",
+          requestId: receipt,
+        })),
+      });
+    }
+    return new Response("{}", { status: 503 });
+  };
+  try {
+    setSetting("hidden_accounts", JSON.stringify([ALICE]));
+    await sendPendingLadderGames();
+    assert.equal(uploads.length, 0);
+    setSetting("hidden_accounts", "[]");
+    await sendPendingLadderGames();
+    assert.equal(uploads.length, 1);
+    assert.deepEqual((uploads[0] as { raw: { participants: unknown[] } }).raw.participants, [
+      { puuid: ALICE, stats: {}, skillOrder: "QW" },
+    ]);
+    assert.deepEqual(
+      db
+        .prepare("SELECT game_id, result FROM ladder_upload_receipts WHERE request_id = ? LIMIT 1")
+        .get(receipt),
+      { game_id: 2, result: "created" },
+    );
+
+    batchFails = "entry";
+    db.prepare("DELETE FROM ladder_uploads WHERE game_id IN (2, 6)").run();
+    await sendPendingLadderGames();
+    assert.deepEqual(fallbackAttempts, ["batch", 2]);
+    assert.deepEqual(
+      db
+        .prepare(
+          "SELECT game_id, result FROM ladder_uploads WHERE game_id IN (2, 6) ORDER BY game_id",
+        )
+        .all(),
+      [
+        { game_id: 2, result: "recorded" },
+        { game_id: 6, result: "recorded" },
+      ],
+    );
+
+    offset += 70_000;
+    fallbackAttempts.length = 0;
+    batchFails = "http";
+    db.prepare("DELETE FROM ladder_uploads WHERE game_id IN (2, 6)").run();
+    await sendPendingLadderGames();
+    assert.deepEqual(fallbackAttempts, ["batch", 2, 6]);
+    assert.deepEqual(
+      db.prepare("SELECT game_id, result FROM ladder_uploads WHERE game_id IN (2, 6)").all(),
+      [{ game_id: 6, result: "recorded" }],
+    );
+  } finally {
+    Date.now = now;
+    globalThis.fetch = realFetch;
+    setSetting("ladder_skill_order_since", "");
   }
 }
 

@@ -32,29 +32,29 @@ function Avatar({ label, iconId, all }: { label: string; iconId?: number | null;
   );
 }
 
-// Active-account picker for the top bar; the list is always mounted so it can animate open and closed.
+// Active-account picker for the top bar.
 export function AccountMenu() {
   const [activeAccount, setActiveAccount] = useActiveAccount();
   const [accounts, setAccounts] = useState<AccountListItem[]>([]);
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    const apply = (next: AccountListItem[]) => {
-      if (!cancelled) setAccounts(next);
-    };
-    getAccountsWithData()
-      .then(apply)
-      .catch(() => apply([]));
-    const unsubscribe = window.api.onGamesUpdated(() => {
-      void window.api
-        .listAccountsWithData()
+    let requestId = 0;
+    const refresh = () => {
+      const id = ++requestId;
+      const apply = (next: AccountListItem[]) => {
+        if (id === requestId) setAccounts(next);
+      };
+      void getAccountsWithData()
         .then(apply)
         .catch(() => apply([]));
-    });
+    };
+    refresh();
+    const unsubscribe = window.api.onGamesUpdated(refresh);
     return () => {
-      cancelled = true;
+      requestId++;
       unsubscribe();
     };
   }, []);
@@ -65,7 +65,9 @@ export function AccountMenu() {
       if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key !== "Escape") return;
+      if (wrapRef.current?.contains(document.activeElement)) triggerRef.current?.focus();
+      setOpen(false);
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -81,6 +83,7 @@ export function AccountMenu() {
 
   const pick = (puuid: string) => {
     setActiveAccount(puuid);
+    triggerRef.current?.focus();
     setOpen(false);
   };
 
@@ -94,6 +97,7 @@ export function AccountMenu() {
   return (
     <div ref={wrapRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -111,85 +115,77 @@ export function AccountMenu() {
         />
       </button>
 
-      <div
-        aria-hidden={!open}
-        className={`rr-menu absolute right-0 top-full z-50 mt-2 w-[356px] p-2.5 origin-top-right transition-colors ease-out ${
-          open
-            ? "pointer-events-auto translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none -translate-y-1 scale-95 opacity-0"
-        }`}
-      >
-        <h2 className="px-3 py-2.5 text-title font-semibold text-lol-text-bright">
-          Saved accounts
-        </h2>
-        <div
-          role="listbox"
-          aria-label="Saved accounts"
-          className="max-h-[min(60vh,480px)] overflow-y-auto"
-        >
-          <button
-            type="button"
-            role="option"
-            aria-selected={isAll}
-            tabIndex={open ? 0 : -1}
-            onClick={() => pick(ALL_ACCOUNTS_SENTINEL)}
-            className={rowClass(isAll)}
+      {open && (
+        <div className="rr-menu rr-menu-in absolute right-0 top-full z-50 mt-2 w-[356px] origin-top-right p-2.5">
+          <h2 className="px-3 py-2.5 text-title font-semibold text-lol-text-bright">
+            Saved accounts
+          </h2>
+          <div
+            role="listbox"
+            aria-label="Saved accounts"
+            className="max-h-[min(60vh,480px)] overflow-y-auto"
           >
-            <Avatar label="All" all />
-            <span className="min-w-0 flex-1">
-              <span className="block text-body font-semibold leading-tight">All accounts</span>
-              <span className="mt-1 block text-caption leading-tight text-lol-text">
-                {accounts.length} accounts
-                {accounts[0]?.uniqueGameCount != null &&
-                  ` · ${formatNumber(accounts[0].uniqueGameCount)} games`}
-              </span>
-            </span>
-            <Selection active={isAll} />
-          </button>
-          {accounts.map((account) => {
-            const active = account.puuid === activeAccount;
-            return (
-              <button
-                key={account.puuid}
-                type="button"
-                role="option"
-                aria-selected={active}
-                tabIndex={open ? 0 : -1}
-                onClick={() => pick(account.puuid)}
-                className={rowClass(active)}
-              >
-                <Avatar label={accountName(account)} iconId={account.profileIconId} />
-                <span className="min-w-0 flex-1">
-                  <span
-                    className="block truncate text-body font-semibold text-lol-text-bright"
-                    title={accountName(account)}
-                  >
-                    {accountName(account)}
-                  </span>
-                  <span className="block text-caption text-lol-text">
-                    {account.platform && shortRegion(account.platform) + " · "}
-                    {formatNumber(account.gameCount)} games
-                    {account.decidedGames > 0 &&
-                      ` · ${((account.wins / account.decidedGames) * 100).toFixed(1)}% WR`}
-                  </span>
+            <button
+              type="button"
+              role="option"
+              aria-selected={isAll}
+              onClick={() => pick(ALL_ACCOUNTS_SENTINEL)}
+              className={rowClass(isAll)}
+            >
+              <Avatar label="All" all />
+              <span className="min-w-0 flex-1">
+                <span className="block text-body font-semibold leading-tight">All accounts</span>
+                <span className="mt-1 block text-caption leading-tight text-lol-text">
+                  {accounts.length} accounts
+                  {accounts[0]?.uniqueGameCount != null &&
+                    ` · ${formatNumber(accounts[0].uniqueGameCount)} games`}
                 </span>
-                <Selection active={active} />
-              </button>
-            );
-          })}
+              </span>
+              <Selection active={isAll} />
+            </button>
+            {accounts.map((account) => {
+              const active = account.puuid === activeAccount;
+              return (
+                <button
+                  key={account.puuid}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => pick(account.puuid)}
+                  className={rowClass(active)}
+                >
+                  <Avatar label={accountName(account)} iconId={account.profileIconId} />
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className="block truncate text-body font-semibold text-lol-text-bright"
+                      title={accountName(account)}
+                    >
+                      {accountName(account)}
+                    </span>
+                    <span className="block text-caption text-lol-text">
+                      {account.platform && shortRegion(account.platform) + " · "}
+                      {formatNumber(account.gameCount)} games
+                      {account.decidedGames > 0 &&
+                        ` · ${((account.wins / account.decidedGames) * 100).toFixed(1)}% WR`}
+                    </span>
+                  </span>
+                  <Selection active={active} />
+                </button>
+              );
+            })}
+          </div>
+          <Link
+            to="/settings"
+            state={{ tab: "accounts" }}
+            onClick={() => setOpen(false)}
+            className="mt-1 flex items-center gap-3 border-t border-line px-3 py-3 text-body font-semibold text-lol-text hover:text-lol-text-bright"
+          >
+            <Settings className="size-4" />
+            Manage accounts
+            <ArrowUpRight className="ml-auto size-4" />
+          </Link>
         </div>
-        <Link
-          to="/settings"
-          state={{ tab: "accounts" }}
-          tabIndex={open ? 0 : -1}
-          onClick={() => setOpen(false)}
-          className="mt-1 flex items-center gap-3 border-t border-line px-3 py-3 text-body font-semibold text-lol-text hover:text-lol-text-bright"
-        >
-          <Settings className="size-4" />
-          Manage accounts
-          <ArrowUpRight className="ml-auto size-4" />
-        </Link>
-      </div>
+      )}
     </div>
   );
 }

@@ -4,7 +4,8 @@ import { QualityValue } from "./QualityValue";
 import { useNavigate } from "react-router-dom";
 import type { MatchListItem } from "../../shared/api";
 import { isArenaQueue, isAugmentQueue, qualityMode } from "../../shared/queues";
-import { useChampionData, useRuneData } from "../hooks/useChampions";
+import { useAugmentData, useChampionData, useItemData, useRuneData } from "../hooks/useChampions";
+import { useSplashArtEnabled } from "../hooks/useAppearance";
 import { CHAMPION_CENTERED_URL } from "../lib/constants";
 import { ChevronRightIcon } from "./icons";
 import { MatchCardDetails } from "./MatchCardDetails";
@@ -20,9 +21,9 @@ import {
 } from "../lib/format";
 import { parseRuneIds, splitRuneSelections } from "../lib/runes";
 import { parseAugmentIds } from "./AugmentGrid";
-import AugmentIcon from "./AugmentIcon";
+import { AugmentIconView } from "./AugmentIcon";
 import ChampionIcon from "./ChampionIcon";
-import ItemIcon from "./ItemIcon";
+import { ItemIconView } from "./ItemIcon";
 import { queueLabel } from "./QueueSelect";
 import RuneIcon from "./RuneIcon";
 import { RuneCompact } from "./RuneSetup";
@@ -157,6 +158,7 @@ export const MatchCard = memo(function MatchCard({
   returned,
   open: expanded = false,
   onToggle,
+  skipOffscreenLayout = false,
 }: {
   match: MatchListItem;
   championName: string;
@@ -167,10 +169,13 @@ export const MatchCard = memo(function MatchCard({
   // With onToggle the card opens its details in place; without it a click goes to the match page
   open?: boolean;
   onToggle?: (match: MatchListItem) => void;
+  skipOffscreenLayout?: boolean;
 }) {
   const navigate = useNavigate();
+  const itemData = useItemData(match.game_version);
   const runeData = useRuneData();
   const splashKey = useChampionData()[match.champion_id]?.key;
+  const splashArtEnabled = useSplashArtEnabled();
   const isRemake = match.is_remake === 1;
   const isWin = !!match.win;
   const tone = isRemake ? "remake" : isWin ? "win" : "loss";
@@ -179,8 +184,6 @@ export const MatchCard = memo(function MatchCard({
   const pctOf = (v: number, max: number) => (max > 0 ? Math.min(100, (v / max) * 100) : 0);
   const ratio = kdaRatio(match.kills, match.deaths, match.assists);
   const augmentIds = parseAugmentIds(match.augment_ids).slice(0, 6);
-  // The wide layout's augment column holds two icons side by side; 5-6 get three smaller rows
-  const augmentCols = Math.min(augmentIds.length, 2) || 1;
   const runeIds = parseRuneIds(match.rune_ids);
   const runeSetup = splitRuneSelections(runeIds, match.primary_style, match.secondary_style);
   const items = [match.item0, match.item1, match.item2, match.item3, match.item4, match.item5];
@@ -222,7 +225,13 @@ export const MatchCard = memo(function MatchCard({
   }[tone];
 
   return (
-    <div>
+    <div
+      className={
+        skipOffscreenLayout && !expanded
+          ? "[content-visibility:auto] [contain-intrinsic-block-size:auto_112px] @min-[1100px]:[contain-intrinsic-block-size:auto_80px] @min-[1400px]:[contain-intrinsic-block-size:auto_92px]"
+          : undefined
+      }
+    >
       <article
         data-surface="operate"
         role="button"
@@ -233,9 +242,10 @@ export const MatchCard = memo(function MatchCard({
         onContextMenu={onContextMenu && ((e) => onContextMenu(e, match))}
         className={`relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] light:[text-shadow:0_1px_8px_var(--theme-card)] items-center gap-x-2 gap-y-2 overflow-hidden rounded-inner border border-l-4 border-line py-2 hover:border-line-hover ${rowTone} @min-[1100px]:min-h-[80px] @min-[1400px]:min-h-[92px] @min-[1100px]:gap-y-0 @min-[1100px]:py-0 compact:gap-y-1 compact:py-1 compact:@min-[1100px]:min-h-[64px] compact:@min-[1400px]:min-h-[72px] compact:@min-[1100px]:py-0${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-8 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
       >
-        {splashKey && (
+        {splashArtEnabled && splashKey && (
           // A scrim keeps the text readable
           <div
+            key={splashKey}
             aria-hidden="true"
             className="pointer-events-none absolute inset-y-0 left-12 -z-10 w-[40%] overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_30%,black_45%,transparent)]"
           >
@@ -246,7 +256,7 @@ export const MatchCard = memo(function MatchCard({
               decoding="async"
               className={`h-full w-full object-cover object-[50%_32%] ${isRemake ? "opacity-20 grayscale" : "opacity-60 light:opacity-40"}`}
               onError={(e) => {
-                e.currentTarget.style.display = "none";
+                e.currentTarget.parentElement?.setAttribute("hidden", "");
               }}
             />
             <div className="absolute inset-0 bg-black/25" />
@@ -374,33 +384,15 @@ export const MatchCard = memo(function MatchCard({
         <div className="col-span-2 flex items-center gap-2 @min-[1100px]:col-span-1">
           <div className="grid grid-cols-3 gap-1 @min-[1400px]:[zoom:1.2]">
             {items.map((id, i) => (
-              <ItemIcon key={i} itemId={id ?? 0} size={34} patch={match.game_version} />
+              <ItemIconView key={i} itemId={id ?? 0} size={34} item={itemData[id ?? 0]} />
             ))}
           </div>
-          <ItemIcon itemId={match.item6 ?? 0} size={34} patch={match.game_version} />
+          <ItemIconView itemId={match.item6 ?? 0} size={34} item={itemData[match.item6 ?? 0]} />
         </div>
 
         <div className="col-span-3 flex items-center justify-start @min-[1100px]:col-span-1 @min-[1100px]:justify-center">
           {isAugmentQueue(match.queue_id) ? (
-            <div
-              // One row in the compact layout, the balanced block in the wide one
-              className={`grid gap-1 ${augmentIds.length > 4 ? "@min-[1100px]:[zoom:0.76] @min-[1400px]:[zoom:0.92]" : "@min-[1400px]:[zoom:1.2]"} [grid-template-columns:repeat(var(--all),34px)] @min-[1100px]:[grid-template-columns:repeat(var(--cols),34px)]`}
-              style={
-                {
-                  "--all": Math.max(augmentIds.length, 1),
-                  "--cols": augmentCols,
-                } as CSSProperties
-              }
-            >
-              {augmentIds.map((id, i) => (
-                <div
-                  key={i}
-                  className="size-[34px] overflow-hidden rounded-tile border border-lol-border"
-                >
-                  <AugmentIcon augmentId={id} size={34} patch={match.game_version} />
-                </div>
-              ))}
-            </div>
+            <MatchAugments ids={augmentIds} patch={match.game_version} />
           ) : (
             <RuneCompact
               runeIds={runeIds}
@@ -455,3 +447,28 @@ export const MatchCard = memo(function MatchCard({
     </div>
   );
 });
+
+function MatchAugments({ ids, patch }: { ids: number[]; patch?: string | null }) {
+  const data = useAugmentData(patch);
+  return (
+    <div
+      // One row in the compact layout, two columns in the wide one.
+      className={`grid gap-1 ${ids.length > 4 ? "@min-[1100px]:[zoom:0.76] @min-[1400px]:[zoom:0.92]" : "@min-[1400px]:[zoom:1.2]"} [grid-template-columns:repeat(var(--all),34px)] @min-[1100px]:[grid-template-columns:repeat(var(--cols),34px)]`}
+      style={
+        {
+          "--all": Math.max(ids.length, 1),
+          "--cols": Math.min(Math.max(ids.length, 1), 2),
+        } as CSSProperties
+      }
+    >
+      {ids.map((id, index) => (
+        <div
+          key={index}
+          className="size-[34px] overflow-hidden rounded-tile border border-lol-border"
+        >
+          <AugmentIconView augmentId={id} size={34} patch={patch} aug={data[id]} />
+        </div>
+      ))}
+    </div>
+  );
+}

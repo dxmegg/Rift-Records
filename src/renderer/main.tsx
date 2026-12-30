@@ -7,6 +7,7 @@ import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { initAppearance } from "./hooks/useAppearance";
 import { invalidateAccountsCache } from "./hooks/useChampions";
+import { invalidateMatchPages } from "./hooks/useMatches";
 import { initShowAllMode } from "./hooks/useShowAllMode";
 import {
   ACTIVE_ACCOUNT_KEY,
@@ -16,7 +17,8 @@ import {
   getLastAccount,
 } from "./lib/accountsEvent";
 import { APPEARANCE_KEYS } from "./lib/appearance";
-import { ACTIVE_MODE_KEY, applyMode, parseMode } from "./lib/dataMode";
+import { ACTIVE_MODE_KEY, applyMode, MODES, parseMode } from "./lib/dataMode";
+import { prefetchNavigation } from "./lib/navigationPrefetch";
 import { initViewState } from "./lib/viewState";
 import { fadeInImages } from "./lib/motion";
 import { dbg } from "../shared/debug";
@@ -32,6 +34,11 @@ console.error = (...args: unknown[]) => {
   const owners = React.captureOwnerStack?.();
   printError(...fillPlaceholders(args), ...(owners ? [owners] : []));
 };
+
+// Decode the preloaded face while startup settings are read.
+void document.fonts.load('14px "Geist Variable"').catch(() => {
+  // The stylesheet's fallback fonts still cover the interface.
+});
 
 const root = createRoot(document.getElementById("root")!);
 fadeInImages();
@@ -49,6 +56,7 @@ window.api
 
 // Before any page listens, so the reload that follows asks for the accounts again
 window.api?.onGamesUpdated?.(invalidateAccountsCache);
+window.api?.onGamesUpdated?.(invalidateMatchPages);
 
 // A merge, import or restore can change the selected account behind the window's back
 window.api?.onGamesUpdated?.(async () => {
@@ -79,8 +87,13 @@ Promise.resolve(window.api?.getDebugEnabled?.())
     initViewState(remember !== "false");
     initShowAllMode(showAll);
     initAppearance(appearance);
-    applyMode(parseMode(mode));
-    applyAccount(account ?? ALL_ACCOUNTS_SENTINEL);
+    const activeMode = parseMode(mode);
+    const activeAccount = account ?? ALL_ACCOUNTS_SENTINEL;
+    applyMode(activeMode);
+    applyAccount(activeAccount);
+    if (window.location.hash.split("?")[0] === "#/match-history") {
+      prefetchNavigation("/match-history", activeAccount, MODES[activeMode].queue);
+    }
     root.render(
       <ErrorBoundary>
         <App />

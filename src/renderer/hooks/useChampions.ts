@@ -47,11 +47,13 @@ export function getChampionDataVersion(): Promise<string> {
 }
 
 export function getAccountsWithData(): Promise<AccountListItem[]> {
-  accountsWithDataPromise ??= window.api.listAccountsWithData().catch((err) => {
-    accountsWithDataPromise = null;
-    throw err;
+  if (accountsWithDataPromise) return accountsWithDataPromise;
+  const pending = window.api.listAccountsWithData();
+  accountsWithDataPromise = pending;
+  void pending.catch(() => {
+    if (accountsWithDataPromise === pending) accountsWithDataPromise = null;
   });
-  return accountsWithDataPromise;
+  return pending;
 }
 
 export function invalidateAccountsCache(): void {
@@ -108,7 +110,7 @@ export function useChampionData(): ChampionData {
 // patches pass nothing and get "latest", which is what they want anyway.
 export function useAugmentData(patch?: string | null): AugmentData {
   const key = patch || "latest";
-  const [data, setData] = useState<AugmentData>(() => augCaches.get(key) ?? {});
+  const [data, setData] = useState<AugmentData>(() => augCaches.get(key) ?? EMPTY_CATALOG);
 
   useEffect(() => {
     const cached = augCaches.get(key);
@@ -116,7 +118,7 @@ export function useAugmentData(patch?: string | null): AugmentData {
       setData(cached);
       return;
     }
-    setData({});
+    setData(EMPTY_CATALOG);
     let promise = augPromises.get(key);
     if (!promise) {
       // Derived from key rather than patch so the effect depends on one value.
@@ -127,9 +129,12 @@ export function useAugmentData(patch?: string | null): AugmentData {
     let active = true;
     promise
       .then((d) => {
-        if (Object.keys(d).length > 0) augCaches.set(key, d);
-        else augPromises.delete(key);
-        if (active) setData(d);
+        if (hasData(d)) {
+          augCaches.set(key, d);
+          if (active) setData(d);
+        } else {
+          augPromises.delete(key);
+        }
       })
       .catch(() => {
         // A rejected promise left in the map would never be asked for again
@@ -171,7 +176,7 @@ export function useSummonerSpellData() {
 // placeholder as an item CommunityDragon has no entry for.
 export function useItemData(patch?: string | null): ItemData {
   const key = patch || "latest";
-  const [items, setItems] = useState<ItemData>(() => itemCaches.get(key) ?? {});
+  const [items, setItems] = useState<ItemData>(() => itemCaches.get(key) ?? EMPTY_CATALOG);
 
   useEffect(() => {
     const cached = itemCaches.get(key);
@@ -179,7 +184,7 @@ export function useItemData(patch?: string | null): ItemData {
       setItems(cached);
       return;
     }
-    setItems({});
+    setItems(EMPTY_CATALOG);
     let promise = itemPromises.get(key);
     if (!promise) {
       // Derived from key rather than patch so the effect depends on one value.
@@ -190,9 +195,12 @@ export function useItemData(patch?: string | null): ItemData {
     let active = true;
     promise
       .then((d) => {
-        if (Object.keys(d).length > 0) itemCaches.set(key, d);
-        else itemPromises.delete(key);
-        if (active) setItems(d);
+        if (hasData(d)) {
+          itemCaches.set(key, d);
+          if (active) setItems(d);
+        } else {
+          itemPromises.delete(key);
+        }
       })
       .catch(() => {
         // A rejected promise left in the map would never be asked for again

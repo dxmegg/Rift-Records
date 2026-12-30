@@ -200,7 +200,7 @@ The scope chooser is available in the top bar with the rail expanded or collapse
 
 ### Motion
 
-CSS owns the shared 180ms hover, 220ms popup and ease-out curve. The rail highlight and grouped filter underline slide at 250ms. Clickable cards may lift 4px and shortcut tiles 3px. Tables and dense regions use tone for hover. Sections can enter in sequence, and match rows using `.rr-rows` stagger their entry. The Animations switch and system reduced motion suppress decorative transitions, with loading spinners retained. [Motion CSS](src/renderer/global.css) · [Motion helpers](src/renderer/lib/motion.ts)
+CSS owns the shared 180ms hover, 220ms popup and ease-out curve. The rail highlight and grouped filter underline slide at 250ms. Clickable cards may lift 4px and shortcut tiles 3px. Tables and dense regions use tone for hover. Sections can enter in sequence. Match History rows appear together without individual entrance animations. The Animations switch and system reduced motion suppress decorative transitions, with loading spinners retained. [Motion CSS](src/renderer/global.css) · [Motion helpers](src/renderer/lib/motion.ts)
 
 ## Elevation & Depth
 

@@ -4,7 +4,12 @@ import { damageToAll } from "../../../shared/match-extras";
 import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import { allGoldSwings } from "../gold-swings";
 import { NO_STATS_QUEUE_IDS } from "../../../shared/queues";
-import type { OtherPlayersStats, RecordsData, StatRecord } from "../../../shared/api";
+import type {
+  DashboardData,
+  OtherPlayersStats,
+  RecordsData,
+  StatRecord,
+} from "../../../shared/api";
 import { ARENA_QUEUE_IDS, QUEUE_LABELS } from "../../../shared/queues";
 import {
   applyQueueFilter,
@@ -121,7 +126,7 @@ export function getDashboardData(
   },
   timePeriod?: "24h" | "7d" | "30d" | "full",
   includeTeamShares = true,
-): any {
+): DashboardData {
   const source = statsSource(filters?.account, filters?.championId != null ? "champion" : "game");
   const where: string[] = ["g.is_remake = 0", source.accountFilter];
   const params: any[] = filters?.account && filters.account !== "all" ? [filters.account] : [];
@@ -210,7 +215,7 @@ export function getDashboardData(
     ORDER BY g.game_creation DESC
     LIMIT 250
   `)
-    .all(...queryParams);
+    .all(...queryParams) as DashboardData["recentForm"];
 
   const recentStreakRows = db
     .prepare(`
@@ -249,7 +254,7 @@ export function getDashboardData(
     ORDER BY games DESC
     LIMIT 20
   `)
-    .all(...queryParams);
+    .all(...queryParams) as DashboardData["topChampions"];
 
   // Five champions with the most of each multikill
   const mkRows = db
@@ -453,8 +458,11 @@ export function getRecords(
     () => {
       if (account === undefined) account = "all";
       const source = statsSource(account, "account");
-      const where = ["g.is_remake = 0"];
-      where.push(source.accountFilter);
+      const where = [
+        "g.is_remake = 0",
+        source.accountFilter,
+        `g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`,
+      ];
       const params: any[] = account && account !== "all" ? [account] : [];
       applyQueueFilter(where, params, queue);
       const timeFilter = applyTimeFilter(timePeriod);
@@ -684,7 +692,6 @@ export function getRecords(
       };
 
       for (const r of rows) {
-        if (NO_STATS_QUEUE_IDS.includes(r.queue_id)) continue;
         track("kills", r.kills, r);
         track("deaths", r.deaths, r);
         track("assists", r.assists, r);
@@ -849,7 +856,6 @@ export function getRecords(
       );
       const counted = new Set<number>();
       for (const r of byDate) {
-        if (NO_STATS_QUEUE_IDS.includes(r.queue_id)) continue;
         const milestoneContext = {
           championId: r.champion_id,
           gameCreation: r.game_creation,

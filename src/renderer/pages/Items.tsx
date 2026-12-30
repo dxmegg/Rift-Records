@@ -28,6 +28,7 @@ import { LoadingSkeleton } from "../components/LoadingSkeleton";
 import { qualityMode } from "../../shared/queues";
 import { formatNumber, formatPatch } from "../lib/format";
 import { PageHeader } from "../components/SplashHero";
+import { StatsScope } from "../components/StatsScope";
 
 type ItemClass = "All" | "AD" | "AP" | "Tank" | "Boots" | "Other";
 
@@ -99,6 +100,7 @@ type Row = {
   trend?: number;
   minor: boolean;
   buyMs: number | null;
+  timedPicks: number;
   price: number | undefined;
 };
 // Fewer picks than this and a win rate is not ranked
@@ -320,6 +322,7 @@ export default function Items() {
         minor: row.isTrinket,
         trend: patchTrend(newest.get(name), previous.get(name)),
         buyMs: row.avgBuyTimeMs ?? null,
+        timedPicks: row.timedPicks ?? 0,
         price: itemData[row.item_id]?.price,
       };
     });
@@ -483,7 +486,8 @@ export default function Items() {
       key: "buy",
       label: "Avg. buy",
       value: (r) => r.buyMs,
-      render: (r) => (r.buyMs != null ? formatBuyTime(r.buyMs) : "—"),
+      render: (r) =>
+        r.buyMs != null ? `${formatBuyTime(r.buyMs)} (${r.timedPicks}/${r.games})` : "—",
     },
     {
       key: "price",
@@ -511,8 +515,6 @@ export default function Items() {
               </span>
               <i aria-hidden className="h-[1em] w-px bg-white/25" />
               <span>{patch ? `Patch ${formatPatch(patch)}` : "All patches"}</span>
-              <i aria-hidden className="h-[1em] w-px bg-white/25" />
-              <span>{timePeriod === "full" ? "All time" : `Last ${timePeriod}`}</span>
             </span>
           }
           actions={
@@ -522,6 +524,11 @@ export default function Items() {
               <PeriodButtons value={timePeriod} onChange={setTimePeriod} />
             </>
           }
+        />
+        <StatsScope
+          account={account}
+          queue={scopedQueue}
+          period={timePeriod === "full" ? "All time" : `Last ${timePeriod}`}
         />
         {!loading && error && (
           <div className="flex flex-wrap items-center gap-2 text-body text-lol-text">

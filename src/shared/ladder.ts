@@ -324,7 +324,7 @@ export function rawCoverageLabel(coverage?: LadderRawCoverage) {
       ? "Timeline samples"
       : coverage.source === "live-items"
         ? "Live Client · patch-priced"
-        : "Recorded player only";
+        : "Active player recording";
   return `${source} · ${coverage.observed}/${coverage.matches * 10} player slots`;
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AccountListItem, HomeAccountFilter, HomeTimePeriod } from "../../shared/api";
 import { HomeDashboard } from "../components/HomeDashboard";
+import { HomeDownloadStatus } from "../components/HomeDownloadStatus";
 import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useScopedIpc } from "../hooks/useIpc";
 import { getAccountsWithData } from "../hooks/useChampions";
@@ -37,18 +38,21 @@ export default function Home() {
   }, []);
 
   return (
-    <HomeDashboard
-      account={account}
-      queue={queue}
-      onQueueChange={setQueue}
-      timePeriod={timePeriod}
-      onTimePeriodChange={setTimePeriod}
-      dashboard={dashboard}
-      loading={loading}
-      refreshing={isFetching && isPlaceholderData}
-      failed={error !== null && !loading}
-      onRetry={() => void refetch()}
-      savedAccounts={savedAccounts}
-    />
+    <>
+      <HomeDownloadStatus />
+      <HomeDashboard
+        account={account}
+        queue={queue}
+        onQueueChange={setQueue}
+        timePeriod={timePeriod}
+        onTimePeriodChange={setTimePeriod}
+        dashboard={dashboard}
+        loading={loading}
+        refreshing={isFetching && isPlaceholderData}
+        failed={error !== null && !loading}
+        onRetry={() => void refetch()}
+        savedAccounts={savedAccounts}
+      />
+    </>
   );
 }

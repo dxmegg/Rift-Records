@@ -290,22 +290,24 @@ export function insertGameFull(
 
   const tx = db.transaction(() => {
     const ownerPuuidForGamesRow = foreign ? "" : puuid;
-    const result = insertGameStmt.run(
-      gameData.gameId,
-      gameData.queueId,
-      gameData.gameMode,
-      gameData.gameCreation,
-      gameData.gameDuration,
-      isRemake,
-      ownerPuuidForGamesRow,
-      gameVersion,
-      source,
-      packRaw(gameData),
-    );
+    const inserted =
+      !stored &&
+      insertGameStmt.run(
+        gameData.gameId,
+        gameData.queueId,
+        gameData.gameMode,
+        gameData.gameCreation,
+        gameData.gameDuration,
+        isRemake,
+        ownerPuuidForGamesRow,
+        gameVersion,
+        source,
+        packRaw(gameData),
+      ).changes > 0;
     // Shown in Diagnostics: when a match last arrived, not when it was played
-    if (result.changes > 0 && !options.batch) setSetting("last_game_added_at", String(Date.now()));
+    if (inserted && !options.batch) setSetting("last_game_added_at", String(Date.now()));
 
-    if (result.changes === 0) {
+    if (!inserted) {
       // The game payload is shared, but its owner line is not. A second
       // tracked account must still be retained when this game was seen before.
       // writeParticipants is safe here: it deletes and replaces this game's

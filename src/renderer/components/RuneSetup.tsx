@@ -195,9 +195,13 @@ export function FullTreeContents({
   );
 }
 
+function CompactTreeContents(props: Omit<Parameters<typeof FullTreeContents>[0], "treeData">) {
+  const treeData = useRuneTreeData();
+  return <FullTreeContents {...props} treeData={treeData} />;
+}
+
 export function RuneCompact({ children, ...props }: RuneSetupProps & { children?: ReactNode }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const treeData = useRuneTreeData();
   const setup = splitRuneSelections(props.runeIds, props.primaryStyle, props.secondaryStyle);
   const compact = (
     <span
@@ -222,10 +226,9 @@ export function RuneCompact({ children, ...props }: RuneSetupProps & { children?
         <span>Runes</span>
         <span className="text-lol-text">Full setup</span>
       </div>
-      <FullTreeContents
+      <CompactTreeContents
         setup={{ ...setup, statShardIds: props.statShardIds }}
         data={props.runeData}
-        treeData={treeData}
         version={props.version}
       />
     </div>

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.15 (2026-12-30)
+
+- Faster startup and smoother match history.
+- Match cards keep their state during pagination.
+- Item purchase times and manual download status are more reliable.
+- Records use eligible matches only.
+- Ladder uploads use compressed batches and retry rejected matches individually.
+
 ## 1.3.14 (2026-12-28)
 
 - Add notes and tags to matches, filter Match History by tag, and save named views of frequently used history filters.

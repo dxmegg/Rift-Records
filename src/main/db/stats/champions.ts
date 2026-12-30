@@ -7,6 +7,7 @@ import type {
   ChampionSkillOrder,
   ChampionSkillOrdersResult,
   ChampionQueueStat,
+  ChampionRecordsResult,
   GlobalChampionDetail,
 } from "../../../shared/api";
 import {
@@ -30,17 +31,7 @@ export interface ChampionRoleStat {
   wins: number;
 }
 
-export interface ChampionRecord {
-  key: string;
-  label: string;
-  value: number;
-  gameId: number | null;
-  gameDuration?: number;
-}
-
-export interface ChampionRecordsResult {
-  records: ChampionRecord[];
-}
+export type { ChampionRecord, ChampionRecordsResult } from "../../../shared/api";
 
 export function getChampionStatsAll(
   patch?: string,

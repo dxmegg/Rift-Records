@@ -133,7 +133,7 @@ function ratingOf(p: MatchParticipantRecord) {
 const teamOf = (p: MatchParticipantRecord) => p.playerSubteamId || p.teamId;
 
 function ScoreWindow({ gameId, account, participantId }: ScoreTarget) {
-  const { data, loading, refetch } = useIpc<MatchDetail>(
+  const { data, loading, refetch } = useIpc<MatchDetail | null>(
     () => window.api.getMatchDetail(gameId, account),
     [gameId, account],
   );
@@ -419,6 +419,26 @@ export function Breakdown({
       </div>
 
       {showPlaystyle && weights && <p className="mt-4 text-[14px]">{weights}</p>}
+      {plain && (
+        <p className="mt-1.5 text-body">
+          {place != null && breakdown.lobbyRank && (
+            <span>
+              Lobby rank: {ordinal(place)} of {breakdown.lobbyRank.size}.{" "}
+            </span>
+          )}
+          {rows.length > 0 && (
+            <span>
+              Most category points:{" "}
+              {[...rows]
+                .sort((a, b) => b.points - a.points)
+                .slice(0, 3)
+                .map((row) => `${COMPONENT_LABELS[row.key]} (+${row.points.toFixed(1)})`)
+                .join(", ")}
+              .
+            </span>
+          )}
+        </p>
+      )}
       {(strongest || costliest) && (
         <p className="mt-1.5 text-[16px] text-lol-text-bright">
           {strongest && (

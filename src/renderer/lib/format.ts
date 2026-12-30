@@ -51,6 +51,12 @@ export function formatTimeAgo(timestamp: number): string {
 }
 
 const DAY_MS = 86_400_000;
+const shortDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
+const shortDateWithYear = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
 
 // The app's one date format: relative for the last week ("today", "3 days ago"),
 // then "4 Dec", and "12 Mar 2025" once it is more than a year old
@@ -60,11 +66,9 @@ export function formatDate(timestamp: number, now = Date.now()): string {
   if (days === 0) return "today";
   if (days === 1) return "yesterday";
   if (days > 1 && days < 7) return `${days} days ago`;
-  return new Date(timestamp).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    ...(now - timestamp > 365 * DAY_MS && { year: "numeric" }),
-  });
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return date.toString();
+  return (now - timestamp > 365 * DAY_MS ? shortDateWithYear : shortDate).format(date);
 }
 
 // The full date and time, for hover titles next to a formatDate value

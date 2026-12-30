@@ -1,37 +1,49 @@
 import { useEffect, useState } from "react";
-import type { LiveStatRecord } from "../../../shared/api";
+import type { ElectronAPI, LiveStatRecord } from "../../../shared/api";
 import { PEAK_GROUPS, PEAK_ROWS, formatPeak, penetrationPercent } from "../../lib/liveStats";
 import { StatIcon } from "./shared";
 
 // Sustain has only a few rows, so it shares its column: the four columns end up about equally long
 const COLUMNS = [["offense"], ["defense"], ["sustain", "utility"], ["score"]];
+type StatPeaks = Awaited<ReturnType<ElectronAPI["getGameStatPeaks"]>>;
 
 // The stats you ended one game with, the peak where it was higher, and your best peak on that champion
 // so a new record stands out.
-export function PeakStats({ gameId, championId }: { gameId: number; championId: number }) {
-  const [peaks, setPeaks] = useState<Array<{ stat: string; peak: number; final: number }>>([]);
-  const [loaded, setLoaded] = useState(false);
+export function PeakStats({
+  gameId,
+  championId,
+  recordedPeaks,
+}: {
+  gameId: number;
+  championId?: number;
+  recordedPeaks?: StatPeaks | null;
+}) {
+  const [fetchedPeaks, setPeaks] = useState<StatPeaks | null>(null);
+  const [failed, setFailed] = useState(false);
   const [records, setRecords] = useState<Map<string, LiveStatRecord>>(new Map());
+  const peaks = recordedPeaks === undefined ? fetchedPeaks : recordedPeaks;
 
   useEffect(() => {
+    if (recordedPeaks !== undefined) return;
     let cancelled = false;
-    setPeaks([]);
-    setLoaded(false);
+    setPeaks(null);
+    setFailed(false);
     // Saved from the first sample of the game on, so an empty answer after it is final
-    window.api
-      .getGameStatPeaks(gameId)
-      .catch(() => [])
-      .then((rows) => {
-        if (cancelled) return;
-        setPeaks(rows);
-        setLoaded(true);
-      });
+    window.api.getGameStatPeaks(gameId).then(
+      (rows) => {
+        if (!cancelled) setPeaks(rows);
+      },
+      () => {
+        if (!cancelled) setFailed(true);
+      },
+    );
     return () => {
       cancelled = true;
     };
-  }, [gameId]);
+  }, [gameId, recordedPeaks]);
 
   useEffect(() => {
+    if (championId === undefined || !peaks?.length) return;
     let cancelled = false;
     window.api
       .getStatRecords({ championId })
@@ -42,12 +54,17 @@ export function PeakStats({ gameId, championId }: { gameId: number; championId: 
     return () => {
       cancelled = true;
     };
-    // Re-read once this game's stats arrive, since they may be the new record
-  }, [championId, peaks.length]);
+  }, [championId, gameId, peaks]);
 
+  if (failed)
+    return (
+      <p role="status" className="text-body text-lol-text">
+        Could not load recorded stats.
+      </p>
+    );
+  if (!peaks) return <p className="text-body text-lol-text">Loading stats…</p>;
   const peakBy = new Map(peaks.map((r) => [r.stat, r.peak]));
   const finalBy = new Map(peaks.map((r) => [r.stat, r.final]));
-  if (!loaded) return <p className="text-body text-lol-text">Loading stats…</p>;
   if (peakBy.size === 0) {
     return (
       <p className="text-body text-lol-text">

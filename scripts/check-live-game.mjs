@@ -511,6 +511,11 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     assert.equal(saves[0][2].itemLog[0].p, "gone");
     // The live view gets only your own purchases, not the whole lobby's
     assert.ok(getLiveHistory().log.items.every((e) => e.p !== "gone"));
+    assert.equal(getLiveHistory().series[0].t, 1);
+    assert.deepEqual(getLiveHistory(10).series, []);
+    assert.deepEqual(getLiveHistory(10).log, getLiveHistory().log);
+    assert.equal(getLiveHistory(10).log.from, 1);
+    assert.deepEqual(getLiveHistory(9).series, getLiveHistory().series);
     assert.equal(globalThis.__liveRecorderFixture.peaks.abilityPower, 9999);
     // An item the list does not know asks for a fresh list, once however often it is seen
     response = rawGame(25);

@@ -332,7 +332,21 @@ export function Rail({ collapsed }: { collapsed: boolean }) {
     }, 80);
   };
   useEffect(() => {
-    navRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+    const root = navRef.current;
+    const active = root?.querySelector('[data-active="true"]');
+    if (!active) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        observer.disconnect();
+        if (entry && entry.intersectionRatio < 1) active.scrollIntoView({ block: "nearest" });
+      },
+      { root },
+    );
+    observer.observe(active);
+    return () => {
+      observer.disconnect();
+      observer.takeRecords();
+    };
   }, [pathname, compact]);
   const isPageActive = (to: string) =>
     isPathActive(pathname, to) || (to === "/match-history" && pathname.startsWith("/match/"));

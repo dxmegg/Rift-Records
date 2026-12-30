@@ -328,7 +328,7 @@ function restoreRecording(into: Recording) {
 }
 
 // What the recorder has of the running game, for a screen that was opened after it began
-export function getLiveHistory() {
+export function getLiveHistory(hydratedGameId?: number) {
   if (!recording) return null;
   const me = recording.snapshot?.players.find((p) => p.isMe);
   const mine = me ? livePlayerKey(me) : null;
@@ -337,9 +337,13 @@ export function getLiveHistory() {
     log: {
       skills: recording.skillLog,
       items: recording.itemLog.filter((e) => e.p === mine),
+      from: recording.series[0]?.t,
     },
     peaks: recording.peaks,
-    series: recording.series.map(({ t, ORDER, CHAOS }) => ({ t, ORDER, CHAOS })),
+    series:
+      recording.gameId === hydratedGameId
+        ? []
+        : recording.series.map(({ t, ORDER, CHAOS }) => ({ t, ORDER, CHAOS })),
   };
 }
 

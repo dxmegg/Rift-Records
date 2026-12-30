@@ -19,6 +19,10 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.15**
+
+- **(IMPROVED)** Faster startup and match history, more reliable item timing and Records, and batched Ladder uploads with individual retries.
+
 **1.3.14**
 
 - **(NEW)** Match notes, tags and named history views.
@@ -42,14 +46,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 - **(NEW)** Shared ARAM rune setups power the Rift Ladder rune tier list and champion builds.
 - **(IMPROVED)** Live Games counts unique lobbies.
-
-**1.3.10**
-
-- **(IMPROVED)** Last Game and Match Details share a match header and a compact rating badge. Last Game includes a team preview.
-- **(IMPROVED)** A more compact online ranking, with a five-game entry threshold.
-- **(NEW)** Account records and shortest and longest matches for complete lobbies.
-- **(IMPROVED)** Easier browsing on Rift Ladder, from champions and augments to matches and player profiles.
-- **(FIXED)** Hidden-account handling for live sharing and ranking history across account IDs.
 
 ## Features
 

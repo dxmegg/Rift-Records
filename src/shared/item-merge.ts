@@ -8,6 +8,7 @@ type Counted = {
   deaths?: number;
   assists?: number;
   avgBuyTimeMs?: number | null;
+  timedPicks?: number;
 };
 
 // Keeps the most picked id of each name and adds the others to it.
@@ -25,7 +26,7 @@ export function mergeItemsByName<T extends Counted>(
   return [...groups.values()]
     .map((group) => {
       const timed = group.filter((r) => r.avgBuyTimeMs != null);
-      const timedPicks = timed.reduce((n, r) => n + r.picks, 0);
+      const timedPicks = timed.reduce((n, r) => n + (r.timedPicks ?? r.picks), 0);
       const combat = group.every((r) => r.kills != null && r.deaths != null && r.assists != null)
         ? group.reduce(
             (s, r) => ({
@@ -41,8 +42,10 @@ export function mergeItemsByName<T extends Counted>(
         ...combat,
         picks: group.reduce((n, r) => n + r.picks, 0),
         wins: group.reduce((n, r) => n + r.wins, 0),
+        timedPicks,
         avgBuyTimeMs: timedPicks
-          ? timed.reduce((n, r) => n + r.avgBuyTimeMs! * r.picks, 0) / timedPicks
+          ? timed.reduce((n, r) => n + (r.avgBuyTimeMs ?? 0) * (r.timedPicks ?? r.picks), 0) /
+            timedPicks
           : null,
       };
     })

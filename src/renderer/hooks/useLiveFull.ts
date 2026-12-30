@@ -75,13 +75,18 @@ export function useLiveFull({ paused, demo }: { paused: boolean; demo: boolean }
       }
       // The log is read every time; the series and peaks once per game, as soon as the recorder has them
       const { gameId } = after;
-      if (gameId !== null && after.snapshot) {
-        const recorded = await window.api.getLiveHistory().catch(() => null);
+      if (!paused && gameId !== null && after.snapshot) {
+        const recorded = await window.api.getLiveHistory(recordedFor.current ?? undefined).catch(
+          // A recording may finish while the request is in flight.
+          () => null,
+        );
         if (cancelled) return;
-        // Paused means the whole screen stands still, the log included
-        if (recorded?.gameId === gameId && !paused)
-          setLog({ ...recorded.log, from: recorded.series[0]?.t });
-        if (recorded?.gameId === gameId && recordedFor.current !== gameId) {
+        if (recorded?.gameId === gameId) setLog(recorded.log);
+        if (
+          recorded?.gameId === gameId &&
+          recordedFor.current !== gameId &&
+          recorded.series.length > 0
+        ) {
           recordedFor.current = gameId;
           setHistory((prev) => withRecorded(prev, recorded.series).slice(-HISTORY_MAX));
           setPeaks((prev) => maxValues(prev, recorded.peaks));

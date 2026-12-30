@@ -70,8 +70,11 @@ export function DayHeader({ day, partial }: { day: MatchDay; partial?: boolean }
   );
 }
 
+const sessionClock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+
 function clock(ms: number) {
-  return new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const date = new Date(ms);
+  return Number.isNaN(date.getTime()) ? date.toString() : sessionClock.format(date);
 }
 
 function sessionHours(s: MatchSession) {
