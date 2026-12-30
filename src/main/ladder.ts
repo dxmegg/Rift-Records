@@ -391,7 +391,8 @@ async function sendFreshBatch(
   if (!response || !consentCurrent()) return "stop";
   if (response.status === 401) setSetting("ladder_token", "");
   if (response.status === 403) blocked = true;
-  if (response.status === 400 || response.status === 413) {
+  // Retry individually so a server error on one match cannot pin the whole batch.
+  if (response.status === 400 || response.status === 413 || response.status >= 500) {
     supportsBatchIngest = false;
     return "legacy";
   }
