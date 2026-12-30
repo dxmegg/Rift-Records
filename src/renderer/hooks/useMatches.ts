@@ -179,7 +179,8 @@ export function useMatches(
               // Safe to narrow: the key was joined from these same values
               multikills: multikillsKey ? (multikillsKey.split(",") as MultikillType[]) : [],
             });
-        if (id !== requestId.current) return;
+        // An update can shift offsets before the queued refresh runs.
+        if (id !== requestId.current || (!reset && revision !== matchPagesRevision)) return;
         if (reset) {
           if (revision === matchPagesRevision) remember(key, result);
           dataRevision.current = revision;
