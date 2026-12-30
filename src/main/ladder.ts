@@ -1,7 +1,7 @@
 // The online ARAM Mayhem and ARAM rankings: asks for consent once, then sends the games played after it,
 // and reads the public leaderboard.
 // The token and the sent match never go to a log.
-import { setImmediate } from "node:timers/promises";
+import { setImmediate, setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import { app, type BrowserWindow } from "electron";
@@ -41,7 +41,8 @@ import {
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM } from "../shared/queues";
 
 const compress = promisify(gzip);
-const BATCH_GAMES = 25;
+const BATCH_GAMES = 50;
+const BATCH_RETRY_DELAY_MS = 1_000;
 const RETRY_EVERY_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 15_000;
 const RETRY_FAILED_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -102,6 +103,7 @@ let telemetryCheck: { until: number; ready: Promise<boolean> } | undefined;
 let lastTelemetrySupport = false;
 let supportsBatchIngest = false;
 let supportsRawRecords = false;
+let supportsRawBatch = false;
 let supportsCompletedItems = false;
 let supportsItemTimes = false;
 let supportsSkillOrder = false;
@@ -113,6 +115,7 @@ function ladderSupportsTelemetry(refresh = false): Promise<boolean> {
         if (!response?.ok) return !refresh && lastTelemetrySupport;
         supportsBatchIngest = response.headers.get("Rift-Ladder-Batch-Ingest") === "1";
         supportsRawRecords = response.headers.get("Rift-Ladder-Raw-Records") === "1";
+        supportsRawBatch = response.headers.get("Rift-Ladder-Raw-Records-Batch") === "1";
         supportsCompletedItems = response.headers.get("Rift-Ladder-Completed-Item") === "1";
         supportsItemTimes = response.headers.get("Rift-Ladder-Item-Times") === "1";
         supportsSkillOrder = response.headers.get("Rift-Ladder-Skill-Order") === "1";
@@ -182,6 +185,12 @@ const timedOut = new Set<number>();
 // The server refuses this installation; asking again before the next start is pointless
 let blocked = false;
 
+function nextLadderGames(since: number, aram: number, count: number, recordsOnly: boolean, telemetry: boolean) {
+  return pendingLadderGames(since, failed.size + held.size + count, aram, recordsOnly, telemetry)
+    .filter((id) => !failed.has(id) && !held.has(id))
+    .slice(0, count);
+}
+
 async function send(): Promise<void> {
   if (!sharing() || blocked) return;
   const telemetry = await ladderSupportsTelemetry();
@@ -189,13 +198,9 @@ async function send(): Promise<void> {
   while (!blocked && sharing() && errorsInRow < LADDER_MAX_SERVER_ERRORS) {
     const since = Number(getSetting("ladder_since") || Date.now());
     const aram = aramSince();
-    const next = (recordsOnly: boolean, count: number) =>
-      pendingLadderGames(since, failed.size + held.size + count, aram, recordsOnly, telemetry)
-        .filter((id) => !failed.has(id) && !held.has(id))
-        .slice(0, count);
-    const fresh = next(false, supportsBatchIngest ? BATCH_GAMES : 1);
+    const fresh = nextLadderGames(since, aram, supportsBatchIngest ? BATCH_GAMES : 1, false, telemetry);
     const recordsOnly = fresh.length === 0;
-    const gameId = fresh[0] ?? next(true, 1)[0];
+    const gameId = fresh[0] ?? nextLadderGames(since, aram, 1, true, telemetry)[0];
     if (gameId === undefined) return;
     const token = getSetting("ladder_token") || (!recordsOnly && (await register()));
     // The switch may have been turned off while registering.
@@ -259,10 +264,33 @@ let sending: Promise<void> | null = null;
 let pauseRawUntil = 0;
 const deferRawRecords = () => leagueBusy() || getStatus() === "connecting";
 
+function rawEpochs() {
+  return [
+    Number(getSetting("ladder_completed_item_since")),
+    Number(getSetting("ladder_item_times_since")),
+    Number(getSetting("ladder_skill_order_since")),
+  ] as const;
+}
+
+function hasPendingLadderUpload(): boolean {
+  const since = Number(getSetting("ladder_since") || Date.now());
+  const aram = aramSince();
+  if (nextLadderGames(since, aram, 1, false, false).length) return true;
+  // Only a new match can register an installation. Updates need the existing token.
+  if (!getSetting("ladder_token")) return false;
+  if (nextLadderGames(since, aram, 1, true, true).length) return true;
+  const now = Date.now();
+  if (deferRawRecords() || now < pauseRawUntil) return false;
+  const epochs = rawEpochs();
+  // An existing timeline can become eligible again when the server adds a new field.
+  const discover = epochs.some((epoch) => !epoch);
+  return pendingRawLadderGames(
+    since, aram, now - RETRY_EVERY_MS, discover ? now : Math.max(...epochs),
+  ).length > 0;
+}
+
 function rawUploadSupport() {
-  let itemsSince = Number(getSetting("ladder_completed_item_since"));
-  let timesSince = Number(getSetting("ladder_item_times_since"));
-  let skillsSince = Number(getSetting("ladder_skill_order_since"));
+  let [itemsSince, timesSince, skillsSince] = rawEpochs();
   // During a server rollback, keep newer fields eligible for a later pass.
   if (
     (itemsSince && !supportsCompletedItems) ||
@@ -351,7 +379,6 @@ async function sendFreshBatch(
 
   if (!games.length) return "stop";
   const packed = await compress(JSON.stringify({ games }));
-  if (!consentCurrent()) return "stop";
   const stillMatches = ({ match, uploaderPuuid }: BatchGame, eligible: typeof before) => {
     const row = eligible.get(match.gameId);
     return (
@@ -363,27 +390,33 @@ async function sendFreshBatch(
       row.roster === JSON.stringify(match.participants.map((p) => p.puuid))
     );
   };
-  const current = freshLadderBatch(ids, since, aram, resendSince);
-  if (games.some((game) => held.has(game.match.gameId) || !stillMatches(game, current))) {
-    return "stop";
-  }
-
+  const init = {
+    headers: {
+      "content-type": "application/json",
+      "content-encoding": "gzip",
+      authorization: `Bearer ${token}`,
+    },
+    body: new Uint8Array(packed),
+  };
   let timedOut = false;
-  const response = await request(
-    "/api/ingest",
-    {
-      headers: {
-        "content-type": "application/json",
-        "content-encoding": "gzip",
-        authorization: `Bearer ${token}`,
+  let response: Response | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (!consentCurrent()) return "stop";
+    const current = freshLadderBatch(ids, since, aram, resendSince);
+    if (games.some((game) => held.has(game.match.gameId) || !stillMatches(game, current))) {
+      return "stop";
+    }
+    response = await request(
+      "/api/ingest",
+      init,
+      () => {
+        timedOut = true;
       },
-      body: new Uint8Array(packed),
-    },
-    () => {
-      timedOut = true;
-    },
-    45_000,
-  );
+      45_000,
+    );
+    if (response?.status !== 503 || attempt === 1) break;
+    await sleep(BATCH_RETRY_DELAY_MS);
+  }
   if (!consentCurrent()) return "stop";
   // A timeout or server error on one match must not pin the whole batch.
   if (
@@ -483,10 +516,34 @@ async function sendRawRecords(): Promise<void> {
   const support = rawUploadSupport();
   if (!support) return;
   const { itemsSince, resendSince } = support;
+  const active = () => consentCurrent() && !deferRawRecords();
+  const sameMatch = (game: NonNullable<ReturnType<typeof rawLadderGame>>) => {
+    const latest = rawLadderGame(since, aram, game.gameId, resendSince);
+    return latest &&
+      latest.uploaderPuuid === game.uploaderPuuid &&
+      latest.version === game.version &&
+      latest.platform === game.platform &&
+      latest.duration === game.duration &&
+      latest.roster === game.roster;
+  };
+  const rawHeaders = { "content-type": "application/json", authorization: `Bearer ${token}` };
+  const pauseOnFailure = (response: Response | null) => {
+    if (response?.status === 403) {
+      blocked = true;
+      return true;
+    }
+    if (response?.status !== 429) return false;
+    const header = response.headers.get("Retry-After");
+    const delay = header === null ? 0
+      : /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+    pauseRawUntil = Date.now() + (Number.isFinite(delay) && delay > 0 ? delay : RETRY_EVERY_MS);
+    return true;
+  };
   const missingCatalogs = new Set<string | null>();
   const pending = pendingRawLadderGames(since, aram, Date.now() - RETRY_EVERY_MS, resendSince);
+  const uploads: { patch: RawPatch; game: NonNullable<ReturnType<typeof rawLadderGame>>; doneAt: number }[] = [];
   for (const { gameId } of pending) {
-    if (deferRawRecords()) return;
+    if (!active()) return;
     const game = rawLadderGame(since, aram, gameId, resendSince);
     if (!game) continue;
     let items: Awaited<ReturnType<typeof loadRecordItems>> = null;
@@ -499,7 +556,7 @@ async function sendRawRecords(): Promise<void> {
         missingCatalogs.add(game.version);
       }
     }
-    if (deferRawRecords() || !consentCurrent()) return;
+    if (!active()) return;
     const current = rawLadderGame(since, aram, gameId, resendSince);
     if (
       !current ||
@@ -514,53 +571,85 @@ async function sendRawRecords(): Promise<void> {
       supportsItemTimes,
       supportsSkillOrder,
     );
-    if (deferRawRecords() || !consentCurrent()) return;
-    const latest = rawLadderGame(since, aram, gameId, resendSince);
+    if (!active()) return;
+    const roster = JSON.parse(current.roster) as string[];
     if (
-      !latest ||
-      latest.uploaderPuuid !== current.uploaderPuuid ||
-      latest.version !== current.version ||
-      latest.platform !== current.platform ||
-      latest.roster !== current.roster ||
-      !patch.participants.every((p) => (JSON.parse(latest.roster) as string[]).includes(p.puuid))
+      !sameMatch(current) ||
+      !patch.participants.every((p) => roster.includes(p.puuid))
     )
       continue;
+    const doneAt = needsCatalog && !items ? 0 : current.sourceAt;
     if (patch.participants.length > 0) {
-      const response = await request("/api/raw-records", {
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify(patch),
-      });
-      if (!consentCurrent()) return;
-      if (response?.status === 403) {
-        blocked = true;
-        return;
-      }
-      if (response?.status === 429) {
-        const header = response.headers.get("Retry-After");
-        const delay =
-          header === null
-            ? 0
-            : /^\d+$/.test(header)
-              ? Number(header) * 1000
-              : Date.parse(header) - Date.now();
-        pauseRawUntil = Date.now() + (Number.isFinite(delay) && delay > 0 ? delay : RETRY_EVERY_MS);
-        return;
-      }
-      if (!response?.ok) {
-        markRawLadderAttempt(gameId, 0);
-        // A rejected payload is specific to this match. The rest of the batch can still upload.
-        if (response && ladderAction(response.status) === "rejected") continue;
-        return;
-      }
+      uploads.push({ patch, game: current, doneAt });
+    } else {
+      markRawLadderAttempt(gameId, doneAt);
     }
-    markRawLadderAttempt(gameId, needsCatalog && !items ? 0 : current.sourceAt);
+  }
+  if (!uploads.length) return;
+  if (supportsRawBatch && uploads.length > 1) {
+    const packed = await compress(JSON.stringify({ games: uploads.map(({ patch }) => patch) }));
+    if (!active()) return;
+    if (uploads.every(({ game }) => sameMatch(game))) {
+      const response = await request("/api/raw-records", {
+        headers: { ...rawHeaders, "content-encoding": "gzip" },
+        body: new Uint8Array(packed),
+      });
+      if (!consentCurrent() || pauseOnFailure(response)) return;
+      if (response?.ok) {
+        const body: unknown = await response.json();
+        if (
+          !consentCurrent() ||
+          !body ||
+          typeof body !== "object" ||
+          !("games" in body) ||
+          !Array.isArray(body.games) ||
+          body.games.length !== uploads.length
+        ) return;
+        const results = body.games as { status?: unknown; gameId?: unknown; platform?: unknown }[];
+        if (results.some((result, index) =>
+          !result || (result.status !== "rejected" && (
+            result.status !== "updated" || result.gameId !== uploads[index].patch.gameId ||
+            result.platform !== uploads[index].patch.platform
+          )),
+        )) return;
+        for (const [index, { patch, doneAt }] of uploads.entries()) {
+          markRawLadderAttempt(patch.gameId, results[index].status === "updated" ? doneAt : 0);
+        }
+        return;
+      }
+      if (response?.status !== 400 && response?.status !== 404 && response?.status !== 413) {
+        for (const { patch } of uploads) markRawLadderAttempt(patch.gameId, 0);
+        return;
+      }
+      supportsRawBatch = false;
+    }
+  }
+  for (const { patch, game, doneAt } of uploads) {
+    if (!active()) return;
+    if (!sameMatch(game)) continue;
+    const response = await request("/api/raw-records", {
+      headers: rawHeaders,
+      body: JSON.stringify(patch),
+    });
+    if (!consentCurrent() || pauseOnFailure(response)) return;
+    if (!response?.ok) {
+      markRawLadderAttempt(patch.gameId, 0);
+      if (response && ladderAction(response.status) === "rejected") continue;
+      return;
+    }
+    markRawLadderAttempt(patch.gameId, doneAt);
   }
 }
 
 // One run at a time
 export function sendPendingLadderGames(): Promise<void> {
-  sending ??= send()
-    .then(sendRawRecords)
+  sending ??= Promise.resolve()
+    .then(async () => {
+      if (!sharing() || blocked) return;
+      if ((!telemetryCheck || telemetryCheck.until <= Date.now()) && !hasPendingLadderUpload()) return;
+      await send();
+      await sendRawRecords();
+    })
     // The database can close under a waiting upload (quit, restore)
     .catch((err: unknown) =>
       console.warn("[ladder] upload failed:", err instanceof Error ? err.name : "unknown"),
