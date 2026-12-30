@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.18 (2026-12-30)
+
+- Fixed a startup crash after installing Rift Records.
+
 ## 1.3.17 (2026-12-30)
 
 - Maintenance update.

@@ -24,7 +24,7 @@ import { useShowAllMode } from "../../hooks/useShowAllMode";
 import { useSessionGrouping } from "../../hooks/useSessionGrouping";
 import type { useActiveMode } from "../../hooks/useActiveMode";
 import { FilterSelect } from "../FilterSelect";
-import { Section, Switch } from "./parts";
+import { Button, Section, Switch } from "./parts";
 
 export function useGeneralSettings() {
   const [showAllMode, setShowAllMode] = useShowAllMode();
@@ -145,31 +145,36 @@ export function useGeneralSettings() {
 }
 
 function PresenceSharing() {
-  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [enabled, setEnabled] = useState<boolean | "pending" | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let active = true;
+    const unsubscribe = window.api.onPresenceSharingChanged((value) => {
+      setEnabled(value);
+      setError("");
+    });
     window.api
       .getPresenceSharing()
       .then((value) => {
-        if (active) setEnabled(value);
+        if (active) setEnabled((current) => current ?? value);
       })
       .catch(() => {
         if (active) setError("The online status setting could not be loaded.");
       });
     return () => {
       active = false;
+      unsubscribe();
     };
   }, []);
 
   if (enabled === null && !error) return null;
-  const toggle = async () => {
+  const save = async (choice: boolean) => {
     setSaving(true);
     setError("");
     try {
-      setEnabled(await window.api.setPresenceSharing(!enabled));
+      setEnabled(await window.api.setPresenceSharing(choice));
     } catch {
       setError("The online status setting could not be saved.");
     } finally {
@@ -194,12 +199,23 @@ function PresenceSharing() {
           </p>
         )}
       </div>
-      <Switch
-        label="Share online status"
-        checked={enabled ?? false}
-        disabled={enabled === null || saving}
-        onChange={() => void toggle()}
-      />
+      {enabled === "pending" ? (
+        <div className="flex shrink-0 gap-2">
+          <Button type="button" disabled={saving} onClick={() => void save(true)}>
+            Share status
+          </Button>
+          <Button type="button" variant="subtle" disabled={saving} onClick={() => void save(false)}>
+            Keep off
+          </Button>
+        </div>
+      ) : (
+        <Switch
+          label="Share online status"
+          checked={enabled ?? false}
+          disabled={enabled === null || saving}
+          onChange={() => void save(!enabled)}
+        />
+      )}
     </div>
   );
 }

@@ -177,6 +177,7 @@ export function pendingLadderGames(
   aramSince = Infinity,
   recordsOnly = false,
   includeRuneBackfill = false,
+  newestFirst = false,
 ): number[] {
   // Only the original sender may complete a game. Imported, rejected and duplicate games stay out.
   const pending = recordsOnly
@@ -197,7 +198,7 @@ export function pendingLadderGames(
          JOIN summoner s ON s.puuid = g.puuid
         WHERE ${ELIGIBLE}
           AND ${pending}
-        ORDER BY g.game_creation
+        ORDER BY ${newestFirst ? "g.game_creation DESC, g.game_id DESC" : "g.game_creation"}
         LIMIT ?`,
     )
     .all(since, aramSince, Date.now() - FULL_DATA_WAIT_MS, limit) as { gameId: number }[];

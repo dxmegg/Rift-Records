@@ -19,6 +19,10 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.18**
+
+- **(FIXED)** Fixed a startup crash after installing Rift Records.
+
 **1.3.17**
 
 - **(CHANGED)** Maintenance update.
@@ -38,11 +42,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(NEW)** Patch, account and champion build comparisons.
 - **(NEW)** Match timeline shortcuts and PNG export with Riot IDs hidden.
 - **(FIXED)** Mayhem pairs count each game once when both augments came from the same saved account.
-
-**1.3.13**
-
-- **(NEW)** Rift Ladder upload receipts are saved locally and kept in backups.
-- **(IMPROVED)** Runes adds time filters, shard breakdowns by slot and separate results for saved accounts in shared matches.
 
 ## Features
 

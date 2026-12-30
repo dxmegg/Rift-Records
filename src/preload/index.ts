@@ -39,6 +39,11 @@ import type {
 const api: ElectronAPI = {
   getPresenceSharing: () => ipcRenderer.invoke("presence:setting"),
   setPresenceSharing: (enabled) => ipcRenderer.invoke("presence:set", enabled),
+  onPresenceSharingChanged: (callback) => {
+    const handler = (_event: unknown, enabled: boolean) => callback(enabled);
+    ipcRenderer.on("presence:changed", handler);
+    return () => ipcRenderer.removeListener("presence:changed", handler);
+  },
   getMatchHistory: (limit: number, offset: number, filters?: MatchFilters) =>
     ipcRenderer.invoke("db:match-history", limit, offset, filters),
 

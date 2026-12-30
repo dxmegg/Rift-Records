@@ -112,7 +112,7 @@ async function setSharing(enabled: boolean, onlyUndecided = false): Promise<bool
 
 export function registerPresenceIpc(): void {
   ipcMain.handle("presence:setting", () =>
-    supported() ? serialized(async () => (await load()).enabled ?? true) : null,
+    supported() ? serialized(async () => (await load()).enabled ?? "pending") : null,
   );
   ipcMain.handle("presence:set", (_event, enabled: unknown) => {
     if (!supported() || typeof enabled !== "boolean") throw new Error("Invalid status setting.");
@@ -141,5 +141,7 @@ export async function startPresence(win: BrowserWindow): Promise<void> {
     defaultId: 0,
     cancelId: -1,
   });
-  if (answer >= 0) await setSharing(answer === 0, true);
+  if (answer < 0) return;
+  const enabled = await setSharing(answer === 0, true);
+  if (!win.isDestroyed()) win.webContents.send("presence:changed", enabled);
 }

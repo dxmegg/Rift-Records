@@ -450,13 +450,10 @@ app
     startBackupSchedule(leagueBusy);
     // One notice after the other
     void startReports(win)
-      .then(() =>
-        startPresence(win).catch(() =>
-          console.warn("[startup] Could not initialize the status setting."),
-        ),
-      )
       .then(() => startLadder(win))
-      .catch((err: unknown) => console.warn("[startup] reports or ranking failed to start:", err));
+      .catch((err: unknown) => console.warn("[startup] reports or ranking failed to start:", err))
+      .then(() => startPresence(win))
+      .catch(() => console.warn("[startup] Could not initialize the status setting."));
     runWhenLeagueIsIdle(() => {
       try {
         const result = reconcileAllParticipantNames();
