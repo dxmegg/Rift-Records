@@ -1,5 +1,6 @@
 import { ipcMain, BrowserWindow, dialog, app, shell, clipboard, ClipboardItem } from "electron";
 import { read } from "./read-client";
+import { registerPresenceIpc } from "./presence";
 import { hasMatchPngBorder, MATCH_PNG_BORDER, type MatchPngCapture } from "../shared/match-png";
 import { getMatchAnnotations, getMatchTags, saveMatchAnnotations } from "./db/match-annotations";
 import { deletePersonalGoal, savePersonalGoal } from "./db/personal-goals";
@@ -222,6 +223,7 @@ function assertQueueFilter(queue: number | number[] | undefined) {
 }
 
 export function registerIpcHandlers() {
+  registerPresenceIpc();
   registerConfirmIpc();
   ipcMain.handle("db:match-summary", (_event, filters?: MatchFilters) =>
     read("getMatchSummary", filters, filters?.timePeriod),

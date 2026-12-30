@@ -42,6 +42,7 @@ import { removeOldShortcut } from "./shortcut";
 import { syncAutoStart, takeStartHiddenNote, HIDDEN_FLAG } from "./autostart";
 import { removeUpdateLeftovers } from "./updater";
 import { startReports } from "./report";
+import { startPresence } from "./presence";
 import { startLadder } from "./ladder";
 import { registerDragonAssetProtocol, registerDragonAssetScheme } from "./dragon-assets";
 import { invalidateDashboardCache } from "./db/dashboard-cache";
@@ -449,6 +450,11 @@ app
     startBackupSchedule(leagueBusy);
     // One notice after the other
     void startReports(win)
+      .then(() =>
+        startPresence(win).catch(() =>
+          console.warn("[startup] Could not initialize the status setting."),
+        ),
+      )
       .then(() => startLadder(win))
       .catch((err: unknown) => console.warn("[startup] reports or ranking failed to start:", err));
     runWhenLeagueIsIdle(() => {

@@ -2488,6 +2488,8 @@ export interface StorageResult {
 }
 
 export interface ElectronAPI {
+  getPresenceSharing: () => Promise<boolean | null>;
+  setPresenceSharing: (enabled: boolean) => Promise<boolean>;
   getStorageInfo: () => Promise<StorageInfo>;
   changeDbFolder: (reset: boolean) => Promise<StorageResult>;
   changeBackupFolder: (reset: boolean) => Promise<StorageResult>;

@@ -1,5 +1,5 @@
 import { Slider } from "@/components/ui/slider";
-import { House, Minus, RefreshCw, Trophy } from "lucide-react";
+import { House, Minus, Radio, RefreshCw, Trophy } from "lucide-react";
 import { useState, useEffect, useCallback, type ReactNode } from "react";
 import { queueLabel } from "../QueueSelect";
 import { QUEUE_LABELS } from "../../../shared/queues";
@@ -144,6 +144,66 @@ export function useGeneralSettings() {
   };
 }
 
+function PresenceSharing() {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    window.api
+      .getPresenceSharing()
+      .then((value) => {
+        if (active) setEnabled(value);
+      })
+      .catch(() => {
+        if (active) setError("The online status setting could not be loaded.");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (enabled === null && !error) return null;
+  const toggle = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      setEnabled(await window.api.setPresenceSharing(!enabled));
+    } catch {
+      setError("The online status setting could not be saved.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 last:border-b-0">
+      <span className="grid size-11 shrink-0 place-items-center rounded-card bg-card-active text-lavender">
+        <Radio size={19} aria-hidden />
+      </span>
+      <div className="flex-1 py-3 [&>p]:max-w-[85ch]">
+        <p className="mb-1 text-title font-semibold text-lol-text-bright">Share online status</p>
+        <p className="text-body text-lol-text">
+          Share when Rift Records is running and your selected Riot ID, if available, with the
+          developer. Turning this off stops updates and removes your status from the service when it
+          can be reached.
+        </p>
+        {error && (
+          <p role="alert" className="mt-1 text-caption text-lol-loss-text">
+            {error}
+          </p>
+        )}
+      </div>
+      <Switch
+        label="Share online status"
+        checked={enabled ?? false}
+        disabled={enabled === null || saving}
+        onChange={() => void toggle()}
+      />
+    </div>
+  );
+}
+
 export function GeneralSections({ settings }: { settings: ReturnType<typeof useGeneralSettings> }) {
   const {
     autoStart,
@@ -161,6 +221,7 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
     <>
       <Section title="General">
         <div className="space-y-4">
+          <PresenceSharing />
           <div className="flex items-center justify-between gap-4 border-b border-lol-border/40 py-2.5 transition-colors hover:bg-white/[0.02] last:border-b-0">
             <span className="grid size-11 shrink-0 place-items-center rounded-card bg-card-active text-lavender">
               <House size={19} />
