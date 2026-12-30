@@ -4032,8 +4032,9 @@ assert.deepEqual(
   const now = Date.now;
   const uploads: unknown[] = [];
   const fallbackAttempts: (number | "batch")[] = [];
-  let batchFails = false;
-  Date.now = () => now() + 3_000_000;
+  let batchFails: "entry" | "http" | undefined;
+  let offset = 3_000_000;
+  Date.now = () => now() + offset;
   setSetting("ladder_completed_item_since", "");
   db.prepare("DELETE FROM ladder_uploads WHERE game_id = 2").run();
   const receipt = "6a24456d-f11c-4099-81ed-03284c3c0d0f";
@@ -4054,15 +4055,27 @@ assert.deepEqual(
       if (batchFails && typeof init?.body === "string") {
         const { match } = JSON.parse(init.body);
         fallbackAttempts.push(match.gameId);
-        return new Response("{}", { status: match.gameId === 2 ? 503 : 201 });
+        return new Response("{}", {
+          status: batchFails === "http" && match.gameId === 2 ? 503 : 201,
+        });
       }
       assert.equal(new Headers(init?.headers).get("Content-Encoding"), "gzip");
       assert.ok(init?.body instanceof Uint8Array);
       const { games } = JSON.parse(zlib.gunzipSync(init.body).toString("utf8"));
       if (batchFails) {
-        assert.deepEqual(games.map(({ match }: { match: { gameId: number } }) => match.gameId), [2, 6]);
+        assert.deepEqual(
+          games.map(({ match }: { match: { gameId: number } }) => match.gameId),
+          [2, 6],
+        );
         fallbackAttempts.push("batch");
-        return new Response("{}", { status: 503 });
+        return batchFails === "http"
+          ? new Response("{}", { status: 503 })
+          : Response.json({
+              games: [
+                { status: "rejected" },
+                { gameId: 6, platform: games[1].match.platform, status: "created" },
+              ],
+            });
       }
       uploads.push(...games);
       return Response.json({
@@ -4093,7 +4106,25 @@ assert.deepEqual(
       { game_id: 2, result: "created" },
     );
 
-    batchFails = true;
+    batchFails = "entry";
+    db.prepare("DELETE FROM ladder_uploads WHERE game_id IN (2, 6)").run();
+    await sendPendingLadderGames();
+    assert.deepEqual(fallbackAttempts, ["batch", 2]);
+    assert.deepEqual(
+      db
+        .prepare(
+          "SELECT game_id, result FROM ladder_uploads WHERE game_id IN (2, 6) ORDER BY game_id",
+        )
+        .all(),
+      [
+        { game_id: 2, result: "recorded" },
+        { game_id: 6, result: "recorded" },
+      ],
+    );
+
+    offset += 70_000;
+    fallbackAttempts.length = 0;
+    batchFails = "http";
     db.prepare("DELETE FROM ladder_uploads WHERE game_id IN (2, 6)").run();
     await sendPendingLadderGames();
     assert.deepEqual(fallbackAttempts, ["batch", 2, 6]);
