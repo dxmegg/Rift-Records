@@ -31,20 +31,22 @@ export function objectiveName(event: MomentEvent, hasEpicMonsters = true): strin
 
 export type MatchMoment = { eventIndex: number; ms: number; label: string };
 
-// Stored events are ordered by event_index, including events with the same timestamp.
 export function matchMoments(
   events: readonly MomentEvent[],
   playerId: number,
   champion: string,
   hasEpicMonsters: boolean,
 ): MatchMoment[] {
-  const firstDeath = events.find(
+  const timed = events.toSorted(
+    (a, b) => a.timestamp_ms - b.timestamp_ms || a.event_index - b.event_index,
+  );
+  const firstDeath = timed.find(
     (event) => event.event_type === "CHAMPION_KILL" && event.victim_id === playerId,
   );
-  const firstShutdown = events.find(
+  const firstShutdown = timed.find(
     (event) => event.event_type === "CHAMPION_KILL" && (event.shutdown_bounty ?? 0) > 0,
   );
-  const firstObjective = events.find((event) => objectiveName(event, hasEpicMonsters));
+  const firstObjective = timed.find((event) => objectiveName(event, hasEpicMonsters));
   const choices = [
     { event: firstDeath, label: `${champion}'s first death` },
     { event: firstShutdown, label: "First shutdown" },

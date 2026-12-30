@@ -108,6 +108,12 @@ import {
     [1, 2, 4],
   );
   assert.deepEqual(matchMoments(events.slice(0, 1), 3, "Jinx", false), []);
+  const outOfOrder = [{ ...events[1], timestamp_ms: 60_000 }, ...events.slice(2), events[0]];
+  assert.deepEqual(
+    matchMoments(outOfOrder, 3, "Jinx", true).map(({ eventIndex }) => eventIndex),
+    [3, 2, 4],
+  );
+  assert.equal(matchMoments([...events].reverse(), 3, "Jinx", false)[0].eventIndex, 2);
 }
 
 {
