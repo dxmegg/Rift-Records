@@ -19,6 +19,10 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 
 ## Recent Changes
 
+**1.3.16**
+
+- **(IMPROVED)** More efficient Ladder uploads, clearer patch labels in rune history, and small fixes to match details, goals and shared cards.
+
 **1.3.15**
 
 - **(IMPROVED)** Faster startup and match history, more reliable item timing and Records, and batched Ladder uploads with individual retries.
@@ -41,11 +45,6 @@ Dashboards for champions, items, augments, trends, records, Rift Rating scores, 
 - **(NEW)** Personal rune history and performance by rune and setup.
 - **(NEW)** Shared games can send item purchase times, skill order and raw match stats to Rift Ladder.
 - **(IMPROVED)** Faster navigation and tier lists, with less background work during League sessions.
-
-**1.3.11**
-
-- **(NEW)** Shared ARAM rune setups power the Rift Ladder rune tier list and champion builds.
-- **(IMPROVED)** Live Games counts unique lobbies.
 
 ## Features
 

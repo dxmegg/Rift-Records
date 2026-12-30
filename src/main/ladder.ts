@@ -185,7 +185,13 @@ const timedOut = new Set<number>();
 // The server refuses this installation; asking again before the next start is pointless
 let blocked = false;
 
-function nextLadderGames(since: number, aram: number, count: number, recordsOnly: boolean, telemetry: boolean) {
+function nextLadderGames(
+  since: number,
+  aram: number,
+  count: number,
+  recordsOnly: boolean,
+  telemetry: boolean,
+) {
   return pendingLadderGames(since, failed.size + held.size + count, aram, recordsOnly, telemetry)
     .filter((id) => !failed.has(id) && !held.has(id))
     .slice(0, count);
@@ -198,7 +204,13 @@ async function send(): Promise<void> {
   while (!blocked && sharing() && errorsInRow < LADDER_MAX_SERVER_ERRORS) {
     const since = Number(getSetting("ladder_since") || Date.now());
     const aram = aramSince();
-    const fresh = nextLadderGames(since, aram, supportsBatchIngest ? BATCH_GAMES : 1, false, telemetry);
+    const fresh = nextLadderGames(
+      since,
+      aram,
+      supportsBatchIngest ? BATCH_GAMES : 1,
+      false,
+      telemetry,
+    );
     const recordsOnly = fresh.length === 0;
     const gameId = fresh[0] ?? nextLadderGames(since, aram, 1, true, telemetry)[0];
     if (gameId === undefined) return;
@@ -284,9 +296,10 @@ function hasPendingLadderUpload(): boolean {
   const epochs = rawEpochs();
   // An existing timeline can become eligible again when the server adds a new field.
   const discover = epochs.some((epoch) => !epoch);
-  return pendingRawLadderGames(
-    since, aram, now - RETRY_EVERY_MS, discover ? now : Math.max(...epochs),
-  ).length > 0;
+  return (
+    pendingRawLadderGames(since, aram, now - RETRY_EVERY_MS, discover ? now : Math.max(...epochs))
+      .length > 0
+  );
 }
 
 function rawUploadSupport() {
@@ -519,12 +532,14 @@ async function sendRawRecords(): Promise<void> {
   const active = () => consentCurrent() && !deferRawRecords();
   const sameMatch = (game: NonNullable<ReturnType<typeof rawLadderGame>>) => {
     const latest = rawLadderGame(since, aram, game.gameId, resendSince);
-    return latest &&
+    return (
+      latest &&
       latest.uploaderPuuid === game.uploaderPuuid &&
       latest.version === game.version &&
       latest.platform === game.platform &&
       latest.duration === game.duration &&
-      latest.roster === game.roster;
+      latest.roster === game.roster
+    );
   };
   const rawHeaders = { "content-type": "application/json", authorization: `Bearer ${token}` };
   const pauseOnFailure = (response: Response | null) => {
@@ -534,14 +549,22 @@ async function sendRawRecords(): Promise<void> {
     }
     if (response?.status !== 429) return false;
     const header = response.headers.get("Retry-After");
-    const delay = header === null ? 0
-      : /^\d+$/.test(header) ? Number(header) * 1000 : Date.parse(header) - Date.now();
+    const delay =
+      header === null
+        ? 0
+        : /^\d+$/.test(header)
+          ? Number(header) * 1000
+          : Date.parse(header) - Date.now();
     pauseRawUntil = Date.now() + (Number.isFinite(delay) && delay > 0 ? delay : RETRY_EVERY_MS);
     return true;
   };
   const missingCatalogs = new Set<string | null>();
   const pending = pendingRawLadderGames(since, aram, Date.now() - RETRY_EVERY_MS, resendSince);
-  const uploads: { patch: RawPatch; game: NonNullable<ReturnType<typeof rawLadderGame>>; doneAt: number }[] = [];
+  const uploads: {
+    patch: RawPatch;
+    game: NonNullable<ReturnType<typeof rawLadderGame>>;
+    doneAt: number;
+  }[] = [];
   for (const { gameId } of pending) {
     if (!active()) return;
     const game = rawLadderGame(since, aram, gameId, resendSince);
@@ -573,11 +596,7 @@ async function sendRawRecords(): Promise<void> {
     );
     if (!active()) return;
     const roster = JSON.parse(current.roster) as string[];
-    if (
-      !sameMatch(current) ||
-      !patch.participants.every((p) => roster.includes(p.puuid))
-    )
-      continue;
+    if (!sameMatch(current) || !patch.participants.every((p) => roster.includes(p.puuid))) continue;
     const doneAt = needsCatalog && !items ? 0 : current.sourceAt;
     if (patch.participants.length > 0) {
       uploads.push({ patch, game: current, doneAt });
@@ -604,14 +623,20 @@ async function sendRawRecords(): Promise<void> {
           !("games" in body) ||
           !Array.isArray(body.games) ||
           body.games.length !== uploads.length
-        ) return;
+        )
+          return;
         const results = body.games as { status?: unknown; gameId?: unknown; platform?: unknown }[];
-        if (results.some((result, index) =>
-          !result || (result.status !== "rejected" && (
-            result.status !== "updated" || result.gameId !== uploads[index].patch.gameId ||
-            result.platform !== uploads[index].patch.platform
-          )),
-        )) return;
+        if (
+          results.some(
+            (result, index) =>
+              !result ||
+              (result.status !== "rejected" &&
+                (result.status !== "updated" ||
+                  result.gameId !== uploads[index].patch.gameId ||
+                  result.platform !== uploads[index].patch.platform)),
+          )
+        )
+          return;
         for (const [index, { patch, doneAt }] of uploads.entries()) {
           markRawLadderAttempt(patch.gameId, results[index].status === "updated" ? doneAt : 0);
         }
@@ -646,7 +671,8 @@ export function sendPendingLadderGames(): Promise<void> {
   sending ??= Promise.resolve()
     .then(async () => {
       if (!sharing() || blocked) return;
-      if ((!telemetryCheck || telemetryCheck.until <= Date.now()) && !hasPendingLadderUpload()) return;
+      if ((!telemetryCheck || telemetryCheck.until <= Date.now()) && !hasPendingLadderUpload())
+        return;
       await send();
       await sendRawRecords();
     })
