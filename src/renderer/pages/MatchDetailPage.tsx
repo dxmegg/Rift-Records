@@ -97,7 +97,8 @@ export default function MatchDetailPage() {
 
   const home = homeOf(players, viewer);
   const hasLive = !!liveQuery.data || (peaksQuery.data?.length ?? 0) > 0;
-  const hasTimeline = !!timelineQuery.data && timelineQuery.data.frames.length > 0;
+  const timeline = timelineQuery.data;
+  const hasTimeline = !!timeline && (timeline.frames.length > 0 || timeline.events.length > 0);
   // A view with nothing to show is left out of the buttons
   const tab = (value: MatchView, label: string) => ({ value, label });
   const views = [
@@ -113,7 +114,6 @@ export default function MatchDetailPage() {
   const showAugments = players.some((p) => p.augments.length > 0);
   const arena = new Set(players.map(teamOf)).size > 2;
   const sharePlayer = home ?? focus;
-  const timeline = timelineQuery.data;
   const classic = minimapForGameMode(detail?.game.game_mode) === minimapForGameMode("CLASSIC");
   const moments = useMemo(
     () =>
@@ -270,6 +270,7 @@ export default function MatchDetailPage() {
                     players={players}
                     gameMode={detail.game.game_mode}
                     playerId={focus.participantId}
+                    viewerTeamId={home?.teamId ?? focus.teamId}
                     moment={moment}
                   />
                 )}

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.16 (2026-12-30)
+
+- Ladder uploads use larger batches, retry temporary server errors, and group late timeline updates.
+- Ladder skips server checks when there are no eligible uploads.
+- Rune history shows the formatted patch number.
+- Various fixes to match details, personal goals and shared match cards.
+
 ## 1.3.15 (2026-12-30)
 
 - Faster startup and smoother match history.

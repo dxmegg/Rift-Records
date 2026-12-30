@@ -128,9 +128,11 @@ export function MatchTimeline({
   players,
   gameMode,
   playerId,
+  viewerTeamId,
   moment,
 }: {
   playerId: number;
+  viewerTeamId: number;
   data: TimelineData;
   players: Player[];
   gameMode?: string | null;
@@ -146,8 +148,9 @@ export function MatchTimeline({
     momentHeading.current?.scrollIntoView({ block: "nearest" });
   }, [moment]);
 
-  const myTeam = (players.find((p) => p.isSelf) ?? players[0])?.teamId;
-  const mine = new Set(players.filter((p) => p.teamId === myTeam).map((p) => p.participantId));
+  const mine = new Set(
+    players.filter((p) => p.teamId === viewerTeamId).map((p) => p.participantId),
+  );
   const byId = new Map(players.map((p) => [p.participantId, p]));
   const name = (id: number | null) => byId.get(id ?? 0)?.summonerName ?? "Turret or minion";
   const focus = byId.get(playerId) ?? players[0];
@@ -185,16 +188,20 @@ export function MatchTimeline({
             <span>{moment.label}</span>
           </h3>
         )}
-        <div className="grid grid-cols-1 gap-5 @min-[760px]:grid-cols-3">
-          <LeadChart
-            title="Gold"
-            lead={teamLead(data.frames, mine, "gold")}
-            moments={keyMoments(data.events, mine, myTeam)}
-            selectedMs={selectedEvent?.timestamp_ms}
-          />
-          <LeadChart title="XP" lead={teamLead(data.frames, mine, "xp")} />
-          <LeadChart title="CS" lead={teamLead(data.frames, mine, "cs")} />
-        </div>
+        {data.frames.length ? (
+          <div className="grid grid-cols-1 gap-5 @min-[760px]:grid-cols-3">
+            <LeadChart
+              title="Gold"
+              lead={teamLead(data.frames, mine, "gold")}
+              moments={keyMoments(data.events, mine, viewerTeamId)}
+              selectedMs={selectedEvent?.timestamp_ms}
+            />
+            <LeadChart title="XP" lead={teamLead(data.frames, mine, "xp")} />
+            <LeadChart title="CS" lead={teamLead(data.frames, mine, "cs")} />
+          </div>
+        ) : (
+          <EmptyState text="No team lead samples were saved." />
+        )}
       </section>
       <div className="grid grid-cols-1 items-start gap-x-5 gap-y-8 @min-[1100px]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section className="flex min-w-0 flex-col gap-3">

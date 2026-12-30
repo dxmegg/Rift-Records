@@ -43,7 +43,14 @@ import {
 import { useIpc, useScopedIpc } from "../hooks/useIpc";
 import { useViewState } from "../hooks/useViewState";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
-import { formatDate, formatFullDate, formatGames, formatKDA, kdaRatio } from "../lib/format";
+import {
+  formatDate,
+  formatFullDate,
+  formatGames,
+  formatKDA,
+  formatPatch,
+  kdaRatio,
+} from "../lib/format";
 import { useScopedQueue } from "../lib/historyScope";
 
 const TABS = [
@@ -651,7 +658,8 @@ function History({
               <h2 className="text-section font-semibold">{championName(match)}</h2>
               <p className="text-caption text-lol-text">
                 {match.playedAt === null ? "Date unavailable" : formatFullDate(match.playedAt)} ·{" "}
-                {queueLabel(match.queue)} · {match.patch ?? "Patch unavailable"}
+                {queueLabel(match.queue)} ·{" "}
+                {match.patch ? formatPatch(match.patch) : "Patch unavailable"}
               </p>
               <p className="text-caption text-lol-text">
                 {names.get(match.account) ?? "Saved account"}

@@ -267,9 +267,11 @@ export function registerIpcHandlers() {
 
   ipcMain.handle("db:match-annotations", (_event, gameId: number) => getMatchAnnotations(gameId));
   ipcMain.handle("db:match-tags", () => getMatchTags());
-  ipcMain.handle("db:save-match-annotations", (_event, gameId: number, input: unknown) =>
-    saveMatchAnnotations(gameId, input),
-  );
+  ipcMain.handle("db:save-match-annotations", (_event, gameId: number, input: unknown) => {
+    const transfer = currentTransfer();
+    if (transfer) throw new Error(`Notes and tags cannot be changed while ${transfer} is running.`);
+    return saveMatchAnnotations(gameId, input);
+  });
   ipcMain.handle("db:personal-goals", () => read("getPersonalGoals"));
   ipcMain.handle("db:update-personal-goal", (_event, id: unknown, input: unknown) => {
     const by = writeBlocker();

@@ -35,19 +35,6 @@ export function ShareImage({
   const save = async () => {
     const preview = card.current;
     if (!preview || saving) return;
-    const { x, y, width, height, bottom, right } = preview.getBoundingClientRect();
-    const dialog = preview.closest('[data-slot="dialog-content"]')?.getBoundingClientRect();
-    if (
-      !dialog ||
-      x - MATCH_PNG_BORDER < Math.max(0, dialog.left) ||
-      y - MATCH_PNG_BORDER < Math.max(0, dialog.top) ||
-      right + MATCH_PNG_BORDER > Math.min(window.innerWidth, dialog.right) ||
-      bottom + MATCH_PNG_BORDER > Math.min(window.innerHeight, dialog.bottom)
-    ) {
-      setError("Enlarge the window or reduce zoom so the entire card is visible.");
-      return;
-    }
-
     setError("");
     setSaving(true);
     const color = crypto.getRandomValues(new Uint32Array(1))[0] & 0xffffff;
@@ -56,6 +43,19 @@ export function ShareImage({
       await new Promise<void>((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       });
+      // Clearing a previous error can move the centered preview before capture.
+      const { x, y, width, height, bottom, right } = preview.getBoundingClientRect();
+      const dialog = preview.closest('[data-slot="dialog-content"]')?.getBoundingClientRect();
+      if (
+        !dialog ||
+        x - MATCH_PNG_BORDER < Math.max(0, dialog.left) ||
+        y - MATCH_PNG_BORDER < Math.max(0, dialog.top) ||
+        right + MATCH_PNG_BORDER > Math.min(window.innerWidth, dialog.right) ||
+        bottom + MATCH_PNG_BORDER > Math.min(window.innerHeight, dialog.bottom)
+      ) {
+        setError("Enlarge the window or reduce zoom so the entire card is visible.");
+        return;
+      }
       const result = await window.api.saveMatchPng({
         x: x - MATCH_PNG_BORDER,
         y: y - MATCH_PNG_BORDER,

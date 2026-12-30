@@ -323,11 +323,13 @@ function GoalEditor({
         <div role="group" aria-label="Goal account">
           <FilterSelect
             title="Goal account"
-            value={accountAvailable && pickedAccount !== "all" ? pickedAccount : undefined}
-            onChange={(value) => setAccount(value ?? "all")}
-            placeholder={accountAvailable ? "All accounts" : "Choose another account"}
+            value={accountAvailable ? pickedAccount : undefined}
+            onChange={(value) => {
+              if (value !== undefined) setAccount(value);
+            }}
+            placeholder="Choose an account"
             options={[
-              ...(!accountAvailable ? [{ value: "all", label: "All accounts" }] : []),
+              { value: "all", label: "All accounts" },
               ...accounts.map(({ puuid: value, label }) => ({ value, label })),
             ]}
           />
