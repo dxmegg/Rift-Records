@@ -3754,19 +3754,25 @@ assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), []);
   const owned = rawLadderGame(0, Infinity, 2, 2);
   assert.ok(owned);
   assert.equal(owned.sourceAt, 2);
-  assert.deepEqual(ladderRawPatch(owned, null, completed).participants, [
+  assert.deepEqual((await ladderRawPatch(owned, null, completed)).participants, [
     { puuid: ALICE, stats: {}, fastestCompletedItem: { itemId: 103, ms: 4523 } },
   ]);
-  assert.deepEqual(ladderRawPatch(owned, null).participants, []);
-  assert.deepEqual(ladderRawPatch(owned, null, undefined, false, true).participants, [
+  assert.deepEqual((await ladderRawPatch(owned, null)).participants, []);
+  assert.deepEqual((await ladderRawPatch(owned, null, undefined, false, true)).participants, [
     { puuid: ALICE, stats: {}, skillOrder: "QW" },
   ]);
 
-  assert.deepEqual(ladderRawPatch(owned, null, completed, true).participants[0]?.itemTimes, [
-    { itemId: 103, ms: 4523 },
-    { itemId: 104, ms: 6000 },
-  ]);
-  assert.deepEqual(ladderRawPatch({ ...owned, platform: "na1" }, null, completed).participants, []);
+  assert.deepEqual(
+    (await ladderRawPatch(owned, null, completed, true)).participants[0]?.itemTimes,
+    [
+      { itemId: 103, ms: 4523 },
+      { itemId: 104, ms: 6000 },
+    ],
+  );
+  assert.deepEqual(
+    (await ladderRawPatch({ ...owned, platform: "na1" }, null, completed)).participants,
+    [],
+  );
   markRawLadderAttempt(2, owned.sourceAt);
   assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 2), []);
 }
@@ -4018,6 +4024,66 @@ assert.deepEqual(
     noteGameflowPhase(null);
     Date.now = now;
     globalThis.fetch = realFetch;
+  }
+}
+
+// A batch-capable server takes the same eligible match with its timeline in gzip.
+{
+  const now = Date.now;
+  const uploads: unknown[] = [];
+  Date.now = () => now() + 3_000_000;
+  setSetting("ladder_completed_item_since", "");
+  db.prepare("DELETE FROM ladder_uploads WHERE game_id = 2").run();
+  const receipt = "6a24456d-f11c-4099-81ed-03284c3c0d0f";
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/api/health")) {
+      return Response.json(
+        { ok: true },
+        {
+          headers: {
+            "Rift-Ladder-Batch-Ingest": "1",
+            "Rift-Ladder-Raw-Records": "1",
+            "Rift-Ladder-Skill-Order": "1",
+          },
+        },
+      );
+    }
+    if (String(url).endsWith("/api/ingest")) {
+      assert.equal(new Headers(init?.headers).get("Content-Encoding"), "gzip");
+      assert.ok(init?.body instanceof Uint8Array);
+      const { games } = JSON.parse(zlib.gunzipSync(init.body).toString("utf8"));
+      uploads.push(...games);
+      return Response.json({
+        games: games.map(({ match }: { match: { gameId: number; platform: string } }) => ({
+          gameId: match.gameId,
+          platform: match.platform,
+          status: "created",
+          requestId: receipt,
+        })),
+      });
+    }
+    return new Response("{}", { status: 503 });
+  };
+  try {
+    setSetting("hidden_accounts", JSON.stringify([ALICE]));
+    await sendPendingLadderGames();
+    assert.equal(uploads.length, 0);
+    setSetting("hidden_accounts", "[]");
+    await sendPendingLadderGames();
+    assert.equal(uploads.length, 1);
+    assert.deepEqual((uploads[0] as { raw: { participants: unknown[] } }).raw.participants, [
+      { puuid: ALICE, stats: {}, skillOrder: "QW" },
+    ]);
+    assert.deepEqual(
+      db
+        .prepare("SELECT game_id, result FROM ladder_upload_receipts WHERE request_id = ? LIMIT 1")
+        .get(receipt),
+      { game_id: 2, result: "created" },
+    );
+  } finally {
+    Date.now = now;
+    globalThis.fetch = realFetch;
+    setSetting("ladder_skill_order_since", "");
   }
 }
 

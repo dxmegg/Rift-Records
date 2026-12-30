@@ -162,6 +162,14 @@ const SHOWN = `NOT EXISTS (SELECT 1 FROM summoner h
               OR (LOWER(TRIM(p.game_name)) = LOWER(TRIM(h.game_name))
                 AND LOWER(TRIM(p.tag_line)) = LOWER(TRIM(h.tag_line)))))))`;
 
+const ELIGIBLE = `g.queue_id IN (${[...MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM].join(",")})
+  AND g.is_remake = 0 AND g.source = 'lcu' AND g.puuid <> '' AND g.game_version <> ''
+  AND ${SENDABLE} AND ${SHOWN} AND ${UPLOADER} IS NOT NULL
+  AND LOWER(s.platform) IN (${LADDER_PLATFORMS.map((p) => `'${p}'`).join(",")})
+  AND g.game_creation >= ?
+  AND (g.queue_id <> ${QUEUE_ID_ARAM} OR g.game_creation >= ?)
+  AND (g.game_creation < ? OR ${HAS_FULL_DATA})`;
+
 // Only games the League client reported. aramSince: left out, no ARAM game is pending
 export function pendingLadderGames(
   since: number,
@@ -187,14 +195,7 @@ export function pendingLadderGames(
       `SELECT g.game_id AS gameId
          FROM games g
          JOIN summoner s ON s.puuid = g.puuid
-        WHERE g.queue_id IN (${[...MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM].join(",")})
-          AND g.is_remake = 0 AND g.source = 'lcu' AND g.puuid <> ''
-          AND g.game_version <> ''
-          AND ${SENDABLE} AND ${SHOWN} AND ${UPLOADER} IS NOT NULL
-          AND LOWER(s.platform) IN (${LADDER_PLATFORMS.map((p) => `'${p}'`).join(",")})
-          AND g.game_creation >= ?
-          AND (g.queue_id <> ${QUEUE_ID_ARAM} OR g.game_creation >= ?)
-          AND (g.game_creation < ? OR ${HAS_FULL_DATA})
+        WHERE ${ELIGIBLE}
           AND ${pending}
         ORDER BY g.game_creation
         LIMIT ?`,
@@ -519,6 +520,47 @@ const RAW_SOURCE_AT = `MAX(
   COALESCE((SELECT MAX(l.recorded_at) FROM live_game_data l WHERE l.game_id = g.game_id), 0)
 )`;
 
+const RAW_ROSTER = `(SELECT json_group_array(p.puuid ORDER BY p.participant_id)
+  FROM match_participants p WHERE p.game_id = g.game_id)`;
+
+export function freshLadderBatch(
+  ids: readonly number[],
+  since: number,
+  aramSince: number,
+  resendSince: number,
+) {
+  const rows = db
+    .prepare(`
+    SELECT g.game_id AS gameId, LOWER(s.platform) AS platform, ${UPLOADER} AS uploaderPuuid,
+           g.game_version AS version, g.game_duration AS duration, ${RAW_SOURCE_AT} AS sourceAt,
+           EXISTS (SELECT 1 FROM live_game_data l WHERE l.game_id = g.game_id) AS hasLive,
+           ${RAW_ROSTER} AS roster
+    FROM json_each(?) j CROSS JOIN games g ON g.game_id = j.value
+    JOIN summoner s ON s.puuid = g.puuid
+    WHERE ${ELIGIBLE}
+      AND NOT EXISTS (SELECT 1 FROM ladder_uploads u WHERE u.game_id = g.game_id)
+    LIMIT ?
+  `)
+    .all(
+      resendSince,
+      JSON.stringify(ids),
+      since,
+      aramSince,
+      Date.now() - FULL_DATA_WAIT_MS,
+      ids.length,
+    ) as {
+    gameId: number;
+    platform: string;
+    uploaderPuuid: string;
+    version: string;
+    duration: number;
+    sourceAt: number;
+    hasLive: 0 | 1;
+    roster: string;
+  }[];
+  return new Map(rows.map((row) => [row.gameId, row]));
+}
+
 const RAW_UPLOADS = `
   FROM ladder_uploads u JOIN games g USING (game_id) JOIN summoner s ON s.puuid = g.puuid
   WHERE u.result IN ('created', 'recorded', 'recorded-runes')
@@ -555,7 +597,8 @@ export function rawLadderGame(
     .prepare(`
     SELECT g.game_id AS gameId, LOWER(s.platform) AS platform, ${UPLOADER} AS uploaderPuuid,
            g.game_version AS version, g.game_duration AS duration, ${RAW_SOURCE_AT} AS sourceAt,
-           EXISTS (SELECT 1 FROM live_game_data l WHERE l.game_id = g.game_id) AS hasLive
+           EXISTS (SELECT 1 FROM live_game_data l WHERE l.game_id = g.game_id) AS hasLive,
+           ${RAW_ROSTER} AS roster
     ${RAW_UPLOADS}
       AND g.game_id = ?
     LIMIT 1
@@ -569,6 +612,7 @@ export function rawLadderGame(
         duration: number;
         sourceAt: number;
         hasLive: 0 | 1;
+        roster: string;
       }
     | undefined;
 }

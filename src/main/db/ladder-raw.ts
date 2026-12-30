@@ -1,11 +1,14 @@
-import { gunzipSync } from "node:zlib";
+import { setImmediate } from "node:timers/promises";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
 import { livePlayerKey } from "../../shared/live-identity";
 import { completedPurchases, type CompletedItem } from "../../shared/completed-item";
 import { skillOrder } from "../../shared/match-build";
 import type { StoredLiveBody } from "../../shared/api";
 import { getChampionData } from "../dragon";
 import { db } from "./index";
-import { getLiveGameData } from "./live-stats";
+const unpack = promisify(gunzip);
+const MAX_RAW_BYTES = 64 * 1024 * 1024;
 
 type RosterPlayer = {
   participantId: number;
@@ -206,13 +209,14 @@ export function collectItemRaw(
   }
 }
 
-export function ladderRawPatch(
+export async function ladderRawPatch(
   game: { gameId: number; platform: string; uploaderPuuid: string; duration: number },
   prices: ReadonlyMap<number, number> | null,
   completed?: Readonly<Record<number, number>>,
   withItemTimes = false,
   withSkillOrder = false,
 ) {
+  await setImmediate();
   const roster = db
     .prepare(`
     SELECT participant_id AS participantId, puuid, game_name || '#' || COALESCE(tag_line, '') AS riotId,
@@ -233,7 +237,8 @@ export function ladderRawPatch(
     .get(game.gameId) as { raw_gz: Buffer | null } | undefined;
   if (row?.raw_gz) {
     try {
-      const raw = record(JSON.parse(gunzipSync(row.raw_gz).toString("utf8")));
+      const unpacked = await unpack(row.raw_gz, { maxOutputLength: MAX_RAW_BYTES });
+      const raw = record(JSON.parse(unpacked.toString("utf8")));
       const matchId = record(raw.metadata).matchId;
       const expected = `${game.platform.toUpperCase()}_${game.gameId}`;
       if (matchId === expected || (matchId == null && raw.gameId === game.gameId)) {
@@ -297,8 +302,16 @@ export function ladderRawPatch(
   }
   if (prices) {
     try {
-      const live = getLiveGameData(game.gameId, null);
-      if (live) collectItemRaw(live, roster, prices, sample);
+      const row = db
+        .prepare(
+          "SELECT payload FROM live_game_data WHERE game_id = ? ORDER BY recorded_at DESC LIMIT 1",
+        )
+        .get(game.gameId) as { payload: Buffer } | undefined;
+      if (row) {
+        const unpacked = await unpack(row.payload, { maxOutputLength: MAX_RAW_BYTES });
+        const live = JSON.parse(unpacked.toString("utf8")) as StoredLiveBody;
+        collectItemRaw(live, roster, prices, sample);
+      }
     } catch (error) {
       console.warn(
         "[ladder] stored recording could not be read for raw records:",
