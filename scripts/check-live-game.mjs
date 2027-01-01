@@ -37,7 +37,7 @@ const { PEAK_ROWS, formatPeak, penetrationPercent, showEmptyRecord } =
 const { makeDemoHistory, makeDemoSnapshot } = await import("../src/renderer/lib/liveDemo.ts");
 loader.deregister();
 
-test("only dormant peaks stay off the empty record list", () => {
+test("live stats hide empty rows, highlight records and format percentages", () => {
   assert.deepEqual(
     PEAK_ROWS.filter(({ key }) => !showEmptyRecord(key))
       .map(({ key }) => key)
@@ -47,24 +47,7 @@ test("only dormant peaks stay off the empty record list", () => {
   for (const { key } of PEAK_ROWS) {
     assert.equal(showEmptyRecord(`raw_${key}`), showEmptyRecord(key), key);
   }
-});
 
-test("building names of both client formats give side and lane", () => {
-  for (const [name, team, label] of [
-    ["Turret_T1_C_05_A", "ORDER", "Mid Outer Turret"],
-    ["Turret_TOrder_L1_P3_2250400266_0", "ORDER", "Mid Outer Turret"],
-    ["Turret_TChaos_L2_P4", "CHAOS", "Nexus Turret"],
-    ["Turret_T2_L_03_A", "CHAOS", "Top Outer Turret"],
-    ["Turret_T1_C_01_A", "ORDER", "Nexus Turret"],
-    ["Obelisk", null, "Turret"],
-  ]) {
-    assert.equal(teamOfBuilding(name), team, name);
-    assert.equal(turretLabel(name), label, name);
-  }
-  assert.equal(inhibLabel("Inhib_TChaos_L1_P1"), "Mid Inhibitor");
-});
-
-test("zero stats fold away and a new best needs an earlier game to beat", () => {
   for (const [value, peak, zero] of [
     ["0", undefined, true],
     ["0%", undefined, true],
@@ -84,9 +67,7 @@ test("zero stats fold away and a new best needs an earlier game to beat", () => 
   );
   assert.deepEqual([...bests], ["abilityPower"]);
   assert.equal(newBests({ abilityPower: 450 }, {}, []).size, 0, "a first game beats nothing");
-});
 
-test("live and recorded percentages use the stat's unit across the 100% mark", () => {
   for (const [key, raw, recorded, live = recorded] of [
     ["omnivamp", 0.8, "80%"],
     ["omnivamp", 1, "100%"],
@@ -106,6 +87,21 @@ test("live and recorded percentages use the stat's unit across the 100% mark", (
     const rows = statGroups({ [key]: raw }).flatMap((group) => group.rows);
     assert.equal(rows.find((r) => r.icon === key)?.value, live, key);
   }
+});
+
+test("building names of both client formats give side and lane", () => {
+  for (const [name, team, label] of [
+    ["Turret_T1_C_05_A", "ORDER", "Mid Outer Turret"],
+    ["Turret_TOrder_L1_P3_2250400266_0", "ORDER", "Mid Outer Turret"],
+    ["Turret_TChaos_L2_P4", "CHAOS", "Nexus Turret"],
+    ["Turret_T2_L_03_A", "CHAOS", "Top Outer Turret"],
+    ["Turret_T1_C_01_A", "ORDER", "Nexus Turret"],
+    ["Obelisk", null, "Turret"],
+  ]) {
+    assert.equal(teamOfBuilding(name), team, name);
+    assert.equal(turretLabel(name), label, name);
+  }
+  assert.equal(inhibLabel("Inhib_TChaos_L1_P1"), "Mid Inhibitor");
 });
 
 test("recorded points fill in only what came before the screen's own", () => {
