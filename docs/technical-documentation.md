@@ -300,4 +300,6 @@ An in-place update preserves local data. On a regular uninstall, NSIS removes th
 
 ### Verification scope
 
+Static recheck against `714add5f`: the current entry points for the following eight descriptions were compared with source: update selection and installer guards; snapshot creation and scheduling; snapshot restore; database-folder replacement; portable export and import; Live sampling and final writes; history catch-up and retries; score recalculation and repair. This verifies those described paths, not every branch or real-world outcome. No installer, League session or real database migration was run in this pass. [Updater](../src/main/updater.ts) · [snapshots](../src/main/backup.ts) · [folder move](../src/main/storage.ts) · [transfer](../src/main/db/transfer.ts) · [Live](../src/main/lcu/live.ts) · [history](../src/main/lcu/backfill.ts) · [scores](../src/main/db/scoring.ts)
+
 This reference was checked against the Git tree at the revision above. The checks were static and covered source links, symbols, npm scripts, key IPC paths, UI routes, SQLite schema and migration branches, and existing tests. The app, external services, migrations and release installer were not run for this documentation pass. Later updates up to `7ee2b26b` were checked statically against the code, for the statements they changed.
