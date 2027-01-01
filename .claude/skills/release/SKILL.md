@@ -13,7 +13,7 @@ Stop at the first failed command and report it.
 
 ## 1. Prepare
 
-- Release preparation belongs to the main Coding checkout on `redesign`, not to the Codex `codex` worktree. If this skill is invoked in Codex, stop and ask for the handoff instead of changing branches.
+- Prepare release changes on `working-rn` in the main Coding checkout, not in the old Codex `codex` worktree. If this skill is invoked in Codex, stop and ask for the handoff instead of changing branches.
 - `git status` must be clean before building, so the installer holds only committed code. Ask what to do with uncommitted changes.
 - Version: use the argument; without one, propose one from the changes and ask.
 - Read what changed: `git log --reverse <last tag>..HEAD`, and the diffs where a message is not clear.
@@ -27,13 +27,16 @@ Stop at the first failed command and report it.
 
 Show the user the version and both texts and wait for a yes. That yes covers preparing the release only; commit, push, merge and publish still require their own explicit commands.
 
-## 3. Check, bump, build
+## 3. Bump and checkpoint
 
 Quit the dev app first: the build overwrites `out/`, which it runs from. Restarting or closing the app mid-game is fine (project rule), so no need to ask.
 
 ```powershell
 npm version X.Y.Z --no-git-tag-version
 ```
+
+- Commit the release files only on the user's explicit command. On separate commands, push `working-rn`, open a PR to `new-stuff`, and merge it after checks pass. The checkpoint must include the release version and notes.
+- Build from the clean, committed `new-stuff` checkpoint in an appropriate checkout. Record its commit and tree IDs. Do not silently include later changes.
 
 ```powershell
 node --no-warnings scripts/check-postgame.mjs && npm run check:scores && node --no-warnings scripts/check-versions.mjs
@@ -49,9 +52,9 @@ The result is `dist/Rift Records Setup.exe` (unsigned). Check that its time is f
 
 ## 4. Publish
 
-- Commit `package.json`, `package-lock.json`, `CHANGELOG.md`, `README.md` as `chore — release: vX.Y.Z`.
-- Tag `vX.Y.Z` (lightweight) only when the user explicitly asks for tagging.
-- Push `redesign`, the tag, or `main` only after a separate explicit push/merge command. If a push is rejected, stop and ask; never force.
+- On the user's explicit merge command, promote the tested `new-stuff` checkpoint directly to `main` without a second PR. Preserve `main` history; stop on conflicts or unexpected changes.
+- Verify that the resulting `main` tree equals the recorded checkpoint tree used for the installer. Tag that `main` commit `vX.Y.Z` only on the user's explicit tagging command.
+- Push `main` and the tag only on separate explicit commands. If a push is rejected, stop and ask; never force. Verify the remote tag points to the tested `main` commit before publishing.
 - If the release depends on unreleased ladder server changes (`../rift-ladder`), the server goes first: export the D1 database, apply migrations, deploy the Worker and site (each on the user's command). The server rejects what it does not know yet, so matches sent by a newer app would be lost.
 - Write the new CHANGELOG section to a file in the scratchpad, then:
 
@@ -62,21 +65,6 @@ gh release create vX.Y.Z "dist/Rift Records Setup.exe" --verify-tag --title "vX.
 `--verify-tag` stops the release when the tag is not pushed yet; without it `gh` would put the tag on `main`.
 
 Attach exactly one `.exe`: the app's updater takes the first one. Do not wait for GitHub Actions.
-
-Then merge `redesign` into `main`, so `main` does not stay behind the release. Ask first unless the user already ordered the merge. No branch switch, no PR:
-
-```powershell
-git fetch origin
-git diff --quiet (git merge-base origin/main origin/redesign) origin/main
-```
-
-Earlier merge commits live only on `main`, so compare files, not commits. If the second command fails (exit code 1), `main` has its own changes: stop and ask. Otherwise:
-
-```powershell
-$c = git commit-tree "origin/redesign^{tree}" -p origin/main -p origin/redesign -m "chore — merge redesign into main"
-git push origin "${c}:refs/heads/main"
-git fetch origin main:main
-```
 
 ## 5. Verify and report
 

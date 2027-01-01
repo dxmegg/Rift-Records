@@ -11,7 +11,7 @@ Stop at the first failed command and report it.
 
 ## 1. Prepare
 
-- Work on `redesign`; `git status` must be clean. Ask what to do with uncommitted changes.
+- Prepare release changes on `working-rn`. Before building, `git status` must be clean; ask what to do with uncommitted changes.
 - Version: use the argument; without one, propose one from the changes and ask.
 - Read what changed: `git log --reverse <last tag>..HEAD`, and the diffs where a message is not clear.
 
@@ -24,13 +24,16 @@ Stop at the first failed command and report it.
 
 Show the user the version and both texts and wait for a yes. That yes covers preparing the release only; commit, push, merge and publish still require their own explicit commands.
 
-## 3. Check, bump, build
+## 3. Bump and checkpoint
 
 Quit the dev app first: the build overwrites `out/`, which it runs from. Restarting or closing the app mid-game is fine (project rule), so no need to ask.
 
 ```powershell
 npm version X.Y.Z --no-git-tag-version
 ```
+
+- Commit the release files only on the user's explicit command. On separate commands, push `working-rn`, open a PR to `new-stuff`, and merge it after checks pass. The checkpoint must include the release version and notes.
+- Build from the clean, committed `new-stuff` checkpoint in an appropriate checkout. Record its commit and tree IDs. Do not silently include later changes.
 
 ```powershell
 node --no-warnings scripts/check-postgame.mjs && npm run check:scores && node --no-warnings scripts/check-versions.mjs
@@ -46,9 +49,9 @@ The result is `dist/Rift Records Setup.exe` (unsigned). Check that its time is f
 
 ## 4. Publish
 
-- Commit `package.json`, `package-lock.json`, `CHANGELOG.md`, `README.md` as `chore — release: vX.Y.Z`.
-- Tag `vX.Y.Z` (lightweight) only when the user explicitly asks for tagging.
-- Push `redesign`, the tag, or `main` only after a separate explicit push/merge command. If a push is rejected, stop and ask; never force.
+- On the user's explicit merge command, promote the tested `new-stuff` checkpoint directly to `main` without a second PR. Preserve `main` history; stop on conflicts or unexpected changes.
+- Verify that the resulting `main` tree equals the recorded checkpoint tree used for the installer. Tag that `main` commit `vX.Y.Z` only on the user's explicit tagging command.
+- Push `main` and the tag only on separate explicit commands. If a push is rejected, stop and ask; never force. Verify the remote tag points to the tested `main` commit before publishing.
 - Write the new CHANGELOG section to a file in the scratchpad, then:
 
 ```powershell

@@ -5,7 +5,7 @@
 ## Checks
 
 - [ ] The idea was discussed first
-- [ ] Targets `redesign`
+- [ ] Targets `new-stuff`
 - [ ] `npm test`, `npm run typecheck`, `npm run lint` and `npm run format:check` pass
 - [ ] New logic has a small test in `scripts/`
 - [ ] No keys, database data or Riot IDs in the changes
