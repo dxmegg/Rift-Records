@@ -41,7 +41,7 @@ Aplikacja na Windows (Electron, React, TypeScript, better-sqlite3) trzymająca l
 ## Zasady pracy
 
 - Subagenta do szerokiego przeszukiwania repo (Explore) uruchamiaj z `model: haiku`; recenzję kodu zostaw na modelu sesji.
-- Jedna sesja pisząca na folder, gałąź `redesign`. `main` służy wyłącznie do wydań; merge wymaga osobnego polecenia.
+- Jedna sesja pisząca na folder. Pracuj na `working-rn`; sprawdzone zmiany trafiają przez PR do checkpointu `new-stuff`. `main` odpowiada wydanej wersji: przy wydaniu przenieś do niej `new-stuff` bez drugiego PR-a. Utworzenie PR-a, merge, commit i push wymagają osobnych poleceń użytkownika.
 - Plany prowadź poza repozytorium; nie twórz ani nie aktualizuj ich w żadnym folderze repo (też w `docs/superpowers/`). Jeśli planu nie ma w kontekście, zapytaj o jego lokalizację.
 - Instalator buduj tylko do wydania lub gdy coś działa wyłącznie w spakowanym programie.
 
