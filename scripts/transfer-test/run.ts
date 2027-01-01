@@ -4177,6 +4177,72 @@ assert.deepEqual(
   }
 }
 
+// After a quota outage, retry only the 20 newest eligible matches on the first pass.
+{
+  const now = Date.now;
+  let time = now() + 20_000_000;
+  Date.now = () => time;
+  const playedAt = time - 3 * 86_400_000;
+  setSetting("ladder_since", String(playedAt));
+  const ids = Array.from({ length: 26 }, (_, index) => 3001 + index);
+  for (const id of ids) {
+    const data = ladderGame(id, id === 3025 ? 3270 : 2400);
+    data.gameCreation = id === 3026 ? playedAt - 1 : playedAt + id;
+    assert.ok(insertGameFull(data, ALICE, "lcu"));
+  }
+  markLadderUpload(3024, "duplicate");
+  let healthy = false;
+  let limited = true;
+  const batches: number[][] = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/api/health")) {
+      return Response.json(
+        {},
+        {
+          status: healthy ? 200 : 500,
+          headers: { "Rift-Ladder-Batch-Ingest": "1" },
+        },
+      );
+    }
+    assert.equal(String(url), ingest);
+    assert.ok(init?.body instanceof Uint8Array);
+    const { games } = JSON.parse(zlib.gunzipSync(init.body).toString("utf8"));
+    batches.push(games.map(({ match }: { match: { gameId: number } }) => match.gameId));
+    if (limited) return Response.json({}, { status: 429, headers: { "Retry-After": "120" } });
+    return Response.json({
+      games: games.map(({ match }: { match: { gameId: number; platform: string } }) => ({
+        gameId: match.gameId,
+        platform: match.platform,
+        status: "created",
+      })),
+    });
+  };
+  try {
+    await sendPendingLadderGames();
+    assert.equal(batches.length, 0);
+    assert.deepEqual(pendingLadderGames(playedAt, 30), ids.slice(0, 23));
+    healthy = true;
+    time += 60_001;
+    await sendPendingLadderGames();
+    const latest = ids.slice(3, 23).reverse();
+    assert.deepEqual(batches, [latest]);
+    time += 119_999;
+    await sendPendingLadderGames();
+    assert.equal(batches.length, 1);
+    limited = false;
+    time += 1;
+    await sendPendingLadderGames();
+    assert.deepEqual(batches, [latest, latest]);
+    assert.deepEqual(pendingLadderGames(playedAt, 30), ids.slice(0, 3));
+    await sendPendingLadderGames();
+    assert.deepEqual(batches, [latest, latest, ids.slice(0, 3)]);
+    assert.deepEqual(pendingLadderGames(playedAt, 30), []);
+  } finally {
+    globalThis.fetch = realFetch;
+    Date.now = now;
+  }
+}
+
 // In the foes view the row is the opponent's, so their build must not be ours
 await openDb("foes");
 await seed();

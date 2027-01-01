@@ -5,6 +5,7 @@ import { setImmediate, setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import { app, type BrowserWindow } from "electron";
+import { retryAfterMs } from "../shared/bulk-download";
 import { currentTransfer } from "./activity";
 import { confirm, whenConfirmReady } from "./confirm";
 import { getSetting, setSetting } from "./db";
@@ -42,6 +43,7 @@ import { MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM } from "../shared/queues";
 
 const compress = promisify(gzip);
 const BATCH_GAMES = 50;
+const CATCH_UP_GAMES = 20;
 const BATCH_RETRY_DELAY_MS = 1_000;
 const RETRY_EVERY_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 15_000;
@@ -100,6 +102,9 @@ async function request(
 }
 
 let telemetryCheck: { until: number; ready: Promise<boolean> } | undefined;
+let healthUnavailable = false;
+let catchUpPending = false;
+let uploadRetryAt = 0;
 let lastTelemetrySupport = false;
 let supportsBatchIngest = false;
 let supportsRawRecords = false;
@@ -112,6 +117,13 @@ function ladderSupportsTelemetry(refresh = false): Promise<boolean> {
     telemetryCheck = {
       until: Date.now() + 60_000,
       ready: request("/api/health", { method: "GET", cache: "no-store" }).then((response) => {
+        const wasUnavailable = healthUnavailable;
+        healthUnavailable = !response || response.status === 429 || response.status >= 500;
+        if (healthUnavailable) catchUpPending = true;
+        if (wasUnavailable && !healthUnavailable) {
+          failed.clear();
+          timedOut.clear();
+        }
         if (!response?.ok) return !refresh && lastTelemetrySupport;
         supportsBatchIngest = response.headers.get("Rift-Ladder-Batch-Ingest") === "1";
         supportsRawRecords = response.headers.get("Rift-Ladder-Raw-Records") === "1";
@@ -166,6 +178,7 @@ export async function fetchLadderRecords(
 
 async function register(): Promise<string | null> {
   const response = await request("/api/register", {});
+  if (response?.status === 429) pauseUploads(response);
   if (response?.status !== 201) return null;
   const { token } = (await response.json()) as { token?: unknown };
   if (typeof token !== "string") return null;
@@ -191,26 +204,42 @@ function nextLadderGames(
   count: number,
   recordsOnly: boolean,
   telemetry: boolean,
+  newestFirst = false,
 ) {
-  return pendingLadderGames(since, failed.size + held.size + count, aram, recordsOnly, telemetry)
+  return pendingLadderGames(
+    since,
+    failed.size + held.size + count,
+    aram,
+    recordsOnly,
+    telemetry,
+    newestFirst,
+  )
     .filter((id) => !failed.has(id) && !held.has(id))
     .slice(0, count);
 }
 
-async function send(): Promise<void> {
+function pauseUploads(response: Response): void {
+  catchUpPending = true;
+  uploadRetryAt = Date.now() + retryAfterMs(response.headers.get("Retry-After"), RETRY_EVERY_MS);
+}
+
+async function send(telemetry: boolean): Promise<void> {
   if (!sharing() || blocked) return;
-  const telemetry = await ladderSupportsTelemetry();
+  const since = Number(getSetting("ladder_since") || Date.now());
+  const aram = aramSince();
+  const backlog = catchUpPending
+    ? nextLadderGames(since, aram, CATCH_UP_GAMES, false, telemetry, true)
+    : undefined;
+  const recent = backlog?.length ? backlog : undefined;
+  if (!recent) catchUpPending = false;
   let errorsInRow = 0;
-  while (!blocked && sharing() && errorsInRow < LADDER_MAX_SERVER_ERRORS) {
-    const since = Number(getSetting("ladder_since") || Date.now());
-    const aram = aramSince();
-    const fresh = nextLadderGames(
-      since,
-      aram,
-      supportsBatchIngest ? BATCH_GAMES : 1,
-      false,
-      telemetry,
-    );
+  while (!blocked && consentMatches(since, aram) && errorsInRow < LADDER_MAX_SERVER_ERRORS) {
+    if (recent?.length === 0) {
+      catchUpPending = false;
+      return;
+    }
+    const count = supportsBatchIngest ? BATCH_GAMES : 1;
+    const fresh = recent?.slice(0, count) ?? nextLadderGames(since, aram, count, false, telemetry);
     const recordsOnly = fresh.length === 0;
     const gameId = fresh[0] ?? nextLadderGames(since, aram, 1, true, telemetry)[0];
     if (gameId === undefined) return;
@@ -220,6 +249,7 @@ async function send(): Promise<void> {
     if (!recordsOnly && supportsBatchIngest) {
       const outcome = await sendFreshBatch(fresh, token, since, telemetry);
       if (outcome === "stop") return;
+      if (outcome === "next") recent?.splice(0, fresh.length);
       continue;
     }
     // Read after the wait: a game deleted meanwhile is not sent
@@ -237,6 +267,10 @@ async function send(): Promise<void> {
       () => (timedOut.has(gameId) ? failed : timedOut).add(gameId),
     );
     if (!response || !consentMatches(since, aram) || getSetting("ladder_token") !== token) return;
+    if (response.status === 429) {
+      pauseUploads(response);
+      return;
+    }
     if (
       response.status === 400 &&
       telemetry &&
@@ -253,6 +287,7 @@ async function send(): Promise<void> {
       setSetting("ladder_token", "");
       return;
     }
+    recent?.shift();
     if (action === "skip" || (recordsOnly && action === "rejected")) {
       failed.add(gameId);
       errorsInRow++;
@@ -442,6 +477,10 @@ async function sendFreshBatch(
     return "legacy";
   }
   if (!response) return "stop";
+  if (response.status === 429) {
+    pauseUploads(response);
+    return "stop";
+  }
   if (response.status === 401) setSetting("ladder_token", "");
   if (response.status === 403) blocked = true;
   if (!response.ok) return "stop";
@@ -505,11 +544,15 @@ async function sendFreshBatch(
     const rawDone = completedRaw.get(id);
     if (result.status === "created" && rawDone !== undefined) markRawLadderAttempt(id, rawDone);
   }
+  if (limited) {
+    pauseUploads(response);
+    return "stop";
+  }
   if (retryIndividually) {
     supportsBatchIngest = false;
     return "legacy";
   }
-  return limited ? "stop" : "next";
+  return "next";
 }
 
 async function sendRawRecords(): Promise<void> {
@@ -670,11 +713,17 @@ async function sendRawRecords(): Promise<void> {
 export function sendPendingLadderGames(): Promise<void> {
   sending ??= Promise.resolve()
     .then(async () => {
-      if (!sharing() || blocked) return;
-      if ((!telemetryCheck || telemetryCheck.until <= Date.now()) && !hasPendingLadderUpload())
+      if (!sharing() || blocked || Date.now() < uploadRetryAt) return;
+      if (
+        !healthUnavailable &&
+        (!telemetryCheck || telemetryCheck.until <= Date.now()) &&
+        !hasPendingLadderUpload()
+      )
         return;
-      await send();
-      await sendRawRecords();
+      const telemetry = await ladderSupportsTelemetry();
+      if (healthUnavailable) return;
+      await send(telemetry);
+      if (Date.now() >= uploadRetryAt) await sendRawRecords();
     })
     // The database can close under a waiting upload (quit, restore)
     .catch((err: unknown) =>
@@ -781,6 +830,7 @@ export async function sendLadderLive(game: {
 
 export async function startLadder(win: BrowserWindow): Promise<void> {
   if (!ladderAvailable()) return;
+  catchUpPending = true;
   setInterval(() => void sendPendingLadderGames(), RETRY_EVERY_MS).unref();
   setInterval(() => {
     failed.clear();
@@ -792,5 +842,5 @@ export async function startLadder(win: BrowserWindow): Promise<void> {
   }
   await askOnce(win);
   await tellAboutLive(win);
-  await sendPendingLadderGames();
+  void sendPendingLadderGames();
 }

@@ -90,7 +90,8 @@ const noElectronInWorkers: Plugin = {
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin(), noElectronInWorkers],
+    // Keep league-connect and its JavaScript dependencies together in the main bundle.
+    plugins: [externalizeDepsPlugin({ exclude: ["league-connect"] }), noElectronInWorkers],
     build: {
       rollupOptions: {
         external: ["better-sqlite3"],
