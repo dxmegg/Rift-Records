@@ -46,7 +46,7 @@ With a complete lobby each part shows its place among all players, also against 
 ## Storage and recalculation
 
 - `backfillScores` writes `score` and `score_breakdown_json` to `match_participants`, `player_stats` and `tracked_game_stats`. Remakes get null.
-- At startup `checkScoreBackfill` compares the saved key (formula version, hash of the tuning numbers, input revision, champion data version) and rescores everything when it differs. Otherwise `repairDerivedScores` fills missing scores and replaces breakdowns that `readRating` rejects, but only after an app update, once a week, or when missing account rows were just added. Every start also scores games that still have no score.
+- At startup `checkScoreBackfill` compares the saved key (formula version, hash of the tuning numbers, input revision, champion data version) and rescores everything when it differs. Otherwise `repairDerivedScores` fills missing scores and replaces breakdowns that `readRating` rejects, but only after an app update, once a week, or when missing account rows were just added. Startup also attempts missing scores for eligible non-remake games; unscorable games can remain without a score.
 - Ingest and a telemetry refresh rescore the match. A backup import recalculates at the end. **Tools → Repair Center → Recalculate scores** does it by hand.
 - Timeline and Live Game data do not affect the score.
 
