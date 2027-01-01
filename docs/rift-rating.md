@@ -2,7 +2,7 @@
 
 ## Active formula (version 18)
 
-Every queue is scored by `computeMatchScoreBreakdowns` in `src/shared/opScore.ts`. It grades the player's own game: winning or losing adds nothing.
+Eligible queues are scored by `computeMatchScoreBreakdowns` in `src/shared/opScore.ts`. It grades the player's own game: winning or losing adds nothing.
 
 **Profile.** The weights follow how the player played, checked in this order. "Share" is the player's multiple of their team's average, with idle teammates left out.
 
@@ -33,7 +33,7 @@ Frontline is damage taken plus mitigated: a share of 1.15 with two tank items, o
 
 A part with no data, or with no benchmark because the whole team recorded nothing, drops out and the others share its weight. The crowd control weight shrinks for champions who usually apply less than 1.4 s a minute, down to nothing; the usual values are in `src/shared/champion-cc.ts`. Damage taken only weighs for the frontline profiles, Fighter and Tank.
 
-**Bonuses.** 7 for a penta (quadra 5.25, triple 3.5, double 1.75) and up to 7 for leading the second-highest damage by 20–70%. The score is rounded and held between 10 and 100; an idle player is capped at 10. Games in queue 0 (Custom) and lobbies without a single kill get no score; other custom-game queues are scored.
+**Bonuses.** 7 for a penta (quadra 5.25, triple 3.5, double 1.75) and up to 7 for leading the second-highest damage by 20–70%. The score is rounded and held between 10 and 100; an idle player is capped at 10. Queues excluded by `NO_STATS_QUEUE_IDS`, including queue 0 and custom Mayhem, and lobbies without a single kill get no score. The calculation also returns no scores if a participant's required combat or gold values are negative or non-finite. [Queue exclusions](../src/shared/queues.ts)
 
 With a complete lobby each part shows its place among all players, also against players whose profile gives that part no weight or whose team recorded nothing. The breakdown also shows the share of stored scores of the same champion in the same mode that are lower (2400 and 2450 count as one mode; with fewer than 20 games there, the mode where the champion has the most games is used). It draws on every player in the visible accounts' own games, so games of hidden accounts and search imports are left out.
 
