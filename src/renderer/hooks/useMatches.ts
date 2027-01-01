@@ -1,4 +1,5 @@
 import { useState, useLayoutEffect, useCallback, useRef } from "react";
+import type { GamesUpdate } from "../../shared/api";
 import type { MatchFilters, MatchListItem, MultikillType } from "../lib/types";
 import {
   batchRefresh,
@@ -10,7 +11,40 @@ import {
   remember,
 } from "./useIpc.ts";
 
-type FirstPage = { matches: MatchListItem[]; total: number };
+type MatchPage = { matches: MatchListItem[]; total: number };
+type QueuedRefresh = { revision: number; changed?: number[] };
+
+export function queueMatchHistoryRefresh(
+  queued: QueuedRefresh | undefined,
+  loadedRevision: number,
+  revision: number,
+  { added, changed }: GamesUpdate,
+): QueuedRefresh {
+  const previous = queued?.revision ?? loadedRevision;
+  // An unscoped or missed invalidation makes the loaded cards unsafe to reuse.
+  if ((queued && !queued.changed) || previous + 1 !== revision || (!changed && !added.length)) {
+    return { revision };
+  }
+  return {
+    revision,
+    changed: [...new Set([...(queued?.changed ?? []), ...added, ...(changed ?? [])])],
+  };
+}
+
+export function mergeMatchHistory(
+  previous: MatchListItem[],
+  update: MatchPage & { order?: number[] },
+) {
+  if (!update.order) throw new Error("Missing match history order.");
+  const rows = new Map(previous.map((match) => [match.game_id, match]));
+  for (const match of update.matches) rows.set(match.game_id, match);
+  const matches = update.order.map((id) => {
+    const match = rows.get(id);
+    if (!match) throw new Error("Missing match in the refreshed history.");
+    return match;
+  });
+  return { matches, total: update.total };
+}
 
 const PAGE_SIZE = 20;
 let matchPagesRevision = 0;
@@ -18,6 +52,38 @@ let matchPagesRevision = 0;
 export function invalidateMatchPages() {
   matchPagesRevision++;
   invalidateIpcResource("matches");
+}
+
+// Keep the full visible range on refresh without sending more than four pages in one IPC.
+export async function readMatchHistoryRange(
+  read: (limit: number, offset: number) => Promise<MatchPage>,
+  offset: number,
+  limit: number,
+  pageSize: number,
+  isCurrent: () => boolean,
+): Promise<MatchPage | undefined> {
+  const chunkSize = Math.min(4 * pageSize, 500);
+  const first = await read(Math.min(limit, chunkSize), offset);
+  if (!isCurrent()) return;
+  const { total } = first;
+  if (!first.matches.length || first.matches.length >= Math.min(limit, total - offset)) {
+    return first;
+  }
+
+  const matches = [...first.matches];
+  const wanted = Math.min(limit, total - offset);
+  while (matches.length < wanted) {
+    const page = await read(Math.min(wanted - matches.length, chunkSize), offset + matches.length);
+    if (!isCurrent()) return;
+    if (page.total !== total || !page.matches.length) {
+      throw new Error("The match list changed during refresh.");
+    }
+    matches.push(...page.matches);
+  }
+  if (new Set(matches.map((match) => match.game_id)).size !== matches.length) {
+    throw new Error("The match list changed during refresh.");
+  }
+  return { matches, total };
 }
 
 export function matchPageKey(filters: MatchFilters, pageSize: number) {
@@ -83,7 +149,7 @@ export function useMatches(
   // over the array, which keeps every dependency here a primitive.
   const multikillsKey = multikills?.join(",") ?? "";
   const key = matchPageKey(filters, pageSize);
-  const cached = lastAnswers.get(key) as FirstPage | undefined;
+  const cached = lastAnswers.get(key) as MatchPage | undefined;
   const [matches, setMatches] = useState<MatchListItem[]>(() => cached?.matches ?? []);
   const [total, setTotal] = useState(() => cached?.total ?? 0);
   const [dataKey, setDataKey] = useState(cached ? key : "");
@@ -96,6 +162,7 @@ export function useMatches(
   // matches.length so that appending a page doesn't change `load`'s identity —
   // if it did, the effect below would re-run on every page and reset the list.
   const offsetRef = useRef(0);
+  const loaded = useRef(cached?.matches ?? []);
   const dataRevision = useRef(matchPagesRevision);
   // Only the newest request may write state: a slow response for an old filter
   // must not replace, or be appended to, the list for the current one
@@ -105,12 +172,15 @@ export function useMatches(
   }, []);
   // Observers can fire again before the loading state has reached the next render.
   const requestPending = useRef(false);
+  const activeKey = useRef(key);
 
   const load = useCallback(
-    // `quiet`: a new game reloads the list without the loading line
-    async (reset = false, quiet = false, startOver = false) => {
+    // Quiet refreshes keep the list on screen while the reader reconciles it.
+    async (reset = false, quiet = false, startOver = false, changed?: number[]) => {
+      if (activeKey.current !== key) return;
       const id = ++requestId.current;
       const revision = matchPagesRevision;
+      const isCurrent = () => id === requestId.current && revision === matchPagesRevision;
       const shown = offsetRef.current;
       const filtersChanged = dataKeyRef.current !== key;
       setLoadKey(key);
@@ -121,19 +191,21 @@ export function useMatches(
       if (startOver) {
         lastAnswers.delete(key);
         discardPrefetch(key);
+        loaded.current = [];
         setMatches([]);
         setTotal(0);
         setHasMore(false);
       }
       // Remembered pages can draw immediately and keep their pagination offset.
-      const known = reset && !quiet ? (lastAnswers.get(key) as FirstPage | undefined) : undefined;
+      const known = reset && !quiet ? (lastAnswers.get(key) as MatchPage | undefined) : undefined;
       // Route prefetch covers one page; it cannot replace a longer list restored on Back.
       const pending =
         reset && !quiet && (known?.matches.length ?? 0) <= pageSize
-          ? getPrefetchedIpc<FirstPage>(key)
+          ? getPrefetchedIpc<MatchPage>(key)
           : undefined;
       if (quiet) discardPrefetch(key);
       if (known) {
+        loaded.current = known.matches;
         setMatches(known.matches);
         setTotal(known.total);
         setHasMore(known.matches.length < known.total);
@@ -145,7 +217,7 @@ export function useMatches(
           setError(null);
           setLoading(false);
           requestPending.current = false;
-          return;
+          return true;
         }
       }
       // Stays on with a remembered page drawn: the list shows, and no next page is asked yet
@@ -157,50 +229,61 @@ export function useMatches(
       const limit = reset
         ? Math.max(pageSize, quiet ? shown : (known?.matches.length ?? 0))
         : pageSize;
+      const readFilters: MatchFilters = {
+        championId,
+        patch,
+        queue,
+        account,
+        sort,
+        sortDir,
+        favorites,
+        tag,
+        result: resultFilter,
+        turn,
+        fromMs,
+        untilMs,
+        timePeriod,
+        // Safe to narrow: the key was joined from these same values.
+        multikills: multikillsKey ? (multikillsKey.split(",") as MultikillType[]) : [],
+      };
       try {
         const prefetched = pending ? await pending : null;
-        if (id !== requestId.current) return;
-        const result = prefetched
-          ? prefetched.data
-          : await window.api.getMatchHistory(limit, offset, {
-              championId,
-              patch,
-              queue,
-              account,
-              sort,
-              sortDir,
-              favorites,
-              tag,
-              result: resultFilter,
-              turn,
-              fromMs,
-              untilMs,
-              timePeriod,
-              // Safe to narrow: the key was joined from these same values
-              multikills: multikillsKey ? (multikillsKey.split(",") as MultikillType[]) : [],
-            });
-        // An update can shift offsets before the queued refresh runs.
-        if (id !== requestId.current || (!reset && revision !== matchPagesRevision)) return;
+        if (!isCurrent()) return;
+        let result: MatchPage | undefined;
+        if (changed && quiet && !filtersChanged) {
+          const previous = loaded.current;
+          const update = await window.api.getMatchHistory(pageSize, 0, readFilters, {
+            known: previous.map((match) => match.game_id),
+            changed,
+          });
+          if (!isCurrent()) return;
+          result = mergeMatchHistory(previous, update);
+        } else {
+          result =
+            prefetched?.data ??
+            (await readMatchHistoryRange(
+              (take, start) => window.api.getMatchHistory(take, start, readFilters),
+              offset,
+              limit,
+              pageSize,
+              isCurrent,
+            ));
+        }
+        if (!result || !isCurrent()) return;
+        loaded.current = reset ? result.matches : [...loaded.current, ...result.matches];
+        remember(key, { matches: loaded.current, total: result.total });
+        setMatches(loaded.current);
         if (reset) {
-          if (revision === matchPagesRevision) remember(key, result);
           dataRevision.current = revision;
-          setMatches(result.matches);
           dataKeyRef.current = key;
           setDataKey(key);
-        } else {
-          setMatches((prev) => {
-            const all = [...prev, ...result.matches];
-            if (revision === matchPagesRevision) {
-              remember(key, { matches: all, total: result.total });
-            }
-            return all;
-          });
         }
         offsetRef.current = offset + result.matches.length;
         setTotal(result.total);
         setHasMore(offset + result.matches.length < result.total);
+        return true;
       } catch (err) {
-        if (id !== requestId.current) return;
+        if (!isCurrent()) return;
         if (filtersChanged && !known) {
           setMatches([]);
           setTotal(0);
@@ -240,14 +323,26 @@ export function useMatches(
   const dataKeyRef = useRef(dataKey);
   const appliedReset = useRef(resetToken);
   useLayoutEffect(() => {
+    activeKey.current = key;
     const startOver = appliedReset.current !== resetToken;
     appliedReset.current = resetToken;
+    let queued: QueuedRefresh | undefined;
     const updates = batchRefresh(
-      () => load(true, dataKeyRef.current === key),
+      async () => {
+        const update = queued;
+        const changed = update?.revision === matchPagesRevision ? update.changed : undefined;
+        if ((await load(true, dataKeyRef.current === key, false, changed)) && queued === update) {
+          queued = undefined;
+        }
+      },
       load(true, false, startOver),
     );
-    const unsub = window.api.onGamesUpdated(updates.enqueue);
+    const unsub = window.api.onGamesUpdated((update) => {
+      queued = queueMatchHistoryRefresh(queued, dataRevision.current, matchPagesRevision, update);
+      updates.enqueue();
+    });
     return () => {
+      activeKey.current = "";
       invalidate();
       updates.dispose();
       unsub();
@@ -268,7 +363,8 @@ export function useMatches(
 
   // After a change to the data: the list on screen stays until the new one is in
   const reload = useCallback(() => {
-    invalidateMatchPages();
+    if (activeKey.current !== key) return Promise.resolve();
+    invalidateIpcResource("matches");
     return load(true, dataKeyRef.current === key);
   }, [key, load]);
 

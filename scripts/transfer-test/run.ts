@@ -5,9 +5,12 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import zlib from "node:zlib";
 import Database from "better-sqlite3";
 import { BrowserWindow, dialog, ipcMain } from "electron";
+import { writeRuneEvidence } from "../../src/main/db/rune-evidence";
+import { resolveGamePlatform } from "../../src/main/db/timeline";
 import { registerIpcHandlers } from "../../src/main/ipc-handlers";
 import { jobs, setOutsideWriter, writeBlocker } from "../../src/main/jobs";
 import { standoutStat } from "../../src/shared/lastGame";
@@ -19,6 +22,9 @@ import {
   getDbPath,
   db,
   insertGameFull,
+  gameExists,
+  getAllKnownGameIds,
+  getKnownGameIdsForPuuid,
   backfillMissingTrackedRows,
   setRiotSyncState,
   upsertSummoner,
@@ -80,6 +86,9 @@ import {
   savePersonalGoal,
 } from "../../src/main/db/personal-goals";
 import { rebuildParticipantsFromPayloads, SCHEMA_VERSION } from "../../src/main/db/schema";
+import { storeGameFull } from "../../src/main/db/ingest";
+import { countUnresolvedRiotGames } from "../../src/main/db/transfer";
+import { saveGameExtra } from "../../src/main/db/live-stats";
 import {
   deleteGame,
   deleteGamePreview,
@@ -147,6 +156,7 @@ import {
   ladderRecordPatch,
   markLadderUpload,
   markRawLadderAttempt,
+  markRawLadderDenied,
   pendingLadderGames,
   pendingRawLadderGames,
   rawLadderGame,
@@ -234,12 +244,10 @@ async function seed(): Promise<void> {
   assert.ok(insertGameFull(game(1002, ALICE, "x2"), ALICE, "riot-sync"));
   assert.ok(insertGameFull(game(1003, BOB, ALICE), BOB, "lcu"));
   assert.ok(insertGameFull(game(1003, BOB, ALICE), ALICE, "lcu"));
-  // A Riot API payload that knows Alice only by the API's id: found by her Riot ID
-  assert.ok(
-    insertGameFull(game(1004, "riot-api-id-of-alice", "x4", "Alice"), ALICE, "riot-sync", false, {
-      gameName: "Alice",
-      tagLine: "EUNE",
-    }),
+  // Simulate older stored data that used a different PUUID in the raw payload.
+  assert.ok(insertGameFull(game(1004, ALICE, "x4", "Alice"), ALICE, "riot-sync"));
+  db.prepare("UPDATE games SET raw_gz = ? WHERE game_id = 1004").run(
+    zlib.gzipSync(JSON.stringify(game(1004, "riot-api-id-of-alice", "x4", "Alice"))),
   );
   // Fetched after the game was stored, so none of it is in the stored payload
   refreshParticipantTelemetry({
@@ -418,6 +426,12 @@ const missingIds = () =>
     .sort();
 // Custom Mayhem is never asked for, the history service does not hold it
 assert.deepEqual(missingIds(), [7001, 7002]);
+assert.deepEqual(
+  listGamesMissingFullData(undefined, { limit: 1, tried: new Set(), round: new Set([7002]) }).map(
+    (stored) => stored.game_id,
+  ),
+  [7001],
+);
 db.prepare(
   "INSERT INTO match_timeline_status (game_id, fetched_at, frame_count, event_count, fetch_error, raw_gz) VALUES (7001, 1, 5, 0, NULL, NULL)",
 ).run();
@@ -530,6 +544,35 @@ assert.deepEqual(
 );
 assert.throws(() => saveMatchAnnotations(1002, { note: "", tags: ["bad,tag"] }), /Invalid/);
 assert.equal(getMatchAnnotations(1002).note, privateNote);
+db.exec("SAVEPOINT history_refresh");
+{
+  const filters = { account: ALICE, tag: "warmup", sort: "score" };
+  const before = getMatchHistory(2, 0, filters);
+  const known = before.matches.map((match) => match.game_id);
+  const [leaving, staying] = known;
+  assert.equal(known.length, 2);
+  assert.deepEqual(getMatchHistory(2, 0, filters, undefined, { known, changed: [999999] }), {
+    matches: [],
+    order: known,
+    total: 3,
+  });
+  saveMatchAnnotations(leaving, { note: "", tags: [] });
+  const { matches: fresh, total } = getMatchHistory(2, 0, filters);
+  const order = fresh.map((match) => match.game_id);
+  assert.equal(total, 2);
+  assert.ok(order.includes(staying));
+  assert.ok(!order.includes(leaving));
+  assert.deepEqual(getMatchHistory(2, 0, filters, undefined, { known, changed: [leaving] }), {
+    matches: fresh.filter((match) => match.game_id !== staying),
+    total,
+    order,
+  });
+  assert.deepEqual(
+    getMatchHistory(2, 0, filters, undefined, { known, changed: [leaving, staying] }),
+    { matches: fresh, total, order },
+  );
+}
+db.exec("ROLLBACK TO history_refresh; RELEASE history_refresh");
 const annotationsFile = path.join(base, "export-annotations.json.gz");
 assert.deepEqual(await writeExportTo(annotationsFile), { games: 4 });
 db.prepare("UPDATE games SET queue_id = ? WHERE game_id = 1002").run(MAYHEM_QUEUE_IDS[0]);
@@ -1516,6 +1559,9 @@ Object.assign(withoutTelemetry[5], { playerAugment1: 222 });
 const sparseMatch = { ...searched, participants: withoutTelemetry };
 assert.equal(getMatchDetail(3001), null);
 assert.ok(insertGameFull(sparseMatch, BOB, "search-import", true));
+assert.equal(gameExists(3001, true), false);
+assert.equal(getAllKnownGameIds().has(3001), false);
+assert.equal(getKnownGameIdsForPuuid(ALICE).has(3001), false);
 assert.ok(getMatchDetail(3001)?.participants.length);
 assert.equal(getMatchDetail(3001)?.stats, undefined);
 const storedPayload = () =>
@@ -1545,6 +1591,9 @@ const savedTelemetry = () =>
     .raw()
     .all();
 assert.ok(insertGameFull(ownMatch, ALICE, "lcu"));
+assert.equal(gameExists(3001, true), true);
+assert.equal(getAllKnownGameIds().has(3001), true);
+assert.equal(getKnownGameIdsForPuuid(ALICE).has(3001), true);
 assert.deepEqual(storedPayload(), payloadBeforeAdoption);
 const expectedTelemetry = [
   [0, 0, 0, 0],
@@ -2954,7 +3003,10 @@ const mayhemRows = db
     `SELECT ${SCORE_ROW_COLUMNS} FROM match_participants WHERE game_id = 2001 ORDER BY participant_id`,
   )
   .all() as ScoreRow[];
-const sqliteInputs = scoreInputsFromRows(mayhemRows);
+const sqliteInputs = scoreInputsFromRows(mayhemRows).map((player) => ({
+  ...player,
+  describeStyle: player.participantId === 1 || player.participantId === 2,
+}));
 const detailPlayers = getMatchParticipants(2001);
 const [detailParticipant] = detailPlayers;
 assert.equal(detailParticipant.score, afterTimeline[0]);
@@ -2965,6 +3017,8 @@ const mayhemBreakdowns = computeMatchScoreBreakdowns(sqliteInputs, getChampionDa
 // Only the first player mitigated damage, only the second healed allies
 assert.equal(mayhemBreakdowns.get(1)?.cls, "Tank");
 assert.equal(mayhemBreakdowns.get(2)?.cls, "Support");
+assert.equal(readRating(detailParticipant.score_breakdown_json)?.cls, "Tank");
+assert.equal(readRating(detailPlayers[1].score_breakdown_json)?.styleLabel, "");
 // A stored breakdown reads back as it was computed
 const stored = computeMatchScores(sqliteInputs, getChampionData()).get(1);
 assert.deepEqual(
@@ -3013,11 +3067,21 @@ const handlers = new Map<string, (...args: unknown[]) => Promise<unknown>>();
 ipcMain.handle = (channel, listener) => {
   handlers.set(channel, listener as (...args: unknown[]) => Promise<unknown>);
 };
+// The production bundle is CommonJS, but the test bundle runs as ESM.
+Object.assign(globalThis, { __dirname: import.meta.dirname });
+const rendererUrl = pathToFileURL(path.resolve(import.meta.dirname, "../renderer/index.html")).href;
 registerIpcHandlers();
 await openDb("guards");
 await seed();
 const invoke = (channel: string, ...args: unknown[]) =>
-  handlers.get(channel)!({ sender: {} }, ...args);
+  handlers.get(channel)!({ sender: {}, senderFrame: { url: rendererUrl, parent: null } }, ...args);
+assert.throws(
+  () =>
+    handlers.get("settings:startup")!({ senderFrame: { url: rendererUrl, parent: {} } }, [
+      "active_mode",
+    ]),
+  /only in the application window/,
+);
 const during: Promise<unknown>[] = [];
 let importRefreshes = 0;
 const fakeWindow = {
@@ -3149,6 +3213,7 @@ assert.deepEqual(
     assert.ok(insertGameFull({ ...fixture, gameVersion: `${patch}.1.1` }, ALICE, "lcu"));
   }
   db.prepare("UPDATE games SET raw_gz = NULL WHERE game_id = ?").run(start + 10);
+  db.prepare("DELETE FROM match_participant_runes WHERE game_id = ?").run(start + 10);
   for (const [offset, queueId, source] of [
     [12, 2400, "lcu"],
     [13, 450, "search-import"],
@@ -3220,6 +3285,15 @@ assert.deepEqual(
   assert.deepEqual(storedRuneSelection(partial.setup).secondaryPerks, [8106, 8139]);
   assert.deepEqual([noRaw.kills, noRaw.deaths, noRaw.assists, noRaw.win], [null, null, null, null]);
   assert.equal(noKda.kills, null);
+  saveGameExtra(start + 3, "sgp_summary", {
+    gameId: start + 3,
+    participants: [{ puuid: ALICE, participantId: 1, ...modern }],
+  });
+  const withLateShards = reads
+    .getRuneHistory(450, patch, ALICE)
+    .find(({ gameId }) => gameId === start + 3)!;
+  assert.deepEqual(withLateShards.setup.shards, [5008, 5008, 5011]);
+  assert.equal(withLateShards.setup.runes[0], partial.setup.runes[0]);
   assert.equal(runePerformance([noRaw]).kda, null);
   assert.equal(runePerformance(pickedGames).kda, "Perfect");
   assert.deepEqual(
@@ -3754,6 +3828,19 @@ assert.deepEqual(pendingLadderGames(0, 10, Infinity, true), []);
   const owned = rawLadderGame(0, Infinity, 2, 2);
   assert.ok(owned);
   assert.equal(owned.sourceAt, 2);
+  const ladderSettingsBeforeDenial = ["ladder_token", "ladder_raw_denials"].map(
+    (key) => [key, getSetting(key)] as const,
+  );
+  setSetting("ladder_token", "first-test-installation");
+  markRawLadderDenied(2, owned.signature);
+  assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 2), []);
+  assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 3), [{ gameId: 2 }]);
+  setSetting("ladder_token", "second-test-installation");
+  assert.deepEqual(pendingRawLadderGames(0, Infinity, Infinity, 2), [{ gameId: 2 }]);
+  for (const [key, value] of ladderSettingsBeforeDenial) {
+    if (value === null) db.prepare("DELETE FROM settings WHERE key = ?").run(key);
+    else setSetting(key, value);
+  }
   assert.deepEqual((await ladderRawPatch(owned, null, completed)).participants, [
     { puuid: ALICE, stats: {}, fastestCompletedItem: { itemId: 103, ms: 4523 } },
   ]);
@@ -4035,7 +4122,7 @@ assert.deepEqual(
   let healthRequests = 0;
   const consent = getSetting("ladder_since");
   const token = getSetting("ladder_token");
-  let batchFails: "entry" | "once" | "http" | undefined;
+  let batchFails: "entry" | "once" | "http" | "limited" | undefined;
   let offset = 3_000_000;
   Date.now = () => now() + offset;
   setSetting("ladder_completed_item_since", "");
@@ -4066,6 +4153,19 @@ assert.deepEqual(
       assert.equal(new Headers(init?.headers).get("Content-Encoding"), "gzip");
       assert.ok(init?.body instanceof Uint8Array);
       const { games } = JSON.parse(zlib.gunzipSync(init.body).toString("utf8"));
+      if (batchFails === "limited") {
+        fallbackAttempts.push("batch");
+        return Response.json(
+          {
+            games: games.map(({ match }: { match: { gameId: number; platform: string } }) => ({
+              gameId: match.gameId,
+              platform: match.platform,
+              status: "limited",
+            })),
+          },
+          { headers: { "Retry-After": "1200" } },
+        );
+      }
       if (batchFails) {
         assert.deepEqual(
           games.map(({ match }: { match: { gameId: number } }) => match.gameId),
@@ -4146,6 +4246,28 @@ assert.deepEqual(
         { game_id: 6, result: "recorded" },
       ],
     );
+
+    offset += 70_000;
+    fallbackAttempts.length = 0;
+    batchFails = "limited";
+    db.prepare("DELETE FROM ladder_uploads WHERE game_id = 2").run();
+    await sendPendingLadderGames();
+    assert.deepEqual(fallbackAttempts, ["batch"]);
+    assert.equal(
+      db.prepare("SELECT result FROM ladder_uploads WHERE game_id = 2").get(),
+      undefined,
+    );
+    batchFails = undefined;
+    offset += 1_199_000;
+    const uploadsBeforeReset = uploads.length;
+    await sendPendingLadderGames();
+    assert.equal(uploads.length, uploadsBeforeReset);
+    offset += 2_000;
+    await sendPendingLadderGames();
+    assert.equal(uploads.length, uploadsBeforeReset + 1);
+    assert.deepEqual(db.prepare("SELECT result FROM ladder_uploads WHERE game_id = 2").get(), {
+      result: "recorded",
+    });
 
     fallbackAttempts.length = 0;
     batchFails = "http";
@@ -4337,6 +4459,83 @@ assert.deepEqual(
     .get(BOB),
   { game_name: "Bobby", tag_line: "EUNE" },
 );
+
+// A legacy Riot match with the same displayed player name stays at its original owner.
+await openDb("unresolved-riot-owner");
+await seed();
+const unresolved = "unverified-riot-owner";
+const legacyGame = game(5050, unresolved, ALICE, "Alice");
+assert.equal(storeGameFull(legacyGame, "missing-owner", "riot-sync"), "no-owner-row");
+assert.equal(
+  storeGameFull(legacyGame, "missing-owner", "lcu", false, { gameName: "Alice", tagLine: "EUNE" }),
+  "no-owner-row",
+);
+assert.equal(storeGameFull(legacyGame, unresolved, "riot-sync"), "inserted");
+assert.equal(storeGameFull(legacyGame, ALICE, "riot-sync"), "inserted");
+assert.equal(storeGameFull(legacyGame, ALICE, "riot-sync"), "duplicate");
+setSetting("puuid_reconciled_v1", "0");
+reconcileOwnerPuuids();
+assert.equal(countUnresolvedRiotGames(), 1);
+const ownerReview = scanMissingData(null, { everything: true, only: "riot-owner-review" });
+assert.deepEqual(
+  ownerReview.checks[0].games.map(({ gameId }) => gameId),
+  [5050],
+);
+assert.equal(db.prepare("SELECT puuid FROM games WHERE game_id = 5050").pluck().get(), unresolved);
+assert.deepEqual(
+  (
+    db
+      .prepare("SELECT puuid FROM tracked_game_stats WHERE game_id = 5050")
+      .pluck()
+      .all() as string[]
+  ).sort(),
+  [ALICE, unresolved].sort(),
+);
+
+const runeUpgradeGame = game(5051, ALICE, BOB);
+Object.assign(runeUpgradeGame.participants[0], { perk0: 8005, statPerk0: 5008 });
+assert.ok(insertGameFull(runeUpgradeGame, ALICE, "lcu"));
+saveGameExtra(5051, "sgp_summary", {
+  gameId: 5051,
+  participants: [{ puuid: ALICE, participantId: 1, stats: { statPerk2: 5011 } }],
+});
+db.exec("DROP TABLE match_participant_runes; PRAGMA user_version = 42");
+closeDatabase();
+await initDatabase({ backupBeforeMigration: false });
+assert.equal(db.pragma("user_version", { simple: true }), SCHEMA_VERSION);
+const migratedRune = reads
+  .getRuneHistory(450, undefined, ALICE)
+  .find(({ gameId }) => gameId === 5051);
+assert.deepEqual(migratedRune?.setup.shards, [5008, null, 5011]);
+assert.equal(migratedRune?.setup.runes[0], 8005);
+
+const correctedOwner = "corrected-owner";
+upsertSummoner(
+  { puuid: correctedOwner, gameName: "Corrected", tagLine: "NA", platform: "NA1" },
+  "lcu",
+);
+db.prepare("UPDATE games SET puuid = ? WHERE game_id = 5051").run(correctedOwner);
+db.prepare(
+  "UPDATE match_participants SET puuid = ? WHERE game_id = 5051 AND participant_id = 1",
+).run(correctedOwner);
+assert.equal(resolveGamePlatform(5051), "NA1", "the stored match owner selects its platform");
+assert.deepEqual(reads.getRuneHistory(450, undefined, correctedOwner)[0]?.setup.shards, [
+  null,
+  null,
+  null,
+]);
+assert.equal(
+  writeRuneEvidence(5051, 450, {
+    participants: [{ participantId: 1, puuid: correctedOwner, stats: { statPerk0: 5001 } }],
+  }),
+  1,
+);
+invalidateAllCaches();
+assert.deepEqual(reads.getRuneHistory(450, undefined, correctedOwner)[0]?.setup.shards, [
+  5001,
+  null,
+  null,
+]);
 
 closeDatabase();
 console.log("transfer checks passed");

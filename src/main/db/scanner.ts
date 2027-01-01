@@ -18,6 +18,7 @@ import {
 import { db } from "../db";
 import { applyQueueFilter, localGamesFilter } from "./filters";
 import { NO_CHALLENGES_QUEUE_IDS } from "./timeline";
+import { UNRESOLVED_RIOT_GAME } from "./ownership";
 
 // The Database Manager's scanner: which stored games lack data the app shows or hold data that
 // disagrees with itself. Counts only, read-only, and never reads raw payloads, so a scan stays fast.
@@ -47,6 +48,16 @@ const ownerStats = `SELECT 1 FROM tracked_game_stats t WHERE t.game_id = g.game_
 
 // Expectations follow listGamesMissingFullData, so the scanner and the downloader agree on a gap
 const CHECKS: Check[] = [
+  {
+    id: "riot-owner-review",
+    label: "Riot match owner review",
+    group: "accounts",
+    severity: "medium",
+    text: "The stored Riot account is not in this library. Review the listed games before assigning ownership.",
+    fix: null,
+    expected: "g.source = 'riot-sync'",
+    missing: UNRESOLVED_RIOT_GAME,
+  },
   {
     id: "participants",
     label: "Players",

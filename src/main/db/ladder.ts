@@ -2,6 +2,8 @@
 import { LADDER_PLATFORMS, LADDER_RECORD_STATS, type LadderResult } from "../../shared/ladder";
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_ARAM } from "../../shared/queues";
 import zlib from "node:zlib";
+import { createHash } from "node:crypto";
+import { getSetting, setSetting } from "./settings";
 import { damageToAll } from "../../shared/match-extras";
 import { pentakillMs } from "../../shared/match-insights";
 import { db } from "../db";
@@ -572,6 +574,38 @@ const RAW_UPLOADS = `
     AND LOWER(s.platform) IN (${LADDER_PLATFORMS.map((platform) => `'${platform}'`).join(", ")})
 `;
 
+const RAW_SIGNATURE = `json_array(${UPLOADER}, LOWER(s.platform), g.game_version,
+  g.game_duration, ${RAW_ROSTER}, ${RAW_SOURCE_AT})`;
+
+function rawDenials() {
+  const token = getSetting("ladder_token");
+  const installation = token ? createHash("sha256").update(token).digest("hex") : null;
+  let games: Record<string, string> = {};
+  if (installation) {
+    try {
+      const saved = JSON.parse(getSetting("ladder_raw_denials") ?? "null");
+      if (
+        saved?.installation === installation &&
+        saved.games &&
+        typeof saved.games === "object" &&
+        !Array.isArray(saved.games)
+      ) {
+        games = saved.games;
+      }
+    } catch {
+      // A damaged retry setting must not stop uploads.
+    }
+  }
+  return { installation, games };
+}
+
+export function markRawLadderDenied(gameId: number, signature: string): void {
+  const denials = rawDenials();
+  if (!denials.installation) return;
+  denials.games[gameId] = signature;
+  setSetting("ladder_raw_denials", JSON.stringify(denials));
+}
+
 export function pendingRawLadderGames(
   since: number,
   aramSince: number,
@@ -583,9 +617,18 @@ export function pendingRawLadderGames(
     SELECT g.game_id AS gameId
     ${RAW_UPLOADS}
       AND u.raw_done_at < ${RAW_SOURCE_AT} AND u.raw_attempt_at <= ?
+      AND NOT EXISTS (SELECT 1 FROM json_each(?) denied
+        WHERE denied.key = CAST(g.game_id AS TEXT) AND denied.value = ${RAW_SIGNATURE})
     ORDER BY u.raw_attempt_at, g.game_creation DESC LIMIT 8
   `)
-    .all(since, aramSince, itemsSince, attemptedBefore) as { gameId: number }[];
+    .all(
+      since,
+      aramSince,
+      itemsSince,
+      attemptedBefore,
+      JSON.stringify(rawDenials().games),
+      itemsSince,
+    ) as { gameId: number }[];
 }
 
 export function rawLadderGame(
@@ -599,12 +642,12 @@ export function rawLadderGame(
     SELECT g.game_id AS gameId, LOWER(s.platform) AS platform, ${UPLOADER} AS uploaderPuuid,
            g.game_version AS version, g.game_duration AS duration, ${RAW_SOURCE_AT} AS sourceAt,
            EXISTS (SELECT 1 FROM live_game_data l WHERE l.game_id = g.game_id) AS hasLive,
-           ${RAW_ROSTER} AS roster
+           ${RAW_ROSTER} AS roster, ${RAW_SIGNATURE} AS signature
     ${RAW_UPLOADS}
       AND g.game_id = ?
     LIMIT 1
   `)
-    .get(itemsSince, since, aramSince, gameId) as
+    .get(itemsSince, itemsSince, since, aramSince, gameId) as
     | {
         gameId: number;
         platform: string;
@@ -614,6 +657,7 @@ export function rawLadderGame(
         sourceAt: number;
         hasLive: 0 | 1;
         roster: string;
+        signature: string;
       }
     | undefined;
 }

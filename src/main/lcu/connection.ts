@@ -2,7 +2,6 @@ import {
   authenticate,
   ClientElevatedPermsError,
   ClientNotFoundError,
-  createHttp1Request,
   type Credentials,
   type HttpRequestOptions,
 } from "league-connect";
@@ -10,6 +9,7 @@ import type { BrowserWindow } from "electron";
 import * as db from "../db";
 import { markSuccess } from "../last-success";
 import { lockfileCredentials } from "./lockfile";
+import { requestLcu } from "./lcu-http";
 import { logNetwork } from "../logger";
 import type { CurrentSummoner, LcuStatus, RankEntry } from "../../shared/api";
 
@@ -85,25 +85,21 @@ export async function lcuRequest(
   using?: Credentials,
 ) {
   const auth = using ?? (await getLcuCredentials());
-  // The request has no timeout of its own, and one that hangs would leave the sync guard set
-  // for the rest of the session
-  let timer: ReturnType<typeof setTimeout> | undefined;
   const startedAt = performance.now();
-  const response = await Promise.race([
-    createHttp1Request({ url, method }, auth),
-    new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new Error(`LCU request timed out: ${url}`)), 30_000);
-    }),
-  ]).finally(() => clearTimeout(timer));
+  const signal = AbortSignal.timeout(30_000);
+  const response = await requestLcu(url, method, auth, signal).catch((error: unknown) => {
+    if (signal.aborted) throw new Error(`LCU request timed out: ${url}`, { cause: error });
+    throw error;
+  });
+  const ok = response.status >= 200 && response.status < 300;
   // 404 is how the client says "no game running"
-  if ((!response.ok && response.status !== 404) || performance.now() - startedAt > 1_000) {
+  if ((!ok && response.status !== 404) || performance.now() - startedAt > 1_000) {
     logNetwork(`client ${url}`, response.status, startedAt);
   }
-  if (!response.ok) {
-    throw new Error(`LCU request failed: ${response.status} ${url}`);
-  }
+  if (!ok) throw new Error(`LCU request failed: ${response.status} ${url}`);
+  const body = JSON.parse(response.body);
   markSuccess("client");
-  return response.json();
+  return body;
 }
 
 async function fetchCurrentSummoner(): Promise<unknown> {

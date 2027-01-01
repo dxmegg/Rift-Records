@@ -1,4 +1,6 @@
 import { invalidateDashboardCache } from "./dashboard-cache";
+import { EXCLUDED_STATS_SQL } from "./filters";
+import { getAllPuuids } from "./summoner";
 import { db } from "../db";
 import { hasScoreBreakdownColumns } from "./schema";
 import { reportedDamageSelfMitigated, unpackRaw } from "./payload-parse";
@@ -24,7 +26,7 @@ export let scoreBackfillInFlight = false;
 // re-tagged champion).
 export function scoreFormulaKey() {
   // The hash covers tuning. Bump the input revision when the way score inputs are read changes.
-  return `${SCORE_FORMULA_VERSION}.${scoreConfigHash()}.7@${getChampionDataVersion()}`;
+  return `${SCORE_FORMULA_VERSION}.${scoreConfigHash()}.8@${getChampionDataVersion()}`;
 }
 
 // Recompute stored scores from the participant rows. Runs whenever the formula version or
@@ -225,13 +227,18 @@ export function computeOwnerScore(
     );
   }
   if (!owner) return null;
+  owner.describeStyle =
+    owner.puuid === ownerPuuid &&
+    owner.puuid != null &&
+    Boolean(db.prepare("SELECT 1 FROM summoner WHERE puuid = ? LIMIT 1").get(owner.puuid));
   return computeMatchScores(inputs, getChampionData()).get(owner.participantId) ?? null;
 }
 
 export function getMissingScoreCount(): number {
   const row = db
     .prepare(
-      "SELECT COUNT(*) as n FROM match_participants WHERE score IS NULL AND is_remake = 0 AND queue_id IS NOT 0",
+      `SELECT COUNT(*) as n FROM match_participants WHERE score IS NULL AND is_remake = 0
+       AND COALESCE(queue_id, -1) NOT IN (${EXCLUDED_STATS_SQL})`,
     )
     .get() as { n: number };
   return row.n;
@@ -249,7 +256,7 @@ export async function backfillParticipantScores(
         .prepare(
           `SELECT COUNT(*) as n
          FROM games g
-         WHERE g.is_remake = 0 AND g.queue_id <> 0
+         WHERE g.is_remake = 0 AND g.queue_id NOT IN (${EXCLUDED_STATS_SQL})
            AND EXISTS (
              SELECT 1 FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.score IS NULL
@@ -268,7 +275,7 @@ export async function backfillParticipantScores(
         .prepare(
           `SELECT g.game_id
          FROM games g
-         WHERE g.is_remake = 0 AND g.queue_id <> 0 AND g.game_id > ?
+         WHERE g.is_remake = 0 AND g.queue_id NOT IN (${EXCLUDED_STATS_SQL}) AND g.game_id > ?
            AND EXISTS (
              SELECT 1 FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.score IS NULL
@@ -293,12 +300,14 @@ export async function backfillParticipantScores(
   }
 }
 
-export function runScoreBackfillIfNeeded(onProgress?: (done: number, total: number) => void): void {
+export function runScoreBackfillIfNeeded(onUpdated: () => void): void {
   if (scoreBackfillInFlight) return;
   if (getMissingScoreCount() === 0) return;
-  void backfillParticipantScores(onProgress ?? (() => undefined)).catch((err) => {
-    console.warn("[db] runScoreBackfillIfNeeded failed:", err);
-  });
+  void backfillParticipantScores(() => undefined)
+    .then((updated) => {
+      if (updated > 0) onUpdated();
+    })
+    .catch((err) => console.warn("[db] runScoreBackfillIfNeeded failed:", err));
 }
 
 // Rewrites match_participants.score for every player of a game. The score columns on player_stats
@@ -354,10 +363,14 @@ export function backfillScores(gameIds?: readonly number[]): number {
     "UPDATE match_participants SET score = ?, score_breakdown_json = ?, win = COALESCE(?, win) WHERE game_id = ? AND participant_id = ?",
   );
   const champions = getChampionData();
+  const localPuuids = new Set(getAllPuuids());
   const tx = db.transaction(() => {
     for (const row of games) {
       const gameParticipants = participants.get(row.game_id) ?? [];
-      const inputs = scoreInputsFromRows(gameParticipants);
+      const inputs = scoreInputsFromRows(gameParticipants).map((player) => ({
+        ...player,
+        describeStyle: player.puuid != null && localPuuids.has(player.puuid),
+      }));
       const queueId = inputs[0]?.queueId;
       const lobby = isArenaQueue(queueId) ? completeArenaLobby(inputs) : null;
       const win = (p?: ScoreInput) => {
@@ -457,7 +470,7 @@ export async function repairDerivedScores(): Promise<{ repaired: number }> {
   const nextGames = connection
     .prepare(`
     SELECT game_id FROM games
-    WHERE game_id > ? AND is_remake = 0
+    WHERE game_id > ? AND is_remake = 0 AND queue_id NOT IN (${EXCLUDED_STATS_SQL})
       AND EXISTS (SELECT 1 FROM match_participants mp WHERE mp.game_id = games.game_id)
     ORDER BY game_id LIMIT 64
   `)

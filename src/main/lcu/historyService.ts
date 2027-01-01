@@ -5,6 +5,7 @@ import { logNetwork } from "../logger";
 import { frameCount, parseTimeline } from "../timeline";
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM } from "../../shared/queues";
 import { fullDataMiss } from "../../shared/full-data";
+import { sgpPageIds } from "../../shared/bulk-download";
 import { lcuRequest, getCurrentSummoner, leagueBusy } from "./connection";
 
 // --- Deep history (SGP) ---------------------------------------------------
@@ -60,7 +61,12 @@ const SGP_PROBE_TIMEOUT_MS = 8_000;
 
 const SGP_PAGE_TIMEOUT_MS = 30_000;
 
-let sgpHost: string | null = null;
+const sgpHosts = new Map<string, { platform: string | null; host: string }>();
+
+function platformHost(platform: string | null): string | undefined {
+  const upper = platform?.toUpperCase() ?? "";
+  return SGP_HOST_BY_REGION[upper] ?? SGP_HOST_BY_REGION[upper.replace(/\d+$/, "")];
+}
 
 // Match-V5 doesn't serve Mayhem, so its timelines can only come from the client
 // Returns how many frames were stored
@@ -73,15 +79,13 @@ export async function fetchClientTimeline(gameId: number): Promise<number> {
 }
 
 // The summary as the service sends it, and a way to ask for the rest of the same game
-async function fetchSummary(gameId: number) {
+async function fetchSummary(gameId: number, account?: { puuid: string; platform: string | null }) {
   const known = db.resolveGamePlatform(gameId);
   const guess = known ? null : db.platformGuesses(gameId);
   const platforms = known ? [known] : guess!.platforms;
   if (platforms.length === 0) throw new Error(`No platform found for game ${gameId}`);
   const token = await fetchSgpToken();
-  const host = await resolveSgpHost((await getCurrentSummoner()).puuid, token);
-
-  const get = async (platform: string, kind: "SUMMARY" | "DETAILS"): Promise<any> => {
+  const get = async (host: string, platform: string, kind: "SUMMARY" | "DETAILS"): Promise<any> => {
     const response = await historyFetch(
       `${host}/match-history-query/v1/products/lol/${platform.toUpperCase()}_${gameId}/${kind}`,
       token,
@@ -92,15 +96,30 @@ async function fetchSummary(gameId: number) {
   };
 
   let platform = "";
+  let matchHost = "";
   let summary: any;
   // Kept for the case where no server has the game: anything but a 404 says nothing about it
   let failure: unknown;
   for (const candidate of platforms) {
     try {
-      const answer = await get(candidate, "SUMMARY");
+      const mapped = platformHost(candidate);
+      const sameRegion = account && mapped === platformHost(account.platform);
+      const knownHost = sameRegion ? sgpHosts.get(account.puuid) : undefined;
+      const fallbackAccount = mapped ? null : (account ?? (await getCurrentSummoner()));
+      const host =
+        knownHost?.host ??
+        mapped ??
+        (fallbackAccount &&
+          (await resolveSgpHost(fallbackAccount.puuid, token, fallbackAccount.platform)));
+      if (!host) throw new Error(`Could not resolve the match history shard for ${candidate}`);
+      const answer = await get(host, candidate, "SUMMARY");
+      if (!answer || (answer.gameId != null && Number(answer.gameId) !== gameId)) {
+        throw new Error("The match history service returned another match");
+      }
       // A guessed server may hold an older game under this id
       if (guess && !(Math.abs(answer.gameCreation - guess.created) < 60 * 60 * 1000)) continue;
       platform = candidate;
+      matchHost = host;
       summary = answer;
       break;
     } catch (err) {
@@ -110,14 +129,19 @@ async function fetchSummary(gameId: number) {
   if (!platform && failure) throw failure;
   if (!platform) throw new SgpHttpError(404, `SUMMARY on ${platforms.join(", ")}`);
   db.saveGameExtra(gameId, "sgp_summary", summary);
-  return { summary, platform, get };
+  return { summary, platform, get: (kind: "DETAILS") => get(matchHost, platform, kind) };
 }
 
 // The match history service has what the client leaves out for Mayhem and ARAM: the whole
 // timeline (items, skill order, per-minute stats) and every number of the match summary
-export async function fetchFullMatchData(gameId: number): Promise<void> {
-  const { summary, platform, get } = await fetchSummary(gameId);
-  const details = await get(platform, "DETAILS");
+export async function fetchFullMatchData(
+  gameId: number,
+  account?: { puuid: string; platform: string | null },
+  summaryStored?: () => void,
+): Promise<void> {
+  const { summary, get } = await fetchSummary(gameId, account);
+  summaryStored?.();
+  const details = await get("DETAILS");
   const parsed = parseTimeline(details);
   if (parsed.frames.length === 0) throw new Error(`Empty timeline for game ${gameId}`);
   db.refreshParticipantTelemetry({ ...summary, gameId });
@@ -125,18 +149,26 @@ export async function fetchFullMatchData(gameId: number): Promise<void> {
 }
 
 // The older sources, so a game still gets a timeline if the history service fails
-async function fetchFallbackTimeline(gameId: number, queueId: number): Promise<void> {
-  if (db.getTimelineStatus(gameId)?.frame_count) return;
+async function fetchFallbackTimeline(gameId: number, queueId: number): Promise<boolean> {
+  if (db.getTimelineStatus(gameId)?.frame_count) return false;
   if (MAYHEM_QUEUE_IDS.includes(queueId)) await fetchClientTimeline(gameId);
   else if (!db.isTimelineSkippedQueue(queueId)) await db.fetchAndStoreTimeline(gameId);
+  return Boolean(db.getTimelineStatus(gameId)?.frame_count);
 }
 
-async function fetchMatchData(gameId: number, queueId: number): Promise<void> {
+async function fetchMatchData(gameId: number, queueId: number, stored: () => void): Promise<void> {
+  let changed = false;
   try {
-    await fetchFullMatchData(gameId);
+    await fetchFullMatchData(gameId, undefined, () => {
+      changed = true;
+    });
   } catch (err) {
-    await fetchFallbackTimeline(gameId, queueId).catch(() => {});
+    // Keep retrying the richer source, even if the fallback filled the timeline.
+    const fallbackStored = await fetchFallbackTimeline(gameId, queueId).catch(() => false);
+    changed ||= fallbackStored;
     throw err;
+  } finally {
+    if (changed) stored();
   }
 }
 
@@ -153,19 +185,17 @@ let nextRoundAt = 0;
 let round: Set<number> | null = null;
 
 // Catches up stored games of every queue a few per poll, since the service may drop old ones
-export async function syncFullMatchData(): Promise<void> {
+export async function syncFullMatchData(stored: (gameId: number) => void): Promise<void> {
   if (!round) {
     if (Date.now() < nextRoundAt) return;
     round = new Set();
   }
   const asked = round;
-  const ignored = db.getIgnoredGameIds();
-  const pending = db
-    .listGamesMissingFullData()
-    .filter(
-      (g) => !fullDataTried.has(g.game_id) && !ignored.has(g.game_id) && !asked.has(g.game_id),
-    )
-    .slice(0, FULL_DATA_BATCH);
+  const pending = db.listGamesMissingFullData(undefined, {
+    limit: FULL_DATA_BATCH,
+    tried: fullDataTried,
+    round: asked,
+  });
   if (pending.length === 0) {
     round = null;
     nextRoundAt = Date.now() + FULL_DATA_ROUND_EVERY;
@@ -176,7 +206,7 @@ export async function syncFullMatchData(): Promise<void> {
     if (leagueBusy()) return;
     asked.add(gameId);
     try {
-      await fetchMatchData(gameId, queueId);
+      await fetchMatchData(gameId, queueId, () => stored(gameId));
       // An answer without everything would otherwise be downloaded again on every poll
       fullDataTried.add(gameId);
     } catch (err) {
@@ -213,7 +243,7 @@ const isOffline = (err: unknown): boolean =>
   (err.message === "fetch failed" || err.name === "TimeoutError" || err.name === "AbortError");
 
 // Games stored before whole summaries were kept, a few per poll, newest first
-export async function syncMatchSummaries(): Promise<void> {
+export async function syncMatchSummaries(stored: (gameId: number) => void): Promise<void> {
   const ignored = db.getIgnoredGameIds();
   const pending = db
     .listGamesMissingSummary()
@@ -223,6 +253,7 @@ export async function syncMatchSummaries(): Promise<void> {
     if (leagueBusy()) return;
     try {
       await fetchSummary(gameId);
+      stored(gameId);
     } catch (err) {
       const status = err instanceof SgpHttpError ? err.status : null;
       console.log(`[summary] fetch failed for game ${gameId}:`, err);
@@ -251,13 +282,19 @@ export async function autoFetchTimelineQuiet(
   // Keep the post-game screen responsive; a failed timeline request must
   // not change the outcome of the match capture.
   const release = holdLadderGame(gameId);
-  await fetchMatchData(gameId, queueId)
-    .finally(release)
-    .then(stored, (err) => {
+  let changed = false;
+  await fetchMatchData(gameId, queueId, () => {
+    changed = true;
+  })
+    .catch((err) => {
       console.log(
         `[timeline] auto-fetch failed for game ${gameId}:`,
         err instanceof Error ? err.message : err,
       );
+    })
+    .finally(() => {
+      release();
+      if (changed) stored();
     });
 }
 
@@ -331,15 +368,13 @@ export const SGP_REHOME_STATUSES = new Set([401, 403, 404]);
 
 // The service is sharded by geography, not by game region, so the region map is
 // a first guess only. Probe candidates until one answers, then remember it.
-async function probeSgpHost(puuid: string, token: string, skip?: string): Promise<string | null> {
-  let guess: string | undefined;
-  try {
-    const regionLocale = await lcuRequest("/riotclient/region-locale");
-    guess = SGP_HOST_BY_REGION[String(regionLocale?.region || "").toUpperCase()];
-  } catch {
-    // Fall through to probing every shard
-  }
-
+async function probeSgpHost(
+  puuid: string,
+  token: string,
+  platform: string | null,
+  skip?: string,
+): Promise<string | null> {
+  const guess = platformHost(platform);
   const candidates = guess ? [guess, ...SGP_HOSTS.filter((h) => h !== guess)] : SGP_HOSTS;
   for (const host of candidates) {
     if (host === skip) continue;
@@ -349,8 +384,9 @@ async function probeSgpHost(puuid: string, token: string, skip?: string): Promis
         signal: AbortSignal.timeout(SGP_PROBE_TIMEOUT_MS),
       });
       if (response.ok) {
-        sgpHost = host;
-        db.setSetting("sgp_host", host);
+        const ids = sgpPageIds(await response.json());
+        if (ids.length === 0 && host !== guess) continue;
+        sgpHosts.set(puuid, { platform, host });
         return host;
       }
     } catch {
@@ -361,51 +397,52 @@ async function probeSgpHost(puuid: string, token: string, skip?: string): Promis
   return null;
 }
 
-// One history server is asked for every account. Its "no such game" says nothing about an account
-// of another region, so such a miss must not set a game aside for good.
+// Setting a miss aside affects the whole library, so require a shard shared by all saved accounts.
 export function hostServesSavedAccounts(): boolean {
-  return db.savedPlatforms().every((platform) => {
-    const host = SGP_HOST_BY_REGION[platform] ?? SGP_HOST_BY_REGION[platform.replace(/\d+$/, "")];
-    return !host || !sgpHost || host === sgpHost;
-  });
+  const platforms = db.savedPlatforms();
+  const host = platforms[0] && platformHost(platforms[0]);
+  return (
+    !!host &&
+    platforms.every((platform) => platformHost(platform) === host) &&
+    sgpHosts.size > 0 &&
+    [...sgpHosts.values()].every((known) => known.host === host)
+  );
 }
 
-export async function resolveSgpHost(puuid: string, token: string): Promise<string> {
-  if (sgpHost) return sgpHost;
-
-  const cached = db.getSetting("sgp_host");
-  if (cached && SGP_HOSTS.includes(cached)) {
-    sgpHost = cached;
-    return cached;
-  }
-
-  const host = await probeSgpHost(puuid, token);
+export async function resolveSgpHost(
+  puuid: string,
+  token: string,
+  platform: string | null,
+): Promise<string> {
+  const cached = sgpHosts.get(puuid);
+  const host =
+    cached?.platform === platform ? cached.host : await probeSgpHost(puuid, token, platform);
   if (!host) {
     throw new Error("Could not reach Riot's match history service for your region");
   }
   return host;
 }
 
-// Nothing else ever rewrites the remembered host, so a stale one would fail the
-// same way on every future run with no way out short of editing the database.
-// Re-probe instead — but only replace what we have if another shard actually
+// Re-probe a remembered host on a shard error, but replace it only if another shard actually
 // answers, since an expired token fails everywhere and is not the host's fault.
-export async function rehomeSgpHost(
+export async function listAccountMatchIds(
   puuid: string,
   token: string,
-  failed: string,
-): Promise<string | null> {
-  sgpHost = null;
-  const host = await probeSgpHost(puuid, token, failed);
-  if (!host) {
-    sgpHost = failed;
-    return null;
+  platform: string | null,
+  stopAfterPage: (pageIds: number[]) => boolean,
+): Promise<{ ids: number[]; truncated: boolean }> {
+  const host = await resolveSgpHost(puuid, token, platform);
+  try {
+    return await fetchAllMatchIds(host, puuid, token, stopAfterPage);
+  } catch (error) {
+    if (!(error instanceof SgpHttpError) || !SGP_REHOME_STATUSES.has(error.status)) throw error;
+    const next = await probeSgpHost(puuid, token, platform, host);
+    if (!next) throw error;
+    return fetchAllMatchIds(next, puuid, token, stopAfterPage);
   }
-  console.warn(`Match history shard ${failed} no longer serves this account; moved to ${host}`);
-  return host;
 }
 
-export async function fetchAllMatchIds(
+async function fetchAllMatchIds(
   host: string,
   puuid: string,
   token: string,
@@ -422,29 +459,23 @@ export async function fetchAllMatchIds(
       throw new SgpHttpError(response.status);
     }
 
-    const body = await response.json();
-    if (!Array.isArray(body) || body.length === 0) {
+    const pageIds = sgpPageIds(await response.json());
+    if (pageIds.length === 0) {
       console.log(
         `[backfill] SGP returned an empty page at startIndex=${page * SGP_PAGE_SIZE} — end of history reached`,
       );
       return { ids, truncated: false };
     }
     console.log(
-      `[backfill] page ${page}: got ${body.length} ids (startIndex=${page * SGP_PAGE_SIZE})`,
+      `[backfill] page ${page}: got ${pageIds.length} ids (startIndex=${page * SGP_PAGE_SIZE})`,
     );
 
-    // Ids arrive platform-prefixed, e.g. "NA1_5616465966"
-    const pageIds: number[] = [];
-    for (const id of body) {
-      const gameId = Number(String(id).split("_").pop());
-      if (Number.isFinite(gameId)) pageIds.push(gameId);
-    }
     ids.push(...pageIds);
 
     // A short page means we've reached the end of the account's history
-    if (body.length < SGP_PAGE_SIZE) {
+    if (pageIds.length < SGP_PAGE_SIZE) {
       console.log(
-        `[backfill] SGP returned a short page (${body.length} ids) at startIndex=${page * SGP_PAGE_SIZE} — treating as end of history`,
+        `[backfill] SGP returned a short page (${pageIds.length} ids) at startIndex=${page * SGP_PAGE_SIZE} — treating as end of history`,
       );
       return { ids, truncated: false };
     }

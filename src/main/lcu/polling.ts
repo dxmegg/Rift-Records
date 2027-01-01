@@ -8,7 +8,7 @@ import {
   refreshGameflowPhase,
 } from "./connection";
 import { currentTransfer } from "../activity";
-import { backfillRunning, syncGames } from "./backfill";
+import { backfillRunning, notifyGamesUpdated, syncGames } from "./backfill";
 import { eogSocket, attachEogListener, stopEogListener } from "./capture";
 import { sendLadderLive } from "../ladder";
 import { currentGame, persistRecording, recordTick } from "./live";
@@ -105,7 +105,12 @@ export function startPolling(win: BrowserWindow, firstAttempt = true) {
   if (connectTimer || pollTimer) return;
   if (!recorderTimer)
     recorderTimer = setInterval(async () => {
-      await recordTick(() => pollingStopped);
+      await recordTick(
+        () => pollingStopped,
+        (gameId) => {
+          if (!pollingStopped) notifyGamesUpdated(win, [], [gameId]);
+        },
+      );
       if (pollingStopped) return;
       const game = currentGame();
       if (game)
@@ -168,14 +173,12 @@ export function startPolling(win: BrowserWindow, firstAttempt = true) {
   connectTimer = timer;
 }
 
-export function stopPolling() {
+export async function stopPolling(): Promise<void> {
   pollingStopped = true;
   if (recorderTimer) {
     clearInterval(recorderTimer);
     recorderTimer = null;
   }
-  // A game still being recorded when the app closes keeps what it has
-  persistRecording();
   if (pollTimer) {
     clearInterval(pollTimer);
     pollTimer = null;
@@ -185,6 +188,7 @@ export function stopPolling() {
     connectTimer = null;
   }
   stopEogListener();
+  await persistRecording();
 }
 
 // ---- Recording your champion's stats during a game ----

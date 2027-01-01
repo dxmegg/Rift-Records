@@ -21,6 +21,7 @@ import { cachedQuery, DEFAULT_TTL_MS } from "./cache";
 export { getDbPath } from "./connection";
 export {
   saveLiveStatPeaks,
+  saveLiveRecording,
   getStatRecords,
   getGameStatPeaks,
   saveLiveGameData,
@@ -194,13 +195,7 @@ export {
   mergeDuplicateAccounts,
   runMigrations,
 } from "./schema";
-export {
-  writeExportTo,
-  importData,
-  repairPuuids,
-  reconcileOwnerPuuids,
-  adoptOrphanedRiotRows,
-} from "./transfer";
+export { writeExportTo, importData, repairPuuids, reconcileOwnerPuuids } from "./transfer";
 export {
   resolveGamePlatform,
   platformGuesses,
@@ -347,11 +342,23 @@ function createViews(): void {
   `);
 }
 
-let beforeClose: (() => void) | undefined;
+let beforeClose: (() => Promise<void>) | undefined;
+export let databaseReplacing = false;
 
 // The reader thread has to let go of the file before it can be replaced or moved
-export function setBeforeClose(listener: () => void): void {
+export function setBeforeClose(listener: () => Promise<void>): void {
   beforeClose = listener;
+}
+
+export async function withDatabaseReplacement<T>(replace: () => Promise<T>): Promise<T> {
+  if (databaseReplacing) throw new Error("The database is already being replaced.");
+  databaseReplacing = true;
+  try {
+    await beforeClose?.();
+    return await replace();
+  } finally {
+    databaseReplacing = false;
+  }
 }
 
 // The reader thread's connection: no migrations, no writes
@@ -364,7 +371,6 @@ export function openReadOnly(dbPath: string): void {
 }
 
 export function closeDatabase() {
-  beforeClose?.();
   if (!db || !db.open) return;
   resetParticipantStatements();
   try {

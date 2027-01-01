@@ -199,6 +199,11 @@ export interface MatchFilters {
   timePeriod?: HomeTimePeriod;
 }
 
+export interface MatchHistoryRefresh {
+  known: number[];
+  changed: number[];
+}
+
 // The record of every game a set of filters covers; remakes add to games and playtime only
 export interface MatchSummary {
   games: number;
@@ -355,10 +360,13 @@ export interface MatchParticipantRecord extends ParticipantDetailStats {
 
 // Sent on lcu:games-updated. `added` lists games that arrived on their own (after a game or
 // by the poll); empty after bulk work, imports and repairs.
-export type GamesUpdate = { added: number[] };
+// If changed is absent and no games are announced, the scope of the update is unknown.
+export type GamesUpdate = { added: number[]; changed?: number[] };
 
 export interface MatchDetail {
   viewPuuid?: string | null;
+  hasLiveData?: boolean;
+  hasLiveStatPeaks?: boolean;
   game: GameRecord;
   stats?: PlayerStatsRecord;
   augments: GameAugment[];
@@ -2164,6 +2172,7 @@ export interface Diagnostics {
   schemaVersion: number;
   games: number;
   newestGame: number | null;
+  unresolvedRiotGames: number;
   // When a match last arrived in the history
   lastGameAdded: number | null;
   dbBytes: number;
@@ -2173,7 +2182,13 @@ export interface Diagnostics {
 // The database's own facts, read without asking anything over the network
 export type DatabaseFacts = Pick<
   Diagnostics,
-  "schemaVersion" | "games" | "newestGame" | "lastGameAdded" | "dbBytes" | "freeBytes"
+  | "schemaVersion"
+  | "games"
+  | "newestGame"
+  | "unresolvedRiotGames"
+  | "lastGameAdded"
+  | "dbBytes"
+  | "freeBytes"
 >;
 
 // One scanner check: how many games should have the data and which of them lack it
@@ -2499,7 +2514,8 @@ export interface ElectronAPI {
     limit: number,
     offset: number,
     filters?: MatchFilters,
-  ) => Promise<{ matches: MatchListItem[]; total: number }>;
+    refresh?: MatchHistoryRefresh,
+  ) => Promise<{ matches: MatchListItem[]; total: number; order?: number[] }>;
   getMatchSummary: (filters?: MatchFilters) => Promise<MatchSummary>;
   getMatchFilterOptions: (
     filters?: Pick<MatchFilters, "championId" | "patch" | "queue" | "account">,
@@ -2865,6 +2881,7 @@ export interface ElectronAPI {
   confirmReady: () => void;
   setZoom: (factor: number) => void;
   getSetting: (key: string) => Promise<string | null>;
+  getStartupSettings: (keys: string[]) => Promise<(string | null)[]>;
   getPersonalGoals: () => Promise<PersonalGoalsState>;
   updatePersonalGoal: (id: string | undefined, input: PersonalGoalInput | null) => Promise<void>;
   isAutoStartSupported: () => Promise<boolean>;

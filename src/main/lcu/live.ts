@@ -1,5 +1,7 @@
 import https from "https";
 import * as db from "../db";
+import { currentTransfer } from "../activity";
+import { encodeLiveRecording } from "./encode-live-recording";
 import type { LiveFull, LiveSeriesPoint, StoredLiveBody, LiveSessionData } from "../../shared/api";
 import { MAYHEM_QUEUE_IDS, QUEUE_ID_MAYHEM_CUSTOM, QUEUE_LABELS } from "../../shared/queues";
 import {
@@ -10,7 +12,13 @@ import {
 import { livePlayerKey } from "../../shared/live-identity";
 import { skillCap } from "../../shared/skills";
 import { loadItemData, refreshStaticSet } from "../dragon";
-import { status, isClientConnected, lcuRequest, getCurrentSummoner } from "./connection";
+import {
+  status,
+  isClientConnected,
+  lcuRequest,
+  getCurrentSummoner,
+  fetchGameflowPhase,
+} from "./connection";
 import { fetchClientProfile } from "./profile";
 
 // Live Client Data API on 127.0.0.1:2999 uses a self-signed cert. This is a
@@ -122,7 +130,8 @@ async function readLiveFull(): Promise<LiveFull> {
     const session = await readGameSession();
     return {
       ...noGame,
-      gameflowPhase: session.phase,
+      // The session can disappear before the Live view sees the post-game screen.
+      gameflowPhase: session.phase ?? (isClientConnected() ? await fetchGameflowPhase() : null),
       gameflowGameId: session.gameId,
       readFailed,
     };
@@ -156,7 +165,7 @@ const SKIP_STATS = new Set(["currentHealth", "resourceValue", "resourceType"]);
 const SERIES_STEP_SEC = 5;
 
 type Recording = db.LiveStatRecording & {
-  lastSave: number;
+  lastSaveAttempt: number;
   dirty: boolean;
   misses: number;
   // The latest full snapshot and the flow series, written with the peaks so they end up with the match
@@ -246,6 +255,8 @@ function collectExtras(rec: Recording, snap: LiveFull, t: number, sample: Record
 }
 
 let recording: Recording | null = null;
+const pendingFinalRecordings = new Map<number, Recording>();
+let recordingWrites = Promise.resolve();
 
 let recordBusy = false;
 
@@ -268,32 +279,63 @@ export function currentGame() {
   };
 }
 
-export function persistRecording(final = false) {
-  if (!recording) return;
-  try {
-    db.saveLiveStatPeaks(recording);
-    if (recording.snapshot)
-      db.saveLiveGameData(
-        recording.gameId,
-        recording.puuid,
-        {
-          snapshot: recording.snapshot,
-          series: recording.series,
-          firstSampleSec: recording.firstSampleSec ?? undefined,
-          playerIds: recording.playerIds,
-          itemLog: recording.itemLog,
-          skillLog: recording.skillLog,
-          statSeries: recording.statSeries,
-          spellLog: recording.spellLog,
-          champSelect: recording.champSelect,
-        },
-        final,
-      );
-    recording.dirty = false;
-    recording.lastSave = Date.now();
-  } catch (err) {
+function queueRecordingWrite(
+  rec: Recording,
+  final: boolean,
+  onFinal?: (gameId: number) => void,
+): Promise<void> {
+  const save = async () => {
+    if (final && pendingFinalRecordings.get(rec.gameId) !== rec) return;
+    if (!rec.snapshot) return;
+    rec.lastSaveAttempt = Date.now();
+    const duration = Math.round(rec.snapshot.game?.timeSec ?? 0);
+    const payload = await encodeLiveRecording(
+      {
+        snapshot: rec.snapshot,
+        series: rec.series,
+        firstSampleSec: rec.firstSampleSec ?? undefined,
+        playerIds: rec.playerIds,
+        itemLog: rec.itemLog,
+        skillLog: rec.skillLog,
+        statSeries: rec.statSeries,
+        spellLog: rec.spellLog,
+        champSelect: rec.champSelect,
+      },
+      final,
+    );
+    db.saveLiveRecording(rec, duration, payload, final);
+    rec.dirty = false;
+    if (final) {
+      pendingFinalRecordings.delete(rec.gameId);
+      onFinal?.(rec.gameId);
+    }
+  };
+  recordingWrites = recordingWrites.then(save).catch((err: unknown) => {
     console.log("Saving live stats failed:", err);
-  }
+  });
+  return recordingWrites;
+}
+
+async function finishRecording(onFinal?: (gameId: number) => void): Promise<void> {
+  if (!recording) return;
+  const finished = recording;
+  pendingFinalRecordings.set(finished.gameId, finished);
+  recording = null;
+  await queueRecordingWrite(finished, true, onFinal);
+}
+
+export async function flushFinishedRecordings(): Promise<boolean> {
+  for (const pending of pendingFinalRecordings.values()) await queueRecordingWrite(pending, true);
+  return pendingFinalRecordings.size === 0;
+}
+
+export function discardFinishedRecordings(): void {
+  pendingFinalRecordings.clear();
+}
+
+export async function persistRecording(): Promise<void> {
+  await flushFinishedRecordings();
+  if (recording) await queueRecordingWrite(recording, false);
 }
 
 // An app restart (or a few missed samples) mid-game starts a new recording. It carries on from what
@@ -376,13 +418,28 @@ function statSample(snap: LiveFull): Record<string, number> | null {
   return out;
 }
 
-export async function recordTick(stopped: () => boolean = () => false) {
+export async function recordTick(
+  stopped: () => boolean = () => false,
+  onFinal?: (gameId: number) => void,
+) {
   // Nothing to do outside a game, unless a finished one still has to be written out
-  if (recordBusy || (status !== "ingame" && !recording)) return;
+  if (
+    recordBusy ||
+    (status !== "ingame" && !isRecording() && pendingFinalRecordings.size === 0) ||
+    currentTransfer() === "Restore" ||
+    currentTransfer() === "Folder move"
+  )
+    return;
   recordBusy = true;
   try {
+    for (const pending of pendingFinalRecordings.values()) {
+      if (currentTransfer() === "Restore" || currentTransfer() === "Folder move") return;
+      if (Date.now() - pending.lastSaveAttempt >= CHECKPOINT_MS)
+        await queueRecordingWrite(pending, true, onFinal);
+    }
+    if (status !== "ingame" && !recording) return;
     const snap = await fetchLiveFull();
-    if (stopped()) return;
+    if (stopped() || currentTransfer() === "Restore" || currentTransfer() === "Folder move") return;
     const gameId = snap.game?.gameId ?? null;
     const sample = snap.state === "in-game" && gameId != null ? statSample(snap) : null;
 
@@ -397,20 +454,34 @@ export async function recordTick(stopped: () => boolean = () => false) {
       )
         return;
       if (recording && ++recording.misses >= MISSES_BEFORE_END) {
-        persistRecording(true);
-        recording = null;
+        await finishRecording(onFinal);
       }
       return;
     }
 
     if (recording && recording.gameId !== gameId) {
-      persistRecording(true);
-      recording = null;
+      await finishRecording(onFinal);
+      if (stopped() || currentTransfer() === "Restore" || currentTransfer() === "Folder move")
+        return;
+    }
+    if (!recording) {
+      // A reconnect can resume a game whose final write failed.
+      const pending = pendingFinalRecordings.get(gameId);
+      if (pending) {
+        pendingFinalRecordings.delete(gameId);
+        recording = pending;
+      }
     }
     if (!recording) {
       const row = snap.players.find((p) => p.isMe);
       const puuid = row?.puuid ?? (await getCurrentSummoner().catch(() => null))?.puuid;
-      if (!puuid || stopped()) return;
+      if (
+        !puuid ||
+        stopped() ||
+        currentTransfer() === "Restore" ||
+        currentTransfer() === "Folder move"
+      )
+        return;
       const started: Recording = {
         gameId,
         puuid,
@@ -419,7 +490,7 @@ export async function recordTick(stopped: () => boolean = () => false) {
         queueId: snap.game?.queueId ?? null,
         peaks: {},
         finals: {},
-        lastSave: 0,
+        lastSaveAttempt: 0,
         dirty: false,
         misses: 0,
         snapshot: null,
@@ -497,7 +568,9 @@ export async function recordTick(stopped: () => boolean = () => false) {
         recording.dirty = true;
       }
     }
-    if (recording.dirty && Date.now() - recording.lastSave >= CHECKPOINT_MS) persistRecording();
+    if (recording.dirty && Date.now() - recording.lastSaveAttempt >= CHECKPOINT_MS) {
+      await queueRecordingWrite(recording, false);
+    }
   } catch (err) {
     console.log("Live stat recording failed:", err);
   } finally {

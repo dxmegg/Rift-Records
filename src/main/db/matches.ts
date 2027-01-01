@@ -1,5 +1,7 @@
 import { OWNER_STAT_COLUMNS } from "./ingest";
-import type { GameRecord, MatchDetail, MatchSummary } from "../../shared/api";
+import { getAllPuuids } from "./summoner";
+import { readRating } from "../../shared/opScore";
+import type { GameRecord, MatchDetail, MatchHistoryRefresh, MatchSummary } from "../../shared/api";
 import { EOG_COLUMNS, eogExtras, findEogPlayer } from "../../shared/eog";
 import { getEogBlock } from "./eog";
 import { allGoldSwings, goldSwingsOf } from "./gold-swings";
@@ -36,6 +38,11 @@ import {
 } from "./filters";
 import { extractRunes, displayName, reportedDamageSelfMitigated } from "./payloads";
 
+function publicRating(json: string | null | undefined): string | null {
+  const rating = readRating(json);
+  return rating ? JSON.stringify({ ...rating, cls: null, styleLabel: "" }) : null;
+}
+
 export const MATCH_SORT_COLUMNS: Record<string, string> = {
   date: "g.game_creation",
   kda: "(ps.kills + ps.assists) * 1.0 / MAX(ps.deaths, 1)",
@@ -57,7 +64,7 @@ export const MATCH_SORT_COLUMNS: Record<string, string> = {
 };
 
 export function matchOrderBy(sort?: string, sortDir?: string): string {
-  const key = sort && MATCH_SORT_COLUMNS[sort] ? sort : "date";
+  const key = sort && Object.hasOwn(MATCH_SORT_COLUMNS, sort) ? sort : "date";
   const dir = sortDir === "asc" ? "ASC" : "DESC";
   const parts: string[] = [];
   // Games without a score belong at the bottom whichever way we're sorting
@@ -74,7 +81,7 @@ export const MULTIKILL_COLUMNS: Record<string, string> = {
   pentas: "ps.penta_kills",
 };
 
-type MatchScopeFilters = NonNullable<Parameters<typeof getMatchHistory>[2]>;
+type MatchScopeFilters = NonNullable<Parameters<typeof queryMatchHistory>[2]>;
 
 // The rows a Match History view covers: one place for the filters, so the list and its summary agree
 function matchScope(
@@ -128,7 +135,7 @@ function matchScope(
   if (filters?.multikills && filters.multikills.length > 0) {
     const cols = filters.multikills
       .map((k) => MULTIKILL_COLUMNS[k])
-      .filter((col): col is string => !!col);
+      .filter((col): col is string => typeof col === "string");
     if (cols.length > 0) {
       where.push(
         `(${cols.map((col) => col.replace(/^ps\./, `${statsAlias}.`) + " > 0").join(" OR ")})`,
@@ -151,6 +158,16 @@ function matchScope(
 export function getMatchHistory(
   limit: number,
   offset: number,
+  filters?: MatchScopeFilters,
+  timePeriod?: Parameters<typeof matchScope>[1],
+  refresh?: MatchHistoryRefresh,
+) {
+  return db.transaction(() => queryMatchHistory(limit, offset, filters, timePeriod, refresh))();
+}
+
+function queryMatchHistory(
+  limit: number,
+  offset: number,
   filters?: {
     championId?: number;
     patch?: string;
@@ -171,9 +188,13 @@ export function getMatchHistory(
     statsOnly?: boolean;
   },
   timePeriod?: "24h" | "7d" | "30d" | "full",
-): { matches: any[]; total: number } {
+  refresh?: MatchHistoryRefresh,
+): { matches: any[]; total: number; order?: number[] } {
   const { statsTable, statsAlias, whereSql, params } = matchScope(filters, timePeriod);
-  const orderBy = matchOrderBy(filters?.sort, filters?.sortDir).replaceAll("ps.", `${statsAlias}.`);
+  const keys = matchOrderBy(filters?.sort, filters?.sortDir).replaceAll("ps.", `${statsAlias}.`);
+  const orderBy = `${keys}, g.game_id DESC${filters?.account ? ", tgs.puuid" : ""}`;
+  const scope = `FROM games g
+    JOIN ${statsTable} ${statsAlias} ON g.game_id = ${statsAlias}.game_id`;
   const matchPuuid = filters?.account ? "tgs.puuid" : "g.puuid";
   const augmentIdsSql = filters?.account
     ? `(SELECT GROUP_CONCAT(augment_id, ',')
@@ -190,14 +211,29 @@ export function getMatchHistory(
               WHERE game_id = g.game_id
               ORDER BY slot))`;
 
-  const total = db
-    .prepare(`
+  const total = (
+    db
+      .prepare(`
     SELECT COUNT(*) as count
-    FROM games g
-    JOIN ${statsTable} ${statsAlias} ON g.game_id = ${statsAlias}.game_id
+    ${scope}
     ${whereSql}
   `)
-    .get(...params) as any;
+      .get(...params) as { count: number }
+  ).count;
+  let order: number[] | undefined;
+  let wanted: number[] | undefined;
+  if (refresh) {
+    // Keep SQLite's exact order, including rating ties and rows entering the window.
+    order = db
+      .prepare(`SELECT g.game_id ${scope} ${whereSql} ORDER BY ${orderBy} LIMIT ?`)
+      .pluck()
+      .all(...params, Math.max(limit, refresh.known.length)) as number[];
+    const reuse = new Set(refresh.known);
+    for (const id of refresh.changed) reuse.delete(id);
+    wanted = order.filter((id) => !reuse.has(id));
+    if (wanted.length === 0) return { matches: [], total, order };
+  }
+  const localPuuids = filters?.statsOnly ? null : new Set(getAllPuuids());
   const matches = db
     .prepare(`
     SELECT g.game_id, g.queue_id, g.game_creation, g.game_duration, g.is_remake, g.favorite,
@@ -223,14 +259,17 @@ export function getMatchHistory(
            ${filters?.lean ? "NULL" : "g.raw_gz"} as raw_gz,
 ${GAME_MAX_STATS_SQL}`
            }
-    FROM games g
-    JOIN ${statsTable} ${statsAlias} ON g.game_id = ${statsAlias}.game_id
+    ${scope}
     ${whereSql}
+    ${wanted ? `${whereSql ? "AND" : "WHERE"} g.game_id IN (SELECT value FROM json_each(?))` : ""}
     ORDER BY ${orderBy}
     LIMIT ? OFFSET ?
   `)
-    .all(...params, limit, offset)
+    .all(...params, ...(wanted ? [JSON.stringify(wanted), wanted.length, 0] : [limit, offset]))
     .map((match: any) => {
+      if (localPuuids && !localPuuids.has(match.puuid)) {
+        match.score_breakdown_json = publicRating(match.score_breakdown_json);
+      }
       let rune_ids: number[] = [];
       let primary_style: number | null = null;
       let secondary_style: number | null = null;
@@ -295,7 +334,7 @@ ${GAME_MAX_STATS_SQL}`
     const swings = goldSwingsOf(matches.map((match) => match.game_id));
     for (const match of matches) match.gold_swing = swings.get(match.game_id) ?? null;
   }
-  return { matches, total: total.count };
+  return order ? { matches, total, order } : { matches, total };
 }
 
 // Record of everything the filters cover, not just the pages loaded so far. Same rules as the
@@ -593,6 +632,7 @@ function readMatchParticipants(
     `)
     .all(gameId) as { participant_id: number; augment_id: number }[];
 
+  const localPuuids = new Set(getAllPuuids());
   const augments = new Map<number, number[]>();
   for (const row of augmentRows) {
     const list = augments.get(row.participant_id);
@@ -627,7 +667,9 @@ function readMatchParticipants(
       participantId: r.participant_id,
       score: r.score,
       score_badge: r.score_badge,
-      score_breakdown_json: r.score_breakdown_json,
+      score_breakdown_json: localPuuids.has(r.puuid)
+        ? r.score_breakdown_json
+        : publicRating(r.score_breakdown_json),
       puuid: r.puuid,
       gameName: r.game_name,
       tagLine: r.tag_line,
@@ -733,12 +775,21 @@ export function getMatchDetail(gameId: number, account?: string): MatchDetail | 
   const row = db
     .prepare(`
       SELECT game_id, queue_id, game_mode, game_creation, game_duration,
-             is_remake, puuid, game_version, favorite, raw_gz
+             is_remake, puuid, game_version, favorite, raw_gz,
+             EXISTS(SELECT 1 FROM live_game_data WHERE game_id = games.game_id) AS has_live_data,
+             EXISTS(SELECT 1 FROM live_stat_peaks WHERE game_id = games.game_id) AS has_live_stat_peaks
       FROM games WHERE game_id = ? LIMIT 1
     `)
-    .get(gameId) as (GameRecord & { favorite: number; raw_gz: Buffer | null }) | undefined;
+    .get(gameId) as
+    | (GameRecord & {
+        favorite: number;
+        raw_gz: Buffer | null;
+        has_live_data: number;
+        has_live_stat_peaks: number;
+      })
+    | undefined;
   if (!row) return null;
-  const { raw_gz, ...game } = row;
+  const { raw_gz, has_live_data, has_live_stat_peaks, ...game } = row;
   const columns = OWNER_STAT_COLUMNS.join(", ");
   const tracked =
     account && account !== game.puuid
@@ -763,9 +814,15 @@ export function getMatchDetail(gameId: number, account?: string): MatchDetail | 
           "SELECT game_id, slot, augment_id FROM game_augments WHERE game_id=? ORDER BY slot",
         )
         .all(gameId);
+  const viewPuuid = tracked ? account : game.puuid;
+  if (stats && (!viewPuuid || !getAllPuuids().includes(viewPuuid))) {
+    stats.score_breakdown_json = publicRating(stats.score_breakdown_json);
+  }
   const rawText = readMatchText(raw_gz);
   const eog = getEogBlock(gameId);
   return {
+    hasLiveData: has_live_data === 1,
+    hasLiveStatPeaks: has_live_stat_peaks === 1,
     surrender: rawText !== null && endedInSurrender(rawText),
     goldSwing: goldSwingsOf([gameId]).get(gameId) ?? null,
     clips: (getGameExtra(gameId, "highlights") as string[] | null) ?? [],
@@ -776,7 +833,7 @@ export function getMatchDetail(gameId: number, account?: string): MatchDetail | 
     game,
     stats,
     augments: augments as MatchDetail["augments"],
-    viewPuuid: tracked ? account : game.puuid,
+    viewPuuid,
     participants: readMatchParticipants(gameId, game.queue_id, rawText, eog),
     teams: db
       .prepare("SELECT * FROM match_teams WHERE game_id = ? ORDER BY team_id")
@@ -845,7 +902,10 @@ export function getChampionMatchHistory(
            ps.champion_id, ps.win, ps.kills, ps.deaths, ps.assists,
            ps.double_kills, ps.triple_kills, ps.quadra_kills, ps.penta_kills,
            ps.total_damage_dealt, ps.total_damage_taken, ps.total_heal, ps.gold_earned, ps.cs,
-           ps.score, ps.score_badge, ps.score_breakdown_json,
+           ps.score, ps.score_badge,
+           CASE WHEN ${playerPuuidSql} IN (SELECT puuid FROM summoner) THEN ps.score_breakdown_json
+             WHEN json_valid(ps.score_breakdown_json) THEN json_set(ps.score_breakdown_json, '$.cls', NULL, '$.styleLabel', '')
+           END AS score_breakdown_json,
            (SELECT mp.vision_score FROM match_participants mp
              WHERE mp.game_id = g.game_id AND mp.puuid = ${playerPuuidSql}) AS vision_score,
            ps.item0, ps.item1, ps.item2, ps.item3, ps.item4, ps.item5, ps.item6,
@@ -877,13 +937,19 @@ export function toggleFavorite(gameId: number): boolean {
   return !!row?.favorite;
 }
 
-export function gameExists(gameId: number): boolean {
-  const row = db.prepare("SELECT 1 FROM games WHERE game_id = ?").get(gameId);
+export function gameExists(gameId: number, localOnly = false): boolean {
+  const row = db
+    .prepare(
+      `SELECT 1 FROM games WHERE game_id = ?${localOnly ? " AND source != 'search-import'" : ""} LIMIT 1`,
+    )
+    .get(gameId);
   return !!row;
 }
 
 export function getAllKnownGameIds(): Set<number> {
-  const rows = db.prepare("SELECT game_id FROM games").all() as { game_id: number }[];
+  const rows = db.prepare("SELECT game_id FROM games WHERE source != 'search-import'").all() as {
+    game_id: number;
+  }[];
   return new Set(rows.map((r) => r.game_id));
 }
 
@@ -898,9 +964,10 @@ export function getAllKnownGameIds(): Set<number> {
 export function getKnownGameIdsForPuuid(puuid: string): Set<number> {
   const rows = db
     .prepare(
-      `SELECT DISTINCT game_id FROM match_participants WHERE puuid = ?
+      `SELECT mp.game_id FROM match_participants mp JOIN games g USING (game_id)
+       WHERE mp.puuid = ? AND g.source != 'search-import'
        UNION
-       SELECT game_id FROM games WHERE puuid = ?`,
+       SELECT game_id FROM games WHERE puuid = ? AND source != 'search-import'`,
     )
     .all(puuid, puuid) as { game_id: number }[];
   return new Set(rows.map((r) => r.game_id));

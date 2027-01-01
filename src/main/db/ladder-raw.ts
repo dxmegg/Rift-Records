@@ -32,6 +32,7 @@ const fields = {
   resourceMax: ["powerMax", 1],
   resourceRegenRate: ["powerRegen", 10],
 } as const;
+const timelineFields = Object.entries(fields);
 type Metric =
   | keyof typeof fields
   | "gold"
@@ -88,14 +89,16 @@ export function collectTimelineRaw(
   }
   for (const frame of array(info.frames).map(record)) {
     if (!number(frame.timestamp) || frame.timestamp < 60_000) continue;
-    for (const [id, rawFrame] of Object.entries(record(frame.participantFrames))) {
-      const participant = record(rawFrame);
-      if (Number(id) !== participant.participantId) continue;
-      const puuid = mapped.get(Number(id));
+    const participantFrames = record(frame.participantFrames);
+    for (const id of Object.keys(participantFrames)) {
+      const participantId = Number(id);
+      const participant = record(participantFrames[id]);
+      if (participantId !== participant.participantId) continue;
+      const puuid = mapped.get(participantId);
       if (!puuid) continue;
       const stats = sample(puuid);
       const champ = record(participant.championStats);
-      for (const [metric, [key, scale]] of Object.entries(fields)) {
+      for (const [metric, [key, scale]] of timelineFields) {
         if (metric === "resourceMax" && champions.get(puuid) === 200) continue;
         const value = champ[key];
         if (number(value)) peak(stats, metric as keyof typeof fields, value / scale);

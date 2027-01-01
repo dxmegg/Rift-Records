@@ -55,7 +55,9 @@ export async function fetchSgpBatch(
     if (!response.ok) throw new SgpHttpError(response.status, kind);
     const bytes = await response.arrayBuffer();
     const body = JSON.parse(Buffer.from(bytes).toString("utf8"));
-    return { games: Array.isArray(body?.games) ? body.games : [], bytes: bytes.byteLength };
+    if (!Array.isArray(body?.games))
+      throw new Error("The match history service returned an invalid game batch");
+    return { games: body.games, bytes: bytes.byteLength };
   }
 }
 

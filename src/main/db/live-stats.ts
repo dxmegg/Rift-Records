@@ -1,8 +1,9 @@
 import { gunzipSync, gzipSync } from "node:zlib";
 import { db } from "../db";
 import { invalidateDashboardCache } from "./dashboard-cache";
-import { applyQueueFilter } from "./filters";
+import { applyQueueFilter, EXCLUDED_STATS_SQL } from "./filters";
 import { applyEogTelemetry, applySummaryPositions, getEogBlock } from "./eog";
+import { applyRuneSummary } from "./rune-evidence";
 import { backfillScores } from "./scoring";
 import { stripEogSecrets, withGameEnd } from "../../shared/eog";
 import { QUEUE_ID_MAYHEM_CUSTOM } from "../../shared/queues";
@@ -62,8 +63,12 @@ export function saveLiveGameData(
   data: StoredLiveBody,
   final = false,
 ): void {
-  // Live checkpoints favor CPU time while the game is running. The final save packs normally.
   const payload = gzipSync(JSON.stringify(data), { level: final ? 6 : 1 });
+  writeLiveGameData(gameId, puuid, Math.round(data.snapshot.game?.timeSec ?? 0), payload);
+  if (final) invalidateDashboardCache();
+}
+
+function writeLiveGameData(gameId: number, puuid: string, duration: number, payload: Buffer): void {
   db.prepare(
     `INSERT INTO live_game_data (game_id, puuid, duration_s, payload, recorded_at)
    VALUES (?, ?, ?, ?, ?)
@@ -71,8 +76,19 @@ export function saveLiveGameData(
      duration_s = excluded.duration_s,
      payload = excluded.payload,
      recorded_at = excluded.recorded_at`,
-  ).run(gameId, puuid, Math.round(data.snapshot.game?.timeSec ?? 0), payload, Date.now());
-  // Only Records reads what a recording writes (the peaks), and only needs it once the game is over
+  ).run(gameId, puuid, duration, payload, Date.now());
+}
+
+export function saveLiveRecording(
+  rec: LiveStatRecording,
+  duration: number,
+  payload: Buffer,
+  final: boolean,
+): void {
+  db.transaction(() => {
+    saveLiveStatPeaks(rec);
+    writeLiveGameData(rec.gameId, rec.puuid, duration, payload);
+  })();
   if (final) invalidateDashboardCache();
 }
 
@@ -105,6 +121,8 @@ export function getStatRecords(filters?: {
   // Recordings of accounts switched off in Settings stay out
   const where: string[] = [
     "puuid NOT IN (SELECT puuid FROM summoner WHERE puuid NOT IN (SELECT puuid FROM visible_summoner))",
+    `EXISTS (SELECT 1 FROM games g WHERE g.game_id = live_stat_peaks.game_id AND
+      g.is_remake = 0 AND g.queue_id NOT IN (${EXCLUDED_STATS_SQL}))`,
   ];
   const params: (string | number)[] = [];
   if (filters?.championId != null) {
@@ -166,9 +184,11 @@ export function savePostGameData(gameId: number, puuid: string, kind: string, da
     invalidateDashboardCache();
   }
   // The position decides how farm counts towards the score
-  if (kind === "sgp_summary" && applySummaryPositions(gameId)) {
-    backfillScores([gameId]);
-    invalidateDashboardCache();
+  if (kind === "sgp_summary") {
+    const runes = applyRuneSummary(gameId, data);
+    const positions = applySummaryPositions(gameId);
+    if (positions) backfillScores([gameId]);
+    if (positions || runes) invalidateDashboardCache();
   }
 }
 

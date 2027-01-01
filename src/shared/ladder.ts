@@ -17,6 +17,7 @@ export const LADDER_SETTINGS = [
   "ladder_item_times_since",
   "ladder_skill_order_since",
   "ladder_token",
+  "ladder_raw_denials",
   // The user knows that games being played show on the Live games page
   "ladder_live_notice",
 ] as const;

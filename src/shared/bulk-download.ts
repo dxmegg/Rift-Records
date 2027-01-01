@@ -5,6 +5,20 @@ export const BULK_BATCH_SIZE = 50;
 
 export type BulkBatch = { startIndex: number; count: number };
 
+export function sgpPageIds(payload: unknown): number[] {
+  if (!Array.isArray(payload))
+    throw new Error("The match history service returned an invalid list");
+  return payload.map((entry: unknown) => {
+    const id =
+      typeof entry === "string" && /^(?:[A-Za-z0-9]+_)?[0-9]+$/.test(entry)
+        ? Number(entry.split("_").at(-1))
+        : entry;
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0)
+      throw new Error("The match history service returned an invalid match ID");
+    return id;
+  });
+}
+
 // The service lists a player's games newest first and serves them by position, so a batch
 // is a run of positions. Runs without a game we still lack are skipped.
 export function planBatches(

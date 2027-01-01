@@ -32,7 +32,7 @@ import { PeriodButtons } from "../components/PeriodButtons";
 import { StatTable, type StatColumn } from "../components/StatTable";
 import { HoverTipsContext } from "../components/HoverTips";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
-import { augmentRarities, onTheme } from "../lib/gamePalettes";
+import { AUGMENT_RARITIES as RARITIES, rarityOf } from "../lib/gamePalettes";
 import { isAugmentQueue, qualityMode } from "../../shared/queues";
 
 type Row = {
@@ -63,24 +63,6 @@ const SORTS: { value: SortKey; label: string }[] = [
 ];
 const signed = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}`;
 const tone = (v: number) => (v >= 0 ? "text-lol-win" : "text-lol-loss-text");
-const RARITIES = [
-  { key: "kSilver", label: "Silver", color: "var(--theme-rank-silver)" },
-  {
-    key: "kGold",
-    label: "Gold",
-    color: onTheme(augmentRarities.gold),
-  },
-  {
-    key: "kPrismatic",
-    label: "Prismatic",
-    color: onTheme(augmentRarities.prismatic),
-  },
-] as const;
-
-export function rarityOf(rarity: string | undefined) {
-  return RARITIES.find((r) => r.key === rarity || r.label.toLowerCase() === rarity?.toLowerCase());
-}
-
 type LeaderRow = { row: Row; value: ReactNode; ratio: number };
 
 // One record: the leader large, places two to five below with a bar against the leader

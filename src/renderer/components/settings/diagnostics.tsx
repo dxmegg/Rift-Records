@@ -88,6 +88,14 @@ const programRows = (d: Diagnostics): [string, string][] => [
 
 const databaseStats = (d: Diagnostics): [string, string][] => [
   ["Games", formatNumber(d.games)],
+  ...(d.unresolvedRiotGames > 0
+    ? [
+        [
+          "Riot matches awaiting owner review",
+          `${formatNumber(d.unresolvedRiotGames)} · Scanner › Everything`,
+        ] satisfies [string, string],
+      ]
+    : []),
   ["Size", megabytes(d.dbBytes)],
   ["Unused space inside", megabytes(d.freeBytes)],
   ["Schema version", `v${d.schemaVersion}`],

@@ -67,20 +67,25 @@ window.api?.onGamesUpdated?.(async () => {
   if (getLastAccount() === before && account !== before) broadcastActiveAccount(account);
 });
 
-// Pages read their remembered filters as they mount, so whether to remember at
-// all has to be settled before the first render.
-Promise.resolve(window.api?.getDebugEnabled?.())
-  .catch(() => undefined)
+void window.api
+  ?.getDebugEnabled?.()
   .then((debugEnabled) => {
-    if (debugEnabled !== undefined) dbg.setEnabled(debugEnabled);
-    return Promise.all([
-      window.api?.getSetting?.("remember_filters"),
-      window.api?.getSetting?.("show_all_mode"),
-      window.api?.getSetting?.(ACTIVE_MODE_KEY),
-      window.api?.getSetting?.(ACTIVE_ACCOUNT_KEY),
-      ...APPEARANCE_KEYS.map((key) => window.api?.getSetting?.(key)),
-    ]);
+    dbg.setEnabled(debugEnabled);
   })
+  .catch(() => {
+    // Keep the logger's default if the setting cannot be read.
+  });
+
+// Pages read their remembered filters synchronously on mount.
+Promise.resolve(
+  window.api?.getStartupSettings?.([
+    "remember_filters",
+    "show_all_mode",
+    ACTIVE_MODE_KEY,
+    ACTIVE_ACCOUNT_KEY,
+    ...APPEARANCE_KEYS,
+  ]),
+)
   .catch(() => null)
   .then((settings) => {
     const [remember, showAll, mode, account, ...appearance] = settings ?? [];

@@ -4,7 +4,15 @@ import path from "path";
 import { Writable } from "stream";
 import { pipeline } from "stream/promises";
 import zlib from "zlib";
-import { closeDatabase, getDatabase, getDbPath, getSetting, initDatabase, setSetting } from "./db";
+import {
+  closeDatabase,
+  getDatabase,
+  getDbPath,
+  getSetting,
+  initDatabase,
+  setSetting,
+  withDatabaseReplacement,
+} from "./db";
 import { getBackupDir } from "./paths";
 import { LADDER_CONSENT, LADDER_SETTINGS } from "../shared/ladder";
 // oxlint-disable-next-line import/default -- electron-vite turns this import into a worker factory
@@ -448,6 +456,7 @@ function assertRoomToUpgrade(snapshot: string): void {
 export async function restoreBackup(
   file: string,
   beforeSwap: () => Promise<boolean> = async () => true,
+  afterSwap?: () => void,
 ): Promise<{ games: number } | null> {
   const source = resolveBackup(file);
   const incoming = incomingPath();
@@ -467,20 +476,25 @@ export async function restoreBackup(
     const autoBackup = autoBackupOn();
     // So are the consent to the online ranking and the hidden accounts
     const kept = KEPT_ON_RESTORE.map((key) => [key, getSetting(key) ?? ""] as const);
-    // The file set aside has to be whole without its -wal
-    getDatabase().pragma("wal_checkpoint(TRUNCATE)");
-    closeDatabase();
-    await swapAndOpen(
-      getDbPath(),
-      incoming,
-      () => initDatabase({ backupBeforeMigration: false }),
-      closeDatabase,
-    );
-    if (autoBackupOn() !== autoBackup) setSetting("auto_backup", String(autoBackup));
-    for (const [key, value] of kept) {
-      if ((getSetting(key) ?? "") !== value) setSetting(key, value);
-    }
-    return { games };
+    return await withDatabaseReplacement(async () => {
+      // Make the old file whole before the swap; another scan may still have it open.
+      const [checkpoint] = getDatabase().pragma("wal_checkpoint(TRUNCATE)") as { busy: number }[];
+      if (checkpoint?.busy !== 0) throw new Error("The database is still in use.");
+      closeDatabase();
+      if (getDatabase().open) throw new Error("The database could not be closed.");
+      await swapAndOpen(
+        getDbPath(),
+        incoming,
+        () => initDatabase({ backupBeforeMigration: false }),
+        closeDatabase,
+      );
+      afterSwap?.();
+      if (autoBackupOn() !== autoBackup) setSetting("auto_backup", String(autoBackup));
+      for (const [key, value] of kept) {
+        if ((getSetting(key) ?? "") !== value) setSetting(key, value);
+      }
+      return { games };
+    });
   } finally {
     fs.rmSync(incoming, { force: true });
   }

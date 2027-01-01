@@ -1,4 +1,4 @@
-import { app, session, shell } from "electron";
+import { app, session, shell, type IpcMainInvokeEvent } from "electron";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -27,21 +27,31 @@ export function openExternalUrl(url: string): boolean {
 // file:// bundle in production. In-app routing is HashRouter, which changes the
 // fragment rather than navigating, so nothing legitimate ever triggers a real
 // navigation — treat every one as an escape attempt.
-function isInternalUrl(url: string): boolean {
-  // An installed program never takes its page from the environment
-  const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
-  if (devUrl && url.startsWith(devUrl)) return true;
+function isRendererDocument(url: string): boolean {
   try {
-    const { protocol } = new URL(url);
-    // devtools: is Electron's own inspector, which this policy has no business
-    // interfering with; about:blank is the empty document, not a destination.
-    if (protocol === "file:") {
-      const own = pathToFileURL(path.join(__dirname, "../renderer/index.html")).href;
-      return url.split(/[?#]/)[0] === own;
+    const target = new URL(url);
+    // An installed program never takes its page from the environment.
+    const devUrl = app.isPackaged ? undefined : process.env.ELECTRON_RENDERER_URL;
+    if (devUrl && ["http:", "https:"].includes(target.protocol)) {
+      const dev = new URL(devUrl);
+      return (
+        target.origin === dev.origin &&
+        (target.pathname === dev.pathname ||
+          target.pathname === new URL("index.html", dev).pathname)
+      );
     }
-    return protocol === "devtools:" || url === "about:blank";
+    if (target.protocol !== "file:") return false;
+    const own = pathToFileURL(path.join(__dirname, "../renderer/index.html")).href;
+    return target.href.split(/[?#]/)[0] === own;
   } catch {
     return false;
+  }
+}
+
+export function requireRenderer(event: IpcMainInvokeEvent): void {
+  const frame = event.senderFrame;
+  if (!frame || frame.parent !== null || !isRendererDocument(frame.url)) {
+    throw new Error("This action is available only in the application window.");
   }
 }
 
@@ -62,7 +72,8 @@ export function applySecurityPolicy() {
     });
 
     contents.on("will-navigate", (event, url) => {
-      if (isInternalUrl(url)) return;
+      // Keep native DevTools and empty documents outside the browser policy.
+      if (isRendererDocument(url) || url === "about:blank" || url.startsWith("devtools:")) return;
       event.preventDefault();
       openExternalUrl(url);
     });

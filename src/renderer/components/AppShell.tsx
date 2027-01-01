@@ -66,24 +66,27 @@ export function AppShell() {
   }, [inGame]);
   const [mode] = useActiveMode();
   const [account] = useActiveAccount();
-  useEffect(
-    () =>
-      window.api.onGamesUpdated(({ added }) => {
-        if (!awaitingGame.current || added.length === 0 || pathname !== "/test") return;
-        window.api
-          .getLastGame(account || "all", MODES[mode].queue)
-          .then((last) => {
-            // Not when the game just played is outside the picked mode or account
-            if (!last || !added.includes(last.gameId)) return;
-            awaitingGame.current = false;
-            void navigate("/last-game");
-          })
-          // Staying on Live Game is the safe answer; Last Game is one click away
-          .catch(() => {});
-      }),
+  useLayoutEffect(() => {
+    if (pathname !== "/test") return;
+    let active = true;
+    const unsubscribe = window.api.onGamesUpdated(({ added }) => {
+      if (!awaitingGame.current || added.length === 0) return;
+      window.api
+        .getLastGame(account || "all", MODES[mode].queue)
+        .then((last) => {
+          if (!active || !awaitingGame.current || !last || !added.includes(last.gameId)) return;
+          awaitingGame.current = false;
+          void navigate("/last-game");
+        })
+        // Staying on Live Game leaves Last Game available in the navigation.
+        .catch(() => {});
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- navigate changes on every route
-    [pathname, mode, account],
-  );
+  }, [pathname, mode, account]);
 
   return (
     <div className="relative flex h-full w-full min-h-0 bg-bg-base">

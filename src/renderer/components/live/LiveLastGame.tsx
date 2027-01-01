@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { MatchDetail } from "../../../shared/api";
 import {
@@ -444,14 +444,26 @@ export function LiveLastGame() {
   // Switching the comparison reloads the game: keep the old one up so the open tab stays
   const kept = useRef<{ scope: string; game: LastGame } | null>(null);
   const scope = `${account}|${queue}`;
-  if (last.data) kept.current = { scope, game: last.data };
-  const game = last.data ?? (kept.current?.scope === scope ? kept.current.game : null);
+  useLayoutEffect(() => {
+    if (last.data) kept.current = { scope, game: last.data };
+    else if (!last.isFetching) kept.current = null;
+  }, [last.data, last.isFetching, scope]);
+  const game =
+    last.data ?? (last.isFetching && kept.current?.scope === scope ? kept.current.game : null);
   const match = useScopedIpc(
     async () => (game ? window.api.getMatchDetail(game.gameId, game.puuid) : null),
     [game?.gameId, game?.puuid],
+    true,
+    { enabled: !!game },
   );
 
-  if (last.error || match.error) return <Message hero>Could not load the last game.</Message>;
+  if (last.error || match.error)
+    return (
+      <Message hero>
+        Could not load the last game.{" "}
+        <FilterChip onClick={last.error ? last.refetch : match.refetch}>Retry</FilterChip>
+      </Message>
+    );
   if (game && match.data)
     return (
       <Game
@@ -466,5 +478,10 @@ export function LiveLastGame() {
     );
   const empty =
     mode === "all" ? "No games stored yet." : `No ${MODES[mode].label} games stored yet.`;
-  return <Message hero>{last.loading || game ? "Loading…" : empty}</Message>;
+  const loading = last.isFetching || (game && match.isFetching);
+  return (
+    <Message hero>
+      {loading ? "Loading…" : game ? "Match details are no longer stored." : empty}
+    </Message>
+  );
 }

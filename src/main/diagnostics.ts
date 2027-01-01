@@ -1,6 +1,7 @@
 import os from "os";
 import { app } from "electron";
 import * as db from "./db";
+import { countUnresolvedRiotGames } from "./db/transfer";
 import * as lcu from "./lcu";
 import { lcuRequest } from "./lcu/connection";
 import { getLogsDir, logNetwork } from "./logger";
@@ -57,6 +58,7 @@ export function databaseFacts(): DatabaseFacts {
     .get() as { at: number } | undefined;
   return {
     ...row,
+    unresolvedRiotGames: countUnresolvedRiotGames(),
     lastGameAdded: Number(db.getSetting("last_game_added_at")) || (ended?.at ?? null),
     schemaVersion: pragma("user_version"),
     dbBytes: db.databaseBytes(),

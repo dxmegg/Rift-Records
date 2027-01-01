@@ -107,7 +107,6 @@ export default function MatchHistoryTab() {
   const [favoritesOnly, setFavoritesOnly] = useViewState("historyTab.favorites", false);
   const [tagFilter, setTagFilter] = useViewState<string | undefined>("historyTab.tag", undefined);
   const [presetReset, setPresetReset] = useState(0);
-  const [filterOptions, setFilterOptions] = useState(NO_OPTIONS);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -156,26 +155,17 @@ export default function MatchHistoryTab() {
     resource: "match-history-tags",
   });
 
-  const fetchOptions = useCallback(
+  const options = useScopedIpc(
     () =>
-      window.api
-        .getMatchFilterOptions({
-          championId: championFilter,
-          patch: patchFilter,
-          queue: queueFilter,
-          account: account === "all" ? undefined : account,
-        })
-        .then((options) => {
-          setFilterOptions(options);
-          return options;
-        }),
+      window.api.getMatchFilterOptions({
+        championId: championFilter,
+        patch: patchFilter,
+        queue: queueFilter,
+        account: account === "all" ? undefined : account,
+      }),
     [championFilter, patchFilter, queueFilter, account],
   );
-
-  useEffect(() => {
-    fetchOptions();
-    return window.api.onGamesUpdated(fetchOptions);
-  }, [fetchOptions]);
+  const filterOptions = options.data ?? NO_OPTIONS;
 
   const navigate = useNavigate();
   const lcuStatus = useLcuStatus();
@@ -214,8 +204,8 @@ export default function MatchHistoryTab() {
   const toggleFavorite = async (match: MatchListItem) => {
     setContextMenu(null);
     await window.api.toggleFavorite(match.game_id);
-    reload();
-    if (!(await fetchOptions()).hasFavorites) setFavoritesOnly(false);
+    const updated = await options.refetchData();
+    if (updated && !updated.hasFavorites) setFavoritesOnly(false);
   };
 
   // A filter chosen for one account can match nothing for the next one. Listens for the switch
@@ -612,6 +602,12 @@ export default function MatchHistoryTab() {
           </div>
         </div>
 
+        {options.error && (
+          <div role="alert" className="flex items-center gap-2 text-body text-lol-text">
+            Could not load the filter options.{" "}
+            <FilterChip onClick={options.refetch}>Retry</FilterChip>
+          </div>
+        )}
         {loading && matches.length === 0 && <LoadingSkeleton />}
         {!loading && !error && matches.length === 0 && (
           <div className="flex flex-col items-center gap-3">

@@ -4,6 +4,7 @@ import { invalidateAllCaches } from "./cache";
 import { identityFromGame } from "./matches";
 import type { HomeTimePeriod, MasteryChampion, RankEntry } from "../../shared/api";
 import { applyQueueFilter, applyTimeFilter } from "./filters";
+import { UNRESOLVED_RIOT_GAME } from "./ownership";
 import {
   EMPTY_ACCOUNT_DATA,
   type AccountData,
@@ -651,17 +652,14 @@ export function listSavedSummoners(): Array<{
   }>;
 }
 
-export function savedPlatforms(): string[] {
-  const rows = db
-    .prepare("SELECT DISTINCT platform FROM summoner WHERE platform IS NOT NULL")
-    .all() as { platform: string }[];
-  return rows.map((row) => row.platform.toUpperCase());
+export function savedPlatforms(): (string | null)[] {
+  return db.prepare("SELECT DISTINCT platform FROM summoner").pluck().all() as (string | null)[];
 }
 
 // Games whose owner is not a saved account, but which a saved account also played, go to that
 // account. Left alone they are hidden from every owner-based view, and an export → import would
 // rebuild their stats for the unsaved owner.
-export function handOverOwnedGames(): number {
+export function handOverOwnedGames(removedAccount?: string): number {
   const shared = db
     .prepare(
       `SELECT g.game_id, MIN(t.puuid) AS heir
@@ -669,9 +667,10 @@ export function handOverOwnedGames(): number {
          JOIN tracked_game_stats t ON t.game_id = g.game_id
         WHERE g.puuid != '' AND g.puuid NOT IN (SELECT puuid FROM summoner)
           AND t.puuid IN (SELECT puuid FROM summoner)
+          AND (g.puuid = ? OR NOT (${UNRESOLVED_RIOT_GAME}))
         GROUP BY g.game_id`,
     )
-    .all() as { game_id: number; heir: string }[];
+    .all(removedAccount ?? "") as { game_id: number; heir: string }[];
   if (shared.length === 0) return 0;
 
   // player_stats and tracked_game_stats share every column but the account id
@@ -790,7 +789,7 @@ export function deleteSavedSummoner(puuid: string): {
          (SELECT json_group_array(j.value) FROM json_each(settings.value) j WHERE j.value <> ?)
        WHERE key = 'hidden_accounts' AND json_valid(value)`,
     ).run(puuid);
-    handOverOwnedGames();
+    handOverOwnedGames(puuid);
   });
   tx();
 

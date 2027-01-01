@@ -5,7 +5,12 @@ import {
   getAccountsWithData,
   invalidateAccountsCache,
 } from "../src/renderer/hooks/useChampions.ts";
-import { matchPageKey } from "../src/renderer/hooks/useMatches.ts";
+import {
+  matchPageKey,
+  mergeMatchHistory,
+  queueMatchHistoryRefresh,
+  readMatchHistoryRange,
+} from "../src/renderer/hooks/useMatches.ts";
 import {
   analyzeRuneHistory,
   filterRuneHistoryPeriod,
@@ -22,6 +27,74 @@ import {
   getPrefetchedIpc,
   discardPrefetch,
 } from "../src/renderer/hooks/useIpc.ts";
+
+{
+  const kept = { game_id: 1 };
+  const changed = { game_id: 2, favorite: 1 };
+  const incoming = { game_id: 4 };
+  const previous = [kept, { game_id: 2, favorite: 0 }, { game_id: 3 }];
+  const update = { order: [4, 2, 1], matches: [incoming, changed], total: 40 };
+  const merged = mergeMatchHistory(previous, update);
+  assert.deepEqual(merged, { matches: [incoming, changed, kept], total: 40 });
+  assert.equal(merged.matches[2], kept, "unchanged cards keep their object identity");
+  assert.throws(() => mergeMatchHistory(previous, { ...update, matches: [] }), /Missing match/);
+  const first = queueMatchHistoryRefresh(undefined, 0, 1, { added: [4] });
+  const second = queueMatchHistoryRefresh(first, 0, 2, { added: [], changed: [2, 4] });
+  assert.deepEqual(second, { revision: 2, changed: [4, 2] });
+  const bulk = queueMatchHistoryRefresh(second, 0, 3, { added: [] });
+  assert.deepEqual(queueMatchHistoryRefresh(bulk, 0, 4, { added: [5] }), { revision: 4 });
+  assert.deepEqual(queueMatchHistoryRefresh(undefined, 1, 3, { added: [5] }), { revision: 3 });
+}
+
+{
+  const rows = Array.from({ length: 250 }, (_, i) => ({ game_id: i + 1 }));
+  const bounds = [];
+  const read = async (limit, offset) => {
+    bounds.push([limit, offset]);
+    return { matches: rows.slice(offset, offset + limit), total: rows.length };
+  };
+  assert.deepEqual(await readMatchHistoryRange(read, 25, 205, 25, () => true), {
+    matches: rows.slice(25, 230),
+    total: 250,
+  });
+  assert.deepEqual(bounds, [
+    [100, 25],
+    [100, 125],
+    [5, 225],
+  ]);
+
+  bounds.length = 0;
+  assert.equal(await readMatchHistoryRange(read, 0, 205, 25, () => bounds.length < 2), undefined);
+  assert.deepEqual(bounds, [
+    [100, 0],
+    [100, 100],
+  ]);
+
+  bounds.length = 0;
+  await assert.rejects(
+    readMatchHistoryRange(
+      async (limit, offset) => {
+        const page = await read(limit, offset);
+        return offset ? { ...page, total: page.total - 1 } : page;
+      },
+      0,
+      205,
+      25,
+      () => true,
+    ),
+    /match list changed/,
+  );
+  await assert.rejects(
+    readMatchHistoryRange(
+      (limit, offset) => read(limit, offset > 0 ? offset - 1 : offset),
+      0,
+      205,
+      25,
+      () => true,
+    ),
+    /match list changed/,
+  );
+}
 
 {
   const first = Promise.withResolvers();

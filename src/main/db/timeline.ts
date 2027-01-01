@@ -52,10 +52,12 @@ export async function fetchAndStoreTimeline(gameId: number, platform?: string): 
 export function resolveGamePlatform(gameId: number): string | null {
   const row = db
     .prepare(
-      `SELECT s.platform FROM match_participants mp
-       JOIN summoner s ON s.puuid = mp.puuid
-       WHERE mp.game_id = ? AND s.platform IS NOT NULL
-       LIMIT 1`,
+      `SELECT s.platform FROM games g
+       JOIN summoner s ON s.puuid = g.puuid OR s.puuid IN (
+         SELECT mp.puuid FROM match_participants mp WHERE mp.game_id = g.game_id
+       )
+       WHERE g.game_id = ? AND s.platform IS NOT NULL AND s.platform != ''
+       ORDER BY s.puuid != g.puuid, s.puuid LIMIT 1`,
     )
     .get(gameId) as { platform: string } | undefined;
   return row?.platform ?? null;
@@ -354,7 +356,10 @@ export const HAS_FULL_DATA = `
                   WHERE e.game_id = g.game_id AND e.event_type = 'SKILL_LEVEL_UP')
   END`;
 
-export function listGamesMissingFullData(puuid?: string): Array<{
+export function listGamesMissingFullData(
+  puuid?: string,
+  batch?: { limit: number; tried: ReadonlySet<number>; round: ReadonlySet<number> },
+): Array<{
   game_id: number;
   game_creation: number;
   queue_id: number;
@@ -368,10 +373,24 @@ export function listGamesMissingFullData(puuid?: string): Array<{
         -- the history service does not hold custom Mayhem games (0 ids for q_3270 and q_0)
         AND g.queue_id != ${QUEUE_ID_MAYHEM_CUSTOM}
         AND (? IS NULL OR g.puuid = ?)
+        ${
+          batch
+            ? `AND g.game_id NOT IN (SELECT game_id FROM ignored_games)
+          AND g.game_id NOT IN (SELECT value FROM json_each(?))
+          AND g.game_id NOT IN (SELECT value FROM json_each(?))`
+            : ""
+        }
         AND NOT (${HAS_FULL_DATA})
-      ORDER BY g.game_creation DESC
+      ORDER BY g.game_creation DESC, g.game_id DESC
+      ${batch ? "LIMIT ?" : ""}
     `)
-    .all(puuid ?? null, puuid ?? null) as Array<{
+    .all(
+      puuid ?? null,
+      puuid ?? null,
+      ...(batch
+        ? [JSON.stringify([...batch.tried]), JSON.stringify([...batch.round]), batch.limit]
+        : []),
+    ) as Array<{
     game_id: number;
     game_creation: number;
     queue_id: number;

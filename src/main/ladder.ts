@@ -16,6 +16,7 @@ import {
   ladderRecordPatch,
   markLadderUpload,
   markRawLadderAttempt,
+  markRawLadderDenied,
   pendingLadderGames,
   pendingRawLadderGames,
   rawLadderGame,
@@ -105,6 +106,7 @@ let telemetryCheck: { until: number; ready: Promise<boolean> } | undefined;
 let healthUnavailable = false;
 let catchUpPending = false;
 let uploadRetryAt = 0;
+let freshRetryAt = 0;
 let lastTelemetrySupport = false;
 let supportsBatchIngest = false;
 let supportsRawRecords = false;
@@ -218,20 +220,31 @@ function nextLadderGames(
     .slice(0, count);
 }
 
+function retryAt(response: Response): number {
+  return Date.now() + retryAfterMs(response.headers.get("Retry-After"), RETRY_EVERY_MS);
+}
+
 function pauseUploads(response: Response): void {
   catchUpPending = true;
-  uploadRetryAt = Date.now() + retryAfterMs(response.headers.get("Retry-After"), RETRY_EVERY_MS);
+  uploadRetryAt = retryAt(response);
+}
+
+function pauseFreshUploads(response: Response): void {
+  catchUpPending = true;
+  freshRetryAt = retryAt(response);
 }
 
 async function send(telemetry: boolean): Promise<void> {
   if (!sharing() || blocked) return;
   const since = Number(getSetting("ladder_since") || Date.now());
   const aram = aramSince();
-  const backlog = catchUpPending
-    ? nextLadderGames(since, aram, CATCH_UP_GAMES, false, telemetry, true)
-    : undefined;
+  const freshPaused = Date.now() < freshRetryAt;
+  const backlog =
+    catchUpPending && !freshPaused
+      ? nextLadderGames(since, aram, CATCH_UP_GAMES, false, telemetry, true)
+      : undefined;
   const recent = backlog?.length ? backlog : undefined;
-  if (!recent) catchUpPending = false;
+  if (!recent && !freshPaused) catchUpPending = false;
   let errorsInRow = 0;
   while (!blocked && consentMatches(since, aram) && errorsInRow < LADDER_MAX_SERVER_ERRORS) {
     if (recent?.length === 0) {
@@ -239,7 +252,9 @@ async function send(telemetry: boolean): Promise<void> {
       return;
     }
     const count = supportsBatchIngest ? BATCH_GAMES : 1;
-    const fresh = recent?.slice(0, count) ?? nextLadderGames(since, aram, count, false, telemetry);
+    const fresh = freshPaused
+      ? []
+      : (recent?.slice(0, count) ?? nextLadderGames(since, aram, count, false, telemetry));
     const recordsOnly = fresh.length === 0;
     const gameId = fresh[0] ?? nextLadderGames(since, aram, 1, true, telemetry)[0];
     if (gameId === undefined) return;
@@ -268,7 +283,8 @@ async function send(telemetry: boolean): Promise<void> {
     );
     if (!response || !consentMatches(since, aram) || getSetting("ladder_token") !== token) return;
     if (response.status === 429) {
-      pauseUploads(response);
+      if (recordsOnly) pauseUploads(response);
+      else pauseFreshUploads(response);
       return;
     }
     if (
@@ -322,7 +338,8 @@ function rawEpochs() {
 function hasPendingLadderUpload(): boolean {
   const since = Number(getSetting("ladder_since") || Date.now());
   const aram = aramSince();
-  if (nextLadderGames(since, aram, 1, false, false).length) return true;
+  if (Date.now() >= freshRetryAt && nextLadderGames(since, aram, 1, false, false).length)
+    return true;
   // Only a new match can register an installation. Updates need the existing token.
   if (!getSetting("ladder_token")) return false;
   if (nextLadderGames(since, aram, 1, true, true).length) return true;
@@ -478,7 +495,7 @@ async function sendFreshBatch(
   }
   if (!response) return "stop";
   if (response.status === 429) {
-    pauseUploads(response);
+    pauseFreshUploads(response);
     return "stop";
   }
   if (response.status === 401) setSetting("ladder_token", "");
@@ -545,7 +562,7 @@ async function sendFreshBatch(
     if (result.status === "created" && rawDone !== undefined) markRawLadderAttempt(id, rawDone);
   }
   if (limited) {
-    pauseUploads(response);
+    pauseFreshUploads(response);
     return "stop";
   }
   if (retryIndividually) {
@@ -553,6 +570,13 @@ async function sendFreshBatch(
     return "legacy";
   }
   return "next";
+}
+
+function rawUploadAccepted(result: unknown): boolean {
+  if (!result || typeof result !== "object") return false;
+  if ("outcome" in result) return result.outcome === "applied" || result.outcome === "unchanged";
+  // Older Workers use a zero count for both a replay and a denied patch.
+  return "updated" in result && typeof result.updated === "number" && result.updated > 0;
 }
 
 async function sendRawRecords(): Promise<void> {
@@ -575,14 +599,7 @@ async function sendRawRecords(): Promise<void> {
   const active = () => consentCurrent() && !deferRawRecords();
   const sameMatch = (game: NonNullable<ReturnType<typeof rawLadderGame>>) => {
     const latest = rawLadderGame(since, aram, game.gameId, resendSince);
-    return (
-      latest &&
-      latest.uploaderPuuid === game.uploaderPuuid &&
-      latest.version === game.version &&
-      latest.platform === game.platform &&
-      latest.duration === game.duration &&
-      latest.roster === game.roster
-    );
+    return latest?.signature === game.signature;
   };
   const rawHeaders = { "content-type": "application/json", authorization: `Bearer ${token}` };
   const pauseOnFailure = (response: Response | null) => {
@@ -591,14 +608,7 @@ async function sendRawRecords(): Promise<void> {
       return true;
     }
     if (response?.status !== 429) return false;
-    const header = response.headers.get("Retry-After");
-    const delay =
-      header === null
-        ? 0
-        : /^\d+$/.test(header)
-          ? Number(header) * 1000
-          : Date.parse(header) - Date.now();
-    pauseRawUntil = Date.now() + (Number.isFinite(delay) && delay > 0 ? delay : RETRY_EVERY_MS);
+    pauseRawUntil = retryAt(response);
     return true;
   };
   const missingCatalogs = new Set<string | null>();
@@ -668,7 +678,13 @@ async function sendRawRecords(): Promise<void> {
           body.games.length !== uploads.length
         )
           return;
-        const results = body.games as { status?: unknown; gameId?: unknown; platform?: unknown }[];
+        const results = body.games as {
+          status?: unknown;
+          outcome?: unknown;
+          updated?: unknown;
+          gameId?: unknown;
+          platform?: unknown;
+        }[];
         if (
           results.some(
             (result, index) =>
@@ -680,8 +696,21 @@ async function sendRawRecords(): Promise<void> {
           )
         )
           return;
-        for (const [index, { patch, doneAt }] of uploads.entries()) {
-          markRawLadderAttempt(patch.gameId, results[index].status === "updated" ? doneAt : 0);
+        for (const [index, { patch, game, doneAt }] of uploads.entries()) {
+          if (!sameMatch(game)) continue;
+          const result = results[index];
+          if (
+            result.outcome === "denied" &&
+            result.gameId === patch.gameId &&
+            result.platform === patch.platform
+          ) {
+            markRawLadderDenied(patch.gameId, game.signature);
+            continue;
+          }
+          markRawLadderAttempt(
+            patch.gameId,
+            result.status === "updated" && rawUploadAccepted(result) ? doneAt : 0,
+          );
         }
         return;
       }
@@ -700,12 +729,26 @@ async function sendRawRecords(): Promise<void> {
       body: JSON.stringify(patch),
     });
     if (!consentCurrent() || pauseOnFailure(response)) return;
-    if (!response?.ok) {
+    if (!response?.ok && response?.status !== 409) {
+      if (!sameMatch(game)) continue;
       markRawLadderAttempt(patch.gameId, 0);
       if (response && ladderAction(response.status) === "rejected") continue;
       return;
     }
-    markRawLadderAttempt(patch.gameId, doneAt);
+    const result: unknown = await response.json().catch(() => null);
+    if (!consentCurrent()) return;
+    if (!sameMatch(game)) continue;
+    if (
+      response.status === 409 &&
+      result &&
+      typeof result === "object" &&
+      "outcome" in result &&
+      result.outcome === "denied"
+    ) {
+      markRawLadderDenied(patch.gameId, game.signature);
+    } else {
+      markRawLadderAttempt(patch.gameId, rawUploadAccepted(result) ? doneAt : 0);
+    }
   }
 }
 

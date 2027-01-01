@@ -1,4 +1,4 @@
-import { ARENA_QUEUE_IDS, isArenaQueue } from "./queues.ts";
+import { ARENA_QUEUE_IDS, hasSavedStats, isArenaQueue } from "./queues.ts";
 import { CHAMPION_CC, TYPICAL_CC } from "./champion-cc.ts";
 
 // Shared between the main process (insert-time scoring + score backfill) and the renderer.
@@ -29,6 +29,7 @@ export interface ScoreInput {
   participantId: number;
   teamId: number;
   championId: number;
+  describeStyle?: boolean;
   kills: number;
   deaths: number;
   assists: number;
@@ -452,7 +453,7 @@ function profileBreakdown(
 
   type Part = { value: number; reference: number; ratio: number } | null;
   const part = (value: number | null | undefined, reference: number): Part =>
-    value == null
+    value == null || !Number.isFinite(value)
       ? null
       : { value, reference, ratio: reference > 0 ? clamp01(value / reference) : 0 };
   const teamAverage = (pick: (m: ScoreInput) => number | null | undefined) =>
@@ -514,8 +515,8 @@ function profileBreakdown(
   const breakdown: ScoreBreakdown = {
     version: SCORE_FORMULA_VERSION,
     queueId: p.queueId ?? undefined,
-    cls: profile,
-    styleLabel: reason,
+    cls: p.describeStyle ? profile : null,
+    styleLabel: p.describeStyle ? reason : "",
     components,
     multikill,
     carry,
@@ -579,8 +580,25 @@ export function computeMatchScoreBreakdowns(
   champions?: ChampionProfileMap,
 ): Map<number, ScoreBreakdown> {
   if (participants.length === 0) return new Map();
-  if (participants[0].queueId === 0 || participants.every((p) => p.kills === 0)) return new Map();
-  const arena = isArenaQueue(participants[0].queueId);
+  const queueId = participants[0].queueId;
+  if ((queueId != null && !hasSavedStats(queueId)) || participants.every((p) => p.kills === 0)) {
+    return new Map();
+  }
+  if (
+    participants.some(
+      (p) =>
+        ![
+          p.kills,
+          p.deaths,
+          p.assists,
+          p.totalDamageDealtToChampions,
+          p.totalDamageTaken,
+          p.goldEarned,
+        ].every((value) => Number.isFinite(value) && value >= 0),
+    )
+  )
+    return new Map();
+  const arena = isArenaQueue(queueId);
   const lobby = arena ? completeArenaLobby(participants) : null;
   const complete = !arena && completeTwoSidedLobby(participants);
   const breakdowns = profileBreakdowns(participants, champions, lobby != null || complete);

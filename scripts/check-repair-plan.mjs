@@ -110,6 +110,15 @@ assert.ok(quick.includes("score"), "read quick checks from scanner.ts");
 for (const id of [...quick, ...Object.keys(DEEP_CHECKS), "file", "file-full"]) {
   assert.ok(id in REPAIR_FOR, `no repair for the ${id} check`);
 }
+const riotReview = buildRepairPlan(
+  [{ check: "riot-owner-review", gameIds: [17] }],
+  new Set([17]),
+  none,
+);
+assert.deepEqual(
+  riotReview.map(({ id, games }) => [id, games]),
+  [["none", [17]]],
+);
 
 // Scan scopes and changes
 {

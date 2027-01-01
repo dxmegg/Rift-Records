@@ -96,7 +96,8 @@ export function advanceLiveSession(
   const phase = next.gameflowPhase;
   const id = next.gameflowGameId ?? next.game?.gameId ?? null;
   const differentId = id !== null && current.gameId !== null && id !== current.gameId;
-  const ended = END_PHASES.has(phase ?? "");
+  const ended =
+    END_PHASES.has(phase ?? "") || (phase === "None" && !next.game && current.snapshot !== null);
   const between = START_PHASES.has(phase ?? "") && phase !== "GameStart";
   const starting = phase === "GameStart" && current.phase !== "GameStart";
   const reset = () => ({ ...initialLiveSession, phase, generation: current.generation + 1 });

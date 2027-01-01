@@ -30,6 +30,7 @@ export function findOwnerRow(
   puuid: string,
   gameName?: string | null,
   tagLine?: string | null,
+  restoreKnownOwner = false,
 ): RawParticipantRow | null {
   if (puuid) {
     const byPuuid = rows.find((r) => r.puuid === puuid);
@@ -38,13 +39,13 @@ export function findOwnerRow(
   if (gameName && tagLine) {
     const targetName = gameName.trim().toLowerCase();
     const targetTag = tagLine.trim().toLowerCase();
-    return (
-      rows.find(
-        (r) =>
-          (r.game_name ?? "").trim().toLowerCase() === targetName &&
-          (r.tag_line ?? "").trim().toLowerCase() === targetTag,
-      ) ?? null
+    const matches = rows.filter(
+      (row) =>
+        (row.game_name ?? "").trim().toLowerCase() === targetName &&
+        (row.tag_line ?? "").trim().toLowerCase() === targetTag,
     );
+    const [match] = matches;
+    if (matches.length === 1 && match && (match.puuid === null || restoreKnownOwner)) return match;
   }
   return null;
 }
@@ -214,7 +215,11 @@ export function insertTrackedStatsOnly(gameId: number, puuid: string): TrackedOn
   return result.changes > 0 ? "inserted" : "duplicate";
 }
 
-export function insertGameFull(
+export function insertGameFull(...args: Parameters<typeof storeGameFull>): boolean {
+  return storeGameFull(...args) === "inserted";
+}
+
+export function storeGameFull(
   gameData: any,
   puuid: string,
   source: GameSource,
@@ -222,8 +227,8 @@ export function insertGameFull(
   ownerIdentity?: { gameName: string | null; tagLine: string | null },
   // A batch caller scores the games it added itself, once the rest of their data is in, and
   // records when games last arrived once for the whole batch
-  options: { batch?: boolean } = {},
-): boolean {
+  options: { batch?: boolean; restoreKnownOwner?: boolean } = {},
+): TrackedOnlyResult {
   // 'search-import' and foreign=true are two views of the same fact: this
   // game was pulled from a searched player's history and must never be
   // treated as locally owned. Keep them in lockstep.
@@ -249,13 +254,19 @@ export function insertGameFull(
         `[insertGameFull] fast path missed owner row for game ${gameData.gameId}, falling back to full parse`,
       );
     } else {
-      return fast === "inserted";
+      return fast;
     }
   }
 
   const rows = participantRowsFromRaw(gameData);
-  const owner = findOwnerRow(rows, puuid, ownerIdentity?.gameName, ownerIdentity?.tagLine);
-  if (!owner) return false;
+  const owner = findOwnerRow(
+    rows,
+    puuid,
+    ownerIdentity?.gameName,
+    ownerIdentity?.tagLine,
+    options.restoreKnownOwner,
+  );
+  if (!owner) return "no-owner-row";
 
   const isRemake = detectRemake(gameData.gameDuration, rows) ? 1 : 0;
 
@@ -338,7 +349,7 @@ export function insertGameFull(
   const inserted = tx() as boolean;
   // Inside a caller's transaction the rows are not committed yet; that caller invalidates
   if (inserted && !db.inTransaction) invalidateAllCaches();
-  return inserted;
+  return inserted ? "inserted" : "duplicate";
 }
 
 export function refreshParticipantTelemetry(gameData: any): number {

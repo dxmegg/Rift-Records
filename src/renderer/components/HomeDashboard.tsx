@@ -449,6 +449,9 @@ export function HomeDashboard({
   refreshing,
   failed,
   onRetry,
+  full,
+  fullError,
+  refetchFull,
   savedAccounts,
 }: {
   account: HomeAccountFilter;
@@ -461,6 +464,9 @@ export function HomeDashboard({
   refreshing?: boolean;
   failed: boolean;
   onRetry: () => void;
+  full: HomeDashboardPayload | null;
+  fullError: string | null;
+  refetchFull: () => Promise<void>;
   savedAccounts: AccountListItem[];
 }) {
   const champData = useChampionData();
@@ -469,12 +475,6 @@ export function HomeDashboard({
   const [mode] = useActiveMode();
   const winRateMode = useWinRateMode();
 
-  // The session, the form track, records and the deltas ignore the period toggle
-  const {
-    data: full,
-    error: fullError,
-    refetch: refetchFull,
-  } = useScopedIpc(() => window.api.getHomeDashboard(account, "full", queue), [account, queue]);
   const {
     data: lastMatches,
     loading: lastMatchLoading,

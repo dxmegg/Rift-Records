@@ -16,6 +16,18 @@ export default function Home() {
   const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("home.timePeriod", "30d");
   const [localQueue, setQueue] = useViewState<number | undefined>("home.queue", undefined);
   const queue = useScopedQueue(localQueue);
+  const period = useScopedIpc(
+    () => window.api.getHomeDashboard(account, timePeriod, queue),
+    [account, queue, timePeriod],
+    true,
+    { resource: "home", keepPreviousData: true, enabled: timePeriod !== "full" },
+  );
+  const full = useScopedIpc(
+    () => window.api.getHomeDashboard(account, "full", queue),
+    [account, queue, "full"],
+    true,
+    { resource: "home", keepPreviousData: false },
+  );
   const {
     data: dashboard,
     loading,
@@ -23,12 +35,7 @@ export default function Home() {
     isPlaceholderData,
     error,
     refetch,
-  } = useScopedIpc(
-    () => window.api.getHomeDashboard(account, timePeriod, queue),
-    [account, queue, timePeriod],
-    true,
-    { resource: "home", keepPreviousData: true },
-  );
+  } = timePeriod === "full" ? full : period;
   const [savedAccounts, setSavedAccounts] = useState<AccountListItem[]>([]);
 
   useEffect(() => {
@@ -51,6 +58,9 @@ export default function Home() {
         refreshing={isFetching && isPlaceholderData}
         failed={error !== null && !loading}
         onRetry={() => void refetch()}
+        full={full.data}
+        fullError={full.error}
+        refetchFull={full.refetch}
         savedAccounts={savedAccounts}
       />
     </>

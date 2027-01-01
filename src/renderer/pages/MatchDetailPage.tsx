@@ -64,16 +64,17 @@ export default function MatchDetailPage() {
     () => (validGameId ? window.api.getTimeline(parsedGameId) : Promise.resolve(null)),
     [gameId],
   );
+  const hasLiveData = detail?.hasLiveData === true;
+  const hasLiveStatPeaks = detail?.hasLiveStatPeaks === true;
   const liveQuery = useScopedIpc<StoredLiveGame | null>(
-    () => (validGameId ? window.api.getGameLiveData(parsedGameId) : Promise.resolve(null)),
+    () => window.api.getGameLiveData(parsedGameId),
     [gameId],
+    true,
+    { enabled: view === "live" && hasLiveData },
   );
-
-  // Peaks are stored apart from the live snapshot, so either one makes the view worth showing
-  const peaksQuery = useScopedIpc(
-    () => (validGameId ? window.api.getGameStatPeaks(parsedGameId) : Promise.resolve([])),
-    [gameId],
-  );
+  const peaksQuery = useScopedIpc(() => window.api.getGameStatPeaks(parsedGameId), [gameId], true, {
+    enabled: view === "live" && hasLiveStatPeaks,
+  });
 
   useEffect(() => {
     // Without the list nobody is marked as you; the match itself still shows
@@ -96,7 +97,7 @@ export default function MatchDetailPage() {
     players[0];
 
   const home = homeOf(players, viewer);
-  const hasLive = !!liveQuery.data || (peaksQuery.data?.length ?? 0) > 0;
+  const hasLive = hasLiveData || hasLiveStatPeaks;
   const timeline = timelineQuery.data;
   const hasTimeline = !!timeline && (timeline.frames.length > 0 || timeline.events.length > 0);
   // A view with nothing to show is left out of the buttons
@@ -175,6 +176,12 @@ export default function MatchDetailPage() {
               remake={!!detail.game.is_remake}
             />
           </MatchHero>
+          {timelineQuery.error && (
+            <div role="alert" className="flex items-center gap-2 text-sm text-lol-text">
+              Could not load the timeline.{" "}
+              <FilterChip onClick={timelineQuery.refetch}>Retry</FilterChip>
+            </div>
+          )}
           {!timelineQuery.loading && !timelineQuery.error && !hasTimeline && (
             <p className="text-sm text-lol-text">Timeline unavailable for this match.</p>
           )}
@@ -285,6 +292,19 @@ export default function MatchDetailPage() {
                 )}
                 {active === "live" && (
                   <>
+                    {liveQuery.loading && <EmptyState text="Loading the live recording..." />}
+                    {liveQuery.error && (
+                      <div role="alert" className="flex items-center gap-2 text-body text-lol-text">
+                        Could not load the live recording.{" "}
+                        <FilterChip onClick={liveQuery.refetch}>Retry</FilterChip>
+                      </div>
+                    )}
+                    {hasLiveData &&
+                      !liveQuery.isFetching &&
+                      !liveQuery.error &&
+                      !liveQuery.data && (
+                        <EmptyState text="No live recording is stored for this match." />
+                      )}
                     {liveQuery.data && <LiveGameData key={parsedGameId} data={liveQuery.data} />}
                     <section className="flex flex-col gap-3">
                       <MatchHeading
@@ -294,7 +314,8 @@ export default function MatchDetailPage() {
                       <MatchPanel>
                         {peaksQuery.error ? (
                           <p role="status" className="text-body text-lol-text">
-                            Could not load recorded stats.
+                            Could not load recorded stats.{" "}
+                            <FilterChip onClick={peaksQuery.refetch}>Retry</FilterChip>
                           </p>
                         ) : (
                           <PeakStats

@@ -26,6 +26,8 @@ import { alignOwnerPuuids, rebuildParticipantsFromPayloads } from "./schema";
 import { LADDER_SETTINGS } from "../../shared/ladder";
 import type { ExportProgress, ImportProgress } from "../../shared/api";
 import { MAYHEM_QUEUE_IDS } from "../../shared/queues";
+import { UNRESOLVED_RIOT_GAME } from "./ownership";
+import { applyRuneSummary } from "./rune-evidence";
 
 // ---- Export / Import ----
 
@@ -820,6 +822,7 @@ async function importFile(
             identity,
             {
               batch: true,
+              restoreKnownOwner: true,
             },
           );
           if (inserted && newAnnotations) saveMatchAnnotations(game.gameId, newAnnotations);
@@ -1050,15 +1053,16 @@ async function importFile(
       case "liveGameData":
         restoreLiveGame({ ...record.data, payload: Buffer.from(record.data.payload, "base64") });
         break;
-      case "postGameData":
-        restorePostGame({ ...record.data, payload: Buffer.from(record.data.payload, "base64") });
-        if (
-          record.data.kind === "sgp_summary" &&
-          applySummaryPositions(Number(record.data.game_id))
-        ) {
-          rescore.add(record.data.game_id);
+      case "postGameData": {
+        const payload = Buffer.from(record.data.payload, "base64");
+        restorePostGame({ ...record.data, payload });
+        if (record.data.kind === "sgp_summary") {
+          const gameId = Number(record.data.game_id);
+          applyRuneSummary(gameId, unpackRaw(payload));
+          if (applySummaryPositions(gameId)) rescore.add(gameId);
         }
         break;
+      }
       default:
         throw new Error(`Unknown record type on backup line ${lineNumber}`);
     }
@@ -1200,6 +1204,7 @@ export function repairPuuids(rebuilt = false): {
         JOIN games g ON g.game_id = mp.game_id
         WHERE mp.puuid IS NOT NULL
           AND g.source != 'search-import'
+          AND NOT (${UNRESOLVED_RIOT_GAME})
       `)
       .all() as {
       game_id: number;
@@ -1355,6 +1360,10 @@ export function reconcileOwnerPuuids(): number {
              AND (tag_line IS ? OR tag_line = ?)
              AND puuid IS NOT NULL
              AND puuid != ?
+             AND NOT EXISTS (
+               SELECT 1 FROM games g WHERE g.game_id = match_participants.game_id
+                 AND ${UNRESOLVED_RIOT_GAME}
+             )
         `)
         .run(s.puuid, s.game_name, s.tag_line, s.tag_line, s.puuid);
       updated += result.changes;
@@ -1373,42 +1382,9 @@ export function reconcileOwnerPuuids(): number {
   return updated;
 }
 
-// Riot API syncs used to store games under the API's id for an account the client knows by another
-// one. Such games have an owner with no summoner row, so nothing shows them. Runs at every start:
-// it is one indexed query when there is nothing to do.
-export function adoptOrphanedRiotRows(): number {
-  const orphans = db
-    .prepare(
-      `SELECT DISTINCT puuid FROM games
-       WHERE source = 'riot-sync' AND puuid != '' AND puuid NOT IN (SELECT puuid FROM summoner)`,
-    )
-    .all() as { puuid: string }[];
-  let adopted = 0;
-  db.transaction(() => {
-    for (const { puuid } of orphans) {
-      // Only an unambiguous Riot ID match: the same name on two servers is two accounts
-      const matches = db
-        .prepare(
-          `SELECT DISTINCT s.puuid
-             FROM match_participants p
-             JOIN summoner s
-               ON LOWER(TRIM(s.game_name)) = LOWER(TRIM(p.game_name))
-              AND LOWER(TRIM(s.tag_line)) = LOWER(TRIM(p.tag_line))
-            WHERE p.puuid = ?`,
-        )
-        .all(puuid) as { puuid: string }[];
-      if (matches.length !== 1) continue;
-      const owner = matches[0].puuid;
-      db.prepare("UPDATE OR IGNORE tracked_game_stats SET puuid = ? WHERE puuid = ?").run(
-        owner,
-        puuid,
-      );
-      db.prepare("DELETE FROM tracked_game_stats WHERE puuid = ?").run(puuid);
-      db.prepare("UPDATE match_participants SET puuid = ? WHERE puuid = ?").run(owner, puuid);
-      db.prepare("UPDATE match_timeline_frames SET puuid = ? WHERE puuid = ?").run(owner, puuid);
-      adopted += db.prepare("UPDATE games SET puuid = ? WHERE puuid = ?").run(owner, puuid).changes;
-    }
-  })();
-  if (adopted > 0) console.log(`[db] adopted ${adopted} game(s) stored under a Riot API id`);
-  return adopted;
+export function countUnresolvedRiotGames(): number {
+  return db
+    .prepare(`SELECT COUNT(*) FROM games g WHERE ${UNRESOLVED_RIOT_GAME}`)
+    .pluck()
+    .get() as number;
 }

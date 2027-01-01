@@ -39,6 +39,7 @@ export const REPAIR_FOR: Record<string, RepairActionId> = {
   "your-win": "repair-owners",
   score: "recalculate-scores",
   accounts: "merge-accounts",
+  "riot-owner-review": "none",
   champions: "none",
   "deep-participants": "rebuild-local",
   "deep-teams": "rebuild-local",
@@ -56,6 +57,7 @@ export const FROM_TEAMS = new Set(["teams", "bans", "deep-teams"]);
 
 const NONE_NOTES: Record<string, string> = {
   champions: "Usually a new champion: it shows once Data Dragon has it",
+  "riot-owner-review": "Review the stored Riot match owner before making any change",
   file: "Restore a backup: rows cannot mend the database file",
   "file-full": "Restore a backup: rows cannot mend the database file",
 };

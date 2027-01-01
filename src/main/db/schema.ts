@@ -10,6 +10,8 @@ import { groupByGame, parsePatch, detectRemake, rebuildDerivedStats } from "./sc
 import { unpackRaw, participantRowsFromRaw, writeParticipants } from "./payloads";
 import { backfillEogTelemetry, scrubStoredSecrets } from "./eog";
 import { upsertSummoner } from "./summoner";
+import { UNRESOLVED_RIOT_GAME } from "./ownership";
+import { backfillRuneEvidence, RUNE_EVIDENCE_SQL } from "./rune-evidence";
 
 // The old hide-Mayhem-Classic switch became a per-queue list. Carry the boolean
 // over once; writing the key even when nothing was hidden is what keeps this
@@ -507,6 +509,7 @@ export function createTables() {
     );
   `);
   db.exec(MATCH_ANNOTATIONS_SQL);
+  db.exec(RUNE_EVIDENCE_SQL);
   // A database from before v34 still has the table under this name until migrateToV34 moves it
   if (objectSql("match_participant_challenges")?.type !== "table") db.exec(CHALLENGE_VIEW_SQL);
 }
@@ -587,7 +590,7 @@ const LADDER_UPLOAD_RECEIPTS_SQL = `
 // versioning, so it could be missing any subset of the columns v1 adds — which
 // is why each step checks for its column rather than assuming. A database that
 // createTables just built is also version 0, and lands on the same no-op path.
-export const SCHEMA_VERSION = 42;
+export const SCHEMA_VERSION = 43;
 
 const MATCH_ANNOTATIONS_SQL = `
   CREATE TABLE IF NOT EXISTS match_notes (
@@ -605,6 +608,11 @@ const MATCH_ANNOTATIONS_SQL = `
 
 function migrateToV42(): void {
   db.exec(MATCH_ANNOTATIONS_SQL);
+}
+
+async function migrateToV43(onProgress?: MigrationProgress): Promise<void> {
+  db.exec(RUNE_EVIDENCE_SQL);
+  await backfillRuneEvidence(onProgress);
 }
 
 function migrateToV41(): void {
@@ -781,6 +789,10 @@ export function alignOwnerPuuids(gameIds?: readonly number[]): number {
         AND match_participants.tag_line IS s.tag_line
         AND match_participants.puuid IS NOT NULL
         AND match_participants.puuid NOT IN (SELECT puuid FROM summoner)
+        AND NOT EXISTS (
+          SELECT 1 FROM games g WHERE g.game_id = match_participants.game_id
+            AND ${UNRESOLVED_RIOT_GAME}
+        )
         AND (s.puuid = (SELECT puuid FROM games WHERE games.game_id = match_participants.game_id)
           OR NOT EXISTS (SELECT 1 FROM summoner other WHERE other.puuid <> s.puuid
             AND other.game_name = s.game_name AND other.tag_line IS s.tag_line))`,
@@ -2418,6 +2430,7 @@ export async function runMigrations(onProgress?: MigrationProgress, backupFirst 
   if (current < 40) migrateToV40();
   if (current < 41) migrateToV41();
   if (current < 42) migrateToV42();
+  if (current < 43) await migrateToV43(onProgress);
 
   db.pragma(`user_version = ${SCHEMA_VERSION}`);
 }

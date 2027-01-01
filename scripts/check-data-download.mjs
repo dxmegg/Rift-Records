@@ -33,8 +33,13 @@ import {
   scaleLimits,
   windowUsage,
 } from "../src/shared/rate-limit.ts";
-import { planBatches, retryAfterMs } from "../src/shared/bulk-download.ts";
+import { planBatches, retryAfterMs, sgpPageIds } from "../src/shared/bulk-download.ts";
 import { fullDataMiss } from "../src/shared/full-data.ts";
+
+assert.deepEqual(sgpPageIds(["EUW1_12", 34, "56"]), [12, 34, 56]);
+assert.deepEqual(sgpPageIds([]), []);
+assert.throws(() => sgpPageIds({ ids: [] }), /invalid list/);
+assert.throws(() => sgpPageIds(["EUW1_12", "EUW1_0"]), /invalid match ID/);
 import {
   SOURCE_CAPABILITIES,
   SMART_FILL_ORDER,

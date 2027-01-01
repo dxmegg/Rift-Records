@@ -3,6 +3,10 @@
 // main thread.
 import {
   getMatchHistory,
+  getMatchDetail,
+  getTimeline,
+  getGameStatPeaks,
+  getLiveGameData,
   getMatchFilterOptions,
   getMatchSummary,
   getStoredQueues,
@@ -67,6 +71,10 @@ export const reads = {
   getPersonalGoals,
   getRuneHistory,
   getMatchHistory,
+  getMatchDetail,
+  getTimeline,
+  getGameStatPeaks,
+  getLiveGameData,
   getMatchFilterOptions,
   getMatchSummary,
   getStoredQueues,

@@ -1,7 +1,7 @@
 import type { Worker } from "worker_threads";
 // oxlint-disable-next-line import/default -- electron-vite turns this import into a worker factory
 import createReadWorker from "./read-worker?nodeWorker";
-import { db, getDbPath, setBeforeClose } from "./db";
+import { databaseReplacing, db, getDbPath, setBeforeClose } from "./db";
 import { setOnInvalidate } from "./db/cache";
 import { getLogsDir } from "./logger";
 import type { Reads } from "./db/reads";
@@ -38,7 +38,7 @@ export function read<K extends keyof Reads>(
   ...args: Parameters<Reads[K]>
 ): Promise<ReturnType<Reads[K]>> {
   // While a restore or a move has the database closed, the reader must not reopen the file
-  if (!db?.open) return Promise.reject(new Error("The database is closed"));
+  if (databaseReplacing || !db?.open) return Promise.reject(new Error("The database is closed"));
   const target = (worker ??= start());
   const id = ++sequence;
   return new Promise((resolve, reject) => {
@@ -51,10 +51,22 @@ setOnInvalidate(() => {
   if (worker) send(worker, { invalidate: true });
 });
 
-setBeforeClose(() => {
-  if (!worker) return;
-  // Waits for the query in progress, so the file is free when closeDatabase returns
-  const close = new Int32Array(new SharedArrayBuffer(4));
-  send(worker, { close });
-  Atomics.wait(close, 0, 0, 30_000);
+setBeforeClose(async () => {
+  const target = worker;
+  if (!target) return;
+  const id = ++sequence;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new Error("The database reader did not release its file.")),
+        30_000,
+      );
+      pending.set(id, { resolve, reject });
+      send(target, { close: true, id });
+    });
+  } finally {
+    clearTimeout(timer);
+    pending.delete(id);
+  }
 });

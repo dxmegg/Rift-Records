@@ -367,20 +367,21 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     ["https", `export default globalThis.__liveRecorderFixture.https`],
     [
       "../db",
-      `export const saveLiveStatPeaks = (rec) => globalThis.__liveRecorderFixture.peaks = { ...rec.peaks };
-      export const getGameStatPeaks = () => [{ stat: "abilityPower", peak: 9999, final: 1 }];
+      `export const getGameStatPeaks = () => [{ stat: "abilityPower", peak: 9999, final: 1 }];
       export const getLiveGameData = () => ({
         series: [{ t: 1, ORDER: {}, CHAOS: {}, gold: 0, players: [] }],
         itemLog: [{ t: 1, p: "gone", id: 1001, d: 1 }],
       });
-      export const saveLiveGameData = (...args) => globalThis.__liveRecorderFixture.save(...args);
+      export const saveLiveRecording = (rec, _duration, body, final) => {
+        globalThis.__liveRecorderFixture.save(rec.gameId, rec.puuid, body, final);
+        globalThis.__liveRecorderFixture.peaks = { ...rec.peaks };
+      };
       export const upsertSummoner = ({ puuid }) => puuid;
       export const setRiotSyncState = () => {};`,
     ],
     [
       "league-connect",
       `export const authenticate = () => globalThis.__liveRecorderFixture.discover();
-      export const createHttp1Request = (...args) => globalThis.__liveRecorderFixture.request(...args);
       export class ClientElevatedPermsError extends Error {}
       export class ClientNotFoundError extends Error {}`,
     ],
@@ -396,6 +397,17 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     ],
     ["../logger", "export const logNetwork = () => {}"],
     ["./profile", `export const fetchClientProfile = async () => null;`],
+    [
+      "./encode-live-recording",
+      `export const encodeLiveRecording = async (data) => structuredClone(data);`,
+    ],
+    [
+      "./lcu-http",
+      `export const requestLcu = async (url, method, credentials) => {
+      const answer = await globalThis.__liveRecorderFixture.request({ url, method }, credentials);
+      return { status: answer.status ?? (answer.ok ? 200 : 500), body: answer.ok ? JSON.stringify(await answer.json()) : "" };
+    };`,
+    ],
   ]);
   globalThis.__liveRecorderFixture = {
     https: {
@@ -499,7 +511,7 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     discoveryAvailable = false;
     setStatus("ingame");
 
-    const { recordTick, persistRecording, getLiveHistory } =
+    const { recordTick, persistRecording, getLiveHistory, isRecording, flushFinishedRecordings } =
       await import("../src/main/lcu/live.ts");
     await recordTick();
     assert.equal(saves[0][0], 10);
@@ -530,14 +542,14 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     response = null;
     for (let attempt = 0; attempt < 4; attempt++) await recordTick();
     assert.equal(saves.length, 1, "LCU still identifies this match during the timeout");
-    persistRecording();
+    await persistRecording();
     assert.equal(saves[1][2].snapshot.players[0].creepScore, 17);
 
     // Client unreachable mid-game: the game still answers, so the recording must stay open
     response = rawGame(30);
     activeCredentials = { puuid: "gone" };
     for (let attempt = 0; attempt < 4; attempt++) await recordTick();
-    persistRecording();
+    await persistRecording();
     assert.equal(saves.length, 3, "the recording survives a lost client");
 
     discoveryAvailable = true;
@@ -558,6 +570,70 @@ test("the main-process recorder saves from the game endpoint without a renderer"
     response = "cut";
     const late = new Promise((resolve) => setTimeout(resolve, 5_000).unref());
     assert.equal((await Promise.race([fetchLiveFull(), late]))?.readFailed, true);
+
+    // The view keeps its last sample through a broken read and resumes on the next good one.
+    response = rawGame(50);
+    const live = advanceLiveSession(initialLiveSession, await fetchLiveFull(), false);
+    response = "cut";
+    const interrupted = advanceLiveSession(live, await fetchLiveFull(), false);
+    assert.equal(interrupted.status, "reconnecting");
+    assert.equal(interrupted.snapshot, live.snapshot);
+    response = rawGame(55);
+    const resumed = advanceLiveSession(interrupted, await fetchLiveFull(), false);
+    assert.equal(resumed.status, "live");
+    assert.equal(resumed.snapshot.game.timeSec, 55);
+    assert.equal(resumed.generation, live.generation);
+
+    // League can briefly say Reconnect after the game process exits, then lose the session.
+    response = null;
+    fixture.errorCode = "ECONNREFUSED";
+    fixture.request = async (args, credentials) =>
+      args.url === "/lol-gameflow/v1/session"
+        ? { ok: true, json: async () => ({ phase: "Reconnect", gameData: { gameId: 10 } }) }
+        : originalRequest(args, credentials);
+    const finishing = advanceLiveSession(resumed, await fetchLiveFull(), false);
+    assert.equal(finishing.status, "reconnecting");
+    fixture.request = async ({ url }) =>
+      url === "/lol-gameflow/v1/session"
+        ? { ok: false, status: 404 }
+        : { ok: true, json: async () => "None" };
+    const noSession = await fetchLiveFull();
+    assert.equal(noSession.gameflowPhase, "None");
+    const finished = advanceLiveSession(finishing, noSession, false);
+    assert.equal(finished.status, "ended");
+    assert.equal(finished.snapshot, resumed.snapshot);
+    assert.equal(advanceLiveSession(finished, noSession, false).status, "ended");
+    assert.equal(advanceLiveSession(initialLiveSession, noSession, false).status, "waiting");
+
+    const originalSave = fixture.save;
+    fixture.save = () => {
+      throw new Error("fixture write failed");
+    };
+    const savedBeforeFailure = saves.length;
+    const finalized = [];
+    const tick = () =>
+      recordTick(
+        () => false,
+        (gameId) => finalized.push(gameId),
+      );
+    for (let attempt = 0; attempt < 3; attempt++) await tick();
+    assert.equal(saves.length, savedBeforeFailure);
+    assert.deepEqual(finalized, []);
+    assert.equal(isRecording(), false);
+    assert.equal(await flushFinishedRecordings(), false);
+    fixture.save = originalSave;
+    const realNow = Date.now;
+    const retryAt = realNow() + 31_000;
+    Date.now = () => retryAt;
+    try {
+      await tick();
+    } finally {
+      Date.now = realNow;
+    }
+    assert.equal(await flushFinishedRecordings(), true);
+    assert.deepEqual(finalized, [10]);
+    assert.equal(saves.length, savedBeforeFailure + 1);
+    assert.equal(saves.at(-1)[3], true, "the final recording survives a failed write");
   } finally {
     recorderLoader.deregister();
     delete globalThis.__liveRecorderFixture;

@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 
 // Bulk updates can arrive while a view is still reading the previous batch.
-export function batchRefresh(refresh: () => Promise<void>, initial: Promise<void>) {
+export function batchRefresh(refresh: () => Promise<unknown>, initial: Promise<unknown>) {
   let running = true;
   let queued = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -90,14 +90,14 @@ export function prefetchIpc<T>(key: string, fetcher: () => Promise<T>) {
   prefetching = { key, pending, valid: true };
 }
 
-type IpcOptions = { resource?: string; keepPreviousData?: boolean };
+type IpcOptions = { resource?: string; keepPreviousData?: boolean; enabled?: boolean };
 
 // `followGames` false: a heavy fetch that must not rerun on every new game.
 export function useIpc<T>(
   fetcher: () => Promise<T>,
   deps: readonly unknown[] = [],
   followGames = true,
-  { resource, keepPreviousData = true }: IpcOptions = {},
+  { resource, keepPreviousData = true, enabled = true }: IpcOptions = {},
 ) {
   const identity = resource ?? fetcher.toString();
   const key = ipcKey(identity, deps);
@@ -107,9 +107,9 @@ export function useIpc<T>(
     fetching: boolean;
     error: string | null;
   }>();
-  const fetcherRef = useRef({ key, fetcher });
+  const fetcherRef = useRef({ key, fetcher, enabled });
   useLayoutEffect(() => {
-    fetcherRef.current = { key, fetcher };
+    fetcherRef.current = { key, fetcher, enabled };
   });
 
   // Responses and failures from a departed selection must never update the live view.
@@ -120,7 +120,7 @@ export function useIpc<T>(
   const load = useCallback(
     async (usePrefetch: boolean) => {
       const current = fetcherRef.current;
-      if (current.key !== key) return;
+      if (!current.enabled || current.key !== key) return;
       const id = ++requestId.current;
       setRequest({ key, fetching: true, error: null });
       try {
@@ -133,6 +133,7 @@ export function useIpc<T>(
         remember(key, result);
         setResponse({ data: result, key, identity });
         setRequest({ key, fetching: false, error: null });
+        return result;
       } catch (error) {
         if (id !== requestId.current) return;
         setRequest({
@@ -145,11 +146,21 @@ export function useIpc<T>(
     [identity, key],
   );
 
-  const refetch = useCallback(() => load(false), [load]);
+  const refetchData = useCallback(() => load(false), [load]);
+  const refetch = useCallback(async () => {
+    await refetchData();
+  }, [refetchData]);
 
-  useLayoutEffect(() => invalidate, [key, invalidate]);
+  useLayoutEffect(
+    () => () => {
+      fetcherRef.current.enabled = false;
+      invalidate();
+    },
+    [key, enabled, invalidate],
+  );
 
   useEffect(() => {
+    if (!enabled) return;
     const initial = load(true);
     const updates = followGames ? batchRefresh(refetch, initial) : undefined;
     const unsubscribe = updates && window.api.onGamesUpdated(updates.enqueue);
@@ -158,10 +169,10 @@ export function useIpc<T>(
       updates?.dispose();
       unsubscribe?.();
     };
-  }, [load, refetch, followGames, invalidate]);
+  }, [enabled, load, refetch, followGames, invalidate]);
 
-  const matchingRequest = request?.key === key ? request : undefined;
-  const isFetching = matchingRequest?.fetching ?? true;
+  const matchingRequest = enabled && request?.key === key ? request : undefined;
+  const isFetching = enabled && (matchingRequest?.fetching ?? true);
   const cached =
     response?.key === key
       ? response
@@ -172,12 +183,13 @@ export function useIpc<T>(
     keepPreviousData && response?.identity === identity && isFetching ? response : null;
   const isPlaceholderData = !cached && previous !== null;
   return {
-    data: (cached ?? previous)?.data ?? null,
+    data: enabled ? ((cached ?? previous)?.data ?? null) : null,
     loading: isFetching && !cached && !previous,
     isFetching,
     isPlaceholderData,
     error: matchingRequest?.error ?? null,
     refetch,
+    refetchData,
   };
 }
 

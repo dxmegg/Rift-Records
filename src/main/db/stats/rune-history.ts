@@ -1,16 +1,15 @@
 import { db } from "../../db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../../shared/queues";
-import type { RuneHistoryGame, RuneHistorySetup, RuneSlots } from "../../../shared/rune-history";
+import type { RuneHistoryGame, RuneHistorySetup } from "../../../shared/rune-history";
 import { cachedQuery, DEFAULT_TTL_MS } from "../cache";
 import { applyQueueFilter, EXCLUDED_STATS_SQL } from "../filters";
-import { unpackRaw } from "../payload-parse";
+import type { RuneEvidence } from "../rune-evidence";
 
 type StoredGame = {
   game_id: number;
   game_creation: number;
   queue_id: number;
   game_version: string | null;
-  raw_gz: Buffer | null;
 };
 
 type Candidate = {
@@ -25,18 +24,7 @@ type Candidate = {
   rune3: number | null;
   rune4: number | null;
   rune5: number | null;
-};
-
-type RawStats = Record<string, unknown> & {
-  perks?: {
-    styles?: { style?: unknown; selections?: { perk?: unknown }[] }[];
-    statPerks?: { offense?: unknown; flex?: unknown; defense?: unknown };
-  };
-};
-type RawParticipant = RawStats & { puuid?: string; participantId?: number; stats?: RawStats };
-type RawRoster = {
-  participants?: RawParticipant[];
-  participantIdentities?: { participantId?: number; player?: { puuid?: string } }[];
+  evidence: string | null;
 };
 
 const BATCH_SIZE = 256;
@@ -46,79 +34,27 @@ function id(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
-function count(value: unknown): number | null {
-  return value === 0 ? 0 : id(value);
-}
-
-function readSetup(candidate: Candidate, raw?: RawParticipant): RuneHistorySetup {
-  const stats = raw?.stats ?? raw;
-  const perks = raw?.perks ?? stats?.perks;
-  const styles = Array.isArray(perks?.styles) ? perks.styles : [];
-  const primary = styles[0];
-  const secondary = styles[1];
-  const perkAt = (style: typeof primary, slot: number) =>
-    Array.isArray(style?.selections) ? id(style.selections[slot]?.perk) : null;
-  const stored: RuneSlots = [
-    id(candidate.rune0),
-    id(candidate.rune1),
-    id(candidate.rune2),
-    id(candidate.rune3),
-    id(candidate.rune4),
-    id(candidate.rune5),
-  ];
-  const runes: RuneSlots =
-    styles.length > 0
-      ? [
-          perkAt(primary, 0),
-          perkAt(primary, 1),
-          perkAt(primary, 2),
-          perkAt(primary, 3),
-          perkAt(secondary, 0),
-          perkAt(secondary, 1),
-        ]
-      : [
-          id(stats?.perk0),
-          id(stats?.perk1),
-          id(stats?.perk2),
-          id(stats?.perk3),
-          id(stats?.perk4),
-          id(stats?.perk5),
-        ];
-  const shards = perks?.statPerks;
+function readSetup(candidate: Candidate, evidence: RuneEvidence): RuneHistorySetup {
   return {
-    primaryStyle: id(primary?.style) ?? id(stats?.perkPrimaryStyle) ?? id(candidate.primary_style),
-    secondaryStyle:
-      id(secondary?.style) ?? id(stats?.perkSubStyle) ?? id(candidate.secondary_style),
-    runes: runes.some((rune) => rune !== null) ? runes : stored,
-    shards: [
-      id(shards?.offense ?? stats?.statPerk0),
-      id(shards?.flex ?? stats?.statPerk1),
-      id(shards?.defense ?? stats?.statPerk2),
+    primaryStyle: evidence.primaryStyle ?? id(candidate.primary_style),
+    secondaryStyle: evidence.secondaryStyle ?? id(candidate.secondary_style),
+    runes: [
+      evidence.rune0 ?? id(candidate.rune0),
+      evidence.rune1 ?? id(candidate.rune1),
+      evidence.rune2 ?? id(candidate.rune2),
+      evidence.rune3 ?? id(candidate.rune3),
+      evidence.rune4 ?? id(candidate.rune4),
+      evidence.rune5 ?? id(candidate.rune5),
     ],
+    shards: [evidence.shard0 ?? null, evidence.shard1 ?? null, evidence.shard2 ?? null],
   };
 }
 
 function resolveParticipants(game: StoredGame, candidates: Candidate[]): RuneHistoryGame[] {
-  if (candidates.length === 0) return [];
-  const raw: (RawRoster & { info?: RawRoster }) | null = unpackRaw(game.raw_gz);
-  const roster = raw?.info?.participants ?? raw?.participants;
-  const identities = raw?.info?.participantIdentities ?? raw?.participantIdentities;
-  const byAccount = new Map<string, RawParticipant>();
-  if (Array.isArray(roster)) {
-    roster.forEach((participant, index) => {
-      const participantId = participant?.participantId ?? index + 1;
-      const identity = Array.isArray(identities)
-        ? identities.find((entry, slot) => (entry?.participantId ?? slot + 1) === participantId)
-        : undefined;
-      const account = participant?.puuid || identity?.player?.puuid;
-      if (account && participant) byAccount.set(account, participant);
-    });
-  }
-
   const participants = new Map<string, { score: number; row: RuneHistoryGame }>();
   for (const candidate of candidates) {
-    const rawParticipant = byAccount.get(candidate.puuid);
-    const setup = readSetup(candidate, rawParticipant);
+    const evidence = candidate.evidence ? (JSON.parse(candidate.evidence) as RuneEvidence) : {};
+    const setup = readSetup(candidate, evidence);
     const score =
       new Set(setup.runes.filter((rune) => rune !== null)).size * 6 +
       Number(setup.primaryStyle !== null) +
@@ -126,7 +62,6 @@ function resolveParticipants(game: StoredGame, candidates: Candidate[]): RuneHis
       setup.shards.filter((shard) => shard !== null).length;
     if (score <= (participants.get(candidate.puuid)?.score ?? -1)) continue;
 
-    const stats = rawParticipant?.stats ?? rawParticipant;
     participants.set(candidate.puuid, {
       score,
       row: {
@@ -135,18 +70,11 @@ function resolveParticipants(game: StoredGame, candidates: Candidate[]): RuneHis
         queue: game.queue_id,
         patch: game.game_version || null,
         account: candidate.puuid,
-        championId: id(candidate.champion_id) ?? id(rawParticipant?.championId),
-        win:
-          typeof stats?.win === "boolean"
-            ? stats.win
-            : stats?.win === 1
-              ? true
-              : stats?.win === 0
-                ? false
-                : null,
-        kills: count(stats?.kills),
-        deaths: count(stats?.deaths),
-        assists: count(stats?.assists),
+        championId: id(candidate.champion_id) ?? evidence.championId ?? null,
+        win: evidence.win ?? null,
+        kills: evidence.kills ?? null,
+        deaths: evidence.deaths ?? null,
+        assists: evidence.assists ?? null,
         setup,
       },
     });
@@ -179,9 +107,9 @@ export function getRuneHistory(
       WHERE ${accountFilter}
         AND (s.puuid = g.puuid OR t.puuid IS NOT NULL OR mp.puuid IS NOT NULL)`;
     const accountParams = account && account !== "all" ? [account] : [];
-    // Raw blobs stay in the reader, in bounded batches. Only matching local participants are read.
+    // Both queries are bounded by match, so one game cannot be split across batches.
     const games = db.prepare(`
-      SELECT g.game_id, g.game_creation, g.queue_id, g.game_version, g.raw_gz
+      SELECT g.game_id, g.game_creation, g.queue_id, g.game_version
       FROM games g
       WHERE g.game_id > ? AND ${where.join(" AND ")}
         AND EXISTS (SELECT 1 ${candidatesForGame} LIMIT 1)
@@ -189,12 +117,19 @@ export function getRuneHistory(
       LIMIT ${BATCH_SIZE}`);
     const candidates = db.prepare(`
       SELECT g.game_id, s.puuid, COALESCE(NULLIF(mp.champion_id, 0), NULLIF(t.champion_id, 0)) AS champion_id,
-             mp.primary_style, mp.secondary_style, mp.rune0, mp.rune1, mp.rune2, mp.rune3, mp.rune4, mp.rune5
+             mp.primary_style, mp.secondary_style, mp.rune0, mp.rune1, mp.rune2, mp.rune3, mp.rune4, mp.rune5,
+             CASE WHEN json_valid(r.evidence) THEN r.evidence END AS evidence
       FROM json_each(?) batch
       JOIN games g ON g.game_id = batch.value
       JOIN visible_summoner s
       LEFT JOIN tracked_game_stats t ON t.game_id = g.game_id AND t.puuid = s.puuid
       LEFT JOIN match_participants mp ON mp.game_id = g.game_id AND mp.puuid = s.puuid
+      LEFT JOIN match_participant_runes r ON r.game_id = g.game_id AND r.puuid = s.puuid
+        AND r.participant_id = COALESCE(mp.participant_id, (
+          SELECT candidate.participant_id FROM match_participant_runes candidate
+          WHERE candidate.game_id = g.game_id AND candidate.puuid = s.puuid
+          ORDER BY candidate.participant_id LIMIT 1
+        ))
       WHERE ${accountFilter}
         AND (s.puuid = g.puuid OR t.puuid IS NOT NULL OR mp.puuid IS NOT NULL)
       ORDER BY g.game_id, s.puuid IS NOT g.puuid, s.puuid, mp.participant_id`);

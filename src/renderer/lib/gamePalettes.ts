@@ -39,6 +39,18 @@ export const augmentRarities = {
   gold: "#E0B65C",
   prismatic: "#B07CFF",
 } as const;
+export const AUGMENT_RARITIES = [
+  { key: "kSilver", label: "Silver", color: "var(--theme-rank-silver)" },
+  { key: "kGold", label: "Gold", color: onTheme(augmentRarities.gold) },
+  { key: "kPrismatic", label: "Prismatic", color: onTheme(augmentRarities.prismatic) },
+] as const;
+
+export function rarityOf(rarity: string | undefined) {
+  return AUGMENT_RARITIES.find(
+    (entry) => entry.key === rarity || entry.label.toLowerCase() === rarity?.toLowerCase(),
+  );
+}
+
 export const runeTrees = {
   colors: {
     Precision: "#D6A84F",

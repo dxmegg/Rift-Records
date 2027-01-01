@@ -15,7 +15,7 @@ import { useScopedQueue } from "../lib/historyScope";
 import AugmentIcon from "../components/AugmentIcon";
 import { BentoStats } from "../components/BentoStats";
 import { BackLink } from "../components/BackLink";
-import { rarityOf } from "./Augments";
+import { rarityOf } from "../lib/gamePalettes";
 import { ChampionBreakdown } from "../components/ChampionBreakdown";
 import { AugmentInsights, SectionTitle } from "../components/ItemInsights";
 import ItemIcon from "../components/ItemIcon";

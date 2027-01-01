@@ -44,8 +44,8 @@ const api: ElectronAPI = {
     ipcRenderer.on("presence:changed", handler);
     return () => ipcRenderer.removeListener("presence:changed", handler);
   },
-  getMatchHistory: (limit: number, offset: number, filters?: MatchFilters) =>
-    ipcRenderer.invoke("db:match-history", limit, offset, filters),
+  getMatchHistory: (limit, offset, filters, refresh) =>
+    ipcRenderer.invoke("db:match-history", limit, offset, filters, refresh),
 
   getMatchSummary: (filters?: MatchFilters) => ipcRenderer.invoke("db:match-summary", filters),
 
@@ -563,6 +563,7 @@ const api: ElectronAPI = {
   confirmReady: () => ipcRenderer.send("confirm:ready"),
 
   getSetting: (key: string) => ipcRenderer.invoke("settings:get", key),
+  getStartupSettings: (keys: string[]) => ipcRenderer.invoke("settings:startup", keys),
   getPersonalGoals: () => ipcRenderer.invoke("db:personal-goals"),
   updatePersonalGoal: (...args: Parameters<ElectronAPI["updatePersonalGoal"]>) =>
     ipcRenderer.invoke("db:update-personal-goal", ...args),

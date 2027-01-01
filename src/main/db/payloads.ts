@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import { db } from "../db";
 import { applyEogTelemetry, applySummaryPositions } from "./eog";
 import { mergeTelemetry } from "../../shared/eog";
+import { writeRuneEvidence } from "./rune-evidence";
 import {
   challengeRowsFromRaw,
   type GameDenorm,
@@ -314,6 +315,7 @@ export function writeParticipants(
     );
   }
   writeTeamsAndBans(gameId, raw);
+  writeRuneEvidence(gameId, meta.queue_id, raw);
   applyEogTelemetry(gameId);
   applySummaryPositions(gameId);
 }

@@ -7,7 +7,6 @@ import {
   type MatchAnnotations,
 } from "../../shared/match-annotations";
 import { invalidateIpcResource } from "../hooks/useIpc";
-import { invalidateMatchPages } from "../hooks/useMatches";
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./ui/dialog";
 
@@ -53,7 +52,6 @@ export function MatchAnnotationsEdit({ gameId }: { gameId: number }) {
     setError("");
     try {
       await window.api.saveMatchAnnotations(gameId, annotations);
-      invalidateMatchPages();
       for (const resource of ["match-history-summary", "match-history-tags"])
         invalidateIpcResource(resource);
       setOpen(false);

@@ -104,7 +104,7 @@ async function captureEogGame(
   // have picked the game up anyway
   try {
     // Inside the try: a restore may have the database closed, and that is worth a retry
-    if (db.gameExists(gameId) || isDeletedGame(gameId)) {
+    if (db.gameExists(gameId, true) || isDeletedGame(gameId)) {
       eogPending.delete(gameId);
       return;
     }
@@ -118,6 +118,7 @@ async function captureEogGame(
     lastPuuid = summoner.puuid;
 
     const game = await fetchGameDetails(gameId);
+    if (game?.gameId !== gameId) throw new Error("The client returned another match");
 
     // Asked again: it may have been deleted while the client answered
     const names = { gameName: summoner.gameName ?? "", tagLine: summoner.tagLine ?? "" };
@@ -127,9 +128,11 @@ async function captureEogGame(
     ) {
       console.log(`Stored League game ${gameId} from the post-game screen`);
       // Before the notify, which would otherwise send the game to the ranking right away
-      void autoFetchTimelineQuiet(gameId, game.queueId, () => notifyGamesUpdated(win));
+      void autoFetchTimelineQuiet(gameId, game.queueId, () =>
+        notifyGamesUpdated(win, [], [gameId]),
+      );
       notifyGamesUpdated(win, [gameId]);
-      db.runScoreBackfillIfNeeded();
+      db.runScoreBackfillIfNeeded(() => notifyGamesUpdated(win));
     }
     eogPending.delete(gameId);
   } catch (err) {
@@ -156,7 +159,7 @@ export function postGamePending(): boolean {
 
 function startCapture(win: BrowserWindow, gameId: number, _queueId: number): void {
   if (!Number.isFinite(gameId) || gameId <= 0) return;
-  if (eogPending.has(gameId) || db.gameExists(gameId)) return;
+  if (eogPending.has(gameId) || db.gameExists(gameId, true)) return;
 
   captureEogGame(win, gameId, 0);
 }

@@ -1,6 +1,7 @@
 import { getDeletedGameIds, isDeletedGame } from "../db/matches";
 import { BrowserWindow } from "electron";
 import * as db from "../db";
+import { storeGameFull } from "../db/ingest";
 import { invalidateDashboardCache } from "../db/dashboard-cache";
 import type { CurrentSummoner, GamesUpdate } from "../../shared/api";
 import { ladderAwaits, sendPendingLadderGames } from "../ladder";
@@ -17,11 +18,7 @@ import {
 import {
   SGP_MAX_PAGES,
   fetchSgpToken,
-  SgpHttpError,
-  SGP_REHOME_STATUSES,
-  resolveSgpHost,
-  rehomeSgpHost,
-  fetchAllMatchIds,
+  listAccountMatchIds,
   syncFullMatchData,
   syncMatchSummaries,
   autoFetchTimelineQuiet,
@@ -46,10 +43,14 @@ let autoBackfillPausedUntil = 0;
 
 // `added`: games that just arrived on their own (after a game, by the poll), which the window
 // announces; bulk work leaves it empty
-export function notifyGamesUpdated(win?: BrowserWindow | null, added: number[] = []) {
+export function notifyGamesUpdated(
+  win?: BrowserWindow | null,
+  added: number[] = [],
+  changed?: number[],
+) {
   if (win && !win.isDestroyed()) {
     invalidateDashboardCache();
-    const update: GamesUpdate = { added };
+    const update: GamesUpdate = { added, changed };
     win.webContents.send("lcu:games-updated", update);
   }
   void sendPendingLadderGames();
@@ -91,7 +92,6 @@ async function runBackfillForAccount(
   const { platform } = account;
 
   const token = await fetchSgpToken();
-  const host = await resolveSgpHost(account.puuid, token);
 
   const known = db.getKnownGameIdsForPuuid(account.puuid);
 
@@ -103,27 +103,12 @@ async function runBackfillForAccount(
   const walkedBefore = !forceFull && db.getSetting(completedKey) === "1";
   console.log(`[backfill] start: platform=${platform}`);
 
-  const walk = (from: string) =>
-    fetchAllMatchIds(
-      from,
-      account.puuid,
-      token,
-      (pageIds) => shouldStop() || (walkedBefore && pageIds.every((id) => known.has(id))),
-    );
-
-  let walked: { ids: number[]; truncated: boolean };
-  try {
-    walked = await walk(host);
-  } catch (err) {
-    // The remembered shard may simply be the wrong one now. Find the right
-    // one and restart the walk there; if none answers, the original failure
-    // is the honest one to report.
-    if (!(err instanceof SgpHttpError) || !SGP_REHOME_STATUSES.has(err.status)) throw err;
-    const rehomed = await rehomeSgpHost(account.puuid, token, host);
-    if (!rehomed) throw err;
-    walked = await walk(rehomed);
-  }
-  const { ids, truncated } = walked;
+  const { ids, truncated } = await listAccountMatchIds(
+    account.puuid,
+    token,
+    platform,
+    (pageIds) => shouldStop() || (walkedBefore && pageIds.every((id) => known.has(id))),
+  );
 
   if (truncated) {
     console.warn(
@@ -143,7 +128,7 @@ async function runBackfillForAccount(
   progress(0, 0);
 
   let added = 0;
-  let announced = 0;
+  const changed: number[] = [];
   let failed = 0;
   for (let i = 0; i < pending.length; i++) {
     if (shouldStop()) break;
@@ -152,6 +137,7 @@ async function runBackfillForAccount(
     let game: any;
     try {
       game = await fetchGameDetails(gameId);
+      if (game?.gameId !== gameId) throw new Error("The client returned another match");
     } catch {
       // Leave it unrecorded so a later run retries it
       failed++;
@@ -167,13 +153,16 @@ async function runBackfillForAccount(
     }
     // One game that cannot be stored must not stop the ones after it
     try {
-      if (
-        db.insertGameFull(game, account.puuid, "lcu", false, {
-          gameName: account.gameName,
-          tagLine: account.tagLine,
-        })
-      ) {
+      const result = storeGameFull(game, account.puuid, "lcu", false, {
+        gameName: account.gameName,
+        tagLine: account.tagLine,
+      });
+      if (result === "no-owner-row") {
+        failed++;
+        console.warn(`[backfill] game ${gameId} does not identify this account`);
+      } else if (result === "inserted") {
         added++;
+        changed.push(gameId);
         console.log(`Backfilled League game ${gameId}`);
         // One at a time, so a long absence does not flood the history service
         if (ladderAwaits(game.queueId, game.gameCreation)) {
@@ -186,10 +175,9 @@ async function runBackfillForAccount(
     }
 
     // Let the app fill in as it goes rather than staying empty for minutes
-    if (added - announced >= GAMES_UPDATED_BATCH) {
-      announced = added;
-      notifyGamesUpdated(win);
-      db.runScoreBackfillIfNeeded();
+    if (changed.length >= GAMES_UPDATED_BATCH) {
+      notifyGamesUpdated(win, [], changed.splice(0));
+      db.runScoreBackfillIfNeeded(() => notifyGamesUpdated(win));
     }
     progress(i + 1, added);
   }
@@ -201,6 +189,7 @@ async function runBackfillForAccount(
   // fully-known page and never reach the older games we skipped.
   if (!truncated && !cancelled) {
     if (failed === 0) db.setSetting(completedKey, "1");
+    else db.setSetting(completedKey, "0");
   } else if (truncated || backfillCancelled) {
     // Neither outcome sets the completion flag, so without this the poll would
     // relaunch the whole walk a minute later — including right after the user
@@ -208,14 +197,14 @@ async function runBackfillForAccount(
     autoBackfillPausedUntil = Infinity;
   }
 
-  if (!cancelled && failed === 0) db.setRiotSyncState(account.puuid, platform, true);
+  if (!cancelled && !truncated && failed === 0) db.setRiotSyncState(account.puuid, platform, true);
 
   // Games another account already stored were skipped above, but still need this account's row
   const shared = db.backfillMissingTrackedRows();
 
-  if (added > announced || shared > 0) {
-    notifyGamesUpdated(win);
-    db.runScoreBackfillIfNeeded();
+  if (changed.length || shared > 0) {
+    notifyGamesUpdated(win, [], shared > 0 ? undefined : changed);
+    db.runScoreBackfillIfNeeded(() => notifyGamesUpdated(win));
   }
 
   const result: BackfillResult = {
@@ -297,10 +286,11 @@ export async function fetchNewGames(
   const deleted = getDeletedGameIds();
   for (const game of games) {
     if (leagueBusy()) break;
-    if (db.gameExists(game.gameId) || deleted.has(game.gameId)) continue;
+    if (db.gameExists(game.gameId, true) || deleted.has(game.gameId)) continue;
     let fullGame: any;
     try {
       fullGame = await fetchGameDetails(game.gameId);
+      if (fullGame?.gameId !== game.gameId) throw new Error("The client returned another match");
     } catch {
       // The list entry holds only the owner's line: stored, it would never be completed.
       // The next poll asks again.
@@ -316,7 +306,7 @@ export async function fetchNewGames(
         added.push(fullGame.gameId);
         console.log(`Stored League game ${fullGame.gameId}`);
         await autoFetchTimelineQuiet(fullGame.gameId, fullGame.queueId, () =>
-          notifyGamesUpdated(win),
+          notifyGamesUpdated(win, [], [fullGame.gameId]),
         );
       }
     } catch (err) {
@@ -326,7 +316,7 @@ export async function fetchNewGames(
 
   if (added.length > 0 && win && !win.isDestroyed()) {
     notifyGamesUpdated(win, added);
-    db.runScoreBackfillIfNeeded();
+    db.runScoreBackfillIfNeeded(() => notifyGamesUpdated(win));
   }
 }
 
@@ -374,7 +364,13 @@ export async function syncGames(win: BrowserWindow) {
   }
 
   if (!leagueBusy()) await fetchNewGames(win, summoner ?? undefined);
-  if (!leagueBusy()) await syncFullMatchData();
-  if (!leagueBusy()) await syncMatchSummaries();
+  const changed: number[] = [];
+  const stored = (gameId: number) => changed.push(gameId);
+  try {
+    if (!leagueBusy()) await syncFullMatchData(stored);
+    if (!leagueBusy()) await syncMatchSummaries(stored);
+  } finally {
+    if (changed.length) notifyGamesUpdated(win, [], changed);
+  }
   if (!leagueBusy()) await syncLocalGameFiles();
 }

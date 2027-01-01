@@ -29,6 +29,7 @@ import type { ConfirmOptions } from "../shared/confirm";
 import type {
   AccountComparisonFilter,
   MatchFilters,
+  MatchHistoryRefresh,
   OwnedBuildComparisonFilter,
   PatchComparisonFilter,
 } from "../shared/api";
@@ -50,7 +51,7 @@ import { anonymizeRaw } from "../shared/anonymize-raw";
 import { REPAIR_TOOLS } from "../shared/repairs";
 import { getLogsDir } from "./logger";
 import { changeBackupFolder, changeDbFolder, getStorageInfo } from "./storage";
-import { openExternalUrl } from "./security";
+import { openExternalUrl, requireRenderer } from "./security";
 import { applyAutoStart, isAutoStartSupported } from "./autostart";
 import {
   fetchLadderRecords,
@@ -230,8 +231,35 @@ export function registerIpcHandlers() {
   );
   ipcMain.handle(
     "db:match-history",
-    (_event, limit: number, offset: number, filters?: MatchFilters) => {
-      return read("getMatchHistory", limit, offset, filters, filters?.timePeriod);
+    (
+      event,
+      limit: number,
+      offset: number,
+      filters?: MatchFilters,
+      refresh?: MatchHistoryRefresh,
+    ) => {
+      requireRenderer(event);
+      const wholeStatsHistory = limit === -1 && filters?.statsOnly === true && offset === 0;
+      if (
+        (!wholeStatsHistory && (!Number.isSafeInteger(limit) || limit < 1 || limit > 500)) ||
+        !Number.isSafeInteger(offset) ||
+        offset < 0
+      ) {
+        throw new TypeError("Invalid match history page.");
+      }
+      if (refresh !== undefined) {
+        const validIds = (ids: unknown) =>
+          Array.isArray(ids) && ids.every((id) => Number.isSafeInteger(id) && id > 0);
+        if (
+          offset !== 0 ||
+          wholeStatsHistory ||
+          !validIds(refresh?.known) ||
+          !validIds(refresh?.changed)
+        ) {
+          throw new TypeError("Invalid match history refresh.");
+        }
+      }
+      return read("getMatchHistory", limit, offset, filters, filters?.timePeriod, refresh);
     },
   );
 
@@ -251,28 +279,40 @@ export function registerIpcHandlers() {
     return read("getStoredQueues");
   });
 
-  ipcMain.handle("db:match-detail", (_event, gameId: number, account?: string) => {
-    return db.getMatchDetail(gameId, account);
+  ipcMain.handle("db:match-detail", (event, gameId: number, account?: string) => {
+    requireRenderer(event);
+    if (!Number.isSafeInteger(gameId) || (account !== undefined && typeof account !== "string")) {
+      throw new TypeError("Invalid match details request.");
+    }
+    return read("getMatchDetail", gameId, account);
   });
 
   ipcMain.handle("files:open-clip", (_event, gameId: number, name: string) =>
     openClip(Number(gameId), name),
   );
 
-  ipcMain.handle("db:timeline-get", (_event, gameId: number) => db.getTimeline(gameId));
+  ipcMain.handle("db:timeline-get", (event, gameId: number) => {
+    requireRenderer(event);
+    if (!Number.isSafeInteger(gameId)) throw new TypeError("Invalid match ID.");
+    return read("getTimeline", gameId);
+  });
 
-  ipcMain.handle("db:toggle-favorite", (_event, gameId: number) => {
+  ipcMain.handle("db:toggle-favorite", (event, gameId: number) => {
     const favorite = db.toggleFavorite(gameId);
     invalidateDashboardCache();
+    senderWindow(event)?.webContents.send("lcu:games-updated", { added: [], changed: [gameId] });
     return favorite;
   });
 
   ipcMain.handle("db:match-annotations", (_event, gameId: number) => getMatchAnnotations(gameId));
   ipcMain.handle("db:match-tags", () => getMatchTags());
-  ipcMain.handle("db:save-match-annotations", (_event, gameId: number, input: unknown) => {
+  ipcMain.handle("db:save-match-annotations", (event, gameId: number, input: unknown) => {
     const transfer = currentTransfer();
     if (transfer) throw new Error(`Notes and tags cannot be changed while ${transfer} is running.`);
-    return saveMatchAnnotations(gameId, input);
+    const annotations = saveMatchAnnotations(gameId, input);
+    invalidateDashboardCache();
+    senderWindow(event)?.webContents.send("lcu:games-updated", { added: [], changed: [gameId] });
+    return annotations;
   });
   ipcMain.handle("db:personal-goals", () => read("getPersonalGoals"));
   ipcMain.handle("db:update-personal-goal", (_event, id: unknown, input: unknown) => {
@@ -692,12 +732,18 @@ export function registerIpcHandlers() {
     db.getStatRecords(filters),
   );
 
-  ipcMain.handle("stats:game-peaks", (_event, gameId: number) =>
-    db.getGameStatPeaks(Number(gameId)),
-  );
+  ipcMain.handle("stats:game-peaks", (event, gameId: number) => {
+    requireRenderer(event);
+    if (!Number.isSafeInteger(gameId)) throw new TypeError("Invalid match ID.");
+    return read("getGameStatPeaks", gameId);
+  });
 
   ipcMain.handle("stats:post-game", () => db.getRecentPostGameData());
-  ipcMain.handle("stats:game-live", (_event, gameId: number) => db.getLiveGameData(Number(gameId)));
+  ipcMain.handle("stats:game-live", (event, gameId: number) => {
+    requireRenderer(event);
+    if (!Number.isSafeInteger(gameId)) throw new TypeError("Invalid match ID.");
+    return read("getLiveGameData", gameId);
+  });
 
   ipcMain.handle("lcu:current-puuid", async () => {
     if (!lcu.isClientConnected()) {
@@ -1109,12 +1155,27 @@ export function registerIpcHandlers() {
   });
 
   // Settings
-  ipcMain.handle("settings:get", (_event, key: string) => {
+  ipcMain.handle("settings:startup", (event, keys: unknown) => {
+    requireRenderer(event);
+    if (
+      !Array.isArray(keys) ||
+      keys.length > RENDERER_SETTINGS.size ||
+      !keys.every((key): key is string => typeof key === "string" && RENDERER_SETTINGS.has(key))
+    ) {
+      throw new TypeError("Invalid startup settings.");
+    }
+    return keys.map((key) => db.getSetting(key));
+  });
+
+  ipcMain.handle("settings:get", (event, key: string) => {
+    requireRenderer(event);
     if (!RENDERER_SETTINGS.has(key)) return null;
     return db.getSetting(key);
   });
 
-  ipcMain.handle("settings:set", (_event, key: string, value: string) => {
+  ipcMain.handle("settings:set", (event, key: string, value: string) => {
+    requireRenderer(event);
+    if (typeof value !== "string") throw new TypeError("Invalid setting value.");
     if (!RENDERER_SETTINGS.has(key)) {
       console.warn("Refused to write non-renderer setting:", key);
       return;
@@ -1135,7 +1196,8 @@ export function registerIpcHandlers() {
       invalidateDashboardCache();
     }
     // The account list in the top bar has to drop or regain the account right away
-    if (key === "hidden_accounts") senderWindow(_event)?.webContents.send("lcu:games-updated");
+    if (key === "hidden_accounts")
+      senderWindow(event)?.webContents.send("lcu:games-updated", { added: [] });
   });
   ipcMain.handle("dbg:get", () => {
     const enabled = db.getSetting("debug_enabled") === "true";
@@ -1377,24 +1439,40 @@ export function registerIpcHandlers() {
   });
 
   ipcMain.handle("backup:restore", async (event, file: string) => {
+    requireRenderer(event);
     // The restore closes the database under anything still using it
-    const by = writeBlocker() ?? jobs.active();
+    const by = writeBlocker() ?? jobs.active() ?? (lcu.isRecording() ? "Live recording" : null);
     if (by) return { success: false, error: `Restore is unavailable while ${by} is running` };
     let late: string | null = null;
     let mine = false;
     try {
       const result = await tracked(
-        backup.restoreBackup(file, async () => {
-          if (!(await askBackupFirst(senderWindow(event), "restoring", "pre-restore", true))) {
-            return false;
-          }
-          // A job may have started while the question was open
-          late = writeBlocker() ?? jobs.active();
-          if (late) return false;
-          setTransfer("Restore");
-          mine = true;
-          return true;
-        }),
+        backup.restoreBackup(
+          file,
+          async () => {
+            if (!(await askBackupFirst(senderWindow(event), "restoring", "pre-restore", true))) {
+              return false;
+            }
+            // A job may have started while the question was open
+            late = writeBlocker() ?? jobs.active() ?? (lcu.isRecording() ? "Live recording" : null);
+            if (late) return false;
+            setTransfer("Restore");
+            mine = true;
+            if (await lcu.flushFinishedRecordings()) return true;
+            return (
+              (await confirm(senderWindow(event), {
+                tone: "warning",
+                message: "A finished Live recording could not be saved",
+                detail:
+                  "Restoring this backup will discard the unsaved recording. Cancel to keep it available for retry.",
+                buttons: ["Restore anyway", "Cancel"],
+                defaultId: 1,
+                cancelId: 1,
+              })) === 0
+            );
+          },
+          lcu.discardFinishedRecordings,
+        ),
       );
       if (late) return { success: false, error: `Restore is unavailable while ${late} is running` };
       if (!result) return { success: false, cancelled: true };
@@ -1535,7 +1613,7 @@ export function registerIpcHandlers() {
     const deleted = deleteGame(gameId);
     console.log(`[inspector] deleted game ${gameId}:`, deleted.tables);
     invalidateAllCaches();
-    notifyGamesUpdated(win);
+    notifyGamesUpdated(win, [], [gameId]);
     return { ok: true, tables: deleted.tables };
   });
   ipcMain.handle("db:inspect-game", (_event, gameId: unknown) =>

@@ -20,7 +20,7 @@ import { confirm } from "./confirm";
 import { LADDER_CONSENT } from "../shared/ladder";
 import { writeBlocker } from "./jobs";
 import { postGamePending } from "./lcu/capture";
-import { isRecording, persistRecording } from "./lcu/live";
+import { flushFinishedRecordings, isRecording } from "./lcu/live";
 import type { StorageInfo, StorageResult } from "../shared/api";
 
 let busy = false;
@@ -196,10 +196,12 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
 
     // Jobs, imports and the League sync hold back; every other write throws until the restart.
     // A game finished meanwhile stays in the client's history and is synced after the restart.
-    persistRecording();
     setTransfer("Folder move");
     let moved = false;
     try {
+      if (!(await flushFinishedRecordings())) {
+        throw new Error("The database cannot be moved while a finished Live recording is unsaved");
+      }
       await freezeWrites(getDatabase(), async () => {
         if (copy) {
           const partial = `${dest}.part`;

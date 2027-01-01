@@ -110,11 +110,16 @@ for (const [over, champion, expected] of [
   [{}, profiles[1], "Mage/Support"],
 ]) {
   const b = computeActive(
-    lobby(2400, 10, (id) => (id === 1 ? over : {})),
+    lobby(2400, 10, (id) => (id === 1 ? { ...over, describeStyle: true } : {})),
     { 1: champion },
   ).get(1);
   assert.equal(b.cls, expected, JSON.stringify(over));
 }
+assert.equal(computeActive(lobby(2400), profiles).get(1).styleLabel, "");
+for (const queue of [0, 30, 2000, 2010, 2020, 3140, 3270]) {
+  assert.equal(computeActive(lobby(queue)).size, 0);
+}
+assert.equal(computeActive(lobby(2400, 10, (id) => (id === 1 ? { kills: NaN } : {}))).size, 0);
 // Missing shield data drops the part and keeps the full weight; damage taken counts only up front.
 const bare = computeActive(
   lobby(2400, 10, () => ({ healOnTeammates: null, shieldedOnTeammates: null })),

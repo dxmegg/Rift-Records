@@ -36,7 +36,7 @@ import { MODES, modeHasAugments, modeHasRunes } from "../lib/dataMode";
 import { formatGames, formatNumber, formatPatch } from "../lib/format";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 import { patchChanges, TREND_MIN_GAMES } from "../lib/trendStats";
-import { rarityOf } from "./Augments";
+import { rarityOf } from "../lib/gamePalettes";
 
 // Every mode but Arena
 const PLAYERS_PER_GAME = 10;

@@ -14,7 +14,6 @@ import {
   backfillMissingTrackedRows,
   runScoreBackfillIfNeeded,
   reconcileOwnerPuuids,
-  adoptOrphanedRiotRows,
   handOverOwnedGames,
   reconcileAllParticipantNames,
 } from "./db";
@@ -52,7 +51,6 @@ import { currentTransfer } from "./activity";
 let mainWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let isQuitting = false;
-let didFinalFetch = false;
 const startupWork = new Set<NodeJS.Timeout>();
 
 function runWhenLeagueIsIdle(work: () => void, delay = 0) {
@@ -391,7 +389,6 @@ app
 
     try {
       reconcileOwnerPuuids();
-      adoptOrphanedRiotRows();
       handOverOwnedGames();
     } catch (err: unknown) {
       console.error("[startup] Failed to run tracked-row diagnostic:", err);
@@ -429,7 +426,7 @@ app
         if (!rescored) ({ repaired } = await repairDerivedScores());
         setSetting("score_repair_stamp", repairStamp(version, Date.now()));
       }
-      runScoreBackfillIfNeeded();
+      runScoreBackfillIfNeeded(() => mainWindow?.webContents.send("lcu:games-updated"));
       if (rescored || repaired > 0 || trackedRowsAdded > 0 || positioned > 0) {
         if (rescored) console.log("[score] formula changed, stored scores recomputed");
         invalidateDashboardCache();
@@ -471,41 +468,37 @@ app
     app.quit();
   });
 
-let finalFetchRunning = false;
+let quitRunning = false;
+let readyToQuit = false;
 app.on("before-quit", async (event) => {
   isQuitting = true;
   for (const timer of startupWork) clearTimeout(timer);
   startupWork.clear();
-  if (finalFetchRunning) {
-    event.preventDefault();
-    return;
-  }
+  if (readyToQuit) return;
+  event.preventDefault();
+  if (quitRunning) return;
+  quitRunning = true;
 
-  if (!didFinalFetch && isClientConnected() && !leagueBusy()) {
-    event.preventDefault();
-    didFinalFetch = true;
-    finalFetchRunning = true;
+  if (isClientConnected() && !leagueBusy()) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       console.log("Fetching games before quit...");
-      // Bounded: the LCU request has no timeout of its own, and a client that
-      // stops answering would otherwise leave the app unable to exit at all.
-      // Losing one last sync is a far better outcome than a process that has
-      // to be killed.
+      // Quit does not wait through the whole regular LCU timeout.
       await Promise.race([
         fetchNewGames(mainWindow),
-        new Promise((_, reject) =>
-          setTimeout(() => reject(new Error("timed out")), FINAL_FETCH_TIMEOUT_MS),
-        ),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("timed out")), FINAL_FETCH_TIMEOUT_MS);
+        }),
       ]);
     } catch (err) {
       console.log("Final fetch on quit failed:", err);
+    } finally {
+      clearTimeout(timer);
     }
-    finalFetchRunning = false;
-    stopPolling();
-    app.quit();
-  } else {
-    stopPolling();
   }
+  await stopPolling();
+  readyToQuit = true;
+  app.quit();
 });
 
 // Runs after before-quit has settled, so the final fetch has already written

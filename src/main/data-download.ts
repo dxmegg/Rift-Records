@@ -1,5 +1,6 @@
 import type { BrowserWindow } from "electron";
 import * as db from "./db";
+import { storeGameFull } from "./db/ingest";
 import * as riot from "./riot-api";
 import { frameCount, parseTimeline } from "./timeline";
 import { planBatches, retryAfterMs } from "../shared/bulk-download";
@@ -60,7 +61,7 @@ import { checkRiotProxy } from "./diagnostics";
 import { writeBlocker } from "./jobs";
 import { RIOT_LIMITS, scaleLimits } from "../shared/rate-limit";
 import {
-  fetchAllMatchIds,
+  listAccountMatchIds,
   fetchClientTimeline,
   fetchFullMatchData,
   fetchSgpToken,
@@ -105,6 +106,13 @@ let verifyBefore: ScanCounts = {};
 let resumePoint: (ResumePoint & { connection: unknown }) | null = null;
 // Games the current step handled, whatever the result
 let stepHandled = new Set<number>();
+const changedGames = new Set<number>();
+
+function notifyDownloadedGames() {
+  if (changedGames.size === 0) return;
+  notifyGamesUpdated(win, [], [...changedGames]);
+  changedGames.clear();
+}
 
 function canContinue(): boolean {
   return !running && resumePoint !== null && resumePoint.connection === db.getDatabase();
@@ -218,6 +226,7 @@ function addRow(
   newRows.push(row);
   stepHandled.add(gameId);
   if (result !== "skipped") idsOf(verifyTouched, run.account.puuid).add(gameId);
+  if (result === "saved") changedGames.add(gameId);
   emitSoon();
 }
 
@@ -294,7 +303,7 @@ async function runGames(
           current.done++;
           saved++;
           addRow(run, game.gameId, outcome.queueId ?? game.queueId, "saved", outcome.added);
-          if (saved % NOTIFY_EVERY === 0) notifyGamesUpdated(win);
+          if (saved % NOTIFY_EVERY === 0) notifyDownloadedGames();
         }
         streak = 0;
       } catch (err) {
@@ -321,14 +330,15 @@ async function runGames(
         if (notFound(err)) {
           current.skipped++;
           // Set aside so later gap fills don't ask again; Refresh stored still includes it
-          if (hostServesSavedAccounts()) db.markIgnoredGame(game.gameId);
+          const setAside = hostServesSavedAccounts();
+          if (setAside) db.markIgnoredGame(game.gameId);
           addRow(
             run,
             game.gameId,
             game.queueId,
             "skipped",
             "",
-            `Not there, set aside: ${errorText(err)}`,
+            `${setAside ? "Not there, set aside" : "Not found on this shard"}: ${errorText(err)}`,
           );
           streak = 0;
           break;
@@ -346,17 +356,30 @@ async function runGames(
   }
 }
 
-let sgpSession: SgpSession | null = null;
+const sgpSessions = new Map<string, SgpSession>();
 
-async function sgp(puuid: string): Promise<SgpSession> {
-  const last = sgpSession;
+async function sgp({ puuid, platform }: Account): Promise<SgpSession> {
+  const last = sgpSessions.get(puuid);
   // The token lives an hour, so each listing asks again; the last one serves if the client has closed
   const token = await fetchSgpToken().catch((err: unknown) => {
     if (!last) throw err;
     return last.token;
   });
-  sgpSession = { token, host: last?.host ?? (await resolveSgpHost(puuid, token)) };
-  return sgpSession;
+  const session = { token, host: await resolveSgpHost(puuid, token, platform) };
+  sgpSessions.set(puuid, session);
+  return session;
+}
+
+async function sgpAccountIds(account: Account): Promise<number[]> {
+  const session = await sgp(account);
+  const { ids, truncated } = await listAccountMatchIds(
+    account.puuid,
+    session.token,
+    account.platform,
+    () => false,
+  );
+  if (truncated) throw new Error("The match history list reached its cap before the end");
+  return ids;
 }
 
 // Listed ids the database lacks and no source has answered it does not have: what New games
@@ -371,13 +394,7 @@ async function sgpIds(run: Run): Promise<number[]> {
   run.current.phase = "preparing";
   run.current.step = `${accountStep(run)} · listing games on the match history service`;
   emitSoon();
-  const session = await sgp(run.account.puuid);
-  const { ids } = await fetchAllMatchIds(
-    session.host,
-    run.account.puuid,
-    session.token,
-    () => false,
-  );
+  const ids = await sgpAccountIds(run.account);
   log("info", `${run.account.name}: the match history service lists ${ids.length} games`);
   return ids;
 }
@@ -499,7 +516,7 @@ async function runSgpBulk(run: Run): Promise<void> {
         if (until) log("warn", `429 from the match history service, waiting until it clears`);
         emitSoon();
       };
-      const session = await sgp(run.account.puuid);
+      const session = await sgp(run.account);
       const summaries = await fetchSgpBatch(
         session,
         run.account.puuid,
@@ -536,7 +553,7 @@ async function runSgpBulk(run: Run): Promise<void> {
       log("info", `${run.account.name}: games ${from}–${to}, ${stored.length} saved`);
       if (saved >= NOTIFY_EVERY) {
         saved = 0;
-        notifyGamesUpdated(win);
+        notifyDownloadedGames();
       }
       await sleepUnlessAborted(LOCAL_GAP_MS, signal);
     }
@@ -561,7 +578,7 @@ async function runSgpBulk(run: Run): Promise<void> {
 
 async function runSgpSingle(run: Run): Promise<void> {
   await runGames(run, storedTargets(run), LOCAL_GAP_MS, async ({ gameId }) => {
-    await fetchFullMatchData(gameId);
+    await fetchFullMatchData(gameId, run.account, () => changedGames.add(gameId));
     return { added: "summary + timeline" };
   });
 }
@@ -577,10 +594,13 @@ async function runLcuDetails(run: Run): Promise<void> {
     LOCAL_GAP_MS,
     async ({ gameId }) => {
       const game = await fetchGameDetails(gameId);
+      if (game?.gameId !== gameId) throw new Error("The client returned another match");
       const queueId = Number(game?.queueId);
-      return db.insertGameFull(game, run.account.puuid, "lcu", false, owner)
+      const result = storeGameFull(game, run.account.puuid, "lcu", false, owner);
+      if (result === "no-owner-row") throw new Error("The match does not identify this account");
+      return result === "inserted"
         ? { added: "new game", queueId: Number.isFinite(queueId) ? queueId : null }
-        : { skipped: "Not saved (already stored or not this account's game)" };
+        : { skipped: "Already stored" };
     },
   );
 }
@@ -637,6 +657,7 @@ async function runMatchV5(run: Run, deep: boolean): Promise<void> {
       const payload = await riot.fetchMatchV5(gameId, platform, signal);
       db.saveGameExtra(gameId, "match_v5", payload);
       db.refreshParticipantTelemetry(normalize(payload, gameId));
+      changedGames.add(gameId);
       if (run.mode === "refresh") return { added: "summary" };
       const timeline = await riot
         .fetchMatchTimeline(gameId, platform, signal)
@@ -696,7 +717,9 @@ async function runMatchV5(run: Run, deep: boolean): Promise<void> {
     0,
     async ({ gameId }) => {
       const normalized = normalize(await riot.fetchMatchV5(gameId, platform, signal), gameId);
-      return db.insertGameFull(normalized, account.puuid, "riot-sync")
+      const result = storeGameFull(normalized, account.puuid, "riot-sync");
+      if (result === "no-owner-row") throw new Error("The match does not identify this account");
+      return result === "inserted"
         ? { added: "new game", queueId: normalized.queueId }
         : { skipped: "Already stored" };
     },
@@ -756,7 +779,7 @@ export function continuePoint(): DataDownloadOptions | null {
 async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promise<void> {
   running = true;
   jobCtx = ctx;
-  sgpSession = null;
+  sgpSessions.clear();
   const { signal } = ctx;
   const steps = stepsOf(options);
   const current: DataDownloadProgress = {
@@ -859,7 +882,7 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
         }
       }
       // Open views show what each step brought in
-      notifyGamesUpdated(win);
+      notifyDownloadedGames();
     }
     current.phase = "done";
   } catch (err) {
@@ -907,7 +930,7 @@ async function runDownload(options: DataDownloadOptions, ctx: JobContext): Promi
         `${current.failed} failed of ${current.total}`,
     );
     flush();
-    notifyGamesUpdated(win);
+    notifyDownloadedGames();
   }
 }
 
@@ -934,13 +957,7 @@ async function listUnstored(
   const plan: PlanAccount[] = [];
   for (const account of accounts) {
     try {
-      const session = await sgp(account.puuid);
-      const { ids } = await fetchAllMatchIds(
-        session.host,
-        account.puuid,
-        session.token,
-        () => false,
-      );
+      const ids = await sgpAccountIds(account);
       const wanted = filter?.gameIds ? new Set(filter.gameIds) : null;
       const pending = unstoredIds(ids).filter((id) => !wanted || wanted.has(id));
       plan.push({
@@ -1005,7 +1022,6 @@ export async function planSmartFill(
 ): Promise<SmartFillPlan> {
   const accounts = await resolveAccounts(options);
   const sum: SmartFillPlan = { bySource: [], unrecoverable: [], total: 0 };
-  let session: SgpSession | null = null;
   for (const [index, account] of accounts.entries()) {
     // The steps' own target lists: the service's gaps, then the client's missing timelines
     const service = db.listDownloadTargets(account.puuid, "sgp-single", "missing", options.filter);
@@ -1015,17 +1031,7 @@ export async function planSmartFill(
     let listed = new Set<number>();
     if (service.games.length > 0) {
       onProgress(`Listing games on the service · ${index + 1}/${accounts.length}`);
-      if (!session) {
-        const token = await fetchSgpToken();
-        session = { token, host: await resolveSgpHost(account.puuid, token) };
-      }
-      const { ids } = await fetchAllMatchIds(
-        session.host,
-        account.puuid,
-        session.token,
-        () => false,
-      );
-      listed = new Set(ids);
+      listed = new Set(await sgpAccountIds(account));
     }
     const plan = splitSmartFill([...games.values()], listed, setAside);
     sum.total += plan.total;
