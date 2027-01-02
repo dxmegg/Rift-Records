@@ -18,6 +18,7 @@ import { useShowAllMode } from "../../hooks/useShowAllMode";
 import { useSessionGrouping } from "../../hooks/useSessionGrouping";
 import type { useActiveMode } from "../../hooks/useActiveMode";
 import { FilterSelect } from "../FilterSelect";
+import { ReadError } from "../ReadError";
 import { Button, Section, Switch } from "./parts";
 
 export function useGeneralSettings() {
@@ -30,6 +31,8 @@ export function useGeneralSettings() {
   const [minimizeToTray, setMinimizeToTray] = useState(true);
   // Every queue with games stored, and the subset the user has switched off
   const [queues, setQueues] = useState<number[]>([]);
+  const [queuesFailed, setQueuesFailed] = useState(false);
+  const [queuesAttempt, setQueuesAttempt] = useState(0);
   const [hiddenQueues, setHiddenQueues] = useState<Set<number>>(new Set());
   const [hideRemakes, setHideRemakes] = useState(false);
   const [rememberFilters, setRememberFilters] = useState(true);
@@ -76,10 +79,20 @@ export function useGeneralSettings() {
   // Kept current the same way the queue dropdown is: a game from a queue that
   // wasn't in the database yet adds a switch for it without a reload.
   useEffect(() => {
-    const fetchQueues = () => window.api.getStoredQueues().then(setQueues);
+    const fetchQueues = () =>
+      window.api
+        .getStoredQueues()
+        .then((stored) => {
+          setQueues(stored);
+          setQueuesFailed(false);
+        })
+        .catch((err: unknown) => {
+          console.error("Could not load the stored queues:", err);
+          setQueuesFailed(true);
+        });
     fetchQueues();
     return window.api.onGamesUpdated(fetchQueues);
-  }, []);
+  }, [queuesAttempt]);
 
   const handleAutoStartToggle = useCallback(async () => {
     const next = !autoStart;
@@ -128,6 +141,8 @@ export function useGeneralSettings() {
     autoStartSupported,
     minimizeToTray,
     queues,
+    queuesFailed,
+    retryQueues: () => setQueuesAttempt((n) => n + 1),
     hiddenQueues,
     hideRemakes,
     rememberFilters,
@@ -461,6 +476,8 @@ export function MatchSections({
 }) {
   const {
     queues,
+    queuesFailed,
+    retryQueues,
     hiddenQueues,
     hideRemakes,
     showAllMode,
@@ -529,7 +546,12 @@ export function MatchSections({
       </Section>
 
       {/* A single queue has nothing to choose between */}
-      {queues.length > 1 && (
+      {queuesFailed && (
+        <Section title="Queues to include">
+          <ReadError text="Could not load the stored queues." onRetry={retryQueues} />
+        </Section>
+      )}
+      {!queuesFailed && queues.length > 1 && (
         <Section title="Queues to include">
           <p className="text-body text-lol-text">
             In All matches, stats and match history only count the queues switched on here. Games

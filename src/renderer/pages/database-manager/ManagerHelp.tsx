@@ -15,7 +15,7 @@ export function ManagerHelp({ children, wide = false }: { children: ReactNode; w
       </PopoverTrigger>
       <PopoverContent
         aria-label="How to use"
-        className={`${TIP_CLASS} ${width} max-h-[75vh] space-y-4 overflow-y-auto p-4 text-left`}
+        className={`${TIP_CLASS} ${width} max-h-[min(75vh,var(--radix-popover-content-available-height))] space-y-4 overflow-y-auto p-4 text-left`}
       >
         {children}
       </PopoverContent>

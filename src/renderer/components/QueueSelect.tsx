@@ -7,6 +7,7 @@ import {
   QUEUE_SCOPE_NORMAL,
 } from "../../shared/queues";
 import { FilterSelect } from "./FilterSelect";
+import { ReadError } from "./ReadError";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { MODE_IDS, MODES } from "../lib/dataMode";
 import { useHistoryScopeQueue } from "../lib/historyScope";
@@ -39,6 +40,8 @@ export default function QueueSelect({
   showSelected?: boolean;
 }) {
   const [queues, setQueues] = useState<number[]>([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const scopedQueue = useHistoryScopeQueue();
   const [mode] = useActiveMode();
   const visibleQueues = queues.filter(
@@ -47,11 +50,20 @@ export default function QueueSelect({
 
   useEffect(() => {
     const fetchQueues = () =>
-      window.api.getMatchFilterOptions({ queue: scopedQueue }).then((o) => setQueues(o.queues));
+      window.api
+        .getMatchFilterOptions({ queue: scopedQueue })
+        .then((o) => {
+          setQueues(o.queues);
+          setFailed(false);
+        })
+        .catch((err: unknown) => {
+          console.error("Could not load the queue filter:", err);
+          setFailed(true);
+        });
     fetchQueues();
     const unsub = window.api.onGamesUpdated(fetchQueues);
     return unsub;
-  }, [scopedQueue]);
+  }, [scopedQueue, attempt]);
 
   // Clear the selection if new data leaves it without any matching games
   useEffect(() => {
@@ -70,6 +82,11 @@ export default function QueueSelect({
     showSelected && value !== undefined && !visibleQueues.includes(value)
       ? [value, ...visibleQueues]
       : visibleQueues;
+  if (mode === "all" && failed) {
+    return (
+      <ReadError text="Could not load the queue filter." onRetry={() => setAttempt(attempt + 1)} />
+    );
+  }
   if (mode !== "all" || (options.length < 2 && !(showSelected && value !== undefined))) return null;
 
   return (

@@ -61,7 +61,11 @@ function Summary({ data }: { data: TrendsData }) {
         />
         <Figure
           label="current streak"
-          value={streak.type ? `${streak.count} ${streak.type === "W" ? "wins" : "losses"}` : "—"}
+          value={
+            streak.type
+              ? `${streak.count} ${streak.type === "W" ? (streak.count === 1 ? "win" : "wins") : streak.count === 1 ? "loss" : "losses"}`
+              : "—"
+          }
           className={
             streak.type === "W"
               ? "text-lol-win"
