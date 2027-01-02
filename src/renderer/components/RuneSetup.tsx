@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import type { ReactNode } from "react";
 import type { RuneData, RuneTreeLayout } from "../lib/types";
 import { getRuneTree, splitRuneSelections, type RuneSelection } from "../lib/runes";
 import { useRuneTreeData } from "../hooks/useChampions";
 import RuneIcon from "./RuneIcon";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 type RuneSetupProps = {
   runeIds: number[];
@@ -201,43 +201,28 @@ function CompactTreeContents(props: Omit<Parameters<typeof FullTreeContents>[0],
 }
 
 export function RuneCompact({ children, ...props }: RuneSetupProps & { children?: ReactNode }) {
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const setup = splitRuneSelections(props.runeIds, props.primaryStyle, props.secondaryStyle);
-  const compact = (
-    <span
-      className="inline-flex cursor-help"
-      onMouseEnter={(event) => setAnchor(event.currentTarget.getBoundingClientRect())}
-      onMouseLeave={() => setAnchor(null)}
-    >
-      {children ?? (
-        <SetupContents setup={setup} data={props.runeData} version={props.version} compact />
-      )}
-    </span>
-  );
-  const tooltip = anchor ? (
-    <div
-      className="pointer-events-none fixed z-[100] rounded-tile border border-lol-border bg-lol-dark px-3 py-2.5"
-      style={{
-        left: Math.min(anchor.left, window.innerWidth - 260),
-        top: Math.max(8, anchor.bottom + 8),
-      }}
-    >
-      <div className="mb-2 flex items-center justify-between gap-4 text-label uppercase tracking-wider text-fg-subtle">
-        <span>Runes</span>
-        <span className="text-lol-text">Full setup</span>
-      </div>
-      <CompactTreeContents
-        setup={{ ...setup, statShardIds: props.statShardIds }}
-        data={props.runeData}
-        version={props.version}
-      />
-    </div>
-  ) : null;
   return (
-    <>
-      {compact}
-      {tooltip && createPortal(tooltip, document.body)}
-    </>
+    <Tooltip disableHoverableContent>
+      <TooltipTrigger asChild>
+        <span className="inline-flex cursor-help">
+          {children ?? (
+            <SetupContents setup={setup} data={props.runeData} version={props.version} compact />
+          )}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="start" collisionPadding={8} className="px-3 py-2.5">
+        <div className="mb-2 flex items-center justify-between gap-4 text-label uppercase tracking-wider text-fg-subtle">
+          <span>Runes</span>
+          <span className="text-lol-text">Full setup</span>
+        </div>
+        <CompactTreeContents
+          setup={{ ...setup, statShardIds: props.statShardIds }}
+          data={props.runeData}
+          version={props.version}
+        />
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

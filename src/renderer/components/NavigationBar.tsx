@@ -18,6 +18,8 @@ const direct = [
   ["/ranking", "Ranking"],
 ] as const;
 
+const isDirect = (path: string) => direct.some(([to]) => to === path);
+
 const navLink = (isActive: boolean) =>
   `rounded-item px-3 py-2 text-caption font-semibold outline-none focus-visible:ring-2 focus-visible:ring-lavender ${
     isActive
@@ -60,6 +62,15 @@ export function NavigationBar() {
   const visible = (path: string) =>
     !(path.endsWith("/runes") && !modeHasRunes(mode)) &&
     !(path.endsWith("/augments") && !modeHasAugments(mode));
+  const groups = NAV_GROUPS.map((group) => ({
+    ...group,
+    paths: group.paths.filter((to) => !isDirect(to) && visible(to)),
+  }));
+  const additionalLinks = [
+    ["/tools", "Tools"],
+    ["/data", "Storage"],
+    ["/help", "Help"],
+  ] as const;
   const cancelPrefetch = () => clearTimeout(prefetchTimer.current);
   const schedulePrefetch = (to: string) => {
     cancelPrefetch();
@@ -68,9 +79,10 @@ export function NavigationBar() {
       if (!document.hidden) prefetchNavigation(to, getLastAccount(), MODES[mode].queue);
     }, 80);
   };
+  const isActive = (to: string) =>
+    isPathActive(pathname, to) || (to === "/match-history" && pathname.startsWith("/match/"));
   const link = (to: string, label: string) => {
-    const active =
-      isPathActive(pathname, to) || (to === "/match-history" && pathname.startsWith("/match/"));
+    const active = isActive(to);
     return (
       <Link
         key={to}
@@ -93,7 +105,7 @@ export function NavigationBar() {
       </Link>
     );
   };
-  const menu = (name: string, content: React.ReactNode, className = "") => (
+  const menu = (name: string, content: React.ReactNode, className = "", active = false) => (
     <Popover
       key={name}
       open={open === name}
@@ -104,8 +116,9 @@ export function NavigationBar() {
       }}
     >
       <PopoverTrigger
+        aria-current={active ? "location" : undefined}
         aria-label={name === "More" && inGame ? "More, game in progress" : undefined}
-        className={`flex shrink-0 items-center gap-1 rounded-item px-3 py-2 text-caption font-semibold text-lol-text outline-none hover:bg-card-hover hover:text-lol-text-bright focus-visible:ring-2 focus-visible:ring-lavender ${className}`}
+        className={`flex shrink-0 items-center gap-1 ${navLink(active)} ${className}`}
         onPointerEnter={() => show(name)}
         onPointerLeave={leave}
         onClick={(event) => {
@@ -147,37 +160,32 @@ export function NavigationBar() {
   return (
     <nav
       aria-label="Main navigation"
-      className="relative z-20 flex min-h-11 items-center gap-1 border-b border-line bg-topbar px-3"
+      className="relative z-20 flex min-h-11 flex-wrap items-center gap-1 border-b border-line bg-topbar px-3"
     >
-      {direct.map(([to, label], index) => (
-        <span key={to} className={index > 2 ? "hidden min-[1250px]:contents" : "contents"}>
-          {link(to, label)}
-        </span>
-      ))}
-      {NAV_GROUPS.map(({ railLabel, paths }) =>
+      {direct.map(([to, label]) => link(to, label))}
+      {groups.map(({ railLabel, paths }) =>
         menu(
           railLabel,
-          paths.filter(visible).map((to) => link(to, TABS[to] ?? to)),
+          paths.map((to) => link(to, TABS[to] ?? to)),
           "hidden min-[1500px]:flex",
         ),
       )}
       {menu(
         "More",
         <>
-          {direct.map(([to, label]) => link(to, label))}
-          {NAV_GROUPS.map(({ id, railLabel, paths }) => (
+          {groups.map(({ id, railLabel, paths }) => (
             <div key={id} className="flex flex-col border-t border-line pt-1">
               <span className="px-3 py-1 text-label font-semibold text-fg-subtle">{railLabel}</span>
-              {paths.filter(visible).map((to) => link(to, TABS[to] ?? to))}
+              {paths.map((to) => link(to, TABS[to] ?? to))}
             </div>
           ))}
-          {link("/tools", "Tools")}
-          {link("/data", "Storage")}
-          {link("/help", "Help")}
+          {additionalLinks.map(([to, label]) => link(to, label))}
         </>,
         inGame
           ? "relative after:absolute after:right-1 after:top-1 after:size-2 after:rounded-full after:bg-lol-win"
           : "",
+        additionalLinks.some(([to]) => isActive(to)) ||
+          groups.some(({ paths }) => paths.some(isActive)),
       )}
     </nav>
   );

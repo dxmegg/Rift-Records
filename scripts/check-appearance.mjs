@@ -4,7 +4,12 @@ import { applyAppearance, parseAppearance, toStored } from "../src/renderer/lib/
 import { cn } from "../src/renderer/lib/utils.ts";
 import { usesAltPortrait } from "../src/renderer/lib/portraits.ts";
 import { HD_SPLASH_URL } from "../src/shared/championSkins.ts";
-import { formatAxis, formatDate, formatPlain } from "../src/renderer/lib/format.ts";
+import {
+  formatAxis,
+  formatDate,
+  formatPlain,
+  formatRecentTime,
+} from "../src/renderer/lib/format.ts";
 import { initRestoreScroll, restoreScrollEnabled } from "../src/renderer/lib/restoreScroll.ts";
 
 for (const [stored, expected] of [
@@ -105,6 +110,8 @@ for (const [name, file] of [
   assert.equal(formatDate(at(2026, 11, 4, 23), now), "yesterday");
   assert.equal(formatDate(at(2026, 11, 2), now), "3 days ago");
   assert.equal(formatDate(at(2026, 10, 29), now), "6 days ago");
+  assert.equal(formatRecentTime(at(2026, 10, 28, 13), now), "6d ago");
+  assert.equal(formatRecentTime(at(2026, 10, 28), now), null);
 
   // Then day and month; the year only once it is more than a year old
   assert.equal(formatDate(at(2026, 10, 28), now), "28 Nov");

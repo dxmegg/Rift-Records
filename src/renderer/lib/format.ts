@@ -39,7 +39,11 @@ export function goldTurn(win: boolean, swing: number | null | undefined): string
 export { gameEndedAt } from "../../shared/session.ts";
 
 export function formatTimeAgo(timestamp: number): string {
-  const diff = Date.now() - timestamp;
+  return formatRecentTime(timestamp) ?? formatDate(timestamp);
+}
+
+export function formatRecentTime(timestamp: number, now = Date.now()): string | null {
+  const diff = now - timestamp;
   const minutes = Math.floor(diff / 60000);
   const hours = Math.floor(diff / 3600000);
   const days = Math.floor(diff / 86400000);
@@ -47,7 +51,7 @@ export function formatTimeAgo(timestamp: number): string {
   if (minutes < 60) return `${minutes}m ago`;
   if (hours < 24) return `${hours}h ago`;
   if (days < 7) return `${days}d ago`;
-  return formatDate(timestamp);
+  return null;
 }
 
 const DAY_MS = 86_400_000;

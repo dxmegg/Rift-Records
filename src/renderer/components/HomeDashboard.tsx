@@ -41,6 +41,7 @@ import {
   formatDate,
   formatPlaytime,
   formatPlaytimeExact,
+  formatRecentTime,
   formatTimeAgo,
   gameEndedAt,
   kdaRatio,
@@ -798,8 +799,8 @@ export function HomeDashboard({
             </div>
           </div>
         </div>
-        <div className="grid gap-[var(--theme-space-gap)] p-[var(--theme-space-panel)] @min-[1100px]:grid-cols-2">
-          <section className="flex min-w-0 flex-col gap-2.5">
+        <div className="grid gap-[var(--theme-space-gap)] p-[var(--theme-space-panel)] @min-[1100px]:min-h-[31rem] @min-[1100px]:grid-cols-2">
+          <section className="flex min-h-[25rem] min-w-0 flex-col gap-2.5 @min-[1100px]:min-h-0">
             <h1 className="font-display text-[clamp(28px,2.4vw,40px)] font-bold leading-tight text-lol-text-bright">
               Last Session
             </h1>
@@ -807,8 +808,8 @@ export function HomeDashboard({
             {sessionData && session.length > 0 ? (
               <>
                 <p className="text-nav text-lol-text">
-                  {sessionDate(sessionData)} ·{" "}
-                  {formatTimeAgo(sessionData.endMs ?? gameEndedAt(session[0]))}
+                  {sessionDate(sessionData)}
+                  {recentTimeSuffix(sessionData.endMs ?? gameEndedAt(session[0]))}
                 </p>
                 <div className="flex w-fit max-w-full flex-wrap items-center gap-x-5 gap-y-1 rounded-card border border-line bg-black/45 px-3 py-2 text-title font-semibold leading-tight tabular-nums">
                   <span className="text-lol-text-bright">
@@ -933,12 +934,14 @@ export function HomeDashboard({
                     </li>
                   )}
                 </ul>
-                <SessionDetails session={sessionData} />
+                <SessionDetails key={previewScope} session={sessionData} />
               </>
             ) : (
               <div className="text-body text-lol-text" role="status">
                 {full
-                  ? `No ${mode === "all" ? "" : `${MODES[mode].label} `}matches yet. Your first game shows up here when it ends.`
+                  ? queue == null
+                    ? "No matches for this account selection."
+                    : `No matches in ${scopeLabel(queue)} for this account selection.`
                   : fullError
                     ? "Could not load your last session."
                     : "Loading your last session…"}
@@ -957,7 +960,7 @@ export function HomeDashboard({
             )}
           </section>
           <section
-            className={`on-art relative min-w-0 overflow-hidden rounded-[var(--tile-radius)] border border-l-4 border-line bg-lol-card ${previewUnavailable || !shown || shown.is_remake ? "border-l-line" : shown.win ? "border-l-positive" : "border-l-negative"}`}
+            className={`on-art relative min-h-[25rem] min-w-0 overflow-hidden rounded-[var(--tile-radius)] border border-l-4 border-line bg-lol-card @min-[1100px]:min-h-0 ${previewUnavailable || !shown || shown.is_remake ? "border-l-line" : shown.win ? "border-l-positive" : "border-l-negative"}`}
           >
             {shownKey && (
               <img
@@ -1007,8 +1010,8 @@ export function HomeDashboard({
                         </span>
                         <span>
                           {formatDate(shown.game_creation)} ·{" "}
-                          {formatMatchLength(shown.game_duration)} ·{" "}
-                          {formatTimeAgo(gameEndedAt(shown))}
+                          {formatMatchLength(shown.game_duration)}
+                          {recentTimeSuffix(gameEndedAt(shown))}
                           {shown.score_badge && ` · ${shown.score_badge}`}
                         </span>
                       </div>
@@ -1269,7 +1272,7 @@ export function HomeDashboard({
       </div>
       <PersonalGoals account={account ?? "all"} queue={queue} />
 
-      <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1.9fr)_minmax(285px,1fr)] xl:grid-cols-[minmax(0,2.52fr)_minmax(299px,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1.9fr)_minmax(285px,1fr)] xl:grid-cols-[minmax(0,2.52fr)_minmax(299px,1fr)]">
         <HubCard title="Most played" scope={periodText} to="/champions" linkLabel="All champions">
           {mostPlayed.length > 0 ? (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
@@ -1527,79 +1530,72 @@ function SessionDetails({ session }: { session: HomeSession }) {
   const champions = useChampionData();
   const names = new Map(session.accounts.map((account) => [account.puuid, account.name]));
   return (
-    // Takes the height left beside the last match; the list scrolls and never makes the panel taller
-    <section className="flex min-h-48 w-full max-w-xl flex-1 flex-col gap-2 rounded-card border border-line bg-lol-card px-3 py-2">
-      <h2 className="text-nav font-semibold text-lol-text-bright">
-        {session.accounts.length ? "Session matches and accounts" : "Session matches"}
-      </h2>
-      <div className="relative flex-1">
-        <div className="absolute inset-0 grid content-start gap-3 overflow-y-auto">
-          {session.accounts.length > 0 && (
-            <section aria-label="Session by account">
-              <p className="mb-1 text-caption text-lol-text">
-                A shared match counts once in the total, using the saved account’s result or another
-                visible account’s if it’s hidden. Each account shows its own results.
-              </p>
-              <ul className="divide-y divide-line">
-                {session.accounts.map(({ puuid, name, totals }) => (
-                  <li
-                    key={puuid}
-                    className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-1 text-caption tabular-nums"
-                  >
-                    <span
-                      className="min-w-0 flex-1 truncate font-semibold text-lol-text-bright"
-                      title={name}
-                    >
-                      {name}
-                    </span>
-                    <span>
-                      {totals.games} {totals.games === 1 ? "game" : "games"}
-                    </span>
-                    <span>
-                      {totals.wins}W {totals.losses}L
-                    </span>
-                    <span>{formatPlaytime(totals.playedSec)}</span>
-                    <span>
-                      {totals.avgScore?.toFixed(1) ?? "—"} avg · {totals.ratedGames} rated
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <ol aria-label="Session matches" className="divide-y divide-line">
-            {session.games.map((game) => (
-              <li key={game.game_id}>
-                <Link
-                  to={`/match/${game.game_id}`}
-                  state={{ account: game.puuid }}
-                  className="flex items-center gap-2 rounded-item p-1.5 text-caption hover:bg-card-active focus-visible:outline-2"
+    <section className="flex w-full max-w-xl flex-col gap-2 rounded-card border border-line bg-lol-card px-3 py-2">
+      <h2 className="text-nav font-semibold text-lol-text-bright">Session matches</h2>
+      {session.accounts.length > 0 && (
+        <details>
+          <summary className="cursor-pointer rounded-item text-caption font-semibold text-lol-text-bright focus-visible:outline-2">
+            Session by account
+          </summary>
+          <p className="mb-1 mt-2 text-caption text-lol-text">
+            A shared match counts once in the total, using the saved account’s result or another
+            visible account’s if it’s hidden. Each account shows its own results.
+          </p>
+          <ul className="max-h-48 divide-y divide-line overflow-y-auto">
+            {session.accounts.map(({ puuid, name, totals }) => (
+              <li
+                key={puuid}
+                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-1 text-caption tabular-nums"
+              >
+                <span
+                  className="min-w-0 flex-1 truncate font-semibold text-lol-text-bright"
+                  title={name}
                 >
-                  <ChampionIcon championId={game.champion_id} size={26} className="rounded-item" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold text-lol-text-bright">
-                      {getChampionName(champions, game.champion_id)}
-                    </span>
-                    {names.has(game.puuid) && (
-                      <span className="block truncate">{names.get(game.puuid)}</span>
-                    )}
-                  </span>
-                  <time
-                    className="tabular-nums"
-                    dateTime={new Date(game.game_creation).toISOString()}
-                  >
-                    {new Date(game.game_creation).toLocaleTimeString("en-GB", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </time>
-                  <span>{game.is_remake ? "Remake" : game.win ? "Win" : "Loss"}</span>
-                </Link>
+                  {name}
+                </span>
+                <span>
+                  {totals.games} {totals.games === 1 ? "game" : "games"}
+                </span>
+                <span>
+                  {totals.wins}W {totals.losses}L
+                </span>
+                <span>{formatPlaytime(totals.playedSec)}</span>
+                <span>
+                  {totals.avgScore?.toFixed(1) ?? "—"} avg · {totals.ratedGames} rated
+                </span>
               </li>
             ))}
-          </ol>
-        </div>
-      </div>
+          </ul>
+        </details>
+      )}
+      <ol aria-label="Session matches" className="max-h-64 divide-y divide-line overflow-y-auto">
+        {session.games.map((game) => (
+          <li key={game.game_id}>
+            <Link
+              to={`/match/${game.game_id}`}
+              state={{ account: game.puuid }}
+              className="flex items-center gap-2 rounded-item p-1.5 text-caption hover:bg-card-active focus-visible:outline-2"
+            >
+              <ChampionIcon championId={game.champion_id} size={26} className="rounded-item" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-semibold text-lol-text-bright">
+                  {getChampionName(champions, game.champion_id)}
+                </span>
+                {names.has(game.puuid) && (
+                  <span className="block truncate">{names.get(game.puuid)}</span>
+                )}
+              </span>
+              <time className="tabular-nums" dateTime={new Date(game.game_creation).toISOString()}>
+                {new Date(game.game_creation).toLocaleTimeString("en-GB", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </time>
+              <span>{game.is_remake ? "Remake" : game.win ? "Win" : "Loss"}</span>
+            </Link>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -1684,6 +1680,11 @@ function sessionDate({ games, endMs }: HomeSession): string {
   const from = day(games[games.length - 1].game_creation);
   const to = day(endMs ?? gameEndedAt(games[0]));
   return from === to ? to : `${from} – ${to}`;
+}
+
+function recentTimeSuffix(timestamp: number): string {
+  const ago = formatRecentTime(timestamp);
+  return ago ? ` · ${ago}` : "";
 }
 
 // Loading, failed or empty: what a panel shows instead of its rows

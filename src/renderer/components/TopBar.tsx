@@ -64,6 +64,7 @@ const PAGE_TITLES: Record<string, string> = {
   "match-history": "Match History",
   masteries: "Masteries",
   tools: "Tools",
+  "tools/accounts": "Accounts",
 };
 
 // Square 33px controls: quiet at rest, accent bar under the open page
@@ -112,7 +113,7 @@ export function TopBar() {
   const champions = useChampionData();
   const champion =
     segment === "champions" ? champions[Number(pathname.split("/")[2])]?.name : undefined;
-  const title = TABS[pathname] ?? PAGE_TITLES[segment] ?? segment;
+  const title = TABS[pathname] ?? PAGE_TITLES[pathname.slice(1)] ?? PAGE_TITLES[segment] ?? segment;
   const status = useLcuStatus();
   const { running: backfilling } = useBackfill();
   const [mode] = useActiveMode();
@@ -211,7 +212,7 @@ export function TopBar() {
         </div>
       )}
 
-      <div className="titlebar-no-drag ml-auto flex items-center gap-2 max-[1200px]:gap-1 pr-2">
+      <div className="titlebar-no-drag ml-auto flex items-center gap-2 pr-2 max-[1200px]:flex-1 max-[1200px]:justify-end max-[1200px]:gap-1 max-[1200px]:[&>*:not(:first-child)]:shrink-0">
         <AccountMenu />
         <RankGuide />
         <RunningJobs />

@@ -95,7 +95,10 @@ export function AccountMenu() {
     }`;
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div
+      ref={wrapRef}
+      className={`relative ${isAll ? "shrink-0" : "min-w-[72px] max-[1200px]:max-w-[240px] max-[1200px]:flex-auto max-[1200px]:[contain:inline-size]"}`}
+    >
       <button
         ref={triggerRef}
         type="button"
@@ -104,7 +107,7 @@ export function AccountMenu() {
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className={`flex h-[33px] items-center gap-2 rounded-item border pl-1 pr-2.5 text-caption transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lol-crimson ${
-          isAll ? "whitespace-nowrap" : "max-w-[240px] max-[1200px]:max-w-[100px]"
+          isAll ? "whitespace-nowrap" : "w-full max-w-[240px]"
         } ${
           open
             ? "border-line-hover bg-card-active text-lol-text-bright"

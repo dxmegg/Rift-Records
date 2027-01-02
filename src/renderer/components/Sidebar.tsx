@@ -14,7 +14,7 @@ export const TABS: Record<string, string> = {
   "/ranking": "Ranking",
   "/online-records": "Records",
   "/tier-list/champions": "Best Champions",
-  "/tier-list/augments": "Most Picked",
+  "/tier-list/augments": "Most Picked Augments",
   "/tier-list/items": "Best Items",
   "/tier-list/runes": "Best Runes",
   "/misc": "Others’ picks",
