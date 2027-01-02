@@ -722,7 +722,7 @@ export function HomeDashboard({
               {selectedAccount && (
                 <SummonerIcon
                   iconId={selectedAccount.profileIconId ?? null}
-                  size={32}
+                  size={24}
                   className="rounded-tile bg-lol-dark object-cover"
                 />
               )}
