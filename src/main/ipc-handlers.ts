@@ -684,6 +684,8 @@ export function registerIpcHandlers() {
 
   setOutsideWriter(() => {
     if (lcu.isBackfillRunning()) return "Match history backfill";
+    // Mid-fetch it would store games again after a delete, or have an import mark them
+    if (lcu.isSyncing()) return "League sync";
     return currentTransfer();
   });
 

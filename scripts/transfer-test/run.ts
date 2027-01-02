@@ -980,6 +980,22 @@ assert.deepEqual(
   { puuid: ALICE, player: ALICE },
 );
 
+// A stranger in a game that lost its owner's row is not taken for another account
+db.prepare(
+  "UPDATE match_participants SET puuid = 'stranger', game_name = NULL WHERE game_id = 1002 AND participant_id = 1",
+).run();
+db.prepare("UPDATE games SET raw_gz = NULL WHERE game_id = 1002").run();
+const accountCount = db.prepare("SELECT COUNT(*) FROM summoner").pluck();
+const accountsBefore = accountCount.get();
+repairPuuids();
+assert.equal(accountCount.get(), accountsBefore);
+// Nor does a game move between two accounts that both played in it: Bob is listed first
+const ownerOf1003 = db.prepare("SELECT puuid FROM games WHERE game_id = 1003").pluck();
+db.prepare("UPDATE games SET puuid = ? WHERE game_id = 1003").run(ALICE);
+repairPuuids();
+assert.equal(ownerOf1003.get(), ALICE);
+db.prepare("UPDATE games SET puuid = ? WHERE game_id = 1003").run(BOB);
+
 // The repair job leaves every player's score in place, though it writes their rows again
 const scoredPlayers = () =>
   db.prepare("SELECT COUNT(*) FROM match_participants WHERE score IS NOT NULL").pluck().get();

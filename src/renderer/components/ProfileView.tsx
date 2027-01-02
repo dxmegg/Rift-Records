@@ -295,7 +295,12 @@ export function ProfileView({
               Math.max(dashboard.totalDeaths, 1)
             ).toFixed(2),
           },
-          { label: "Avg damage", value: formatNumber(Math.round(dashboard.avgDamageDealt)) },
+          {
+            label: "Avg damage",
+            value: dashboard.statsEligibleGames
+              ? formatNumber(Math.round(dashboard.avgDamageDealt))
+              : "—",
+          },
           {
             label: "Time played",
             value: formatPlaytimeExact(dashboard.totalDuration),

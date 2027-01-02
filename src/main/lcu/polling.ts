@@ -47,6 +47,10 @@ const POLL_INTERVAL_MS = 60_000;
 // insert the same games twice over.
 let syncing = false;
 
+export function isSyncing(): boolean {
+  return syncing;
+}
+
 let connectFailures = 0;
 let ticksToSkip = 0;
 

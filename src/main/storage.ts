@@ -6,6 +6,7 @@ import path from "path";
 import { setTransfer } from "./activity";
 import { waitForBackups, quickCheck } from "./backup";
 import { getDatabase } from "./db";
+import { SCHEMA_VERSION } from "./db/schema";
 import {
   getBackupDir,
   getDataDir,
@@ -99,6 +100,18 @@ async function checkedGames(file: string): Promise<number> {
   const db = new Database(file, { fileMustExist: true });
   try {
     return (db.prepare("SELECT COUNT(*) AS n FROM games").get() as { n: number }).n;
+  } finally {
+    db.close();
+  }
+}
+
+// A database this version cannot open would stop every later start
+function assertNotNewer(file: string): void {
+  const db = new Database(file, { fileMustExist: true });
+  try {
+    if ((db.pragma("user_version", { simple: true }) as number) > SCHEMA_VERSION) {
+      throw new Error("The database there was written by a newer version of Rift Records");
+    }
   } finally {
     db.close();
   }
@@ -254,6 +267,7 @@ export function changeDbFolder(win: BrowserWindow, reset: boolean): Promise<Stor
           }
         } else {
           await checkedGames(dest);
+          assertNotNewer(dest);
           forgetLadderConsent(dest);
         }
 

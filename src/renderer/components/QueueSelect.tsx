@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import {
   HIDDEN_QUEUE_IDS,
   isArenaQueue,
@@ -9,6 +9,7 @@ import {
 import { FilterSelect } from "./FilterSelect";
 import { ReadError } from "./ReadError";
 import { useActiveMode } from "../hooks/useActiveMode";
+import { useIpc } from "../hooks/useIpc";
 import { MODE_IDS, MODES } from "../lib/dataMode";
 import { useHistoryScopeQueue } from "../lib/historyScope";
 
@@ -39,31 +40,21 @@ export default function QueueSelect({
   variant?: "default" | "segmented";
   showSelected?: boolean;
 }) {
-  const [queues, setQueues] = useState<number[]>([]);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const scopedQueue = useHistoryScopeQueue();
   const [mode] = useActiveMode();
-  const visibleQueues = queues.filter(
+  const {
+    data: queues,
+    error,
+    refetch,
+  } = useIpc(
+    async () => (await window.api.getMatchFilterOptions({ queue: scopedQueue })).queues,
+    [scopedQueue],
+    true,
+    { resource: "queue-select", keepPreviousData: false },
+  );
+  const visibleQueues = (queues ?? []).filter(
     (queueId) => !HIDDEN_QUEUE_IDS.includes(queueId) && (!filter || filter(queueId)),
   );
-
-  useEffect(() => {
-    const fetchQueues = () =>
-      window.api
-        .getMatchFilterOptions({ queue: scopedQueue })
-        .then((o) => {
-          setQueues(o.queues);
-          setFailed(false);
-        })
-        .catch((err: unknown) => {
-          console.error("Could not load the queue filter:", err);
-          setFailed(true);
-        });
-    fetchQueues();
-    const unsub = window.api.onGamesUpdated(fetchQueues);
-    return unsub;
-  }, [scopedQueue, attempt]);
 
   // Clear the selection if new data leaves it without any matching games
   useEffect(() => {
@@ -82,10 +73,8 @@ export default function QueueSelect({
     showSelected && value !== undefined && !visibleQueues.includes(value)
       ? [value, ...visibleQueues]
       : visibleQueues;
-  if (mode === "all" && failed) {
-    return (
-      <ReadError text="Could not load the queue filter." onRetry={() => setAttempt(attempt + 1)} />
-    );
+  if (mode === "all" && error !== null) {
+    return <ReadError text="Could not load the queue filter." onRetry={refetch} />;
   }
   if (mode !== "all" || (options.length < 2 && !(showSelected && value !== undefined))) return null;
 

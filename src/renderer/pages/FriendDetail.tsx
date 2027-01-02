@@ -47,9 +47,18 @@ export default function FriendDetail() {
   );
   const champData = useChampionData();
   const itemData = useItemData();
-  const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("friends.timePeriod", "full");
+  const [savedPeriod, setSavedPeriod] = useViewState<HomeTimePeriod>("friends.timePeriod", "full");
   const [activeAccount] = useActiveAccount();
-  const account = activeAccount === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccount;
+  // Home's Friends card counts every account over Home's period, until either is changed here
+  const [homePeriod, setHomePeriod] = useState<HomeTimePeriod | undefined>(state?.homePeriod);
+  const [entryAccount] = useState(activeAccount);
+  const timePeriod = homePeriod ?? savedPeriod;
+  const setTimePeriod = (period: HomeTimePeriod) => {
+    setHomePeriod(undefined);
+    setSavedPeriod(period);
+  };
+  const fromHome = state?.homePeriod !== undefined && activeAccount === entryAccount;
+  const account = fromHome || activeAccount === ALL_ACCOUNTS_SENTINEL ? "all" : activeAccount;
   const [compare, setCompare] = useViewState("friendDetail.compare", false);
   const { data, loading, error, refetch } = useScopedIpc<TeammateDetail | null>(
     () =>

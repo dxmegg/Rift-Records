@@ -675,87 +675,6 @@ h3 {
     font: inherit;
   }
 
-  .tiles {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-    gap: 12px;
-  }
-
-  .tile {
-    --tile-accent: var(--theme-crimson);
-    position: relative;
-    overflow: hidden;
-    border: 1px solid var(--theme-border);
-    border-radius: var(--theme-radius-tile);
-    padding: 12px;
-    background: var(--theme-card);
-    transition:
-      background-color 80ms,
-      border-color 80ms;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .tile:hover {
-    background: var(--theme-card-hover);
-    border-color: var(--theme-border-hover);
-  }
-
-  .tile-icon {
-    display: inline-flex;
-    align-self: flex-start;
-    border: 1px solid color-mix(in srgb, var(--tile-accent) 42%, transparent);
-    border-radius: var(--theme-radius-tile);
-    padding: 3px;
-  }
-
-  .tile b {
-    font-family: var(--theme-font-display, inherit);
-    font-size: 15px;
-    font-weight: 600;
-  }
-
-  .tile-dot {
-    display: inline-block;
-    width: 5px;
-    height: 5px;
-    margin: 0 7px 2px 0;
-    transform: rotate(45deg);
-    background: var(--tile-accent);
-  }
-
-  .tile small {
-    color: var(--theme-foreground-muted);
-    font-size: 12px;
-  }
-
-  .tier {
-    font-family: var(--theme-font-display, inherit);
-    font-size: 12px;
-    line-height: 1;
-    font-weight: 700;
-    padding: 3px 7px;
-    border-radius: var(--theme-radius-item);
-    align-self: flex-start;
-    letter-spacing: 0.4px;
-  }
-
-  .tier.S {
-    background: var(--theme-rank-silver);
-    color: #1b1b22;
-  }
-
-  .tier.G {
-    background: var(--theme-gold);
-    color: #241705;
-  }
-
-  .tier.P {
-    background: var(--theme-violet);
-    color: #150c33;
-  }
-
   .svgc {
     width: 100%;
     height: auto;
@@ -821,7 +740,6 @@ html
     .cursor-pointer,
     .app-tile,
     .glass-card,
-    .tile,
     tbody tr,
     tbody td,
     aside svg,

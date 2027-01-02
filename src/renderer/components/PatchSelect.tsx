@@ -1,26 +1,28 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { formatPatch } from "../lib/format";
 import { FilterSelect } from "./FilterSelect";
+import { useIpc } from "../hooks/useIpc";
+
+const NO_PATCHES: string[] = [];
 
 // Patches with saved games, newest first
 export function usePatches(): string[] {
-  const [patches, setPatches] = useState<string[]>([]);
-
-  useEffect(() => {
-    const fetchPatches = () =>
-      window.api.getMatchFilterOptions().then((o) => {
-        const latest = [...o.patches].sort((a, b) => {
+  const { data } = useIpc(
+    async () => {
+      const { patches } = await window.api.getMatchFilterOptions();
+      return [...patches]
+        .sort((a, b) => {
           const [aMajor, aMinor] = a.split(".").map(Number);
           const [bMajor, bMinor] = b.split(".").map(Number);
           return bMajor - aMajor || bMinor - aMinor;
-        });
-        setPatches(latest.slice(0, 15));
-      });
-    fetchPatches();
-    const unsub = window.api.onGamesUpdated(fetchPatches);
-    return unsub;
-  }, []);
-  return patches;
+        })
+        .slice(0, 15);
+    },
+    [],
+    true,
+    { resource: "patches" },
+  );
+  return data ?? NO_PATCHES;
 }
 
 export default function PatchSelect({

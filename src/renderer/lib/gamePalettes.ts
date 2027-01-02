@@ -51,23 +51,6 @@ export function rarityOf(rarity: string | undefined) {
   );
 }
 
-export const runeTrees = {
-  colors: {
-    Precision: "#D6A84F",
-    Domination: "#E04F5F",
-    Sorcery: "#4AA3F5",
-    Resolve: "#52A675",
-    Inspiration: "#A783E8",
-  },
-  // Card accents; tint is a fixed rgba, not derived from color
-  accents: [
-    { color: "#E5483F", tint: "rgba(229,72,63,0.08)" },
-    { color: "#C9A45C", tint: "rgba(201,164,92,0.08)" },
-    { color: "#22C55E", tint: "rgba(34,197,94,0.08)" },
-    { color: "#3B82F6", tint: "rgba(59,130,246,0.08)" },
-  ],
-  fallback: "#94A3B8",
-} as const;
 export const abilityText = {
   magicdamage: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#4ab3f5)]",
   magic: "text-[color:color-mix(in_srgb,black_calc(100%_-_var(--theme-game-mix)),#4ab3f5)]",

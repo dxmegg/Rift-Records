@@ -148,6 +148,10 @@ function insertTrackedStatement() {
 type TrackedOnlyResult = "inserted" | "duplicate" | "no-owner-row";
 
 export function insertTrackedStatsOnly(gameId: number, puuid: string): TrackedOnlyResult {
+  // Before the rows are read and scored: Repair asks this of every saved game
+  const stored = db.prepare("SELECT 1 FROM tracked_game_stats WHERE game_id = ? AND puuid = ?");
+  if (stored.get(gameId, puuid)) return "duplicate";
+
   const rows = db
     .prepare(`
       SELECT game_id, participant_id, puuid, team_id, champion_id, win,

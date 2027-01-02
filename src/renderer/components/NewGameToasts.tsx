@@ -77,7 +77,7 @@ export function NewGameToasts() {
           const parts = [
             queueLabel(game.queue_id),
             getChampionName(champions.current, stats.champion_id),
-            stats.win ? "Win" : "Loss",
+            game.is_remake ? "Remake" : stats.win ? "Win" : "Loss",
           ];
           show("New game added", parts.join(" · "), `/match/${gameId}`, stats.champion_id);
         })

@@ -36,6 +36,7 @@ import { useActiveAccount } from "../hooks/useActiveAccount";
 import { useActiveMode } from "../hooks/useActiveMode";
 import { useScopedIpc } from "../hooks/useIpc";
 import { LoadingSkeleton } from "../components/LoadingSkeleton";
+import { ReadError } from "../components/ReadError";
 import { MATCH_HISTORY_PAGE_SIZE } from "../lib/navigationPrefetch";
 import { useMatches } from "../hooks/useMatches";
 import { useLcuStatus } from "../hooks/useLcuStatus";
@@ -136,7 +137,11 @@ export default function MatchHistoryTab() {
     presetReset,
     true,
   );
-  const { data: summary } = useScopedIpc(
+  const {
+    data: summary,
+    error: summaryError,
+    refetch: retrySummary,
+  } = useScopedIpc(
     () => window.api.getMatchSummary({ ...filters, ...range }),
     [
       championFilter,
@@ -152,7 +157,11 @@ export default function MatchHistoryTab() {
     true,
     { resource: "match-history-summary", keepPreviousData: false },
   );
-  const { data: tags } = useScopedIpc(() => window.api.getMatchTags(), [], true, {
+  const {
+    data: tags,
+    error: tagsError,
+    refetch: retryTags,
+  } = useScopedIpc(() => window.api.getMatchTags(), [], true, {
     resource: "match-history-tags",
   });
 
@@ -379,7 +388,7 @@ export default function MatchHistoryTab() {
         large
         title="Match History"
         artKey="Ashe"
-        actions={
+        titleActions={
           <MatchCalendar filters={filters} selected={selectedDay} onChange={setSelectedDay} />
         }
         stats={
@@ -452,6 +461,12 @@ export default function MatchHistoryTab() {
       />
 
       <div className="flex flex-col">
+        {(summaryError !== null || tagsError !== null) && (
+          <ReadError
+            text="Could not load the match summary or tags."
+            onRetry={() => Promise.all([retrySummary(), retryTags()])}
+          />
+        )}
         <div
           data-surface="operate"
           className="mb-2 flex flex-wrap items-center gap-2 rounded-panel border border-line bg-lol-card p-3"

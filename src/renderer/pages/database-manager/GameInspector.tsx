@@ -165,7 +165,13 @@ function RecentGames({ onOpen }: { onOpen: (id: number) => void }) {
   );
 }
 
+// Keyed by id, so one game's rebuild, delete and error notes never carry over to the next
 export default function GameInspector() {
+  const { gameId } = useParams();
+  return <Inspector key={gameId ?? ""} />;
+}
+
+function Inspector() {
   const { gameId: param } = useParams();
   return <GameDetails key={param} param={param} />;
 }

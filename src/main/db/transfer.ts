@@ -574,7 +574,7 @@ function importLegacyData(data: any): ImportResult {
       total++;
       const puuid = game._ownerPuuid || data.summoners?.[0]?.puuid;
       if (!puuid || isDeletedGame(game.gameId)) continue;
-      if (insertGameFull(game, puuid, "lcu")) imported++;
+      if (insertLegacyGame(game, puuid)) imported++;
     }
     return { imported, total, skipped: total - imported };
   }
@@ -587,13 +587,25 @@ function importLegacyData(data: any): ImportResult {
   let total = 0;
   for (const game of games) {
     total++;
-    if (!isDeletedGame(game.gameId) && insertGameFull(game, puuid, "lcu")) imported++;
+    if (!isDeletedGame(game.gameId) && insertLegacyGame(game, puuid)) imported++;
   }
   return { imported, total, skipped: total - imported };
 }
 
+// One unreadable game in an old file does not stop the rest
+function insertLegacyGame(game: any, puuid: string): boolean {
+  try {
+    return insertGameFull(game, puuid, "lcu");
+  } catch (err) {
+    console.warn("[db] legacy game restore failed:", { gameId: game?.gameId, error: String(err) });
+    return false;
+  }
+}
+
 // Merge portable goals and preserve accounts hidden on this computer.
 function importedSetting(key: string, value: unknown): unknown {
+  // A history walk interrupted here is not finished by what another copy says
+  if (key.startsWith("backfill_complete_") && getSetting(key) === "0") return "0";
   if (key === PERSONAL_GOALS_KEY) return mergePersonalGoals(getSetting(key), value);
   if (key !== "hidden_accounts") return value;
   const list = (json: unknown): unknown[] => {
@@ -629,13 +641,20 @@ function rowRestorer(table: string): (data: Record<string, unknown>) => void {
   const columns = (db.pragma(`table_info(${table})`) as { name: string }[]).map((c) => c.name);
   // One prepared statement per set of columns: a backup holds millions of timeline rows
   const statements = new Map<string, Statement>();
+  // Live and post-game rows cannot be downloaded again: an older file must not replace them
+  const dated = columns.includes("recorded_at");
   return (data) => {
     const present = columns.filter((column) => data[column] !== undefined);
     const key = present.join(", ");
     let statement: Statement | undefined = statements.get(key);
     if (!statement) {
       statement = db.prepare(
-        `INSERT OR REPLACE INTO ${table} (${key}) VALUES (${present.map(() => "?").join(", ")})`,
+        `INSERT ${dated ? "" : "OR REPLACE "}INTO ${table} (${key}) VALUES (${present.map(() => "?").join(", ")})${
+          dated
+            ? ` ON CONFLICT DO UPDATE SET ${present.map((c) => `${c} = excluded.${c}`).join(", ")}
+               WHERE excluded.recorded_at >= recorded_at`
+            : ""
+        }`,
       ) as Statement;
       statements.set(key, statement);
     }
@@ -1237,14 +1256,18 @@ export function repairPuuids(rebuilt = false): {
   // Step 2: Sort puuids by frequency (most games first)
   const sortedPuuids = Array.from(puuidToGames.entries()).sort((a, b) => b[1].size - a[1].size);
 
-  // Step 3: Greedily identify user accounts — a puuid is a user account if it
-  // never co-occurs in the same game as an already-identified user account.
-  // This filters out friends (who always appear alongside a user account)
-  // while correctly identifying alt accounts (which never share a game).
-  // Seed with owned accounts so the first candidate must co-occur before admission.
+  // Step 3: Greedily identify user accounts — a puuid is a user account if some
+  // game was stored for it and it never co-occurs with an already-identified one.
+  // This filters out friends (who appear alongside a user account) while still
+  // finding alt accounts (which never share a game). Without the first condition
+  // any stranger in a game that lost its owner's row would pass for an alt.
+  const gameOwners = new Set(
+    db.prepare("SELECT DISTINCT puuid FROM games").pluck().all() as string[],
+  );
   const userPuuids = new Set<string>(knownAccounts);
 
   for (const [puuid, gameIds] of sortedPuuids) {
+    if (!gameOwners.has(puuid)) continue;
     let coOccurs = false;
     for (const gameId of gameIds) {
       const puuidsInGame = gameToPuuids.get(gameId)!;
@@ -1266,19 +1289,20 @@ export function repairPuuids(rebuilt = false): {
   const updateStmt = db.prepare("UPDATE games SET puuid = ? WHERE game_id = ?");
   let repairedGames = 0;
 
+  const ownerStmt = db.prepare("SELECT puuid FROM games WHERE game_id = ?").pluck();
   const repairTx = db.transaction(() => {
     for (const [gameId, puuidsInGame] of gameToPuuids) {
-      for (const puuid of puuidsInGame) {
+      // A game already held by one of the accounts in it stays with that one
+      const owner = ownerStmt.get(gameId) as string;
+      const held = userPuuids.has(owner) && puuidsInGame.has(owner);
+      for (const puuid of held ? [owner] : puuidsInGame) {
         if (userPuuids.has(puuid)) {
           // Two independent repairs, deliberately not gated on each other. A game
           // can have the right games.puuid and still be missing its tracked row —
           // that is the exact shape left behind by an older Repair that reassigned
           // ownership without touching tracked_game_stats. The guard only affects
           // the counter: a pass that changes nothing must report zero.
-          const before = db.prepare("SELECT puuid FROM games WHERE game_id = ?").get(gameId) as
-            | { puuid: string }
-            | undefined;
-          const puuidChanged = before?.puuid !== puuid;
+          const puuidChanged = owner !== puuid;
           if (puuidChanged) {
             updateStmt.run(puuid, gameId);
           }

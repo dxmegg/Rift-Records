@@ -257,6 +257,9 @@ export function TrendsView({
     </div>
   );
 
+  // The other tabs read their own data; these show the previous scope's until the reply arrives
+  const stale =
+    refreshing && ["overview", "performance", "habits", "activity", "history"].includes(tab);
   const frame = (body: ReactNode) => (
     <div
       data-surface="operate"
@@ -319,9 +322,9 @@ export function TrendsView({
         {bar}
         <div
           className="flex flex-col gap-5"
-          data-stale-data={refreshing && tab === "overview"}
-          aria-busy={refreshing && tab === "overview"}
-          inert={refreshing && tab === "overview"}
+          data-stale-data={stale}
+          aria-busy={stale}
+          inert={stale}
         >
           {body}
         </div>

@@ -39,6 +39,7 @@ export function StatHeader({
   busy = false,
   chips,
   actions,
+  titleActions,
   variant = "card",
   aboveStats,
   large = false,
@@ -63,6 +64,7 @@ export function StatHeader({
   busy?: boolean;
   chips?: ReactNode;
   actions?: ReactNode;
+  titleActions?: ReactNode;
   // Between the title and the numbers, e.g. a row of art cards
   aboveStats?: ReactNode;
 }) {
@@ -75,6 +77,7 @@ export function StatHeader({
   const place = championId == null && !artPicker ? header.place : undefined;
   const splash = useSplashSrc(place ? undefined : key, key && CHAMPION_SPLASH_URL(key));
   const src = place ?? splash;
+  const picker = artPicker ?? header.picker;
   return (
     <section className="on-art relative -mx-[var(--rr-gutter)] -mt-4 shrink-0">
       <div className="hero-art">
@@ -105,11 +108,23 @@ export function StatHeader({
         <div
           className={`min-w-0 ${large ? "mb-2" : ""} ${titleSpacing === "roomy" ? "pt-[var(--theme-space-gap)]" : titleSpacing === "normal" ? "pt-3" : ""}`}
         >
-          <h1
-            className={`text-[length:var(--rr-display)] font-[650] leading-[1.01] text-lol-text-bright ${large ? "tracking-[-0.068em]" : "tracking-[-0.079em]"}`}
+          <div
+            className={
+              titleActions ? "flex flex-wrap items-center justify-between gap-3" : undefined
+            }
           >
-            {title}
-          </h1>
+            <h1
+              className={`text-[length:var(--rr-display)] font-[650] leading-[1.01] text-lol-text-bright ${large ? "tracking-[-0.068em]" : "tracking-[-0.079em]"}`}
+            >
+              {title}
+            </h1>
+            {titleActions && (
+              <div className="relative z-30 ml-auto flex flex-wrap items-center gap-2">
+                {titleActions}
+                {picker}
+              </div>
+            )}
+          </div>
           {subtitle && (
             <p
               className={
@@ -184,7 +199,7 @@ export function StatHeader({
           </dl>
         )}
       </div>
-      <div className="absolute right-3 top-3 z-30">{artPicker ?? header.picker}</div>
+      {!titleActions && <div className="absolute right-3 top-3 z-30">{picker}</div>}
     </section>
   );
 }

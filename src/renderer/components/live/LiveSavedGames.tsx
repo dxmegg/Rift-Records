@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { MatchListItem } from "../../../shared/api";
 import { QUEUE_LABELS } from "../../../shared/queues";
 import { formatNumber, formatTimeAgo, gameEndedAt } from "../../lib/format";
 import { fmtClock, kdaRatio } from "../../lib/live";
 import ChampionIcon from "../ChampionIcon";
 import { Panel } from "../Panel";
+import { ReadError } from "../ReadError";
+import { useIpc } from "../../hooks/useIpc";
 import { Title } from "./shared";
 
 const PAGE = 10;
@@ -13,32 +14,22 @@ const PAGE = 10;
 // Finished games stored in the local database, newest first. Sits at the very bottom of the tab.
 export function LiveSavedGames() {
   const [limit, setLimit] = useState(PAGE);
-  const [matches, setMatches] = useState<MatchListItem[]>([]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const load = () =>
-      window.api
-        .getHomeMatchList("all", undefined, limit)
-        .then((p) => {
-          if (!cancelled) setMatches(p.matches);
-        })
-        .catch(() => {});
-    void load();
-    const off = window.api.onGamesUpdated(() => void load());
-    return () => {
-      cancelled = true;
-      off();
-    };
-  }, [limit]);
+  const { data, error, refetch } = useIpc(
+    async () => (await window.api.getHomeMatchList("all", undefined, limit)).matches,
+    [limit],
+    true,
+    { resource: "live-saved-games" },
+  );
+  const matches = data ?? [];
 
   return (
     <Panel variant="tile" accent="var(--color-lol-text)">
       <Title aside={<span className="text-body text-lol-text">{matches.length} shown</span>}>
         Saved games
       </Title>
+      {error !== null && <ReadError text="Could not load the saved games." onRetry={refetch} />}
       {matches.length === 0 ? (
-        <p className="text-body text-lol-text">No finished games saved yet.</p>
+        data && <p className="text-body text-lol-text">No finished games saved yet.</p>
       ) : (
         <div className="flex flex-col">
           {matches.map((m) => {

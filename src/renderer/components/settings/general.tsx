@@ -9,6 +9,7 @@ import { useAppearance } from "../../hooks/useAppearance";
 import { setRestoreScroll, useRestoreScroll } from "../../lib/restoreScroll";
 import { invalidateMatchPages } from "../../hooks/useMatches";
 import { useChampionData } from "../../hooks/useChampions";
+import { useIpc } from "../../hooks/useIpc";
 import { ACCENTS, BRIGHTNESS_MAX, BRIGHTNESS_MIN, DENSITIES, SCALES } from "../../lib/appearance";
 import { CHAMPION_SPLASH_URL } from "../../lib/constants";
 import { FilterChip } from "../FilterChip";
@@ -30,9 +31,11 @@ export function useGeneralSettings() {
   const [autoStartSupported, setAutoStartSupported] = useState(false);
   const [minimizeToTray, setMinimizeToTray] = useState(true);
   // Every queue with games stored, and the subset the user has switched off
-  const [queues, setQueues] = useState<number[]>([]);
-  const [queuesFailed, setQueuesFailed] = useState(false);
-  const [queuesAttempt, setQueuesAttempt] = useState(0);
+  const {
+    data: queues,
+    error: queuesError,
+    refetch: retryQueues,
+  } = useIpc(() => window.api.getStoredQueues(), [], true, { resource: "settings-stored-queues" });
   const [hiddenQueues, setHiddenQueues] = useState<Set<number>>(new Set());
   const [hideRemakes, setHideRemakes] = useState(false);
   const [rememberFilters, setRememberFilters] = useState(true);
@@ -75,24 +78,6 @@ export function useGeneralSettings() {
     setLadder(!ladder);
     await window.api.setSetting("ladder_enabled", String(!ladder));
   }, [ladder]);
-
-  // Kept current the same way the queue dropdown is: a game from a queue that
-  // wasn't in the database yet adds a switch for it without a reload.
-  useEffect(() => {
-    const fetchQueues = () =>
-      window.api
-        .getStoredQueues()
-        .then((stored) => {
-          setQueues(stored);
-          setQueuesFailed(false);
-        })
-        .catch((err: unknown) => {
-          console.error("Could not load the stored queues:", err);
-          setQueuesFailed(true);
-        });
-    fetchQueues();
-    return window.api.onGamesUpdated(fetchQueues);
-  }, [queuesAttempt]);
 
   const handleAutoStartToggle = useCallback(async () => {
     const next = !autoStart;
@@ -140,9 +125,9 @@ export function useGeneralSettings() {
     autoStart,
     autoStartSupported,
     minimizeToTray,
-    queues,
-    queuesFailed,
-    retryQueues: () => setQueuesAttempt((n) => n + 1),
+    queues: queues ?? [],
+    queuesFailed: queuesError !== null,
+    retryQueues,
     hiddenQueues,
     hideRemakes,
     rememberFilters,

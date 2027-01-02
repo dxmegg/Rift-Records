@@ -138,7 +138,7 @@ export async function startPresence(win: BrowserWindow): Promise<void> {
     detail:
       "Rift Records can share its online status and your selected Riot ID, if available, with the developer while it is running. You can turn sharing off at any time in Settings → General.",
     buttons: ["Share status", "Turn off"],
-    defaultId: 0,
+    defaultId: 1,
     cancelId: -1,
   });
   if (answer < 0) return;

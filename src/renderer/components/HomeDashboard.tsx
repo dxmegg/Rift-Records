@@ -1491,7 +1491,7 @@ export function HomeDashboard({
                 <Link
                   key={friend.key}
                   to={`/friends/${encodeURIComponent(friend.key)}`}
-                  state={{ homeQueue: queue ?? null }}
+                  state={{ homeQueue: queue ?? null, homePeriod: timePeriod }}
                   className="flex min-w-0 items-center gap-2 rounded-tile px-1.5 py-1 transition-colors hover:bg-white/[0.05]"
                 >
                   <SummonerIcon iconId={friend.profileIcon} size={40} className="rounded-tile" />
