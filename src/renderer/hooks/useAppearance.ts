@@ -17,10 +17,6 @@ export function initAppearance(stored: unknown[]) {
   applyAppearance(current);
   // Always: Chromium remembers the last zoom, which a restored setting would not undo
   window.api?.setZoom(current.scale / 100);
-  // "System" follows Windows while the app is open
-  window
-    .matchMedia("(prefers-color-scheme: light)")
-    .addEventListener("change", () => applyAppearance(current));
 }
 
 function subscribe(onChange: () => void) {

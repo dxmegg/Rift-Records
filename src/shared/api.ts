@@ -3172,7 +3172,13 @@ export interface GroupDetail {
     champions: { championId: number; games: number; wins: number }[];
   }[];
   // Newest first; the champions follow the order of the members
-  games: { game_id: number; game_creation: number; win: number; champions: number[] }[];
+  games: {
+    game_id: number;
+    account?: string;
+    game_creation: number;
+    win: number;
+    champions: number[];
+  }[];
 }
 
 // Your deaths over many games

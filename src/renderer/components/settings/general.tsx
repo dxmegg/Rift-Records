@@ -6,16 +6,10 @@ import { QUEUE_LABELS } from "../../../shared/queues";
 import { LADDER_SITE_URL } from "../../../shared/ladder";
 import { setRemembering } from "../../lib/viewState";
 import { useAppearance } from "../../hooks/useAppearance";
+import { setRestoreScroll, useRestoreScroll } from "../../lib/restoreScroll";
 import { invalidateMatchPages } from "../../hooks/useMatches";
 import { useChampionData } from "../../hooks/useChampions";
-import {
-  ACCENTS,
-  BRIGHTNESS_MAX,
-  BRIGHTNESS_MIN,
-  DENSITIES,
-  THEMES,
-  SCALES,
-} from "../../lib/appearance";
+import { ACCENTS, BRIGHTNESS_MAX, BRIGHTNESS_MIN, DENSITIES, SCALES } from "../../lib/appearance";
 import { CHAMPION_SPLASH_URL } from "../../lib/constants";
 import { FilterChip } from "../FilterChip";
 import { useMostPlayedChampionId } from "../StatHeader";
@@ -42,6 +36,7 @@ export function useGeneralSettings() {
   // Null while this build cannot send to the ranking: no switch then
   const [ladder, setLadder] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -51,21 +46,26 @@ export function useGeneralSettings() {
       window.api.getSetting("hidden_queues"),
       window.api.getSetting("hide_remakes"),
       window.api.getSetting("remember_filters"),
-    ]).then(([startup, startupSupported, tray, hidden, remakes, remember]) => {
-      setAutoStart(startup === "true");
-      setAutoStartSupported(startupSupported);
-      setMinimizeToTray(tray !== "false");
-      setHiddenQueues(new Set(hidden ? hidden.split(",").map(Number) : []));
-      setHideRemakes(remakes === "true");
-      setRememberFilters(remember !== "false");
-      setLoaded(true);
-    });
+    ])
+      .then(([startup, startupSupported, tray, hidden, remakes, remember]) => {
+        setAutoStart(startup === "true");
+        setAutoStartSupported(startupSupported);
+        setMinimizeToTray(tray !== "false");
+        setHiddenQueues(new Set(hidden ? hidden.split(",").map(Number) : []));
+        setHideRemakes(remakes === "true");
+        setRememberFilters(remember !== "false");
+        setLoaded(true);
+      })
+      .catch((err: unknown) => {
+        console.error("Could not load the settings:", err);
+        setFailed(true);
+      });
   }, []);
 
   useEffect(() => {
-    Promise.all([window.api.isLadderAvailable(), window.api.getSetting("ladder_enabled")]).then(
-      ([available, enabled]) => setLadder(available ? enabled === "true" : null),
-    );
+    Promise.all([window.api.isLadderAvailable(), window.api.getSetting("ladder_enabled")])
+      .then(([available, enabled]) => setLadder(available ? enabled === "true" : null))
+      .catch((err: unknown) => console.error("Could not read the ranking setting:", err));
   }, []);
 
   const handleLadderToggle = useCallback(async () => {
@@ -123,6 +123,7 @@ export function useGeneralSettings() {
 
   return {
     loaded,
+    failed,
     autoStart,
     autoStartSupported,
     minimizeToTray,
@@ -324,6 +325,7 @@ export function GeneralSections({ settings }: { settings: ReturnType<typeof useG
 // Look of the program: motion
 export function AppearanceSections() {
   const [appearance, setAppearance] = useAppearance();
+  const restoreScroll = useRestoreScroll();
   const sample = useChampionData()[useMostPlayedChampionId() ?? 0]?.key ?? "Ahri";
 
   return (
@@ -339,11 +341,14 @@ export function AppearanceSections() {
               onChange={() => setAppearance({ motion: !appearance.motion })}
             />
           </Row>
-          <Row title="Theme" text="System follows the light or dark setting of Windows.">
-            <Choice
-              options={THEMES}
-              value={appearance.theme}
-              onChange={(theme) => setAppearance({ theme })}
+          <Row
+            title="Restore list position"
+            text="Return to the same place when going back to a list."
+          >
+            <Switch
+              label="Restore list position"
+              checked={restoreScroll}
+              onChange={() => setRestoreScroll(!restoreScroll)}
             />
           </Row>
           <Row title="Accent colour" text="Win and loss colours stay the same.">

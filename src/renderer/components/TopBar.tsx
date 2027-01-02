@@ -1,5 +1,5 @@
-import { ChevronDown, Ellipsis, FlaskConical } from "lucide-react";
-import { ModeTiles } from "./Rail";
+import { ChevronDown, ChevronRight, Ellipsis, FlaskConical, Gamepad2 } from "lucide-react";
+import { ModeTiles, RankGuide } from "./Rail";
 import { TABS, WIP_PATHS, isPathActive } from "./Sidebar";
 import { Popover, PopoverTrigger, PopoverContent } from "./ui/popover";
 import { useChampionData } from "../hooks/useChampions";
@@ -16,8 +16,9 @@ import { useAppBusy } from "../hooks/useAppBusy";
 import { useLcuStatus } from "../hooks/useLcuStatus";
 import { useDevMode } from "../hooks/useDevMode";
 import type { LcuStatus } from "../lib/types";
-import { ChevronLeftIcon, PanelLeftIcon, RefreshIcon, SettingsIcon, SparklesIcon } from "./icons";
+import { ChevronLeftIcon, RefreshIcon, SettingsIcon, SparklesIcon } from "./icons";
 import { WindowControls } from "./WindowControls";
+import die from "../../../assets/die.png";
 
 const STATUS_DOT: Record<LcuStatus, string> = {
   connected: "bg-lol-win",
@@ -88,17 +89,23 @@ const STATUS_TINT: Record<LcuStatus, string> = {
   disconnected: "border-lol-loss/30 bg-lol-loss/10",
 };
 
-export function TopBar({
-  collapsed,
-  onToggleSidebar,
-}: {
-  collapsed: boolean;
-  onToggleSidebar: () => void;
-}) {
+export function TopBar() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  // The router keeps its position in history.state.idx; 0 means this is the window's first page
-  const canGoBack = ((window.history.state as { idx?: number } | null)?.idx ?? 0) > 0;
+  // Electron retains these entries across reloads. Only route within this app document.
+  const navigation = (
+    window as Window & {
+      navigation?: {
+        currentEntry: NavigationHistoryEntry | null;
+        entries(): NavigationHistoryEntry[];
+      };
+    }
+  ).navigation;
+  const position = navigation?.currentEntry?.index ?? -1;
+  const entries = navigation?.entries() ?? [];
+  const appUrl = window.location.href.split("#", 1)[0];
+  const canGoBack = position > 0 && entries[position - 1]?.url?.split("#", 1)[0] === appUrl;
+  const canGoForward = position >= 0 && entries[position + 1]?.url?.split("#", 1)[0] === appUrl;
   const segment = pathname.split("/")[1] ?? "";
   const [devMode] = useDevMode();
   const onDev = WIP_PATHS.some((to) => isPathActive(pathname, to));
@@ -128,17 +135,10 @@ export function TopBar({
   }, []);
 
   return (
-    <header className="titlebar-drag relative z-30 flex h-[var(--rr-titlebar)] w-full shrink-0 items-center gap-2 border-b border-line bg-topbar pl-3">
-      <button
-        type="button"
-        onClick={onToggleSidebar}
-        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        aria-pressed={collapsed}
-        className={iconButtonClass(false)}
-      >
-        <PanelLeftIcon className="h-[19px] w-[19px]" />
-      </button>
+    <header className="titlebar-drag relative z-30 flex h-[var(--rr-titlebar)] w-full shrink-0 items-center gap-2 max-[1200px]:h-auto max-[1200px]:min-h-[var(--rr-titlebar)] max-[1200px]:flex-wrap max-[1200px]:gap-1 border-b border-line bg-topbar pl-3">
+      <NavLink to="/home" title="Home" aria-label="Home" className="titlebar-no-drag shrink-0">
+        <img src={die} alt="" className="size-8" />
+      </NavLink>
       <button
         type="button"
         onClick={() => navigate(-1)}
@@ -149,14 +149,29 @@ export function TopBar({
       >
         <ChevronLeftIcon className="h-[19px] w-[19px]" />
       </button>
+      <button
+        type="button"
+        onClick={() => navigate(1)}
+        disabled={!canGoForward}
+        title="Forward"
+        aria-label="Forward"
+        className={`${iconButtonClass(false)} disabled:opacity-40 disabled:hover:bg-lol-card`}
+      >
+        <ChevronRight className="h-[19px] w-[19px]" />
+      </button>
       <div className={`${PILL} ${STATUS_TINT[status]} ${backfilling ? "pr-1.5" : ""}`}>
-        <span className={`h-2 w-2 rounded-full ${STATUS_DOT[status]}`} />
-        {STATUS_LABEL[status]}
+        <span role="status" className="flex items-center gap-2">
+          <Gamepad2 aria-hidden className="size-3.5 shrink-0" />
+          <span>League</span>
+          <span aria-hidden className={`size-2 rounded-full ${STATUS_DOT[status]}`} />
+          <span>{STATUS_LABEL[status]}</span>
+        </span>
         {backfilling && (
           <button
             type="button"
+            aria-label="Cancel match download"
             onClick={() => window.api.cancelBackfill()}
-            className="ml-1 rounded-item bg-button px-3 py-0.5 text-caption font-semibold text-on-button hover:opacity-90"
+            className="ml-1 rounded-item bg-button px-3 py-0.5 text-caption font-semibold text-on-button hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lavender"
           >
             Cancel
           </button>
@@ -166,7 +181,7 @@ export function TopBar({
       <Popover open={scopeOpen} onOpenChange={setScopeOpen}>
         <PopoverTrigger
           className={`${PILL} border-lavender/30 bg-lavender/10 outline-none hover:border-lavender/55 hover:bg-lavender/20 focus-visible:ring-2 focus-visible:ring-lavender`}
-          aria-label="Match scope"
+          aria-label={`Match scope, ${MODES[mode].label}`}
         >
           <span className="h-1.5 w-1.5 rounded-full bg-lavender" />
           {MODES[mode].label}
@@ -196,8 +211,9 @@ export function TopBar({
         </div>
       )}
 
-      <div className="titlebar-no-drag ml-auto flex items-center gap-2 pr-2">
+      <div className="titlebar-no-drag ml-auto flex items-center gap-2 max-[1200px]:gap-1 pr-2">
         <AccountMenu />
+        <RankGuide />
         <RunningJobs />
         <NotificationCenter />
         <UpdateButton />

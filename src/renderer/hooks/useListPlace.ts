@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigationType } from "react-router-dom";
 import { SCROLL_PAGE } from "../components/ScrollMore";
+import { restoreScrollEnabled } from "../lib/restoreScroll";
 
 type Place = { filters: string; shown: number; top: number };
 
@@ -10,7 +11,9 @@ const places = new Map<string, Place>();
 // `filters` names what the list shows; a change starts it again from the first page
 export function useListPlace(name: string, filters: string, ready: boolean) {
   const goingBack = useNavigationType() === "POP";
-  const [left] = useState(() => (goingBack ? places.get(name) : undefined));
+  const [left] = useState(() =>
+    goingBack && restoreScrollEnabled() ? places.get(name) : undefined,
+  );
   const [page, setPage] = useState({
     filters,
     shown: left?.filters === filters ? left.shown : SCROLL_PAGE,
@@ -30,7 +33,10 @@ export function useListPlace(name: string, filters: string, ready: boolean) {
     // Also without scrolling, or an older, deeper position would be restored
     save();
     scroller.addEventListener("scroll", save, { passive: true });
-    return () => scroller.removeEventListener("scroll", save);
+    return () => {
+      save();
+      scroller.removeEventListener("scroll", save);
+    };
   }, [name, filters, ready, page.shown, left]);
 
   return {

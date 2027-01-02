@@ -1,8 +1,8 @@
 import { Suspense, useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import RecoveryBanner from "./RecoveryBanner";
-import { Rail, useSidebarCollapsed } from "./Rail";
 import { TopBar } from "./TopBar";
+import { NavigationBar } from "./NavigationBar";
 import { NewGameToasts } from "./NewGameToasts";
 import { ConfirmHost } from "./ConfirmHost";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -30,7 +30,6 @@ function ResetPageScroll({
 
 export function AppShell() {
   const { pathname } = useLocation();
-  const [collapsed, toggleCollapsed] = useSidebarCollapsed();
   // The page area's width drives the reference's proportional sizes (--cw, see global.css)
   const areaRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -90,9 +89,9 @@ export function AppShell() {
 
   return (
     <div className="relative flex h-full w-full min-h-0 bg-bg-base">
-      <Rail collapsed={collapsed} />
       <div ref={areaRef} className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <TopBar collapsed={collapsed} onToggleSidebar={toggleCollapsed} />
+        <TopBar />
+        <NavigationBar />
         <RecoveryBanner />
         <main
           ref={mainRef}

@@ -20,7 +20,7 @@ import { useScopedIpc } from "../hooks/useIpc";
 import { useViewState } from "../hooks/useViewState";
 import { ALL_ACCOUNTS_SENTINEL } from "../lib/accountsEvent";
 import { formatDate, formatGames, formatTimeAgo, kdaRatio } from "../lib/format";
-import { useHistoryScopeQueue } from "../lib/historyScope";
+import { useScopedQueue } from "../lib/historyScope";
 import { runningWinRate } from "../lib/trendStats";
 
 const CHAMPIONS_SHOWN = 5;
@@ -28,7 +28,8 @@ const CHAMPIONS_SHOWN = 5;
 // One regular group: the games its members played on your team
 export default function GroupDetail() {
   const { id = "" } = useParams();
-  const queue = useHistoryScopeQueue();
+  const [localQueue] = useViewState<number | undefined>("friendsExp.queue", undefined);
+  const queue = useScopedQueue(localQueue);
   // Shared with the Friends list, so both count the same games
   const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("friends.timePeriod", "full");
   const [activeAccount] = useActiveAccount();
@@ -183,6 +184,7 @@ export default function GroupDetail() {
                 <Link
                   key={game.game_id}
                   to={`/match/${game.game_id}`}
+                  state={{ account: account === "all" ? game.account : account }}
                   className="flex min-w-0 items-center gap-3 rounded-card border border-line bg-black/25 px-3 py-2 transition-colors hover:border-line-hover"
                 >
                   <b

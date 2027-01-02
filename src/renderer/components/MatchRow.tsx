@@ -361,7 +361,11 @@ export function MatchRow({
               puuids={puuids ?? null}
               onPlayerClick={onPlayerClick}
             />
-          ) : null}
+          ) : (
+            <div className="py-4 text-center text-body text-lol-text">
+              Could not load this match. Close and reopen the row to retry.
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -56,7 +56,3 @@ export const CHAMPION_CENTERED_URL = (key: string): string =>
 
 export const CHAMPION_SPLASH_URL = (key: string, skin = 0): string =>
   `https://ddragon.leagueoflegends.com/cdn/img/champion/splash/${key}_${skin}.jpg`;
-
-// The 308 × 560 base-skin loading portrait fits small champion cards.
-export const CHAMPION_LOADING_URL = (key: string): string =>
-  `https://ddragon.leagueoflegends.com/cdn/img/champion/loading/${key}_0.jpg`;

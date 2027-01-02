@@ -5,6 +5,17 @@ import { cn } from "../src/renderer/lib/utils.ts";
 import { usesAltPortrait } from "../src/renderer/lib/portraits.ts";
 import { HD_SPLASH_URL } from "../src/shared/championSkins.ts";
 import { formatAxis, formatDate, formatPlain } from "../src/renderer/lib/format.ts";
+import { initRestoreScroll, restoreScrollEnabled } from "../src/renderer/lib/restoreScroll.ts";
+
+for (const [stored, expected] of [
+  [null, true],
+  ["true", true],
+  ["false", false],
+]) {
+  initRestoreScroll(stored);
+  assert.equal(restoreScrollEnabled(), expected);
+}
+initRestoreScroll(null);
 
 // Saved appearance
 // Nothing stored, or junk: the look stays as it was before these settings
@@ -39,15 +50,9 @@ for (const a of [
   assert.deepEqual(parseAppearance(toStored(a)), a);
 }
 
-// Theme: what ends up on <html>, "system" following Windows
-for (const [theme, windowsLight, expected] of [
-  ["dark", true, null],
-  ["light", false, "light"],
-  ["system", true, "light"],
-  ["system", false, null],
-]) {
-  const attrs = new Map();
-  globalThis.window = { matchMedia: () => ({ matches: windowsLight }) };
+// Previously saved themes all display the dark palette.
+for (const theme of ["dark", "light", "system"]) {
+  const attrs = new Map([["data-theme", "light"]]);
   globalThis.document = {
     documentElement: {
       setAttribute: (name, value) => attrs.set(name, value),
@@ -56,13 +61,8 @@ for (const [theme, windowsLight, expected] of [
     },
   };
   applyAppearance({ ...look, theme });
-  assert.equal(
-    attrs.get("data-theme") ?? null,
-    expected,
-    `${theme}, Windows light: ${windowsLight}`,
-  );
+  assert.equal(attrs.get("data-theme") ?? null, null, theme);
 }
-delete globalThis.window;
 delete globalThis.document;
 
 // Tailwind class precedence

@@ -164,7 +164,7 @@ function createWindow(): BrowserWindow {
     title: "Rift Records",
     width: Math.min(1440, workAreaWidth - 40),
     height: 820,
-    minWidth: 1440,
+    minWidth: 1024,
     minHeight: 600,
     icon: iconPath,
     show: !launchedHidden,

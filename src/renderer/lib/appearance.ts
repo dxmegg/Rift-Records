@@ -65,10 +65,7 @@ export function applyAppearance(a: Appearance): void {
     if (value === null) html.removeAttribute(name);
     else html.setAttribute(name, value);
   };
-  const light =
-    a.theme === "light" ||
-    (a.theme === "system" && window.matchMedia("(prefers-color-scheme: light)").matches);
-  set("data-theme", light ? "light" : null);
+  set("data-theme", null);
   set("data-motion", a.motion ? null : "off");
   set("data-art", a.art ? null : "off");
   set("data-accent", a.accent === "violet" ? null : a.accent);

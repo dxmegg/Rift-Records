@@ -80,7 +80,7 @@ function ToolCard({
 }
 
 export default function RepairCenter() {
-  const { jobs, logs, now } = useJobs();
+  const { jobs, logs, now, error } = useJobs();
   const [running, setRunning] = useState<RepairToolId | null>(null);
   const [results, setResults] = useState<Partial<Record<RepairToolId, RepairRunResult>>>({});
   const repairJob = useMemo(
@@ -115,6 +115,7 @@ export default function RepairCenter() {
         </Link>
         .
       </p>
+      {error && <p className="text-body text-lol-loss-text">Could not load the jobs: {error}</p>}
       {repairJob && isActive(repairJob) && <JobPanel job={repairJob} now={now} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {REPAIR_TOOLS.map((tool) => (

@@ -8,6 +8,7 @@ import { AboutSection } from "../components/AboutSection";
 import { AccountsSections, useAccountSettings } from "../components/settings/accounts";
 import { DataSections, useDataSettings } from "../components/settings/data";
 import { DiagnosticsSections } from "../components/settings/diagnostics";
+import { Button } from "../components/settings/parts";
 import {
   AppearanceSections,
   GeneralSections,
@@ -65,6 +66,16 @@ export default function Settings() {
   const general = useGeneralSettings();
   const accounts = useAccountSettings();
   const data = useDataSettings();
+
+  if (general.failed || accounts.failed || data.failed)
+    return (
+      <div role="alert" className="flex items-center gap-3">
+        <p>Could not load settings.</p>
+        <Button variant="subtle" onClick={() => window.location.reload()}>
+          Retry
+        </Button>
+      </div>
+    );
 
   if (!general.loaded || !accounts.loaded || !data.loaded)
     return <p role="status">Loading settings…</p>;

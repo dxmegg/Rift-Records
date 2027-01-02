@@ -151,7 +151,9 @@ function RateRow({
   const body = (
     <>
       <div className="shrink-0">{icon}</div>
-      <span className="min-w-0 flex-1 truncate text-body text-lol-text-bright">{name}</span>
+      <span title={name} className="min-w-0 flex-1 truncate text-body text-lol-text-bright">
+        {name}
+      </span>
       <span className="w-10 shrink-0 text-right text-caption font-mono tabular-nums text-lol-text">
         {games}x
       </span>
@@ -315,7 +317,10 @@ function RateTile({
       <span className="flex min-w-0 items-center gap-3">
         <span className="shrink-0 transition-transform group-hover:scale-105">{icon}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[clamp(12px,.9vw,16px)] font-semibold tracking-[-0.02em] text-lol-text-bright">
+          <span
+            title={name}
+            className="block truncate text-[clamp(12px,.9vw,16px)] font-semibold tracking-[-0.02em] text-lol-text-bright"
+          >
             {name}
           </span>
           <span className="block text-[13px] tabular-nums text-lol-text-bright/80">

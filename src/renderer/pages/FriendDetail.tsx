@@ -1,6 +1,6 @@
 import { useViewState } from "../hooks/useViewState";
 import { useState, useEffect, useCallback, useRef, type ReactNode } from "react";
-import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useParams, Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useScopedIpc } from "../hooks/useIpc";
 import { useChampionData, getChampionName, useItemData } from "../hooks/useChampions";
 import type {
@@ -25,7 +25,7 @@ import { formatNumber, formatTimeAgo, kdaRatio } from "../lib/format";
 import { qualityTier, type QualityMode } from "../lib/quality";
 import { QualityValue } from "../components/QualityValue";
 import { rateBarColor } from "../components/TrendRate";
-import { useHistoryScopeQueue } from "../lib/historyScope";
+import { useScopedQueue } from "../lib/historyScope";
 import { isArenaQueue, qualityMode } from "../../shared/queues";
 import { PeriodButtons } from "../components/PeriodButtons";
 import { FriendImpact } from "../components/FriendImpact";
@@ -39,7 +39,12 @@ export default function FriendDetail() {
   const [searchParams] = useSearchParams();
   const enemies = searchParams.get("relation") === "enemies";
   const navigate = useNavigate();
-  const scopedQueue = useHistoryScopeQueue();
+  const [localQueue] = useViewState<number | undefined>("friendsExp.queue", undefined);
+  const { state } = useLocation();
+  const homeQueue = state?.homeQueue;
+  const scopedQueue = useScopedQueue(
+    homeQueue === undefined ? localQueue : (homeQueue ?? undefined),
+  );
   const champData = useChampionData();
   const itemData = useItemData();
   const [timePeriod, setTimePeriod] = useViewState<HomeTimePeriod>("friends.timePeriod", "full");
@@ -68,7 +73,13 @@ export default function FriendDetail() {
   );
   const [showAllChampions, setShowAllChampions] = useState(false);
   const [visibleMatches, setVisibleMatches] = useState(SCROLL_PAGE);
-  useEffect(() => setVisibleMatches(SCROLL_PAGE), [key, scopedQueue, enemies, timePeriod, account]);
+  const openId = useRef<TeammateMatch | null>(null);
+  useEffect(() => {
+    openId.current = null;
+    setExpandedId(null);
+    setDetail(null);
+    setVisibleMatches(SCROLL_PAGE);
+  }, [key, scopedQueue, enemies, timePeriod, account]);
 
   const switchRelation = useCallback(
     async (target: "friends" | "enemies") => {
@@ -92,9 +103,10 @@ export default function FriendDetail() {
         target === "enemies"
           ? `/friends/${encodeURIComponent(key)}?relation=enemies`
           : `/friends/${encodeURIComponent(key)}`,
+        { state },
       );
     },
-    [enemies, key, navigate, scopedQueue, timePeriod, account],
+    [enemies, key, navigate, scopedQueue, timePeriod, account, state],
   );
 
   useEffect(() => {
@@ -105,26 +117,26 @@ export default function FriendDetail() {
   }, []);
 
   // The game whose details were asked for last; a late answer for another one is dropped
-  const openId = useRef<number | null>(null);
   const toggleExpand = useCallback(
-    async (gameId: number) => {
+    async (match: TeammateMatch) => {
+      const { game_id: gameId, puuid } = match;
       if (expandedId === gameId) {
         openId.current = null;
         setExpandedId(null);
         setDetail(null);
         return;
       }
-      openId.current = gameId;
+      openId.current = match;
       setExpandedId(gameId);
       setDetail(null);
       setDetailLoading(true);
       try {
-        const next = await window.api.getMatchDetail(gameId);
-        if (openId.current === gameId) setDetail(next);
+        const next = await window.api.getMatchDetail(gameId, puuid ?? undefined);
+        if (openId.current === match) setDetail(next);
       } catch (err) {
         console.error("Could not load the match:", err);
       } finally {
-        if (openId.current === gameId) setDetailLoading(false);
+        if (openId.current === match) setDetailLoading(false);
       }
     },
     [expandedId],
@@ -604,11 +616,13 @@ export default function FriendDetail() {
                 detail={expandedId === m.game_id ? detail : null}
                 detailLoading={expandedId === m.game_id && detailLoading}
                 puuids={puuids}
-                onToggle={() => toggleExpand(m.game_id)}
+                onToggle={() => toggleExpand(m)}
                 onPlayerClick={(clickedPlayer) => {
                   if (!clickedPlayer.puuid) return;
                   const encodedPuuid = encodeURIComponent(clickedPlayer.puuid);
-                  navigate(`/friends/${encodedPuuid}${enemies ? "?relation=enemies" : ""}`);
+                  navigate(`/friends/${encodedPuuid}${enemies ? "?relation=enemies" : ""}`, {
+                    state,
+                  });
                 }}
               />
             ))}

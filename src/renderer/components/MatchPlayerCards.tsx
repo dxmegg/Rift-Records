@@ -52,7 +52,7 @@ export function MatchTeamStrip({
               />
               <ul
                 className="grid gap-1"
-                style={{ gridTemplateColumns: `repeat(${team.length}, minmax(0, 1fr))` }}
+                style={{ gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))" }}
               >
                 {team.map((player) => {
                   const champion = getChampionName(champions, player.championId);
@@ -197,9 +197,9 @@ export function MatchPlayerCards({
     );
   };
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] gap-x-6">
+    <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)]">
       {group(sides[0], 0)}
-      <span aria-hidden className="bg-lol-border" />
+      <span aria-hidden className="hidden bg-lol-border xl:block" />
       {group(sides[1], 1)}
     </div>
   );

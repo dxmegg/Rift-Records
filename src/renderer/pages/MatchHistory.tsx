@@ -1,4 +1,5 @@
 import { ACTIVE_ACCOUNT_EVENT } from "../lib/accountsEvent";
+import { restoreScrollEnabled } from "../lib/restoreScroll";
 import { StatsScope } from "../components/StatsScope";
 import { HistoryPresets } from "../components/HistoryPresets";
 import { MAX_MATCH_TAG_LENGTH } from "../../shared/match-annotations";
@@ -28,7 +29,7 @@ import { EmptyState } from "../components/EmptyState";
 import { FilterChip } from "../components/FilterChip";
 import { FilterSelect, ResultTabs, SORT_OPTIONS } from "../components/MatchFilters";
 import { ArrowDownIcon, StarIcon } from "../components/icons";
-import { MATCH_LIST_CLASS, MatchCard, MatchCardHeader } from "../components/MatchCard";
+import { MatchCard, MatchCardHeader } from "../components/MatchCard";
 import { scopeLabel } from "../components/QueueSelect";
 import { getChampionName, useChampionData } from "../hooks/useChampions";
 import { useActiveAccount } from "../hooks/useActiveAccount";
@@ -268,7 +269,7 @@ export default function MatchHistoryTab() {
 
   const rootRef = useRef<HTMLDivElement>(null);
   const goingBack = useNavigationType() === "POP";
-  const [returnTop] = useState(() => (goingBack ? leftAt : 0));
+  const [returnTop] = useState(() => (goingBack && restoreScrollEnabled() ? leftAt : 0));
   const restored = useRef(false);
   useLayoutEffect(() => {
     const scroller = rootRef.current?.closest("main");
@@ -627,7 +628,7 @@ export default function MatchHistoryTab() {
           aria-busy={isPlaceholderData}
           inert={isPlaceholderData}
         >
-          <div className={MATCH_LIST_CLASS}>
+          <div className="history-list group @container min-w-[680px]">
             {matches.length > 0 && (
               <>
                 <div ref={headerSentinelRef} aria-hidden="true" className="h-px" />

@@ -16,10 +16,13 @@ export function WeeklyMissions({ account, queue }: { account?: string; queue?: n
       </p>
     );
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 @max-[720px]/missions:gap-2 xl:@max-[720px]/missions:grid-cols-2">
       {weeklyMissions(data, Date.now(), formatNumber).map((mission) => (
-        <li key={mission.key} className="min-w-0 rounded-tile border border-line bg-black/25 p-3">
-          <div className="flex items-start justify-between gap-2 text-body font-semibold text-lol-text-bright">
+        <li
+          key={mission.key}
+          className="min-w-0 rounded-tile border border-line bg-black/25 p-3 @max-[720px]/missions:p-2"
+        >
+          <div className="flex items-start justify-between gap-2 text-body font-semibold text-lol-text-bright @max-[720px]/missions:leading-snug">
             <span>{mission.text}</span>
             {mission.done && <Check size={18} className="shrink-0 text-lol-win" />}
           </div>

@@ -51,6 +51,7 @@ export function teammateName(
 
 interface TeammateRow {
   game_id: number;
+  team_id: number;
   game_creation: number;
   // When the game ended, for "last played"
   ended_at: number;
@@ -108,7 +109,7 @@ export function teammateRows(
       ),
       scoped_rows AS (
         SELECT o.game_id, g.game_creation, g.game_creation + g.game_duration * 1000 AS ended_at,
-               o.participant_id, o.puuid, o.game_name, o.tag_line,
+               o.team_id, o.participant_id, o.puuid, o.game_name, o.tag_line,
                o.profile_icon, o.champion_id, o.win, o.kills, o.deaths, o.assists
         FROM our_teams t
         JOIN match_participants o ON o.game_id = t.game_id

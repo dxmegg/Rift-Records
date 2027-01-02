@@ -409,8 +409,9 @@ assert.equal(premadeGroups(undefined).size, 0);
 
 // Teammate groups
 {
-  const row = (game_id, key, win = 1) => ({
+  const row = (game_id, key, win = 1, team_id = 100) => ({
     game_id,
+    team_id,
     game_creation: game_id,
     key,
     name: key.toUpperCase(),
@@ -433,6 +434,20 @@ assert.equal(premadeGroups(undefined).size, 0);
     [groups[0].names, groups[0].games, groups[0].wins, groups[0].kills],
     [["A", "B"], 2, 1, 4],
   );
+  const opposite = [1, 2].flatMap((id) => [
+    row(id, "a"),
+    row(id, "b"),
+    row(id, "c", 0, 200),
+    row(id, "d", 0, 200),
+  ]);
+  assert.deepEqual(
+    groupTeammates(opposite).map((g) => [g.id, g.wins]),
+    [
+      ["a|b", 2],
+      ["c|d", 0],
+    ],
+  );
+  assert.equal(groupGames(opposite, "c|d").length, 2);
   // The group's page shows the games its row counts
   assert.deepEqual(
     groupGames([row(1, "a"), row(1, "b"), row(2, "b"), row(2, "a"), row(3, "a")], groups[0].id).map(

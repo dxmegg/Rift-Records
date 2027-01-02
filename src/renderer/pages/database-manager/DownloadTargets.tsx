@@ -21,11 +21,15 @@ export function DownloadTargets({
 }) {
   // Every stored queue, whatever the mode: the downloader is not limited to the active mode
   const [queues, setQueues] = useState<number[]>([]);
+  const [queuesFailed, setQueuesFailed] = useState(false);
   useEffect(() => {
     void window.api
       .getStoredQueues()
       .then(setQueues)
-      .catch((err: unknown) => console.error("Failed to load stored queues:", err));
+      .catch((err: unknown) => {
+        console.error("Failed to load stored queues:", err);
+        setQueuesFailed(true);
+      });
   }, []);
   const queueOptions = useMemo(
     () => queues.map((id) => ({ value: id, label: queueLabel(id) })),
@@ -117,6 +121,9 @@ export function DownloadTargets({
           )}
         </div>
       </div>
+      {queuesFailed && (
+        <p className="text-body text-lol-loss-text">Could not load the queue list.</p>
+      )}
       {error && <p className="text-body text-lol-loss-text">{error}</p>}
     </div>
   );

@@ -1,50 +1,3 @@
-import type { ComponentType } from "react";
-import {
-  Award,
-  Backpack,
-  BadgeCheck,
-  CalendarDays,
-  Component,
-  Crown,
-  Flag,
-  Handshake,
-  Hexagon,
-  History,
-  Medal,
-  Radio,
-  Shuffle,
-  Swords,
-  Target,
-} from "lucide-react";
-import { TrendingUpIcon, TrophyIcon, UserIcon } from "./icons";
-
-export type NavIcon = ComponentType<{ className?: string }>;
-
-export const NAV_ICONS: Record<string, NavIcon> = {
-  "/test": Radio,
-  "/last-game": Flag,
-  "/profile": UserIcon,
-  "/match-history": History,
-  "/champions": Swords,
-  "/items": Backpack,
-  "/augments": Hexagon,
-  "/runes": Component,
-  "/masteries": Award,
-  "/friends": Handshake,
-  "/trends": TrendingUpIcon,
-  "/season-recap": CalendarDays,
-  "/ranking": Crown,
-  "/online-records": Medal,
-  "/tier-list/champions": Swords,
-  "/tier-list/augments": Hexagon,
-  "/tier-list/items": Backpack,
-  "/tier-list/runes": Component,
-  "/misc": Shuffle,
-  "/achievements": BadgeCheck,
-  "/records": TrophyIcon,
-  "/challenges": Target,
-};
-
 export const TABS: Record<string, string> = {
   "/test": "Live Game",
   "/last-game": "Last Game",
@@ -70,7 +23,7 @@ export const TABS: Record<string, string> = {
   "/challenges": "Challenges",
 };
 
-// Each tab appears in exactly one group. Home, Tools, Storage and Help sit on the rail itself.
+// Each tab appears in exactly one group. Home, Tools, Storage and Help are listed outside the groups.
 export const NAV_GROUPS = [
   {
     id: "live",
@@ -99,14 +52,11 @@ export const NAV_GROUPS = [
   {
     id: "tierlist",
     railLabel: "Tier List",
-    shortLabel: "Tiers",
     paths: ["/tier-list/champions", "/tier-list/augments", "/tier-list/items", "/tier-list/runes"],
   },
   {
     id: "leaderboards",
     railLabel: "Leaderboards",
-    // The collapsed rail is too narrow for the full name
-    shortLabel: "Boards",
     paths: ["/ranking", "/online-records"],
   },
   {
@@ -115,8 +65,6 @@ export const NAV_GROUPS = [
     paths: ["/achievements", "/records", "/challenges"],
   },
 ] as const;
-
-export const LIVE_PATH = "/test";
 
 // The pages reached through the Dev tab keep its top bar button lit
 export const WIP_PATHS = ["/wip", "/debug"];

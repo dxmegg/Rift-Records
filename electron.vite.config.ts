@@ -94,7 +94,8 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin({ exclude: ["league-connect"] }), noElectronInWorkers],
     build: {
       rollupOptions: {
-        external: ["better-sqlite3"],
+        // ws's optional speed-ups are not installed; bundled, the dev build throws on them
+        external: ["better-sqlite3", "bufferutil", "utf-8-validate"],
       },
     },
   },

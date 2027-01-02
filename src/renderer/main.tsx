@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { initAppearance } from "./hooks/useAppearance";
+import { initRestoreScroll, RESTORE_SCROLL_KEY } from "./lib/restoreScroll";
 import { invalidateAccountsCache } from "./hooks/useChampions";
 import { invalidateMatchPages } from "./hooks/useMatches";
 import { initShowAllMode } from "./hooks/useShowAllMode";
@@ -80,6 +81,7 @@ void window.api
 Promise.resolve(
   window.api?.getStartupSettings?.([
     "remember_filters",
+    RESTORE_SCROLL_KEY,
     "show_all_mode",
     ACTIVE_MODE_KEY,
     ACTIVE_ACCOUNT_KEY,
@@ -88,8 +90,9 @@ Promise.resolve(
 )
   .catch(() => null)
   .then((settings) => {
-    const [remember, showAll, mode, account, ...appearance] = settings ?? [];
+    const [remember, restoreScroll, showAll, mode, account, ...appearance] = settings ?? [];
     initViewState(remember !== "false");
+    initRestoreScroll(restoreScroll);
     initShowAllMode(showAll);
     initAppearance(appearance);
     const activeMode = parseMode(mode);

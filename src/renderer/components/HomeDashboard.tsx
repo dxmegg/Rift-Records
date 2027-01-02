@@ -1,6 +1,6 @@
 import { LoadingSkeleton } from "./LoadingSkeleton";
 import { artStyle, useHeaderArt } from "./ProfileSplash";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowDown, ArrowUp, CircleHelp, HistoryIcon } from "lucide-react";
@@ -10,8 +10,11 @@ import type {
   HomeDashboardPayload,
   HomeSession,
   HomeTimePeriod,
+  MatchDetail,
+  MatchListItem,
 } from "../../shared/api";
 import {
+  isAugmentQueue,
   modeLabel,
   qualityMode,
   QUEUE_SCOPE_ARAM,
@@ -99,6 +102,72 @@ const BROKEN_RECORDS = [
 
 type FormGame = HomeDashboardPayload["summary"]["recentForm"][number];
 
+type HomeMatchPreview = Pick<
+  MatchListItem,
+  | "game_id"
+  | "puuid"
+  | "queue_id"
+  | "game_creation"
+  | "game_duration"
+  | "is_remake"
+  | "game_version"
+  | "champion_id"
+  | "win"
+  | "kills"
+  | "deaths"
+  | "assists"
+  | "total_damage_dealt"
+  | "gold_earned"
+  | "item0"
+  | "item1"
+  | "item2"
+  | "item3"
+  | "item4"
+  | "item5"
+  | "score"
+  | "score_badge"
+  | "augment_ids"
+>;
+
+function homeMatchPreview(detail: MatchDetail | null, expected: FormGame): HomeMatchPreview | null {
+  if (!detail?.stats || detail.game.game_id !== expected.game_id) return null;
+  const { game, stats } = detail;
+  const puuid = detail.viewPuuid ?? game.puuid ?? null;
+  if (puuid !== (expected.puuid ?? null)) return null;
+  return {
+    game_id: game.game_id,
+    puuid,
+    queue_id: game.queue_id,
+    game_creation: game.game_creation,
+    game_duration: game.game_duration,
+    is_remake: game.is_remake ?? 0,
+    game_version: game.game_version ?? null,
+    champion_id: stats.champion_id,
+    win: stats.win,
+    kills: stats.kills,
+    deaths: stats.deaths,
+    assists: stats.assists,
+    total_damage_dealt: stats.total_damage_dealt,
+    gold_earned: stats.gold_earned,
+    item0: stats.item0,
+    item1: stats.item1,
+    item2: stats.item2,
+    item3: stats.item3,
+    item4: stats.item4,
+    item5: stats.item5,
+    score: stats.score ?? null,
+    score_badge: stats.score_badge ?? null,
+    augment_ids: detail.augments.map((augment) => augment.augment_id).join(",") || null,
+  };
+}
+
+type HoverPreview = {
+  scope: string;
+  game: FormGame;
+  match: HomeMatchPreview | null;
+  loading: boolean;
+};
+
 const TRACK_METRICS = {
   Rating: {
     value: (g: FormGame) => g.score,
@@ -166,7 +235,7 @@ function Delta({ diff, format }: { diff: number | null; format: (abs: number) =>
   const Icon = diff > 0 ? ArrowUp : ArrowDown;
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-item bg-black/55 light:bg-card-active px-1.5 py-0.5 whitespace-nowrap text-caption font-bold ${diff > 0 ? "text-lol-win" : "text-lol-loss-text"}`}
+      className={`inline-flex items-center gap-0.5 rounded-item bg-black/55 px-1.5 py-0.5 whitespace-nowrap text-caption font-bold ${diff > 0 ? "text-lol-win" : "text-lol-loss-text"}`}
     >
       <Icon className="size-3.5" aria-label={diff > 0 ? "Up" : "Down"} />
       {text}
@@ -195,7 +264,7 @@ function OverviewRow({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-line py-1.5 last:border-0">
+    <div className="flex items-center justify-between gap-4 border-t border-line py-1.5">
       <dt className="flex items-center gap-1.5 text-body font-medium text-lol-text-bright">
         {label}
         {action}
@@ -292,7 +361,7 @@ function FormTrack({
         </div>
       }
     >
-      <div className="flex items-stretch gap-1">
+      <div role="group" aria-label="Recent form, oldest first" className="flex gap-1 pt-1">
         {games.map((game) => {
           const v = value(game);
           const label = `${getChampionName(champData, game.champion_id)} · ${game.win ? "Win" : "Loss"} · ${game.kills}/${game.deaths}/${game.assists} · ${metric} ${v == null ? "n/a" : format(v)} · ${formatTimeAgo(gameEndedAt(game))}${recordIds.has(game.game_id) ? " · New record" : ""}`;
@@ -302,9 +371,10 @@ function FormTrack({
               to={`/match/${game.game_id}`}
               state={{ account: game.puuid }}
               aria-label={label}
-              className={`group flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-tile px-0.5 py-1 transition-colors hover:bg-white/[0.12] ${shaded && sessionIds.has(game.game_id) ? "bg-white/[0.06]" : ""}`}
+              title={label}
+              className={`flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-tile px-0.5 py-1 outline-none transition-colors hover:bg-white/[0.12] focus-visible:ring-2 focus-visible:ring-lavender ${shaded && sessionIds.has(game.game_id) ? "bg-white/[0.06]" : ""}`}
             >
-              <span className="flex h-32 w-full items-end justify-center">
+              <span className="flex h-32 w-full shrink-0 items-end justify-center">
                 <i
                   className={`grow-y block w-full max-w-4 rounded-t-tile ${
                     v == null
@@ -319,7 +389,7 @@ function FormTrack({
               <ChampionIcon
                 championId={game.champion_id}
                 size={36}
-                className={`max-w-full rounded-tile ${recordIds.has(game.game_id) ? "record-frame-ring" : ""}`}
+                className={`aspect-square h-auto! w-full! max-w-9 rounded-tile ${recordIds.has(game.game_id) ? "record-frame-ring" : ""}`}
               />
             </Link>
           );
@@ -481,14 +551,49 @@ export function HomeDashboard({
     error: lastMatchError,
     refetch: refetchLastMatch,
   } = useScopedIpc(
-    // 48: with combined accounts one game can appear twice among the 24 shown below
+    // The visible match list and form chart can differ when the list includes remakes.
     async () => (await window.api.getHomeMatchList(account, queue, 48)).matches,
     [account, queue],
   );
   const lastMatch = lastMatches?.[0] ?? null;
-  const [previewId, setPreviewId] = useState<number | null>(null);
-  // The panel shows the game under the pointer, else the latest one
-  const shown = lastMatches?.find((m) => m.game_id === previewId) ?? lastMatch;
+  const previewScope = `${account}:${queue ?? "all"}`;
+  const previewRequest = useRef(0);
+  const [preview, setPreview] = useState<HoverPreview | null>(null);
+  useEffect(() => {
+    previewRequest.current += 1;
+    setPreview(null);
+  }, [account, queue]);
+  const activePreview = preview?.scope === previewScope ? preview : null;
+  // A missing chart row is loaded by its exact game and participant, never replaced by another game.
+  const previewUnavailable = activePreview !== null && activePreview.match === null;
+  // Keep the last match's space while loading so the chart stays under the pointer.
+  const shown = activePreview?.match ?? lastMatch;
+  const shownGameId = activePreview?.game.game_id ?? lastMatch?.game_id;
+  const shownPuuid = activePreview?.game.puuid ?? lastMatch?.puuid;
+  const previewGame = async (game: FormGame) => {
+    const request = ++previewRequest.current;
+    const cached = lastMatches?.find(
+      (match) => match.game_id === game.game_id && match.puuid === game.puuid,
+    );
+    if (cached) {
+      setPreview({ scope: previewScope, game, match: cached, loading: false });
+      return;
+    }
+    setPreview({ scope: previewScope, game, match: null, loading: true });
+    let match: HomeMatchPreview | null = null;
+    try {
+      match = homeMatchPreview(await window.api.getMatchDetail(game.game_id, game.puuid), game);
+    } catch {
+      // The selected game stays unavailable when its details cannot be read.
+    }
+    if (request === previewRequest.current) {
+      setPreview({ scope: previewScope, game, match, loading: false });
+    }
+  };
+  const clearPreview = () => {
+    previewRequest.current += 1;
+    setPreview(null);
+  };
   const {
     data: augments,
     error: augmentsError,
@@ -563,7 +668,11 @@ export function HomeDashboard({
   const heroKey = heroGame ? champData[heroGame.champion_id]?.key : undefined;
   const lastMatchKey = lastMatch ? champData[lastMatch.champion_id]?.key : undefined;
   const coverKey = lastMatchKey ?? heroKey;
-  const shownKey = shown ? champData[shown.champion_id]?.key : undefined;
+  const shownKey = shown && !previewUnavailable ? champData[shown.champion_id]?.key : undefined;
+  const items = shown
+    ? [shown.item0, shown.item1, shown.item2, shown.item3, shown.item4, shown.item5]
+    : [];
+  const shownAugments = parseAugmentIds(shown?.augment_ids ?? null);
   const header = useHeaderArt(coverKey, undefined, false);
   const recentGames = form.slice(0, 24).reverse();
   const counted = recentGames.filter((g) => !g.is_remake);
@@ -589,8 +698,8 @@ export function HomeDashboard({
 
   return (
     <div className="flex min-h-full w-full flex-col gap-[var(--theme-space-gap)] [--theme-space-gap:12px] [--theme-space-panel:16px] [--tile-padding:14px] [--tile-radius:var(--theme-radius-card)] [&>*]:shrink-0">
-      <section className="on-art relative -mx-[var(--rr-gutter)] -mt-4">
-        <div className="hero-art hero-art-home h-full">
+      <section className="on-art relative isolate @container rounded-card border border-line bg-lol-card">
+        <div className="hero-art hero-art-home h-full! rounded-card">
           {header.art && (
             <div className="absolute inset-0 bg-no-repeat" style={artStyle(header.art)} />
           )}
@@ -607,7 +716,7 @@ export function HomeDashboard({
             />
           )}
         </div>
-        <div className="relative flex flex-col gap-2.5 border-b border-line px-[var(--rr-gutter)] pb-3 pt-12">
+        <div className="relative border-b border-line px-[var(--theme-space-panel)] py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5 rounded-card border border-line bg-black/45 py-1.5 pl-2 pr-3 text-nav backdrop-blur">
               {selectedAccount && (
@@ -685,264 +794,300 @@ export function HomeDashboard({
                     </button>
                   ))}
               </div>
+              <div className="relative z-30">{header.picker}</div>
             </div>
           </div>
+        </div>
+        <div className="grid gap-[var(--theme-space-gap)] p-[var(--theme-space-panel)] @min-[1100px]:grid-cols-2">
+          <section className="flex min-w-0 flex-col gap-2.5">
+            <h1 className="font-display text-[clamp(28px,2.4vw,40px)] font-bold leading-tight text-lol-text-bright">
+              Last Session
+            </h1>
 
-          <h1 className="text-section font-bold leading-tight text-lol-text-bright">
-            Last session
-          </h1>
-
-          {sessionData && session.length > 0 ? (
-            <>
-              <p className="text-nav text-lol-text">
-                {sessionDate(sessionData)} ·{" "}
-                {formatTimeAgo(sessionData.endMs ?? gameEndedAt(session[0]))}
-              </p>
-              <div className="flex w-fit max-w-full flex-wrap items-center gap-x-5 gap-y-1 rounded-card border border-line bg-black/45 px-3 py-2 text-title font-semibold leading-tight tabular-nums">
-                <span className="text-lol-text-bright">
-                  {session.length} {session.length === 1 ? "game" : "games"}
-                </span>
-                <span>
-                  <span className="text-positive">{sessionData.totals.wins}W</span>{" "}
-                  <span className="text-negative">{sessionData.totals.losses}L</span>
-                </span>
-                <span className="text-lol-text-bright">
-                  {formatPlaytime(sessionData.totals.playedSec)} played
-                </span>
-                <span className="flex items-baseline gap-2">
-                  <QualityValue tier={qualityTier("score", sessionScore, null)}>
-                    {sessionScore === null ? "—" : sessionScore.toFixed(1)}
-                  </QualityValue>
-                  <span className="text-lol-text-bright">avg rating</span>
-                  <span className="text-caption text-lol-text">
-                    {sessionData.totals.ratedGames} rated
-                  </span>
-                  <Delta
-                    diff={
-                      sessionScore !== null && allTime?.avgScore != null
-                        ? sessionScore - allTime.avgScore
-                        : null
-                    }
-                    format={(v) => v.toFixed(1)}
-                  />
-                </span>
-              </div>
-              {sessionData.truncated && (
-                <p className="text-caption text-lol-text">
-                  Partial session · showing the latest {session.length} games.
+            {sessionData && session.length > 0 ? (
+              <>
+                <p className="text-nav text-lol-text">
+                  {sessionDate(sessionData)} ·{" "}
+                  {formatTimeAgo(sessionData.endMs ?? gameEndedAt(session[0]))}
                 </p>
-              )}
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Link
-                  to={`/match/${session[0].game_id}`}
-                  state={{ account: session[0].puuid }}
-                  className="inline-flex h-8 items-center rounded-item bg-button px-3 text-nav font-semibold text-on-button outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lavender"
-                >
-                  Last match ↗
-                </Link>
-                <Link
-                  to="/match-history"
-                  className="inline-flex h-8 items-center gap-2 rounded-tile border border-line bg-black/45 px-3 text-nav font-semibold text-lol-text-bright outline-none backdrop-blur transition-colors hover:bg-card-active focus-visible:ring-2 focus-visible:ring-lavender"
-                >
-                  <HistoryIcon size={15} />
-                  Match history
-                </Link>
-                <ShareImage className="h-8 !rounded-tile !bg-black/45 !text-nav !font-semibold !text-lol-text-bright">
-                  {() => (
-                    <SessionCard
-                      session={sessionData}
-                      best={heroGame}
-                      scope={queue == null ? MODES[mode].label : scopeLabel(queue)}
+                <div className="flex w-fit max-w-full flex-wrap items-center gap-x-5 gap-y-1 rounded-card border border-line bg-black/45 px-3 py-2 text-title font-semibold leading-tight tabular-nums">
+                  <span className="text-lol-text-bright">
+                    {session.length} {session.length === 1 ? "game" : "games"}
+                  </span>
+                  <span>
+                    <span className="text-positive">{sessionData.totals.wins}W</span>{" "}
+                    <span className="text-negative">{sessionData.totals.losses}L</span>
+                  </span>
+                  <span className="text-lol-text-bright">
+                    {formatPlaytime(sessionData.totals.playedSec)} played
+                  </span>
+                  <span className="flex items-baseline gap-2">
+                    <QualityValue tier={qualityTier("score", sessionScore, null)}>
+                      {sessionScore === null ? "—" : sessionScore.toFixed(1)}
+                    </QualityValue>
+                    <span className="text-lol-text-bright">avg rating</span>
+                    <span className="text-caption text-lol-text">
+                      {sessionData.totals.ratedGames} rated
+                    </span>
+                    <Delta
+                      diff={
+                        sessionScore !== null && allTime?.avgScore != null
+                          ? sessionScore - allTime.avgScore
+                          : null
+                      }
+                      format={(v) => v.toFixed(1)}
                     />
-                  )}
-                </ShareImage>
-              </div>
-              <SessionDetails session={sessionData} />
-              {split.length > 1 && (
-                <ul
-                  className="grid max-w-md grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-2 text-caption text-lol-text"
-                  aria-label={byMode ? "Session by mode" : "Session by day"}
-                >
-                  {split.map((row) => (
-                    <li key={row.label} className="col-span-4 grid grid-cols-subgrid items-center">
-                      <span className="whitespace-nowrap text-lol-text-bright">{row.label}</span>
-                      <span
-                        aria-hidden="true"
-                        className="flex h-1.5 overflow-hidden rounded-full bg-negative/70"
+                  </span>
+                </div>
+                {sessionData.truncated && (
+                  <p className="text-caption text-lol-text">
+                    Partial session · showing the latest {session.length} games.
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <Link
+                    to={`/match/${session[0].game_id}`}
+                    state={{ account: session[0].puuid }}
+                    className="inline-flex h-8 items-center rounded-item bg-button px-3 text-nav font-semibold text-on-button outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-lavender"
+                  >
+                    Last match ↗
+                  </Link>
+                  <Link
+                    to="/match-history"
+                    className="inline-flex h-8 items-center gap-2 rounded-tile border border-line bg-black/45 px-3 text-nav font-semibold text-lol-text-bright outline-none backdrop-blur transition-colors hover:bg-card-active focus-visible:ring-2 focus-visible:ring-lavender"
+                  >
+                    <HistoryIcon size={15} />
+                    Match history
+                  </Link>
+                  <ShareImage className="h-8 !rounded-tile !bg-black/45 !text-nav !font-semibold !text-lol-text-bright">
+                    {() => (
+                      <SessionCard
+                        session={sessionData}
+                        best={heroGame}
+                        scope={queue == null ? MODES[mode].label : scopeLabel(queue)}
+                      />
+                    )}
+                  </ShareImage>
+                </div>
+                {split.length > 1 && (
+                  <ul
+                    className="grid max-w-md grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-4 gap-y-2 text-caption text-lol-text"
+                    aria-label={byMode ? "Session by mode" : "Session by day"}
+                  >
+                    {split.map((row) => (
+                      <li
+                        key={row.label}
+                        className="col-span-4 grid grid-cols-subgrid items-center"
                       >
-                        <i
-                          className="grow-x block bg-positive"
-                          style={{ width: `${(row.wins / (row.wins + row.losses)) * 100}%` }}
-                        />
-                      </span>
-                      <span className="whitespace-nowrap text-right tabular-nums">
-                        {row.wins}W {row.losses}L
-                      </span>
-                      <QualityValue
-                        tier={qualityTier("score", row.avgScore, null)}
-                        className="min-w-6 text-right font-semibold tabular-nums"
-                      >
-                        {row.avgScore === null ? "—" : row.avgScore.toFixed(0)}
-                      </QualityValue>
+                        <span className="whitespace-nowrap text-lol-text-bright">{row.label}</span>
+                        <span
+                          aria-hidden="true"
+                          className="flex h-1.5 overflow-hidden rounded-full bg-negative/70"
+                        >
+                          <i
+                            className="grow-x block bg-positive"
+                            style={{ width: `${(row.wins / (row.wins + row.losses)) * 100}%` }}
+                          />
+                        </span>
+                        <span className="whitespace-nowrap text-right tabular-nums">
+                          {row.wins}W {row.losses}L
+                        </span>
+                        <QualityValue
+                          tier={qualityTier("score", row.avgScore, null)}
+                          className="min-w-6 text-right font-semibold tabular-nums"
+                        >
+                          {row.avgScore === null ? "—" : row.avgScore.toFixed(0)}
+                        </QualityValue>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <ul className="flex flex-wrap items-center gap-2" aria-label="Session highlights">
+                  {broken.map((record) => (
+                    <li key={record.label}>
+                      <Highlight
+                        gameId={record.gameId}
+                        account={record.puuid}
+                        championId={record.championId}
+                        record
+                        label={`New record: ${record.label}`}
+                        value={formatNumber(record.value)}
+                      />
                     </li>
                   ))}
+                  {session.length > 1 && heroGame?.score != null && (
+                    <li>
+                      <Highlight
+                        gameId={heroGame.game_id}
+                        account={heroGame.puuid}
+                        championId={heroGame.champion_id}
+                        label={`Best game: ${getChampionName(champData, heroGame.champion_id)}`}
+                        value={heroGame.score.toFixed(0)}
+                      />
+                    </li>
+                  )}
+                  {bestRun >= 3 && (
+                    <li className="px-1 text-caption text-lol-text">
+                      Best run this session:{" "}
+                      <b className="font-semibold tabular-nums text-positive">{bestRun}</b> wins
+                    </li>
+                  )}
                 </ul>
-              )}
-              <ul className="flex flex-wrap items-center gap-2" aria-label="Session highlights">
-                {broken.map((record) => (
-                  <li key={record.label}>
-                    <Highlight
-                      gameId={record.gameId}
-                      account={record.puuid}
-                      championId={record.championId}
-                      record
-                      label={`New record: ${record.label}`}
-                      value={formatNumber(record.value)}
-                    />
-                  </li>
-                ))}
-                {session.length > 1 && heroGame?.score != null && (
-                  <li>
-                    <Highlight
-                      gameId={heroGame.game_id}
-                      account={heroGame.puuid}
-                      championId={heroGame.champion_id}
-                      label={`Best game: ${getChampionName(champData, heroGame.champion_id)}`}
-                      value={heroGame.score.toFixed(0)}
-                    />
-                  </li>
+                <SessionDetails session={sessionData} />
+              </>
+            ) : (
+              <div className="text-body text-lol-text" role="status">
+                {full
+                  ? `No ${mode === "all" ? "" : `${MODES[mode].label} `}matches yet. Your first game shows up here when it ends.`
+                  : fullError
+                    ? "Could not load your last session."
+                    : "Loading your last session…"}
+                {fullError && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="ml-1 text-lavender"
+                    onClick={() => void refetchFull()}
+                  >
+                    Retry
+                  </Button>
                 )}
-                {bestRun >= 3 && (
-                  <li className="px-1 text-caption text-lol-text">
-                    Best run this session:{" "}
-                    <b className="font-semibold tabular-nums text-positive">{bestRun}</b> wins
-                  </li>
-                )}
-              </ul>
-            </>
-          ) : (
-            <div className="text-body text-lol-text" role="status">
-              {full
-                ? `No ${mode === "all" ? "" : `${MODES[mode].label} `}matches yet. Your first game shows up here when it ends.`
-                : fullError
-                  ? "Could not load your last session."
-                  : "Loading your last session…"}
-              {fullError && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="ml-1 text-lavender"
-                  onClick={() => void refetchFull()}
+              </div>
+            )}
+          </section>
+          <section
+            className={`on-art relative min-w-0 overflow-hidden rounded-[var(--tile-radius)] border border-l-4 border-line bg-lol-card ${previewUnavailable || !shown || shown.is_remake ? "border-l-line" : shown.win ? "border-l-positive" : "border-l-negative"}`}
+          >
+            {shownKey && (
+              <img
+                key={shownKey}
+                src={CHAMPION_SPLASH_URL(shownKey)}
+                alt=""
+                decoding="async"
+                className="absolute inset-0 h-full w-full object-cover object-[50%_23%]"
+                onError={(e) => {
+                  e.currentTarget.style.display = "none";
+                }}
+              />
+            )}
+            <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--theme-card)_0%,color-mix(in_srgb,var(--theme-card)_93%,transparent)_26%,color-mix(in_srgb,var(--theme-card)_27%,transparent)_68%),linear-gradient(90deg,color-mix(in_srgb,var(--theme-bg)_87%,transparent)_0%,transparent_80%)]" />
+            <div className="relative flex h-full flex-col gap-3 p-[var(--theme-space-panel)]">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-title font-bold">
+                  {activePreview && activePreview.game.game_id !== lastMatch?.game_id
+                    ? "Earlier game"
+                    : "Last game"}
+                </h2>
+                <Link
+                  to={shownGameId == null ? "/match-history" : `/match/${shownGameId}`}
+                  state={shownGameId == null ? undefined : { account: shownPuuid }}
+                  className="text-caption font-semibold text-lol-text-bright hover:text-lavender"
                 >
-                  Retry
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-        <div className="absolute right-3 top-3 z-30">{header.picker}</div>
-      </section>
-
-      <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1.9fr)_minmax(285px,1fr)] xl:grid-cols-[minmax(0,2.52fr)_minmax(299px,1fr)]">
-        <section
-          className={`on-art relative min-w-0 overflow-hidden rounded-[var(--tile-radius)] border-l-4 bg-lol-card ${!shown || shown.is_remake ? "border-l-line" : shown.win ? "border-l-positive" : "border-l-negative"}`}
-        >
-          {shownKey && (
-            <img
-              key={shownKey}
-              src={CHAMPION_SPLASH_URL(shownKey)}
-              alt=""
-              decoding="async"
-              className="absolute inset-0 h-full w-full object-cover object-[50%_23%]"
-              onError={(e) => {
-                e.currentTarget.style.display = "none";
-              }}
-            />
-          )}
-          <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--theme-card)_0%,color-mix(in_srgb,var(--theme-card)_93%,transparent)_26%,color-mix(in_srgb,var(--theme-card)_27%,transparent)_68%),linear-gradient(90deg,color-mix(in_srgb,var(--theme-bg)_87%,transparent)_0%,transparent_80%)]" />
-          <div className="relative flex h-full flex-col gap-3 p-[var(--theme-space-panel)]">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-title font-bold">
-                {shown?.game_id === lastMatch?.game_id ? "Last game" : "Earlier game"}
-              </h2>
-              <Link
-                to={shown ? `/match/${shown.game_id}` : "/match-history"}
-                state={shown ? { account: shown.puuid } : undefined}
-                className="text-caption font-semibold text-lol-text-bright hover:text-lavender"
-              >
-                Match details ↗
-              </Link>
-            </div>
-            {shown ? (
-              <div className="flex flex-1 flex-col gap-5">
-                <div className="flex flex-1 flex-col justify-between gap-6">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-caption text-lol-text">
-                      <span
-                        className={`rounded-item px-2 py-0.5 font-bold ${
-                          shown.is_remake
-                            ? "bg-white/10 text-lol-text-bright"
-                            : shown.win
-                              ? "bg-positive text-on-win"
-                              : "bg-negative text-on-loss"
-                        }`}
-                      >
-                        {shown.is_remake ? "Remake" : shown.win ? "Win" : "Loss"}
-                      </span>
-                      <span>
-                        {formatDate(shown.game_creation)} · {formatMatchLength(shown.game_duration)}{" "}
-                        · {formatTimeAgo(gameEndedAt(shown))}
-                        {shown.score_badge && ` · ${shown.score_badge}`}
-                      </span>
+                  {shownGameId == null ? "Match history" : "Match details ↗"}
+                </Link>
+              </div>
+              <div className="relative flex flex-1 flex-col gap-5">
+                {shown ? (
+                  <div
+                    className={`flex flex-1 flex-col justify-between gap-6 ${previewUnavailable ? "invisible" : ""}`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-caption text-lol-text">
+                        <span
+                          className={`rounded-item px-2 py-0.5 font-bold ${
+                            shown.is_remake
+                              ? "bg-white/10 text-lol-text-bright"
+                              : shown.win
+                                ? "bg-positive text-on-win"
+                                : "bg-negative text-on-loss"
+                          }`}
+                        >
+                          {shown.is_remake ? "Remake" : shown.win ? "Win" : "Loss"}
+                        </span>
+                        <span>
+                          {formatDate(shown.game_creation)} ·{" "}
+                          {formatMatchLength(shown.game_duration)} ·{" "}
+                          {formatTimeAgo(gameEndedAt(shown))}
+                          {shown.score_badge && ` · ${shown.score_badge}`}
+                        </span>
+                      </div>
+                      <div className="mt-1 truncate text-[clamp(24px,1.8vw,32px)] font-bold leading-tight tracking-tight text-lol-text-bright">
+                        {getChampionName(champData, shown.champion_id)}
+                      </div>
+                      <div className="mt-2 min-h-[103px]">
+                        <dl className="w-fit max-w-full divide-y divide-line rounded-tile border border-line bg-bg-base/60 text-caption text-lol-text">
+                          <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2 p-2">
+                            <dt>Build</dt>
+                            <dd className="flex min-w-0 flex-wrap items-center gap-1.5">
+                              {items.some(Boolean)
+                                ? items.map((id, i) =>
+                                    id ? (
+                                      <ItemIcon
+                                        key={i}
+                                        itemId={id}
+                                        size={34}
+                                        patch={shown.game_version}
+                                        tip={false}
+                                      />
+                                    ) : null,
+                                  )
+                                : "Build unavailable"}
+                            </dd>
+                          </div>
+                          {(shownAugments.length > 0 || isAugmentQueue(shown.queue_id)) && (
+                            <div className="grid grid-cols-[5rem_minmax(0,1fr)] items-center gap-2 p-2">
+                              <dt>Augments</dt>
+                              <dd className="flex min-w-0 flex-wrap items-center gap-1.5">
+                                {shownAugments.length > 0
+                                  ? shownAugments.map((augmentId) => (
+                                      <AugmentIcon
+                                        key={augmentId}
+                                        augmentId={augmentId}
+                                        size={34}
+                                        patch={shown.game_version}
+                                        tip={false}
+                                      />
+                                    ))
+                                  : "Augments unavailable"}
+                              </dd>
+                            </div>
+                          )}
+                        </dl>
+                      </div>
                     </div>
-                    <div className="mt-1 truncate text-[clamp(24px,1.8vw,32px)] font-bold leading-tight tracking-tight text-lol-text-bright">
-                      {getChampionName(champData, shown.champion_id)}
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      {[
-                        shown.item0,
-                        shown.item1,
-                        shown.item2,
-                        shown.item3,
-                        shown.item4,
-                        shown.item5,
-                      ].map((id, i) =>
-                        id ? (
-                          <ItemIcon
-                            key={i}
-                            itemId={id}
-                            size={34}
-                            patch={shown.game_version}
-                            tip={false}
-                          />
-                        ) : null,
-                      )}
-                      {parseAugmentIds(shown.augment_ids).map((augmentId) => (
-                        <AugmentIcon
-                          key={augmentId}
-                          augmentId={augmentId}
-                          size={40}
-                          patch={shown.game_version}
-                          tip={false}
-                        />
-                      ))}
+                    <div className="flex flex-wrap items-stretch gap-2">
+                      <MatchFigure
+                        label="Rift Rating"
+                        value={shown.score != null ? shown.score.toFixed(0) : "—"}
+                        tier={qualityTier("score", shown.score, null)}
+                      />
+                      <MatchFigure
+                        label={`${kdaRatio(shown.kills, shown.deaths, shown.assists)} KDA`}
+                        value={`${shown.kills} / ${shown.deaths} / ${shown.assists}`}
+                      />
+                      <MatchFigure label="Damage" value={formatNumber(shown.total_damage_dealt)} />
+                      <MatchFigure label="Gold" value={formatNumber(shown.gold_earned)} />
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-stretch gap-2">
-                    <MatchFigure
-                      label="Rift Rating"
-                      value={shown.score != null ? shown.score.toFixed(0) : "—"}
-                      tier={qualityTier("score", shown.score, null)}
-                    />
-                    <MatchFigure
-                      label={`${kdaRatio(shown.kills, shown.deaths, shown.assists)} KDA`}
-                      value={`${shown.kills} / ${shown.deaths} / ${shown.assists}`}
-                    />
-                    <MatchFigure label="Damage" value={formatNumber(shown.total_damage_dealt)} />
-                    <MatchFigure label="Gold" value={formatNumber(shown.gold_earned)} />
-                  </div>
-                </div>
+                ) : !activePreview ? (
+                  <PanelNote
+                    failed={lastMatchError !== null}
+                    what="the last match"
+                    onRetry={() => void refetchLastMatch()}
+                    empty={lastMatchLoading ? null : "No match to show."}
+                  />
+                ) : null}
+                {previewUnavailable && (
+                  <p
+                    role="status"
+                    className={`text-caption text-lol-text ${shown ? "absolute inset-x-0 top-0" : ""}`}
+                  >
+                    {activePreview.loading
+                      ? "Loading match details…"
+                      : "Match details unavailable."}
+                  </p>
+                )}
                 {recentGames.length > 0 && (
                   <div className="border-t border-line pt-3">
                     <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 text-caption text-lol-text">
@@ -974,8 +1119,10 @@ export function HomeDashboard({
                       <ol
                         className="flex gap-0.5"
                         aria-label="Recent games, oldest first"
-                        onMouseLeave={() => setPreviewId(null)}
-                        onBlur={() => setPreviewId(null)}
+                        onMouseLeave={clearPreview}
+                        onBlur={(event) => {
+                          if (!event.currentTarget.contains(event.relatedTarget)) clearPreview();
+                        }}
                       >
                         {recentGames.map((game) => {
                           const name = getChampionName(champData, game.champion_id);
@@ -987,9 +1134,9 @@ export function HomeDashboard({
                                 to={`/match/${game.game_id}`}
                                 state={{ account: game.puuid }}
                                 aria-label={`${name}, ${result}`}
-                                onMouseEnter={() => setPreviewId(game.game_id)}
-                                onFocus={() => setPreviewId(game.game_id)}
-                                className={`flex w-full flex-col items-center gap-1 rounded-tile px-0.5 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-lavender ${shown?.game_id === game.game_id ? "bg-white/10" : ""}`}
+                                onMouseEnter={() => void previewGame(game)}
+                                onFocus={() => void previewGame(game)}
+                                className={`flex w-full flex-col items-center gap-1 rounded-tile px-0.5 pb-1 outline-none focus-visible:ring-2 focus-visible:ring-lavender ${shownGameId === game.game_id ? "bg-white/10" : ""}`}
                               >
                                 <span className="flex h-20 flex-col items-center justify-end gap-1">
                                   <span
@@ -1020,106 +1167,106 @@ export function HomeDashboard({
                   </div>
                 )}
               </div>
-            ) : (
-              <PanelNote
-                failed={lastMatchError !== null}
-                what="the last match"
-                onRetry={() => void refetchLastMatch()}
-                empty={lastMatchLoading ? null : "No match to show."}
-              />
-            )}
-          </div>
-        </section>
+            </div>
+          </section>
+        </div>
+      </section>
 
-        <section
-          aria-label={`Overview, ${periodText}`}
-          aria-busy={loading || refreshing}
-          data-stale-data={refreshing}
-          className="min-w-0 rounded-card border border-line bg-lol-card p-[var(--theme-space-panel)]"
-        >
-          <div className="mb-1 flex items-baseline justify-between gap-3">
-            <h2 className="text-title font-bold">Overview</h2>
-            <span className="text-caption text-lol-text">{periodText}</span>
-          </div>
-          <dl className="flex flex-col justify-between">
-            <OverviewRow label="Matches" value={dashboard ? formatNumber(games) : "—"}>
-              {base && <span>of {formatNumber(base.totalGames)} all time</span>}
-            </OverviewRow>
-            <OverviewRow
-              label="Win rate"
-              value={games > 0 ? `${winRate.toFixed(1)}%` : "—"}
-              quality={games > 0 ? qualityTier("winRate", winRate, winRateMode, games) : null}
-            >
-              <Delta
-                diff={base ? winRate - (base.wins / base.totalGames) * 100 : null}
-                format={(v) => `${v.toFixed(1)} pts`}
-              />
-              {Math.abs(streak) >= 2 && (
-                <span className={streak > 0 ? "text-positive" : "text-negative"}>
-                  Now on a {Math.abs(streak)}-game {streak > 0 ? "win" : "loss"} streak
-                </span>
-              )}
-              {games > 0 && (
-                <span>
-                  {formatNumber(wins)}W {formatNumber(losses)}L
-                </span>
-              )}
-            </OverviewRow>
-            <OverviewRow
-              label="Avg KDA"
-              value={games > 0 ? avgKda.toFixed(2) : "—"}
-              quality={games > 0 ? qualityTier("kda", avgKda, qualityMode(queue)) : null}
-            >
-              <Delta diff={base ? avgKda - base.avgKda : null} format={(v) => v.toFixed(2)} />
-              {summary && games > 0 && (
-                <span>
-                  {summary.avgKills.toFixed(1)} / {summary.avgDeaths.toFixed(1)} /{" "}
-                  {summary.avgAssists.toFixed(1)}
-                </span>
-              )}
-            </OverviewRow>
-            <OverviewRow
-              label="Rift Rating"
-              value={score === null ? "—" : score.toFixed(0)}
-              quality={qualityTier("score", score, null)}
-              action={<RatingHelp score={score} />}
-            >
-              <Delta
-                diff={score !== null && base?.avgScore != null ? score - base.avgScore : null}
-                format={(v) => v.toFixed(1)}
-              />
-            </OverviewRow>
-            <OverviewRow
-              label="Damage / game"
-              value={damage === null ? "—" : formatNumber(Math.round(damage))}
-            >
-              <Delta
-                diff={damage !== null && base ? damage - base.avgDamageDealt : null}
-                format={formatCompact}
-              />
-              {damage !== null && summary && (
-                <span>{formatNumber(Math.round(summary.avgDamageTaken))} taken</span>
-              )}
-            </OverviewRow>
-            <OverviewRow
-              label="Time played"
-              value={playedSeconds > 0 ? formatPlaytimeExact(playedSeconds) : "—"}
+      <section
+        aria-label={`Overview, ${periodText}`}
+        aria-busy={loading || refreshing}
+        data-stale-data={refreshing}
+        className="min-w-0 rounded-card border border-line bg-lol-card p-[var(--theme-space-panel)]"
+      >
+        <div className="mb-1 flex items-baseline justify-between gap-3">
+          <h2 className="text-title font-bold">Overview</h2>
+          <span className="text-caption text-lol-text">{periodText}</span>
+        </div>
+        <dl className="grid gap-x-8 lg:grid-cols-2 [&>div]:min-h-[76px] [&>div:nth-child(-n+2)]:min-h-[93px]">
+          <OverviewRow label="Matches" value={dashboard ? formatNumber(games) : "—"}>
+            {base && <span>of {formatNumber(base.totalGames)} all time</span>}
+          </OverviewRow>
+          <OverviewRow
+            label="Win rate"
+            value={games > 0 ? `${winRate.toFixed(1)}%` : "—"}
+            quality={games > 0 ? qualityTier("winRate", winRate, winRateMode, games) : null}
+          >
+            <Delta
+              diff={base ? winRate - (base.wins / base.totalGames) * 100 : null}
+              format={(v) => `${v.toFixed(1)} pts`}
             />
-          </dl>
-        </section>
+            {Math.abs(streak) >= 2 && (
+              <span className={streak > 0 ? "text-positive" : "text-negative"}>
+                Now on a {Math.abs(streak)}-game {streak > 0 ? "win" : "loss"} streak
+              </span>
+            )}
+            {games > 0 && (
+              <span>
+                {formatNumber(wins)}W {formatNumber(losses)}L
+              </span>
+            )}
+          </OverviewRow>
+          <OverviewRow
+            label="Avg KDA"
+            value={games > 0 ? avgKda.toFixed(2) : "—"}
+            quality={games > 0 ? qualityTier("kda", avgKda, qualityMode(queue)) : null}
+          >
+            <Delta diff={base ? avgKda - base.avgKda : null} format={(v) => v.toFixed(2)} />
+            {summary && games > 0 && (
+              <span>
+                {summary.avgKills.toFixed(1)} / {summary.avgDeaths.toFixed(1)} /{" "}
+                {summary.avgAssists.toFixed(1)}
+              </span>
+            )}
+          </OverviewRow>
+          <OverviewRow
+            label="Rift Rating"
+            value={score === null ? "—" : score.toFixed(0)}
+            quality={qualityTier("score", score, null)}
+            action={<RatingHelp score={score} />}
+          >
+            <Delta
+              diff={score !== null && base?.avgScore != null ? score - base.avgScore : null}
+              format={(v) => v.toFixed(1)}
+            />
+          </OverviewRow>
+          <OverviewRow
+            label="Damage / game"
+            value={damage === null ? "—" : formatNumber(Math.round(damage))}
+          >
+            <Delta
+              diff={damage !== null && base ? damage - base.avgDamageDealt : null}
+              format={formatCompact}
+            />
+            {damage !== null && summary && (
+              <span>{formatNumber(Math.round(summary.avgDamageTaken))} taken</span>
+            )}
+          </OverviewRow>
+          <OverviewRow
+            label="Time played"
+            value={playedSeconds > 0 ? formatPlaytimeExact(playedSeconds) : "—"}
+          />
+        </dl>
+      </section>
+
+      <div className="@container">
+        <div
+          className={`grid gap-[var(--theme-space-gap)] ${form.length > 0 ? "@min-[1180px]:grid-cols-[minmax(0,2fr)_minmax(360px,1fr)]" : ""}`}
+        >
+          {form.length > 0 && (
+            <FormTrack
+              games={form.slice(0, TRACK_GAMES).reverse()}
+              sessionIds={sessionIds}
+              recordIds={recordIds}
+            />
+          )}
+          <HubCard title="This week" to="/achievements" linkLabel="Achievements">
+            <div className="@container/missions">
+              <WeeklyMissions account={account} queue={queue} />
+            </div>
+          </HubCard>
+        </div>
       </div>
-
-      {form.length > 0 && (
-        <FormTrack
-          games={form.slice(0, TRACK_GAMES).reverse()}
-          sessionIds={sessionIds}
-          recordIds={recordIds}
-        />
-      )}
-
-      <HubCard title="This week" to="/achievements" linkLabel="Achievements">
-        <WeeklyMissions account={account} queue={queue} />
-      </HubCard>
       <PersonalGoals account={account ?? "all"} queue={queue} />
 
       <div className="grid grid-cols-1 gap-[var(--theme-space-gap)] lg:grid-cols-[minmax(0,1.9fr)_minmax(285px,1fr)] xl:grid-cols-[minmax(0,2.52fr)_minmax(299px,1fr)]">
@@ -1341,6 +1488,7 @@ export function HomeDashboard({
                 <Link
                   key={friend.key}
                   to={`/friends/${encodeURIComponent(friend.key)}`}
+                  state={{ homeQueue: queue ?? null }}
                   className="flex min-w-0 items-center gap-2 rounded-tile px-1.5 py-1 transition-colors hover:bg-white/[0.05]"
                 >
                   <SummonerIcon iconId={friend.profileIcon} size={40} className="rounded-tile" />
@@ -1376,26 +1524,23 @@ export function HomeDashboard({
 const SESSION_ICONS = 40;
 
 function SessionDetails({ session }: { session: HomeSession }) {
-  const [expanded, setExpanded] = useState(false);
   const champions = useChampionData();
   const names = new Map(session.accounts.map((account) => [account.puuid, account.name]));
   return (
-    <details
-      className="w-full max-w-xl rounded-card border border-line bg-lol-card px-3 py-2"
-      onToggle={(event) => setExpanded(event.currentTarget.open)}
-    >
-      <summary className="cursor-pointer rounded-item text-nav font-semibold text-lol-text-bright focus-visible:outline-2">
+    // Takes the height left beside the last match; the list scrolls and never makes the panel taller
+    <section className="flex min-h-48 w-full max-w-xl flex-1 flex-col gap-2 rounded-card border border-line bg-lol-card px-3 py-2">
+      <h2 className="text-nav font-semibold text-lol-text-bright">
         {session.accounts.length ? "Session matches and accounts" : "Session matches"}
-      </summary>
-      {expanded && (
-        <div className="mt-2 grid gap-3">
+      </h2>
+      <div className="relative flex-1">
+        <div className="absolute inset-0 grid content-start gap-3 overflow-y-auto">
           {session.accounts.length > 0 && (
             <section aria-label="Session by account">
               <p className="mb-1 text-caption text-lol-text">
                 A shared match counts once in the total, using the saved account’s result or another
                 visible account’s if it’s hidden. Each account shows its own results.
               </p>
-              <ul className="max-h-40 divide-y divide-line overflow-y-auto">
+              <ul className="divide-y divide-line">
                 {session.accounts.map(({ puuid, name, totals }) => (
                   <li
                     key={puuid}
@@ -1422,10 +1567,7 @@ function SessionDetails({ session }: { session: HomeSession }) {
               </ul>
             </section>
           )}
-          <ol
-            aria-label="Session matches"
-            className="max-h-64 divide-y divide-line overflow-y-auto"
-          >
+          <ol aria-label="Session matches" className="divide-y divide-line">
             {session.games.map((game) => (
               <li key={game.game_id}>
                 <Link
@@ -1457,8 +1599,8 @@ function SessionDetails({ session }: { session: HomeSession }) {
             ))}
           </ol>
         </div>
-      )}
-    </details>
+      </div>
+    </section>
   );
 }
 

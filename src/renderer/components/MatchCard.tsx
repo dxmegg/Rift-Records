@@ -34,7 +34,7 @@ import { RuneCompact } from "./RuneSetup";
 // Keep loadouts in the row at desktop widths. At narrower list widths they wrap below
 // the metrics without shifting the column labels.
 const GRID =
-  "grid-cols-[72px_minmax(138px,1.3fr)_60px_minmax(95px,0.8fr)_minmax(75px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(43px,0.5fr)] @min-[1100px]:grid-cols-[70px_minmax(128px,1.3fr)_60px_minmax(82px,0.8fr)_minmax(72px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(46px,0.5fr)_152px_84px_minmax(93px,0.9fr)] @min-[1400px]:grid-cols-[86px_minmax(185px,1.4fr)_72px_minmax(110px,1fr)_repeat(3,minmax(95px,1fr))_minmax(87px,0.85fr)_64px_180px_100px_minmax(148px,1.1fr)]";
+  "grid-cols-[66px_minmax(116px,1.3fr)_52px_minmax(78px,0.8fr)_minmax(62px,1fr)_repeat(2,minmax(48px,0.75fr))_minmax(55px,0.7fr)_minmax(40px,0.5fr)] @min-[1100px]:grid-cols-[70px_minmax(124px,1.3fr)_60px_minmax(82px,0.8fr)_minmax(72px,1fr)_minmax(68px,0.9fr)_minmax(68px,0.9fr)_minmax(65px,0.7fr)_minmax(46px,0.5fr)_152px_84px_minmax(80px,0.9fr)] @min-[1400px]:grid-cols-[86px_minmax(160px,1.4fr)_72px_minmax(110px,1fr)_repeat(3,minmax(95px,1fr))_minmax(87px,0.85fr)_64px_180px_100px_minmax(122px,1.1fr)]";
 
 export const MATCH_LIST_CLASS = "@container min-w-[790px]";
 
@@ -208,8 +208,8 @@ export const MatchCard = memo(function MatchCard({
     remake: "text-lol-text",
   }[tone];
   const rowTone = {
-    win: "border-l-lol-win hover:border-l-lol-win bg-[color-mix(in_srgb,var(--theme-win)_13%,var(--theme-card))] hover:bg-[color-mix(in_srgb,var(--theme-win)_19%,var(--theme-card))]",
-    loss: "border-l-lol-loss hover:border-l-lol-loss bg-[color-mix(in_srgb,var(--theme-loss)_13%,var(--theme-card))] hover:bg-[color-mix(in_srgb,var(--theme-loss)_19%,var(--theme-card))]",
+    win: "border-l-lol-win hover:border-l-lol-win bg-[color-mix(in_srgb,var(--theme-win)_13%,var(--theme-card))] hover:bg-[color-mix(in_srgb,var(--theme-win)_19%,var(--theme-card))] group-[.history-list]:bg-lol-card group-[.history-list]:bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-win)_15%,transparent),transparent_58%)] group-[.history-list]:hover:bg-card-active",
+    loss: "border-l-lol-loss hover:border-l-lol-loss bg-[color-mix(in_srgb,var(--theme-loss)_13%,var(--theme-card))] hover:bg-[color-mix(in_srgb,var(--theme-loss)_19%,var(--theme-card))] group-[.history-list]:bg-lol-card group-[.history-list]:bg-[linear-gradient(90deg,color-mix(in_srgb,var(--theme-loss)_15%,transparent),transparent_58%)] group-[.history-list]:hover:bg-card-active",
     remake: "border-l-lol-border-hover bg-lol-card",
   }[tone];
   const iconFrame = {
@@ -240,7 +240,7 @@ export const MatchCard = memo(function MatchCard({
         onClick={activate}
         onKeyDown={onKeyDown}
         onContextMenu={onContextMenu && ((e) => onContextMenu(e, match))}
-        className={`relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] light:[text-shadow:0_1px_8px_var(--theme-card)] items-center gap-x-2 gap-y-2 overflow-hidden rounded-inner border border-l-4 border-line py-2 hover:border-line-hover ${rowTone} @min-[1100px]:min-h-[80px] @min-[1400px]:min-h-[92px] @min-[1100px]:gap-y-0 @min-[1100px]:py-0 compact:gap-y-1 compact:py-1 compact:@min-[1100px]:min-h-[64px] compact:@min-[1400px]:min-h-[72px] compact:@min-[1100px]:py-0${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-8 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
+        className={`relative isolate grid cursor-pointer [text-shadow:0_1px_8px_rgb(0_0_0/0.55)] items-center gap-x-2 gap-y-2 overflow-hidden rounded-inner border border-l-4 border-line py-2 hover:border-line-hover ${rowTone} @min-[1100px]:min-h-[80px] @min-[1400px]:min-h-[92px] @min-[1100px]:gap-y-0 @min-[1100px]:py-0 compact:gap-y-1 compact:py-1 compact:@min-[1100px]:min-h-[64px] compact:@min-[1400px]:min-h-[72px] compact:@min-[1100px]:py-0${expanded ? " rounded-b-none border-b-0" : ""}${match.score === 100 ? " record-frame" : ""}${returned ? " card-returned" : ""} pr-8 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-lol-crimson ${GRID}`}
       >
         {splashArtEnabled && splashKey && (
           // A scrim keeps the text readable
@@ -254,7 +254,7 @@ export const MatchCard = memo(function MatchCard({
               alt=""
               loading="lazy"
               decoding="async"
-              className={`h-full w-full object-cover object-[50%_32%] ${isRemake ? "opacity-20 grayscale" : "opacity-60 light:opacity-40"}`}
+              className={`h-full w-full object-cover object-[50%_32%] ${isRemake ? "opacity-20 grayscale" : "opacity-60 group-[.history-list]:opacity-45"}`}
               onError={(e) => {
                 e.currentTarget.parentElement?.setAttribute("hidden", "");
               }}
@@ -277,7 +277,7 @@ export const MatchCard = memo(function MatchCard({
           <ChampionIcon
             championId={match.champion_id}
             size={56}
-            className={`size-[46px]! @min-[1400px]:size-[56px]! compact:size-[42px]! compact:@min-[1400px]:size-[48px]! shrink-0 rounded-full border object-cover ${iconFrame}`}
+            className={`size-[46px]! @min-[1400px]:size-[56px]! compact:size-[42px]! compact:@min-[1400px]:size-[48px]! shrink-0 rounded-full group-[.history-list]:rounded-tile border object-cover ${iconFrame}`}
           />
           <div className="min-w-0">
             <div

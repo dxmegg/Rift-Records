@@ -92,6 +92,7 @@ const RENDERER_SETTINGS = new Set([
   "auto_update",
   "update_attempted",
   "remember_filters",
+  "restore_scroll",
   "riot_game_name",
   "riot_tag_line",
   "riot_platform",

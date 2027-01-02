@@ -114,12 +114,19 @@ export function useDataSettings() {
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [exportStartedAt, setExportStartedAt] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    window.api.getSetting("auto_backup").then((backup) => {
-      setAutoBackup(backup !== "false");
-      setLoaded(true);
-    });
+    window.api
+      .getSetting("auto_backup")
+      .then((backup) => {
+        setAutoBackup(backup !== "false");
+        setLoaded(true);
+      })
+      .catch((err: unknown) => {
+        console.error("Could not load the settings:", err);
+        setFailed(true);
+      });
   }, []);
 
   useEffect(() => {
@@ -221,6 +228,7 @@ export function useDataSettings() {
 
   return {
     loaded,
+    failed,
     autoBackup,
     exportStatus,
     importStatus,

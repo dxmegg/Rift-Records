@@ -25,13 +25,20 @@ export function useAccountSettings() {
   const [activeAccount, setActiveAccount] = useActiveAccount();
   const [summonerStatus, setSummonerStatus] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [regions, setRegions] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    window.api.getSetting("hidden_accounts").then((off) => {
-      setHiddenAccounts(new Set(off ? (JSON.parse(off) as string[]) : []));
-      setLoaded(true);
-    });
+    window.api
+      .getSetting("hidden_accounts")
+      .then((off) => {
+        setHiddenAccounts(new Set(off ? (JSON.parse(off) as string[]) : []));
+        setLoaded(true);
+      })
+      .catch((err: unknown) => {
+        console.error("Could not load the settings:", err);
+        setFailed(true);
+      });
   }, []);
 
   const refreshSavedSummoners = useCallback(async () => {
@@ -110,6 +117,7 @@ export function useAccountSettings() {
 
   return {
     loaded,
+    failed,
     savedSummoners,
     regions,
     confirmDeleteSummoner,

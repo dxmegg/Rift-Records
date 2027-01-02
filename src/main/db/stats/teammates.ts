@@ -7,6 +7,8 @@ import { scopedPuuids, teammateKey, teammateName, teammateRows } from "./friends
 
 interface OwnGame {
   game_id: number;
+  team_id: number;
+  puuid: string;
   participant_id: number;
   champion_id: number;
   win: number;
@@ -15,8 +17,13 @@ interface OwnGame {
   assists: number;
 }
 
-// One own row for each game, the game's owner first when two accounts played in it
-function ownGames(puuids: string[], queue?: number, timePeriod?: HomeTimePeriod): OwnGame[] {
+// Prefer the owner among accounts on the friend's or group's side.
+function ownGames(
+  puuids: string[],
+  teams: ReadonlyMap<number, { team_id: number }>,
+  queue?: number,
+  timePeriod?: HomeTimePeriod,
+): Map<number, OwnGame> {
   const where = ["o.is_remake = 0", `o.puuid IN (${puuids.map(() => "?").join(", ")})`];
   const params: (string | number)[] = [...puuids];
   applyQueueFilter(where, params, queue, "o");
@@ -24,7 +31,7 @@ function ownGames(puuids: string[], queue?: number, timePeriod?: HomeTimePeriod)
   where.push(`g.queue_id NOT IN (${EXCLUDED_STATS_SQL})`);
   const rows = db
     .prepare(
-      `SELECT o.game_id, o.participant_id, o.champion_id, o.win, o.kills, o.deaths, o.assists
+      `SELECT o.game_id, o.team_id, o.puuid, o.participant_id, o.champion_id, o.win, o.kills, o.deaths, o.assists
        FROM match_participants o JOIN games g ON g.game_id = o.game_id
        WHERE ${where.join(" AND ")}
        ORDER BY o.puuid IS g.puuid
@@ -32,7 +39,12 @@ function ownGames(puuids: string[], queue?: number, timePeriod?: HomeTimePeriod)
     )
     .all(...params) as OwnGame[];
   // Later rows win, so the owner's stays
-  return [...new Map(rows.map((row) => [row.game_id, row])).values()];
+  const games = new Map<number, OwnGame>();
+  for (const row of rows) {
+    const team = teams.get(row.game_id);
+    if (!team || team.team_id === row.team_id) games.set(row.game_id, row);
+  }
+  return games;
 }
 
 const emptySide = (): ImpactSide => ({ games: 0, wins: 0, kills: 0, deaths: 0, assists: 0 });
@@ -52,19 +64,18 @@ export function getFriendImpact(
     };
     const puuids = scopedPuuids(account);
     if (puuids.length === 0) return result;
-    const theirs = new Map<number, number>();
+    const theirs = new Map<number, { team_id: number; participant_id: number }>();
     // Older games can miss a puuid; those go by name, as on the rest of the page
     let name: string | null = null;
     for (const row of teammateRows(puuids, queue, "friends", timePeriod)) {
       const rowName = teammateName(row.game_name, row.tag_line, row.participant_id);
       const same = teammateKey(row.puuid, rowName) === key;
       if (same) name ??= rowName;
-      if (same || (row.puuid == null && rowName === name))
-        theirs.set(row.game_id, row.participant_id);
+      if (same || (row.puuid == null && rowName === name)) theirs.set(row.game_id, row);
     }
     const shared: [number, number, number][] = [];
-    for (const game of ownGames(puuids, queue, timePeriod)) {
-      const friend = theirs.get(game.game_id);
+    for (const game of ownGames(puuids, theirs, queue, timePeriod).values()) {
+      const friend = theirs.get(game.game_id)?.participant_id;
       if (friend !== undefined) shared.push([game.game_id, game.participant_id, friend]);
       const side = friend !== undefined ? result.together : result.apart;
       side.games++;
@@ -145,7 +156,8 @@ export function getTeammateGroup(
         champions: [...champions.values()].sort((a, b) => b.games - a.games || b.wins - a.wins),
       };
     };
-    const own = new Map(ownGames(puuids, queue, timePeriod).map((game) => [game.game_id, game]));
+    const teams = new Map(games.map(([first]) => [first.game_id, first]));
+    const own = ownGames(puuids, teams, queue, timePeriod);
     return {
       members: [
         member(
@@ -164,6 +176,7 @@ export function getTeammateGroup(
       ],
       games: games.map((team) => ({
         game_id: team[0].game_id,
+        account: own.get(team[0].game_id)?.puuid,
         game_creation: team[0].game_creation,
         win: team[0].win,
         champions: [own.get(team[0].game_id), ...team].flatMap((row) => row?.champion_id ?? []),

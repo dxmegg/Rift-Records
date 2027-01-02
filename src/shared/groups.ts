@@ -2,6 +2,7 @@
 
 export interface TeammateGameRow {
   game_id: number;
+  team_id: number;
   game_creation: number;
   key: string;
   name: string;
@@ -26,12 +27,13 @@ export interface TeammateGroup {
 const MIN_GAMES = 2;
 
 // The regulars on your team in each game, by the id of their group
-function regularTeams<T extends Pick<TeammateGameRow, "game_id" | "key">>(rows: T[]) {
+function regularTeams<T extends Pick<TeammateGameRow, "game_id" | "team_id" | "key">>(rows: T[]) {
   const met = new Map<string, number>();
-  const games = new Map<number, T[]>();
+  const games = new Map<string, T[]>();
   for (const row of rows) {
     met.set(row.key, (met.get(row.key) ?? 0) + 1);
-    games.set(row.game_id, [...(games.get(row.game_id) ?? []), row]);
+    const side = `${row.game_id}:${row.team_id}`;
+    games.set(side, [...(games.get(side) ?? []), row]);
   }
   return [...games.values()].flatMap((team) => {
     const regulars = team
@@ -42,7 +44,7 @@ function regularTeams<T extends Pick<TeammateGameRow, "game_id" | "key">>(rows: 
 }
 
 // The members' rows of every game one group played, in the order of `rows`
-export const groupGames = <T extends Pick<TeammateGameRow, "game_id" | "key">>(
+export const groupGames = <T extends Pick<TeammateGameRow, "game_id" | "team_id" | "key">>(
   rows: T[],
   id: string,
 ): T[][] => regularTeams(rows).flatMap((team) => (team.id === id ? [team.regulars] : []));

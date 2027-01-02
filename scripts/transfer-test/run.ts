@@ -62,6 +62,7 @@ import {
   getTeammateDetail,
   getTeammateStats,
   getTeammateChampions,
+  getTeammateGroup,
   getTeammateGroups,
 } from "../../src/main/db";
 import { ARENA_QUEUE_IDS, MAYHEM_QUEUE_IDS } from "../../src/shared/queues";
@@ -2133,6 +2134,61 @@ assert.deepEqual(
   getLastHomeSession(BOB, sessionQueue).games.map((game) => game.game_id),
   [10102],
 );
+
+// Own accounts on opposite teams: a group counts the account on its side, not the game's owner.
+await openDb("group-own-side");
+await seed();
+for (const id of [13_000, 13_001]) {
+  const played = game(id, ALICE, BOB);
+  played.participants[6].puuid = "duo-a";
+  played.participants[7].puuid = "duo-b";
+  assert.ok(insertGameFull(played, ALICE, "lcu"));
+}
+const [duo] = getTeammateGroups(undefined, "full", "all");
+const duoDetail = getTeammateGroup(duo.id, undefined, "full", "all");
+assert.deepEqual(
+  duoDetail?.games.map((entry) => entry.account),
+  [BOB, BOB],
+);
+
+// Home's recent-form chart excludes remakes while Last Game follows the visible match list.
+await openDb("home-preview-remakes");
+await seed();
+const previewQueue = MAYHEM_QUEUE_IDS[0];
+const previewNow = 1_800_000_000_000;
+const previewBaseId = 12_000;
+for (let index = 0; index < 25; index++) {
+  const played = {
+    ...game(previewBaseId + index, ALICE, "x"),
+    queueId: previewQueue,
+    gameCreation: previewNow - index * 1_000,
+  };
+  assert.ok(insertGameFull(played, ALICE, "lcu"));
+  db.prepare("UPDATE games SET is_remake = 1 WHERE game_id = ?").run(played.gameId);
+}
+for (let index = 0; index < 24; index++) {
+  const played = {
+    ...game(previewBaseId + 25 + index, ALICE, "x"),
+    queueId: previewQueue,
+    gameCreation: previewNow - (25 + index) * 1_000,
+  };
+  assert.ok(insertGameFull(played, ALICE, "lcu"));
+}
+setSetting("hide_remakes", "false");
+const visibleHomeMatches = getMatchHistory(48, 0, { account: ALICE, queue: previewQueue }).matches;
+const homeChartGames = reads
+  .getHomeDashboard(ALICE, "full", previewQueue)
+  .summary.recentForm.slice(0, 24);
+assert.equal(visibleHomeMatches.filter((match) => match.is_remake).length, 25);
+assert.equal(homeChartGames.length, 24);
+const missingHomeMatch = homeChartGames.find(
+  (match) => !visibleHomeMatches.some((visible) => visible.game_id === match.game_id),
+);
+assert.ok(missingHomeMatch, "24th non-remake chart game is outside the 48 visible matches");
+assert.equal(visibleHomeMatches[0].is_remake, 1, "Last Game can remain a remake");
+const exactHomeMatch = getMatchDetail(missingHomeMatch.game_id, missingHomeMatch.puuid);
+assert.equal(exactHomeMatch?.game.game_id, missingHomeMatch.game_id);
+assert.equal(exactHomeMatch?.viewPuuid, missingHomeMatch.puuid);
 
 // ---- Patch comparison uses the same scoped sample on both sides ----
 await openDb("patch-comparison");

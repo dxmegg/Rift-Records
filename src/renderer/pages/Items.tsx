@@ -543,7 +543,7 @@ export default function Items() {
           </div>
         )}
         {!loading && !query && hero && heroText && (
-          <section className="relative -mt-7 flex flex-col gap-4">
+          <section className="relative flex flex-col gap-4">
             <h2 className="text-lead font-semibold tracking-[-0.044em] text-lol-text-bright">
               Top of the patch <span className="text-lol-text">›</span>
             </h2>
@@ -765,7 +765,10 @@ export default function Items() {
                 >
                   <ItemIcon itemId={r.id} size={60} patch={patch} />
                   <span className="min-w-0">
-                    <span className="block truncate text-title font-semibold text-lol-text-bright">
+                    <span
+                      title={r.name}
+                      className="block truncate text-title font-semibold text-lol-text-bright"
+                    >
                       {r.name}
                     </span>
                     <span className="mt-0.5 block truncate text-caption text-lol-text">
